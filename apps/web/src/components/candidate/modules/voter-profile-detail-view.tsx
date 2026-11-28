@@ -1,0 +1,2080 @@
+"use client";
+
+import React, { useState } from "react";
+import {
+  ArrowLeft,
+  CheckCircle2,
+  Printer,
+  Copy,
+  Vote,
+  RotateCcw,
+  Lock,
+  Clock,
+  Phone,
+  MessageCircle,
+  Share2,
+  Star,
+  Heart,
+  Check,
+  Zap,
+  Edit3,
+  Trash2,
+  ClipboardCheck,
+  AlertCircle,
+  FileText,
+  QrCode,
+  MapPin,
+  UserCheck,
+  Eye,
+  EyeOff,
+  ExternalLink,
+  Building2,
+  Users,
+  Shield,
+  ShieldCheck,
+  Tag,
+  Plus,
+  X,
+  Download,
+  PhoneCall,
+} from "lucide-react";
+import { useToast } from "@/context/toast-context";
+import type { ElectorRecord, CommunityAllocation } from "./voter-management-view";
+
+export interface VoterProfileDetailViewProps {
+  voter: ElectorRecord;
+  onBack: () => void;
+  communityAllocations?: CommunityAllocation[];
+  electorStatus?: string;
+  isElectionActive?: boolean;
+  onToggleTurnout?: (voterId: string, customTimestamp?: string, reason?: string) => void;
+  onToggleElectionActive?: () => void;
+}
+
+export function VoterProfileDetailView({
+  voter,
+  onBack,
+  communityAllocations = [],
+  electorStatus,
+  isElectionActive = true,
+  onToggleTurnout,
+  onToggleElectionActive,
+}: VoterProfileDetailViewProps) {
+  const { showToast } = useToast();
+
+  // Active top navigation tab (Overview, Actions, Personal, Address, Election, Occupation)
+  const [activeTab, setActiveTab] = useState<string>("Overview");
+
+  // Masked documents reveal toggles
+  const [showAadhaar, setShowAadhaar] = useState(false);
+  const [showPan, setShowPan] = useState(false);
+
+  // Quick Flags states
+  const [isStarFlagged, setIsStarFlagged] = useState<boolean>(Boolean(voter.isFavorite));
+  const [isVerifiedFlagged, setIsVerifiedFlagged] = useState<boolean>(Boolean(voter.verified ?? true));
+  const [isHeartFlagged, setIsHeartFlagged] = useState<boolean>(false);
+
+  // Political Leaning state (Local interactive switcher)
+  const [politicalLeaning, setPoliticalLeaning] = useState<
+    "STRONG_SUPPORTER" | "LEANING_SUPPORTER" | "NEUTRAL" | "LEANING_OPPOSITION" | "STRONG_OPPOSITION"
+  >(voter.politicalLeaning || "NEUTRAL");
+
+  // Custom tags state
+  const [tags, setTags] = useState<string[]>([
+    "Core Supporter",
+    "Senior Citizen Head",
+    "Ladki Bahin Beneficiary",
+    "Vyapar Mandal",
+    "Door-to-Door Visited",
+  ]);
+  const [newTagInput, setNewTagInput] = useState("");
+  const [isAddingTag, setIsAddingTag] = useState(false);
+
+  // Timeline Filter State
+  const [timelineFilter, setTimelineFilter] = useState<"ALL" | "SURVEY" | "TICKET" | "COMMUNICATION" | "OFFICE" | "SYSTEM">("ALL");
+
+  // LPIANE Modal states
+  const [isConfirmVoteOpen, setIsConfirmVoteOpen] = useState(false);
+  const [isCorrectionOpen, setIsCorrectionOpen] = useState(false);
+  const [correctionReason, setCorrectionReason] = useState("Wrong EPIC identity verified at booth");
+  const [correctionCustomNote, setCorrectionCustomNote] = useState("");
+
+  // Helpers
+  const handleCopy = (text: string, label: string) => {
+    if (navigator?.clipboard) {
+      navigator.clipboard.writeText(text);
+      showToast("info", "Copied", `${label} copied to clipboard!`);
+    }
+  };
+
+  const scrollToSection = (id: string, tabName: string) => {
+    setActiveTab(tabName);
+    const el = document.getElementById(id);
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  };
+
+  const handleConfirmVote = () => {
+    const timeStr =
+      new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) +
+      ", " +
+      new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
+    if (onToggleTurnout) {
+      onToggleTurnout(voter.id, timeStr);
+    }
+    showToast("success", "Turnout Recorded", `${voter.fullName} has been marked as VOTED.`);
+    setIsConfirmVoteOpen(false);
+  };
+
+  const handleExecuteCorrection = () => {
+    const finalReason = correctionCustomNote.trim()
+      ? `${correctionReason} — ${correctionCustomNote.trim()}`
+      : correctionReason;
+    if (onToggleTurnout) {
+      onToggleTurnout(voter.id, undefined, finalReason);
+    }
+    showToast("warning", "Status Corrected", `Reverted turnout status for ${voter.fullName}.`);
+    setIsCorrectionOpen(false);
+    setCorrectionCustomNote("");
+  };
+
+  const handleRemoveTag = (tagToRemove: string) => {
+    setTags((prev) => prev.filter((t) => t !== tagToRemove));
+    showToast("info", "Tag Removed", `Removed "${tagToRemove}" tag.`);
+  };
+
+  const handleAddTag = () => {
+    if (newTagInput.trim() && !tags.includes(newTagInput.trim())) {
+      setTags((prev) => [...prev, newTagInput.trim()]);
+      setNewTagInput("");
+      setIsAddingTag(false);
+      showToast("success", "Tag Added", `Added tag "${newTagInput.trim()}".`);
+    }
+  };
+
+  // Safe fallback voter properties
+  const initials = voter.fullName
+    .split(" ")
+    .map((w) => w[0])
+    .filter(Boolean)
+    .slice(0, 2)
+    .join("")
+    .toUpperCase() || "PS";
+
+  const primaryPhone = voter.mobile || "+91 97654 32110";
+  const alternatePhone = "+91 94220 88123";
+  const emailAddr = voter.email || "rajesh.verma@example.com";
+  const boothNumber = voter.boothNumber || 107;
+  const partNumber = voter.partNo || 325;
+  const serialNumber = voter.serialNo || 3;
+  const constituencyName = voter.constituency || "Pune";
+  const constituencyNo = voter.constituencyNo || "34";
+  const pollingStation = voter.pollingStation || "Navin Marathi Shala, Shanipar";
+
+  return (
+    <div className="space-y-6 animate-fade-in pb-20 text-slate-900 dark:text-slate-100 max-w-7xl mx-auto">
+      {/* ===================================================================== */}
+      {/* TOP HEADER / ACTION BAR                                               */}
+      {/* ===================================================================== */}
+      <div className="sticky top-0 z-30 bg-white/95 dark:bg-[#0B101A]/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 -mx-4 px-4 py-3 sm:-mx-6 sm:px-6 flex flex-wrap items-center justify-between gap-3 shadow-xs">
+        {/* Left: Back button & Voter Name */}
+        <div className="flex items-center gap-3">
+          <button
+            onClick={onBack}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold transition-all shadow-xs cursor-pointer"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Back to Total Voters</span>
+          </button>
+          <div className="hidden md:flex items-center gap-2 border-l border-slate-200 dark:border-slate-800 pl-3">
+            <span className="text-sm font-extrabold text-slate-900 dark:text-white">
+              {voter.fullName}
+            </span>
+          </div>
+        </div>
+
+        {/* Middle: Anchor Navigation Tabs */}
+        <div className="hidden lg:flex items-center gap-1 bg-slate-100 dark:bg-slate-800/60 p-1 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300">
+          {[
+            { id: "sec-hero", label: "Overview" },
+            { id: "sec-actions", label: "Actions" },
+            { id: "sec-personal", label: "Personal" },
+            { id: "sec-address", label: "Address" },
+            { id: "sec-election", label: "Election" },
+            { id: "sec-occupation", label: "Occupation" },
+          ].map((tab) => (
+            <button
+              key={tab.label}
+              onClick={() => scrollToSection(tab.id, tab.label)}
+              className={`px-3 py-1 rounded-lg transition-colors cursor-pointer ${
+                activeTab === tab.label
+                  ? "bg-white dark:bg-slate-900 text-[#1D61E0] dark:text-blue-400 shadow-2xs font-black"
+                  : "hover:text-slate-900 dark:hover:text-white"
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Right: Quick Operational Controls */}
+        <div className="flex items-center gap-2 flex-wrap">
+          <a
+            href={`tel:${primaryPhone}`}
+            className="p-2 rounded-xl border border-emerald-200 dark:border-emerald-800/80 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 transition shadow-2xs"
+            title="Call Voter directly"
+          >
+            <Phone className="w-3.5 h-3.5" />
+          </a>
+          <button
+            onClick={() => showToast("info", "WhatsApp Web", `Opening WhatsApp chat with ${primaryPhone}...`)}
+            className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 transition shadow-2xs cursor-pointer"
+            title="Quick message"
+          >
+            <MessageCircle className="w-3.5 h-3.5 text-emerald-600" />
+          </button>
+
+          {/* Turnout Quick Toggle */}
+          {!voter.hasVoted ? (
+            <button
+              onClick={() => setIsConfirmVoteOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition cursor-pointer"
+            >
+              <Vote className="w-3.5 h-3.5" />
+              <span>Mark as Voted</span>
+            </button>
+          ) : (
+            <button
+              onClick={() => setIsCorrectionOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 transition cursor-pointer"
+            >
+              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+              <span>Voted</span>
+            </button>
+          )}
+
+          <button
+            onClick={() => showToast("info", "Print Slip", `Preparing 80mm thermal voter slip for ${voter.fullName}...`)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-xl bg-[#1D61E0] hover:bg-blue-700 text-white shadow-xs transition cursor-pointer"
+          >
+            <Printer className="w-3.5 h-3.5" />
+            <span>Print Slip</span>
+          </button>
+        </div>
+      </div>
+
+      {/* ===================================================================== */}
+      {/* HERO BANNER CARD (Dark Navy Gradient #0B1220 Aesthetic)                */}
+      {/* ===================================================================== */}
+      <div
+        id="sec-hero"
+        className="rounded-3xl p-6 sm:p-7 text-white shadow-xl border border-slate-800 relative overflow-hidden"
+        style={{
+          background: "linear-gradient(135deg, #070B14 0%, #0F172A 50%, #0B132B 100%)",
+        }}
+      >
+        <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 relative z-10">
+          {/* Left: Avatar & Identity Details */}
+          <div className="flex items-start sm:items-center gap-5">
+            <div className="relative shrink-0">
+              <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-slate-800 to-slate-900 border-2 border-slate-700/80 p-1 flex flex-col items-center justify-center shadow-lg">
+                <span className="text-xl font-black text-amber-400 tracking-wider">{initials}</span>
+                <span className="text-[9px] uppercase font-bold text-slate-400 tracking-widest mt-0.5">ROLL PHOTO</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => showToast("info", "Update Photo", "Photo upload interface will open.")}
+                className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-blue-600 hover:bg-blue-500 text-white flex items-center justify-center shadow-md cursor-pointer border border-white/20"
+                title="Edit / Replace Photo"
+              >
+                <Edit3 className="w-3 h-3" />
+              </button>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white">{voter.fullName}</h1>
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase bg-blue-900/60 text-blue-300 border border-blue-500/40">
+                  {politicalLeaning.replace("_", " ")}
+                </span>
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold text-emerald-400 bg-emerald-950/60 border border-emerald-500/30">
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  Verified Roll
+                </span>
+              </div>
+
+              {/* Action pill below name */}
+              <div className="pt-0.5">
+                {!voter.hasVoted ? (
+                  <button
+                    onClick={() => setIsConfirmVoteOpen(true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold uppercase tracking-wider bg-emerald-900/60 hover:bg-emerald-800/80 text-emerald-300 border border-emerald-500/40 transition cursor-pointer"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>Mark as Voted</span>
+                  </button>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                    <Check className="w-3.5 h-3.5" />
+                    <span>Turnout Recorded</span>
+                  </span>
+                )}
+              </div>
+
+              {/* Subtitle metadata */}
+              <div className="flex items-center gap-2 text-xs text-slate-300 font-medium flex-wrap pt-1">
+                <span className="font-mono font-bold text-amber-300 flex items-center gap-1">
+                  EPIC: {voter.epicNumber}
+                  <button
+                    onClick={() => handleCopy(voter.epicNumber, "EPIC Number")}
+                    className="text-slate-400 hover:text-white cursor-pointer"
+                  >
+                    <Copy className="w-3 h-3" />
+                  </button>
+                </span>
+                <span>•</span>
+                <span>Part: {partNumber}</span>
+                <span>•</span>
+                <span>Serial: #{serialNumber}</span>
+                <span>•</span>
+                <span>{voter.age} Yrs</span>
+                <span>•</span>
+                <span className="uppercase">{voter.gender}</span>
+                <span>•</span>
+                <span className="font-mono flex items-center gap-1">
+                  Mob: {primaryPhone}
+                  <button
+                    onClick={() => handleCopy(primaryPhone, "Mobile Number")}
+                    className="text-slate-400 hover:text-white cursor-pointer"
+                  >
+                    <Copy className="w-3 h-3" />
+                  </button>
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Right: Quick Booth & Turnout Status Panel */}
+          <div className="w-full lg:w-72 bg-white/5 backdrop-blur-md rounded-2xl p-4 border border-white/10 space-y-2.5 text-xs">
+            <div className="flex justify-between items-center">
+              <span className="text-slate-400 font-medium">Assigned Booth:</span>
+              <span className="px-2 py-0.5 rounded-lg font-bold bg-blue-500/20 text-blue-300 border border-blue-500/30 font-mono">
+                Booth #{boothNumber}
+              </span>
+            </div>
+            <div className="flex justify-between items-center">
+              <span className="text-slate-400 font-medium">Constituency:</span>
+              <span className="font-semibold text-slate-200">{constituencyNo} - {constituencyName}</span>
+            </div>
+            <div className="flex justify-between items-center">
+              <span className="text-slate-400 font-medium">Slip Status:</span>
+              <span className="px-2 py-0.5 rounded-lg text-[10px] font-bold uppercase bg-blue-600/40 text-blue-200 border border-blue-400/30">
+                {voter.voterSlipStatus || "PRINTED"}
+              </span>
+            </div>
+            <div className="flex justify-between items-center pt-1 border-t border-white/10">
+              <span className="text-slate-400 font-medium flex items-center gap-1">
+                <Vote className="w-3 h-3 text-emerald-400" />
+                Polling Turnout:
+              </span>
+              <button
+                onClick={() => (!voter.hasVoted ? setIsConfirmVoteOpen(true) : setIsCorrectionOpen(true))}
+                className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer transition shadow-2xs"
+              >
+                {voter.hasVoted ? "Recorded ✓" : "Mark as Voted"}
+              </button>
+            </div>
+            <div className="flex justify-between items-center pt-1 border-t border-white/10">
+              <span className="text-slate-400 font-medium">Quick Flags:</span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsStarFlagged((p) => !p)}
+                  className={`p-1 rounded-md transition cursor-pointer ${
+                    isStarFlagged ? "text-amber-400 bg-amber-400/20" : "text-slate-500 hover:text-slate-300"
+                  }`}
+                  title="Toggle Favorite / Star"
+                >
+                  <Star className="w-3.5 h-3.5 fill-current" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsVerifiedFlagged((p) => !p)}
+                  className={`p-1 rounded-md transition cursor-pointer ${
+                    isVerifiedFlagged ? "text-emerald-400 bg-emerald-400/20" : "text-slate-500 hover:text-slate-300"
+                  }`}
+                  title="Toggle Verified Check"
+                >
+                  <Check className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsHeartFlagged((p) => !p)}
+                  className={`p-1 rounded-md transition cursor-pointer ${
+                    isHeartFlagged ? "text-rose-400 bg-rose-400/20" : "text-slate-500 hover:text-slate-300"
+                  }`}
+                  title="Toggle Priority"
+                >
+                  <Heart className="w-3.5 h-3.5 fill-current" />
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ===================================================================== */}
+      {/* SECTION 1: VOTER OPERATIONS & QUICK ACTION HUB (12 Cards Grid)        */}
+      {/* ===================================================================== */}
+      <div id="sec-actions" className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 shadow-xs space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-blue-100 dark:bg-blue-950/60 text-[#1D61E0] dark:text-blue-400 flex items-center justify-center font-bold">
+              <Zap className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className="font-black text-slate-900 dark:text-white text-base">
+                Voter Operations &amp; Quick Action Hub
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                12 essential single-click administrative and field operations for this voter
+              </p>
+            </div>
+          </div>
+          <span className="text-[11px] font-bold px-2.5 py-1 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+            Role: Authorized Admin
+          </span>
+        </div>
+
+        {/* Live Polling Window Banner */}
+        <div className="p-4 rounded-2xl bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+              <Vote className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="font-extrabold text-sm text-slate-900 dark:text-white">
+                  Election Day Polling Desk - Booth #{boothNumber}
+                </span>
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                  isElectionActive
+                    ? "bg-emerald-200 dark:bg-emerald-900 text-emerald-900 dark:text-emerald-200"
+                    : "bg-amber-200 dark:bg-amber-900 text-amber-900 dark:text-amber-200"
+                }`}>
+                  {isElectionActive ? "Live Polling Window" : "Polls Closed"}
+                </span>
+                {onToggleElectionActive && (
+                  <button
+                    type="button"
+                    onClick={onToggleElectionActive}
+                    className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+                  >
+                    (Toggle Mode)
+                  </button>
+                )}
+              </div>
+              <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
+                Elector is registered in Booth #{boothNumber} ({pollingStation}). Verify voter roll slip and tap below to record vote.
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={() => (!voter.hasVoted ? setIsConfirmVoteOpen(true) : setIsCorrectionOpen(true))}
+            className="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white flex items-center gap-1.5 transition shadow-xs cursor-pointer shrink-0"
+          >
+            <Check className="w-4 h-4" />
+            <span>{voter.hasVoted ? "Voted (Tap to Correct)" : "Mark as Voted"}</span>
+          </button>
+        </div>
+
+        {/* 12 Quick Action Cards Grid (Reference screenshot 2) */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 pt-2">
+          {/* 1. Edit Details */}
+          <div
+            onClick={() => showToast("info", "Edit Details", "Edit voter roll modal will open.")}
+            className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-blue-400 dark:hover:border-blue-500 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 transition cursor-pointer text-center group"
+          >
+            <div className="w-9 h-9 mx-auto rounded-xl bg-blue-100 dark:bg-blue-950 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
+              <Edit3 className="w-4 h-4" />
+            </div>
+            <div className="font-bold text-xs text-slate-900 dark:text-white">Edit Details</div>
+            <div className="text-[10px] text-slate-400 mt-0.5">Update roll info</div>
+          </div>
+
+          {/* 2. Delete Record */}
+          <div
+            onClick={() => showToast("warning", "Archive Voter", "Voter archiving requires supervisor approval.")}
+            className="p-3.5 rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/30 dark:bg-rose-950/20 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition cursor-pointer text-center group"
+          >
+            <div className="w-9 h-9 mx-auto rounded-xl bg-rose-100 dark:bg-rose-950 text-rose-600 dark:text-rose-400 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
+              <Trash2 className="w-4 h-4" />
+            </div>
+            <div className="font-bold text-xs text-rose-600 dark:text-rose-400">Delete Record</div>
+            <div className="text-[10px] text-rose-400 mt-0.5">Archive voter</div>
+          </div>
+
+          {/* 3. Call Voter */}
+          <a
+            href={`tel:${primaryPhone}`}
+            className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-emerald-400 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 transition cursor-pointer text-center group block"
+          >
+            <div className="w-9 h-9 mx-auto rounded-xl bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
+              <PhoneCall className="w-4 h-4" />
+            </div>
+            <div className="font-bold text-xs text-slate-900 dark:text-white">Call Voter</div>
+            <div className="text-[10px] text-slate-400 mt-0.5">Direct outreach</div>
+          </a>
+
+          {/* 4. WhatsApp */}
+          <div
+            onClick={() => showToast("info", "WhatsApp", `Composing WhatsApp dispatch to ${primaryPhone}...`)}
+            className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-emerald-400 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 transition cursor-pointer text-center group"
+          >
+            <div className="w-9 h-9 mx-auto rounded-xl bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
+              <MessageCircle className="w-4 h-4" />
+            </div>
+            <div className="font-bold text-xs text-slate-900 dark:text-white">WhatsApp</div>
+            <div className="text-[10px] text-slate-400 mt-0.5">Quick message</div>
+          </div>
+
+          {/* 5. Conduct Survey */}
+          <div
+            onClick={() => showToast("info", "Conduct Survey", "Opening field survey intake form...")}
+            className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-purple-400 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 transition cursor-pointer text-center group"
+          >
+            <div className="w-9 h-9 mx-auto rounded-xl bg-purple-100 dark:bg-purple-950 text-purple-600 dark:text-purple-400 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
+              <ClipboardCheck className="w-4 h-4" />
+            </div>
+            <div className="font-bold text-xs text-slate-900 dark:text-white">Conduct Survey</div>
+            <div className="text-[10px] text-slate-400 mt-0.5">Record opinion</div>
+          </div>
+
+          {/* 6. Create Ticket */}
+          <div
+            onClick={() => showToast("info", "Grievance Ticket", "Constituency helpdesk ticket modal opened.")}
+            className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-amber-400 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 transition cursor-pointer text-center group"
+          >
+            <div className="w-9 h-9 mx-auto rounded-xl bg-amber-100 dark:bg-amber-950 text-amber-600 dark:text-amber-400 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
+              <AlertCircle className="w-4 h-4" />
+            </div>
+            <div className="font-bold text-xs text-slate-900 dark:text-white">Create Ticket</div>
+            <div className="text-[10px] text-slate-400 mt-0.5">Log grievance</div>
+          </div>
+
+          {/* 7. Add Note */}
+          <div
+            onClick={() => showToast("info", "Field Note", "Field observation intake ready.")}
+            className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-pink-400 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 transition cursor-pointer text-center group"
+          >
+            <div className="w-9 h-9 mx-auto rounded-xl bg-pink-100 dark:bg-pink-950 text-pink-600 dark:text-pink-400 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
+              <FileText className="w-4 h-4" />
+            </div>
+            <div className="font-bold text-xs text-slate-900 dark:text-white">Add Note</div>
+            <div className="text-[10px] text-slate-400 mt-0.5">Field observation</div>
+          </div>
+
+          {/* 8. Print Voter Slip */}
+          <div
+            onClick={() => showToast("info", "Print Slip", `Rendering official ECI thermal voter slip for ${voter.fullName}...`)}
+            className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-blue-400 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 transition cursor-pointer text-center group"
+          >
+            <div className="w-9 h-9 mx-auto rounded-xl bg-blue-100 dark:bg-blue-950 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
+              <Printer className="w-4 h-4" />
+            </div>
+            <div className="font-bold text-xs text-slate-900 dark:text-white">Print Voter Slip</div>
+            <div className="text-[10px] text-slate-400 mt-0.5">Official card</div>
+          </div>
+
+          {/* 9. Slip on WhatsApp */}
+          <div
+            onClick={() => showToast("info", "Slip on WhatsApp", `Generating WhatsApp card link for ${primaryPhone}...`)}
+            className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-indigo-400 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 transition cursor-pointer text-center group"
+          >
+            <div className="w-9 h-9 mx-auto rounded-xl bg-indigo-100 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
+              <QrCode className="w-4 h-4" />
+            </div>
+            <div className="font-bold text-xs text-slate-900 dark:text-white">Slip on WhatsApp</div>
+            <div className="text-[10px] text-slate-400 mt-0.5">Digital delivery</div>
+          </div>
+
+          {/* 10. Booth on WhatsApp (Highlighted in warm yellow as shown in screenshot) */}
+          <div
+            onClick={() => showToast("success", "Booth Directions", `Dispatched Google Maps polling booth location to ${primaryPhone}`)}
+            className="p-3.5 rounded-2xl border-2 border-amber-300 dark:border-amber-600/80 bg-amber-50/80 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-950/60 transition cursor-pointer text-center group shadow-xs"
+          >
+            <div className="w-9 h-9 mx-auto rounded-xl bg-amber-500 text-white flex items-center justify-center mb-2 group-hover:scale-105 transition-transform shadow-xs">
+              <MapPin className="w-4 h-4" />
+            </div>
+            <div className="font-black text-xs text-amber-950 dark:text-amber-200">Booth on WhatsApp</div>
+            <div className="text-[10px] text-amber-800 dark:text-amber-300 mt-0.5 font-medium">Map &amp; directions</div>
+          </div>
+
+          {/* 11. Share Profile */}
+          <div
+            onClick={() => showToast("info", "Share Profile", "Secure encrypted voter snapshot link generated.")}
+            className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-cyan-400 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 transition cursor-pointer text-center group"
+          >
+            <div className="w-9 h-9 mx-auto rounded-xl bg-cyan-100 dark:bg-cyan-950 text-cyan-600 dark:text-cyan-400 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
+              <Share2 className="w-4 h-4" />
+            </div>
+            <div className="font-bold text-xs text-slate-900 dark:text-white">Share Profile</div>
+            <div className="text-[10px] text-slate-400 mt-0.5">Secure summary</div>
+          </div>
+
+          {/* 12. View History */}
+          <div
+            onClick={() => scrollToSection("sec-timeline", "Overview")}
+            className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-slate-400 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 transition cursor-pointer text-center group"
+          >
+            <div className="w-9 h-9 mx-auto rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
+              <Clock className="w-4 h-4" />
+            </div>
+            <div className="font-bold text-xs text-slate-900 dark:text-white">View History</div>
+            <div className="text-[10px] text-slate-400 mt-0.5">Audit timeline</div>
+          </div>
+        </div>
+      </div>
+
+      {/* ===================================================================== */}
+      {/* SECTION 2: BASIC & PERSONAL IDENTIFICATION (Reference Screenshot 3)   */}
+      {/* ===================================================================== */}
+      <div id="sec-personal" className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 shadow-xs space-y-4">
+        <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-blue-100 dark:bg-blue-950/60 text-[#1D61E0] dark:text-blue-400 flex items-center justify-center font-bold">
+              <UserCheck className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className="font-black text-slate-900 dark:text-white text-base">
+                Basic &amp; Personal Identification
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Official Electoral Commission roll identification and civil credentials
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={() => showToast("info", "Edit Information", "Elector civil information editor ready.")}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 text-slate-700 dark:text-slate-200 text-xs font-bold transition shadow-2xs cursor-pointer"
+          >
+            <Edit3 className="w-3.5 h-3.5" />
+            <span>Edit Information</span>
+          </button>
+        </div>
+
+        {/* 4-Column Attribute Grid */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 text-xs">
+          {/* Card 1: Full Name */}
+          <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
+            <span className="text-[11px] font-medium text-slate-400 block mb-1">Full Name (ECI Roll):</span>
+            <span className="font-black text-slate-900 dark:text-white text-sm">{voter.fullName}</span>
+          </div>
+
+          {/* Card 2: Father's / Relation Name */}
+          <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
+            <span className="text-[11px] font-medium text-slate-400 block mb-1">Father's Name:</span>
+            <span className="font-black text-slate-900 dark:text-white text-sm">{voter.relativeName || "Santosh Deshmukh"}</span>
+          </div>
+
+          {/* Card 3: Gender & Blood Group */}
+          <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
+            <span className="text-[11px] font-medium text-slate-400 block mb-1">Gender &amp; Blood Group:</span>
+            <span className="font-black text-slate-900 dark:text-white text-sm uppercase">
+              {voter.gender} • Blood Group: {voter.bloodGroup || "A+"}
+            </span>
+          </div>
+
+          {/* Card 4: Date of Birth & Age */}
+          <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
+            <span className="text-[11px] font-medium text-slate-400 block mb-1">Date of Birth &amp; Age:</span>
+            <span className="font-black text-slate-900 dark:text-white text-sm">
+              {voter.dob || "2003-03-11"} ({voter.age} Years)
+            </span>
+          </div>
+
+          {/* Card 5: Primary Mobile Number */}
+          <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 flex items-center justify-between">
+            <div>
+              <span className="text-[11px] font-medium text-slate-400 block mb-1">Primary Mobile Number:</span>
+              <span className="font-mono font-black text-blue-600 dark:text-blue-400 text-sm">{primaryPhone}</span>
+            </div>
+            <button
+              onClick={() => handleCopy(primaryPhone, "Mobile")}
+              className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-white cursor-pointer"
+            >
+              <Copy className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          {/* Card 6: Alternate Contact */}
+          <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
+            <span className="text-[11px] font-medium text-slate-400 block mb-1">Alternate Contact Number:</span>
+            <span className="font-mono font-black text-slate-800 dark:text-slate-200 text-sm">{alternatePhone}</span>
+          </div>
+
+          {/* Card 7: Email Address */}
+          <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
+            <span className="text-[11px] font-medium text-slate-400 block mb-1">Email Address:</span>
+            <span className="font-semibold text-slate-800 dark:text-slate-200 text-xs truncate block">{emailAddr}</span>
+          </div>
+
+          {/* Card 8: EPIC / Voter ID Number */}
+          <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 flex items-center justify-between">
+            <div>
+              <span className="text-[11px] font-medium text-slate-400 block mb-1">EPIC / Voter ID Number:</span>
+              <span className="font-mono font-black text-slate-900 dark:text-white text-sm">{voter.epicNumber}</span>
+            </div>
+            <button
+              onClick={() => handleCopy(voter.epicNumber, "EPIC Number")}
+              className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-white cursor-pointer"
+            >
+              <Copy className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          {/* Card 9: Aadhaar (Masked with Reveal Toggle) */}
+          <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 flex items-center justify-between">
+            <div>
+              <span className="text-[11px] font-medium text-slate-400 block mb-1">Aadhaar (Masked):</span>
+              <span className="font-mono font-black text-slate-800 dark:text-slate-200 text-sm">
+                <Lock className="w-3 h-3 inline mr-1 text-slate-400" />
+                {showAadhaar ? "4829 1042 8812" : "•••• •••• 8812"}
+              </span>
+            </div>
+            <button
+              onClick={() => setShowAadhaar((p) => !p)}
+              className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+            >
+              {showAadhaar ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+              <span>{showAadhaar ? "Hide" : "Reveal"}</span>
+            </button>
+          </div>
+
+          {/* Card 10: PAN Card (Masked with Reveal Toggle) */}
+          <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 flex items-center justify-between">
+            <div>
+              <span className="text-[11px] font-medium text-slate-400 block mb-1">PAN Card (Masked):</span>
+              <span className="font-mono font-black text-slate-800 dark:text-slate-200 text-sm">
+                <Lock className="w-3 h-3 inline mr-1 text-slate-400" />
+                {showPan ? "ABCDE4921K" : "•••••492K"}
+              </span>
+            </div>
+            <button
+              onClick={() => setShowPan((p) => !p)}
+              className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+            >
+              {showPan ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+              <span>{showPan ? "Hide" : "Reveal"}</span>
+            </button>
+          </div>
+
+          {/* Card 11: Education / Qualification */}
+          <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
+            <span className="text-[11px] font-medium text-slate-400 block mb-1">Education / Qualification:</span>
+            <span className="font-black text-slate-900 dark:text-white text-sm">
+              {voter.qualification || "Undergraduate"}
+            </span>
+          </div>
+
+          {/* Card 12: Caste Cluster */}
+          <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
+            <span className="text-[11px] font-medium text-slate-400 block mb-1">Caste Cluster:</span>
+            <span className="font-black text-slate-900 dark:text-white text-sm">
+              {voter.caste || "Maratha"}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* ===================================================================== */}
+      {/* SECTION 3: ADDRESS & POLLING STATION COORDINATES (Screenshot 4)       */}
+      {/* ===================================================================== */}
+      <div id="sec-address" className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 shadow-xs space-y-4">
+        <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center font-bold">
+              <MapPin className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className="font-black text-slate-900 dark:text-white text-base">
+                Address &amp; Polling Station Coordinates
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Residential address, administrative ward boundaries, and verified polling location
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => window.open(`https://maps.google.com/?q=18.5089,73.8152`, "_blank")}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold transition shadow-2xs cursor-pointer"
+            >
+              <MapPin className="w-3.5 h-3.5 text-blue-500" />
+              <span>View on Map</span>
+            </button>
+            <button
+              onClick={() => showToast("success", "Share Location", "Dispatched Google Maps location via WhatsApp.")}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold transition shadow-2xs cursor-pointer"
+            >
+              <Share2 className="w-3.5 h-3.5" />
+              <span>Share Location</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {/* Card Left: Residential Registration */}
+          <div className="p-5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-3">
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 pb-2">
+              <span className="font-black text-xs uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                Residential Registration
+              </span>
+              <span className="text-xs font-bold text-slate-500">House No: {voter.houseNo || "Flat 402"}</span>
+            </div>
+            <div>
+              <span className="text-[11px] text-slate-400 block mb-0.5">Full Residential Address:</span>
+              <p className="font-extrabold text-slate-900 dark:text-white text-sm">
+                {voter.address || "Flat 402, Shiv Plaza, Kasba Peth, Pune 411011"}
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-3 pt-2">
+              <div>
+                <span className="text-[11px] text-slate-400 block">Prabhaag:</span>
+                <span className="font-bold text-slate-800 dark:text-slate-200 text-xs">{voter.prabhaag || "Prabhaag 12"}</span>
+              </div>
+              <div>
+                <span className="text-[11px] text-slate-400 block">Assembly Segment:</span>
+                <span className="font-bold text-slate-800 dark:text-slate-200 text-xs">
+                  {voter.assemblySegment || "215 - Kasba Peth"}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Card Right: Assigned Polling Centre */}
+          <div className="p-5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-3">
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 pb-2">
+              <span className="font-black text-xs uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                <Building2 className="w-3.5 h-3.5 text-blue-500" />
+                Assigned Polling Centre
+              </span>
+              <span className="px-2 py-0.5 rounded-lg text-xs font-black bg-blue-600 text-white font-mono">
+                Booth #{boothNumber}
+              </span>
+            </div>
+            <div>
+              <span className="text-[11px] text-slate-400 block mb-0.5">Polling Station &amp; Hall:</span>
+              <p className="font-extrabold text-slate-900 dark:text-white text-sm">
+                {pollingStation}
+              </p>
+              <p className="text-[11px] text-slate-500 mt-0.5">
+                Navbharat High School Ground Floor, Hall No 4, Kothrud Depot Road, Pune 411038
+              </p>
+            </div>
+            <div className="pt-2 flex items-center justify-between border-t border-slate-200 dark:border-slate-700">
+              <span className="text-[11px] font-mono text-slate-500">
+                GPS Coordinates: 18.5089° N, 73.8152° E
+              </span>
+              <a
+                href="https://maps.google.com/?q=18.5089,73.8152"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline"
+              >
+                <span>Open in Maps</span>
+                <ExternalLink className="w-3 h-3" />
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ===================================================================== */}
+      {/* SECTION 4: ELECTION & ELECTORAL ROLL INFORMATION (Screenshot 5)       */}
+      {/* ===================================================================== */}
+      <div id="sec-election" className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 shadow-xs space-y-5">
+        <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-purple-100 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 flex items-center justify-center font-bold">
+              <Vote className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className="font-black text-slate-900 dark:text-white text-base">
+                Election &amp; Electoral Roll Information
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Official booth classification, slip generation history, and verified turnout tracking
+              </p>
+            </div>
+          </div>
+          <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
+            Final Roll Publication: Verified
+          </span>
+        </div>
+
+        {/* 4 Status Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+          <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
+            <span className="text-slate-400 block text-[11px] mb-1">Voter Status:</span>
+            <span className="font-black text-emerald-600 dark:text-emerald-400 text-sm flex items-center gap-1">
+              <Check className="w-3.5 h-3.5" />
+              Active on Official Roll
+            </span>
+          </div>
+
+          <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
+            <span className="text-slate-400 block text-[11px] mb-1">Voter Classification:</span>
+            <span className="font-black text-slate-900 dark:text-white text-sm">Priority Core Voter</span>
+          </div>
+
+          <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
+            <span className="text-slate-400 block text-[11px] mb-1">Part &amp; Serial Sequence:</span>
+            <span className="font-mono font-black text-slate-900 dark:text-white text-sm">
+              Part {partNumber} • Serial #{serialNumber}
+            </span>
+          </div>
+
+          <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
+            <span className="text-slate-400 block text-[11px] mb-1">Voter Slip Delivery Status:</span>
+            <span className="font-black text-emerald-600 dark:text-emerald-400 text-sm flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-emerald-500" />
+              PRINTED
+            </span>
+          </div>
+        </div>
+
+        {/* Historical Turnout Track Record (5 Elections row) */}
+        <div className="space-y-2 pt-2">
+          <h4 className="font-extrabold text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            Historical Turnout Track Record
+          </h4>
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-center text-xs">
+            {[
+              { year: "2024 Lok Sabha", status: "VOTED", date: "May 2024" },
+              { year: "2019 Vidhan Sabha", status: "VOTED", date: "Oct 2019" },
+              { year: "2019 Lok Sabha", status: "VOTED", date: "Apr 2019" },
+              { year: "2017 PMC Civic", status: "VOTED", date: "Feb 2017" },
+              { year: "2014 Lok Sabha", status: "VOTED", date: "Apr 2014" },
+            ].map((elec) => (
+              <div
+                key={elec.year}
+                className="p-3 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-1"
+              >
+                <div className="font-bold text-slate-800 dark:text-slate-200 text-[11px]">{elec.year}</div>
+                <span className="inline-block px-2 py-0.5 rounded-md text-[10px] font-black bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                  {elec.status}
+                </span>
+                <div className="text-[10px] text-slate-400">{elec.date}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* ===================================================================== */}
+      {/* SECTION 5: OCCUPATION, PROFILE & WELFARE SCHEMES (Screenshot 6)       */}
+      {/* ===================================================================== */}
+      <div id="sec-occupation" className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 shadow-xs space-y-4">
+        <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-teal-100 dark:bg-teal-950/60 text-teal-600 dark:text-teal-400 flex items-center justify-center font-bold">
+              <Building2 className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className="font-black text-slate-900 dark:text-white text-base">
+                Occupation, Profile &amp; Welfare Schemes
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Socio-economic tier, employment background, and government beneficiary records
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={() => showToast("info", "Edit Profile", "Socio-economic profile editor ready.")}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold transition shadow-2xs cursor-pointer"
+          >
+            <Edit3 className="w-3.5 h-3.5" />
+            <span>Edit Profile</span>
+          </button>
+        </div>
+
+        {/* 4 Socio-Economic Attributes */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 text-xs">
+          <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
+            <span className="text-[11px] font-medium text-slate-400 block mb-1">Primary Occupation:</span>
+            <span className="font-black text-slate-900 dark:text-white text-sm">{voter.occupation || "Student"}</span>
+          </div>
+
+          <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
+            <span className="text-[11px] font-medium text-slate-400 block mb-1">Employment Status:</span>
+            <span className="font-black text-slate-900 dark:text-white text-sm">Self-Employed / Business Owner</span>
+          </div>
+
+          <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
+            <span className="text-[11px] font-medium text-slate-400 block mb-1">Estimated Income Tier:</span>
+            <span className="font-black text-blue-600 dark:text-blue-400 text-sm">Middle Income Tier (MIG)</span>
+          </div>
+
+          <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
+            <span className="text-[11px] font-medium text-slate-400 block mb-1">Communication Preference:</span>
+            <span className="font-black text-slate-900 dark:text-white text-sm">WhatsApp &amp; In-Person Visits</span>
+          </div>
+        </div>
+
+        {/* Government Welfare Schemes Pill Row */}
+        <div className="space-y-2 pt-1">
+          <span className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
+            Availing Government Welfare Schemes:
+          </span>
+          <div className="flex items-center gap-2 flex-wrap">
+            {[
+              "Ladki Bahin Yojana (Family Beneficiary)",
+              "Ayushman Bharat Golden Card",
+              "PM Awas Yojana (Subsidized Housing)",
+              "PM Mudra Loan Scheme",
+            ].map((scheme) => (
+              <span
+                key={scheme}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800"
+              >
+                <Check className="w-3.5 h-3.5 text-emerald-600" />
+                <span>{scheme}</span>
+              </span>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* ===================================================================== */}
+      {/* SECTION 6: COMMUNITY & LOCAL STAKEHOLDER GROUPS (Screenshot 7)        */}
+      {/* ===================================================================== */}
+      <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 shadow-xs space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-teal-100 dark:bg-teal-950/60 text-teal-600 dark:text-teal-400 flex items-center justify-center font-bold">
+              <Users className="w-4 h-4" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h3 className="font-black text-slate-900 dark:text-white text-base">
+                  Community &amp; Local Stakeholder Groups
+                </h3>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
+                  {electorStatus || "Not Disclosed"}
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Voluntary and verified stakeholder memberships across agricultural, cooperative, trade, and grassroots collectives.
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              onClick={() => showToast("info", "Not Associated", "Elector recorded as Not Associated.")}
+              className="px-2.5 py-1 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+            >
+              Not Associated
+            </button>
+            <button
+              onClick={() => showToast("info", "Not Disclosed", "Recorded as Not Disclosed.")}
+              className="px-2.5 py-1 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+            >
+              Not Disclosed
+            </button>
+            <button
+              onClick={() => showToast("info", "Assign Group", "Community group assigner ready.")}
+              className="px-3 py-1 text-xs font-bold rounded-lg bg-teal-600 hover:bg-teal-700 text-white cursor-pointer"
+            >
+              + Assign Group
+            </button>
+          </div>
+        </div>
+
+        {/* Privacy Policy Banner */}
+        <div className="p-3 rounded-2xl bg-teal-50/50 dark:bg-teal-950/20 border border-teal-200/60 dark:border-teal-900/40 text-xs text-teal-900 dark:text-teal-200 flex items-start gap-2">
+          <Shield className="w-4 h-4 text-teal-600 shrink-0 mt-0.5" />
+          <p>
+            <strong>Privacy &amp; Voluntary Declaration Policy:</strong> All community associations must be voluntarily declared or directly validated. Group membership is strictly never inferred from elector name, caste, religion, address, or other personal characteristics.
+          </p>
+        </div>
+
+        {/* Content Box: Allocations or No Association Disclosed */}
+        {communityAllocations && communityAllocations.length > 0 ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {communityAllocations.map((alloc) => (
+              <div
+                key={alloc.id}
+                className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 space-y-1.5"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-xs text-slate-900 dark:text-white">
+                    {alloc.groupName}
+                  </span>
+                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-teal-100 text-teal-800 dark:bg-teal-900 dark:text-teal-200">
+                    {alloc.verificationStatus}
+                  </span>
+                </div>
+                <div className="text-[11px] text-slate-600 dark:text-slate-400">
+                  Designation: <span className="font-semibold text-slate-800 dark:text-slate-200">{alloc.designation}</span>
+                </div>
+                <div className="text-[10px] text-slate-400">
+                  Category: {alloc.category} • Locality: {alloc.villageOrLocality}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="p-8 rounded-2xl bg-slate-50/50 dark:bg-slate-800/30 border border-slate-200/80 dark:border-slate-800 text-center space-y-3">
+            <div className="w-12 h-12 mx-auto rounded-2xl bg-teal-100 dark:bg-teal-950 text-teal-600 flex items-center justify-center">
+              <Users className="w-6 h-6" />
+            </div>
+            <h4 className="font-extrabold text-slate-800 dark:text-slate-200 text-sm">
+              No Voluntary Association Disclosed
+            </h4>
+            <p className="text-xs text-slate-500 max-w-md mx-auto">
+              The elector opted not to disclose community or stakeholder affiliations during survey intake.
+            </p>
+            <button
+              onClick={() => showToast("info", "Assign Association", "Opening voluntary association picker...")}
+              className="px-4 py-2 rounded-xl text-xs font-bold bg-teal-600 hover:bg-teal-700 text-white cursor-pointer shadow-xs inline-flex items-center gap-1.5"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Assign First Group Association</span>
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* ===================================================================== */}
+      {/* SECTION 7: POLITICAL INTEREST & GRASSROOTS ORIENTATION (Screenshot 8) */}
+      {/* ===================================================================== */}
+      <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 shadow-xs space-y-4">
+        <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-indigo-100 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold">
+              <Shield className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className="font-black text-slate-900 dark:text-white text-base">
+                Political Interest &amp; Grassroots Orientation
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Surveyor-verified political leaning, influence scope, and community standing
+              </p>
+            </div>
+          </div>
+          <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+            Role Restricted Data
+          </span>
+        </div>
+
+        {/* Permissions Notice Box */}
+        <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300 flex items-start gap-2">
+          <AlertCircle className="w-4 h-4 text-blue-500 shrink-0 mt-0.5" />
+          <p>
+            <strong>Permissions Notice:</strong> Sensitive political information is strictly restricted under candidate administration permissions. Political orientation is recorded only from explicit field survey interactions and is never automatically inferred from personal data.
+          </p>
+        </div>
+
+        {/* Segmented Leaning Buttons */}
+        <div className="space-y-2">
+          <label className="font-bold text-xs text-slate-700 dark:text-slate-300 block">
+            Classify Political Orientation (Admin / Surveyor Control)
+          </label>
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs font-bold">
+            {[
+              { id: "STRONG_SUPPORTER", label: "Strong Supporter" },
+              { id: "LEANING_SUPPORTER", label: "Leaning Supporter" },
+              { id: "NEUTRAL", label: "Neutral / Undecided" },
+              { id: "LEANING_OPPOSITION", label: "Leaning Opposition" },
+              { id: "STRONG_OPPOSITION", label: "Strong Opposition" },
+            ].map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => {
+                  setPoliticalLeaning(opt.id as any);
+                  showToast("info", "Classification Updated", `Set to ${opt.label}`);
+                }}
+                className={`py-2 px-3 rounded-xl border text-center transition cursor-pointer ${
+                  politicalLeaning === opt.id
+                    ? "bg-[#1D61E0] text-white border-[#1D61E0] shadow-sm font-black"
+                    : "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Grassroots & Voter Psychology 2 Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
+          <div className="p-4 rounded-2xl bg-purple-50/40 dark:bg-purple-950/20 border border-purple-200/80 dark:border-purple-900/60 space-y-1">
+            <span className="font-black text-xs text-purple-900 dark:text-purple-300 flex items-center gap-1.5">
+              <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
+              Grassroots Influence Classification
+            </span>
+            <p className="font-bold text-slate-900 dark:text-white text-sm">
+              Vyapar Mandal Committee Member
+            </p>
+          </div>
+
+          <div className="p-4 rounded-2xl bg-blue-50/40 dark:bg-blue-950/20 border border-blue-200/80 dark:border-blue-900/60 space-y-1">
+            <span className="font-black text-xs text-blue-900 dark:text-blue-300 flex items-center gap-1.5">
+              <Tag className="w-3.5 h-3.5 text-blue-500" />
+              Personality &amp; Voter Psychology Profile
+            </span>
+            <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+              Respected elder in society block. Values civic delivery and water pipeline maintenance. Direct influence on 20-25 shopkeeper families in lane 3.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* ===================================================================== */}
+      {/* SECTION 8: FAMILY & HOUSEHOLD LINKAGE (Screenshot 9)                  */}
+      {/* ===================================================================== */}
+      <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 shadow-xs space-y-4">
+        <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-blue-100 dark:bg-blue-950/60 text-[#1D61E0] dark:text-blue-400 flex items-center justify-center font-bold">
+              <Users className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className="font-black text-slate-900 dark:text-white text-base">
+                Family &amp; Household Linkage (3 Members)
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Mapped based on shared residential address, part sequence, and family head linkage
+              </p>
+            </div>
+          </div>
+          <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-blue-50 dark:bg-blue-950 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+            Head of Family: {voter.fullName}
+          </span>
+        </div>
+
+        {/* 3 Family Member Cards (Reference Screenshot 9) */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+          {[
+            {
+              name: "Ramesh Vasantrao Deshmukh",
+              role: "Husband",
+              epic: "MH34089212",
+              sr: 43,
+              age: 52,
+              gender: "Male",
+              booth: boothNumber,
+              leaning: "STRONG SUPPORTER",
+              color: "text-emerald-600",
+            },
+            {
+              name: "Aditya Ramesh Deshmukh",
+              role: "Son",
+              epic: "MH34089213",
+              sr: 44,
+              age: 21,
+              gender: "Male",
+              booth: boothNumber,
+              leaning: "LEANING SUPPORTER",
+              color: "text-blue-600",
+            },
+            {
+              name: "Shreya Ramesh Deshmukh",
+              role: "Daughter",
+              epic: "MH34089214",
+              sr: 45,
+              age: 19,
+              gender: "Female",
+              booth: boothNumber,
+              leaning: "NEUTRAL",
+              color: "text-slate-500",
+            },
+          ].map((mem) => (
+            <div
+              key={mem.name}
+              className="p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-2 flex flex-col justify-between"
+            >
+              <div>
+                <div className="flex items-center justify-between">
+                  <span className="font-extrabold text-sm text-slate-900 dark:text-white">{mem.name}</span>
+                  <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300">
+                    {mem.role}
+                  </span>
+                </div>
+                <div className="text-[11px] font-mono text-slate-500 mt-1">
+                  EPIC: {mem.epic} • Sr #{mem.sr}
+                </div>
+                <div className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+                  {mem.age} Yrs • {mem.gender} • Booth #{mem.booth}
+                </div>
+              </div>
+              <div className="pt-2 border-t border-slate-200 dark:border-slate-700 flex items-center justify-between">
+                <span className={`font-black text-[11px] uppercase ${mem.color}`}>{mem.leaning}</span>
+                <button
+                  onClick={() => showToast("info", "Family Member", `Opening profile for ${mem.name}...`)}
+                  className="font-bold text-xs text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                >
+                  Open Profile &gt;
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* ===================================================================== */}
+      {/* SECTION 9: FIELD SURVEY HISTORY (Screenshot 10 & 11)                  */}
+      {/* ===================================================================== */}
+      <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 shadow-xs space-y-4">
+        <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-purple-100 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 flex items-center justify-center font-bold">
+              <ClipboardCheck className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className="font-black text-slate-900 dark:text-white text-base">
+                Field Survey History (2 Records)
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Door-to-door feedback, issue intake, and candidate sentiment tracking
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={() => showToast("info", "Conduct Survey", "Field survey form initiated.")}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#1D61E0] hover:bg-blue-700 text-white text-xs font-bold transition shadow-xs cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Conduct New Survey</span>
+          </button>
+        </div>
+
+        <div className="space-y-3">
+          {/* Survey Record 1 */}
+          <div className="p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-2 text-xs">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="font-black text-sm text-slate-900 dark:text-white">
+                  Surveyor: Ganesh Patil (Karyakarta #104)
+                </span>
+                <span className="px-2 py-0.5 rounded-md text-[10px] font-black bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                  COMPLETED
+                </span>
+              </div>
+              <span className="font-mono text-slate-400 text-[11px]">2024-04-10</span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+              <div>
+                <span className="text-slate-400 block mb-0.5">Key Grievance / Issue Raised:</span>
+                <p className="font-bold text-slate-800 dark:text-slate-200">
+                  Morning water pressure problem in 4th floor flats
+                </p>
+              </div>
+              <div>
+                <span className="text-slate-400 block mb-0.5">Opinion on Candidate:</span>
+                <p className="font-bold text-slate-800 dark:text-slate-200">
+                  Highly positive due to work on Kothrud flyover and streetlights
+                </p>
+              </div>
+            </div>
+            <div className="pt-2 border-t border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-[11px]">
+              <span className="font-black text-blue-600 dark:text-blue-400">
+                Likelihood to Vote: Definite (10/10)
+              </span>
+              <span className="text-slate-500 italic">
+                Note: Whole family confirmed support. Requested candidate to attend society festival.
+              </span>
+            </div>
+          </div>
+
+          {/* Survey Record 2 */}
+          <div className="p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-2 text-xs">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="font-black text-sm text-slate-900 dark:text-white">
+                  Surveyor: Pooja Jadhav (Karyakarta #109)
+                </span>
+                <span className="px-2 py-0.5 rounded-md text-[10px] font-black bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                  COMPLETED
+                </span>
+              </div>
+              <span className="font-mono text-slate-400 text-[11px]">2024-02-14</span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+              <div>
+                <span className="text-slate-400 block mb-0.5">Key Grievance / Issue Raised:</span>
+                <p className="font-bold text-slate-800 dark:text-slate-200">
+                  Need pedestrian crossing near Navbharat School
+                </p>
+              </div>
+              <div>
+                <span className="text-slate-400 block mb-0.5">Opinion on Candidate:</span>
+                <p className="font-bold text-slate-800 dark:text-slate-200">Favorable</p>
+              </div>
+            </div>
+            <div className="pt-2 border-t border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-[11px]">
+              <span className="font-black text-blue-600 dark:text-blue-400">
+                Likelihood to Vote: Definite (9/10)
+              </span>
+              <span className="text-slate-500 italic">
+                Note: Follow-up required on pedestrian crossing request.
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ===================================================================== */}
+      {/* SECTION 10: OFFICE INTERACTION & VISIT HISTORY (Screenshot 12)        */}
+      {/* ===================================================================== */}
+      <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 shadow-xs space-y-4">
+        <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center font-bold">
+              <Building2 className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className="font-black text-slate-900 dark:text-white text-base">
+                Office Interaction &amp; Visit History (2 Visits)
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                In-person visits to constituency office, representations, and discussions
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={() => showToast("info", "Add Office Visit", "Office visitor logger initialized.")}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold transition shadow-xs cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Add Office Visit</span>
+          </button>
+        </div>
+
+        <div className="space-y-3 text-xs">
+          {/* Visit 1 */}
+          <div className="p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="font-black text-sm text-slate-900 dark:text-white">
+                Grievance Follow-up &amp; PM Awas Yojana verification
+              </span>
+              <span className="font-mono text-slate-400 text-[11px]">2024-04-02 11:30 AM</span>
+            </div>
+            <p className="text-slate-700 dark:text-slate-300">
+              Discussed water pressure issue resolution and verified PM Awas subsidy acknowledgment documents.
+            </p>
+            <div className="pt-2 border-t border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between text-[11px]">
+              <span className="text-slate-500">
+                Staff In-Charge: <strong>Rohit Shinde (Constituency Office Secretary)</strong>
+              </span>
+              <span className="text-amber-600 dark:text-amber-400 font-bold">
+                Follow-up Scheduled: 2024-04-18
+              </span>
+            </div>
+          </div>
+
+          {/* Visit 2 */}
+          <div className="p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="font-black text-sm text-slate-900 dark:text-white">
+                Voter Roll correction acknowledgment &amp; Senior Citizen ID submission
+              </span>
+              <span className="font-mono text-slate-400 text-[11px]">2024-01-22 04:00 PM</span>
+            </div>
+            <p className="text-slate-700 dark:text-slate-300">
+              Provided application slip for Form 8 address correction. Reassurance given on booth mapping.
+            </p>
+            <div className="pt-2 border-t border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between text-[11px]">
+              <span className="text-slate-500">
+                Staff In-Charge: <strong>Priyanka Deshmukh (Public Relations Desk)</strong>
+              </span>
+              <span className="text-slate-400">Follow-up Scheduled: 2024-02-10</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ===================================================================== */}
+      {/* SECTION 11: CONSTITUENCY GRIEVANCE TICKETS (Screenshot 13)            */}
+      {/* ===================================================================== */}
+      <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 shadow-xs space-y-4">
+        <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center font-bold">
+              <AlertCircle className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className="font-black text-slate-900 dark:text-white text-base">
+                Constituency Grievance Tickets (2)
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Civic issues, public works petitions, and resolution tracking
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={() => showToast("info", "New Ticket", "Constituency issue tracker opened.")}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#1D61E0] hover:bg-blue-700 text-white text-xs font-bold transition shadow-xs cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Create New Ticket</span>
+          </button>
+        </div>
+
+        <div className="space-y-3 text-xs">
+          {/* Ticket 1 */}
+          <div className="p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-2">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <div className="flex items-center gap-2">
+                <span className="font-mono font-black text-sm text-slate-900 dark:text-white">
+                  TKT-8491 Water Supply
+                </span>
+                <span className="font-mono text-slate-400 text-[11px]">2024-03-22</span>
+                <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300">
+                  HIGH PRIORITY
+                </span>
+              </div>
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                RESOLVED
+              </span>
+            </div>
+            <p className="text-slate-700 dark:text-slate-300">
+              Low water pressure reported during 6:00 AM - 8:00 AM supply slot.
+            </p>
+            <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 text-emerald-900 dark:text-emerald-200 text-[11px]">
+              <strong>Resolution:</strong> PMC water engineering team inspected line 3; valve adjusted on 26 March 2024.
+            </div>
+          </div>
+
+          {/* Ticket 2 */}
+          <div className="p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-2">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <div className="flex items-center gap-2">
+                <span className="font-mono font-black text-sm text-slate-900 dark:text-white">
+                  TKT-9204 Roads &amp; Infrastructure
+                </span>
+                <span className="font-mono text-slate-400 text-[11px]">2024-04-05</span>
+                <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                  MEDIUM PRIORITY
+                </span>
+              </div>
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                IN_PROGRESS
+              </span>
+            </div>
+            <p className="text-slate-700 dark:text-slate-300">
+              Speed breaker requested near Ideal Colony Gate 2 for school pedestrian safety.
+            </p>
+            <div className="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[11px]">
+              <strong>Resolution:</strong> Submitted to PMC Traffic Department. Work order scheduled for next budget cycle.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ===================================================================== */}
+      {/* SECTION 12: MULTI-CHANNEL OUTREACH & COMMUNICATION (Screenshot 14)    */}
+      {/* ===================================================================== */}
+      <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 shadow-xs space-y-4">
+        <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold">
+              <MessageCircle className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className="font-black text-slate-900 dark:text-white text-base">
+                Multi-Channel Outreach &amp; Communication History
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Log of automated campaigns, WhatsApp deliveries, and telephonic engagements
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => showToast("info", "Send WhatsApp", `Opening WhatsApp composer for ${primaryPhone}...`)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-xs font-bold hover:bg-emerald-50 dark:hover:bg-emerald-950/40 cursor-pointer"
+            >
+              <MessageCircle className="w-3.5 h-3.5" />
+              <span>Send WhatsApp</span>
+            </button>
+            <a
+              href={`tel:${primaryPhone}`}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-blue-300 dark:border-blue-800 text-blue-700 dark:text-blue-300 text-xs font-bold hover:bg-blue-50 dark:hover:bg-blue-950/40 cursor-pointer"
+            >
+              <Phone className="w-3.5 h-3.5" />
+              <span>Call Voter</span>
+            </a>
+          </div>
+        </div>
+
+        <div className="space-y-2.5 text-xs">
+          {/* Outreach 1 */}
+          <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-1">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="px-2 py-0.5 rounded-md text-[10px] font-black bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 font-mono">
+                  WHATSAPP
+                </span>
+                <span className="font-bold text-slate-900 dark:text-white">Voter Slip &amp; Polling Station Card</span>
+              </div>
+              <div className="flex items-center gap-2 text-[11px]">
+                <span className="text-emerald-600 font-black">DELIVERED</span>
+                <span className="text-slate-400 font-mono">2024-04-15 11:30 AM</span>
+              </div>
+            </div>
+            <p className="text-slate-600 dark:text-slate-300 text-[11px]">
+              Digital slip image sent with booth location and QR code link.
+            </p>
+          </div>
+
+          {/* Outreach 2 */}
+          <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-1">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="px-2 py-0.5 rounded-md text-[10px] font-black bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 font-mono">
+                  VOICE_CALL
+                </span>
+                <span className="font-bold text-slate-900 dark:text-white">Candidate Appeal by Adv. Vikram Patil</span>
+              </div>
+              <div className="flex items-center gap-2 text-[11px]">
+                <span className="text-blue-600 font-black">RESPONDED</span>
+                <span className="text-slate-400 font-mono">2024-04-12 06:15 PM</span>
+              </div>
+            </div>
+            <p className="text-slate-600 dark:text-slate-300 text-[11px]">
+              Listened for 42s; selected '1' to confirm voting support.
+            </p>
+          </div>
+
+          {/* Outreach 3 */}
+          <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-1">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="px-2 py-0.5 rounded-md text-[10px] font-black bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 font-mono">
+                  IN_PERSON
+                </span>
+                <span className="font-bold text-slate-900 dark:text-white">Door-to-Door Outreach Week 3</span>
+              </div>
+              <div className="flex items-center gap-2 text-[11px]">
+                <span className="text-amber-600 font-black">RESPONDED</span>
+                <span className="text-slate-400 font-mono">2024-04-08 10:00 AM</span>
+              </div>
+            </div>
+            <p className="text-slate-600 dark:text-slate-300 text-[11px]">
+              Brochure handed over by local booth team.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* ===================================================================== */}
+      {/* SECTION 13: OFFICIAL ELECTORAL ARTIFACTS & DOCUMENTS (Screenshot 14)  */}
+      {/* ===================================================================== */}
+      <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 shadow-xs space-y-4">
+        <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-purple-100 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 flex items-center justify-center font-bold">
+              <FileText className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className="font-black text-slate-900 dark:text-white text-base">
+                Official Electoral Artifacts &amp; Documents (3)
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Generated voter slips, Form 8 representations, and civil ID copies
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={() => showToast("info", "Upload Document", "Secure document upload window opened.")}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#1D61E0] hover:bg-blue-700 text-white text-xs font-bold transition shadow-xs cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Upload Document</span>
+          </button>
+        </div>
+
+        <div className="space-y-2.5 text-xs">
+          {[
+            {
+              name: "Voter_Information_Slip_MH34089211.pdf",
+              sub: "Official Slip (Generated) • 342 KB • Uploaded 2024-04-14",
+            },
+            {
+              name: "Booth_Mapping_Certificate.pdf",
+              sub: "ECI Form 8 Record • 1.2 MB • Uploaded 2024-01-20",
+            },
+            {
+              name: "Aadhaar_Address_Verification_Copy.pdf",
+              sub: "Identity Proof Verification • 820 KB • Uploaded 2024-01-18",
+            },
+          ].map((doc) => (
+            <div
+              key={doc.name}
+              className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 flex items-center justify-between"
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-blue-100 dark:bg-blue-950 text-blue-600 flex items-center justify-center">
+                  <FileText className="w-4 h-4" />
+                </div>
+                <div>
+                  <span className="font-mono font-bold text-slate-900 dark:text-white block">{doc.name}</span>
+                  <span className="text-[11px] text-slate-400">{doc.sub}</span>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => showToast("info", "Document Preview", `Opening ${doc.name}...`)}
+                  className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 font-bold text-xs hover:bg-slate-100 cursor-pointer"
+                >
+                  View
+                </button>
+                <button
+                  onClick={() => showToast("success", "Download", `Downloading ${doc.name}...`)}
+                  className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 cursor-pointer"
+                  title="Download File"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* ===================================================================== */}
+      {/* SECTION 14: VOTER CLASSIFICATION & CUSTOM SEGMENTATION TAGS (15)      */}
+      {/* ===================================================================== */}
+      <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 shadow-xs space-y-4">
+        <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-teal-100 dark:bg-teal-950/60 text-teal-600 dark:text-teal-400 flex items-center justify-center font-bold">
+              <Tag className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className="font-black text-slate-900 dark:text-white text-base">
+                Voter Classification &amp; Custom Segmentation Tags
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Segment voters into targeted campaign broadcasts and specialized karyakarta squads
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={() => setIsAddingTag(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold transition shadow-2xs cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Add Custom Tag</span>
+          </button>
+        </div>
+
+        {/* Active Tags list */}
+        <div className="space-y-1.5">
+          <span className="text-[11px] font-black uppercase text-slate-400 tracking-wider">
+            Active Tags ({tags.length})
+          </span>
+          <div className="flex items-center gap-2 flex-wrap pt-1">
+            {tags.map((tag) => (
+              <span
+                key={tag}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800/80 shadow-2xs"
+              >
+                <span>{tag}</span>
+                <button
+                  type="button"
+                  onClick={() => handleRemoveTag(tag)}
+                  className="hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer"
+                  title="Remove Tag"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            ))}
+
+            {isAddingTag && (
+              <div className="inline-flex items-center gap-1 bg-white dark:bg-slate-800 border border-blue-400 rounded-full px-2 py-0.5">
+                <input
+                  type="text"
+                  value={newTagInput}
+                  onChange={(e) => setNewTagInput(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && handleAddTag()}
+                  placeholder="Type tag name..."
+                  className="text-xs bg-transparent outline-none px-1 w-32"
+                  autoFocus
+                />
+                <button onClick={handleAddTag} className="text-emerald-600 font-bold text-xs">
+                  Add
+                </button>
+                <button onClick={() => setIsAddingTag(false)} className="text-slate-400">
+                  <X className="w-3 h-3" />
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* 3 Summary Attribute Boxes */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-2 text-xs">
+          <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
+            <span className="text-slate-400 text-[11px] block mb-1">Primary Segment:</span>
+            <span className="font-black text-slate-900 dark:text-white text-sm">
+              Urban Merchant Middle Class
+            </span>
+          </div>
+
+          <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
+            <span className="text-slate-400 text-[11px] block mb-1">Mobilization Priority:</span>
+            <span className="font-black text-emerald-600 dark:text-emerald-400 text-sm">
+              High (Morning Slot Voter)
+            </span>
+          </div>
+
+          <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
+            <span className="text-slate-400 text-[11px] block mb-1">Assigned Karyakarta:</span>
+            <span className="font-black text-slate-900 dark:text-white text-sm">
+              Ramesh M. More
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* ===================================================================== */}
+      {/* SECTION 15: CHRONOLOGICAL ACTIVITY TIMELINE (Screenshot 15)           */}
+      {/* ===================================================================== */}
+      <div id="sec-timeline" className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 shadow-xs space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-blue-100 dark:bg-blue-950/60 text-[#1D61E0] dark:text-blue-400 flex items-center justify-center font-bold">
+              <Clock className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className="font-black text-slate-900 dark:text-white text-base">
+                Chronological Activity &amp; Interaction Timeline
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Complete audit trail of surveys, office visits, ticket updates, and messaging
+              </p>
+            </div>
+          </div>
+
+          {/* Timeline Filter Pills (Reference Screenshot 15) */}
+          <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl text-xs font-bold flex-wrap">
+            {(["ALL", "SURVEY", "TICKET", "COMMUNICATION", "OFFICE", "SYSTEM"] as const).map((filter) => (
+              <button
+                key={filter}
+                onClick={() => setTimelineFilter(filter)}
+                className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
+                  timelineFilter === filter
+                    ? "bg-blue-600 text-white shadow-2xs"
+                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                }`}
+              >
+                {filter}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Timeline Entries */}
+        <div className="relative pl-6 space-y-6 before:absolute before:left-2.5 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200 dark:before:bg-slate-800 pt-2">
+          {/* Item 1: Digital Voter Slip */}
+          <div className="relative">
+            <div className="absolute -left-[19px] top-1 w-3.5 h-3.5 rounded-full bg-blue-600 border-2 border-white dark:border-slate-900" />
+            <div className="p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-1.5 text-xs">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className="font-black text-sm text-slate-900 dark:text-white">
+                    Digital Voter Slip Delivered via WhatsApp
+                  </span>
+                  <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 font-mono">
+                    SLIP
+                  </span>
+                </div>
+                <span className="font-mono text-slate-400 text-[11px]">2024-04-15 11:30 AM</span>
+              </div>
+              <p className="text-slate-600 dark:text-slate-300">
+                Official digital voter slip sent to {primaryPhone} with verified status.
+              </p>
+              <div className="text-[11px] text-slate-400 pt-1 border-t border-slate-200 dark:border-slate-700">
+                Action performed by: <strong>WhatsApp Bot Dispatcher</strong>
+              </div>
+            </div>
+          </div>
+
+          {/* Item 2: Door-to-Door Survey Completed */}
+          <div className="relative">
+            <div className="absolute -left-[19px] top-1 w-3.5 h-3.5 rounded-full bg-purple-600 border-2 border-white dark:border-slate-900" />
+            <div className="p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-1.5 text-xs">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className="font-black text-sm text-slate-900 dark:text-white">
+                    Door-to-Door Field Survey Completed
+                  </span>
+                  <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300 font-mono">
+                    SURVEY
+                  </span>
+                </div>
+                <span className="font-mono text-slate-400 text-[11px]">2024-04-10 03:15 PM</span>
+              </div>
+              <p className="text-slate-600 dark:text-slate-300">
+                Karyakarta recorded high intent to vote (10/10) and noted water pipeline grievance.
+              </p>
+              <div className="text-[11px] text-slate-400 pt-1 border-t border-slate-200 dark:border-slate-700">
+                Action performed by: <strong>Ganesh Patil (Karyakarta #104)</strong>
+              </div>
+            </div>
+          </div>
+
+          {/* Item 3: Grievance Ticket Resolved */}
+          <div className="relative">
+            <div className="absolute -left-[19px] top-1 w-3.5 h-3.5 rounded-full bg-emerald-600 border-2 border-white dark:border-slate-900" />
+            <div className="p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-1.5 text-xs">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className="font-black text-sm text-slate-900 dark:text-white">
+                    Grievance Ticket Resolved (TKT-8491)
+                  </span>
+                  <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 font-mono">
+                    TICKET
+                  </span>
+                </div>
+                <span className="font-mono text-slate-400 text-[11px]">2024-03-26 05:00 PM</span>
+              </div>
+              <p className="text-slate-600 dark:text-slate-300">
+                PMC engineering team completed pressure regulation on Line 3. Citizen acknowledged resolution.
+              </p>
+              <div className="text-[11px] text-slate-400 pt-1 border-t border-slate-200 dark:border-slate-700">
+                Action performed by: <strong>Rohit Shinde (Constituency Office Secretary)</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ===================================================================== */}
+      {/* MODALS: CONFIRM VOTE & AUTHORIZED CORRECTION                          */}
+      {/* ===================================================================== */}
+      {isConfirmVoteOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 max-w-md w-full p-6 shadow-2xl space-y-4 animate-scaleUp">
+            <div className="flex items-center gap-3">
+              <div className="w-11 h-11 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 flex items-center justify-center text-emerald-600">
+                <Vote className="w-6 h-6" />
+              </div>
+              <div>
+                <h3 className="font-black text-slate-900 dark:text-white text-base">
+                  Confirm Voter Turnout Entry
+                </h3>
+                <p className="text-xs text-slate-500">Record immutable polling day voting status</p>
+              </div>
+            </div>
+
+            <p className="text-xs text-slate-700 dark:text-slate-300">
+              Are you sure you want to mark <strong>{voter.fullName}</strong> (EPIC:{" "}
+              <span className="font-mono font-bold text-blue-600">{voter.epicNumber}</span>) as{" "}
+              <strong className="text-emerald-600">VOTED</strong> at Booth #{boothNumber}?
+            </p>
+
+            <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800 text-[11px] text-slate-500 space-y-1">
+              <div>• Exact voting timestamp will be recorded.</div>
+              <div>• Your user identity will be appended to the ECI audit log.</div>
+              <div>• Live turnout calculations across the constituency will update immediately.</div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setIsConfirmVoteOpen(false)}
+                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-bold text-xs hover:bg-slate-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmVote}
+                className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs cursor-pointer flex items-center gap-1.5"
+              >
+                <Check className="w-3.5 h-3.5" />
+                <span>Yes, Confirm Voted</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {isCorrectionOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 max-w-md w-full p-6 shadow-2xl space-y-4 animate-scaleUp">
+            <div className="flex items-center gap-3">
+              <div className="w-11 h-11 rounded-2xl bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 flex items-center justify-center text-amber-600">
+                <RotateCcw className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="font-black text-slate-900 dark:text-white text-base">
+                  Authorized Turnout Status Correction
+                </h3>
+                <p className="text-xs text-slate-500">Revert or correct voting record with audit reasoning</p>
+              </div>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                  Justification for Status Correction *
+                </label>
+                <select
+                  value={correctionReason}
+                  onChange={(e) => setCorrectionReason(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-medium"
+                >
+                  <option value="Wrong EPIC identity verified at booth">Wrong EPIC identity verified at booth</option>
+                  <option value="Clerical / accidental double-tap entry">Clerical / accidental double-tap entry</option>
+                  <option value="Elector left booth before casting ballot">Elector left booth before casting ballot</option>
+                  <option value="Presiding officer audit correction">Presiding officer audit correction</option>
+                  <option value="Other administrative adjustment">Other administrative adjustment</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                  Additional Audit Notes (Optional)
+                </label>
+                <textarea
+                  rows={2}
+                  value={correctionCustomNote}
+                  onChange={(e) => setCorrectionCustomNote(e.target.value)}
+                  placeholder="Provide any specific verification reference or presiding officer note..."
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-medium focus:outline-none focus:ring-1 focus:ring-blue-500"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setIsCorrectionOpen(false)}
+                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-bold text-xs hover:bg-slate-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleExecuteCorrection}
+                className="px-5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shadow-xs cursor-pointer flex items-center gap-1.5"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Revert to Not Voted</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

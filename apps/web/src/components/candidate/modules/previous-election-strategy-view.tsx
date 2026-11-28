@@ -451,7 +451,7 @@ export function PreviousElectionStrategyView() {
                   </div>
                   <div className="flex items-center gap-1.5">
                     <FileSpreadsheet className="w-3.5 h-3.5 text-blue-400" />
-                    <span>Custom Reports & Exports</span>
+                    <span>Historical Data Tables</span>
                   </div>
                 </div>
               </div>
