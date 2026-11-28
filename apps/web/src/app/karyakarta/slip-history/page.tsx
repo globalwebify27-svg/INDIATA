@@ -25,11 +25,21 @@ export default function SlipHistoryPage() {
   const [selectedBooth, setSelectedBooth] = useState<string>("ALL");
   const [selectedVoterForSlip, setSelectedVoterForSlip] = useState<VoterRecord | null>(null);
 
+  // Helper to normalize booth identifiers ("#101", "101", "Booth 101" -> "101")
+  const normalizeBooth = (b?: string | number | null) =>
+    String(b || "")
+      .trim()
+      .replace(/^Booth\s*/i, "")
+      .replace(/^#/, "")
+      .trim();
+
   // Scoped slips based on assigned booths
   const scopedSlips = useMemo(() => {
+    if (!user?.assignedBooths?.length) return slips;
+    const userBooths = user.assignedBooths.map(normalizeBooth);
     return slips.filter((s) => {
-      if (!user?.assignedBooths?.length) return true;
-      return user.assignedBooths.includes(s.boothNumber);
+      const b = normalizeBooth(s.boothNumber);
+      return userBooths.includes(b);
     });
   }, [slips, user]);
 
@@ -37,7 +47,12 @@ export default function SlipHistoryPage() {
   const filteredSlips = useMemo(() => {
     return scopedSlips.filter((s) => {
       if (methodFilter !== "ALL" && s.deliveryMethod !== methodFilter) return false;
-      if (selectedBooth !== "ALL" && s.boothNumber !== selectedBooth) return false;
+      if (
+        selectedBooth !== "ALL" &&
+        normalizeBooth(s.boothNumber) !== normalizeBooth(selectedBooth)
+      ) {
+        return false;
+      }
 
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase().trim();
@@ -244,11 +259,14 @@ export default function SlipHistoryPage() {
             className="px-3 py-2 text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200"
           >
             <option value="ALL">All Booths</option>
-            {user?.assignedBooths?.map((b) => (
-              <option key={b} value={b}>
-                Booth {b}
-              </option>
-            ))}
+            {user?.assignedBooths?.map((b) => {
+              const clean = normalizeBooth(b);
+              return (
+                <option key={clean} value={clean}>
+                  Booth #{clean}
+                </option>
+              );
+            })}
           </select>
         </div>
       </div>
@@ -291,7 +309,7 @@ export default function SlipHistoryPage() {
 
                     <td className="py-3.5 px-4">
                       <span className="font-mono font-bold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                        {slip.boothNumber}
+                        #{normalizeBooth(slip.boothNumber)}
                       </span>
                     </td>
 

@@ -14,10 +14,11 @@ import {
   MapPin,
   Phone,
   Mail,
+  Image as ImageIcon,
 } from "lucide-react";
 import { DistributorLayout } from "../../../distributor/components/distributor-layout";
 import { candidateStore, CandidateProfile } from "../../../distributor/data/candidate-store";
-import { EditCandidateModal } from "../../../distributor/components/edit-candidate-modal";
+import { EditCandidateModal, EditCandidateTabKey } from "../../../distributor/components/edit-candidate-modal";
 import { Badge } from "@rajtantra/ui/feedback";
 
 export default function CandidatesDirectoryPage() {
@@ -30,8 +31,9 @@ export default function CandidatesDirectoryPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 6;
 
-  // Selected candidate for Quick Edit Modal
+  // Selected candidate and tab for Quick Edit Modal
   const [editingCandidate, setEditingCandidate] = useState<CandidateProfile | null>(null);
+  const [editModalTab, setEditModalTab] = useState<EditCandidateTabKey>("personal");
 
   // Subscribe to central candidate store for instant reactivity
   useEffect(() => {
@@ -329,12 +331,29 @@ export default function CandidatesDirectoryPage() {
                           {/* Quick Edit Basic Info */}
                           <button
                             type="button"
-                            onClick={() => setEditingCandidate(cand)}
+                            onClick={() => {
+                              setEditingCandidate(cand);
+                              setEditModalTab("personal");
+                            }}
                             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold text-slate-700 dark:text-[#F8FAFC] hover:bg-slate-100 dark:hover:bg-[#243247] border border-slate-200 dark:border-[#3E4F68] transition cursor-pointer"
                             title="Edit Candidate Information"
                           >
                             <Edit className="w-3 h-3 text-blue-600 dark:text-[#2087FE]" />
                             <span>Edit</span>
+                          </button>
+
+                          {/* Quick Image Manager & Preview */}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingCandidate(cand);
+                              setEditModalTab("images");
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold text-purple-700 dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-950/60 border border-purple-200 dark:border-purple-800 transition cursor-pointer"
+                            title="Upload Candidate Images & Live App Preview"
+                          >
+                            <ImageIcon className="w-3 h-3 text-purple-600 dark:text-purple-400" />
+                            <span>Images</span>
                           </button>
 
                           {/* View Profile & Images */}
@@ -477,15 +496,33 @@ export default function CandidatesDirectoryPage() {
                 </div>
 
                 {/* Card Actions Footer */}
-                <div className="mt-4 pt-2 flex items-center justify-between gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setEditingCandidate(cand)}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold text-slate-700 dark:text-[#F8FAFC] hover:bg-slate-100 dark:hover:bg-[#243247] border border-slate-200 dark:border-[#3E4F68] transition cursor-pointer"
-                  >
-                    <Edit className="w-3.5 h-3.5 text-blue-600 dark:text-[#2087FE]" />
-                    <span>Edit Profile</span>
-                  </button>
+                <div className="mt-4 pt-2 flex items-center justify-between gap-1.5 flex-wrap">
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingCandidate(cand);
+                        setEditModalTab("personal");
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold text-slate-700 dark:text-[#F8FAFC] hover:bg-slate-100 dark:hover:bg-[#243247] border border-slate-200 dark:border-[#3E4F68] transition cursor-pointer"
+                    >
+                      <Edit className="w-3.5 h-3.5 text-blue-600 dark:text-[#2087FE]" />
+                      <span>Edit</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingCandidate(cand);
+                        setEditModalTab("images");
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold text-purple-700 dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-950/60 border border-purple-200 dark:border-purple-800 transition cursor-pointer"
+                      title="Upload Candidate Images & Live App Preview"
+                    >
+                      <ImageIcon className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
+                      <span>Images</span>
+                    </button>
+                  </div>
 
                   <Link
                     href={`/distributor/candidates/${cand.id}`}
@@ -506,6 +543,7 @@ export default function CandidatesDirectoryPage() {
         <EditCandidateModal
           isOpen={!!editingCandidate}
           candidate={editingCandidate}
+          initialTab={editModalTab}
           onClose={() => setEditingCandidate(null)}
           onSaved={() => {
             setEditingCandidate(null);

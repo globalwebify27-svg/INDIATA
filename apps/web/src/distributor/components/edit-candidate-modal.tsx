@@ -11,28 +11,67 @@ import {
   Sparkles,
   Check,
   Loader2,
+  Image as ImageIcon,
+  Smartphone,
 } from "lucide-react";
 import { CandidateProfile, candidateStore } from "../data/candidate-store";
+import { CandidateImageManager } from "./candidate-image-manager";
+import { CandidateAppPreview } from "./candidate-app-preview";
+
+export type EditCandidateTabKey =
+  | "personal"
+  | "contact"
+  | "party"
+  | "election"
+  | "geography"
+  | "address"
+  | "campaign"
+  | "images"
+  | "preview";
 
 interface EditCandidateModalProps {
   isOpen: boolean;
   onClose: () => void;
   candidate: CandidateProfile;
   onSaved?: (updatedCandidate: CandidateProfile) => void;
+  initialTab?: EditCandidateTabKey;
 }
-
-type TabKey = "personal" | "contact" | "party" | "election" | "geography" | "address" | "campaign";
 
 export function EditCandidateModal({
   isOpen,
   onClose,
   candidate,
   onSaved,
+  initialTab,
 }: EditCandidateModalProps) {
-  const [activeTab, setActiveTab] = useState<TabKey>("personal");
+  const [activeTab, setActiveTab] = useState<EditCandidateTabKey>(initialTab || "personal");
+  const [currentCandidate, setCurrentCandidate] = useState<CandidateProfile>(candidate);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [successToast, setSuccessToast] = useState<string | null>(null);
+
+  // Sync initialTab when modal opens or prop changes
+  useEffect(() => {
+    if (initialTab) {
+      setActiveTab(initialTab);
+    }
+  }, [initialTab]);
+
+  // Sync candidate prop
+  useEffect(() => {
+    setCurrentCandidate(candidate);
+  }, [candidate]);
+
+  // Subscribe to real-time candidate updates (e.g. image uploads)
+  useEffect(() => {
+    const unsubscribe = candidateStore.subscribe(() => {
+      const fresh = candidateStore.getCandidateById(candidate.id);
+      if (fresh) {
+        setCurrentCandidate(fresh);
+      }
+    });
+    return unsubscribe;
+  }, [candidate.id]);
 
   // Form Fields
   // 1. Personal
@@ -264,7 +303,7 @@ export function EditCandidateModal({
     }, 400);
   };
 
-  const navItems: { id: TabKey; label: string; icon: React.ElementType }[] = [
+  const navItems: { id: EditCandidateTabKey; label: string; icon: React.ElementType }[] = [
     { id: "personal", label: "1. Personal", icon: User },
     { id: "contact", label: "2. Contact & Helpline", icon: Phone },
     { id: "party", label: "3. Party & Affiliation", icon: Building },
@@ -272,11 +311,17 @@ export function EditCandidateModal({
     { id: "geography", label: "5. Constituency Locus", icon: MapPin },
     { id: "address", label: "6. Office Address", icon: MapPin },
     { id: "campaign", label: "7. Slogan & Channels", icon: Sparkles },
+    { id: "images", label: "8. Major Images (Upload)", icon: ImageIcon },
+    { id: "preview", label: "9. Live App Preview", icon: Smartphone },
   ];
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/75 backdrop-blur-xs overflow-y-auto animate-in fade-in duration-200">
-      <div className="bg-white dark:bg-[#151E2D] rounded-3xl shadow-2xl border border-slate-200 dark:border-[#29364A] w-full max-w-4xl my-6 overflow-hidden flex flex-col max-h-[92vh]">
+      <div
+        className={`bg-white dark:bg-[#151E2D] rounded-3xl shadow-2xl border border-slate-200 dark:border-[#29364A] w-full ${
+          activeTab === "images" || activeTab === "preview" ? "max-w-6xl" : "max-w-4xl"
+        } my-6 overflow-hidden flex flex-col max-h-[92vh] transition-all`}
+      >
         {/* Modal Header */}
         <div className="p-5 border-b border-slate-100 dark:border-[#29364A] flex items-start justify-between bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 text-white">
           <div className="flex items-center gap-3.5">
@@ -850,6 +895,64 @@ export function EditCandidateModal({
             </div>
           )}
 
+          {/* TAB 8: MAJOR IMAGES & LIVE APP PREVIEW (REQ: Candidate Profile & Image Editing) */}
+          {activeTab === "images" && (
+            <div className="space-y-6">
+              <div className="bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-[#1A2536] dark:to-[#16202E] p-4 rounded-2xl border border-blue-200/60 dark:border-[#29364A] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-blue-600 text-white">
+                      Candidate Assets Hub
+                    </span>
+                    <span className="text-xs font-mono text-slate-500">ID: {currentCandidate.id}</span>
+                  </div>
+                  <h4 className="text-sm font-black text-slate-900 dark:text-white">
+                    Major Campaign Images &amp; App Identity
+                  </h4>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
+                    Upload candidate photo, banner, party emblem, and slip header. Changes update the candidate store and reflect live on the simulated mobile app.
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+                {/* Left Column: Image Manager */}
+                <div className="xl:col-span-7">
+                  <CandidateImageManager
+                    candidate={currentCandidate}
+                    onImagesUpdated={(updated) => {
+                      setCurrentCandidate(updated);
+                      if (onSaved) onSaved(updated);
+                    }}
+                  />
+                </div>
+
+                {/* Right Column: Live Mobile App Preview */}
+                <div className="xl:col-span-5 sticky top-2">
+                  <div className="border border-slate-200 dark:border-[#29364A] rounded-3xl p-3 bg-slate-50 dark:bg-[#111A28]">
+                    <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400 px-2 py-1 mb-2 flex items-center justify-between">
+                      <span className="flex items-center gap-1.5">
+                        <Smartphone className="w-3.5 h-3.5 text-blue-600" />
+                        Live Mobile App Preview
+                      </span>
+                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-400 font-bold">
+                        Real-Time Simulator
+                      </span>
+                    </div>
+                    <CandidateAppPreview candidate={currentCandidate} />
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 9: LIVE APP PREVIEW (STANDALONE) */}
+          {activeTab === "preview" && (
+            <div className="space-y-4">
+              <CandidateAppPreview candidate={currentCandidate} />
+            </div>
+          )}
+
           {/* Modal Actions Footer */}
           <div className="pt-4 border-t border-slate-100 dark:border-[#29364A] flex items-center justify-between gap-3">
             <span className="text-[11px] text-slate-400">
@@ -863,26 +966,28 @@ export function EditCandidateModal({
                 disabled={isSubmitting}
                 className="px-4 py-2 text-xs font-semibold text-slate-600 dark:text-[#94A3B8] hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-colors cursor-pointer disabled:opacity-50"
               >
-                Cancel
+                {activeTab === "images" || activeTab === "preview" ? "Close" : "Cancel"}
               </button>
 
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="px-5 py-2 text-xs font-bold text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 rounded-xl shadow-md flex items-center gap-2 transition-transform active:scale-95 disabled:opacity-60 cursor-pointer"
-              >
-                {isSubmitting ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Saving Changes...</span>
-                  </>
-                ) : (
-                  <>
-                    <Check className="w-4 h-4" />
-                    <span>Save Candidate Profile</span>
-                  </>
-                )}
-              </button>
+              {activeTab !== "images" && activeTab !== "preview" && (
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="px-5 py-2 text-xs font-bold text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 rounded-xl shadow-md flex items-center gap-2 transition-transform active:scale-95 disabled:opacity-60 cursor-pointer"
+                >
+                  {isSubmitting ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Saving Changes...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Check className="w-4 h-4" />
+                      <span>Save Candidate Profile</span>
+                    </>
+                  )}
+                </button>
+              )}
             </div>
           </div>
         </form>

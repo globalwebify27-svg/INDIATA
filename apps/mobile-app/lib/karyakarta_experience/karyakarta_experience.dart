@@ -1358,6 +1358,7 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
+  AppThemeColors get c => widget.c;
   int _quickPage = 0;
   final PageController _quickController = PageController();
 
