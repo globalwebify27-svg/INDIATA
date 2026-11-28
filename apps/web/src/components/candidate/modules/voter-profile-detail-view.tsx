@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   ArrowLeft,
   CheckCircle2,
@@ -61,6 +61,19 @@ export function VoterProfileDetailView({
   onToggleElectionActive,
 }: VoterProfileDetailViewProps) {
   const { showToast } = useToast();
+
+  // Ensure view opens from top whenever profile is opened or active elector changes
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+      const el = document.getElementById("voter-profile-root");
+      if (el) {
+        el.scrollIntoView({ behavior: "instant", block: "start" });
+      }
+    }
+  }, [voter.id, voter.voterCode, voter.epicNumber]);
 
   // Active top navigation tab (Overview, Actions, Personal, Address, Election, Occupation)
   const [activeTab, setActiveTab] = useState<string>("Overview");
@@ -173,7 +186,7 @@ export function VoterProfileDetailView({
   const pollingStation = voter.pollingStation || "Navin Marathi Shala, Shanipar";
 
   return (
-    <div className="space-y-6 animate-fade-in pb-20 text-slate-900 dark:text-slate-100 max-w-7xl mx-auto">
+    <div id="voter-profile-root" className="space-y-6 animate-fade-in pb-20 text-slate-900 dark:text-slate-100 max-w-7xl mx-auto">
       {/* ===================================================================== */}
       {/* TOP HEADER / ACTION BAR                                               */}
       {/* ===================================================================== */}

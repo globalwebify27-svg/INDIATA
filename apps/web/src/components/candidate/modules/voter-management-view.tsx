@@ -1179,7 +1179,6 @@ export function VoterManagementView({
 
   // Local state of electors for reactive updates (defaults to seed, replaced by live DB)
   const [electors, setElectors] = useState<ElectorRecord[]>(SEED_ELECTORS);
-  const [isLiveDbConnected, setIsLiveDbConnected] = useState<boolean>(false);
   const [liveStats, setLiveStats] = useState<any>(null);
 
   // Load Live Database Voters from Backend
@@ -1210,7 +1209,6 @@ export function VoterManagementView({
           const liveList = rawList.map(mapDbVoterToElector);
           if (active) {
             setElectors(liveList);
-            setIsLiveDbConnected(true);
           }
         } else if (votersRes.status === "rejected") {
           console.error("Voters API call rejected:", (votersRes as any).reason);
@@ -1240,6 +1238,16 @@ export function VoterManagementView({
 
   // Selected Voter for Profile View (Continuous full-page view)
   const [selectedVoter, setSelectedVoter] = useState<ElectorRecord | null>(null);
+
+  // Open voter profile and ensure it scrolls directly to the top
+  const handleOpenVoterProfile = (elector: ElectorRecord) => {
+    setSelectedVoter(elector);
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+    }
+  };
 
   // Toggle Turnout Handler (Enhanced with LPIANE Timestamps & Audit Logs)
   const handleToggleTurnout = (voterId: string, customTimestamp?: string, reason?: string) => {
@@ -1988,7 +1996,14 @@ export function VoterManagementView({
     return (
       <ContinuousVoterProfileView
         voter={selectedVoter}
-        onBack={() => setSelectedVoter(null)}
+        onBack={() => {
+          setSelectedVoter(null);
+          if (typeof window !== "undefined") {
+            window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+            document.documentElement.scrollTop = 0;
+            document.body.scrollTop = 0;
+          }
+        }}
         communityAllocations={getAllocationsForElector(selectedVoter.id || selectedVoter.voterCode)}
         electorStatus={getElectorCommunityStatus(selectedVoter.id || selectedVoter.voterCode)}
         isElectionActive={isElectionDayActive}
@@ -2025,20 +2040,6 @@ export function VoterManagementView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {/* Total Voters Pill */}
-          <div className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold shadow-xs ${
-            isLiveDbConnected
-              ? "bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300"
-              : "bg-blue-50/80 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-900/60 text-blue-700 dark:text-blue-400"
-          }`}>
-            <span className={`w-2 h-2 rounded-full ${isLiveDbConnected ? "bg-emerald-500 animate-pulse" : "bg-blue-500"}`} />
-            <span>
-              {isLiveDbConnected
-                ? `Live DB: ${liveStats?.totalElectors ?? electors.length} Electors (Hostinger MySQL)`
-                : "2,48,650 Total Voters"}
-            </span>
-          </div>
-
           {/* Refresh Button */}
           <button
             onClick={handleSyncRoll}
@@ -2145,7 +2146,7 @@ export function VoterManagementView({
           )}
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 gap-2.5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 gap-2.5 sm:gap-3">
           {quickFilterCards.map((card) => {
             const Icon = card.icon;
             const isActive = activeQuickFilter === card.id;
@@ -2157,27 +2158,39 @@ export function VoterManagementView({
                   setCurrentPage(1);
                   showToast("info", "Quick Filter", `Filtered by ${card.label}.`);
                 }}
-                className={`flex items-start gap-2.5 p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                title={`${card.label}: ${card.count}`}
+                className={`group relative flex flex-col justify-between p-2.5 sm:p-3 rounded-2xl border text-left transition-all duration-200 cursor-pointer overflow-hidden min-h-[92px] ${
                   isActive
-                    ? "border-blue-600 bg-blue-50/80 dark:bg-blue-950/50 shadow-xs ring-2 ring-blue-500/30"
-                    : "border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-blue-300 dark:hover:border-slate-700 hover:bg-slate-50/80"
+                    ? "border-blue-600 bg-gradient-to-b from-blue-50/95 to-blue-50/50 dark:from-blue-950/80 dark:to-blue-950/40 shadow-xs ring-2 ring-blue-500/30"
+                    : "border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-blue-300 dark:hover:border-slate-700 hover:bg-slate-50/80 dark:hover:bg-slate-800/60 hover:shadow-2xs hover:-translate-y-0.5"
                 }`}
               >
-                <div className={`w-8 h-8 rounded-lg ${card.iconBg} ${card.iconColor} flex items-center justify-center shrink-0`}>
-                  <Icon className="w-4 h-4" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold block truncate leading-tight">
-                    {card.label}
-                  </span>
-                  <span className="text-sm font-black text-slate-900 dark:text-white block leading-tight font-tabular mt-0.5">
-                    {card.count}
-                  </span>
+                {/* Top Row: Icon + Active Status Badge */}
+                <div className="flex items-center justify-between w-full mb-1.5">
+                  <div className={`w-7 h-7 rounded-lg ${card.iconBg} ${card.iconColor} flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105 shadow-2xs`}>
+                    <Icon className="w-3.5 h-3.5" />
+                  </div>
                   {isActive && (
-                    <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-blue-600 dark:text-blue-400 mt-1 leading-none">
+                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider bg-blue-600 text-white shadow-2xs">
                       <Check className="w-2.5 h-2.5 stroke-[3]" /> Active
                     </span>
                   )}
+                </div>
+
+                {/* Bottom Rows: Prominent Count + Clear Label */}
+                <div className="w-full min-w-0">
+                  <div
+                    className="text-sm sm:text-base xl:text-[17px] font-black text-slate-900 dark:text-white font-mono tracking-tight leading-tight tabular-nums truncate"
+                    title={card.count}
+                  >
+                    {card.count}
+                  </div>
+                  <div
+                    className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5 leading-snug line-clamp-1 group-hover:text-slate-800 dark:group-hover:text-slate-200 transition-colors"
+                    title={card.label}
+                  >
+                    {card.label}
+                  </div>
                 </div>
               </button>
             );
@@ -2995,7 +3008,7 @@ export function VoterManagementView({
                         <div className="space-y-0.5">
                           <div className="flex items-center gap-2 flex-wrap">
                             <button
-                              onClick={() => setSelectedVoter(elector)}
+                              onClick={() => handleOpenVoterProfile(elector)}
                               className="font-bold text-slate-900 dark:text-white hover:text-blue-600 dark:hover:text-blue-400 text-left transition-colors cursor-pointer"
                               title="Click to view complete voter profile"
                             >
@@ -3126,7 +3139,7 @@ export function VoterManagementView({
                       {/* 9. View Profile */}
                       <td className="py-3 px-3 text-right whitespace-nowrap">
                         <button
-                          onClick={() => setSelectedVoter(elector)}
+                          onClick={() => handleOpenVoterProfile(elector)}
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#2563EB] hover:bg-blue-700 text-white font-bold rounded-xl text-xs transition-all shadow-xs shrink-0 cursor-pointer group"
                           title="Open Central Voter Profile"
                         >

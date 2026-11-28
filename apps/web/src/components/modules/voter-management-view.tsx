@@ -2239,7 +2239,7 @@ export function VoterManagementView() {
           )}
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 gap-2.5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 gap-2.5 sm:gap-3">
           {quickFilterCards.map((card) => {
             const Icon = card.icon;
             const isActive = activeQuickFilter === card.id;
@@ -2251,27 +2251,39 @@ export function VoterManagementView() {
                   setCurrentPage(1);
                   showToast("info", "Quick Filter", `Filtered by ${card.label}.`);
                 }}
-                className={`flex items-start gap-2.5 p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                title={`${card.label}: ${card.count}`}
+                className={`group relative flex flex-col justify-between p-2.5 sm:p-3 rounded-2xl border text-left transition-all duration-200 cursor-pointer overflow-hidden min-h-[92px] ${
                   isActive
-                    ? "border-blue-600 bg-blue-50/80 dark:bg-blue-950/50 shadow-xs ring-2 ring-blue-500/30"
-                    : "border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-blue-300 dark:hover:border-slate-700 hover:bg-slate-50/80"
+                    ? "border-blue-600 bg-gradient-to-b from-blue-50/95 to-blue-50/50 dark:from-blue-950/80 dark:to-blue-950/40 shadow-xs ring-2 ring-blue-500/30"
+                    : "border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-blue-300 dark:hover:border-slate-700 hover:bg-slate-50/80 dark:hover:bg-slate-800/60 hover:shadow-2xs hover:-translate-y-0.5"
                 }`}
               >
-                <div className={`w-8 h-8 rounded-lg ${card.iconBg} ${card.iconColor} flex items-center justify-center shrink-0`}>
-                  <Icon className="w-4 h-4" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold block truncate leading-tight">
-                    {card.label}
-                  </span>
-                  <span className="text-sm font-black text-slate-900 dark:text-white block leading-tight font-tabular mt-0.5">
-                    {card.count}
-                  </span>
+                {/* Top Row: Icon + Active Status Badge */}
+                <div className="flex items-center justify-between w-full mb-1.5">
+                  <div className={`w-7 h-7 rounded-xl ${card.iconBg} ${card.iconColor} flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105 shadow-2xs`}>
+                    <Icon className="w-3.5 h-3.5" />
+                  </div>
                   {isActive && (
-                    <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-blue-600 dark:text-blue-400 mt-1 leading-none">
+                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider bg-blue-600 text-white shadow-2xs">
                       <Check className="w-2.5 h-2.5 stroke-[3]" /> Active
                     </span>
                   )}
+                </div>
+
+                {/* Bottom Rows: Prominent Count + Clear Label */}
+                <div className="w-full min-w-0">
+                  <div
+                    className="text-sm sm:text-base xl:text-[17px] font-black text-slate-900 dark:text-white font-mono tracking-tight leading-tight tabular-nums truncate"
+                    title={card.count}
+                  >
+                    {card.count}
+                  </div>
+                  <div
+                    className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5 leading-snug line-clamp-1 group-hover:text-slate-800 dark:group-hover:text-slate-200 transition-colors"
+                    title={card.label}
+                  >
+                    {card.label}
+                  </div>
                 </div>
               </button>
             );
