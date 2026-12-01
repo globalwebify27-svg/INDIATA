@@ -1217,50 +1217,50 @@ export function CampaignControlView() {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-            <div className="p-4 rounded-2xl bg-blue-50/70 border border-blue-200">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-blue-700 block">
+            <div className="p-4 rounded-2xl bg-blue-50/70 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/60">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-blue-700 dark:text-blue-400 block">
                 WhatsApp Balance
               </span>
-              <div className="text-2xl font-black text-slate-900 mt-1">
+              <div className="text-2xl font-black text-slate-900 dark:text-white mt-1">
                 {credits.whatsapp.toLocaleString()}
               </div>
-              <span className="text-[11px] text-slate-500 block mt-0.5">
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 block mt-0.5">
                 ₹0.65 / utility conversation
               </span>
             </div>
 
-            <div className="p-4 rounded-2xl bg-blue-50/70 border border-blue-200">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-blue-700 block">
+            <div className="p-4 rounded-2xl bg-blue-50/70 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/60">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-blue-700 dark:text-blue-400 block">
                 DLT SMS Balance
               </span>
-              <div className="text-2xl font-black text-slate-900 mt-1">
+              <div className="text-2xl font-black text-slate-900 dark:text-white mt-1">
                 {credits.sms.toLocaleString()}
               </div>
-              <span className="text-[11px] text-slate-500 block mt-0.5">
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 block mt-0.5">
                 ₹0.15 / 160-char segment
               </span>
             </div>
 
-            <div className="p-4 rounded-2xl bg-purple-50/70 border border-purple-200">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-purple-700 block">
+            <div className="p-4 rounded-2xl bg-purple-50/70 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800/60">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-purple-700 dark:text-purple-400 block">
                 AI Voice Call Balance
               </span>
-              <div className="text-2xl font-black text-slate-900 mt-1">
+              <div className="text-2xl font-black text-slate-900 dark:text-white mt-1">
                 {credits.voice.toLocaleString()}
               </div>
-              <span className="text-[11px] text-slate-500 block mt-0.5">
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 block mt-0.5">
                 ₹0.85 / connected minute
               </span>
             </div>
 
-            <div className="p-4 rounded-2xl bg-amber-50/70 border border-amber-200">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-amber-700 block">
+            <div className="p-4 rounded-2xl bg-amber-50/70 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400 block">
                 Total Wallet Reserve
               </span>
-              <div className="text-2xl font-black text-slate-900 mt-1">
+              <div className="text-2xl font-black text-slate-900 dark:text-white mt-1">
                 ₹{credits.totalBalanceInr.toLocaleString()}
               </div>
-              <span className="text-[11px] text-slate-500 block mt-0.5">
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 block mt-0.5">
                 Direct GST Tax Invoice
               </span>
             </div>

@@ -2115,76 +2115,76 @@ export default function CandidateWarRoomDashboard() {
 
         {/* 12 Stat Cards Grid */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-center text-xs">
-          <div className="p-3 bg-emerald-50/70 rounded-xl border border-emerald-200/80">
-            <span className="text-[10px] font-bold text-emerald-700 uppercase block truncate">TOTAL ASSOCIATED ELECT...</span>
-            <span className="text-lg font-black text-emerald-900 mt-0.5 block">8</span>
-            <span className="text-[10px] text-slate-500 block truncate">Unique Electors (Counted Once)</span>
+          <div className="p-3 bg-emerald-50/70 dark:bg-emerald-950/40 rounded-xl border border-emerald-200/80 dark:border-emerald-800/60">
+            <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 uppercase block truncate">TOTAL ASSOCIATED ELECT...</span>
+            <span className="text-lg font-black text-emerald-900 dark:text-emerald-300 mt-0.5 block">8</span>
+            <span className="text-[10px] text-slate-500 dark:text-slate-400 block truncate">Unique Electors (Counted Once)</span>
           </div>
 
-          <div className="p-3 bg-green-50/70 rounded-xl border border-green-200/80">
-            <span className="text-[10px] font-bold text-green-700 uppercase block truncate">FARMERS &amp; AGRICULTURE</span>
-            <span className="text-lg font-black text-green-900 mt-0.5 block">1</span>
-            <span className="text-[10px] text-slate-500 block truncate">Farmers &amp; Assocs.</span>
+          <div className="p-3 bg-green-50/70 dark:bg-green-950/40 rounded-xl border border-green-200/80 dark:border-green-800/60">
+            <span className="text-[10px] font-bold text-green-700 dark:text-green-400 uppercase block truncate">FARMERS &amp; AGRICULTURE</span>
+            <span className="text-lg font-black text-green-900 dark:text-green-300 mt-0.5 block">1</span>
+            <span className="text-[10px] text-slate-500 dark:text-slate-400 block truncate">Farmers &amp; Assocs.</span>
           </div>
 
-          <div className="p-3 bg-amber-50/70 rounded-xl border border-amber-200/80">
-            <span className="text-[10px] font-bold text-amber-700 uppercase block truncate">SUGAR FACTORY WORKERS</span>
-            <span className="text-lg font-black text-amber-900 mt-0.5 block">1</span>
-            <span className="text-[10px] text-slate-500 block truncate">Sugar Mill &amp; Cane Coop</span>
+          <div className="p-3 bg-amber-50/70 dark:bg-amber-950/40 rounded-xl border border-amber-200/80 dark:border-amber-800/60">
+            <span className="text-[10px] font-bold text-amber-700 dark:text-amber-400 uppercase block truncate">SUGAR FACTORY WORKERS</span>
+            <span className="text-lg font-black text-amber-900 dark:text-amber-300 mt-0.5 block">1</span>
+            <span className="text-[10px] text-slate-500 dark:text-slate-400 block truncate">Sugar Mill &amp; Cane Coop</span>
           </div>
 
-          <div className="p-3 bg-pink-50/70 rounded-xl border border-pink-200/80">
-            <span className="text-[10px] font-bold text-pink-700 uppercase block truncate">ANGANWADI / BALWADI</span>
-            <span className="text-lg font-black text-pink-900 mt-0.5 block">1</span>
-            <span className="text-[10px] text-slate-500 block truncate">Childcare Volunteers</span>
+          <div className="p-3 bg-pink-50/70 dark:bg-pink-950/40 rounded-xl border border-pink-200/80 dark:border-pink-800/60">
+            <span className="text-[10px] font-bold text-pink-700 dark:text-pink-400 uppercase block truncate">ANGANWADI / BALWADI</span>
+            <span className="text-lg font-black text-pink-900 dark:text-pink-300 mt-0.5 block">1</span>
+            <span className="text-[10px] text-slate-500 dark:text-slate-400 block truncate">Childcare Volunteers</span>
           </div>
 
-          <div className="p-3 bg-blue-50/70 rounded-xl border border-blue-200/80">
-            <span className="text-[10px] font-bold text-blue-700 uppercase block truncate">VILLAGE COMMUNITY</span>
-            <span className="text-lg font-black text-blue-900 mt-0.5 block">1</span>
-            <span className="text-[10px] text-slate-500 block truncate">Village Active Members</span>
+          <div className="p-3 bg-blue-50/70 dark:bg-blue-950/40 rounded-xl border border-blue-200/80 dark:border-blue-800/60">
+            <span className="text-[10px] font-bold text-blue-700 dark:text-blue-400 uppercase block truncate">VILLAGE COMMUNITY</span>
+            <span className="text-lg font-black text-blue-900 dark:text-blue-300 mt-0.5 block">1</span>
+            <span className="text-[10px] text-slate-500 dark:text-slate-400 block truncate">Village Active Members</span>
           </div>
 
-          <div className="p-3 bg-purple-50/70 rounded-xl border border-purple-200/80">
-            <span className="text-[10px] font-bold text-purple-700 uppercase block truncate">LOCAL STAKEHOLDERS</span>
-            <span className="text-lg font-black text-purple-900 mt-0.5 block">2</span>
-            <span className="text-[10px] text-slate-500 block truncate">Trade &amp; RWA Guilds</span>
+          <div className="p-3 bg-purple-50/70 dark:bg-purple-950/40 rounded-xl border border-purple-200/80 dark:border-purple-800/60">
+            <span className="text-[10px] font-bold text-purple-700 dark:text-purple-400 uppercase block truncate">LOCAL STAKEHOLDERS</span>
+            <span className="text-lg font-black text-purple-900 dark:text-purple-300 mt-0.5 block">2</span>
+            <span className="text-[10px] text-slate-500 dark:text-slate-400 block truncate">Trade &amp; RWA Guilds</span>
           </div>
 
-          <div className="p-3 bg-indigo-50/70 rounded-xl border border-indigo-200/80">
-            <span className="text-[10px] font-bold text-indigo-700 uppercase block truncate">COOPERATIVE SOCIETIES</span>
-            <span className="text-lg font-black text-indigo-900 mt-0.5 block">2</span>
-            <span className="text-[10px] text-slate-500 block truncate">Patsanstha &amp; Credit</span>
+          <div className="p-3 bg-indigo-50/70 dark:bg-indigo-950/40 rounded-xl border border-indigo-200/80 dark:border-indigo-800/60">
+            <span className="text-[10px] font-bold text-indigo-700 dark:text-indigo-400 uppercase block truncate">COOPERATIVE SOCIETIES</span>
+            <span className="text-lg font-black text-indigo-900 dark:text-indigo-300 mt-0.5 block">2</span>
+            <span className="text-[10px] text-slate-500 dark:text-slate-400 block truncate">Patsanstha &amp; Credit</span>
           </div>
 
-          <div className="p-3 bg-teal-50/70 rounded-xl border border-teal-200/80">
-            <span className="text-[10px] font-bold text-teal-700 uppercase block truncate">SHG MEMBERS (BACHAT G...</span>
-            <span className="text-lg font-black text-teal-900 mt-0.5 block">3</span>
-            <span className="text-[10px] text-slate-500 block truncate">Women Self-Help</span>
+          <div className="p-3 bg-teal-50/70 dark:bg-teal-950/40 rounded-xl border border-teal-200/80 dark:border-teal-800/60">
+            <span className="text-[10px] font-bold text-teal-700 dark:text-teal-400 uppercase block truncate">SHG MEMBERS (BACHAT G...</span>
+            <span className="text-lg font-black text-teal-900 dark:text-teal-300 mt-0.5 block">3</span>
+            <span className="text-[10px] text-slate-500 dark:text-slate-400 block truncate">Women Self-Help</span>
           </div>
 
-          <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80">
-            <span className="text-[10px] font-bold text-slate-600 uppercase block truncate">OTHER COMMUNITY GRO...</span>
-            <span className="text-lg font-black text-slate-900 mt-0.5 block">1</span>
-            <span className="text-[10px] text-slate-500 block truncate">Special Collectives</span>
+          <div className="p-3 bg-slate-50 dark:bg-[#1B2638] rounded-xl border border-slate-200/80 dark:border-[#29364A]">
+            <span className="text-[10px] font-bold text-slate-600 dark:text-[#94A3B8] uppercase block truncate">OTHER COMMUNITY GRO...</span>
+            <span className="text-lg font-black text-slate-900 dark:text-white mt-0.5 block">1</span>
+            <span className="text-[10px] text-slate-500 dark:text-slate-400 block truncate">Special Collectives</span>
           </div>
 
-          <div className="p-3 bg-yellow-50/70 rounded-xl border border-yellow-200/80">
-            <span className="text-[10px] font-bold text-yellow-700 uppercase block truncate">PENDING VERIFICATION</span>
-            <span className="text-lg font-black text-yellow-900 mt-0.5 block">2</span>
-            <span className="text-[10px] text-slate-500 block truncate">Unverified Intake</span>
+          <div className="p-3 bg-yellow-50/70 dark:bg-yellow-950/40 rounded-xl border border-yellow-200/80 dark:border-yellow-800/60">
+            <span className="text-[10px] font-bold text-yellow-700 dark:text-yellow-400 uppercase block truncate">PENDING VERIFICATION</span>
+            <span className="text-lg font-black text-yellow-900 dark:text-yellow-300 mt-0.5 block">2</span>
+            <span className="text-[10px] text-slate-500 dark:text-slate-400 block truncate">Unverified Intake</span>
           </div>
 
-          <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80">
-            <span className="text-[10px] font-bold text-slate-500 uppercase block truncate">NOT DISCLOSED</span>
-            <span className="text-lg font-black text-slate-700 mt-0.5 block">1</span>
-            <span className="text-[10px] text-slate-500 block truncate">Declaration Opt-out</span>
+          <div className="p-3 bg-slate-50 dark:bg-[#1B2638] rounded-xl border border-slate-200/80 dark:border-[#29364A]">
+            <span className="text-[10px] font-bold text-slate-500 dark:text-[#94A3B8] uppercase block truncate">NOT DISCLOSED</span>
+            <span className="text-lg font-black text-slate-700 dark:text-slate-300 mt-0.5 block">1</span>
+            <span className="text-[10px] text-slate-500 dark:text-slate-400 block truncate">Declaration Opt-out</span>
           </div>
 
-          <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80">
-            <span className="text-[10px] font-bold text-slate-500 uppercase block truncate">NOT ASSOCIATED</span>
-            <span className="text-lg font-black text-slate-700 mt-0.5 block">1</span>
-            <span className="text-[10px] text-slate-500 block truncate">Confirmed Independent</span>
+          <div className="p-3 bg-slate-50 dark:bg-[#1B2638] rounded-xl border border-slate-200/80 dark:border-[#29364A]">
+            <span className="text-[10px] font-bold text-slate-500 dark:text-[#94A3B8] uppercase block truncate">NOT ASSOCIATED</span>
+            <span className="text-lg font-black text-slate-700 dark:text-slate-300 mt-0.5 block">1</span>
+            <span className="text-[10px] text-slate-500 dark:text-slate-400 block truncate">Confirmed Independent</span>
           </div>
         </div>
 
@@ -2326,11 +2326,13 @@ export default function CandidateWarRoomDashboard() {
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-[#29364A] font-medium">
                 <tr className="hover:bg-slate-50/80 dark:hover:bg-[#1B2638]/60 transition-colors">
-                  <td className="py-3 px-3 flex items-center gap-2">
-                    <div className="w-6 h-6 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-[10px] flex items-center justify-center">
-                      Po
+                  <td className="py-3 px-3">
+                    <div className="flex items-center gap-2">
+                      <div className="w-6 h-6 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-[10px] flex items-center justify-center shrink-0">
+                        Po
+                      </div>
+                      <span className="font-bold text-slate-900 dark:text-white whitespace-nowrap">Pooja Jadhav</span>
                     </div>
-                    <span className="font-bold text-slate-900 dark:text-white">Pooja Jadhav</span>
                   </td>
                   <td className="py-3 px-3">
                     <strong className="text-slate-900 dark:text-white block">Booth #101</strong>
@@ -2355,11 +2357,13 @@ export default function CandidateWarRoomDashboard() {
                 </tr>
 
                 <tr className="hover:bg-slate-50/80 dark:hover:bg-[#1B2638]/60 transition-colors">
-                  <td className="py-3 px-3 flex items-center gap-2">
-                    <div className="w-6 h-6 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-[10px] flex items-center justify-center">
-                      Ga
+                  <td className="py-3 px-3">
+                    <div className="flex items-center gap-2">
+                      <div className="w-6 h-6 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-[10px] flex items-center justify-center shrink-0">
+                        Ga
+                      </div>
+                      <span className="font-bold text-slate-900 dark:text-white whitespace-nowrap">Ganesh Patil</span>
                     </div>
-                    <span className="font-bold text-slate-900 dark:text-white">Ganesh Patil</span>
                   </td>
                   <td className="py-3 px-3">
                     <strong className="text-slate-900 dark:text-white block">Booth #102</strong>
@@ -2384,11 +2388,13 @@ export default function CandidateWarRoomDashboard() {
                 </tr>
 
                 <tr className="hover:bg-slate-50/80 dark:hover:bg-[#1B2638]/60 transition-colors">
-                  <td className="py-3 px-3 flex items-center gap-2">
-                    <div className="w-6 h-6 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-[10px] flex items-center justify-center">
-                      Vi
+                  <td className="py-3 px-3">
+                    <div className="flex items-center gap-2">
+                      <div className="w-6 h-6 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-[10px] flex items-center justify-center shrink-0">
+                        Vi
+                      </div>
+                      <span className="font-bold text-slate-900 dark:text-white whitespace-nowrap">Vikas More</span>
                     </div>
-                    <span className="font-bold text-slate-900 dark:text-white">Vikas More</span>
                   </td>
                   <td className="py-3 px-3">
                     <strong className="text-slate-900 dark:text-white block">Booth #104</strong>
@@ -2413,11 +2419,13 @@ export default function CandidateWarRoomDashboard() {
                 </tr>
 
                 <tr className="hover:bg-slate-50/80 dark:hover:bg-[#1B2638]/60 transition-colors">
-                  <td className="py-3 px-3 flex items-center gap-2">
-                    <div className="w-6 h-6 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-[10px] flex items-center justify-center">
-                      Su
+                  <td className="py-3 px-3">
+                    <div className="flex items-center gap-2">
+                      <div className="w-6 h-6 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-[10px] flex items-center justify-center shrink-0">
+                        Su
+                      </div>
+                      <span className="font-bold text-slate-900 dark:text-white whitespace-nowrap">Supriya Salve</span>
                     </div>
-                    <span className="font-bold text-slate-900 dark:text-white">Supriya Salve</span>
                   </td>
                   <td className="py-3 px-3">
                     <strong className="text-slate-900 dark:text-white block">Booth #106</strong>
@@ -2442,11 +2450,13 @@ export default function CandidateWarRoomDashboard() {
                 </tr>
 
                 <tr className="hover:bg-slate-50/80 dark:hover:bg-[#1B2638]/60 transition-colors">
-                  <td className="py-3 px-3 flex items-center gap-2">
-                    <div className="w-6 h-6 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-[10px] flex items-center justify-center">
-                      Am
+                  <td className="py-3 px-3">
+                    <div className="flex items-center gap-2">
+                      <div className="w-6 h-6 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-[10px] flex items-center justify-center shrink-0">
+                        Am
+                      </div>
+                      <span className="font-bold text-slate-900 dark:text-white whitespace-nowrap">Amol Chordia</span>
                     </div>
-                    <span className="font-bold text-slate-900 dark:text-white">Amol Chordia</span>
                   </td>
                   <td className="py-3 px-3">
                     <strong className="text-slate-900 dark:text-white block">Booth #103</strong>
