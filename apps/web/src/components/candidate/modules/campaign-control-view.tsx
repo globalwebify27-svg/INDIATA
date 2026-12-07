@@ -272,7 +272,31 @@ export function CampaignControlView() {
   // Sync campaigns and credits from backend API
   useEffect(() => {
     let isMounted = true;
+    const readLocalCampaignLogs = (): CampaignRecord[] => {
+      if (typeof window === "undefined") return [];
+      try {
+        const raw = window.localStorage.getItem("rajtantra_campaign_logs");
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    };
+
+    const mergeLocalCampaignLogs = (baseList: CampaignRecord[]): CampaignRecord[] => {
+      const localLogs = readLocalCampaignLogs();
+      if (localLogs.length === 0) return baseList;
+      const seen = new Set(baseList.map((c) => c.id));
+      const uniqueLocal = localLogs.filter((c) => c && c.id && !seen.has(c.id));
+      return [...uniqueLocal, ...baseList];
+    };
+
     async function loadCampaignData() {
+      const localLogs = readLocalCampaignLogs();
+      if (localLogs.length > 0 && isMounted) {
+        setCampaigns((prev) => mergeLocalCampaignLogs(prev));
+      }
+
       try {
         const [cRes, credRes] = await Promise.allSettled([
           apiFetch<any>("/campaigns"),
@@ -281,7 +305,7 @@ export function CampaignControlView() {
 
         if (cRes.status === "fulfilled" && Array.isArray(cRes.value?.data?.campaigns) && isMounted) {
           if (cRes.value.data.campaigns.length > 0) {
-            setCampaigns(cRes.value.data.campaigns);
+            setCampaigns(mergeLocalCampaignLogs(cRes.value.data.campaigns));
           }
         }
 

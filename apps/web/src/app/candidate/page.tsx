@@ -11,7 +11,6 @@ import {
   ArrowRight,
   ChevronRight,
   ChevronLeft,
-  RefreshCw,
   Search,
   CheckCircle2,
   UserPlus,
@@ -28,9 +27,49 @@ import {
   TrendingUp,
   Award,
   ChevronDown,
+  HelpCircle,
+  AlertTriangle,
 } from "lucide-react";
 import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/context/toast-context";
+import { apiFetch } from "@/lib/api-client";
+import {
+  AuditEventRecord,
+  SEED_SYNCED_AUDIT_LOGS,
+  isVisibleToCandidateAudit,
+  loadSyncedCandidateAuditLogs,
+} from "@/lib/audit-sync";
+
+// ============================================================================
+// TOOLTIP HELPER (LOCAL TO WAR ROOM DASHBOARD)
+// ============================================================================
+
+function InfoTooltip({ text, align = "center" }: { text: string; align?: "center" | "right" | "left" }) {
+  const posClass =
+    align === "right"
+      ? "right-0"
+      : align === "left"
+      ? "left-0"
+      : "left-1/2 -translate-x-1/2";
+
+  return (
+    <span className="relative inline-flex items-center group/tip shrink-0">
+      <button
+        type="button"
+        aria-label={text}
+        className="w-4 h-4 rounded-full border border-slate-300 dark:border-slate-600 bg-white/80 dark:bg-slate-800/80 text-slate-400 hover:text-slate-700 dark:hover:text-white hover:border-slate-400 flex items-center justify-center transition-colors cursor-help focus:outline-none"
+      >
+        <HelpCircle className="w-3 h-3" />
+      </button>
+      <span
+        role="tooltip"
+        className={`pointer-events-none opacity-0 group-hover/tip:opacity-100 group-focus-within/tip:opacity-100 transition-opacity duration-150 absolute bottom-full mb-2 ${posClass} z-50 w-60 p-2.5 rounded-xl bg-slate-900 text-white text-[11px] font-medium leading-relaxed shadow-xl border border-slate-700/80 text-left whitespace-normal`}
+      >
+        {text}
+      </span>
+    </span>
+  );
+}
 
 // ============================================================================
 // DATA MODELS & REPOSITORIES (MATCHING CANDIDATE WAR ROOM REPO)
@@ -343,16 +382,74 @@ export default function CandidateWarRoomDashboard() {
   const { user } = useAuth();
   const { showToast } = useToast();
 
-  const [timeframe, setTimeframe] = useState<"today" | "week" | "campaign">("today");
   const [showFilterDrawer, setShowFilterDrawer] = useState(false);
-  const [isRefreshing, setIsRefreshing] = useState(false);
 
-  // Filters state
-  const [filterGender, setFilterGender] = useState("all");
-  const [filterCaste, setFilterCaste] = useState("all");
+  // Dynamic subscription-aware heading (Office Use vs Election Use)
+  const [subscriptionPlanType, setSubscriptionPlanType] = useState<string>("ELECTION_MODULE");
+  const [orgDisplayName, setOrgDisplayName] = useState<string>(ELECTION_META.electionName);
+  const [orgConstituencyName, setOrgConstituencyName] = useState<string>(ELECTION_META.constituency);
+
+  useEffect(() => {
+    let active = true;
+    async function loadOrganizationContext() {
+      try {
+        const res = await apiFetch<any>("/organizations/current");
+        const org = res?.data;
+        if (org && active) {
+          const plan = String(org.planType || "ELECTION_MODULE").toUpperCase();
+          setSubscriptionPlanType(plan);
+          if (org.constituencyName) {
+            setOrgConstituencyName(org.constituencyName);
+          }
+          if (plan.startsWith("OFFICE")) {
+            setOrgDisplayName(org.name || "Constituency Office Management");
+          } else if (org.electionType) {
+            const et = String(org.electionType).toUpperCase();
+            if (et.includes("VIDHAN")) {
+              setOrgDisplayName("Vidhan Sabha General Elections 2024");
+            } else if (et.includes("LOK")) {
+              setOrgDisplayName("Lok Sabha General Elections 2024");
+            } else {
+              setOrgDisplayName(org.name || ELECTION_META.electionName);
+            }
+          }
+        }
+      } catch {
+        // Fallback gracefully to ELECTION_META in preview/offline mode
+      }
+    }
+    loadOrganizationContext();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Sync-Gated Recent Activity Feed (Karyakarta entries shown ONLY after DB sync & merge)
+  const [recentAuditFeed, setRecentAuditFeed] = useState<AuditEventRecord[]>(() =>
+    SEED_SYNCED_AUDIT_LOGS.filter(isVisibleToCandidateAudit).slice(0, 6)
+  );
+
+  useEffect(() => {
+    const refreshFeed = () => {
+      setRecentAuditFeed(loadSyncedCandidateAuditLogs().slice(0, 6));
+    };
+    refreshFeed();
+    window.addEventListener("storage", refreshFeed);
+    return () => window.removeEventListener("storage", refreshFeed);
+  }, []);
+
+  // Filters state (Member Status, Area / Ward, Polling Booth only)
   const [filterMember, setFilterMember] = useState("all");
   const [filterWard, setFilterWard] = useState("all");
   const [filterBooth, setFilterBooth] = useState("all");
+
+  // Voter Classification interactive filter state
+  type LeaningKey = "ALL" | "SUPPORTERS" | "FAVORABLE" | "NEUTRAL" | "SWING" | "OPPOSITION";
+  const [selectedLeaning, setSelectedLeaning] = useState<LeaningKey>("ALL");
+
+  // Community Group search & expand state
+  const [communitySearch, setCommunitySearch] = useState("");
+  const [showAllCommunities, setShowAllCommunities] = useState(false);
 
   // Booth table filter
   const [boothSearch, setBoothSearch] = useState("");
@@ -416,28 +513,186 @@ export default function CandidateWarRoomDashboard() {
     return () => clearInterval(timer);
   }, [CAROUSEL_ITEMS.length]);
 
-  const handleRefresh = () => {
-    setIsRefreshing(true);
-    setTimeout(() => {
-      setIsRefreshing(false);
-      showToast("success", "Telemetry Synced", "Master electoral roll, cadre GPS pings, and voter slip metrics are up to date.");
-    }, 600);
-  };
-
   const handleApplyFilters = () => {
     setShowFilterDrawer(false);
     showToast("info", "Filters Applied", "War room metrics refreshed with selected filter taxonomy.");
   };
 
   const handleResetFilters = () => {
-    setFilterGender("all");
-    setFilterCaste("all");
     setFilterMember("all");
     setFilterWard("all");
     setFilterBooth("all");
     setShowFilterDrawer(false);
     showToast("info", "Filters Reset", "Showing complete constituency dataset.");
   };
+
+  // Voter Classification dynamic demographic breakdown
+  const LEANING_PROFILES: Record<
+    "ALL" | "SUPPORTERS" | "FAVORABLE" | "NEUTRAL" | "SWING" | "OPPOSITION",
+    {
+      label: string;
+      totalLabel: string;
+      age: { youth: string; youthPct: number; working: string; workingPct: number; family: string; familyPct: number; senior: string; seniorPct: number };
+      genderRatio: string;
+      maleCount: string;
+      maleSub: string;
+      femaleCount: string;
+      femaleSub: string;
+      signalTitle: string;
+      signalText: string;
+      clusters: { name: string; color: string; pct: string }[];
+    }
+  > = {
+    ALL: {
+      label: "All Surveyed Voters",
+      totalLabel: "Total: 21.54 L",
+      age: { youth: "3.98 L (18.5%)", youthPct: 18.5, working: "8.23 L (38.2%)", workingPct: 38.2, family: "5.84 L (27.1%)", familyPct: 27.1, senior: "3.49 L (16.2%)", seniorPct: 16.2 },
+      genderRatio: "944 F/1000 M",
+      maleCount: "11.07 L",
+      maleSub: "51.4% (67% Projected Turnout)",
+      femaleCount: "10.45 L",
+      femaleSub: "48.5% (71% Projected Turnout)",
+      signalTitle: "Women Mobilization Signal:",
+      signalText: "Ladki Bahin scheme recipients in Wards 12 & 13 show 74% strong turnout intent.",
+      clusters: [
+        { name: "Maratha Community", color: "bg-blue-600", pct: "22.4%" },
+        { name: "OBC Clusters (Mali, Vanjari, Dhangar)", color: "bg-cyan-600", pct: "14.5%" },
+        { name: "Brahmin Demographic", color: "bg-indigo-600", pct: "10.4%" },
+        { name: "SC (Neo-Buddhist & Matang)", color: "bg-purple-600", pct: "9.2%" },
+        { name: "Muslim Community", color: "bg-pink-600", pct: "6.6%" },
+        { name: "Other Mixed Classifications", color: "bg-amber-500", pct: "36.9%" },
+      ],
+    },
+    SUPPORTERS: {
+      label: "Supporters",
+      totalLabel: "Total: 7.87 L",
+      age: { youth: "1.42 L (18.0%)", youthPct: 18.0, working: "3.07 L (39.0%)", workingPct: 39.0, family: "2.16 L (27.4%)", familyPct: 27.4, senior: "1.22 L (15.6%)", seniorPct: 15.6 },
+      genderRatio: "982 F/1000 M",
+      maleCount: "3.97 L",
+      maleSub: "50.4% (81% Projected Turnout)",
+      femaleCount: "3.90 L",
+      femaleSub: "49.6% (84% Projected Turnout)",
+      signalTitle: "Core Supporter Signal:",
+      signalText: "High booth-level commitment in Kothrud & Kasba Peth; 84% female supporter turnout intent.",
+      clusters: [
+        { name: "Maratha Community", color: "bg-blue-600", pct: "26.8%" },
+        { name: "OBC Clusters (Mali, Vanjari, Dhangar)", color: "bg-cyan-600", pct: "15.2%" },
+        { name: "Brahmin Demographic", color: "bg-indigo-600", pct: "13.1%" },
+        { name: "SC (Neo-Buddhist & Matang)", color: "bg-purple-600", pct: "8.4%" },
+        { name: "Muslim Community", color: "bg-pink-600", pct: "3.5%" },
+        { name: "Other Mixed Classifications", color: "bg-amber-500", pct: "33.0%" },
+      ],
+    },
+    FAVORABLE: {
+      label: "Leaning Favorable",
+      totalLabel: "Total: 2.35 L",
+      age: { youth: "0.52 L (22.1%)", youthPct: 22.1, working: "0.95 L (40.4%)", workingPct: 40.4, family: "0.58 L (24.7%)", familyPct: 24.7, senior: "0.30 L (12.8%)", seniorPct: 12.8 },
+      genderRatio: "958 F/1000 M",
+      maleCount: "1.20 L",
+      maleSub: "51.1% (72% Projected Turnout)",
+      femaleCount: "1.15 L",
+      femaleSub: "48.9% (75% Projected Turnout)",
+      signalTitle: "Favorable Conversion Signal:",
+      signalText: "Youth & working professionals respond positively to metro & civic infrastructure outreach.",
+      clusters: [
+        { name: "Maratha Community", color: "bg-blue-600", pct: "21.5%" },
+        { name: "OBC Clusters (Mali, Vanjari, Dhangar)", color: "bg-cyan-600", pct: "16.8%" },
+        { name: "Brahmin Demographic", color: "bg-indigo-600", pct: "11.2%" },
+        { name: "SC (Neo-Buddhist & Matang)", color: "bg-purple-600", pct: "9.8%" },
+        { name: "Muslim Community", color: "bg-pink-600", pct: "5.2%" },
+        { name: "Other Mixed Classifications", color: "bg-amber-500", pct: "35.5%" },
+      ],
+    },
+    NEUTRAL: {
+      label: "Neutral",
+      totalLabel: "Total: 2.69 L",
+      age: { youth: "0.59 L (21.9%)", youthPct: 21.9, working: "1.08 L (40.1%)", workingPct: 40.1, family: "0.66 L (24.5%)", familyPct: 24.5, senior: "0.36 L (13.5%)", seniorPct: 13.5 },
+      genderRatio: "921 F/1000 M",
+      maleCount: "1.40 L",
+      maleSub: "52.0% (58% Projected Turnout)",
+      femaleCount: "1.29 L",
+      femaleSub: "48.0% (61% Projected Turnout)",
+      signalTitle: "Neutral Engagement Signal:",
+      signalText: "Targeted issue-resolution follow-ups can convert 38% of neutral households before polling.",
+      clusters: [
+        { name: "Maratha Community", color: "bg-blue-600", pct: "19.0%" },
+        { name: "OBC Clusters (Mali, Vanjari, Dhangar)", color: "bg-cyan-600", pct: "14.1%" },
+        { name: "Brahmin Demographic", color: "bg-indigo-600", pct: "9.5%" },
+        { name: "SC (Neo-Buddhist & Matang)", color: "bg-purple-600", pct: "10.6%" },
+        { name: "Muslim Community", color: "bg-pink-600", pct: "7.8%" },
+        { name: "Other Mixed Classifications", color: "bg-amber-500", pct: "39.0%" },
+      ],
+    },
+    SWING: {
+      label: "Undecided / Swing",
+      totalLabel: "Total: 3.11 L",
+      age: { youth: "0.78 L (25.1%)", youthPct: 25.1, working: "1.24 L (39.9%)", workingPct: 39.9, family: "0.71 L (22.8%)", familyPct: 22.8, senior: "0.38 L (12.2%)", seniorPct: 12.2 },
+      genderRatio: "910 F/1000 M",
+      maleCount: "1.63 L",
+      maleSub: "52.4% (62% Projected Turnout)",
+      femaleCount: "1.48 L",
+      femaleSub: "47.6% (65% Projected Turnout)",
+      signalTitle: "Swing Priority Signal:",
+      signalText: "First-time voters (18–25) in Erandwane & Deccan are decisive; prioritize door-to-door slips.",
+      clusters: [
+        { name: "Maratha Community", color: "bg-blue-600", pct: "18.2%" },
+        { name: "OBC Clusters (Mali, Vanjari, Dhangar)", color: "bg-cyan-600", pct: "13.9%" },
+        { name: "Brahmin Demographic", color: "bg-indigo-600", pct: "8.1%" },
+        { name: "SC (Neo-Buddhist & Matang)", color: "bg-purple-600", pct: "11.4%" },
+        { name: "Muslim Community", color: "bg-pink-600", pct: "9.4%" },
+        { name: "Other Mixed Classifications", color: "bg-amber-500", pct: "39.0%" },
+      ],
+    },
+    OPPOSITION: {
+      label: "Opposition",
+      totalLabel: "Total: 0.80 L",
+      age: { youth: "0.14 L (17.5%)", youthPct: 17.5, working: "0.30 L (37.5%)", workingPct: 37.5, family: "0.22 L (27.5%)", familyPct: 27.5, senior: "0.14 L (17.5%)", seniorPct: 17.5 },
+      genderRatio: "860 F/1000 M",
+      maleCount: "0.43 L",
+      maleSub: "53.8% (70% Projected Turnout)",
+      femaleCount: "0.37 L",
+      femaleSub: "46.2% (66% Projected Turnout)",
+      signalTitle: "Opposition Cluster Signal:",
+      signalText: "Concentrated in 4 high-density pockets; focus on civic grievance outreach & booth monitoring.",
+      clusters: [
+        { name: "Maratha Community", color: "bg-blue-600", pct: "14.0%" },
+        { name: "OBC Clusters (Mali, Vanjari, Dhangar)", color: "bg-cyan-600", pct: "10.5%" },
+        { name: "Brahmin Demographic", color: "bg-indigo-600", pct: "4.2%" },
+        { name: "SC (Neo-Buddhist & Matang)", color: "bg-purple-600", pct: "12.8%" },
+        { name: "Muslim Community", color: "bg-pink-600", pct: "21.5%" },
+        { name: "Other Mixed Classifications", color: "bg-amber-500", pct: "37.0%" },
+      ],
+    },
+  };
+
+  const activeDemographicProfile = LEANING_PROFILES[selectedLeaning];
+
+  // Community Distribution categories (12 categories total; top 8 shown initially)
+  const COMMUNITY_DISTRIBUTION_LIST = useMemo(
+    () => [
+      { id: "shg", name: "SHG Members (Bachat Gat)", count: 3, pct: 25, barColor: "bg-teal-500" },
+      { id: "coop", name: "Cooperative Societies", count: 2, pct: 17, barColor: "bg-indigo-500" },
+      { id: "local", name: "Local Stakeholders", count: 2, pct: 17, barColor: "bg-purple-500" },
+      { id: "agri", name: "Farmers & Agriculture", count: 1, pct: 8, barColor: "bg-emerald-500" },
+      { id: "sugar", name: "Sugar Factory Workers", count: 1, pct: 8, barColor: "bg-amber-500" },
+      { id: "anganwadi", name: "Anganwadi / Balwadi", count: 1, pct: 8, barColor: "bg-pink-500" },
+      { id: "village", name: "Village Community", count: 1, pct: 8, barColor: "bg-blue-500" },
+      { id: "other", name: "Other Community Groups", count: 1, pct: 8, barColor: "bg-cyan-500" },
+      { id: "trade", name: "Vyapar Mandal & Merchants", count: 0, pct: 0, barColor: "bg-violet-500" },
+      { id: "rwa", name: "Housing Society / RWA Guilds", count: 0, pct: 0, barColor: "bg-sky-500" },
+      { id: "youth", name: "Youth & Sports Mandals", count: 0, pct: 0, barColor: "bg-rose-500" },
+      { id: "senior", name: "Senior Citizen Forums", count: 0, pct: 0, barColor: "bg-orange-500" },
+    ],
+    []
+  );
+
+  const filteredCommunityBars = useMemo(() => {
+    const q = communitySearch.trim().toLowerCase();
+    const matched = q
+      ? COMMUNITY_DISTRIBUTION_LIST.filter((c) => c.name.toLowerCase().includes(q))
+      : COMMUNITY_DISTRIBUTION_LIST;
+    return q || showAllCommunities ? matched : matched.slice(0, 8);
+  }, [communitySearch, showAllCommunities, COMMUNITY_DISTRIBUTION_LIST]);
 
   // Filtered booth matrix
   const filteredBooths = useMemo(() => {
@@ -480,7 +735,7 @@ export default function CandidateWarRoomDashboard() {
   return (
     <div className="space-y-6 pb-16 font-sans text-slate-800">
       {/* ========================================================================= */}
-      {/* SECTION 0: CENTRAL WAR ROOM COMMAND HEADER CARD (SCREENSHOT 1)           */}
+      {/* SECTION 0: CENTRAL WAR ROOM COMMAND HEADER CARD                           */}
       {/* ========================================================================= */}
       <section className="bg-white dark:bg-[#151E2D] p-5 rounded-2xl border border-slate-200/90 dark:border-[#29364A] shadow-xs space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -498,24 +753,26 @@ export default function CandidateWarRoomDashboard() {
             </div>
 
             <h1 className="text-xl md:text-2xl font-black text-slate-900 dark:text-[#F8FAFC] mt-1 tracking-tight">
-              {ELECTION_META.electionName}
+              {orgDisplayName}
             </h1>
 
             <div className="flex items-center gap-2 mt-1 text-xs text-slate-500 dark:text-[#94A3B8] flex-wrap">
-              <span>
-                Candidate: <strong className="text-slate-800 dark:text-[#F8FAFC] font-semibold">{ELECTION_META.candidateName}</strong> (
-                {ELECTION_META.partyName})
+              <span className="text-blue-700 dark:text-blue-400 font-semibold">
+                User: {user?.name || "Anand Shinde (Candidate)"} ({user?.role ? user.role.toUpperCase() : "CANDIDATE_ADMIN"})
               </span>
-              <span>•</span>
-              <span className="text-blue-700 dark:text-blue-400 font-semibold">User: {user?.name || "Adv. Vikram Patil"} ({user?.role ? user.role.toUpperCase() : "Candidate Super Admin"})</span>
+              {subscriptionPlanType.startsWith("OFFICE") && (
+                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-indigo-950/50 dark:text-indigo-300 dark:border-indigo-800/60">
+                  Office Subscription
+                </span>
+              )}
             </div>
           </div>
 
-          {/* Right Controls */}
+          {/* Right Controls: Constituency, Assembly Segment, Filters, + Add Voter */}
           <div className="flex flex-wrap items-center gap-2.5">
             <div className="relative">
               <select className="pl-3 pr-8 py-2 bg-slate-50 hover:bg-slate-100 dark:bg-[#1B2638] dark:hover:bg-[#1B2638]/80 border border-slate-200 dark:border-[#29364A] rounded-xl text-xs font-bold text-slate-800 dark:text-[#F8FAFC] appearance-none shadow-xs cursor-pointer">
-                <option value="pc-34">34 - Pune Parliamentary Constituency</option>
+                <option value="pc-34">{orgConstituencyName}</option>
               </select>
               <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>
@@ -543,103 +800,26 @@ export default function CandidateWarRoomDashboard() {
               <span>Filters</span>
             </button>
 
-            {/* Timeframe Tabs */}
-            <div className="flex items-center bg-slate-100 dark:bg-[#101827] p-1 rounded-xl border border-slate-200/80 dark:border-[#29364A]">
-              <button
-                type="button"
-                onClick={() => setTimeframe("today")}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                  timeframe === "today"
-                    ? "bg-white dark:bg-[#243247] text-slate-900 dark:text-white shadow-xs font-bold dark:border dark:border-[#3E4F68]"
-                    : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
-                }`}
-              >
-                Today
-              </button>
-              <button
-                type="button"
-                onClick={() => setTimeframe("week")}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                  timeframe === "week"
-                    ? "bg-white dark:bg-[#243247] text-slate-900 dark:text-white shadow-xs font-bold dark:border dark:border-[#3E4F68]"
-                    : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
-                }`}
-              >
-                This Week
-              </button>
-              <button
-                type="button"
-                onClick={() => setTimeframe("campaign")}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                  timeframe === "campaign"
-                    ? "bg-white dark:bg-[#243247] text-slate-900 dark:text-white shadow-xs font-bold dark:border dark:border-[#3E4F68]"
-                    : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
-                }`}
-              >
-                Full Campaign
-              </button>
-            </div>
-
-            {/* Refresh Button */}
-            <button
-              type="button"
-              onClick={handleRefresh}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-[#3E4F68] bg-white dark:bg-[#243247] hover:bg-slate-50 dark:hover:bg-[#2E3E58] text-slate-700 dark:text-white text-xs font-bold shadow-xs cursor-pointer transition-all active:scale-95"
-              title="Refresh ECI Telemetry"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin text-blue-600" : ""}`} />
-              <span>Refresh</span>
-            </button>
-
-            {/* Register Elector CTA */}
+            {/* Add Voter CTA */}
             <Link
-              href="/voters"
+              href="/candidate/voters"
               className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 dark:bg-[#1D61E0] dark:hover:bg-[#2563EB] text-white rounded-xl text-xs font-bold shadow-md shadow-blue-600/30 cursor-pointer transition-all"
             >
               <UserPlus className="w-4 h-4" />
-              <span>+ Register Elector</span>
+              <span>+ Add Voter</span>
             </Link>
           </div>
         </div>
 
-        {/* EXPANDABLE MULTI-SELECT FILTER DRAWER */}
+        {/* EXPANDABLE FILTER DRAWER (Member Status, Area / Ward, Polling Booth + Actions) */}
         {showFilterDrawer && (
-          <div className="mt-4 pt-4 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 animate-fade-in">
-            <div>
-              <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Gender</label>
-              <select
-                value={filterGender}
-                onChange={(e) => setFilterGender(e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-medium"
-              >
-                <option value="all">All Genders</option>
-                <option value="male">Male (51.4%)</option>
-                <option value="female">Female (48.5%)</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Caste Category</label>
-              <select
-                value={filterCaste}
-                onChange={(e) => setFilterCaste(e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-medium"
-              >
-                <option value="all">All Categories</option>
-                <option value="general">General / Open (33.1%)</option>
-                <option value="obc">OBC (29.0%)</option>
-                <option value="sc">SC (13.8%)</option>
-                <option value="minority">Religious Minorities (8.5%)</option>
-                <option value="st_nt">ST / NT (6.6%)</option>
-              </select>
-            </div>
-
+          <div className="mt-4 pt-4 border-t border-slate-200 dark:border-[#29364A] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 animate-fade-in">
             <div>
               <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Member Status</label>
               <select
                 value={filterMember}
                 onChange={(e) => setFilterMember(e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-medium"
+                className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#1B2638] text-xs font-medium text-slate-800 dark:text-slate-100"
               >
                 <option value="all">All Member Types</option>
                 <option value="active">Active Cadre (28,450)</option>
@@ -653,7 +833,7 @@ export default function CandidateWarRoomDashboard() {
               <select
                 value={filterWard}
                 onChange={(e) => setFilterWard(e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-medium"
+                className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#1B2638] text-xs font-medium text-slate-800 dark:text-slate-100"
               >
                 <option value="all">All Wards</option>
                 <option value="ward-12">Prabhaag 12 - Kothrud West</option>
@@ -667,7 +847,7 @@ export default function CandidateWarRoomDashboard() {
               <select
                 value={filterBooth}
                 onChange={(e) => setFilterBooth(e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-medium"
+                className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#1B2638] text-xs font-medium text-slate-800 dark:text-slate-100"
               >
                 <option value="all">All Polling Stations (8)</option>
                 <option value="101">Booth #101 - Navbharat High School</option>
@@ -1049,185 +1229,204 @@ export default function CandidateWarRoomDashboard() {
       </section>
 
       {/* ========================================================================= */}
-      {/* SECTION 4: ORGANISATION SCORE + GENDER + MEMBER SUMMARY (SCREENSHOT 2 & 3) */}
+      {/* SECTION 4: ORGANISATION SCORE + GENDER + MEMBER SUMMARY                   */}
       {/* ========================================================================= */}
-      <section className="grid grid-cols-1 md:grid-cols-3 gap-5">
+      <section className="grid grid-cols-1 md:grid-cols-3 gap-6">
         {/* Card 1: Organisation Score */}
-        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between">
+        <div className="bg-white dark:bg-[#151E2D] p-5 rounded-2xl border border-slate-200 dark:border-[#29364A] shadow-xs flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
-                <Award className="w-4 h-4 text-blue-600" />
-                <h3 className="font-bold text-slate-900 text-sm">Organisation Score</h3>
+                <Award className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                <h3 className="font-bold text-slate-900 dark:text-white text-sm">Organisation Score</h3>
               </div>
-              <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800/60">
                 ECI Roll Match: High
               </span>
             </div>
 
-            {/* Circular Radial Gauge */}
-            <div className="flex flex-col items-center justify-center my-3">
-              <div className="relative w-28 h-28 flex items-center justify-center">
-                <svg className="w-full h-full -rotate-90" viewBox="0 0 100 100">
-                  <circle cx="50" cy="50" r="40" fill="transparent" stroke="#E2E8F0" strokeWidth="8" />
-                  <circle
-                    cx="50"
-                    cy="50"
-                    r="40"
-                    fill="transparent"
+            {/* Horizontal Split: Circular Ring + Metrics Stack */}
+            <div className="flex items-center gap-5 my-2">
+              <div className="relative w-24 h-24 shrink-0 flex items-center justify-center">
+                <svg className="w-full h-full -rotate-90" viewBox="0 0 36 36">
+                  <path
+                    d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                    fill="none"
+                    className="stroke-slate-100 dark:stroke-slate-800"
+                    strokeWidth="3.6"
+                  />
+                  <path
+                    d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                    fill="none"
                     stroke="#2563EB"
-                    strokeWidth="8"
-                    strokeDasharray="251.2"
-                    strokeDashoffset={251.2 * (1 - 0.82)}
+                    strokeWidth="3.6"
+                    strokeDasharray="82, 100"
                     strokeLinecap="round"
                   />
                 </svg>
                 <div className="absolute text-center">
-                  <span className="text-xl font-black text-slate-900 block leading-none">82%</span>
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">HEALTH</span>
+                  <span className="text-xl font-black text-slate-900 dark:text-white block leading-none tracking-tight">82%</span>
+                  <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block mt-0.5">HEALTH</span>
+                </div>
+              </div>
+
+              <div className="flex-1 space-y-2.5 min-w-0">
+                <div>
+                  <div className="flex justify-between items-center text-xs mb-1">
+                    <span className="font-medium text-slate-500 dark:text-slate-400">Booth Coverage</span>
+                    <span className="font-bold text-slate-900 dark:text-white">99.6%</span>
+                  </div>
+                  <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-2 overflow-hidden">
+                    <div className="bg-blue-600 h-2 rounded-full" style={{ width: "99.6%" }} />
+                  </div>
+                  <p className="text-[10px] text-slate-400 mt-1">2,038 / 2,045 booths active</p>
+                </div>
+
+                <div className="pt-2 border-t border-slate-100 dark:border-[#29364A] flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300 truncate">
+                    <AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                    <span className="truncate">Booths w/o Data:</span>
+                  </span>
+                  <Link
+                    href="/candidate/blo"
+                    className="px-2 py-0.5 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/60 dark:hover:bg-amber-950 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 rounded-md font-bold text-[11px] transition-colors whitespace-nowrap shrink-0"
+                  >
+                    7 Booths
+                  </Link>
                 </div>
               </div>
             </div>
-
-            <div className="space-y-2 text-xs">
-              <div className="flex justify-between items-center text-slate-600">
-                <span className="font-medium">Booth Coverage</span>
-                <span className="font-bold text-slate-900">99.6%</span>
-              </div>
-              <p className="text-[11px] text-slate-400">2,038 / 2,045 booths active</p>
-            </div>
           </div>
 
-          <div className="mt-4 p-2 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 text-xs font-semibold flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
-            <span>Booths w/o Data: 7 Booths</span>
+          <div className="mt-4 pt-3 border-t border-slate-100 dark:border-[#29364A]">
+            <Link
+              href="/candidate/voters"
+              className="w-full py-2.5 px-3 bg-blue-600 hover:bg-blue-700 dark:bg-[#1D61E0] dark:hover:bg-[#2563EB] text-white font-bold rounded-xl text-xs transition-colors flex items-center justify-center gap-2 shadow-xs"
+            >
+              <UserPlus className="w-3.5 h-3.5" />
+              <span>Add / Import Voters</span>
+            </Link>
           </div>
         </div>
 
         {/* Card 2: Gender Distribution */}
-        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between">
+        <div className="bg-white dark:bg-[#151E2D] p-5 rounded-2xl border border-slate-200 dark:border-[#29364A] shadow-xs flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
-                <Users className="w-4 h-4 text-purple-600" />
-                <h3 className="font-bold text-slate-900 text-sm">Gender Distribution</h3>
+                <Users className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+                <h3 className="font-bold text-slate-900 dark:text-white text-sm">Gender Distribution</h3>
               </div>
-              <span className="text-xs text-slate-400 font-mono">21,54,328 total</span>
+              <span className="text-[11px] text-slate-400 font-mono">21,54,320 total</span>
             </div>
 
-            {/* Donut Chart */}
-            <div className="flex flex-col items-center justify-center my-3">
-              <div className="relative w-28 h-28 flex items-center justify-center">
-                <svg className="w-full h-full -rotate-90" viewBox="0 0 100 100">
-                  <circle cx="50" cy="50" r="40" fill="transparent" stroke="#E2E8F0" strokeWidth="10" />
-                  <circle
-                    cx="50"
-                    cy="50"
-                    r="40"
-                    fill="transparent"
-                    stroke="#2563EB"
-                    strokeWidth="10"
-                    strokeDasharray="251.2"
-                    strokeDashoffset={251.2 * (1 - 0.514)}
-                    strokeLinecap="round"
+            {/* Horizontal Split: Dual-Segment Donut + Stacked Tinted Pills */}
+            <div className="flex items-center gap-5 my-2">
+              <div className="relative w-24 h-24 shrink-0 flex items-center justify-center">
+                <svg className="w-full h-full -rotate-90" viewBox="0 0 36 36">
+                  <path
+                    d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                    fill="none"
+                    stroke="#8B5CF6"
+                    strokeWidth="4"
+                    strokeDasharray="48.5, 51.5"
+                    strokeDashoffset="0"
                   />
-                  <circle
-                    cx="50"
-                    cy="50"
-                    r="40"
-                    fill="transparent"
-                    stroke="#EC4899"
-                    strokeWidth="10"
-                    strokeDasharray="251.2"
-                    strokeDashoffset={251.2 * (1 - 0.485)}
-                    strokeLinecap="round"
-                    className="rotate-180 origin-center"
+                  <path
+                    d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                    fill="none"
+                    stroke="#2563EB"
+                    strokeWidth="4"
+                    strokeDasharray="51.4, 48.6"
+                    strokeDashoffset="-48.5"
                   />
                 </svg>
                 <div className="absolute text-center">
-                  <span className="text-xs font-black text-slate-900 block leading-tight">100%</span>
-                  <span className="text-[9px] font-bold text-slate-400 uppercase">CLASSIFIED</span>
+                  <span className="text-xs font-black text-slate-900 dark:text-white block leading-tight">100%</span>
+                  <span className="text-[8px] font-bold text-slate-400 uppercase block">CLASSIFIED</span>
                 </div>
               </div>
-            </div>
 
-            <div className="space-y-2 text-xs">
-              <div className="flex items-center justify-between">
-                <span className="flex items-center gap-1.5 text-slate-700">
-                  <span className="w-2 h-2 rounded-full bg-blue-600" />
-                  <span>Male</span>
-                </span>
-                <span className="font-bold text-slate-900">11,07,320 (51.4%)</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="flex items-center gap-1.5 text-slate-700">
-                  <span className="w-2 h-2 rounded-full bg-pink-500" />
-                  <span>Female</span>
-                </span>
-                <span className="font-bold text-slate-900">10,45,288 (48.5%)</span>
+              <div className="flex-1 space-y-2 min-w-0">
+                <div className="flex items-center justify-between p-2.5 rounded-xl bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200/60 dark:border-blue-800/50">
+                  <span className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                    <span className="w-2.5 h-2.5 rounded-full bg-blue-600 shrink-0" />
+                    <span>Male</span>
+                  </span>
+                  <div className="text-right">
+                    <span className="text-xs font-bold text-slate-900 dark:text-white font-mono block leading-tight">11,07,320</span>
+                    <span className="text-[10px] font-bold text-blue-600 dark:text-blue-400 block">51.4%</span>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between p-2.5 rounded-xl bg-purple-50/80 dark:bg-purple-950/40 border border-purple-200/60 dark:border-purple-800/50">
+                  <span className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                    <span className="w-2.5 h-2.5 rounded-full bg-purple-500 shrink-0" />
+                    <span>Female</span>
+                  </span>
+                  <div className="text-right">
+                    <span className="text-xs font-bold text-slate-900 dark:text-white font-mono block leading-tight">10,45,280</span>
+                    <span className="text-[10px] font-bold text-purple-600 dark:text-purple-400 block">48.5%</span>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
 
-          <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+          <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-[#29364A] flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
             <span>Third Gender / Others:</span>
-            <span className="font-bold text-slate-700">1,720 (0.1%)</span>
+            <span className="font-bold text-slate-700 dark:text-slate-200 font-mono">1,720 (0.1%)</span>
           </div>
         </div>
 
         {/* Card 3: Member Summary */}
-        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between">
+        <div className="bg-white dark:bg-[#151E2D] p-5 rounded-2xl border border-slate-200 dark:border-[#29364A] shadow-xs flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
-                <Users className="w-4 h-4 text-emerald-600" />
-                <h3 className="font-bold text-slate-900 text-sm">Member Summary</h3>
+                <Users className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                <h3 className="font-bold text-slate-900 dark:text-white text-sm">Member Summary</h3>
               </div>
-              <Link href="/members" className="text-xs font-bold text-blue-600 hover:text-blue-700">
+              <Link href="/candidate/members" className="text-[11px] font-bold text-blue-600 hover:text-blue-700 dark:text-blue-400">
                 View Roster &rarr;
               </Link>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 my-2">
-              <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80">
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Total Members</span>
-                <span className="text-lg font-black text-slate-900 mt-0.5 block">34,200</span>
+            <div className="space-y-2.5 my-2">
+              <div className="grid grid-cols-2 gap-2.5">
+                <div className="p-2.5 bg-slate-50 dark:bg-[#1B2638] rounded-xl border border-slate-200/80 dark:border-[#29364A]">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Total Members</span>
+                  <span className="text-lg font-black text-slate-900 dark:text-white font-mono mt-0.5 block">34,200</span>
+                  <span className="text-[10px] font-semibold text-indigo-600 dark:text-indigo-400 block">Across all booths</span>
+                </div>
+                <div className="p-2.5 bg-blue-50/80 dark:bg-blue-950/40 rounded-xl border border-blue-200/70 dark:border-blue-800/50">
+                  <span className="text-[10px] font-bold text-blue-700 dark:text-blue-300 uppercase tracking-wider block">Active Members</span>
+                  <span className="text-lg font-black text-slate-900 dark:text-white font-mono mt-0.5 block">28,450</span>
+                  <span className="text-[10px] font-semibold text-blue-600 dark:text-blue-400 block">83.2% active</span>
+                </div>
               </div>
-              <div className="p-3 bg-emerald-50 rounded-xl border border-emerald-200/80">
-                <span className="text-[10px] font-bold text-emerald-600 uppercase tracking-wider block">Active Cadre</span>
-                <span className="text-lg font-black text-emerald-700 mt-0.5 block">28,450</span>
-              </div>
-            </div>
 
-            <div className="space-y-2 mt-3 text-xs">
-              <div className="flex justify-between text-slate-600">
-                <span>Standby / Inactive</span>
-                <span className="font-bold text-slate-900">4,120</span>
-              </div>
-              <div className="flex justify-between text-slate-600">
-                <span>Newly Enrolled (Past 14 days)</span>
-                <span className="font-bold text-emerald-600">+1,630</span>
+              <div className="grid grid-cols-2 gap-2.5">
+                <div className="p-2 bg-amber-50/70 dark:bg-amber-950/40 rounded-xl border border-amber-200/70 dark:border-amber-800/50">
+                  <span className="text-[10px] font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider block">Standby / Inactive</span>
+                  <span className="text-sm font-bold text-amber-900 dark:text-amber-200 font-mono mt-0.5 block">4,120</span>
+                  <span className="text-[10px] text-amber-700 dark:text-amber-300 block">Needs activation</span>
+                </div>
+                <div className="p-2 bg-purple-50/70 dark:bg-purple-950/40 rounded-xl border border-purple-200/70 dark:border-purple-800/50">
+                  <span className="text-[10px] font-bold text-purple-600 dark:text-purple-400 uppercase tracking-wider block">Newly Enrolled</span>
+                  <span className="text-sm font-bold text-purple-900 dark:text-purple-200 font-mono mt-0.5 block">+1,630</span>
+                  <span className="text-[10px] text-purple-700 dark:text-purple-300 block">Past 14 days</span>
+                </div>
               </div>
             </div>
           </div>
 
-          <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
-            <span className="text-slate-500">Cadre Readiness Rate:</span>
-            <span className="font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md">83.2% Verified</span>
+          <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-[#29364A] flex items-center justify-between text-[11px]">
+            <span className="text-slate-500 dark:text-slate-400">Cadre Readiness Rate:</span>
+            <span className="font-bold text-blue-600 dark:text-blue-400 font-mono">83.2% Verified</span>
           </div>
         </div>
       </section>
-
-      {/* Blue Action Button Row (Screenshot 3) */}
-      <div className="flex">
-        <Link
-          href="/voters"
-          className="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-md shadow-blue-600/20 cursor-pointer flex items-center gap-2"
-        >
-          <UserPlus className="w-4 h-4" />
-          <span>+ Add / Import Voters</span>
-        </Link>
-      </div>
 
       {/* ========================================================================= */}
       {/* SECTION 5: CASTE CATEGORIES & CASTE DISTRIBUTION (SCREENSHOT 3)           */}
@@ -1722,75 +1921,75 @@ export default function CandidateWarRoomDashboard() {
       {/* ========================================================================= */}
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {/* Left: Campaign Communication Channels */}
-        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+        <div className="bg-white dark:bg-[#151E2D] p-5 rounded-2xl border border-slate-200 dark:border-[#29364A] shadow-xs space-y-4">
           <div className="flex items-center justify-between">
             <div>
               <div className="flex items-center gap-2">
-                <Radio className="w-4 h-4 text-blue-600" />
-                <h3 className="font-bold text-slate-900 text-sm">Campaign Communication Channels</h3>
+                <Radio className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                <h3 className="font-bold text-slate-900 dark:text-white text-sm">Campaign Communication Channels</h3>
               </div>
-              <p className="text-xs text-slate-500 mt-0.5">Live delivery throughput across automated voter broadcasts.</p>
+              <p className="text-xs text-slate-500 dark:text-[#94A3B8] mt-0.5">Live delivery throughput across automated voter broadcasts.</p>
             </div>
-            <Link href="/campaigns" className="text-xs font-bold text-blue-600 hover:text-blue-700">
+            <Link href="/candidate/campaigns" className="text-xs font-bold text-blue-600 hover:text-blue-700 dark:text-blue-400">
               Manage Campaigns &rarr;
             </Link>
           </div>
 
           <div className="space-y-4 pt-1 text-xs">
-            {/* Channel 1: WhatsApp */}
-            <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200/80 space-y-2">
+            {/* Channel 1: WhatsApp (WhatsApp Green) */}
+            <div className="p-3.5 bg-emerald-50/40 dark:bg-emerald-950/20 rounded-xl border border-emerald-200/70 dark:border-emerald-800/40 space-y-2">
               <div className="flex items-center justify-between font-bold">
-                <span className="flex items-center gap-1.5 text-slate-800">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                <span className="flex items-center gap-1.5 text-slate-800 dark:text-slate-100">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#25D366]" />
                   <span>WhatsApp Voter Slip Broadcast</span>
                 </span>
-                <span className="text-blue-600">96% Delivered (4,320 / 4,500)</span>
+                <span className="text-[#128C7E] dark:text-emerald-400">96% Delivered (4,320 / 4,500)</span>
               </div>
-              <div className="w-full bg-slate-200 rounded-full h-2 overflow-hidden">
-                <div className="bg-blue-600 h-2 rounded-full" style={{ width: "96%" }} />
+              <div className="w-full bg-emerald-100 dark:bg-slate-800 rounded-full h-2 overflow-hidden">
+                <div className="bg-[#25D366] h-2 rounded-full" style={{ width: "96%" }} />
               </div>
-              <div className="flex justify-between text-[11px] text-slate-500 pt-1">
-                <span>Delivered: <strong>4,320</strong></span>
-                <span>Failed: <strong className="text-rose-600">180 (4%)</strong></span>
-                <span>Responses: <strong className="text-emerald-600">614 (14.2%)</strong></span>
+              <div className="flex justify-between text-[11px] text-slate-500 dark:text-slate-400 pt-1">
+                <span>Delivered: <strong className="text-slate-800 dark:text-slate-200">4,320</strong></span>
+                <span>Failed: <strong className="text-rose-600 dark:text-rose-400">180 (4%)</strong></span>
+                <span>Responses: <strong className="text-emerald-600 dark:text-emerald-400">614 (14.2%)</strong></span>
               </div>
             </div>
 
-            {/* Channel 2: Youth SMS */}
-            <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200/80 space-y-2">
+            {/* Channel 2: Youth SMS (SMS Blue) */}
+            <div className="p-3.5 bg-blue-50/40 dark:bg-blue-950/20 rounded-xl border border-blue-200/70 dark:border-blue-800/40 space-y-2">
               <div className="flex items-center justify-between font-bold">
-                <span className="flex items-center gap-1.5 text-slate-800">
-                  <span className="w-2 h-2 rounded-full bg-blue-500" />
+                <span className="flex items-center gap-1.5 text-slate-800 dark:text-slate-100">
+                  <span className="w-2.5 h-2.5 rounded-full bg-blue-600" />
                   <span>Youth First-Time Voter SMS</span>
                 </span>
-                <span className="text-blue-600">97% Delivered (7,950 / 8,200)</span>
+                <span className="text-blue-600 dark:text-blue-400">97% Delivered (7,950 / 8,200)</span>
               </div>
-              <div className="w-full bg-slate-200 rounded-full h-2 overflow-hidden">
-                <div className="bg-blue-500 h-2 rounded-full" style={{ width: "97%" }} />
+              <div className="w-full bg-blue-100 dark:bg-slate-800 rounded-full h-2 overflow-hidden">
+                <div className="bg-blue-600 h-2 rounded-full" style={{ width: "97%" }} />
               </div>
-              <div className="flex justify-between text-[11px] text-slate-500 pt-1">
-                <span>Delivered: <strong>7,950</strong></span>
-                <span>Failed: <strong className="text-rose-600">250 (3%)</strong></span>
-                <span>Click-through: <strong className="text-blue-600">1,550 (19.5%)</strong></span>
+              <div className="flex justify-between text-[11px] text-slate-500 dark:text-slate-400 pt-1">
+                <span>Delivered: <strong className="text-slate-800 dark:text-slate-200">7,950</strong></span>
+                <span>Failed: <strong className="text-rose-600 dark:text-rose-400">250 (3%)</strong></span>
+                <span>Click-through: <strong className="text-blue-600 dark:text-blue-400">1,550 (19.5%)</strong></span>
               </div>
             </div>
 
-            {/* Channel 3: AI Voice */}
-            <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200/80 space-y-2">
+            {/* Channel 3: AI Voice (Purple) */}
+            <div className="p-3.5 bg-purple-50/40 dark:bg-purple-950/20 rounded-xl border border-purple-200/70 dark:border-purple-800/40 space-y-2">
               <div className="flex items-center justify-between font-bold">
-                <span className="flex items-center gap-1.5 text-slate-800">
-                  <span className="w-2 h-2 rounded-full bg-purple-500" />
+                <span className="flex items-center gap-1.5 text-slate-800 dark:text-slate-100">
+                  <span className="w-2.5 h-2.5 rounded-full bg-purple-600" />
                   <span>AI Voice Outreach Calls</span>
                 </span>
-                <span className="text-purple-600">87% Connected (10,450 / 12,000)</span>
+                <span className="text-purple-600 dark:text-purple-400">87% Connected (10,450 / 12,000)</span>
               </div>
-              <div className="w-full bg-slate-200 rounded-full h-2 overflow-hidden">
+              <div className="w-full bg-purple-100 dark:bg-slate-800 rounded-full h-2 overflow-hidden">
                 <div className="bg-purple-600 h-2 rounded-full" style={{ width: "87%" }} />
               </div>
-              <div className="flex justify-between text-[11px] text-slate-500 pt-1">
-                <span>Connected: <strong>10,450</strong></span>
-                <span>Failed: <strong className="text-rose-600">1,550 (13%)</strong></span>
-                <span>Avg Duration: <strong>48 sec</strong></span>
+              <div className="flex justify-between text-[11px] text-slate-500 dark:text-slate-400 pt-1">
+                <span>Connected: <strong className="text-slate-800 dark:text-slate-200">10,450</strong></span>
+                <span>Failed: <strong className="text-rose-600 dark:text-rose-400">1,550 (13%)</strong></span>
+                <span>Avg Duration: <strong className="text-slate-800 dark:text-slate-200">48 sec</strong></span>
               </div>
             </div>
           </div>
@@ -1894,186 +2093,229 @@ export default function CandidateWarRoomDashboard() {
       </section>
 
       {/* ========================================================================= */}
-      {/* SECTION 9: VOTER INTELLIGENCE & POLITICAL LEANING (SCREENSHOT 7)          */}
+      {/* SECTION 9: VOTER INTELLIGENCE & POLITICAL LEANING                         */}
       {/* ========================================================================= */}
-      <section className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4">
-        <div className="flex items-center justify-between">
+      <section className="bg-white dark:bg-[#151E2D] p-5 rounded-2xl border border-slate-200 dark:border-[#29364A] shadow-xs space-y-4">
+        <div className="flex items-center justify-between flex-wrap gap-2">
           <div>
-            <div className="flex items-center gap-2">
-              <PieChart className="w-4 h-4 text-blue-600" />
-              <h3 className="font-bold text-slate-900 text-sm">Voter Intelligence &amp; Demographic Distribution</h3>
+            <div className="flex items-center gap-2 flex-wrap">
+              <PieChart className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+              <h3 className="font-bold text-slate-900 dark:text-white text-sm">Voter Intelligence &amp; Demographic Distribution</h3>
+              {selectedLeaning !== "ALL" && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedLeaning("ALL")}
+                  className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-600 text-white hover:bg-blue-700 cursor-pointer transition-colors"
+                  title="Click to reset demographic filter"
+                >
+                  Filtered: {activeDemographicProfile.label} ×
+                </button>
+              )}
             </div>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-slate-500 dark:text-[#94A3B8] mt-0.5">
               Constituency voter segmentation across age cohorts, gender ratio, and social clusters.
             </p>
           </div>
-          <Link href="/voters" className="text-xs font-bold text-blue-600 hover:text-blue-700">
+          <Link href="/candidate/voters" className="text-xs font-bold text-blue-600 hover:text-blue-700 dark:text-blue-400">
             Explore Full Board &rarr;
           </Link>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5 pt-1 text-xs">
           {/* Col 1: Age Demographics */}
-          <div className="p-4 bg-slate-50 rounded-xl border border-slate-200/80 space-y-3">
-            <div className="flex justify-between font-bold text-slate-900">
+          <div className="p-4 bg-slate-50 dark:bg-[#1B2638] rounded-xl border border-slate-200/80 dark:border-[#29364A] space-y-3">
+            <div className="flex justify-between font-bold text-slate-900 dark:text-white">
               <span>Age Demographics</span>
-              <span className="text-slate-500 font-mono">Total: 21.54 L</span>
+              <span className="text-slate-500 dark:text-slate-400 font-mono">{activeDemographicProfile.totalLabel}</span>
             </div>
             <div className="space-y-2.5">
               <div>
-                <div className="flex justify-between text-slate-700 font-medium mb-1">
+                <div className="flex justify-between text-slate-700 dark:text-slate-200 font-medium mb-1">
                   <span>18 - 25 Yrs (Youth First-Time)</span>
-                  <span className="font-bold">3.98 L (18.5%)</span>
+                  <span className="font-bold">{activeDemographicProfile.age.youth}</span>
                 </div>
-                <div className="w-full bg-slate-200 rounded-full h-1.5 overflow-hidden">
-                  <div className="bg-blue-600 h-1.5 rounded-full" style={{ width: "18.5%" }} />
+                <div className="w-full bg-slate-200 dark:bg-slate-800 rounded-full h-1.5 overflow-hidden">
+                  <div className="bg-blue-600 h-1.5 rounded-full transition-all duration-300" style={{ width: `${activeDemographicProfile.age.youthPct}%` }} />
                 </div>
               </div>
               <div>
-                <div className="flex justify-between text-slate-700 font-medium mb-1">
+                <div className="flex justify-between text-slate-700 dark:text-slate-200 font-medium mb-1">
                   <span>26 - 40 Yrs (Working Core)</span>
-                  <span className="font-bold">8.23 L (38.2%)</span>
+                  <span className="font-bold">{activeDemographicProfile.age.working}</span>
                 </div>
-                <div className="w-full bg-slate-200 rounded-full h-1.5 overflow-hidden">
-                  <div className="bg-cyan-500 h-1.5 rounded-full" style={{ width: "38.2%" }} />
+                <div className="w-full bg-slate-200 dark:bg-slate-800 rounded-full h-1.5 overflow-hidden">
+                  <div className="bg-cyan-500 h-1.5 rounded-full transition-all duration-300" style={{ width: `${activeDemographicProfile.age.workingPct}%` }} />
                 </div>
               </div>
               <div>
-                <div className="flex justify-between text-slate-700 font-medium mb-1">
+                <div className="flex justify-between text-slate-700 dark:text-slate-200 font-medium mb-1">
                   <span>41 - 60 Yrs (Family Heads)</span>
-                  <span className="font-bold">5.84 L (27.1%)</span>
+                  <span className="font-bold">{activeDemographicProfile.age.family}</span>
                 </div>
-                <div className="w-full bg-slate-200 rounded-full h-1.5 overflow-hidden">
-                  <div className="bg-indigo-600 h-1.5 rounded-full" style={{ width: "27.1%" }} />
+                <div className="w-full bg-slate-200 dark:bg-slate-800 rounded-full h-1.5 overflow-hidden">
+                  <div className="bg-indigo-600 h-1.5 rounded-full transition-all duration-300" style={{ width: `${activeDemographicProfile.age.familyPct}%` }} />
                 </div>
               </div>
               <div>
-                <div className="flex justify-between text-slate-700 font-medium mb-1">
+                <div className="flex justify-between text-slate-700 dark:text-slate-200 font-medium mb-1">
                   <span>60+ Yrs (Senior Citizens)</span>
-                  <span className="font-bold">3.49 L (16.2%)</span>
+                  <span className="font-bold">{activeDemographicProfile.age.senior}</span>
                 </div>
-                <div className="w-full bg-slate-200 rounded-full h-1.5 overflow-hidden">
-                  <div className="bg-amber-500 h-1.5 rounded-full" style={{ width: "16.2%" }} />
+                <div className="w-full bg-slate-200 dark:bg-slate-800 rounded-full h-1.5 overflow-hidden">
+                  <div className="bg-amber-500 h-1.5 rounded-full transition-all duration-300" style={{ width: `${activeDemographicProfile.age.seniorPct}%` }} />
                 </div>
               </div>
             </div>
           </div>
 
           {/* Col 2: Gender Ratio & Turnout */}
-          <div className="p-4 bg-slate-50 rounded-xl border border-slate-200/80 space-y-3">
-            <div className="flex justify-between font-bold text-slate-900">
+          <div className="p-4 bg-slate-50 dark:bg-[#1B2638] rounded-xl border border-slate-200/80 dark:border-[#29364A] space-y-3">
+            <div className="flex justify-between font-bold text-slate-900 dark:text-white">
               <span>Gender Ratio &amp; Turnout Inclination</span>
-              <span className="px-2 py-0.5 rounded-md text-[10px] bg-blue-50 text-blue-700 border border-blue-200">
-                944 F/1000 M
+              <span className="px-2 py-0.5 rounded-md text-[10px] bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800">
+                {activeDemographicProfile.genderRatio}
               </span>
             </div>
 
             <div className="grid grid-cols-2 gap-2 text-center pt-1">
-              <div className="p-2.5 bg-white rounded-lg border border-slate-200">
+              <div className="p-2.5 bg-white dark:bg-[#151E2D] rounded-lg border border-slate-200 dark:border-[#29364A]">
                 <span className="text-[10px] text-slate-400 font-bold uppercase block">MALE VOTERS</span>
-                <span className="text-base font-black text-slate-900 block mt-0.5">11.07 L</span>
-                <span className="text-[10px] text-slate-500 block mt-0.5">51.4% (67% Projected Turnout)</span>
+                <span className="text-base font-black text-slate-900 dark:text-white block mt-0.5">{activeDemographicProfile.maleCount}</span>
+                <span className="text-[10px] text-slate-500 dark:text-slate-400 block mt-0.5">{activeDemographicProfile.maleSub}</span>
               </div>
-              <div className="p-2.5 bg-white rounded-lg border border-slate-200">
+              <div className="p-2.5 bg-white dark:bg-[#151E2D] rounded-lg border border-slate-200 dark:border-[#29364A]">
                 <span className="text-[10px] text-slate-400 font-bold uppercase block">FEMALE VOTERS</span>
-                <span className="text-base font-black text-slate-900 block mt-0.5">10.45 L</span>
-                <span className="text-[10px] text-slate-500 block mt-0.5">48.5% (71% Projected Turnout)</span>
+                <span className="text-base font-black text-slate-900 dark:text-white block mt-0.5">{activeDemographicProfile.femaleCount}</span>
+                <span className="text-[10px] text-slate-500 dark:text-slate-400 block mt-0.5">{activeDemographicProfile.femaleSub}</span>
               </div>
             </div>
 
-            <div className="p-2.5 rounded-lg bg-pink-50 border border-pink-200/80 text-[11px] text-pink-900">
-              <strong className="block mb-0.5">Women Mobilization Signal:</strong>
-              Ladki Bahin scheme recipients in Wards 12 &amp; 13 show 74% strong turnout intent.
+            <div className="p-2.5 rounded-lg bg-pink-50 dark:bg-pink-950/30 border border-pink-200/80 dark:border-pink-800/50 text-[11px] text-pink-900 dark:text-pink-200">
+              <strong className="block mb-0.5">{activeDemographicProfile.signalTitle}</strong>
+              {activeDemographicProfile.signalText}
             </div>
           </div>
 
           {/* Col 3: Social & Demographic Clusters */}
-          <div className="p-4 bg-slate-50 rounded-xl border border-slate-200/80 space-y-3">
-            <div className="flex justify-between font-bold text-slate-900">
+          <div className="p-4 bg-slate-50 dark:bg-[#1B2638] rounded-xl border border-slate-200/80 dark:border-[#29364A] space-y-3">
+            <div className="flex justify-between font-bold text-slate-900 dark:text-white">
               <span>Social &amp; Demographic Clusters</span>
-              <span className="text-slate-400 text-[11px]">Sample Model</span>
+              <span className="text-slate-400 text-[11px]">{selectedLeaning === "ALL" ? "Sample Model" : activeDemographicProfile.label}</span>
             </div>
 
-            <div className="space-y-2 font-medium text-slate-700">
-              <div className="flex justify-between">
-                <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-blue-600" />Maratha Community</span>
-                <span className="font-bold text-slate-900">22.4%</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-cyan-600" />OBC Clusters (Mali, Vanjari, Dhangar)</span>
-                <span className="font-bold text-slate-900">14.5%</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-indigo-600" />Brahmin Demographic</span>
-                <span className="font-bold text-slate-900">10.4%</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-purple-600" />SC (Neo-Buddhist &amp; Matang)</span>
-                <span className="font-bold text-slate-900">9.2%</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-pink-600" />Muslim Community</span>
-                <span className="font-bold text-slate-900">6.6%</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-amber-500" />Other Mixed Classifications</span>
-                <span className="font-bold text-slate-900">36.9%</span>
-              </div>
+            <div className="space-y-2 font-medium text-slate-700 dark:text-slate-200">
+              {activeDemographicProfile.clusters.map((cluster) => (
+                <div key={cluster.name} className="flex justify-between">
+                  <span className="flex items-center gap-1.5">
+                    <span className={`w-2 h-2 rounded-full ${cluster.color}`} />
+                    {cluster.name}
+                  </span>
+                  <span className="font-bold text-slate-900 dark:text-white">{cluster.pct}</span>
+                </div>
+              ))}
             </div>
           </div>
         </div>
 
-        {/* Voter Classification & Political Leaning Intelligence */}
-        <div className="pt-4 border-t border-slate-100 space-y-3">
-          <div className="flex items-center justify-between">
+        {/* Voter Classification & Political Leaning Intelligence (Interactive Filter Cards, Unclassified Removed) */}
+        <div className="pt-4 border-t border-slate-100 dark:border-[#29364A] space-y-3">
+          <div className="flex items-center justify-between flex-wrap gap-2">
             <div>
-              <h4 className="font-bold text-slate-900 text-sm">Voter Classification &amp; Political Leaning Intelligence</h4>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Electoral sentiment segmentation derived from verified field surveys and household interactions.
+              <h4 className="font-bold text-slate-900 dark:text-white text-sm">Voter Classification &amp; Political Leaning Intelligence</h4>
+              <p className="text-xs text-slate-500 dark:text-[#94A3B8] mt-0.5">
+                Electoral sentiment segmentation derived from verified field surveys and household interactions. Click a card to filter demographics above.
               </p>
             </div>
-            <span className="px-2.5 py-1 rounded-md text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
+            <span className="px-2.5 py-1 rounded-md text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800">
               16.82 L SAMPLED (78.2% SURVEYED)
             </span>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-center text-xs">
-            <div className="p-3 bg-blue-50 rounded-xl border border-blue-200">
-              <span className="text-[10px] font-bold text-blue-700 uppercase block">SUPPORTERS</span>
-              <span className="text-base font-black text-blue-900 block mt-0.5">7.87 L</span>
-              <span className="text-[10px] text-blue-600 mt-0.5 block">46.8% of surveyed</span>
-            </div>
-            <div className="p-3 bg-cyan-50 rounded-xl border border-cyan-200">
-              <span className="text-[10px] font-bold text-cyan-700 uppercase block">LEANING FAVORABLE</span>
-              <span className="text-base font-black text-cyan-900 block mt-0.5">2.35 L</span>
-              <span className="text-[10px] text-cyan-600 mt-0.5 block">14.0% favorable</span>
-            </div>
-            <div className="p-3 bg-amber-50 rounded-xl border border-amber-200">
-              <span className="text-[10px] font-bold text-amber-700 uppercase block">NEUTRAL</span>
-              <span className="text-base font-black text-amber-900 block mt-0.5">2.69 L</span>
-              <span className="text-[10px] text-amber-600 mt-0.5 block">16.0% neutral</span>
-            </div>
-            <div className="p-3 bg-purple-50 rounded-xl border border-purple-200">
-              <span className="text-[10px] font-bold text-purple-700 uppercase block">UNDECIDED / SWING</span>
-              <span className="text-base font-black text-purple-900 block mt-0.5">3.11 L</span>
-              <span className="text-[10px] text-purple-600 mt-0.5 block">18.5% core swing</span>
-            </div>
-            <div className="p-3 bg-rose-50 rounded-xl border border-rose-200">
-              <span className="text-[10px] font-bold text-rose-700 uppercase block">OPPOSITION</span>
-              <span className="text-base font-black text-rose-900 block mt-0.5">0.80 L</span>
-              <span className="text-[10px] text-rose-600 mt-0.5 block">4.8% opponent</span>
-            </div>
-            <div className="p-3 bg-slate-100 rounded-xl border border-slate-200">
-              <span className="text-[10px] font-bold text-slate-500 uppercase block">UNCLASSIFIED</span>
-              <span className="text-base font-black text-slate-700 block mt-0.5">1.72 L</span>
-              <span className="text-[10px] text-slate-500 mt-0.5 block">Pending survey</span>
-            </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 text-center text-xs">
+            {(
+              [
+                {
+                  key: "SUPPORTERS",
+                  title: "SUPPORTERS",
+                  value: "7.87 L",
+                  sub: "46.8% of surveyed",
+                  base: "bg-blue-50 dark:bg-blue-950/40 border-blue-200 dark:border-blue-800/60 text-blue-700 dark:text-blue-300",
+                  valueCls: "text-blue-900 dark:text-blue-100",
+                  subCls: "text-blue-600 dark:text-blue-400",
+                  activeRing: "ring-2 ring-blue-600 border-blue-600 shadow-md scale-[1.01]",
+                },
+                {
+                  key: "FAVORABLE",
+                  title: "LEANING FAVORABLE",
+                  value: "2.35 L",
+                  sub: "14.0% favorable",
+                  base: "bg-cyan-50 dark:bg-cyan-950/40 border-cyan-200 dark:border-cyan-800/60 text-cyan-700 dark:text-cyan-300",
+                  valueCls: "text-cyan-900 dark:text-cyan-100",
+                  subCls: "text-cyan-600 dark:text-cyan-400",
+                  activeRing: "ring-2 ring-cyan-600 border-cyan-600 shadow-md scale-[1.01]",
+                },
+                {
+                  key: "NEUTRAL",
+                  title: "NEUTRAL",
+                  value: "2.69 L",
+                  sub: "16.0% neutral",
+                  base: "bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800/60 text-amber-700 dark:text-amber-300",
+                  valueCls: "text-amber-900 dark:text-amber-100",
+                  subCls: "text-amber-600 dark:text-amber-400",
+                  activeRing: "ring-2 ring-amber-500 border-amber-500 shadow-md scale-[1.01]",
+                },
+                {
+                  key: "SWING",
+                  title: "UNDECIDED / SWING",
+                  value: "3.11 L",
+                  sub: "18.5% core swing",
+                  base: "bg-purple-50 dark:bg-purple-950/40 border-purple-200 dark:border-purple-800/60 text-purple-700 dark:text-purple-300",
+                  valueCls: "text-purple-900 dark:text-purple-100",
+                  subCls: "text-purple-600 dark:text-purple-400",
+                  activeRing: "ring-2 ring-purple-600 border-purple-600 shadow-md scale-[1.01]",
+                },
+                {
+                  key: "OPPOSITION",
+                  title: "OPPOSITION",
+                  value: "0.80 L",
+                  sub: "4.8% opponent",
+                  base: "bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800/60 text-rose-700 dark:text-rose-300",
+                  valueCls: "text-rose-900 dark:text-rose-100",
+                  subCls: "text-rose-600 dark:text-rose-400",
+                  activeRing: "ring-2 ring-rose-600 border-rose-600 shadow-md scale-[1.01]",
+                },
+              ] as const
+            ).map((item) => {
+              const isSelected = selectedLeaning === item.key;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() =>
+                    setSelectedLeaning((prev) => (prev === item.key ? "ALL" : item.key))
+                  }
+                  className={`p-3 rounded-xl border transition-all cursor-pointer relative text-center ${item.base} ${
+                    isSelected ? item.activeRing : "hover:shadow-sm hover:-translate-y-0.5"
+                  }`}
+                >
+                  {isSelected && (
+                    <span className="absolute top-1.5 right-1.5 px-1.5 py-0.2 rounded text-[8px] font-black uppercase bg-slate-900 text-white dark:bg-white dark:text-slate-900">
+                      Active
+                    </span>
+                  )}
+                  <span className="text-[10px] font-bold uppercase block">{item.title}</span>
+                  <span className={`text-base font-black block mt-0.5 ${item.valueCls}`}>{item.value}</span>
+                  <span className={`text-[10px] mt-0.5 block ${item.subCls}`}>{item.sub}</span>
+                </button>
+              );
+            })}
           </div>
 
           {/* Net Leaning Bar */}
           <div className="pt-2">
-            <span className="text-[11px] font-bold text-slate-500 block mb-1">Constituency Field Leaning Balance</span>
-            <div className="w-full bg-slate-100 rounded-full h-3 overflow-hidden flex">
+            <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 block mb-1">Constituency Field Leaning Balance</span>
+            <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-3 overflow-hidden flex">
               <div className="bg-blue-600 h-3" style={{ width: "46.8%" }} title="Supporters: 46.8%" />
               <div className="bg-cyan-500 h-3" style={{ width: "14.0%" }} title="Leaning Favorable: 14.0%" />
               <div className="bg-amber-400 h-3" style={{ width: "16.0%" }} title="Neutral: 16.0%" />
@@ -2085,185 +2327,209 @@ export default function CandidateWarRoomDashboard() {
       </section>
 
       {/* ========================================================================= */}
-      {/* SECTION 10: COMMUNITY & LOCAL STAKEHOLDER STATISTICS (SCREENSHOT 8)       */}
+      {/* SECTION 10: COMMUNITY & LOCAL STAKEHOLDER STATISTICS                      */}
       {/* ========================================================================= */}
-      <section className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+      <section className="bg-white dark:bg-[#151E2D] p-5 rounded-2xl border border-slate-200 dark:border-[#29364A] shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
-            <div className="flex items-center gap-2">
-              <Users className="w-4 h-4 text-emerald-600" />
-              <h3 className="font-bold text-slate-900 text-sm">Community &amp; Local Stakeholder Statistics</h3>
-              <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+            <div className="flex items-center gap-2 flex-wrap">
+              <Users className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+              <h3 className="font-bold text-slate-900 dark:text-white text-sm">Community &amp; Local Stakeholder Statistics</h3>
+              <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/60">
                 LIVE CENTRALIZED RECORDS
               </span>
             </div>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-slate-500 dark:text-[#94A3B8] mt-0.5">
               Aggregate real-time intelligence on voluntary farmer, worker, cooperative, and grassroots associations across authorized elector rolls.
             </p>
           </div>
 
-          <div className="flex items-center gap-2 self-start sm:self-auto text-xs">
+          <div className="flex items-center gap-3 self-start sm:self-auto text-xs">
             <span className="text-slate-400 font-mono flex items-center gap-1">
               <Clock className="w-3.5 h-3.5" />
               <span>Last Refreshed: 22:50</span>
             </span>
-            <Link href="/voters" className="font-bold text-blue-600 hover:text-blue-700">
-              Filter Electors &rarr;
+            <Link href="/candidate/voters" className="font-bold text-blue-600 hover:text-blue-700 dark:text-blue-400 whitespace-nowrap">
+              Filter Voters &rarr;
             </Link>
           </div>
         </div>
 
-        {/* 12 Stat Cards Grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-center text-xs">
-          <div className="p-3 bg-emerald-50/70 dark:bg-emerald-950/40 rounded-xl border border-emerald-200/80 dark:border-emerald-800/60">
-            <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 uppercase block truncate">TOTAL ASSOCIATED ELECT...</span>
-            <span className="text-lg font-black text-emerald-900 dark:text-emerald-300 mt-0.5 block">8</span>
-            <span className="text-[10px] text-slate-500 dark:text-slate-400 block truncate">Unique Electors (Counted Once)</span>
+        {/* Top 4 Vibrant Summary Cards with ? Tooltips */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-center text-xs">
+          <div className="relative p-3.5 bg-emerald-50/80 dark:bg-emerald-950/40 rounded-xl border border-emerald-200 dark:border-emerald-800/60">
+            <div className="absolute top-2.5 right-2.5">
+              <InfoTooltip
+                align="right"
+                text="Total unique registered voters in the system, regardless of group membership."
+              />
+            </div>
+            <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 uppercase block pr-5">TOTAL VOTERS</span>
+            <span className="text-xl font-black text-emerald-900 dark:text-emerald-200 mt-1 block">10</span>
+            <span className="text-[10px] text-emerald-700/80 dark:text-slate-400 block mt-0.5">All Registered Voters</span>
           </div>
 
-          <div className="p-3 bg-green-50/70 dark:bg-green-950/40 rounded-xl border border-green-200/80 dark:border-green-800/60">
-            <span className="text-[10px] font-bold text-green-700 dark:text-green-400 uppercase block truncate">FARMERS &amp; AGRICULTURE</span>
-            <span className="text-lg font-black text-green-900 dark:text-green-300 mt-0.5 block">1</span>
-            <span className="text-[10px] text-slate-500 dark:text-slate-400 block truncate">Farmers &amp; Assocs.</span>
+          <div className="relative p-3.5 bg-blue-50/80 dark:bg-blue-950/40 rounded-xl border border-blue-200 dark:border-blue-800/60">
+            <div className="absolute top-2.5 right-2.5">
+              <InfoTooltip
+                align="right"
+                text="Total group memberships recorded across all voters (one voter can belong to multiple groups)."
+              />
+            </div>
+            <span className="text-[10px] font-bold text-blue-700 dark:text-blue-400 uppercase block pr-5">TOTAL COMMUNITIES</span>
+            <span className="text-xl font-black text-blue-900 dark:text-blue-200 mt-1 block">12</span>
+            <span className="text-[10px] text-blue-700/80 dark:text-slate-400 block mt-0.5">Active Community Groups</span>
           </div>
 
-          <div className="p-3 bg-amber-50/70 dark:bg-amber-950/40 rounded-xl border border-amber-200/80 dark:border-amber-800/60">
-            <span className="text-[10px] font-bold text-amber-700 dark:text-amber-400 uppercase block truncate">SUGAR FACTORY WORKERS</span>
-            <span className="text-lg font-black text-amber-900 dark:text-amber-300 mt-0.5 block">1</span>
-            <span className="text-[10px] text-slate-500 dark:text-slate-400 block truncate">Sugar Mill &amp; Cane Coop</span>
+          <div className="relative p-3.5 bg-amber-50/80 dark:bg-amber-950/40 rounded-xl border border-amber-200 dark:border-amber-800/60">
+            <div className="absolute top-2.5 right-2.5">
+              <InfoTooltip
+                align="right"
+                text="Voters who opted out of sharing their community group details."
+              />
+            </div>
+            <span className="text-[10px] font-bold text-amber-700 dark:text-amber-400 uppercase block pr-5">NOT DISCLOSED</span>
+            <span className="text-xl font-black text-amber-900 dark:text-amber-200 mt-1 block">1</span>
+            <span className="text-[10px] text-amber-700/80 dark:text-slate-400 block mt-0.5">Declaration Opt-out</span>
           </div>
 
-          <div className="p-3 bg-pink-50/70 dark:bg-pink-950/40 rounded-xl border border-pink-200/80 dark:border-pink-800/60">
-            <span className="text-[10px] font-bold text-pink-700 dark:text-pink-400 uppercase block truncate">ANGANWADI / BALWADI</span>
-            <span className="text-lg font-black text-pink-900 dark:text-pink-300 mt-0.5 block">1</span>
-            <span className="text-[10px] text-slate-500 dark:text-slate-400 block truncate">Childcare Volunteers</span>
-          </div>
-
-          <div className="p-3 bg-blue-50/70 dark:bg-blue-950/40 rounded-xl border border-blue-200/80 dark:border-blue-800/60">
-            <span className="text-[10px] font-bold text-blue-700 dark:text-blue-400 uppercase block truncate">VILLAGE COMMUNITY</span>
-            <span className="text-lg font-black text-blue-900 dark:text-blue-300 mt-0.5 block">1</span>
-            <span className="text-[10px] text-slate-500 dark:text-slate-400 block truncate">Village Active Members</span>
-          </div>
-
-          <div className="p-3 bg-purple-50/70 dark:bg-purple-950/40 rounded-xl border border-purple-200/80 dark:border-purple-800/60">
-            <span className="text-[10px] font-bold text-purple-700 dark:text-purple-400 uppercase block truncate">LOCAL STAKEHOLDERS</span>
-            <span className="text-lg font-black text-purple-900 dark:text-purple-300 mt-0.5 block">2</span>
-            <span className="text-[10px] text-slate-500 dark:text-slate-400 block truncate">Trade &amp; RWA Guilds</span>
-          </div>
-
-          <div className="p-3 bg-indigo-50/70 dark:bg-indigo-950/40 rounded-xl border border-indigo-200/80 dark:border-indigo-800/60">
-            <span className="text-[10px] font-bold text-indigo-700 dark:text-indigo-400 uppercase block truncate">COOPERATIVE SOCIETIES</span>
-            <span className="text-lg font-black text-indigo-900 dark:text-indigo-300 mt-0.5 block">2</span>
-            <span className="text-[10px] text-slate-500 dark:text-slate-400 block truncate">Patsanstha &amp; Credit</span>
-          </div>
-
-          <div className="p-3 bg-teal-50/70 dark:bg-teal-950/40 rounded-xl border border-teal-200/80 dark:border-teal-800/60">
-            <span className="text-[10px] font-bold text-teal-700 dark:text-teal-400 uppercase block truncate">SHG MEMBERS (BACHAT G...</span>
-            <span className="text-lg font-black text-teal-900 dark:text-teal-300 mt-0.5 block">3</span>
-            <span className="text-[10px] text-slate-500 dark:text-slate-400 block truncate">Women Self-Help</span>
-          </div>
-
-          <div className="p-3 bg-slate-50 dark:bg-[#1B2638] rounded-xl border border-slate-200/80 dark:border-[#29364A]">
-            <span className="text-[10px] font-bold text-slate-600 dark:text-[#94A3B8] uppercase block truncate">OTHER COMMUNITY GRO...</span>
-            <span className="text-lg font-black text-slate-900 dark:text-white mt-0.5 block">1</span>
-            <span className="text-[10px] text-slate-500 dark:text-slate-400 block truncate">Special Collectives</span>
-          </div>
-
-          <div className="p-3 bg-yellow-50/70 dark:bg-yellow-950/40 rounded-xl border border-yellow-200/80 dark:border-yellow-800/60">
-            <span className="text-[10px] font-bold text-yellow-700 dark:text-yellow-400 uppercase block truncate">PENDING VERIFICATION</span>
-            <span className="text-lg font-black text-yellow-900 dark:text-yellow-300 mt-0.5 block">2</span>
-            <span className="text-[10px] text-slate-500 dark:text-slate-400 block truncate">Unverified Intake</span>
-          </div>
-
-          <div className="p-3 bg-slate-50 dark:bg-[#1B2638] rounded-xl border border-slate-200/80 dark:border-[#29364A]">
-            <span className="text-[10px] font-bold text-slate-500 dark:text-[#94A3B8] uppercase block truncate">NOT DISCLOSED</span>
-            <span className="text-lg font-black text-slate-700 dark:text-slate-300 mt-0.5 block">1</span>
-            <span className="text-[10px] text-slate-500 dark:text-slate-400 block truncate">Declaration Opt-out</span>
-          </div>
-
-          <div className="p-3 bg-slate-50 dark:bg-[#1B2638] rounded-xl border border-slate-200/80 dark:border-[#29364A]">
-            <span className="text-[10px] font-bold text-slate-500 dark:text-[#94A3B8] uppercase block truncate">NOT ASSOCIATED</span>
-            <span className="text-lg font-black text-slate-700 dark:text-slate-300 mt-0.5 block">1</span>
-            <span className="text-[10px] text-slate-500 dark:text-slate-400 block truncate">Confirmed Independent</span>
+          <div className="relative p-3.5 bg-purple-50/80 dark:bg-purple-950/40 rounded-xl border border-purple-200 dark:border-purple-800/60">
+            <div className="absolute top-2.5 right-2.5">
+              <InfoTooltip
+                align="right"
+                text="Voters confirmed to be independent with no group memberships."
+              />
+            </div>
+            <span className="text-[10px] font-bold text-purple-700 dark:text-purple-400 uppercase block pr-5">NOT ASSOCIATED</span>
+            <span className="text-xl font-black text-purple-900 dark:text-purple-200 mt-1 block">1</span>
+            <span className="text-[10px] text-purple-700/80 dark:text-slate-400 block mt-0.5">Confirmed Independent</span>
           </div>
         </div>
 
-        {/* Bottom Sub-Cards Row */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 pt-2 text-xs">
-          {/* Card 1: Community Group Distribution */}
-          <div className="lg:col-span-2 p-4 bg-slate-50 rounded-xl border border-slate-200/80 space-y-3">
-            <div className="flex justify-between font-bold text-slate-900">
-              <span>1. Community Group Distribution</span>
-              <span className="text-slate-500 font-mono">12 Total Recorded</span>
+        {/* Bottom 2-Panel Distribution Charts */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 pt-1 text-xs">
+          {/* Panel 1: Community Group Distribution */}
+          <div className="lg:col-span-2 p-4 bg-slate-50/80 dark:bg-[#1B2638] rounded-xl border border-slate-200/80 dark:border-[#29364A] space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-bold text-slate-900 dark:text-white">1. Community Group Distribution</span>
+              <InfoTooltip
+                align="right"
+                text="Ranked count and percentage share of each community category across all recorded group memberships."
+              />
             </div>
 
-            {/* Segmented Bar */}
-            <div className="w-full bg-slate-200 rounded-full h-2.5 overflow-hidden flex">
-              <div className="bg-emerald-500 h-2.5" style={{ width: "8.3%" }} />
-              <div className="bg-amber-500 h-2.5" style={{ width: "8.3%" }} />
-              <div className="bg-pink-500 h-2.5" style={{ width: "8.3%" }} />
-              <div className="bg-blue-500 h-2.5" style={{ width: "8.3%" }} />
-              <div className="bg-purple-500 h-2.5" style={{ width: "16.7%" }} />
-              <div className="bg-indigo-500 h-2.5" style={{ width: "16.7%" }} />
-              <div className="bg-teal-500 h-2.5" style={{ width: "25%" }} />
-              <div className="bg-slate-400 h-2.5" style={{ width: "8.3%" }} />
+            <div className="flex items-center gap-3">
+              <div className="relative flex-1">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  placeholder="Search categories..."
+                  value={communitySearch}
+                  onChange={(e) => setCommunitySearch(e.target.value)}
+                  className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 dark:border-[#29364A] bg-white dark:bg-[#151E2D] text-xs text-slate-800 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                />
+              </div>
+              <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                {COMMUNITY_DISTRIBUTION_LIST.length} Categories
+              </span>
             </div>
 
-            {/* 8-Item Legend Grid */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 font-medium text-slate-700">
-              <div className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-emerald-500" />Agriculture: 1 (8%)</div>
-              <div className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-amber-500" />Sugar Industry: 1 (8%)</div>
-              <div className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-pink-500" />Childcare: 1 (8%)</div>
-              <div className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-blue-500" />Village: 1 (8%)</div>
-              <div className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-purple-500" />Local Orgs: 2 (17%)</div>
-              <div className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-indigo-500" />Cooperatives: 2 (17%)</div>
-              <div className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-teal-500" />Self-Help Groups: 3 (25%)</div>
-              <div className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-slate-400" />Other: 1 (8%)</div>
+            <div className="space-y-2.5 pt-1">
+              {filteredCommunityBars.map((cat) => {
+                const barWidth = cat.count > 0 ? Math.max(cat.pct * 3, 18) : 0;
+                return (
+                  <div key={cat.id} className="grid grid-cols-12 items-center gap-3">
+                    <span className="col-span-5 sm:col-span-4 font-semibold text-slate-700 dark:text-slate-200 truncate" title={cat.name}>
+                      {cat.name}
+                    </span>
+                    <div className="col-span-5 sm:col-span-6 bg-slate-200/80 dark:bg-slate-800 rounded-full h-2.5 overflow-hidden">
+                      {barWidth > 0 && (
+                        <div
+                          className={`${cat.barColor} h-2.5 rounded-full transition-all duration-300`}
+                          style={{ width: `${Math.min(barWidth, 100)}%` }}
+                        />
+                      )}
+                    </div>
+                    <span className="col-span-2 text-right font-mono font-bold text-slate-800 dark:text-slate-100 whitespace-nowrap">
+                      {cat.count} <span className="text-slate-500 font-normal">({cat.pct}%)</span>
+                    </span>
+                  </div>
+                );
+              })}
+
+              {filteredCommunityBars.length === 0 && (
+                <p className="text-center text-slate-400 py-3">No community categories match &ldquo;{communitySearch}&rdquo;.</p>
+              )}
             </div>
+
+            {!communitySearch.trim() && COMMUNITY_DISTRIBUTION_LIST.length > 8 && (
+              <div className="pt-2 border-t border-slate-200/70 dark:border-[#29364A] text-center">
+                <button
+                  type="button"
+                  onClick={() => setShowAllCommunities((prev) => !prev)}
+                  className="text-xs font-bold text-blue-600 hover:text-blue-700 dark:text-blue-400 cursor-pointer"
+                >
+                  {showAllCommunities
+                    ? "− Show Fewer Categories"
+                    : `+ See ${COMMUNITY_DISTRIBUTION_LIST.length - 8} More Categories`}
+                </button>
+              </div>
+            )}
           </div>
 
-          {/* Right Cards: Verification & Constituency */}
-          <div className="space-y-3">
-            <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200/80">
-              <div className="flex justify-between font-bold text-slate-900 mb-2">
-                <span>3. Verification Overview</span>
-                <span className="text-emerald-600">83% Validated</span>
-              </div>
-              <div className="grid grid-cols-2 gap-2 text-center font-bold">
-                <div className="p-2 bg-emerald-50 text-emerald-800 rounded-lg border border-emerald-200">
-                  Verified: 10
+          {/* Panel 2: Constituency-wise Distribution */}
+          <div className="p-4 bg-slate-50/80 dark:bg-[#1B2638] rounded-xl border border-slate-200/80 dark:border-[#29364A] space-y-3 flex flex-col justify-between">
+            <div className="space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <span className="font-bold text-slate-900 dark:text-white block">2. Constituency-wise Distribution</span>
+                  <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block mt-1">Segment</span>
                 </div>
-                <div className="p-2 bg-amber-50 text-amber-800 rounded-lg border border-amber-200">
-                  Pending: 2
+                <div className="flex flex-col items-end gap-1">
+                  <span className="text-slate-400 text-[10px] font-semibold whitespace-nowrap">By Assembly Segment</span>
+                  <InfoTooltip
+                    align="right"
+                    text="Geographic split of recorded community group memberships across assembly segments."
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-3 pt-1">
+                <div className="space-y-1.5">
+                  <div className="flex justify-between font-semibold text-slate-800 dark:text-slate-100">
+                    <span>215 - Kasba Peth</span>
+                    <span className="font-bold font-mono">7 (58%)</span>
+                  </div>
+                  <div className="w-full bg-slate-200/80 dark:bg-slate-800 rounded-full h-2 overflow-hidden">
+                    <div className="bg-blue-600 h-2 rounded-full" style={{ width: "58%" }} />
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="flex justify-between font-semibold text-slate-800 dark:text-slate-100">
+                    <span>214 - Kothrud</span>
+                    <span className="font-bold font-mono">5 (42%)</span>
+                  </div>
+                  <div className="w-full bg-slate-200/80 dark:bg-slate-800 rounded-full h-2 overflow-hidden">
+                    <div className="bg-indigo-500 h-2 rounded-full" style={{ width: "42%" }} />
+                  </div>
                 </div>
               </div>
             </div>
 
-            <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200/80">
-              <div className="flex justify-between font-bold text-slate-900 mb-1">
-                <span>4. Constituency-wise Distribution</span>
-                <span className="text-slate-400 text-[10px]">By Assembly Segment</span>
-              </div>
-              <div className="space-y-1 text-slate-700">
-                <div className="flex justify-between">
-                  <span>215 - Kasba Peth</span>
-                  <span className="font-bold">7 (58%)</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>214 - Kothrud</span>
-                  <span className="font-bold">5 (42%)</span>
-                </div>
-              </div>
+            <div className="pt-2 border-t border-slate-200/70 dark:border-[#29364A] flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+              <span>Total Recorded Memberships</span>
+              <span className="font-bold text-slate-800 dark:text-white font-mono">12</span>
             </div>
           </div>
         </div>
       </section>
 
       {/* ========================================================================= */}
-      {/* SECTION 11: WORKFORCE MOBILIZATION & TASK MANAGEMENT (SCREENSHOT 9 & 10)  */}
+      {/* SECTION 11: WORKFORCE MOBILIZATION & TASK MANAGEMENT                      */}
       {/* ========================================================================= */}
       <section className="space-y-5">
-        {/* Top: Cadre Mobilization Summary & Table (Screenshot 9) */}
+        {/* Top: Field Operations & Workforce Intelligence */}
         <div className="bg-white dark:bg-[#151E2D] p-5 rounded-2xl border border-slate-200 dark:border-[#29364A] shadow-xs space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-[#29364A] pb-3">
             <div>
@@ -2277,44 +2543,102 @@ export default function CandidateWarRoomDashboard() {
                 Real-time tracking of karyakarta deployments, surveys executed, voter slip delivery, and live field status.
               </p>
             </div>
+
+            <Link
+              href="/candidate/users"
+              className="text-xs font-bold text-blue-600 hover:text-blue-700 dark:text-blue-400 whitespace-nowrap self-start sm:self-center"
+            >
+              Manage Karyakartas &rarr;
+            </Link>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-center text-xs">
-            <div className="p-3 bg-slate-50 dark:bg-[#1B2638] rounded-xl border border-slate-200/80 dark:border-[#29364A]">
-              <span className="text-[10px] font-bold text-slate-500 dark:text-[#94A3B8] uppercase block">TOTAL CADRE</span>
+
+          {/* Updated 7-Card KPI Row with ? Info Icons */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5 text-center text-xs">
+            <div className="relative p-3 bg-slate-50 dark:bg-[#1B2638] rounded-xl border border-slate-200/80 dark:border-[#29364A]">
+              <div className="absolute top-2 right-2">
+                <InfoTooltip align="left" text="Total field workers registered in the system across all prabhaags and booths." />
+              </div>
+              <span className="text-[10px] font-bold text-slate-500 dark:text-[#94A3B8] uppercase block pr-4">TOTAL KARYAKARTA</span>
               <span className="text-lg font-black text-slate-900 dark:text-white mt-0.5 block">4,850</span>
               <span className="text-[10px] text-slate-400 dark:text-[#94A3B8] block">Registered Karyakartas</span>
             </div>
-            <div className="p-3 bg-blue-50 dark:bg-blue-950/40 rounded-xl border border-blue-200/80 dark:border-blue-800/60">
-              <span className="text-[10px] font-bold text-blue-700 dark:text-blue-400 uppercase block">ACTIVE ON FIELD</span>
+
+            <div className="relative p-3 bg-blue-50 dark:bg-blue-950/40 rounded-xl border border-blue-200/80 dark:border-blue-800/60">
+              <div className="absolute top-2 right-2">
+                <InfoTooltip text="Karyakartas currently logged in with active GPS tracking on the field." />
+              </div>
+              <span className="text-[10px] font-bold text-blue-700 dark:text-blue-400 uppercase block pr-4">ACTIVE ON FIELD</span>
               <span className="text-lg font-black text-blue-900 dark:text-blue-300 mt-0.5 block">3,120</span>
               <span className="text-[10px] text-blue-600 dark:text-blue-400 block">64.3% Real-time deployed</span>
             </div>
-            <div className="p-3 bg-slate-50 dark:bg-[#1B2638] rounded-xl border border-slate-200/80 dark:border-[#29364A]">
-              <span className="text-[10px] font-bold text-slate-500 dark:text-[#94A3B8] uppercase block">INACTIVE / STANDBY</span>
+
+            <div className="relative p-3 bg-slate-50 dark:bg-[#1B2638] rounded-xl border border-slate-200/80 dark:border-[#29364A]">
+              <div className="absolute top-2 right-2">
+                <InfoTooltip text="Registered karyakartas currently offline or on reserve duty." />
+              </div>
+              <span className="text-[10px] font-bold text-slate-500 dark:text-[#94A3B8] uppercase block pr-4">INACTIVE / STANDBY</span>
               <span className="text-lg font-black text-slate-700 dark:text-slate-300 mt-0.5 block">1,730</span>
               <span className="text-[10px] text-slate-400 dark:text-[#94A3B8] block">Available for reserve</span>
             </div>
-            <div className="p-3 bg-indigo-50 dark:bg-indigo-950/40 rounded-xl border border-indigo-200/80 dark:border-indigo-800/60">
-              <span className="text-[10px] font-bold text-indigo-700 dark:text-indigo-400 uppercase block">SURVEYS DONE</span>
+
+            <div className="relative p-3 bg-indigo-50 dark:bg-indigo-950/40 rounded-xl border border-indigo-200/80 dark:border-indigo-800/60">
+              <div className="absolute top-2 right-2">
+                <InfoTooltip text="Total voter household surveys submitted by field karyakartas against the target." />
+              </div>
+              <span className="text-[10px] font-bold text-indigo-700 dark:text-indigo-400 uppercase block pr-4">SURVEYS DONE</span>
               <span className="text-lg font-black text-indigo-900 dark:text-indigo-300 mt-0.5 block">16.82 L</span>
               <span className="text-[10px] text-indigo-600 dark:text-indigo-400 block">78.2% Completion</span>
             </div>
-            <div className="p-3 bg-purple-50 dark:bg-purple-950/40 rounded-xl border border-purple-200/80 dark:border-purple-800/60">
-              <span className="text-[10px] font-bold text-purple-700 dark:text-purple-400 uppercase block">ASSIGNED BOOTHS</span>
+
+            <div className="relative p-3 bg-emerald-50 dark:bg-emerald-950/40 rounded-xl border border-emerald-200/80 dark:border-emerald-800/60">
+              <div className="absolute top-2 right-2">
+                <InfoTooltip text="Total physical or digital voter slips delivered to voters by karyakartas so far." />
+              </div>
+              <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 uppercase block pr-4">VOTER SLIPS HANDED</span>
+              <span className="text-lg font-black text-emerald-900 dark:text-emerald-300 mt-0.5 block">14.10 L</span>
+              <span className="text-[10px] text-emerald-600 dark:text-emerald-400 block">65.5% Distributed</span>
+            </div>
+
+            <div className="relative p-3 bg-purple-50 dark:bg-purple-950/40 rounded-xl border border-purple-200/80 dark:border-purple-800/60">
+              <div className="absolute top-2 right-2">
+                <InfoTooltip text="Polling booths that have at least one active karyakarta or table agent assigned." />
+              </div>
+              <span className="text-[10px] font-bold text-purple-700 dark:text-purple-400 uppercase block pr-4">ASSIGNED BOOTHS</span>
               <span className="text-lg font-black text-purple-900 dark:text-purple-300 mt-0.5 block">2,038</span>
               <span className="text-[10px] text-purple-600 dark:text-purple-400 block">99.6% Booth coverage</span>
             </div>
-            <div className="p-3 bg-amber-50 dark:bg-amber-950/40 rounded-xl border border-amber-200/80 dark:border-amber-800/60">
-              <span className="text-[10px] font-bold text-amber-700 dark:text-amber-400 uppercase block">UNASSIGNED BOOTHS</span>
+
+            <div className="relative p-3 bg-amber-50 dark:bg-amber-950/40 rounded-xl border border-amber-200/80 dark:border-amber-800/60">
+              <div className="absolute top-2 right-2">
+                <InfoTooltip align="right" text="Polling booths currently without an assigned karyakarta that need immediate coverage." />
+              </div>
+              <span className="text-[10px] font-bold text-amber-700 dark:text-amber-400 uppercase block pr-4">UNASSIGNED BOOTHS</span>
               <span className="text-lg font-black text-amber-900 dark:text-amber-300 mt-0.5 block">7</span>
               <span className="text-[10px] text-amber-600 dark:text-amber-400 block">Requires table agents</span>
             </div>
           </div>
 
-          {/* Workforce Mobilization Table */}
-          <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-[#29364A]">
+          {/* Table Section Header & Tooltip */}
+          <div className="flex items-center justify-between gap-2 pt-1">
+            <div className="flex items-center gap-2">
+              <h4 className="font-bold text-slate-900 dark:text-white text-xs sm:text-sm">Live Karyakarta Activity</h4>
+              <InfoTooltip
+                align="left"
+                text="Real-time log of individual karyakartas showing their assigned booth, completed surveys, voter slips distributed, and live GPS status."
+              />
+            </div>
+            <Link
+              href="/candidate/users"
+              className="text-xs font-bold text-blue-600 hover:text-blue-700 dark:text-blue-400 whitespace-nowrap"
+            >
+              View All 4,850 Karyakartas &rarr;
+            </Link>
+          </div>
+
+          {/* Scrollable Workforce Mobilization Table */}
+          <div className="max-h-[340px] overflow-y-auto overflow-x-auto rounded-xl border border-slate-200 dark:border-[#29364A] custom-scroll">
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 dark:bg-[#1B2638] border-b border-slate-200 dark:border-[#29364A] text-slate-500 dark:text-[#94A3B8] font-bold uppercase text-[10px] tracking-wider">
+              <thead className="sticky top-0 z-10 bg-slate-50 dark:bg-[#1B2638] border-b border-slate-200 dark:border-[#29364A] text-slate-500 dark:text-[#94A3B8] font-bold uppercase text-[10px] tracking-wider">
                 <tr>
                   <th className="py-3 px-3">KARYAKARTA NAME</th>
                   <th className="py-3 px-3">PRABHAAG &amp; ASSIGNED BOOTH</th>
@@ -2325,160 +2649,56 @@ export default function CandidateWarRoomDashboard() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-[#29364A] font-medium">
-                <tr className="hover:bg-slate-50/80 dark:hover:bg-[#1B2638]/60 transition-colors">
-                  <td className="py-3 px-3">
-                    <div className="flex items-center gap-2">
-                      <div className="w-6 h-6 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-[10px] flex items-center justify-center shrink-0">
-                        Po
+                {[
+                  { initials: "Po", name: "Pooja Jadhav", booth: "Booth #101", prabhaag: "Prabhaag 12 - Kothrud West", surveys: 184, slips: 420, online: true, ping: "Pinging Pooja Jadhav: Navbharat School corridor" },
+                  { initials: "Ga", name: "Ganesh Patil", booth: "Booth #102", prabhaag: "Prabhaag 12 - Kothrud West", surveys: 210, slips: 512, online: true, ping: "Pinging Ganesh Patil: Saraswati Vidyalaya Gate" },
+                  { initials: "Vi", name: "Vikas More", booth: "Booth #104", prabhaag: "Prabhaag 13 - Erandwane", surveys: 95, slips: 230, online: false, ping: "Vikas More terminal last reported 2 hours ago" },
+                  { initials: "Su", name: "Supriya Salve", booth: "Booth #106", prabhaag: "Prabhaag 14 - Shivajinagar", surveys: 142, slips: 310, online: true, ping: "Pinging Supriya Salve: Modern High School Desk" },
+                  { initials: "Am", name: "Amol Chordia", booth: "Booth #103", prabhaag: "Prabhaag 12 - Kothrud West", surveys: 0, slips: 0, online: false, ping: "Amol Chordia terminal currently offline" },
+                  { initials: "Ra", name: "Ramesh Mane", booth: "Booth #105", prabhaag: "Prabhaag 13 - Erandwane", surveys: 168, slips: 390, online: true, ping: "Pinging Ramesh Mane: Garware College Gate" },
+                  { initials: "Sn", name: "Sneha Deshmukh", booth: "Booth #107", prabhaag: "Prabhaag 14 - Shivajinagar", surveys: 156, slips: 345, online: true, ping: "Pinging Sneha Deshmukh: Ferguson Library Desk" },
+                ].map((k) => (
+                  <tr key={k.name} className="hover:bg-slate-50/80 dark:hover:bg-[#1B2638]/60 transition-colors">
+                    <td className="py-3 px-3">
+                      <div className="flex items-center gap-2">
+                        <div className="w-6 h-6 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-[10px] flex items-center justify-center shrink-0">
+                          {k.initials}
+                        </div>
+                        <span className="font-bold text-slate-900 dark:text-white whitespace-nowrap">{k.name}</span>
                       </div>
-                      <span className="font-bold text-slate-900 dark:text-white whitespace-nowrap">Pooja Jadhav</span>
-                    </div>
-                  </td>
-                  <td className="py-3 px-3">
-                    <strong className="text-slate-900 dark:text-white block">Booth #101</strong>
-                    <span className="text-[11px] text-slate-400 dark:text-[#94A3B8]">Prabhaag 12 - Kothrud West</span>
-                  </td>
-                  <td className="py-3 px-3 font-bold text-blue-600 dark:text-blue-400">184</td>
-                  <td className="py-3 px-3 font-bold text-slate-900 dark:text-white">420</td>
-                  <td className="py-3 px-3">
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/60 whitespace-nowrap">
-                      Active on Field
-                    </span>
-                  </td>
-                  <td className="py-3 px-3 text-right">
-                    <button
-                      type="button"
-                      onClick={() => showToast("info", "GPS Locator", "Pinging Pooja Jadhav: Navbharat School corridor")}
-                      className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-[#29364A] bg-white dark:bg-[#1E293B] hover:bg-slate-50 dark:hover:bg-[#2A374A] text-slate-700 dark:text-white font-bold text-[11px] whitespace-nowrap"
-                    >
-                      Locate GPS
-                    </button>
-                  </td>
-                </tr>
-
-                <tr className="hover:bg-slate-50/80 dark:hover:bg-[#1B2638]/60 transition-colors">
-                  <td className="py-3 px-3">
-                    <div className="flex items-center gap-2">
-                      <div className="w-6 h-6 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-[10px] flex items-center justify-center shrink-0">
-                        Ga
-                      </div>
-                      <span className="font-bold text-slate-900 dark:text-white whitespace-nowrap">Ganesh Patil</span>
-                    </div>
-                  </td>
-                  <td className="py-3 px-3">
-                    <strong className="text-slate-900 dark:text-white block">Booth #102</strong>
-                    <span className="text-[11px] text-slate-400 dark:text-[#94A3B8]">Prabhaag 12 - Kothrud West</span>
-                  </td>
-                  <td className="py-3 px-3 font-bold text-blue-600 dark:text-blue-400">210</td>
-                  <td className="py-3 px-3 font-bold text-slate-900 dark:text-white">512</td>
-                  <td className="py-3 px-3">
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/60 whitespace-nowrap">
-                      Active on Field
-                    </span>
-                  </td>
-                  <td className="py-3 px-3 text-right">
-                    <button
-                      type="button"
-                      onClick={() => showToast("info", "GPS Locator", "Pinging Ganesh Patil: Saraswati Vidyalaya Gate")}
-                      className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-[#29364A] bg-white dark:bg-[#1E293B] hover:bg-slate-50 dark:hover:bg-[#2A374A] text-slate-700 dark:text-white font-bold text-[11px] whitespace-nowrap"
-                    >
-                      Locate GPS
-                    </button>
-                  </td>
-                </tr>
-
-                <tr className="hover:bg-slate-50/80 dark:hover:bg-[#1B2638]/60 transition-colors">
-                  <td className="py-3 px-3">
-                    <div className="flex items-center gap-2">
-                      <div className="w-6 h-6 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-[10px] flex items-center justify-center shrink-0">
-                        Vi
-                      </div>
-                      <span className="font-bold text-slate-900 dark:text-white whitespace-nowrap">Vikas More</span>
-                    </div>
-                  </td>
-                  <td className="py-3 px-3">
-                    <strong className="text-slate-900 dark:text-white block">Booth #104</strong>
-                    <span className="text-[11px] text-slate-400 dark:text-[#94A3B8]">Prabhaag 13 - Erandwane</span>
-                  </td>
-                  <td className="py-3 px-3 font-bold text-blue-600 dark:text-blue-400">95</td>
-                  <td className="py-3 px-3 font-bold text-slate-900 dark:text-white">230</td>
-                  <td className="py-3 px-3">
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 whitespace-nowrap">
-                      Offline
-                    </span>
-                  </td>
-                  <td className="py-3 px-3 text-right">
-                    <button
-                      type="button"
-                      onClick={() => showToast("warning", "GPS Offline", "Vikas More terminal last reported 2 hours ago")}
-                      className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-[#29364A] bg-white dark:bg-[#1E293B] hover:bg-slate-50 dark:hover:bg-[#2A374A] text-slate-700 dark:text-white font-bold text-[11px] whitespace-nowrap"
-                    >
-                      Locate GPS
-                    </button>
-                  </td>
-                </tr>
-
-                <tr className="hover:bg-slate-50/80 dark:hover:bg-[#1B2638]/60 transition-colors">
-                  <td className="py-3 px-3">
-                    <div className="flex items-center gap-2">
-                      <div className="w-6 h-6 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-[10px] flex items-center justify-center shrink-0">
-                        Su
-                      </div>
-                      <span className="font-bold text-slate-900 dark:text-white whitespace-nowrap">Supriya Salve</span>
-                    </div>
-                  </td>
-                  <td className="py-3 px-3">
-                    <strong className="text-slate-900 dark:text-white block">Booth #106</strong>
-                    <span className="text-[11px] text-slate-400 dark:text-[#94A3B8]">Prabhaag 14 - Shivajinagar</span>
-                  </td>
-                  <td className="py-3 px-3 font-bold text-blue-600 dark:text-blue-400">142</td>
-                  <td className="py-3 px-3 font-bold text-slate-900 dark:text-white">310</td>
-                  <td className="py-3 px-3">
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/60 whitespace-nowrap">
-                      Active on Field
-                    </span>
-                  </td>
-                  <td className="py-3 px-3 text-right">
-                    <button
-                      type="button"
-                      onClick={() => showToast("info", "GPS Locator", "Pinging Supriya Salve: Modern High School Desk")}
-                      className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-[#29364A] bg-white dark:bg-[#1E293B] hover:bg-slate-50 dark:hover:bg-[#2A374A] text-slate-700 dark:text-white font-bold text-[11px] whitespace-nowrap"
-                    >
-                      Locate GPS
-                    </button>
-                  </td>
-                </tr>
-
-                <tr className="hover:bg-slate-50/80 dark:hover:bg-[#1B2638]/60 transition-colors">
-                  <td className="py-3 px-3">
-                    <div className="flex items-center gap-2">
-                      <div className="w-6 h-6 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-[10px] flex items-center justify-center shrink-0">
-                        Am
-                      </div>
-                      <span className="font-bold text-slate-900 dark:text-white whitespace-nowrap">Amol Chordia</span>
-                    </div>
-                  </td>
-                  <td className="py-3 px-3">
-                    <strong className="text-slate-900 dark:text-white block">Booth #103</strong>
-                    <span className="text-[11px] text-slate-400 dark:text-[#94A3B8]">Prabhaag 12 - Kothrud West</span>
-                  </td>
-                  <td className="py-3 px-3 font-bold text-slate-400 dark:text-[#94A3B8]">0</td>
-                  <td className="py-3 px-3 font-bold text-slate-400 dark:text-[#94A3B8]">0</td>
-                  <td className="py-3 px-3">
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 whitespace-nowrap">
-                      Offline
-                    </span>
-                  </td>
-                  <td className="py-3 px-3 text-right">
-                    <button
-                      type="button"
-                      onClick={() => showToast("warning", "GPS Offline", "Amol Chordia terminal currently offline")}
-                      className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-[#29364A] bg-white dark:bg-[#1E293B] hover:bg-slate-50 dark:hover:bg-[#2A374A] text-slate-700 dark:text-white font-bold text-[11px] whitespace-nowrap"
-                    >
-                      Locate GPS
-                    </button>
-                  </td>
-                </tr>
+                    </td>
+                    <td className="py-3 px-3">
+                      <strong className="text-slate-900 dark:text-white block">{k.booth}</strong>
+                      <span className="text-[11px] text-slate-400 dark:text-[#94A3B8]">{k.prabhaag}</span>
+                    </td>
+                    <td className={`py-3 px-3 font-bold ${k.surveys > 0 ? "text-blue-600 dark:text-blue-400" : "text-slate-400 dark:text-[#94A3B8]"}`}>
+                      {k.surveys}
+                    </td>
+                    <td className={`py-3 px-3 font-bold ${k.slips > 0 ? "text-slate-900 dark:text-white" : "text-slate-400 dark:text-[#94A3B8]"}`}>
+                      {k.slips}
+                    </td>
+                    <td className="py-3 px-3">
+                      {k.online ? (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/60 whitespace-nowrap">
+                          Active on Field
+                        </span>
+                      ) : (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 whitespace-nowrap">
+                          Offline
+                        </span>
+                      )}
+                    </td>
+                    <td className="py-3 px-3 text-right">
+                      <button
+                        type="button"
+                        onClick={() => showToast(k.online ? "info" : "warning", k.online ? "GPS Locator" : "GPS Offline", k.ping)}
+                        className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-[#29364A] bg-white dark:bg-[#1E293B] hover:bg-slate-50 dark:hover:bg-[#2A374A] text-slate-700 dark:text-white font-bold text-[11px] whitespace-nowrap cursor-pointer"
+                      >
+                        Locate GPS
+                      </button>
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
@@ -2630,56 +2850,68 @@ export default function CandidateWarRoomDashboard() {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-            <div className="p-3.5 bg-blue-50/50 dark:bg-[#1B2638] rounded-xl border border-blue-100 dark:border-[#29364A] flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-blue-100 text-blue-700 dark:bg-blue-950/70 dark:text-blue-400 flex items-center justify-center font-bold">
+            <div className="relative p-3.5 bg-blue-50/50 dark:bg-[#1B2638] rounded-xl border border-blue-100 dark:border-[#29364A] flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-lg bg-blue-100 text-blue-700 dark:bg-blue-950/70 dark:text-blue-400 flex items-center justify-center font-bold shrink-0">
                   <MapPin className="w-4 h-4" />
                 </div>
-                <div>
-                  <h4 className="font-bold text-slate-900 dark:text-white text-xs">Active Polling Stations</h4>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <h4 className="font-bold text-slate-900 dark:text-white text-xs truncate">Active Polling Stations</h4>
+                    <InfoTooltip align="left" text="Percentage and count of polling booths currently active with an assigned karyakarta or booth agent logged in." />
+                  </div>
                   <p className="text-[11px] text-slate-500 dark:text-slate-300 font-medium">2,038 of 2,045 operational</p>
                 </div>
               </div>
-              <span className="font-black text-sm text-blue-700 dark:text-blue-400">99.6%</span>
+              <span className="font-black text-sm text-blue-700 dark:text-blue-400 shrink-0">99.6%</span>
             </div>
 
-            <div className="p-3.5 bg-emerald-50/50 dark:bg-[#1B2638] rounded-xl border border-emerald-100 dark:border-[#29364A] flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-400 flex items-center justify-center font-bold">
+            <div className="relative p-3.5 bg-emerald-50/50 dark:bg-[#1B2638] rounded-xl border border-emerald-100 dark:border-[#29364A] flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-400 flex items-center justify-center font-bold shrink-0">
                   <Users className="w-4 h-4" />
                 </div>
-                <div>
-                  <h4 className="font-bold text-slate-900 dark:text-white text-xs">Active Field Mobilizers</h4>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <h4 className="font-bold text-slate-900 dark:text-white text-xs truncate">Active Karyakartas</h4>
+                    <InfoTooltip text="Number of karyakartas currently active on the ground whose mobile app updated their GPS location in the last 15 minutes." />
+                  </div>
                   <p className="text-[11px] text-slate-500 dark:text-slate-300 font-medium">GPS pinging within 15 mins</p>
                 </div>
               </div>
-              <span className="font-black text-sm text-emerald-700 dark:text-emerald-400">3,120</span>
+              <span className="font-black text-sm text-emerald-700 dark:text-emerald-400 shrink-0">3,120</span>
             </div>
 
-            <div className="p-3.5 bg-amber-50/50 dark:bg-[#1B2638] rounded-xl border border-amber-100 dark:border-[#29364A] flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 dark:bg-amber-950/70 dark:text-amber-400 flex items-center justify-center font-bold">
+            <div className="relative p-3.5 bg-amber-50/50 dark:bg-[#1B2638] rounded-xl border border-amber-100 dark:border-[#29364A] flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 dark:bg-amber-950/70 dark:text-amber-400 flex items-center justify-center font-bold shrink-0">
                   <AlertCircle className="w-4 h-4" />
                 </div>
-                <div>
-                  <h4 className="font-bold text-slate-900 dark:text-white text-xs">Critical Flagged Issues</h4>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-300 font-medium">Action required by coordinators</p>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <h4 className="font-bold text-slate-900 dark:text-white text-xs truncate">Critical Flagged Issues</h4>
+                    <InfoTooltip text="Urgent alerts triggered automatically when a booth has no active karyakartas/agents assigned, or reported manually from the field, requiring the candidate or war-room team to deploy reserve karyakartas." />
+                  </div>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-300 font-medium">Action required by candidate / war room</p>
                 </div>
               </div>
-              <span className="font-black text-sm text-amber-700 dark:text-amber-400">4</span>
+              <span className="font-black text-sm text-amber-700 dark:text-amber-400 shrink-0">4</span>
             </div>
 
-            <div className="p-3.5 bg-purple-50/50 dark:bg-[#1B2638] rounded-xl border border-purple-100 dark:border-[#29364A] flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-purple-100 text-purple-700 dark:bg-purple-950/70 dark:text-purple-400 flex items-center justify-center font-bold">
+            <div className="relative p-3.5 bg-purple-50/50 dark:bg-[#1B2638] rounded-xl border border-purple-100 dark:border-[#29364A] flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-lg bg-purple-100 text-purple-700 dark:bg-purple-950/70 dark:text-purple-400 flex items-center justify-center font-bold shrink-0">
                   <Clock className="w-4 h-4" />
                 </div>
-                <div>
-                  <h4 className="font-bold text-slate-900 dark:text-white text-xs">Last Global Telemetry Sync</h4>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <h4 className="font-bold text-slate-900 dark:text-white text-xs truncate">Last Global Telemetry Sync</h4>
+                    <InfoTooltip align="right" text="Timestamp of the most recent live data update synced across all karyakarta mobile apps, booth desks, and voter records." />
+                  </div>
                   <p className="text-[11px] text-slate-500 dark:text-slate-300 font-medium">ECI server connection verified</p>
                 </div>
               </div>
-              <span className="font-black text-sm text-purple-700 dark:text-purple-400">Just now</span>
+              <span className="font-black text-sm text-purple-700 dark:text-purple-400 shrink-0">Just now</span>
             </div>
           </div>
         </div>
@@ -2775,27 +3007,39 @@ export default function CandidateWarRoomDashboard() {
       {/* SECTION 13: DATA QUALITY & RECENT ACTIVITY FEED (SCREENSHOT 12)           */}
       {/* ========================================================================= */}
       <section className="space-y-5">
-        {/* Data Quality & Integrity (Dark Navy Cards!) */}
-        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4">
-          <div className="flex items-center justify-between">
+        {/* Data Quality & Integrity (3-Column Row with ? Tooltips) */}
+        <div className="bg-white dark:bg-[#151E2D] p-5 rounded-2xl border border-slate-200 dark:border-[#29364A] shadow-xs space-y-4">
+          <div className="flex items-center justify-between flex-wrap gap-2">
             <div>
               <div className="flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-blue-600" />
-                <h3 className="font-bold text-slate-900 text-sm">Data Quality &amp; Electoral Roll Integrity Metrics</h3>
+                <ShieldCheck className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                <h3 className="font-bold text-slate-900 dark:text-white text-sm">Data Quality &amp; Electoral Roll Integrity Metrics</h3>
               </div>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Audit status of voter contacts, photo rolls, geospatial coordinates, and duplicate indices.
+              <p className="text-xs text-slate-500 dark:text-[#94A3B8] mt-0.5">
+                Audit status of voter contacts, geospatial booth coordinates, and duplicate indices.
               </p>
             </div>
-            <span className="px-2.5 py-1 rounded-md text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
-              ROLL HEALTH: 96.2% OPTIMAL
-            </span>
+            <div className="flex items-center gap-1.5">
+              <span className="px-2.5 py-1 rounded-md text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800/60">
+                ROLL HEALTH: 96.2% OPTIMAL
+              </span>
+              <InfoTooltip
+                align="right"
+                text="Combined database health score across mobile seeding, booth geotagging, and duplicate cleanup. The remaining 3.8% indicates records needing review or mapping."
+              />
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-            {/* Dark Card 1 */}
-            <div className="p-4 rounded-xl bg-[#0B1527] border border-slate-800 text-white space-y-2">
-              <span className="text-[11px] text-slate-400 block font-medium">Mobile Contact Seeding:</span>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+            {/* Dark Card 1: Mobile Contact Seeding */}
+            <div className="relative p-4 rounded-xl bg-[#0B1527] border border-slate-800 text-white space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] text-slate-400 font-medium">Mobile Contact Seeding:</span>
+                <InfoTooltip
+                  align="left"
+                  text="Voters with a valid mobile number linked for digital WhatsApp slips, SMS, or calls. The remaining 10.6% have no phone number and require door-to-door physical visits."
+                />
+              </div>
               <div className="flex justify-between items-baseline">
                 <span className="text-xl font-black text-white">89.4%</span>
               </div>
@@ -2805,33 +3049,32 @@ export default function CandidateWarRoomDashboard() {
               <span className="text-[10px] text-slate-400 block">19.25 L reachable phones</span>
             </div>
 
-            {/* Dark Card 2 */}
-            <div className="p-4 rounded-xl bg-[#0B1527] border border-slate-800 text-white space-y-2">
-              <span className="text-[11px] text-slate-400 block font-medium">ECI Photo Roll Clarity:</span>
-              <div className="flex justify-between items-baseline">
-                <span className="text-xl font-black text-white">98.1%</span>
+            {/* Dark Card 2: Geotagged Booth Mapping */}
+            <div className="relative p-4 rounded-xl bg-[#0B1527] border border-slate-800 text-white space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] text-slate-400 font-medium">Geotagged Booth Mapping:</span>
+                <InfoTooltip
+                  text="Polling booth locations mapped with verified GPS coordinates inside the correct Prabhaag / Ward boundary so karyakartas and voters can locate the exact polling station. The remaining 5.3% still need GPS pinning."
+                />
               </div>
-              <div className="w-full bg-slate-800 rounded-full h-1.5 overflow-hidden">
-                <div className="bg-cyan-500 h-1.5 rounded-full" style={{ width: "98.1%" }} />
-              </div>
-              <span className="text-[10px] text-slate-400 block">High-resolution ECI portraits</span>
-            </div>
-
-            {/* Dark Card 3 */}
-            <div className="p-4 rounded-xl bg-[#0B1527] border border-slate-800 text-white space-y-2">
-              <span className="text-[11px] text-slate-400 block font-medium">Geotagged Address Accuracy:</span>
               <div className="flex justify-between items-baseline">
                 <span className="text-xl font-black text-white">94.7%</span>
               </div>
               <div className="w-full bg-slate-800 rounded-full h-1.5 overflow-hidden">
                 <div className="bg-purple-500 h-1.5 rounded-full" style={{ width: "94.7%" }} />
               </div>
-              <span className="text-[10px] text-slate-400 block">Matched to Prabhaag boundary</span>
+              <span className="text-[10px] text-slate-400 block">Booth locations mapped to Prabhaag</span>
             </div>
 
-            {/* Dark Card 4 */}
-            <div className="p-4 rounded-xl bg-[#0B1527] border border-slate-800 text-white space-y-2">
-              <span className="text-[11px] text-slate-400 block font-medium">Duplicate Detection Index:</span>
+            {/* Dark Card 3: Duplicate Detection Index */}
+            <div className="relative p-4 rounded-xl bg-[#0B1527] border border-slate-800 text-white space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] text-slate-400 font-medium">Duplicate Detection Index:</span>
+                <InfoTooltip
+                  align="right"
+                  text="Potential duplicate voter entries flagged across booths for merging or removal—meaning 99.7% of your voter records are confirmed unique."
+                />
+              </div>
               <div className="flex justify-between items-baseline">
                 <span className="text-xl font-black text-white">0.3% (Low Risk)</span>
               </div>
@@ -2843,89 +3086,66 @@ export default function CandidateWarRoomDashboard() {
           </div>
         </div>
 
-        {/* Recent Activity Feed (Screenshot 12) */}
-        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+        {/* Recent Activity Feed */}
+        <div className="bg-white dark:bg-[#151E2D] p-5 rounded-2xl border border-slate-200 dark:border-[#29364A] shadow-xs space-y-4">
           <div className="flex items-center justify-between">
             <div>
               <div className="flex items-center gap-2">
-                <Activity className="w-4 h-4 text-blue-600" />
-                <h3 className="font-bold text-slate-900 text-sm">Recent Activity Feed</h3>
+                <Activity className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                <h3 className="font-bold text-slate-900 dark:text-white text-sm">Recent Activity Feed</h3>
               </div>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs text-slate-500 dark:text-[#94A3B8] mt-0.5">
                 Chronological operational log across voter registrations, surveys, tasks, and grievances.
               </p>
             </div>
-            <Link href="/activities" className="text-xs font-bold text-blue-600 hover:text-blue-700">
+            <Link href="/candidate/audit-log" className="text-xs font-bold text-blue-600 hover:text-blue-700 dark:text-blue-400">
               View Full Audit Trail &rarr;
             </Link>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
-            {/* Act 1 */}
-            <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80 space-y-1">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-100 text-blue-800">SLIP</span>
-                <span className="text-slate-400 text-[10px]">2m ago</span>
-              </div>
-              <h5 className="font-bold text-slate-900 mt-1">Pooja Jadhav</h5>
-              <p className="text-slate-600">Delivered 8 voter information slips</p>
-              <p className="text-slate-400 text-[11px]">Booth 101 Navbharat High School</p>
-            </div>
+            {recentAuditFeed.map((entry) => {
+              const tag = entry.feedTag || (entry.sourceCategory === "KARYAKARTA_APP" ? "CADRE" : entry.sourceCategory === "CAMPAIGN_SETTINGS" ? "CAMPAIGN" : entry.sourceCategory === "DATA_ROLL_SYNC" ? "BLO" : "OFFICE");
+              const tagBadgeClass =
+                tag === "SLIP"
+                  ? "bg-blue-100 text-blue-800"
+                  : tag === "OFFICE"
+                  ? "bg-amber-100 text-amber-800"
+                  : tag === "SURVEY"
+                  ? "bg-purple-100 text-purple-800"
+                  : tag === "CAMPAIGN"
+                  ? "bg-cyan-100 text-cyan-800"
+                  : tag === "BLO"
+                  ? "bg-emerald-100 text-emerald-800"
+                  : "bg-rose-100 text-rose-800";
 
-            {/* Act 2 */}
-            <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80 space-y-1">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">OFFICE</span>
-                <span className="text-slate-400 text-[10px]">7m ago</span>
-              </div>
-              <h5 className="font-bold text-slate-900 mt-1">Office Reception</h5>
-              <p className="text-slate-600">Registered grievance #TKT-9210 (Water Supply)</p>
-              <p className="text-slate-400 text-[11px]">Dahanukar Colony Lane 3</p>
-            </div>
-
-            {/* Act 3 */}
-            <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80 space-y-1">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-purple-100 text-purple-800">SURVEY</span>
-                <span className="text-slate-400 text-[10px]">14m ago</span>
-              </div>
-              <h5 className="font-bold text-slate-900 mt-1">Ganesh Patil</h5>
-              <p className="text-slate-600">Logged new household survey (Supporter classified)</p>
-              <p className="text-slate-400 text-[11px]">Booth 102 Kothrud Depot</p>
-            </div>
-
-            {/* Act 4 */}
-            <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80 space-y-1">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-cyan-100 text-cyan-800">CAMPAIGN</span>
-                <span className="text-slate-400 text-[10px]">28m ago</span>
-              </div>
-              <h5 className="font-bold text-slate-900 mt-1">Broadcast Server</h5>
-              <p className="text-slate-600">WhatsApp Campaign CMP-01 reached 96% delivery threshold</p>
-              <p className="text-slate-400 text-[11px]">Ward 12 Broadcast Node</p>
-            </div>
-
-            {/* Act 5 */}
-            <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80 space-y-1">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">BLO</span>
-                <span className="text-slate-400 text-[10px]">42m ago</span>
-              </div>
-              <h5 className="font-bold text-slate-900 mt-1">Sanjay Kulkarni (BLO)</h5>
-              <p className="text-slate-600">ECI electoral roll amendment verified (14 additions)</p>
-              <p className="text-slate-400 text-[11px]">Booth 101 Electoral Table</p>
-            </div>
-
-            {/* Act 6 */}
-            <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80 space-y-1">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-800">CADRE</span>
-                <span className="text-slate-400 text-[10px]">55m ago</span>
-              </div>
-              <h5 className="font-bold text-slate-900 mt-1">Amit Deshmukh</h5>
-              <p className="text-slate-600">Reassigned 2 standby karyakartas to Paud Phata swing sector</p>
-              <p className="text-slate-400 text-[11px]">Booth 103 Desk</p>
-            </div>
+              return (
+                <div
+                  key={entry.id}
+                  className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200/80 dark:border-slate-700/70 space-y-1"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${tagBadgeClass}`}>
+                      {tag}
+                    </span>
+                    <span className="text-slate-400 text-[10px] font-mono truncate">
+                      {entry.sourceCategory === "KARYAKARTA_APP" && entry.syncedAt
+                        ? `Synced ${entry.syncedAt.slice(11, 16)}`
+                        : entry.timestamp.slice(11, 16) || entry.timestamp}
+                    </span>
+                  </div>
+                  <h5 className="font-bold text-slate-900 dark:text-white mt-1 truncate">
+                    {entry.actor}
+                  </h5>
+                  <p className="text-slate-600 dark:text-slate-300 line-clamp-2">
+                    {entry.operationDescription}
+                  </p>
+                  <p className="text-slate-400 text-[11px] truncate">
+                    {entry.feedLocation || entry.relatedRecord}
+                  </p>
+                </div>
+              );
+            })}
           </div>
         </div>
 
@@ -3091,268 +3311,6 @@ export default function CandidateWarRoomDashboard() {
                 </div>
               </div>
             </div>
-          </div>
-        </div>
-
-        {/* Bottom: Side-by-Side Workforce Assignments (Large ~67%) & Live War Room Activity Stream (Small Rectangle ~33%) (Screenshot 14) */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
-          {/* Left: Workforce Assignments & Field Cadre Performance (Large 2/3) */}
-          <div className="lg:col-span-2 min-w-0 bg-white dark:bg-[#151E2D] p-5 rounded-2xl border border-slate-200 dark:border-[#29364A] shadow-xs flex flex-col justify-between space-y-4">
-            <div className="space-y-4">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <Users className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
-                    <h3 className="font-bold text-slate-900 dark:text-white text-sm">Workforce Assignments &amp; Field Cadre Performance</h3>
-                  </div>
-                  <p className="text-xs text-slate-500 dark:text-slate-300 mt-0.5">
-                    Top karyakarta mobilizers ranked by door-to-door surveys and voter slips handed over.
-                  </p>
-                </div>
-                <Link href="/users" className="text-xs font-bold text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 whitespace-nowrap shrink-0">
-                  All 4,850 Cadre &rarr;
-                </Link>
-              </div>
-
-              <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-[#29364A] custom-scroll">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 dark:bg-[#1B2638] border-b border-slate-200 dark:border-[#29364A] text-slate-500 dark:text-slate-300 font-bold uppercase text-[10px] tracking-wider">
-                    <tr>
-                      <th className="py-2.5 px-3 whitespace-nowrap">KARYAKARTA</th>
-                      <th className="py-2.5 px-3 whitespace-nowrap">PRABHAAG &amp; BOOTH</th>
-                      <th className="py-2.5 px-3 text-center whitespace-nowrap">SURVEYS</th>
-                      <th className="py-2.5 px-3 text-center whitespace-nowrap">SLIPS HANDED</th>
-                      <th className="py-2.5 px-3 text-center whitespace-nowrap">FIELD STATUS</th>
-                      <th className="py-2.5 px-3 text-right whitespace-nowrap">ACTION</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-[#29364A] font-medium">
-                    <tr className="hover:bg-slate-50/80 dark:hover:bg-[#1B2638]/60 transition-colors">
-                      <td className="py-2.5 px-3 whitespace-nowrap">
-                        <div className="flex items-center gap-2">
-                          <div className="w-6 h-6 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-[10px] flex items-center justify-center shrink-0">
-                            Po
-                          </div>
-                          <span className="font-bold text-slate-900 dark:text-white">Pooja Jadhav</span>
-                        </div>
-                      </td>
-                      <td className="py-2.5 px-3 whitespace-nowrap">
-                        <strong className="text-slate-900 dark:text-white block font-bold leading-tight">Booth #101</strong>
-                        <span className="text-[11px] text-slate-500 dark:text-slate-400 block leading-tight mt-0.5">Prabhaag 12 • Kothrud West</span>
-                      </td>
-                      <td className="py-2.5 px-3 text-center font-bold text-blue-600 dark:text-blue-400 whitespace-nowrap">184</td>
-                      <td className="py-2.5 px-3 text-center font-bold text-slate-900 dark:text-white whitespace-nowrap">420</td>
-                      <td className="py-2.5 px-3 text-center whitespace-nowrap">
-                        <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/70 dark:text-emerald-300 dark:border-emerald-800/60 whitespace-nowrap">
-                          Active on Field
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-3 text-right whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={() => showToast("info", "GPS Locator", "Pinging Pooja Jadhav: Navbharat School corridor")}
-                          className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-[#3E4F68] bg-white dark:bg-[#243247] hover:bg-slate-50 dark:hover:bg-[#2E3E58] text-slate-700 dark:text-white font-bold text-[11px] whitespace-nowrap cursor-pointer transition-all shadow-xs active:scale-95"
-                        >
-                          Locate GPS
-                        </button>
-                      </td>
-                    </tr>
-
-                    <tr className="hover:bg-slate-50/80 dark:hover:bg-[#1B2638]/60 transition-colors">
-                      <td className="py-2.5 px-3 whitespace-nowrap">
-                        <div className="flex items-center gap-2">
-                          <div className="w-6 h-6 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-[10px] flex items-center justify-center shrink-0">
-                            Ga
-                          </div>
-                          <span className="font-bold text-slate-900 dark:text-white">Ganesh Patil</span>
-                        </div>
-                      </td>
-                      <td className="py-2.5 px-3 whitespace-nowrap">
-                        <strong className="text-slate-900 dark:text-white block font-bold leading-tight">Booth #102</strong>
-                        <span className="text-[11px] text-slate-500 dark:text-slate-400 block leading-tight mt-0.5">Prabhaag 12 • Kothrud West</span>
-                      </td>
-                      <td className="py-2.5 px-3 text-center font-bold text-blue-600 dark:text-blue-400 whitespace-nowrap">210</td>
-                      <td className="py-2.5 px-3 text-center font-bold text-slate-900 dark:text-white whitespace-nowrap">512</td>
-                      <td className="py-2.5 px-3 text-center whitespace-nowrap">
-                        <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/70 dark:text-emerald-300 dark:border-emerald-800/60 whitespace-nowrap">
-                          Active on Field
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-3 text-right whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={() => showToast("info", "GPS Locator", "Pinging Ganesh Patil: Saraswati Vidyalaya Gate")}
-                          className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-[#3E4F68] bg-white dark:bg-[#243247] hover:bg-slate-50 dark:hover:bg-[#2E3E58] text-slate-700 dark:text-white font-bold text-[11px] whitespace-nowrap cursor-pointer transition-all shadow-xs active:scale-95"
-                        >
-                          Locate GPS
-                        </button>
-                      </td>
-                    </tr>
-
-                    <tr className="hover:bg-slate-50/80 dark:hover:bg-[#1B2638]/60 transition-colors">
-                      <td className="py-2.5 px-3 whitespace-nowrap">
-                        <div className="flex items-center gap-2">
-                          <div className="w-6 h-6 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-[10px] flex items-center justify-center shrink-0">
-                            Vi
-                          </div>
-                          <span className="font-bold text-slate-900 dark:text-white">Vikas More</span>
-                        </div>
-                      </td>
-                      <td className="py-2.5 px-3 whitespace-nowrap">
-                        <strong className="text-slate-900 dark:text-white block font-bold leading-tight">Booth #104</strong>
-                        <span className="text-[11px] text-slate-500 dark:text-slate-400 block leading-tight mt-0.5">Prabhaag 13 • Erandwane</span>
-                      </td>
-                      <td className="py-2.5 px-3 text-center font-bold text-blue-600 dark:text-blue-400 whitespace-nowrap">95</td>
-                      <td className="py-2.5 px-3 text-center font-bold text-slate-900 dark:text-white whitespace-nowrap">230</td>
-                      <td className="py-2.5 px-3 text-center whitespace-nowrap">
-                        <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 dark:border dark:border-slate-700 whitespace-nowrap">
-                          Offline
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-3 text-right whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={() => showToast("warning", "GPS Offline", "Vikas More terminal last reported 2 hours ago")}
-                          className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-[#3E4F68] bg-white dark:bg-[#243247] hover:bg-slate-50 dark:hover:bg-[#2E3E58] text-slate-700 dark:text-white font-bold text-[11px] whitespace-nowrap cursor-pointer transition-all shadow-xs active:scale-95"
-                        >
-                          Locate GPS
-                        </button>
-                      </td>
-                    </tr>
-
-                    <tr className="hover:bg-slate-50/80 dark:hover:bg-[#1B2638]/60 transition-colors">
-                      <td className="py-2.5 px-3 whitespace-nowrap">
-                        <div className="flex items-center gap-2">
-                          <div className="w-6 h-6 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-[10px] flex items-center justify-center shrink-0">
-                            Su
-                          </div>
-                          <span className="font-bold text-slate-900 dark:text-white">Supriya Salve</span>
-                        </div>
-                      </td>
-                      <td className="py-2.5 px-3 whitespace-nowrap">
-                        <strong className="text-slate-900 dark:text-white block font-bold leading-tight">Booth #106</strong>
-                        <span className="text-[11px] text-slate-500 dark:text-slate-400 block leading-tight mt-0.5">Prabhaag 14 • Shivajinagar</span>
-                      </td>
-                      <td className="py-2.5 px-3 text-center font-bold text-blue-600 dark:text-blue-400 whitespace-nowrap">142</td>
-                      <td className="py-2.5 px-3 text-center font-bold text-slate-900 dark:text-white whitespace-nowrap">310</td>
-                      <td className="py-2.5 px-3 text-center whitespace-nowrap">
-                        <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/70 dark:text-emerald-300 dark:border-emerald-800/60 whitespace-nowrap">
-                          Active on Field
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-3 text-right whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={() => showToast("info", "GPS Locator", "Pinging Supriya Salve: Modern High School Desk")}
-                          className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-[#3E4F68] bg-white dark:bg-[#243247] hover:bg-slate-50 dark:hover:bg-[#2E3E58] text-slate-700 dark:text-white font-bold text-[11px] whitespace-nowrap cursor-pointer transition-all shadow-xs active:scale-95"
-                        >
-                          Locate GPS
-                        </button>
-                      </td>
-                    </tr>
-
-                    <tr className="hover:bg-slate-50/80 dark:hover:bg-[#1B2638]/60 transition-colors">
-                      <td className="py-2.5 px-3 whitespace-nowrap">
-                        <div className="flex items-center gap-2">
-                          <div className="w-6 h-6 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-[10px] flex items-center justify-center shrink-0">
-                            Am
-                          </div>
-                          <span className="font-bold text-slate-900 dark:text-white">Amol Chordia</span>
-                        </div>
-                      </td>
-                      <td className="py-2.5 px-3 whitespace-nowrap">
-                        <strong className="text-slate-900 dark:text-white block font-bold leading-tight">Booth #103</strong>
-                        <span className="text-[11px] text-slate-500 dark:text-slate-400 block leading-tight mt-0.5">Prabhaag 12 • Kothrud West</span>
-                      </td>
-                      <td className="py-2.5 px-3 text-center font-bold text-slate-400 whitespace-nowrap">0</td>
-                      <td className="py-2.5 px-3 text-center font-bold text-slate-400 whitespace-nowrap">0</td>
-                      <td className="py-2.5 px-3 text-center whitespace-nowrap">
-                        <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 dark:border dark:border-slate-700 whitespace-nowrap">
-                          Offline
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-3 text-right whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={() => showToast("warning", "GPS Offline", "Amol Chordia terminal currently offline")}
-                          className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-[#3E4F68] bg-white dark:bg-[#243247] hover:bg-slate-50 dark:hover:bg-[#2E3E58] text-slate-700 dark:text-white font-bold text-[11px] whitespace-nowrap cursor-pointer transition-all shadow-xs active:scale-95"
-                        >
-                          Locate GPS
-                        </button>
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-
-          {/* Right: Live War Room Activity Stream (Small Rectangle 1/3) (Screenshot 14) */}
-          <div className="lg:col-span-1 min-w-0 bg-white dark:bg-[#151E2D] p-5 rounded-2xl border border-slate-200 dark:border-[#29364A] shadow-xs flex flex-col justify-between space-y-4">
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <div className="flex items-center gap-2">
-                  <Radio className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
-                  <h3 className="font-bold text-slate-900 dark:text-white text-sm">Live War Room Activity Stream</h3>
-                </div>
-                <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800/60 shrink-0">
-                  Live Feed
-                </span>
-              </div>
-              <p className="text-xs text-slate-500 dark:text-slate-300">
-                Real-time audit log of surveys, slip distributions, and field grievance escalations.
-              </p>
-
-              {/* Feed Items Stack */}
-              <div className="space-y-2.5 mt-3 text-xs">
-                <div className="p-3 bg-slate-50 dark:bg-[#1B2638] rounded-xl border border-slate-200/80 dark:border-[#29364A] transition-all">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 dark:bg-blue-950/80 dark:text-blue-300 dark:border dark:border-blue-800/50">SLIP</span>
-                    <span className="text-slate-400 dark:text-slate-300 text-[10px] font-medium">2m ago</span>
-                  </div>
-                  <h5 className="font-bold text-slate-900 dark:text-white mt-1">Pooja Jadhav</h5>
-                  <p className="text-slate-600 dark:text-slate-200 text-xs leading-relaxed font-normal">Delivered 8 voter information slips</p>
-                  <p className="text-slate-400 dark:text-slate-400 text-[11px] font-medium">Booth 101</p>
-                </div>
-
-                <div className="p-3 bg-slate-50 dark:bg-[#1B2638] rounded-xl border border-slate-200/80 dark:border-[#29364A] transition-all">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300 dark:border dark:border-amber-800/50">OFFICE</span>
-                    <span className="text-slate-400 dark:text-slate-300 text-[10px] font-medium">7m ago</span>
-                  </div>
-                  <h5 className="font-bold text-slate-900 dark:text-white mt-1">Office Reception</h5>
-                  <p className="text-slate-600 dark:text-slate-200 text-xs leading-relaxed font-normal">Registered grievance #TKT-9210 (Water Supply)</p>
-                  <p className="text-slate-400 dark:text-slate-400 text-[11px] font-medium">Kothrud</p>
-                </div>
-
-                <div className="p-3 bg-slate-50 dark:bg-[#1B2638] rounded-xl border border-slate-200/80 dark:border-[#29364A] transition-all">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-purple-100 text-purple-800 dark:bg-purple-950/80 dark:text-purple-300 dark:border dark:border-purple-800/50">SURVEY</span>
-                    <span className="text-slate-400 dark:text-slate-300 text-[10px] font-medium">14m ago</span>
-                  </div>
-                  <h5 className="font-bold text-slate-900 dark:text-white mt-1">Ganesh Patil</h5>
-                  <p className="text-slate-600 dark:text-slate-200 text-xs leading-relaxed font-normal">Logged new household survey (Supporter classified)</p>
-                  <p className="text-slate-400 dark:text-slate-400 text-[11px] font-medium">Booth 102</p>
-                </div>
-
-                <div className="p-3 bg-slate-50 dark:bg-[#1B2638] rounded-xl border border-slate-200/80 dark:border-[#29364A] transition-all">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-cyan-100 text-cyan-800 dark:bg-cyan-950/80 dark:text-cyan-300 dark:border dark:border-cyan-800/50">CAMPAIGN</span>
-                    <span className="text-slate-400 dark:text-slate-300 text-[10px] font-medium">28m ago</span>
-                  </div>
-                  <h5 className="font-bold text-slate-900 dark:text-white mt-1">Broadcast Server</h5>
-                  <p className="text-slate-600 dark:text-slate-200 text-xs leading-relaxed font-normal">WhatsApp Campaign CMP-01 reached 96% delivery threshold</p>
-                </div>
-              </div>
-            </div>
-
-            {/* Bottom Button */}
-            <Link
-              href="/activities"
-              className="w-full py-2.5 px-4 bg-slate-100 hover:bg-slate-200 dark:bg-[#243247] dark:hover:bg-[#2E3E58] dark:border dark:border-[#3E4F68] text-slate-700 dark:text-white rounded-xl text-xs font-bold text-center block transition-all shadow-xs cursor-pointer"
-            >
-              View Complete Activity Audit Log
-            </Link>
           </div>
         </div>
       </section>

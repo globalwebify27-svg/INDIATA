@@ -31,8 +31,8 @@ export default function CandidateDynamicModulePage() {
     return <FiltersMasterView />;
   }
 
-  // Module 06: User Activities & Audit Trail
-  if (pathname.includes("/activities")) {
+  // Module 06: Audit Log & Sync-Gated Activity Trail
+  if (pathname.includes("/audit-log") || pathname.includes("/activities")) {
     return <UserActivitiesAuditView />;
   }
 

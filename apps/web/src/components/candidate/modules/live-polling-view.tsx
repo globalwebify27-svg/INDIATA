@@ -265,7 +265,6 @@ export function LivePollingView() {
   const [lifecycleState, setLifecycleState] = useState<string>("Active: Day 1 (28h left)");
   const [perspective, setPerspective] = useState<string>("Entire Constituency (Consolidated)");
   const [searchQuery, setSearchQuery] = useState<string>("");
-  const [selectedGrade, setSelectedGrade] = useState<"ALL" | "A" | "B" | "C" | "D">("ALL");
   const [turnoutRangeFilter, setTurnoutRangeFilter] = useState<string>("ALL");
   const [bloFilter, setBloFilter] = useState<string>("ALL");
 
@@ -275,9 +274,35 @@ export function LivePollingView() {
   const [inAppEnabled, setInAppEnabled] = useState<boolean>(true);
   const [emailEnabled, setEmailEnabled] = useState<boolean>(true);
   const [notifyCandidateAdmin, setNotifyCandidateAdmin] = useState<boolean>(true);
-  const [notifyWarRoomDesk, setNotifyWarRoomDesk] = useState<boolean>(true);
-  const [notifyBoothCoordinators, setNotifyBoothCoordinators] = useState<boolean>(true);
-  const [notifyMobilizers, setNotifyMobilizers] = useState<boolean>(false);
+
+  interface KaryakartaRecipient {
+    id: string;
+    name: string;
+    boothNumber: number;
+    isOnline: boolean;
+  }
+
+  const SEED_RECIPIENTS: KaryakartaRecipient[] = [
+    { id: "kar-101", name: "Pooja Jadhav", boothNumber: 101, isOnline: true },
+    { id: "kar-102", name: "Ganesh Patil", boothNumber: 102, isOnline: true },
+    { id: "kar-103", name: "Vikas More", boothNumber: 104, isOnline: false },
+    { id: "kar-104", name: "Supriya Salve", boothNumber: 106, isOnline: true },
+    { id: "kar-105", name: "Amol Chordia", boothNumber: 103, isOnline: false },
+    { id: "kar-106", name: "Ramesh Mane", boothNumber: 105, isOnline: true },
+    { id: "kar-107", name: "Sneha Deshmukh", boothNumber: 107, isOnline: true },
+    { id: "kar-108", name: "Sachin Babar", boothNumber: 108, isOnline: true },
+    { id: "kar-109", name: "Nitin Jagtap", boothNumber: 101, isOnline: true },
+    { id: "kar-110", name: "Pravin Gaikwad", boothNumber: 102, isOnline: false },
+    { id: "kar-111", name: "Sanjay Shinde", boothNumber: 103, isOnline: true },
+    { id: "kar-112", name: "Madhavi Joshi", boothNumber: 107, isOnline: true },
+  ];
+
+  const [karyakartaRecipients, setKaryakartaRecipients] = useState<KaryakartaRecipient[]>(SEED_RECIPIENTS);
+  const [selectedKaryakartaIds, setSelectedKaryakartaIds] = useState<string[]>(["kar-101", "kar-102"]);
+  const [allKaryakartasSelected, setAllKaryakartasSelected] = useState<boolean>(false);
+  const [recipientSearch, setRecipientSearch] = useState<string>("");
+  const [recipientTab, setRecipientTab] = useState<"ALL" | "ACTIVE" | "SELECTED">("ALL");
+
   const [categoryOverallTurnout, setCategoryOverallTurnout] = useState<boolean>(true);
   const [categoryBoothWise, setCategoryBoothWise] = useState<boolean>(true);
   const [categoryLowTurnoutAlerts, setCategoryLowTurnoutAlerts] = useState<boolean>(true);
@@ -297,10 +322,25 @@ export function LivePollingView() {
     let isMounted = true;
     async function loadTelemetry() {
       try {
-        const [telRes, boothsRes] = await Promise.allSettled([
+        const [telRes, boothsRes, workforceRes] = await Promise.allSettled([
           apiFetch<any>("/polling/live"),
           apiFetch<any>("/polling/booths"),
+          apiFetch<any>("/booths/workforce"),
         ]);
+
+        if (workforceRes.status === "fulfilled" && isMounted) {
+          const wList = workforceRes.value?.data ?? workforceRes.value;
+          if (Array.isArray(wList) && wList.length > 0) {
+            setKaryakartaRecipients(
+              wList.map((item: any, idx: number) => ({
+                id: item.id || `live-kar-${idx}`,
+                name: item.name || "Karyakarta",
+                boothNumber: Number(item.assignedBooths?.[0]) || 101,
+                isOnline: item.status === "ACTIVE" || Boolean(item.isOnline),
+              }))
+            );
+          }
+        }
 
         if (telRes.status === "fulfilled" && telRes.value?.data && isMounted) {
           const data = telRes.value.data;
@@ -361,8 +401,6 @@ export function LivePollingView() {
         booth.boothNumber.toString().includes(q) ||
         `#${booth.boothNumber}`.includes(q);
 
-      const matchGrade = selectedGrade === "ALL" || booth.grade === selectedGrade;
-
       let matchTurnout = true;
       if (turnoutRangeFilter === "HIGH") {
         matchTurnout = booth.liveTurnoutPct >= 60;
@@ -374,9 +412,9 @@ export function LivePollingView() {
 
       const matchBlo = bloFilter === "ALL" || booth.bloName === bloFilter;
 
-      return matchSearch && matchGrade && matchTurnout && matchBlo;
+      return matchSearch && matchTurnout && matchBlo;
     });
-  }, [booths, searchQuery, selectedGrade, turnoutRangeFilter, bloFilter]);
+  }, [booths, searchQuery, turnoutRangeFilter, bloFilter]);
 
   // Aggregate Key Metrics (calculated dynamically from current booth records)
   const totalRegistered = useMemo(() => booths.reduce((acc, b) => acc + b.totalVoters, 0), [booths]);
@@ -388,11 +426,56 @@ export function LivePollingView() {
   // Reset Filters Handler
   const handleResetFilters = () => {
     setSearchQuery("");
-    setSelectedGrade("ALL");
     setTurnoutRangeFilter("ALL");
     setBloFilter("ALL");
-    showToast("info", "Filters Cleared", "Table restored to default view displaying all 8 polling stations.");
+    showToast("info", "Filters Cleared", "Table restored to default view displaying all polling stations.");
   };
+
+  // Notification Recipients Helpers
+  const totalKaryakartaPoolCount = Math.max(4850, karyakartaRecipients.length);
+  const activeFieldPoolCount = karyakartaRecipients.length > 12
+    ? karyakartaRecipients.filter((k) => k.isOnline).length
+    : 3120;
+  const totalUsersPoolCount = totalKaryakartaPoolCount + 1;
+
+  const isSelectAllUsersChecked = notifyCandidateAdmin && allKaryakartasSelected;
+
+  const handleToggleSelectAllUsers = (checked: boolean) => {
+    setNotifyCandidateAdmin(checked);
+    setAllKaryakartasSelected(checked);
+    setSelectedKaryakartaIds(checked ? karyakartaRecipients.map((k) => k.id) : []);
+  };
+
+  const handleToggleAllKaryakartas = (checked: boolean) => {
+    setAllKaryakartasSelected(checked);
+    setSelectedKaryakartaIds(checked ? karyakartaRecipients.map((k) => k.id) : []);
+  };
+
+  const handleToggleSingleKaryakarta = (id: string) => {
+    setSelectedKaryakartaIds((prev) => {
+      const next = prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id];
+      setAllKaryakartasSelected(next.length === karyakartaRecipients.length && karyakartaRecipients.length > 0);
+      return next;
+    });
+  };
+
+  const filteredRecipients = useMemo(() => {
+    const q = recipientSearch.trim().toLowerCase();
+    return karyakartaRecipients.filter((k) => {
+      if (recipientTab === "ACTIVE" && !k.isOnline) return false;
+      if (recipientTab === "SELECTED" && !selectedKaryakartaIds.includes(k.id)) return false;
+      if (!q) return true;
+      return (
+        k.name.toLowerCase().includes(q) ||
+        k.boothNumber.toString().includes(q) ||
+        `booth #${k.boothNumber}`.includes(q)
+      );
+    });
+  }, [karyakartaRecipients, recipientSearch, recipientTab, selectedKaryakartaIds]);
+
+  const selectedRecipientCountDisplay = allKaryakartasSelected
+    ? totalKaryakartaPoolCount
+    : selectedKaryakartaIds.length;
 
   // Sync Action Handler
   const handleSyncTelemetry = () => {
@@ -414,10 +497,17 @@ export function LivePollingView() {
 
   // Save Notifications Handler
   const handleSaveNotificationSettings = () => {
+    const recipientSummary = [
+      notifyCandidateAdmin ? "Candidate Account (1)" : null,
+      selectedRecipientCountDisplay > 0 ? `${selectedRecipientCountDisplay.toLocaleString()} Karyakarta(s)` : null,
+    ]
+      .filter(Boolean)
+      .join(" + ");
+
     showToast(
       "success",
       "Notification Dispatch Synced",
-      `In-App: ${inAppFrequency.replace("_", " ")}, Email: ${emailFrequency.replace("_", " ")}. Push dispatcher operational.`
+      `Recipients: ${recipientSummary || "None selected"} • In-App: ${inAppFrequency.replace("_", " ")}, Email: ${emailFrequency.replace("_", " ")}.`
     );
   };
 
@@ -891,7 +981,7 @@ export function LivePollingView() {
             <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 pt-1">
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1">
                 {/* Search Input */}
-                <div className="relative min-w-[240px] sm:w-72">
+                <div className="relative min-w-[240px] sm:w-80">
                   <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
@@ -900,23 +990,6 @@ export function LivePollingView() {
                     onChange={(e) => setSearchQuery(e.target.value)}
                     className="w-full pl-9 pr-3 py-1.5 rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-slate-800 dark:text-[#F8FAFC] text-xs placeholder:text-slate-400 dark:placeholder:text-[#64748B] focus:outline-none focus:ring-1 focus:ring-[#635BFF]"
                   />
-                </div>
-
-                {/* Grade Filter Pills */}
-                <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-[#0B101A] border border-slate-200 dark:border-[#29364A]">
-                  {(["ALL", "A", "B", "C", "D"] as const).map((grade) => (
-                    <button
-                      key={grade}
-                      onClick={() => setSelectedGrade(grade)}
-                      className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                        selectedGrade === grade
-                          ? "bg-[#635BFF] text-white shadow-xs"
-                          : "text-slate-600 dark:text-[#94A3B8] hover:text-slate-900 dark:hover:text-white"
-                      }`}
-                    >
-                      {grade === "ALL" ? "All" : `Grade ${grade}`}
-                    </button>
-                  ))}
                 </div>
               </div>
 
@@ -1185,69 +1258,147 @@ export function LivePollingView() {
               </div>
             </div>
 
-            {/* Recipient Role Assignment */}
-            <div className="space-y-4 p-4 rounded-xl bg-slate-50 dark:bg-[#0B101A] border border-slate-200 dark:border-[#1E293B]">
-              <h3 className="font-bold text-slate-800 dark:text-slate-200 text-xs uppercase tracking-wider flex items-center gap-1.5">
-                <Users className="w-4 h-4 text-emerald-500" />
-                <span>Authorized Recipient Roles</span>
-              </h3>
+            {/* Notification Recipients & User Selection */}
+            <div className="space-y-3.5 p-4 rounded-xl bg-slate-50 dark:bg-[#0B101A] border border-slate-200 dark:border-[#1E293B]">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <h3 className="font-bold text-slate-800 dark:text-slate-200 text-xs uppercase tracking-wider flex items-center gap-1.5">
+                  <Users className="w-4 h-4 text-emerald-500" />
+                  <span>Notification Recipients &amp; User Selection</span>
+                </h3>
 
-              <div className="space-y-2">
-                <label className="flex items-center gap-2.5 p-2 rounded-lg bg-white dark:bg-[#151E2D] border border-slate-200 dark:border-[#29364A] cursor-pointer">
+                <label className="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer select-none">
                   <input
                     type="checkbox"
-                    checked={notifyCandidateAdmin}
-                    onChange={(e) => setNotifyCandidateAdmin(e.target.checked)}
-                    className="rounded text-[#635BFF]"
+                    checked={isSelectAllUsersChecked}
+                    onChange={(e) => handleToggleSelectAllUsers(e.target.checked)}
+                    className="w-3.5 h-3.5 rounded text-[#635BFF] cursor-pointer"
                   />
-                  <div>
-                    <span className="font-bold text-slate-800 dark:text-slate-200 block">Candidate &amp; Chief of Staff</span>
-                    <span className="text-[10px] text-slate-400 dark:text-[#94A3B8]">Receives overall constituency summary &amp; highest/lowest booths</span>
-                  </div>
-                </label>
-
-                <label className="flex items-center gap-2.5 p-2 rounded-lg bg-white dark:bg-[#151E2D] border border-slate-200 dark:border-[#29364A] cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={notifyWarRoomDesk}
-                    onChange={(e) => setNotifyWarRoomDesk(e.target.checked)}
-                    className="rounded text-[#635BFF]"
-                  />
-                  <div>
-                    <span className="font-bold text-slate-800 dark:text-slate-200 block">War Room Intelligence Desk</span>
-                    <span className="text-[10px] text-slate-400 dark:text-[#94A3B8]">Receives real-time telemetry updates and anomaly alerts</span>
-                  </div>
-                </label>
-
-                <label className="flex items-center gap-2.5 p-2 rounded-lg bg-white dark:bg-[#151E2D] border border-slate-200 dark:border-[#29364A] cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={notifyBoothCoordinators}
-                    onChange={(e) => setNotifyBoothCoordinators(e.target.checked)}
-                    className="rounded text-[#635BFF]"
-                  />
-                  <div>
-                    <span className="font-bold text-slate-800 dark:text-slate-200 block">Booth Coordinators</span>
-                    <span className="text-[10px] text-slate-400 dark:text-[#94A3B8]">Receives consolidated figures for their assigned booth clusters</span>
-                  </div>
-                </label>
-
-                <label className="flex items-center gap-2.5 p-2 rounded-lg bg-white dark:bg-[#151E2D] border border-slate-200 dark:border-[#29364A] cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={notifyMobilizers}
-                    onChange={(e) => setNotifyMobilizers(e.target.checked)}
-                    className="rounded text-[#635BFF]"
-                  />
-                  <div>
-                    <span className="font-bold text-slate-800 dark:text-slate-200 block">Booth Agents &amp; Table Mobilizers</span>
-                    <span className="text-[10px] text-slate-400 dark:text-[#94A3B8]">Receives assigned booth metrics only (Strict RBAC isolation)</span>
-                  </div>
+                  <span>Select All Users ({totalUsersPoolCount.toLocaleString()})</span>
                 </label>
               </div>
 
+              {/* Candidate Account Card */}
+              <label className="flex items-start gap-2.5 p-3 rounded-xl bg-white dark:bg-[#151E2D] border border-slate-200 dark:border-[#29364A] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={notifyCandidateAdmin}
+                  onChange={(e) => setNotifyCandidateAdmin(e.target.checked)}
+                  className="mt-0.5 w-3.5 h-3.5 rounded text-[#635BFF] cursor-pointer"
+                />
+                <div>
+                  <span className="font-bold text-slate-900 dark:text-white block">Candidate Account (1)</span>
+                  <span className="text-[11px] text-slate-500 dark:text-[#94A3B8]">
+                    Candidate Portal Admin — Receives overall constituency summary, alerts &amp; closing reports
+                  </span>
+                </div>
+              </label>
+
+              {/* Karyakarta Users Under Candidate Card */}
+              <div className="p-3 rounded-xl bg-white dark:bg-[#151E2D] border border-slate-200 dark:border-[#29364A] space-y-2.5">
+                <label className="flex items-center gap-2.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={allKaryakartasSelected}
+                    onChange={(e) => handleToggleAllKaryakartas(e.target.checked)}
+                    className="w-3.5 h-3.5 rounded text-[#635BFF] cursor-pointer"
+                  />
+                  <span className="font-bold text-slate-900 dark:text-white">
+                    Karyakarta Users Under Candidate ({totalKaryakartaPoolCount.toLocaleString()} Total)
+                  </span>
+                </label>
+
+                {/* Search Bar */}
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    placeholder="Search karyakarta by name or booth #..."
+                    value={recipientSearch}
+                    onChange={(e) => setRecipientSearch(e.target.value)}
+                    className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-slate-800 dark:text-white text-xs placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#635BFF]"
+                  />
+                </div>
+
+                {/* Quick Filter Tabs */}
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => setRecipientTab("ALL")}
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition-colors cursor-pointer ${
+                      recipientTab === "ALL"
+                        ? "bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800"
+                        : "bg-slate-50 dark:bg-[#0B101A] text-slate-600 dark:text-slate-400 border-slate-200 dark:border-[#29364A] hover:text-slate-900"
+                    }`}
+                  >
+                    All Karyakartas ({totalKaryakartaPoolCount.toLocaleString()})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRecipientTab("ACTIVE")}
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition-colors cursor-pointer ${
+                      recipientTab === "ACTIVE"
+                        ? "bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800"
+                        : "bg-slate-50 dark:bg-[#0B101A] text-slate-600 dark:text-slate-400 border-slate-200 dark:border-[#29364A] hover:text-slate-900"
+                    }`}
+                  >
+                    Active on Field ({activeFieldPoolCount.toLocaleString()})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRecipientTab("SELECTED")}
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition-colors cursor-pointer ${
+                      recipientTab === "SELECTED"
+                        ? "bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800"
+                        : "bg-slate-50 dark:bg-[#0B101A] text-slate-600 dark:text-slate-400 border-slate-200 dark:border-[#29364A] hover:text-slate-900"
+                    }`}
+                  >
+                    Selected ({selectedRecipientCountDisplay.toLocaleString()})
+                  </button>
+                </div>
+
+                {/* Scrollable Karyakarta User Checkbox List */}
+                <div className="max-h-44 overflow-y-auto space-y-1.5 pr-1 custom-scroll">
+                  {filteredRecipients.map((k) => {
+                    const checked = selectedKaryakartaIds.includes(k.id);
+                    return (
+                      <label
+                        key={k.id}
+                        className="flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg hover:bg-slate-50 dark:hover:bg-[#1B2638] cursor-pointer transition-colors"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => handleToggleSingleKaryakarta(k.id)}
+                            className="w-3.5 h-3.5 rounded text-[#635BFF] cursor-pointer shrink-0"
+                          />
+                          <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">
+                            {k.name} — Booth #{k.boothNumber}
+                          </span>
+                        </div>
+                        <span
+                          className={`text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 ${
+                            k.isOnline
+                              ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400"
+                              : "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400"
+                          }`}
+                        >
+                          {k.isOnline ? "Active" : "Offline"}
+                        </span>
+                      </label>
+                    );
+                  })}
+
+                  {filteredRecipients.length === 0 && (
+                    <p className="text-center text-[11px] text-slate-400 py-4">
+                      No karyakarta users match the current filter.
+                    </p>
+                  )}
+                </div>
+              </div>
+
               {/* Category Checkboxes */}
-              <div className="pt-2">
+              <div className="pt-1">
                 <span className="font-bold text-slate-700 dark:text-slate-300 block mb-2">Subscribed Event Categories</span>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
                   <label className="flex items-center gap-1.5 cursor-pointer text-slate-700 dark:text-[#94A3B8]">

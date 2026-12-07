@@ -130,8 +130,8 @@ export const NAV_GROUPS: NavGroupConfig[] = [
       },
       {
         key: "activities",
-        label: "User Activities",
-        href: "/candidate/activities",
+        label: "Audit Log",
+        href: "/candidate/audit-log",
         icon: Activity,
         iconColor: "text-cyan-400",
       },
@@ -251,6 +251,9 @@ export function Sidebar({
     if (!href) return false;
     if (href === "/candidate") {
       return pathname === "/candidate" || pathname === "/dashboard" || pathname === "/";
+    }
+    if (href === "/candidate/audit-log" && pathname.includes("/activities")) {
+      return true;
     }
     return pathname === href || pathname.startsWith(href + "/");
   };

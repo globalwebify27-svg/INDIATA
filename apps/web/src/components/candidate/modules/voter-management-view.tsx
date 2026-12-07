@@ -3,11 +3,13 @@
 import React, { useState, useMemo, useRef, useEffect } from "react";
 import {
   Search,
+  User,
   Users,
   Building2,
   Calendar,
   Phone,
-  
+  Hash,
+  Printer,
   MapPin,
   ChevronDown,
   ChevronUp,
@@ -19,15 +21,11 @@ import {
   CheckCircle2,
   XCircle,
   SlidersHorizontal,
-  Share2,
-  
   Send,
   RefreshCw,
   Download,
   Copy,
-  
   Eye,
-  Layers,
   UserCheck,
   Heart,
   Home,
@@ -1144,20 +1142,24 @@ function mapDbVoterToElector(db: any): ElectorRecord {
     caste: db.caste || "General",
     occupation: db.occupation || "N/A",
     qualification: db.qualification || "Graduate",
-    schemeBeneficiary: db.scheme ? [db.scheme] : [],
+    bloodGroup: db.bloodGroup || undefined,
+    schemeBeneficiary: db.scheme ? String(db.scheme).split(",").map((s: string) => s.trim()).filter(Boolean) : [],
     politicalLeaning: leaningMap[db.classification] || "NEUTRAL",
     isInfluencer: !!db.isKeyInfluencer,
     influencerScope: db.strategyNotes || "",
-    voterSlipStatus: "DELIVERED",
+    voterSlipStatus: Array.isArray(db.slipDispatches) && db.slipDispatches.length > 0 ? "PRINTED" : "DELIVERED",
     verified: true,
     hasVoted: !!db.isVoted,
     votedAt: db.votedAt || undefined,
     votedByUserName: db.votedBy || undefined,
     isVisited: !!db.isVisited,
     isFavorite: !!db.isFavourite,
-    isHelped: false,
-    isDeceased: false,
-    isOutside: false,
+    isHelped: Boolean(db.candidateHelp && String(db.candidateHelp).trim() !== ""),
+    isDeceased: !!db.isDeceased,
+    isOutside: !!db.isOutside,
+    newAddress: db.newAddress || undefined,
+    karyakartaName: db.assignedKaryakarta?.name || db.karyakartaName || undefined,
+    colorCode: db.colorCode || undefined,
   };
 }
 
@@ -1187,7 +1189,7 @@ export function VoterManagementView({
     async function loadLiveVoters() {
       try {
         const [votersRes, statsRes] = await Promise.allSettled([
-          apiFetch<any>("/voters?limit=100"),
+          apiFetch<any>("/voters?limit=500"),
           apiFetch<any>("/voters/stats"),
         ]);
 
@@ -1339,14 +1341,26 @@ export function VoterManagementView({
     }
   };
 
-  // Quick Filters State
+  // Quick Filters State (Karyakarta legacy + Candidate 23-card open sub-panels)
   const [activeQuickFilter, setActiveQuickFilter] = useState<string>("total");
+  const [openSubPanels, setOpenSubPanels] = useState<string[]>([]);
+  const [activeSubDropdown, setActiveSubDropdown] = useState<string | null>(null);
+  const [subPanelSearch, setSubPanelSearch] = useState({
+    prabhaag: "",
+    gan: "",
+    parts: "",
+    karyakarta: "",
+    booth: "",
+    surname: "",
+  });
 
   // Global Search State
   const [globalSearch, setGlobalSearch] = useState<string>("");
 
-  // Advanced Filters State
-  const [isFilterPanelOpen, setIsFilterPanelOpen] = useState<boolean>(true);
+  // Advanced Filters State (Collapsed by default in Candidate Portal per client spec)
+  const [isFilterPanelOpen, setIsFilterPanelOpen] = useState<boolean>(
+    portalMode !== "CANDIDATE"
+  );
   const [filterMode, setFilterMode] = useState<"ADVANCED" | "LESS">("ADVANCED");
 
   // Collapsible Categories
@@ -1358,7 +1372,7 @@ export function VoterManagementView({
     communityRecords: false,
   });
 
-  // Filter Form Values
+  // Filter Form Values (Unified across all 23 Statistic Cards & 9 Advanced Filter Groups)
   const [filters, setFilters] = useState({
     deceased: "ALL",
     hasMobile: "ALL",
@@ -1377,6 +1391,30 @@ export function VoterManagementView({
     boothStation: "ALL",
     ward: "ALL",
     communityGroups: [] as string[],
+    // Candidate 23-card + Mastermind Advanced Filter fields
+    nameAlphabet: "", // "" | "ALL" (sort A-Z) | "A".."Z"
+    prabhaags: [] as string[],
+    gans: [] as string[],
+    parts: [] as string[],
+    hasKaryakarta: false,
+    karyakarta: "",
+    booths: [] as string[],
+    dobMonth: "", // "" | "ALL" (has DOB) | "1".."12"
+    surname: "", // "" | "ALL" (sort by surname) | specific surname
+    votedStatus: "ALL" as "ALL" | "VOTED" | "NON_VOTED",
+    visited: false,
+    favorites: false,
+    helped: false,
+    outside: false,
+    printed: false,
+    hasHouseNo: false,
+    hasScheme: false,
+    caste: "ALL",
+    occupation: "ALL",
+    colorCode: "ALL",
+    scheme: "ALL",
+    qualification: "ALL",
+    bloodGroup: "ALL",
   });
 
   // Selection & Pagination
@@ -1549,11 +1587,43 @@ export function VoterManagementView({
       boothStation: "ALL",
       ward: "ALL",
       communityGroups: [],
+      nameAlphabet: "",
+      prabhaags: [],
+      gans: [],
+      parts: [],
+      hasKaryakarta: false,
+      karyakarta: "",
+      booths: [],
+      dobMonth: "",
+      surname: "",
+      votedStatus: "ALL",
+      visited: false,
+      favorites: false,
+      helped: false,
+      outside: false,
+      printed: false,
+      hasHouseNo: false,
+      hasScheme: false,
+      caste: "ALL",
+      occupation: "ALL",
+      colorCode: "ALL",
+      scheme: "ALL",
+      qualification: "ALL",
+      bloodGroup: "ALL",
     });
-    setGlobalSearch("");
+    if (portalMode !== "CANDIDATE") {
+      setGlobalSearch("");
+    }
     setActiveQuickFilter("total");
+    setActiveSubDropdown(null);
     setCurrentPage(1);
-    showToast("info", "Filters Reset", "All voter filters and search queries have been reset.");
+    showToast("info", "Filters Cleared", "All statistic and advanced voter filters have been cleared.");
+  };
+
+  // Clear Everything Including Search
+  const handleClearAllIncludingSearch = () => {
+    setGlobalSearch("");
+    handleResetAll();
   };
 
   // Apply Filters CTA
@@ -1563,8 +1633,26 @@ export function VoterManagementView({
   };
 
   // Sync Roll CTA
-  const handleSyncRoll = () => {
-    showToast("info", "Electoral Roll", "Electoral roll synchronized with central server.");
+  const handleSyncRoll = async () => {
+    try {
+      const [votersRes, statsRes] = await Promise.allSettled([
+        apiFetch<any>("/voters?limit=200"),
+        apiFetch<any>("/voters/stats"),
+      ]);
+      if (votersRes.status === "fulfilled" && votersRes.value) {
+        const val = votersRes.value as any;
+        const rawList = val.data?.voters || val.data || val.voters || (Array.isArray(val) ? val : []);
+        if (Array.isArray(rawList) && rawList.length > 0) {
+          setElectors(rawList.map(mapDbVoterToElector));
+        }
+      }
+      if (statsRes.status === "fulfilled" && statsRes.value?.success && statsRes.value.data) {
+        setLiveStats(statsRes.value.data);
+      }
+    } catch {
+      // Retain local records cleanly if offline
+    }
+    showToast("info", "Electoral Roll", "Voter statistics and roll synchronized.");
   };
 
   // Copy EPIC ID
@@ -1666,31 +1754,253 @@ export function VoterManagementView({
     showToast("success", "Export Complete", `Exported ${listToExport.length} voters to CSV successfully.`);
   };
 
-  // 23 Quick Filter Cards (Dynamic counts from Live Hostinger DB if available)
+  const getBirthMonthNumber = (dob?: string): number | null => {
+    if (!dob || !dob.trim()) return null;
+    const trimmed = dob.trim();
+    if (/^\d{4}-\d{1,2}-\d{1,2}/.test(trimmed)) {
+      const monthPart = trimmed.split("-")[1] ?? "";
+      const m = parseInt(monthPart, 10);
+      return m >= 1 && m <= 12 ? m : null;
+    }
+    if (/^\d{1,2}[/-]\d{1,2}[/-]\d{2,4}/.test(trimmed)) {
+      const parts = trimmed.split(/[/-]/);
+      const monthPart = parts[1] ?? "";
+      const m = parseInt(monthPart, 10);
+      return m >= 1 && m <= 12 ? m : null;
+    }
+    const parsed = new Date(trimmed);
+    if (!isNaN(parsed.getTime())) return parsed.getMonth() + 1;
+    return null;
+  };
+
+  const getSurname = (fullName: string): string => {
+    const cleaned = fullName.replace(/^Late\s+/i, "").trim();
+    const tokens = cleaned.split(/\s+/).filter(Boolean);
+    return tokens.length > 0 ? (tokens[tokens.length - 1] ?? "") : "";
+  };
+
+  // Dynamic Option Counts for Sub-Panels & Advanced Filters
+  const prabhaagOptions = useMemo(() => {
+    const map = new Map<string, number>();
+    electors.forEach((e) => {
+      const val = e.prabhaag?.trim();
+      if (val) map.set(val, (map.get(val) || 0) + 1);
+    });
+    return Array.from(map.entries())
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [electors]);
+
+  const ganOptions = useMemo(() => {
+    const map = new Map<string, number>();
+    electors.forEach((e) => {
+      const val = e.gan?.trim();
+      if (val) map.set(val, (map.get(val) || 0) + 1);
+    });
+    return Array.from(map.entries())
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [electors]);
+
+  const partOptions = useMemo(() => {
+    const map = new Map<string, number>();
+    electors.forEach((e) => {
+      if (e.partNo !== undefined && e.partNo !== null && !isNaN(e.partNo)) {
+        const key = String(e.partNo);
+        map.set(key, (map.get(key) || 0) + 1);
+      }
+    });
+    return Array.from(map.entries())
+      .map(([partNo, count]) => ({ partNo, count }))
+      .sort((a, b) => Number(a.partNo) - Number(b.partNo));
+  }, [electors]);
+
+  const karyakartaOptions = useMemo(() => {
+    const map = new Map<string, number>();
+    electors.forEach((e) => {
+      const val = e.karyakartaName?.trim();
+      if (val) map.set(val, (map.get(val) || 0) + 1);
+    });
+    return Array.from(map.entries())
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [electors]);
+
+  const boothOptions = useMemo(() => {
+    const map = new Map<string, number>();
+    electors.forEach((e) => {
+      if (e.boothNumber) {
+        const key = String(e.boothNumber);
+        map.set(key, (map.get(key) || 0) + 1);
+      }
+    });
+    return Array.from(map.entries())
+      .map(([boothNumber, count]) => ({ boothNumber, count }))
+      .sort((a, b) => Number(a.boothNumber) - Number(b.boothNumber));
+  }, [electors]);
+
+  const surnameOptions = useMemo(() => {
+    const map = new Map<string, number>();
+    electors.forEach((e) => {
+      const s = getSurname(e.fullName);
+      if (s) map.set(s, (map.get(s) || 0) + 1);
+    });
+    return Array.from(map.entries())
+      .map(([surname, count]) => ({ surname, count }))
+      .sort((a, b) => b.count - a.count || a.surname.localeCompare(b.surname));
+  }, [electors]);
+
+  const uniqueCastes = useMemo(() => {
+    const s = new Set<string>(["Agri", "Kunbi", "Koli", "Maratha", "Brahmin", "OBC", "SC (Neo-Buddhist)", "Muslim (OBC)"]);
+    electors.forEach((e) => {
+      if (e.caste?.trim()) s.add(e.caste.trim());
+    });
+    return Array.from(s);
+  }, [electors]);
+
+  const uniqueOccupations = useMemo(() => {
+    const s = new Set<string>([
+      "Business",
+      "Hardware Store Owner",
+      "Private Service",
+      "School Teacher",
+      "Teacher",
+      "Senior Electrical Engineer, MSEDCL",
+      "Auto Rickshaw Driver",
+      "Homemaker",
+      "Student",
+      "Retired",
+      "Shopkeeper",
+      "Government Servant",
+      "Private Employee",
+    ]);
+    electors.forEach((e) => {
+      if (e.occupation?.trim() && e.occupation !== "N/A") s.add(e.occupation.trim());
+    });
+    return Array.from(s);
+  }, [electors]);
+
+  const uniqueColors = useMemo(() => {
+    const s = new Set<string>(["Green", "Red", "Yellow", "Grey", "Blue", "Orange", "Purple", "Slate"]);
+    electors.forEach((e) => {
+      if (e.colorCode?.trim()) s.add(e.colorCode.trim());
+    });
+    return Array.from(s);
+  }, [electors]);
+
+  const uniqueSchemes = useMemo(() => {
+    const s = new Set<string>([
+      "Ayushman Bharat",
+      "PM Awas Yojana",
+      "PM Mudra Loan",
+      "Majhi Ladki Bahin Yojana",
+      "Mahatma Phule Jan Arogya",
+      "Jan Arogya Yojana",
+      "Youth Apprenticeship Scheme",
+      "Senior Citizen Concession",
+      "PM-Kisan",
+    ]);
+    electors.forEach((e) => {
+      e.schemeBeneficiary?.forEach((sc) => {
+        if (sc.trim()) s.add(sc.trim());
+      });
+    });
+    return Array.from(s);
+  }, [electors]);
+
+  const uniqueQualifications = useMemo(() => {
+    const s = new Set<string>([
+      "Below 10th",
+      "Secondary (10th)",
+      "Higher Secondary (12th)",
+      "Diploma / ITI",
+      "Undergraduate",
+      "Graduate",
+      "Engineering Graduate",
+      "Post Graduate",
+      "Doctorate",
+      "Professional (MBBS/LLB/CA)",
+    ]);
+    electors.forEach((e) => {
+      if (e.qualification?.trim()) s.add(e.qualification.trim());
+    });
+    return Array.from(s);
+  }, [electors]);
+
+  const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
+  const BIRTH_MONTHS = [
+    { id: "1", label: "Jan" },
+    { id: "2", label: "Feb" },
+    { id: "3", label: "Mar" },
+    { id: "4", label: "Apr" },
+    { id: "5", label: "May" },
+    { id: "6", label: "Jun" },
+    { id: "7", label: "Jul" },
+    { id: "8", label: "Aug" },
+    { id: "9", label: "Sep" },
+    { id: "10", label: "Oct" },
+    { id: "11", label: "Nov" },
+    { id: "12", label: "Dec" },
+  ];
+
+  // Dynamic Counts Derived From Active Roll Dataset (Uses liveStats totals if DB exceeds loaded page)
+  const cardCounts = useMemo(() => {
+    const useLiveHeadline = Boolean(liveStats && liveStats.totalElectors > electors.length);
+    const total = useLiveHeadline ? liveStats.totalElectors : electors.length;
+    const voted = useLiveHeadline ? liveStats.votedCount : electors.filter((e) => e.hasVoted).length;
+    return {
+      total,
+      male: useLiveHeadline ? liveStats.maleCount : electors.filter((e) => e.gender === "MALE").length,
+      female: useLiveHeadline ? liveStats.femaleCount : electors.filter((e) => e.gender === "FEMALE").length,
+      alphabets: 26,
+      prabhaag: prabhaagOptions.length,
+      gan: ganOptions.length,
+      parts: partOptions.length,
+      karyakarta: karyakartaOptions.length,
+      booth: boothOptions.length,
+      mobile: electors.filter((e) => Boolean(e.mobile && e.mobile.trim() !== "")).length,
+      dob: electors.filter((e) => getBirthMonthNumber(e.dob) !== null).length,
+      voted,
+      non_voted: useLiveHeadline ? Math.max(0, total - voted) : electors.filter((e) => !e.hasVoted).length,
+      visited: useLiveHeadline ? liveStats.visitedCount : electors.filter((e) => e.isVisited).length,
+      favorites: electors.filter((e) => e.isFavorite).length,
+      helped: electors.filter((e) => e.isHelped).length,
+      address: electors.filter((e) => Boolean(e.newAddress && e.newAddress.trim() !== "")).length,
+      outside: electors.filter((e) => e.isOutside).length,
+      printed: electors.filter(
+        (e) => e.voterSlipStatus === "PRINTED" || e.voterSlipStatus === "DELIVERED"
+      ).length,
+      deceased: electors.filter((e) => e.isDeceased).length,
+      house: electors.filter((e) => Boolean(e.houseNo && e.houseNo.trim() !== "")).length,
+      schemes: electors.filter((e) => Boolean(e.schemeBeneficiary && e.schemeBeneficiary.length > 0)).length,
+    };
+  }, [electors, liveStats, prabhaagOptions.length, ganOptions.length, partOptions.length, karyakartaOptions.length, boothOptions.length]);
+
+  // 23 Quick Filter / Voter Statistic Cards (Mastermind Reference Spec + Live Counts)
   const quickFilterCards = [
-    { id: "total", label: "Total Voters", count: liveStats ? liveStats.totalElectors.toLocaleString("en-IN") : "2,48,650", icon: Users, iconBg: "bg-blue-50 dark:bg-blue-950/50", iconColor: "text-blue-600 dark:text-blue-400" },
-    { id: "male", label: "Male", count: liveStats ? liveStats.maleCount.toLocaleString("en-IN") : "1,27,560", icon: Users, iconBg: "bg-indigo-50 dark:bg-indigo-950/50", iconColor: "text-indigo-600 dark:text-indigo-400" },
-    { id: "female", label: "Female", count: liveStats ? liveStats.femaleCount.toLocaleString("en-IN") : "1,21,090", icon: Users, iconBg: "bg-pink-50 dark:bg-pink-950/50", iconColor: "text-pink-600 dark:text-pink-400" },
-    { id: "alphabets", label: "Name Alphabet", count: "26", icon: Tag, iconBg: "bg-purple-50 dark:bg-purple-950/50", iconColor: "text-purple-600 dark:text-purple-400" },
-    { id: "prabhaag", label: "Prabhaag", count: "12", icon: Building2, iconBg: "bg-cyan-50 dark:bg-cyan-950/50", iconColor: "text-cyan-600 dark:text-cyan-400" },
-    { id: "gan", label: "Gan", count: "8", icon: Layers, iconBg: "bg-amber-50 dark:bg-amber-950/50", iconColor: "text-amber-600 dark:text-amber-400" },
-    { id: "parts", label: "Electoral Part", count: "325", icon: Layers, iconBg: "bg-blue-50 dark:bg-blue-950/50", iconColor: "text-blue-600 dark:text-blue-400" },
-    { id: "karyakarta", label: "Karyakarta", count: "4,850", icon: UserCheck, iconBg: "bg-purple-50 dark:bg-purple-950/50", iconColor: "text-purple-600 dark:text-purple-400" },
-    { id: "booth", label: "Booth No", count: "2,045", icon: Building2, iconBg: "bg-blue-50 dark:bg-blue-950/50", iconColor: "text-blue-600 dark:text-blue-400" },
-    { id: "mobile", label: "Mobile", count: liveStats ? liveStats.totalElectors.toLocaleString("en-IN") : "1,86,430", icon: Phone, iconBg: "bg-cyan-50 dark:bg-cyan-950/50", iconColor: "text-cyan-600 dark:text-cyan-400" },
-    { id: "dob", label: "DOB / Month", count: liveStats ? liveStats.totalElectors.toLocaleString("en-IN") : "2,48,650", icon: Calendar, iconBg: "bg-rose-50 dark:bg-rose-950/50", iconColor: "text-rose-600 dark:text-rose-400" },
-    { id: "surname", label: "Surname", count: "89,540", icon: Users, iconBg: "bg-indigo-50 dark:bg-indigo-950/50", iconColor: "text-indigo-600 dark:text-indigo-400" },
-    { id: "voted", label: "Voted", count: liveStats ? liveStats.votedCount.toLocaleString("en-IN") : "1,40,320", icon: CheckCircle2, iconBg: "bg-blue-50 dark:bg-blue-950/50", iconColor: "text-blue-600 dark:text-blue-400" },
-    { id: "non_voted", label: "Non Voted", count: liveStats ? (liveStats.totalElectors - liveStats.votedCount).toLocaleString("en-IN") : "1,08,330", icon: XCircle, iconBg: "bg-rose-50 dark:bg-rose-950/50", iconColor: "text-rose-600 dark:text-rose-400" },
-    { id: "visited", label: "Visited", count: liveStats ? liveStats.visitedCount.toLocaleString("en-IN") : "72,450", icon: Eye, iconBg: "bg-cyan-50 dark:bg-cyan-950/50", iconColor: "text-cyan-600 dark:text-cyan-400" },
-    { id: "favorites", label: "Favorites", count: "12,680", icon: Heart, iconBg: "bg-rose-50 dark:bg-rose-950/50", iconColor: "text-rose-600 dark:text-rose-400" },
-    { id: "helped", label: "Helped", count: "6,240", icon: Heart, iconBg: "bg-amber-50 dark:bg-amber-950/50", iconColor: "text-amber-600 dark:text-amber-400" },
-    { id: "address", label: "Address", count: "2,48,650", icon: MapPin, iconBg: "bg-cyan-50 dark:bg-cyan-950/50", iconColor: "text-cyan-600 dark:text-cyan-400" },
-    { id: "outside", label: "Outside", count: "1,860", icon: Share2, iconBg: "bg-amber-50 dark:bg-amber-950/50", iconColor: "text-amber-600 dark:text-amber-400" },
-    { id: "printed", label: "Printed", count: "1,92,430", icon: CheckCircle2, iconBg: "bg-purple-50 dark:bg-purple-950/50", iconColor: "text-purple-600 dark:text-purple-400" },
-    { id: "deceased", label: "Deceased", count: "320", icon: AlertCircle, iconBg: "bg-slate-100 dark:bg-slate-800", iconColor: "text-slate-600 dark:text-slate-400" },
-    { id: "house", label: "House No", count: "2,48,650", icon: Home, iconBg: "bg-amber-50 dark:bg-amber-950/50", iconColor: "text-amber-600 dark:text-amber-400" },
-    { id: "schemes", label: "Schemes", count: "98,760", icon: Gift, iconBg: "bg-blue-50 dark:bg-blue-950/50", iconColor: "text-blue-600 dark:text-blue-400" },
+    { id: "total", label: "Total Voters", subtitle: "Total registered voters", count: cardCounts.total.toLocaleString("en-IN"), icon: Users, badgeBg: "bg-blue-500", iconBg: "bg-blue-50 dark:bg-blue-950/50", iconColor: "text-blue-600 dark:text-blue-400", kind: "STATIC" as const },
+    { id: "male", label: "Male", subtitle: "Male voters", count: cardCounts.male.toLocaleString("en-IN"), icon: User, badgeBg: "bg-blue-600", iconBg: "bg-indigo-50 dark:bg-indigo-950/50", iconColor: "text-indigo-600 dark:text-indigo-400", kind: "DIRECT" as const },
+    { id: "female", label: "Female", subtitle: "Female voters", count: cardCounts.female.toLocaleString("en-IN"), icon: User, badgeBg: "bg-pink-500", iconBg: "bg-pink-50 dark:bg-pink-950/50", iconColor: "text-pink-600 dark:text-pink-400", kind: "DIRECT" as const },
+    { id: "alphabets", label: "Alphabets", subtitle: "Filter by name alphabets A-Z", count: "26", icon: Hash, badgeBg: "bg-slate-500", iconBg: "bg-purple-50 dark:bg-purple-950/50", iconColor: "text-purple-600 dark:text-purple-400", kind: "SUBPANEL" as const },
+    { id: "prabhaag", label: "Prabhaag", subtitle: "Filter by prabhaag", count: cardCounts.prabhaag.toLocaleString("en-IN"), icon: Building2, badgeBg: "bg-teal-500", iconBg: "bg-cyan-50 dark:bg-cyan-950/50", iconColor: "text-cyan-600 dark:text-cyan-400", kind: "SUBPANEL" as const },
+    { id: "gan", label: "Gan", subtitle: "Filter by gan", count: cardCounts.gan.toLocaleString("en-IN"), icon: Users, badgeBg: "bg-amber-500", iconBg: "bg-amber-50 dark:bg-amber-950/50", iconColor: "text-amber-600 dark:text-amber-400", kind: "SUBPANEL" as const },
+    { id: "parts", label: "Parts", subtitle: "Filter by electoral parts", count: cardCounts.parts.toLocaleString("en-IN"), icon: MapPin, badgeBg: "bg-stone-500", iconBg: "bg-blue-50 dark:bg-blue-950/50", iconColor: "text-blue-600 dark:text-blue-400", kind: "SUBPANEL" as const },
+    { id: "karyakarta", label: "Karyakarta", subtitle: "Filter by karyakarta", count: cardCounts.karyakarta.toLocaleString("en-IN"), icon: UserCheck, badgeBg: "bg-indigo-500", iconBg: "bg-purple-50 dark:bg-purple-950/50", iconColor: "text-purple-600 dark:text-purple-400", kind: "SUBPANEL" as const },
+    { id: "booth", label: "Booth No", subtitle: "Filter by booth number", count: cardCounts.booth.toLocaleString("en-IN"), icon: Building2, badgeBg: "bg-sky-500", iconBg: "bg-blue-50 dark:bg-blue-950/50", iconColor: "text-blue-600 dark:text-blue-400", kind: "SUBPANEL" as const },
+    { id: "mobile", label: "With Mobile", subtitle: "Voters with mobile numbers", count: cardCounts.mobile.toLocaleString("en-IN"), icon: Phone, badgeBg: "bg-cyan-500", iconBg: "bg-cyan-50 dark:bg-cyan-950/50", iconColor: "text-cyan-600 dark:text-cyan-400", kind: "DIRECT" as const },
+    { id: "dob", label: "DOB (Month)", subtitle: "Filter by birth months", count: cardCounts.dob.toLocaleString("en-IN"), icon: Calendar, badgeBg: "bg-red-600", iconBg: "bg-rose-50 dark:bg-rose-950/50", iconColor: "text-rose-600 dark:text-rose-400", kind: "SUBPANEL" as const },
+    { id: "surname", label: "Surname", subtitle: "Filter by surnames", count: "", icon: User, badgeBg: "bg-neutral-500", iconBg: "bg-indigo-50 dark:bg-indigo-950/50", iconColor: "text-indigo-600 dark:text-indigo-400", kind: "SUBPANEL" as const },
+    { id: "voted", label: "Voted", subtitle: "Voters who have voted", count: cardCounts.voted.toLocaleString("en-IN"), icon: CheckCircle2, badgeBg: "bg-emerald-500", iconBg: "bg-blue-50 dark:bg-blue-950/50", iconColor: "text-blue-600 dark:text-blue-400", kind: "DIRECT" as const },
+    { id: "non_voted", label: "Non Voted", subtitle: "Voters who have NOT voted", count: cardCounts.non_voted.toLocaleString("en-IN"), icon: XCircle, badgeBg: "bg-rose-500", iconBg: "bg-rose-50 dark:bg-rose-950/50", iconColor: "text-rose-600 dark:text-rose-400", kind: "DIRECT" as const },
+    { id: "visited", label: "Visited", subtitle: "Voters who have been visited", count: cardCounts.visited.toLocaleString("en-IN"), icon: Eye, badgeBg: "bg-indigo-500", iconBg: "bg-cyan-50 dark:bg-cyan-950/50", iconColor: "text-cyan-600 dark:text-cyan-400", kind: "DIRECT" as const },
+    { id: "favorites", label: "Favorites", subtitle: "Favorite voters", count: cardCounts.favorites.toLocaleString("en-IN"), icon: Heart, badgeBg: "bg-red-500", iconBg: "bg-rose-50 dark:bg-rose-950/50", iconColor: "text-rose-600 dark:text-rose-400", kind: "DIRECT" as const },
+    { id: "helped", label: "Helped", subtitle: "Voters who have been helped", count: cardCounts.helped.toLocaleString("en-IN"), icon: UserCheck, badgeBg: "bg-teal-500", iconBg: "bg-amber-50 dark:bg-amber-950/50", iconColor: "text-amber-600 dark:text-amber-400", kind: "DIRECT" as const },
+    { id: "address", label: "Address", subtitle: "Voters with new address", count: cardCounts.address.toLocaleString("en-IN"), icon: Home, badgeBg: "bg-lime-500", iconBg: "bg-cyan-50 dark:bg-cyan-950/50", iconColor: "text-cyan-600 dark:text-cyan-400", kind: "DIRECT" as const },
+    { id: "outside", label: "Outside", subtitle: "Voters outside constituency", count: cardCounts.outside.toLocaleString("en-IN"), icon: MapPin, badgeBg: "bg-orange-500", iconBg: "bg-amber-50 dark:bg-amber-950/50", iconColor: "text-amber-600 dark:text-amber-400", kind: "DIRECT" as const },
+    { id: "printed", label: "Printed", subtitle: "Voters with printed cards", count: cardCounts.printed.toLocaleString("en-IN"), icon: Printer, badgeBg: "bg-purple-800", iconBg: "bg-purple-50 dark:bg-purple-950/50", iconColor: "text-purple-600 dark:text-purple-400", kind: "DIRECT" as const },
+    { id: "deceased", label: "Deceased", subtitle: "Deceased voters", count: cardCounts.deceased.toLocaleString("en-IN"), icon: AlertCircle, badgeBg: "bg-gray-500", iconBg: "bg-slate-100 dark:bg-slate-800", iconColor: "text-slate-600 dark:text-slate-400", kind: "DIRECT" as const },
+    { id: "house", label: "House No", subtitle: "Voters with house numbers", count: cardCounts.house.toLocaleString("en-IN"), icon: Hash, badgeBg: "bg-yellow-600", iconBg: "bg-amber-50 dark:bg-amber-950/50", iconColor: "text-amber-600 dark:text-amber-400", kind: "DIRECT" as const },
+    { id: "schemes", label: "Schemes", subtitle: "Filter by government schemes", count: cardCounts.schemes.toLocaleString("en-IN"), icon: Gift, badgeBg: "bg-green-600", iconBg: "bg-blue-50 dark:bg-blue-950/50", iconColor: "text-blue-600 dark:text-blue-400", kind: "DIRECT" as const },
   ];
 
   // Distinct Filter Option Sets
@@ -1727,22 +2037,24 @@ export function VoterManagementView({
     return Array.from(s).sort();
   }, [electors]);
 
-  // Filter Electors
+  // Filter & Sort Electors (AND combination across all 23 Statistic Cards + Advanced Filters)
   const filteredElectors = useMemo(() => {
-    return electors.filter((e) => {
-      // 1. Quick Filters
-      if (activeQuickFilter === "male" && e.gender !== "MALE") return false;
-      if (activeQuickFilter === "female" && e.gender !== "FEMALE") return false;
-      if (activeQuickFilter === "mobile" && (!e.mobile || e.mobile.trim() === "")) return false;
-      if (activeQuickFilter === "voted" && !e.hasVoted) return false;
-      if (activeQuickFilter === "non_voted" && e.hasVoted) return false;
-      if (activeQuickFilter === "visited" && !e.isVisited) return false;
-      if (activeQuickFilter === "favorites" && !e.isFavorite) return false;
-      if (activeQuickFilter === "helped" && !e.isHelped) return false;
-      if (activeQuickFilter === "deceased" && !e.isDeceased) return false;
-      if (activeQuickFilter === "outside" && !e.isOutside) return false;
-      if (activeQuickFilter === "printed" && e.voterSlipStatus !== "PRINTED" && e.voterSlipStatus !== "DELIVERED") return false;
-      if (activeQuickFilter === "schemes" && (!e.schemeBeneficiary || e.schemeBeneficiary.length === 0)) return false;
+    const list = electors.filter((e) => {
+      // 1. Legacy Single Quick Filter (Karyakarta mode only)
+      if (portalMode !== "CANDIDATE") {
+        if (activeQuickFilter === "male" && e.gender !== "MALE") return false;
+        if (activeQuickFilter === "female" && e.gender !== "FEMALE") return false;
+        if (activeQuickFilter === "mobile" && (!e.mobile || e.mobile.trim() === "")) return false;
+        if (activeQuickFilter === "voted" && !e.hasVoted) return false;
+        if (activeQuickFilter === "non_voted" && e.hasVoted) return false;
+        if (activeQuickFilter === "visited" && !e.isVisited) return false;
+        if (activeQuickFilter === "favorites" && !e.isFavorite) return false;
+        if (activeQuickFilter === "helped" && !e.isHelped) return false;
+        if (activeQuickFilter === "deceased" && !e.isDeceased) return false;
+        if (activeQuickFilter === "outside" && !e.isOutside) return false;
+        if (activeQuickFilter === "printed" && e.voterSlipStatus !== "PRINTED" && e.voterSlipStatus !== "DELIVERED") return false;
+        if (activeQuickFilter === "schemes" && (!e.schemeBeneficiary || e.schemeBeneficiary.length === 0)) return false;
+      }
 
       // 2. Global Search
       if (globalSearch.trim() !== "") {
@@ -1759,6 +2071,7 @@ export function VoterManagementView({
         const matchesStation = e.pollingStation.toLowerCase().includes(q);
         const matchesWard = (e.ward || e.prabhaag || "").toLowerCase().includes(q);
         const matchesAddress = (e.houseNo || e.address || "").toLowerCase().includes(q);
+        const matchesKaryakarta = (e.karyakartaName || "").toLowerCase().includes(q);
 
         if (
           !matchesName &&
@@ -1772,13 +2085,14 @@ export function VoterManagementView({
           !matchesConstituency &&
           !matchesStation &&
           !matchesWard &&
-          !matchesAddress
+          !matchesAddress &&
+          !matchesKaryakarta
         ) {
           return false;
         }
       }
 
-      // 3. Category 1: Record Status
+      // 3. Multi-Filter Card & Status Filters
       if (filters.deceased === "YES" && !e.isDeceased) return false;
       if (filters.deceased === "NO" && e.isDeceased) return false;
       if (filters.hasMobile === "YES" && (!e.mobile || e.mobile.trim() === "")) return false;
@@ -1787,8 +2101,45 @@ export function VoterManagementView({
       if (filters.hasEmail === "NO" && e.email && e.email.trim() !== "") return false;
       if (filters.hasNewAddress === "YES" && (!e.newAddress || e.newAddress.trim() === "")) return false;
       if (filters.hasNewAddress === "NO" && e.newAddress && e.newAddress.trim() !== "") return false;
+      if (filters.votedStatus === "VOTED" && !e.hasVoted) return false;
+      if (filters.votedStatus === "NON_VOTED" && e.hasVoted) return false;
+      if (filters.visited && !e.isVisited) return false;
+      if (filters.favorites && !e.isFavorite) return false;
+      if (filters.helped && !e.isHelped) return false;
+      if (filters.outside && !e.isOutside) return false;
+      if (filters.printed && e.voterSlipStatus !== "PRINTED" && e.voterSlipStatus !== "DELIVERED") return false;
+      if (filters.hasHouseNo && (!e.houseNo || e.houseNo.trim() === "")) return false;
+      if (filters.hasScheme && (!e.schemeBeneficiary || e.schemeBeneficiary.length === 0)) return false;
 
-      // 4. Category 2: Personal Information
+      // 4. Alphabet / Surname Sub-Filters
+      if (filters.nameAlphabet && filters.nameAlphabet !== "ALL") {
+        const cleanedName = e.fullName.replace(/^Late\s+/i, "").trim().toUpperCase();
+        if (!cleanedName.startsWith(filters.nameAlphabet.toUpperCase())) return false;
+      }
+      if (filters.surname && filters.surname !== "ALL") {
+        const s = getSurname(e.fullName).toLowerCase();
+        if (s !== filters.surname.toLowerCase()) return false;
+      }
+
+      // 5. Geographical & Cadre Sub-Panel Multi-Selects
+      if (filters.prabhaags.length > 0 && !filters.prabhaags.includes(e.prabhaag)) return false;
+      if (filters.gans.length > 0 && !filters.gans.includes(e.gan)) return false;
+      if (filters.parts.length > 0 && !filters.parts.includes(String(e.partNo))) return false;
+      if (filters.booths.length > 0 && !filters.booths.includes(String(e.boothNumber))) return false;
+      if (filters.hasKaryakarta && (!e.karyakartaName || e.karyakartaName.trim() === "")) return false;
+      if (filters.karyakarta && (e.karyakartaName || "") !== filters.karyakarta) return false;
+
+      // 6. DOB Month Sub-Filter
+      if (filters.dobMonth) {
+        const m = getBirthMonthNumber(e.dob);
+        if (filters.dobMonth === "ALL") {
+          if (m === null) return false;
+        } else if (m !== Number(filters.dobMonth)) {
+          return false;
+        }
+      }
+
+      // 7. Personal Information
       if (filters.gender !== "ALL" && e.gender !== filters.gender) return false;
       if (filters.ageMin !== "") {
         const min = parseInt(filters.ageMin, 10);
@@ -1805,7 +2156,7 @@ export function VoterManagementView({
         if (filters.agePreset === "60+" && e.age < 60) return false;
       }
 
-      // 5. Category 3: Name Filters
+      // 8. Name Filters
       if (filters.voterName.trim() !== "") {
         const nq = filters.voterName.toLowerCase().trim();
         const m1 = e.fullName.toLowerCase().includes(nq);
@@ -1815,7 +2166,7 @@ export function VoterManagementView({
         if (!m1 && !m2 && !m3 && !m4) return false;
       }
 
-      // 6. Category 4: Location & Identity
+      // 9. Location & Identity
       if (filters.constituencyNo !== "ALL" && e.constituencyNo !== filters.constituencyNo) return false;
       if (filters.boothNo !== "ALL" && e.boothNumber.toString() !== filters.boothNo) return false;
       if (filters.serialNo.trim() !== "" && !e.serialNo.toString().includes(filters.serialNo.trim())) return false;
@@ -1828,7 +2179,15 @@ export function VoterManagementView({
       if (filters.boothStation !== "ALL" && e.pollingStation !== filters.boothStation) return false;
       if (filters.ward !== "ALL" && (e.ward || e.prabhaag || "") !== filters.ward) return false;
 
-      // 7. Category 5: Community Groups
+      // 10. Cast, Occupation, Color, Scheme, Qualification, Blood Group
+      if (filters.caste !== "ALL" && (e.caste || "") !== filters.caste) return false;
+      if (filters.occupation !== "ALL" && (e.occupation || "") !== filters.occupation) return false;
+      if (filters.colorCode !== "ALL" && (e.colorCode || "") !== filters.colorCode) return false;
+      if (filters.scheme !== "ALL" && !(e.schemeBeneficiary || []).includes(filters.scheme)) return false;
+      if (filters.qualification !== "ALL" && (e.qualification || "") !== filters.qualification) return false;
+      if (filters.bloodGroup !== "ALL" && (e.bloodGroup || "") !== filters.bloodGroup) return false;
+
+      // 11. Community Groups
       if (filters.communityGroups.length > 0) {
         const allocs = getAllocationsForElector(e.id || e.voterCode);
         const st = getElectorCommunityStatus(e.id || e.voterCode);
@@ -1842,7 +2201,17 @@ export function VoterManagementView({
 
       return true;
     });
-  }, [activeQuickFilter, globalSearch, filters]);
+
+    if (filters.surname === "ALL") {
+      return [...list].sort((a, b) => getSurname(a.fullName).localeCompare(getSurname(b.fullName)));
+    }
+    if (filters.nameAlphabet) {
+      return [...list].sort((a, b) =>
+        a.fullName.replace(/^Late\s+/i, "").localeCompare(b.fullName.replace(/^Late\s+/i, ""))
+      );
+    }
+    return list;
+  }, [electors, portalMode, activeQuickFilter, globalSearch, filters]);
 
   // Total pages and Paginated Slice
   const totalPages = Math.ceil(filteredElectors.length / rowsPerPage) || 1;
@@ -1851,11 +2220,11 @@ export function VoterManagementView({
     return filteredElectors.slice(start, start + rowsPerPage);
   }, [filteredElectors, currentPage, rowsPerPage]);
 
-  // Active Filter Chips List
+  // Active Filter Chips List (Matching Reference + Dismissible Individually)
   const activeChips = useMemo(() => {
     const chips: { id: string; category: string; label: string; value: string; onClear: () => void }[] = [];
 
-    if (globalSearch.trim() !== "") {
+    if (portalMode !== "CANDIDATE" && globalSearch.trim() !== "") {
       chips.push({
         id: "globalSearch",
         category: "Search",
@@ -1865,12 +2234,196 @@ export function VoterManagementView({
       });
     }
 
+    if (filters.gender !== "ALL") {
+      chips.push({
+        id: "gender",
+        category: "Demographics",
+        label: "Gender",
+        value: filters.gender === "MALE" ? "Male" : filters.gender === "FEMALE" ? "Female" : filters.gender,
+        onClear: () => setFilters((prev) => ({ ...prev, gender: "ALL" })),
+      });
+    }
+
+    if (filters.nameAlphabet) {
+      chips.push({
+        id: "nameAlphabet",
+        category: "Alphabet",
+        label: filters.nameAlphabet === "ALL" ? "Names" : "Names starting",
+        value: filters.nameAlphabet === "ALL" ? "A-Z" : filters.nameAlphabet,
+        onClear: () => setFilters((prev) => ({ ...prev, nameAlphabet: "" })),
+      });
+    }
+
+    filters.prabhaags.forEach((p) => {
+      chips.push({
+        id: `prabhaag_${p}`,
+        category: "Location",
+        label: "Prabhaag",
+        value: p,
+        onClear: () =>
+          setFilters((prev) => ({ ...prev, prabhaags: prev.prabhaags.filter((x) => x !== p) })),
+      });
+    });
+
+    filters.gans.forEach((g) => {
+      chips.push({
+        id: `gan_${g}`,
+        category: "Location",
+        label: "Gan",
+        value: g,
+        onClear: () => setFilters((prev) => ({ ...prev, gans: prev.gans.filter((x) => x !== g) })),
+      });
+    });
+
+    filters.parts.forEach((pt) => {
+      chips.push({
+        id: `part_${pt}`,
+        category: "Location",
+        label: "Part",
+        value: pt,
+        onClear: () =>
+          setFilters((prev) => ({ ...prev, parts: prev.parts.filter((x) => x !== pt) })),
+      });
+    });
+
+    if (filters.hasKaryakarta) {
+      chips.push({
+        id: "hasKaryakarta",
+        category: "Cadre",
+        label: "hasKaryakarta",
+        value: "true",
+        onClear: () => setFilters((prev) => ({ ...prev, hasKaryakarta: false })),
+      });
+    }
+
+    if (filters.karyakarta) {
+      chips.push({
+        id: "karyakarta",
+        category: "Cadre",
+        label: "Karyakarta",
+        value: filters.karyakarta,
+        onClear: () => setFilters((prev) => ({ ...prev, karyakarta: "" })),
+      });
+    }
+
+    filters.booths.forEach((b) => {
+      chips.push({
+        id: `booths_${b}`,
+        category: "Location",
+        label: "Booth",
+        value: `#${b}`,
+        onClear: () =>
+          setFilters((prev) => ({ ...prev, booths: prev.booths.filter((x) => x !== b) })),
+      });
+    });
+
+    if (filters.dobMonth) {
+      const mObj = BIRTH_MONTHS.find((bm) => bm.id === filters.dobMonth);
+      chips.push({
+        id: "dobMonth",
+        category: "DOB",
+        label: filters.dobMonth === "ALL" ? "dob" : "Birth Month",
+        value: filters.dobMonth === "ALL" ? "true" : mObj?.label || filters.dobMonth,
+        onClear: () => setFilters((prev) => ({ ...prev, dobMonth: "" })),
+      });
+    }
+
+    if (filters.surname) {
+      chips.push({
+        id: "surname",
+        category: "Name",
+        label: "Surname",
+        value: filters.surname === "ALL" ? "ALL" : `"${filters.surname}"`,
+        onClear: () => setFilters((prev) => ({ ...prev, surname: "" })),
+      });
+    }
+
+    if (filters.votedStatus !== "ALL") {
+      chips.push({
+        id: "votedStatus",
+        category: "Status",
+        label: filters.votedStatus === "VOTED" ? "Voted" : "Non Voted",
+        value: "true",
+        onClear: () => setFilters((prev) => ({ ...prev, votedStatus: "ALL" })),
+      });
+    }
+
+    if (filters.visited) {
+      chips.push({
+        id: "visited",
+        category: "Status",
+        label: "Visited",
+        value: "true",
+        onClear: () => setFilters((prev) => ({ ...prev, visited: false })),
+      });
+    }
+
+    if (filters.favorites) {
+      chips.push({
+        id: "favorites",
+        category: "Status",
+        label: "Favorite",
+        value: "true",
+        onClear: () => setFilters((prev) => ({ ...prev, favorites: false })),
+      });
+    }
+
+    if (filters.helped) {
+      chips.push({
+        id: "helped",
+        category: "Status",
+        label: "Helped",
+        value: "true",
+        onClear: () => setFilters((prev) => ({ ...prev, helped: false })),
+      });
+    }
+
+    if (filters.outside) {
+      chips.push({
+        id: "outside",
+        category: "Location",
+        label: "Outside Constituency",
+        value: "true",
+        onClear: () => setFilters((prev) => ({ ...prev, outside: false })),
+      });
+    }
+
+    if (filters.printed) {
+      chips.push({
+        id: "printed",
+        category: "Slip",
+        label: "Printed Cards",
+        value: "true",
+        onClear: () => setFilters((prev) => ({ ...prev, printed: false })),
+      });
+    }
+
+    if (filters.hasHouseNo) {
+      chips.push({
+        id: "hasHouseNo",
+        category: "Location",
+        label: "House No",
+        value: "true",
+        onClear: () => setFilters((prev) => ({ ...prev, hasHouseNo: false })),
+      });
+    }
+
+    if (filters.hasScheme) {
+      chips.push({
+        id: "hasScheme",
+        category: "Schemes",
+        label: "Scheme",
+        value: "true",
+        onClear: () => setFilters((prev) => ({ ...prev, hasScheme: false })),
+      });
+    }
+
     if (filters.deceased !== "ALL") {
       chips.push({
         id: "deceased",
         category: "Record Status",
         label: "Deceased",
-        value: filters.deceased === "YES" ? "Yes (Deceased)" : "No (Active/Alive)",
+        value: filters.deceased === "YES" ? "Yes" : "No",
         onClear: () => setFilters((prev) => ({ ...prev, deceased: "ALL" })),
       });
     }
@@ -1880,7 +2433,7 @@ export function VoterManagementView({
         id: "hasMobile",
         category: "Record Status",
         label: "Has Mobile",
-        value: filters.hasMobile === "YES" ? "Yes (Phone Available)" : "No (No Phone)",
+        value: filters.hasMobile === "YES" ? "Yes" : "No",
         onClear: () => setFilters((prev) => ({ ...prev, hasMobile: "ALL" })),
       });
     }
@@ -1890,7 +2443,7 @@ export function VoterManagementView({
         id: "hasEmail",
         category: "Record Status",
         label: "Has Email",
-        value: filters.hasEmail === "YES" ? "Yes (Email Available)" : "No (No Email)",
+        value: filters.hasEmail === "YES" ? "Yes" : "No",
         onClear: () => setFilters((prev) => ({ ...prev, hasEmail: "ALL" })),
       });
     }
@@ -1900,18 +2453,18 @@ export function VoterManagementView({
         id: "hasNewAddress",
         category: "Record Status",
         label: "Has New Address",
-        value: filters.hasNewAddress === "YES" ? "Yes (Shifted)" : "No (Standard)",
+        value: filters.hasNewAddress === "YES" ? "Yes" : "No",
         onClear: () => setFilters((prev) => ({ ...prev, hasNewAddress: "ALL" })),
       });
     }
 
-    if (filters.gender !== "ALL") {
+    if (filters.ageMin !== "" || filters.ageMax !== "") {
       chips.push({
-        id: "gender",
+        id: "ageBounds",
         category: "Demographics",
-        label: "Gender",
-        value: filters.gender,
-        onClear: () => setFilters((prev) => ({ ...prev, gender: "ALL" })),
+        label: "Age",
+        value: `${filters.ageMin || "18"} - ${filters.ageMax || "120"}`,
+        onClear: () => setFilters((prev) => ({ ...prev, ageMin: "", ageMax: "" })),
       });
     }
 
@@ -1975,6 +2528,66 @@ export function VoterManagementView({
       });
     }
 
+    if (filters.caste !== "ALL") {
+      chips.push({
+        id: "caste",
+        category: "Demographics",
+        label: "Caste",
+        value: filters.caste,
+        onClear: () => setFilters((prev) => ({ ...prev, caste: "ALL" })),
+      });
+    }
+
+    if (filters.occupation !== "ALL") {
+      chips.push({
+        id: "occupation",
+        category: "Demographics",
+        label: "Occupation",
+        value: filters.occupation,
+        onClear: () => setFilters((prev) => ({ ...prev, occupation: "ALL" })),
+      });
+    }
+
+    if (filters.colorCode !== "ALL") {
+      chips.push({
+        id: "colorCode",
+        category: "Tag",
+        label: "Color",
+        value: filters.colorCode,
+        onClear: () => setFilters((prev) => ({ ...prev, colorCode: "ALL" })),
+      });
+    }
+
+    if (filters.scheme !== "ALL") {
+      chips.push({
+        id: "scheme",
+        category: "Schemes",
+        label: "Scheme",
+        value: filters.scheme,
+        onClear: () => setFilters((prev) => ({ ...prev, scheme: "ALL" })),
+      });
+    }
+
+    if (filters.qualification !== "ALL") {
+      chips.push({
+        id: "qualification",
+        category: "Education",
+        label: "Qualification",
+        value: filters.qualification,
+        onClear: () => setFilters((prev) => ({ ...prev, qualification: "ALL" })),
+      });
+    }
+
+    if (filters.bloodGroup !== "ALL") {
+      chips.push({
+        id: "bloodGroup",
+        category: "Health",
+        label: "Blood Group",
+        value: filters.bloodGroup,
+        onClear: () => setFilters((prev) => ({ ...prev, bloodGroup: "ALL" })),
+      });
+    }
+
     filters.communityGroups.forEach((gid) => {
       const g = COMMUNITY_GROUPS.find((cg) => cg.id === gid);
       chips.push({
@@ -1987,9 +2600,113 @@ export function VoterManagementView({
     });
 
     return chips;
-  }, [filters, globalSearch]);
+  }, [filters, globalSearch, portalMode]);
 
   const activeFiltersCount = activeChips.length;
+
+  // Candidate 23-Card Helpers (Direct Toggle & Simultaneous Sub-Panels)
+  const toggleSubPanel = (panelId: string) => {
+    setOpenSubPanels((prev) =>
+      prev.includes(panelId) ? prev.filter((id) => id !== panelId) : [...prev, panelId]
+    );
+  };
+
+  const isCardActive = (cardId: string): boolean => {
+    if (portalMode !== "CANDIDATE") return activeQuickFilter === cardId;
+    switch (cardId) {
+      case "male":
+        return filters.gender === "MALE";
+      case "female":
+        return filters.gender === "FEMALE";
+      case "alphabets":
+        return Boolean(filters.nameAlphabet) || openSubPanels.includes("alphabets");
+      case "prabhaag":
+        return filters.prabhaags.length > 0 || openSubPanels.includes("prabhaag");
+      case "gan":
+        return filters.gans.length > 0 || openSubPanels.includes("gan");
+      case "parts":
+        return filters.parts.length > 0 || openSubPanels.includes("parts");
+      case "karyakarta":
+        return filters.hasKaryakarta || Boolean(filters.karyakarta) || openSubPanels.includes("karyakarta");
+      case "booth":
+        return filters.booths.length > 0 || openSubPanels.includes("booth");
+      case "mobile":
+        return filters.hasMobile === "YES";
+      case "dob":
+        return Boolean(filters.dobMonth) || openSubPanels.includes("dob");
+      case "surname":
+        return Boolean(filters.surname) || openSubPanels.includes("surname");
+      case "voted":
+        return filters.votedStatus === "VOTED";
+      case "non_voted":
+        return filters.votedStatus === "NON_VOTED";
+      case "visited":
+        return filters.visited;
+      case "favorites":
+        return filters.favorites;
+      case "helped":
+        return filters.helped;
+      case "address":
+        return filters.hasNewAddress === "YES";
+      case "outside":
+        return filters.outside;
+      case "printed":
+        return filters.printed;
+      case "deceased":
+        return filters.deceased === "YES";
+      case "house":
+        return filters.hasHouseNo;
+      case "schemes":
+        return filters.hasScheme;
+      default:
+        return false;
+    }
+  };
+
+  const handleCandidateCardClick = (cardId: string) => {
+    if (cardId === "total") return; // Non-clickable display metric per reference
+    if (["alphabets", "prabhaag", "gan", "parts", "karyakarta", "booth", "dob", "surname"].includes(cardId)) {
+      toggleSubPanel(cardId);
+      setActiveSubDropdown(null);
+      return;
+    }
+
+    setCurrentPage(1);
+    setFilters((prev) => {
+      switch (cardId) {
+        case "male":
+          return { ...prev, gender: prev.gender === "MALE" ? "ALL" : "MALE" };
+        case "female":
+          return { ...prev, gender: prev.gender === "FEMALE" ? "ALL" : "FEMALE" };
+        case "mobile":
+          return { ...prev, hasMobile: prev.hasMobile === "YES" ? "ALL" : "YES" };
+        case "voted":
+          return { ...prev, votedStatus: prev.votedStatus === "VOTED" ? "ALL" : "VOTED" };
+        case "non_voted":
+          return { ...prev, votedStatus: prev.votedStatus === "NON_VOTED" ? "ALL" : "NON_VOTED" };
+        case "visited":
+          return { ...prev, visited: !prev.visited };
+        case "favorites":
+          return { ...prev, favorites: !prev.favorites };
+        case "helped":
+          return { ...prev, helped: !prev.helped };
+        case "address":
+          return { ...prev, hasNewAddress: prev.hasNewAddress === "YES" ? "ALL" : "YES" };
+        case "outside":
+          return { ...prev, outside: !prev.outside };
+        case "printed":
+          return { ...prev, printed: !prev.printed };
+        case "deceased":
+          return { ...prev, deceased: prev.deceased === "YES" ? "ALL" : "YES" };
+        case "house":
+          return { ...prev, hasHouseNo: !prev.hasHouseNo };
+        case "schemes":
+          return { ...prev, hasScheme: !prev.hasScheme };
+        default:
+          return prev;
+      }
+    });
+  };
 
   // Render continuous profile if an elector is selected
   if (selectedVoter) {
@@ -2072,7 +2789,7 @@ export function VoterManagementView({
             onClick={() => setIsAddVoterOpen(true)}
             className="flex items-center gap-1.5 px-3.5 py-1.5 bg-[#2563EB] hover:bg-blue-700 active:scale-95 text-white font-bold rounded-xl text-xs transition-all shadow-xs cursor-pointer"
           >
-            <span>+ + Add Voter</span>
+            <span>+ Add Voter</span>
           </button>
         </div>
       </div>
@@ -2122,81 +2839,946 @@ export function VoterManagementView({
       </div>
 
       {/* ===================================================================== */}
-      {/* SECTION 1: QUICK FILTERS (23 CARDS - MATCHING SCREENSHOT 1)           */}
+      {/* SECTION 1: VOTER STATISTICS (23 INTERACTIVE CARDS + SUB-PANELS)       */}
       {/* ===================================================================== */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-xs">
-        <div className="flex items-center justify-between mb-3">
-          <div className="flex items-center gap-2">
-            <Filter className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-            <h2 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">Quick Filters</h2>
-            <span className="text-[11px] text-slate-400 hidden sm:inline">Click any card to instantly segment voters.</span>
+      {portalMode === "CANDIDATE" ? (
+        <div className="space-y-3">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-xs space-y-3.5">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div>
+                <h2 className="text-base font-bold text-slate-900 dark:text-white tracking-tight">
+                  Voter Statistics
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Click on any statistic to filter voters
+                </p>
+              </div>
+              {activeChips.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleResetAll}
+                  className="text-xs text-[#F98800] hover:underline font-bold flex items-center gap-1 cursor-pointer"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>Clear All Filters ({activeChips.length})</span>
+                </button>
+              )}
+            </div>
+
+            {/* 23 Statistic Cards Grid */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 gap-2.5 sm:gap-3">
+              {quickFilterCards.map((card) => {
+                const Icon = card.icon;
+                const isStatic = card.kind === "STATIC";
+                const isActive = isCardActive(card.id);
+
+                if (isStatic) {
+                  return (
+                    <div
+                      key={card.id}
+                      className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3 shadow-xs flex flex-col justify-between min-h-[108px]"
+                    >
+                      <div className="flex items-start justify-between gap-1.5">
+                        <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200 leading-tight">
+                          {card.label}
+                        </span>
+                        <span className={`p-1.5 rounded-full ${card.badgeBg} text-white shrink-0 shadow-2xs`}>
+                          <Icon className="w-3.5 h-3.5" />
+                        </span>
+                      </div>
+                      <div className="mt-2">
+                        <div className="text-lg font-black text-slate-900 dark:text-white tabular-nums tracking-tight leading-tight">
+                          {card.count}
+                        </div>
+                        <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1">
+                          {card.subtitle}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                }
+
+                return (
+                  <button
+                    key={card.id}
+                    type="button"
+                    onClick={() => handleCandidateCardClick(card.id)}
+                    className={`group rounded-xl border p-3 text-left transition-all duration-200 cursor-pointer flex flex-col justify-between min-h-[108px] ${
+                      isActive
+                        ? "ring-2 ring-[#F98800] bg-[#F98800]/5 dark:bg-[#F98800]/10 border-[#F98800] shadow-sm"
+                        : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 shadow-xs hover:bg-slate-50 dark:hover:bg-slate-800/70 hover:border-[#F98800]/40 hover:shadow-sm"
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-1.5 w-full">
+                      <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200 leading-tight">
+                        {card.label}
+                      </span>
+                      <span className={`p-1.5 rounded-full ${card.badgeBg} text-white shrink-0 shadow-2xs group-hover:scale-105 transition-transform`}>
+                        <Icon className="w-3.5 h-3.5" />
+                      </span>
+                    </div>
+
+                    <div className="w-full mt-1.5">
+                      {card.count !== "" && (
+                        <div className="text-lg font-black text-slate-900 dark:text-white tabular-nums tracking-tight leading-tight">
+                          {card.count}
+                        </div>
+                      )}
+                      <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1">
+                        {card.subtitle}
+                      </p>
+                      <span
+                        className={`inline-block mt-2 px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                          isActive
+                            ? "bg-[#F98800] text-white border-[#F98800]"
+                            : "bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700"
+                        }`}
+                      >
+                        {isActive ? "Active Filter" : "Click to Filter"}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
-          {activeQuickFilter !== "total" && (
-            <button
-              onClick={() => {
-                setActiveQuickFilter("total");
-                setCurrentPage(1);
-              }}
-              className="text-[11px] text-blue-600 dark:text-blue-400 font-bold hover:underline flex items-center gap-1 cursor-pointer"
-            >
-              <RefreshCw className="w-3 h-3" />
-              <span>Reset Quick Filter</span>
-            </button>
-          )}
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 gap-2.5 sm:gap-3">
-          {quickFilterCards.map((card) => {
-            const Icon = card.icon;
-            const isActive = activeQuickFilter === card.id;
-            return (
-              <button
-                key={card.id}
-                onClick={() => {
-                  setActiveQuickFilter(card.id);
-                  setCurrentPage(1);
-                  showToast("info", "Quick Filter", `Filtered by ${card.label}.`);
-                }}
-                title={`${card.label}: ${card.count}`}
-                className={`group relative flex flex-col justify-between p-2.5 sm:p-3 rounded-2xl border text-left transition-all duration-200 cursor-pointer overflow-hidden min-h-[92px] ${
-                  isActive
-                    ? "border-blue-600 bg-gradient-to-b from-blue-50/95 to-blue-50/50 dark:from-blue-950/80 dark:to-blue-950/40 shadow-xs ring-2 ring-blue-500/30"
-                    : "border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-blue-300 dark:hover:border-slate-700 hover:bg-slate-50/80 dark:hover:bg-slate-800/60 hover:shadow-2xs hover:-translate-y-0.5"
-                }`}
-              >
-                {/* Top Row: Icon + Active Status Badge */}
-                <div className="flex items-center justify-between w-full mb-1.5">
-                  <div className={`w-7 h-7 rounded-lg ${card.iconBg} ${card.iconColor} flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105 shadow-2xs`}>
-                    <Icon className="w-3.5 h-3.5" />
-                  </div>
-                  {isActive && (
-                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider bg-blue-600 text-white shadow-2xs">
-                      <Check className="w-2.5 h-2.5 stroke-[3]" /> Active
+          {/* Expandable Sub-Panels for Interactive Cards */}
+          {/* 1. Alphabets Sub-Panel */}
+          {openSubPanels.includes("alphabets") && (
+            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 shadow-xs space-y-2.5 animate-fade-in">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                    Filter by Name Starting With:
+                  </span>
+                  {filters.nameAlphabet && (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#F98800]/10 text-[#F98800] border border-[#F98800]/30">
+                      {filters.nameAlphabet === "ALL" ? "All Alphabets (A-Z)" : `Letter: ${filters.nameAlphabet}`}
                     </span>
                   )}
                 </div>
+                {filters.nameAlphabet && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFilters((prev) => ({ ...prev, nameAlphabet: "" }));
+                      setCurrentPage(1);
+                    }}
+                    className="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer"
+                  >
+                    {filters.nameAlphabet === "ALL" ? "Clear Sort" : "Clear Filter"}
+                  </button>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFilters((prev) => ({
+                      ...prev,
+                      nameAlphabet: prev.nameAlphabet === "ALL" ? "" : "ALL",
+                    }));
+                    setCurrentPage(1);
+                  }}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
+                    filters.nameAlphabet === "ALL"
+                      ? "bg-[#F98800] text-white border-[#F98800]"
+                      : "bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-[#F98800]"
+                  }`}
+                >
+                  ALL
+                </button>
+                {"ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").map((letter) => (
+                  <button
+                    key={letter}
+                    type="button"
+                    onClick={() => {
+                      setFilters((prev) => ({
+                        ...prev,
+                        nameAlphabet: prev.nameAlphabet === letter ? "" : letter,
+                      }));
+                      setCurrentPage(1);
+                    }}
+                    className={`w-7 h-7 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
+                      filters.nameAlphabet === letter
+                        ? "bg-[#F98800] text-white border-[#F98800]"
+                        : "bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-[#F98800]"
+                    }`}
+                  >
+                    {letter}
+                  </button>
+                ))}
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                {filters.nameAlphabet === "ALL"
+                  ? "Showing all voters sorted alphabetically (A-Z)"
+                  : filters.nameAlphabet
+                  ? `Showing voters whose names start with ${filters.nameAlphabet}`
+                  : "Click a letter to filter, or click ALL to sort all voters A-Z"}
+              </p>
+            </div>
+          )}
 
-                {/* Bottom Rows: Prominent Count + Clear Label */}
-                <div className="w-full min-w-0">
-                  <div
-                    className="text-sm sm:text-base xl:text-[17px] font-black text-slate-900 dark:text-white font-mono tracking-tight leading-tight tabular-nums truncate"
-                    title={card.count}
-                  >
-                    {card.count}
-                  </div>
-                  <div
-                    className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5 leading-snug line-clamp-1 group-hover:text-slate-800 dark:group-hover:text-slate-200 transition-colors"
-                    title={card.label}
-                  >
-                    {card.label}
-                  </div>
+          {/* 2. Prabhaag Sub-Panel (Teal-Tinted Multi-Select) */}
+          {openSubPanels.includes("prabhaag") && (
+            <div className="bg-teal-50/60 dark:bg-teal-950/20 rounded-xl border border-teal-200 dark:border-teal-800/60 p-4 shadow-xs space-y-2.5 animate-fade-in">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold text-teal-900 dark:text-teal-200">
+                    Filter by Prabhaag:
+                  </span>
+                  {filters.prabhaags.length > 0 && (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-600 text-white">
+                      {filters.prabhaags.length} prabhaag(s) selected
+                    </span>
+                  )}
                 </div>
-              </button>
-            );
-          })}
+                {filters.prabhaags.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFilters((prev) => ({ ...prev, prabhaags: [] }));
+                      setCurrentPage(1);
+                    }}
+                    className="text-[11px] font-bold text-teal-700 dark:text-teal-300 hover:underline cursor-pointer"
+                  >
+                    Clear Filter
+                  </button>
+                )}
+              </div>
+              <div className="relative max-w-md">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setActiveSubDropdown((d) => (d === "prabhaag" ? null : "prabhaag"))
+                  }
+                  className="w-full flex items-center justify-between px-3 py-2 bg-white dark:bg-slate-900 border border-teal-200 dark:border-teal-800 rounded-lg text-xs text-slate-700 dark:text-slate-200 cursor-pointer"
+                >
+                  <span className="truncate">
+                    {filters.prabhaags.length > 0
+                      ? filters.prabhaags.join(", ")
+                      : "Select prabhaags to filter..."}
+                  </span>
+                  <ChevronDown className="w-4 h-4 text-teal-600 shrink-0" />
+                </button>
+                {activeSubDropdown === "prabhaag" && (
+                  <div className="absolute left-0 right-0 mt-1 z-40 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl p-2.5 space-y-2">
+                    <input
+                      type="text"
+                      placeholder="Search prabhaags..."
+                      value={subPanelSearch.prabhaag}
+                      onChange={(e) =>
+                        setSubPanelSearch((p) => ({ ...p, prabhaag: e.target.value }))
+                      }
+                      className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs"
+                    />
+                    <div className="max-h-48 overflow-y-auto space-y-1">
+                      {prabhaagOptions
+                        .filter((o) =>
+                          o.name.toLowerCase().includes(subPanelSearch.prabhaag.toLowerCase())
+                        )
+                        .map((o) => {
+                          const checked = filters.prabhaags.includes(o.name);
+                          return (
+                            <label
+                              key={o.name}
+                              className="flex items-center justify-between px-2 py-1.5 rounded-lg hover:bg-teal-50 dark:hover:bg-teal-950/40 text-xs cursor-pointer"
+                            >
+                              <span className="flex items-center gap-2">
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() => {
+                                    setFilters((prev) => ({
+                                      ...prev,
+                                      prabhaags: checked
+                                        ? prev.prabhaags.filter((x) => x !== o.name)
+                                        : [...prev.prabhaags, o.name],
+                                    }));
+                                    setCurrentPage(1);
+                                  }}
+                                  className="rounded text-teal-600"
+                                />
+                                <span className="font-medium">{o.name}</span>
+                              </span>
+                              <span className="text-[10px] font-bold text-slate-400">
+                                {o.count} voters
+                              </span>
+                            </label>
+                          );
+                        })}
+                      {prabhaagOptions.filter((o) =>
+                        o.name.toLowerCase().includes(subPanelSearch.prabhaag.toLowerCase())
+                      ).length === 0 && (
+                        <p className="text-center py-3 text-xs text-slate-400">No options found</p>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* 3. Gan Sub-Panel (Amber-Tinted Multi-Select) */}
+          {openSubPanels.includes("gan") && (
+            <div className="bg-amber-50/60 dark:bg-amber-950/20 rounded-xl border border-amber-200 dark:border-amber-800/60 p-4 shadow-xs space-y-2.5 animate-fade-in">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold text-amber-900 dark:text-amber-200">
+                    Filter by Gan:
+                  </span>
+                  {filters.gans.length > 0 && (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-600 text-white">
+                      {filters.gans.length} gan(s) selected
+                    </span>
+                  )}
+                </div>
+                {filters.gans.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFilters((prev) => ({ ...prev, gans: [] }));
+                      setCurrentPage(1);
+                    }}
+                    className="text-[11px] font-bold text-amber-700 dark:text-amber-300 hover:underline cursor-pointer"
+                  >
+                    Clear Filter
+                  </button>
+                )}
+              </div>
+              <div className="relative max-w-md">
+                <button
+                  type="button"
+                  onClick={() => setActiveSubDropdown((d) => (d === "gan" ? null : "gan"))}
+                  className="w-full flex items-center justify-between px-3 py-2 bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-800 rounded-lg text-xs text-slate-700 dark:text-slate-200 cursor-pointer"
+                >
+                  <span className="truncate">
+                    {filters.gans.length > 0 ? filters.gans.join(", ") : "Select gans to filter..."}
+                  </span>
+                  <ChevronDown className="w-4 h-4 text-amber-600 shrink-0" />
+                </button>
+                {activeSubDropdown === "gan" && (
+                  <div className="absolute left-0 right-0 mt-1 z-40 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl p-2.5 space-y-2">
+                    <input
+                      type="text"
+                      placeholder="Search gans..."
+                      value={subPanelSearch.gan}
+                      onChange={(e) =>
+                        setSubPanelSearch((p) => ({ ...p, gan: e.target.value }))
+                      }
+                      className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs"
+                    />
+                    <div className="max-h-48 overflow-y-auto space-y-1">
+                      {ganOptions
+                        .filter((o) =>
+                          o.name.toLowerCase().includes(subPanelSearch.gan.toLowerCase())
+                        )
+                        .map((o) => {
+                          const checked = filters.gans.includes(o.name);
+                          return (
+                            <label
+                              key={o.name}
+                              className="flex items-center justify-between px-2 py-1.5 rounded-lg hover:bg-amber-50 dark:hover:bg-amber-950/40 text-xs cursor-pointer"
+                            >
+                              <span className="flex items-center gap-2">
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() => {
+                                    setFilters((prev) => ({
+                                      ...prev,
+                                      gans: checked
+                                        ? prev.gans.filter((x) => x !== o.name)
+                                        : [...prev.gans, o.name],
+                                    }));
+                                    setCurrentPage(1);
+                                  }}
+                                  className="rounded text-amber-600"
+                                />
+                                <span className="font-medium">{o.name}</span>
+                              </span>
+                              <span className="text-[10px] font-bold text-slate-400">
+                                {o.count} voters
+                              </span>
+                            </label>
+                          );
+                        })}
+                      {ganOptions.filter((o) =>
+                        o.name.toLowerCase().includes(subPanelSearch.gan.toLowerCase())
+                      ).length === 0 && (
+                        <p className="text-center py-3 text-xs text-slate-400">No options found</p>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* 4. Electoral Parts Sub-Panel */}
+          {openSubPanels.includes("parts") && (
+            <div className="bg-stone-50 dark:bg-slate-900 rounded-xl border border-stone-200 dark:border-slate-800 p-4 shadow-xs space-y-2.5 animate-fade-in">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                    Filter by Electoral Parts:
+                  </span>
+                  {filters.parts.length > 0 && (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-stone-700 text-white">
+                      {filters.parts.length} part(s) selected
+                    </span>
+                  )}
+                </div>
+                {filters.parts.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFilters((prev) => ({ ...prev, parts: [] }));
+                      setCurrentPage(1);
+                    }}
+                    className="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer"
+                  >
+                    Clear Filter
+                  </button>
+                )}
+              </div>
+              <div className="relative max-w-md">
+                <button
+                  type="button"
+                  onClick={() => setActiveSubDropdown((d) => (d === "parts" ? null : "parts"))}
+                  className="w-full flex items-center justify-between px-3 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-700 dark:text-slate-200 cursor-pointer"
+                >
+                  <span className="truncate">
+                    {filters.parts.length > 0
+                      ? filters.parts.map((pt) => `Part ${pt}`).join(", ")
+                      : "Select parts to filter..."}
+                  </span>
+                  <ChevronDown className="w-4 h-4 text-slate-500 shrink-0" />
+                </button>
+                {activeSubDropdown === "parts" && (
+                  <div className="absolute left-0 right-0 mt-1 z-40 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl p-2.5 space-y-2">
+                    <input
+                      type="text"
+                      placeholder="Search..."
+                      value={subPanelSearch.parts}
+                      onChange={(e) =>
+                        setSubPanelSearch((p) => ({ ...p, parts: e.target.value }))
+                      }
+                      className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs"
+                    />
+                    <div className="max-h-48 overflow-y-auto space-y-1">
+                      {partOptions
+                        .filter((o) =>
+                          `Part ${o.partNo}`.toLowerCase().includes(subPanelSearch.parts.toLowerCase())
+                        )
+                        .map((o) => {
+                          const checked = filters.parts.includes(o.partNo);
+                          return (
+                            <label
+                              key={o.partNo}
+                              className="flex items-center justify-between px-2 py-1.5 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 text-xs cursor-pointer"
+                            >
+                              <span className="flex items-center gap-2">
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() => {
+                                    setFilters((prev) => ({
+                                      ...prev,
+                                      parts: checked
+                                        ? prev.parts.filter((x) => x !== o.partNo)
+                                        : [...prev.parts, o.partNo],
+                                    }));
+                                    setCurrentPage(1);
+                                  }}
+                                  className="rounded text-[#F98800]"
+                                />
+                                <span className="font-medium">Part {o.partNo}</span>
+                              </span>
+                              <span className="text-[10px] font-bold text-slate-400">
+                                {o.count} voters
+                              </span>
+                            </label>
+                          );
+                        })}
+                    </div>
+                    <div className="pt-1.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px]">
+                      <span className="text-slate-500">{filters.parts.length} selected</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFilters((prev) => ({ ...prev, parts: [] }));
+                          setCurrentPage(1);
+                        }}
+                        className="font-bold text-rose-600 hover:underline cursor-pointer"
+                      >
+                        Clear all
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* 5. Karyakarta Sub-Panel */}
+          {openSubPanels.includes("karyakarta") && (
+            <div className="bg-indigo-50/50 dark:bg-indigo-950/20 rounded-xl border border-indigo-200 dark:border-indigo-800/60 p-4 shadow-xs space-y-2.5 animate-fade-in">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="text-xs font-bold text-indigo-950 dark:text-indigo-200">
+                  Filter by Karyakarta:
+                </span>
+                {(filters.hasKaryakarta || filters.karyakarta) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFilters((prev) => ({ ...prev, hasKaryakarta: false, karyakarta: "" }));
+                      setCurrentPage(1);
+                    }}
+                    className="text-[11px] font-bold text-indigo-700 dark:text-indigo-300 hover:underline cursor-pointer"
+                  >
+                    Clear Filter
+                  </button>
+                )}
+              </div>
+              <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFilters((prev) => ({ ...prev, hasKaryakarta: !prev.hasKaryakarta }));
+                    setCurrentPage(1);
+                  }}
+                  className={`px-3 py-2 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
+                    filters.hasKaryakarta
+                      ? "bg-indigo-600 text-white border-indigo-600"
+                      : "bg-white dark:bg-slate-900 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800 hover:bg-indigo-50"
+                  }`}
+                >
+                  {filters.hasKaryakarta ? "All with Karyakarta ✓" : "Show all voters with Karyakarta"}
+                </button>
+
+                <div className="flex items-center gap-2 flex-1 max-w-md">
+                  <span className="text-[11px] text-slate-500 whitespace-nowrap">
+                    Or select a specific karyakarta:
+                  </span>
+                  <select
+                    value={filters.karyakarta}
+                    onChange={(e) => {
+                      setFilters((prev) => ({ ...prev, karyakarta: e.target.value }));
+                      setCurrentPage(1);
+                    }}
+                    className="flex-1 px-2.5 py-2 bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800 rounded-lg text-xs font-medium cursor-pointer"
+                  >
+                    <option value="">Select karyakarta to filter...</option>
+                    {karyakartaOptions.map((k) => (
+                      <option key={k.name} value={k.name}>
+                        {k.name} ({k.count})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <span className="text-[11px] font-semibold text-slate-500">
+                  Total Karyakartas: {karyakartaOptions.length}
+                </span>
+              </div>
+            </div>
+          )}
+
+          {/* 6. Booth No Sub-Panel */}
+          {openSubPanels.includes("booth") && (
+            <div className="bg-sky-50/50 dark:bg-sky-950/20 rounded-xl border border-sky-200 dark:border-sky-800/60 p-4 shadow-xs space-y-2.5 animate-fade-in">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="text-xs font-bold text-sky-950 dark:text-sky-200">
+                  Booth No Filter
+                </span>
+                <div className="flex items-center gap-2 text-[11px]">
+                  <button
+                    type="button"
+                    onClick={handleSyncRoll}
+                    className="px-2 py-1 rounded bg-white dark:bg-slate-800 border border-sky-200 dark:border-sky-800 font-semibold text-sky-700 dark:text-sky-300 cursor-pointer"
+                  >
+                    Refresh
+                  </button>
+                  <button
+                    type="button"
+                    disabled={boothOptions.length === 0}
+                    onClick={() => {
+                      setFilters((prev) => ({
+                        ...prev,
+                        booths: boothOptions.map((b) => b.boothNumber),
+                      }));
+                      setCurrentPage(1);
+                    }}
+                    className="px-2 py-1 rounded bg-sky-600 text-white font-bold disabled:opacity-40 cursor-pointer"
+                  >
+                    Select All ({boothOptions.length})
+                  </button>
+                  <button
+                    type="button"
+                    disabled={filters.booths.length === 0}
+                    onClick={() => {
+                      setFilters((prev) => ({ ...prev, booths: [] }));
+                      setCurrentPage(1);
+                    }}
+                    className="px-2 py-1 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold disabled:opacity-40 cursor-pointer"
+                  >
+                    Deselect All
+                  </button>
+                  <span className="text-slate-500 font-semibold">
+                    Total: {boothOptions.length} booths
+                  </span>
+                </div>
+              </div>
+              <input
+                type="text"
+                placeholder="Search booth number..."
+                value={subPanelSearch.booth}
+                onChange={(e) =>
+                  setSubPanelSearch((p) => ({ ...p, booth: e.target.value }))
+                }
+                className="w-full max-w-sm px-3 py-1.5 bg-white dark:bg-slate-900 border border-sky-200 dark:border-sky-800 rounded-lg text-xs"
+              />
+              <div className="flex flex-wrap gap-1.5">
+                {boothOptions
+                  .filter((b) =>
+                    b.boothNumber.toLowerCase().includes(subPanelSearch.booth.toLowerCase())
+                  )
+                  .map((b) => {
+                    const selected = filters.booths.includes(b.boothNumber);
+                    return (
+                      <button
+                        key={b.boothNumber}
+                        type="button"
+                        onClick={() => {
+                          setFilters((prev) => ({
+                            ...prev,
+                            booths: selected
+                              ? prev.booths.filter((x) => x !== b.boothNumber)
+                              : [...prev.booths, b.boothNumber],
+                          }));
+                          setCurrentPage(1);
+                        }}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
+                          selected
+                            ? "bg-sky-600 text-white border-sky-600"
+                            : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-sky-200 dark:border-sky-800 hover:border-sky-400"
+                        }`}
+                      >
+                        Booth #{b.boothNumber} ({b.count})
+                      </button>
+                    );
+                  })}
+                {boothOptions.length === 0 && (
+                  <p className="text-xs text-slate-400">No booth numbers found</p>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* 7. DOB (Birth Month) Sub-Panel */}
+          {openSubPanels.includes("dob") && (
+            <div className="bg-rose-50/40 dark:bg-rose-950/20 rounded-xl border border-rose-200 dark:border-rose-800/60 p-4 shadow-xs space-y-2.5 animate-fade-in">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold text-rose-950 dark:text-rose-200">
+                    Filter by Birth Month:
+                  </span>
+                  {filters.dobMonth && (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-600 text-white">
+                      {filters.dobMonth === "ALL"
+                        ? "Has DOB"
+                        : `Month: ${
+                            BIRTH_MONTHS.find((bm) => bm.id === filters.dobMonth)?.label ||
+                            filters.dobMonth
+                          }`}
+                    </span>
+                  )}
+                </div>
+                {filters.dobMonth && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFilters((prev) => ({ ...prev, dobMonth: "" }));
+                      setCurrentPage(1);
+                    }}
+                    className="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer"
+                  >
+                    Clear Filter
+                  </button>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFilters((prev) => ({
+                      ...prev,
+                      dobMonth: prev.dobMonth === "ALL" ? "" : "ALL",
+                    }));
+                    setCurrentPage(1);
+                  }}
+                  className={`px-3 py-1 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
+                    filters.dobMonth === "ALL"
+                      ? "bg-rose-600 text-white border-rose-600"
+                      : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-rose-200 dark:border-rose-800 hover:border-rose-400"
+                  }`}
+                >
+                  All
+                </button>
+                {BIRTH_MONTHS.map((bm) => (
+                  <button
+                    key={bm.id}
+                    type="button"
+                    onClick={() => {
+                      setFilters((prev) => ({
+                        ...prev,
+                        dobMonth: prev.dobMonth === bm.id ? "" : bm.id,
+                      }));
+                      setCurrentPage(1);
+                    }}
+                    className={`px-3 py-1 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
+                      filters.dobMonth === bm.id
+                        ? "bg-rose-600 text-white border-rose-600"
+                        : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-rose-200 dark:border-rose-800 hover:border-rose-400"
+                    }`}
+                  >
+                    {bm.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* 8. Surname Sub-Panel (Blue-Tinted) */}
+          {openSubPanels.includes("surname") && (
+            <div className="bg-blue-50/50 dark:bg-blue-950/20 rounded-xl border border-blue-200 dark:border-blue-800/60 p-4 shadow-xs space-y-2.5 animate-fade-in">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold text-blue-950 dark:text-blue-200">
+                    Filter by Surname:
+                  </span>
+                  {filters.surname && (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-600 text-white">
+                      {filters.surname === "ALL" ? "All Surnames" : filters.surname}
+                    </span>
+                  )}
+                </div>
+                {filters.surname && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFilters((prev) => ({ ...prev, surname: "" }));
+                      setCurrentPage(1);
+                    }}
+                    className="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer"
+                  >
+                    Clear Filter
+                  </button>
+                )}
+              </div>
+              <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFilters((prev) => ({
+                      ...prev,
+                      surname: prev.surname === "ALL" ? "" : "ALL",
+                    }));
+                    setCurrentPage(1);
+                  }}
+                  className={`px-3 py-2 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
+                    filters.surname === "ALL"
+                      ? "bg-blue-600 text-white border-blue-600"
+                      : "bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800 hover:bg-blue-50"
+                  }`}
+                >
+                  {filters.surname === "ALL" ? "All Surnames ✓" : "Show All Surnames"}
+                </button>
+
+                <div className="relative flex-1 max-w-md">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setActiveSubDropdown((d) => (d === "surname" ? null : "surname"))
+                    }
+                    className="w-full flex items-center justify-between px-3 py-2 bg-white dark:bg-slate-900 border border-blue-200 dark:border-blue-800 rounded-lg text-xs text-slate-700 dark:text-slate-200 cursor-pointer"
+                  >
+                    <span className="truncate">
+                      {filters.surname && filters.surname !== "ALL"
+                        ? filters.surname
+                        : "Or select a specific surname..."}
+                    </span>
+                    <ChevronDown className="w-4 h-4 text-blue-600 shrink-0" />
+                  </button>
+                  {activeSubDropdown === "surname" && (
+                    <div className="absolute left-0 right-0 mt-1 z-40 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl p-2.5 space-y-2">
+                      <input
+                        type="text"
+                        placeholder="Search surnames..."
+                        value={subPanelSearch.surname}
+                        onChange={(e) =>
+                          setSubPanelSearch((p) => ({ ...p, surname: e.target.value }))
+                        }
+                        className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs"
+                      />
+                      <div className="max-h-48 overflow-y-auto space-y-1">
+                        {surnameOptions
+                          .filter((s) =>
+                            s.surname.toLowerCase().includes(subPanelSearch.surname.toLowerCase())
+                          )
+                          .map((s) => (
+                            <button
+                              key={s.surname}
+                              type="button"
+                              onClick={() => {
+                                setFilters((prev) => ({ ...prev, surname: s.surname }));
+                                setActiveSubDropdown(null);
+                                setCurrentPage(1);
+                              }}
+                              className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs cursor-pointer ${
+                                filters.surname === s.surname
+                                  ? "bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-bold"
+                                  : "hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200"
+                              }`}
+                            >
+                              <span>{s.surname}</span>
+                              <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[10px] font-bold text-slate-500">
+                                {s.count}
+                              </span>
+                            </button>
+                          ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Active Filters Banner + Individual Removable Chips */}
+          {activeChips.length > 0 && (
+            <div className="bg-[#F98800]/5 dark:bg-[#F98800]/10 rounded-xl border border-[#F98800]/30 p-3 space-y-2">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-2 text-xs">
+                  <span className="font-bold text-slate-800 dark:text-slate-100">
+                    Active Filters: Showing {filteredElectors.length.toLocaleString()} of{" "}
+                    {electors.length.toLocaleString()} voters
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full bg-[#F98800] text-white text-[10px] font-bold">
+                    {activeChips.length} filter(s) applied
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleResetAll}
+                  className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-[#F98800]/40 text-[#F98800] text-[11px] font-bold hover:bg-[#F98800] hover:text-white transition-colors cursor-pointer"
+                >
+                  Clear All Filters
+                </button>
+              </div>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {activeChips.map((chip) => (
+                  <span
+                    key={chip.id}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-medium shadow-2xs"
+                  >
+                    <span className="font-semibold text-slate-600 dark:text-slate-300">
+                      {chip.label}:
+                    </span>
+                    <span className="font-bold text-[#F98800]">{chip.value}</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        chip.onClear();
+                        setCurrentPage(1);
+                      }}
+                      className="p-0.5 rounded-full text-slate-400 hover:text-rose-600 cursor-pointer"
+                      title={`Remove ${chip.label}`}
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
-      </div>
+      ) : (
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-xs">
+          <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-2">
+              <Filter className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+              <h2 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">Quick Filters</h2>
+              <span className="text-[11px] text-slate-400 hidden sm:inline">Click any card to instantly segment voters.</span>
+            </div>
+
+            {activeQuickFilter !== "total" && (
+              <button
+                onClick={() => {
+                  setActiveQuickFilter("total");
+                  setCurrentPage(1);
+                }}
+                className="text-[11px] text-blue-600 dark:text-blue-400 font-bold hover:underline flex items-center gap-1 cursor-pointer"
+              >
+                <RefreshCw className="w-3 h-3" />
+                <span>Reset Quick Filter</span>
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 gap-2.5 sm:gap-3">
+            {quickFilterCards.map((card) => {
+              const Icon = card.icon;
+              const isActive = activeQuickFilter === card.id;
+              return (
+                <button
+                  key={card.id}
+                  onClick={() => {
+                    setActiveQuickFilter(card.id);
+                    setCurrentPage(1);
+                    showToast("info", "Quick Filter", `Filtered by ${card.label}.`);
+                  }}
+                  title={`${card.label}: ${card.count}`}
+                  className={`group relative flex flex-col justify-between p-2.5 sm:p-3 rounded-2xl border text-left transition-all duration-200 cursor-pointer overflow-hidden min-h-[92px] ${
+                    isActive
+                      ? "border-blue-600 bg-gradient-to-b from-blue-50/95 to-blue-50/50 dark:from-blue-950/80 dark:to-blue-950/40 shadow-xs ring-2 ring-blue-500/30"
+                      : "border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-blue-300 dark:hover:border-slate-700 hover:bg-slate-50/80 dark:hover:bg-slate-800/60 hover:shadow-2xs hover:-translate-y-0.5"
+                  }`}
+                >
+                  {/* Top Row: Icon + Active Status Badge */}
+                  <div className="flex items-center justify-between w-full mb-1.5">
+                    <div className={`w-7 h-7 rounded-lg ${card.iconBg} ${card.iconColor} flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105 shadow-2xs`}>
+                      <Icon className="w-3.5 h-3.5" />
+                    </div>
+                    {isActive && (
+                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider bg-blue-600 text-white shadow-2xs">
+                        <Check className="w-2.5 h-2.5 stroke-[3]" /> Active
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Bottom Rows: Prominent Count + Clear Label */}
+                  <div className="w-full min-w-0">
+                    <div
+                      className="text-sm sm:text-base xl:text-[17px] font-black text-slate-900 dark:text-white font-mono tracking-tight leading-tight tabular-nums truncate"
+                      title={card.count}
+                    >
+                      {card.count}
+                    </div>
+                    <div
+                      className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5 leading-snug line-clamp-1 group-hover:text-slate-800 dark:group-hover:text-slate-200 transition-colors"
+                      title={card.label}
+                    >
+                      {card.label}
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* ===================================================================== */}
       {/* SECTION 2: SEARCH & FILTER CONTROLS BAR                              */}
@@ -2207,7 +3789,11 @@ export function VoterManagementView({
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
-            placeholder="Global Search: Elector Name, Hindi Name, EPIC ID, Contact, Booth No., or Sr. No..."
+            placeholder={
+              portalMode === "CANDIDATE"
+                ? "Search voters..."
+                : "Global Search: Elector Name, Hindi Name, EPIC ID, Contact, Booth No., or Sr. No..."
+            }
             value={globalSearch}
             onChange={(e) => {
               setGlobalSearch(e.target.value);
@@ -2228,61 +3814,482 @@ export function VoterManagementView({
           )}
         </div>
 
-        {/* Advanced vs Less Filters Switcher */}
-        <div className="flex items-center p-0.5 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shrink-0">
+        {portalMode === "CANDIDATE" ? (
+          /* Single Full-Width "Advanced Filters" Toggle Button (replaces all 3 previous buttons) */
           <button
             type="button"
-            onClick={() => {
-              setFilterMode("ADVANCED");
-              if (!isFilterPanelOpen) setIsFilterPanelOpen(true);
-            }}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-              isFilterPanelOpen && filterMode === "ADVANCED"
-                ? "bg-[#2563EB] text-white shadow-xs"
-                : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+            onClick={() => setIsFilterPanelOpen((prev) => !prev)}
+            className={`w-full sm:w-[370px] lg:w-[400px] flex items-center justify-between px-4 py-2 border rounded-xl text-xs font-bold shadow-xs transition-colors shrink-0 cursor-pointer ${
+              isFilterPanelOpen
+                ? "bg-[#2563EB] border-[#2563EB] text-white"
+                : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800"
             }`}
           >
-            <SlidersHorizontal className="w-3.5 h-3.5" />
-            <span>Advanced Filters</span>
+            <span className="flex items-center gap-2">
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span>Advanced Filters</span>
+              {activeFiltersCount > 0 && (
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                    isFilterPanelOpen
+                      ? "bg-white text-[#2563EB]"
+                      : "bg-[#F98800] text-white"
+                  }`}
+                >
+                  {activeFiltersCount} active
+                </span>
+              )}
+            </span>
+            {isFilterPanelOpen ? (
+              <ChevronUp className="w-4 h-4 shrink-0" />
+            ) : (
+              <ChevronDown className="w-4 h-4 shrink-0" />
+            )}
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              setFilterMode("LESS");
-              if (!isFilterPanelOpen) setIsFilterPanelOpen(true);
-            }}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-              isFilterPanelOpen && filterMode === "LESS"
-                ? "bg-[#2563EB] text-white shadow-xs"
-                : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
-            }`}
-          >
-            <Filter className="w-3.5 h-3.5" />
-            <span>Less Filters</span>
-          </button>
-        </div>
+        ) : (
+          <>
+            {/* Advanced vs Less Filters Switcher (Karyakarta Portal) */}
+            <div className="flex items-center p-0.5 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setFilterMode("ADVANCED");
+                  if (!isFilterPanelOpen) setIsFilterPanelOpen(true);
+                }}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  isFilterPanelOpen && filterMode === "ADVANCED"
+                    ? "bg-[#2563EB] text-white shadow-xs"
+                    : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+                }`}
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                <span>Advanced Filters</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setFilterMode("LESS");
+                  if (!isFilterPanelOpen) setIsFilterPanelOpen(true);
+                }}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  isFilterPanelOpen && filterMode === "LESS"
+                    ? "bg-[#2563EB] text-white shadow-xs"
+                    : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+                }`}
+              >
+                <Filter className="w-3.5 h-3.5" />
+                <span>Less Filters</span>
+              </button>
+            </div>
 
-        {/* Expand / Collapse Filters Button */}
-        <button
-          onClick={() => setIsFilterPanelOpen(!isFilterPanelOpen)}
-          className={`flex items-center gap-1.5 px-3.5 py-2 border rounded-xl text-xs font-semibold shadow-xs transition-colors shrink-0 cursor-pointer ${
-            isFilterPanelOpen
-              ? "bg-blue-50 dark:bg-blue-950/60 border-blue-200 dark:border-blue-900/60 text-blue-700 dark:text-blue-300"
-              : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50"
-          }`}
-        >
-          <SlidersHorizontal className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-          <span>{isFilterPanelOpen ? "Collapse Filters" : "Expand Filters"}</span>
-          <span className="w-4 h-4 rounded-full bg-blue-600 text-white font-bold text-[10px] flex items-center justify-center">
-            {activeFiltersCount}
-          </span>
-        </button>
+            {/* Expand / Collapse Filters Button */}
+            <button
+              onClick={() => setIsFilterPanelOpen(!isFilterPanelOpen)}
+              className={`flex items-center gap-1.5 px-3.5 py-2 border rounded-xl text-xs font-semibold shadow-xs transition-colors shrink-0 cursor-pointer ${
+                isFilterPanelOpen
+                  ? "bg-blue-50 dark:bg-blue-950/60 border-blue-200 dark:border-blue-900/60 text-blue-700 dark:text-blue-300"
+                  : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50"
+              }`}
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+              <span>{isFilterPanelOpen ? "Collapse Filters" : "Expand Filters"}</span>
+              <span className="w-4 h-4 rounded-full bg-blue-600 text-white font-bold text-[10px] flex items-center justify-center">
+                {activeFiltersCount}
+              </span>
+            </button>
+          </>
+        )}
       </div>
 
       {/* ===================================================================== */}
-      {/* SECTION 3: ADVANCED VOTER FILTERS (5 CATEGORIES)                      */}
+      {/* SECTION 3: ADVANCED VOTER FILTERS                                     */}
       {/* ===================================================================== */}
-      {isFilterPanelOpen && (
+      {isFilterPanelOpen && portalMode === "CANDIDATE" ? (
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-xs space-y-5 animate-fade-in">
+          {/* Header */}
+          <div className="flex items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
+            <div className="flex items-center gap-2">
+              <Filter className="w-4 h-4 text-[#F98800]" />
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                Advanced Filters
+              </h3>
+              {activeFiltersCount > 0 && (
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#F98800]/15 text-[#F98800]">
+                  {activeFiltersCount} active
+                </span>
+              )}
+            </div>
+            {activeFiltersCount > 0 && (
+              <button
+                type="button"
+                onClick={handleResetAll}
+                className="px-3 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-bold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
+              >
+                Clear All
+              </button>
+            )}
+          </div>
+
+          {/* 1. Status Filters (8 Checkboxes Synced Bidirectionally with Statistic Cards) */}
+          <div className="space-y-2">
+            <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300">
+              Status Filters
+            </h4>
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 text-xs">
+              <label className="flex items-center gap-2 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={filters.deceased === "YES"}
+                  onChange={(e) => {
+                    setFilters((prev) => ({ ...prev, deceased: e.target.checked ? "YES" : "ALL" }));
+                    setCurrentPage(1);
+                  }}
+                  className="w-4 h-4 rounded border-slate-300 text-[#F98800] focus:ring-[#F98800] cursor-pointer"
+                />
+                <span className="font-medium text-slate-700 dark:text-slate-200">Deceased</span>
+              </label>
+
+              <label className="flex items-center gap-2 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={filters.votedStatus === "VOTED"}
+                  onChange={(e) => {
+                    setFilters((prev) => ({
+                      ...prev,
+                      votedStatus: e.target.checked ? "VOTED" : "ALL",
+                    }));
+                    setCurrentPage(1);
+                  }}
+                  className="w-4 h-4 rounded border-slate-300 text-[#F98800] focus:ring-[#F98800] cursor-pointer"
+                />
+                <span className="font-medium text-slate-700 dark:text-slate-200">Voted</span>
+              </label>
+
+              <label className="flex items-center gap-2 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={filters.visited}
+                  onChange={(e) => {
+                    setFilters((prev) => ({ ...prev, visited: e.target.checked }));
+                    setCurrentPage(1);
+                  }}
+                  className="w-4 h-4 rounded border-slate-300 text-[#F98800] focus:ring-[#F98800] cursor-pointer"
+                />
+                <span className="font-medium text-slate-700 dark:text-slate-200">Visited</span>
+              </label>
+
+              <label className="flex items-center gap-2 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={filters.favorites}
+                  onChange={(e) => {
+                    setFilters((prev) => ({ ...prev, favorites: e.target.checked }));
+                    setCurrentPage(1);
+                  }}
+                  className="w-4 h-4 rounded border-slate-300 text-[#F98800] focus:ring-[#F98800] cursor-pointer"
+                />
+                <span className="font-medium text-slate-700 dark:text-slate-200">Favorite</span>
+              </label>
+
+              <label className="flex items-center gap-2 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={filters.helped}
+                  onChange={(e) => {
+                    setFilters((prev) => ({ ...prev, helped: e.target.checked }));
+                    setCurrentPage(1);
+                  }}
+                  className="w-4 h-4 rounded border-slate-300 text-[#F98800] focus:ring-[#F98800] cursor-pointer"
+                />
+                <span className="font-medium text-slate-700 dark:text-slate-200">Helped</span>
+              </label>
+
+              <label className="flex items-center gap-2 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={filters.hasMobile === "YES"}
+                  onChange={(e) => {
+                    setFilters((prev) => ({ ...prev, hasMobile: e.target.checked ? "YES" : "ALL" }));
+                    setCurrentPage(1);
+                  }}
+                  className="w-4 h-4 rounded border-slate-300 text-[#F98800] focus:ring-[#F98800] cursor-pointer"
+                />
+                <span className="font-medium text-slate-700 dark:text-slate-200">Has Mobile</span>
+              </label>
+
+              <label className="flex items-center gap-2 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={filters.hasEmail === "YES"}
+                  onChange={(e) => {
+                    setFilters((prev) => ({ ...prev, hasEmail: e.target.checked ? "YES" : "ALL" }));
+                    setCurrentPage(1);
+                  }}
+                  className="w-4 h-4 rounded border-slate-300 text-[#F98800] focus:ring-[#F98800] cursor-pointer"
+                />
+                <span className="font-medium text-slate-700 dark:text-slate-200">Has Email</span>
+              </label>
+
+              <label className="flex items-center gap-2 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={filters.hasNewAddress === "YES"}
+                  onChange={(e) => {
+                    setFilters((prev) => ({
+                      ...prev,
+                      hasNewAddress: e.target.checked ? "YES" : "ALL",
+                    }));
+                    setCurrentPage(1);
+                  }}
+                  className="w-4 h-4 rounded border-slate-300 text-[#F98800] focus:ring-[#F98800] cursor-pointer"
+                />
+                <span className="font-medium text-slate-700 dark:text-slate-200">
+                  Has New Address
+                </span>
+              </label>
+            </div>
+          </div>
+
+          {/* 2. Personal Information & 3. Age Range */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+            <div className="space-y-1.5">
+              <h4 className="font-bold text-slate-700 dark:text-slate-300">
+                Personal Information — Gender
+              </h4>
+              <select
+                value={filters.gender}
+                onChange={(e) => {
+                  setFilters((prev) => ({ ...prev, gender: e.target.value }));
+                  setCurrentPage(1);
+                }}
+                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100 cursor-pointer"
+              >
+                <option value="ALL">All Genders</option>
+                <option value="MALE">Male</option>
+                <option value="FEMALE">Female</option>
+                <option value="OTHER">Other</option>
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <h4 className="font-bold text-slate-700 dark:text-slate-300">
+                Age Range — Minimum Age
+              </h4>
+              <input
+                type="number"
+                placeholder="Min age"
+                value={filters.ageMin}
+                onChange={(e) => {
+                  setFilters((prev) => ({ ...prev, ageMin: e.target.value }));
+                  setCurrentPage(1);
+                }}
+                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <h4 className="font-bold text-slate-700 dark:text-slate-300">
+                Age Range — Maximum Age
+              </h4>
+              <input
+                type="number"
+                placeholder="Max age"
+                value={filters.ageMax}
+                onChange={(e) => {
+                  setFilters((prev) => ({ ...prev, ageMax: e.target.value }));
+                  setCurrentPage(1);
+                }}
+                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100"
+              />
+            </div>
+          </div>
+
+          {/* 4. Name Filters & 5. Location & Identity */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+            <div className="space-y-1.5">
+              <h4 className="font-bold text-slate-700 dark:text-slate-300">
+                Name Filters — Voter Name
+              </h4>
+              <input
+                type="text"
+                placeholder="Search voter name..."
+                value={filters.voterName}
+                onChange={(e) => {
+                  setFilters((prev) => ({ ...prev, voterName: e.target.value }));
+                  setCurrentPage(1);
+                }}
+                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <h4 className="font-bold text-slate-700 dark:text-slate-300">
+                Location &amp; Identity — House No
+              </h4>
+              <input
+                type="text"
+                placeholder="House number..."
+                value={filters.houseNumber}
+                onChange={(e) => {
+                  setFilters((prev) => ({ ...prev, houseNumber: e.target.value }));
+                  setCurrentPage(1);
+                }}
+                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <h4 className="font-bold text-slate-700 dark:text-slate-300">
+                Location &amp; Identity — EPIC
+              </h4>
+              <input
+                type="text"
+                placeholder="EPIC number..."
+                value={filters.epicNumber}
+                onChange={(e) => {
+                  setFilters((prev) => ({ ...prev, epicNumber: e.target.value }));
+                  setCurrentPage(1);
+                }}
+                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100 uppercase font-mono"
+              />
+            </div>
+          </div>
+
+          {/* 6. Cast & Occupation + 7. Color */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+            <div className="space-y-1.5">
+              <h4 className="font-bold text-slate-700 dark:text-slate-300">Cast</h4>
+              <select
+                value={filters.caste}
+                onChange={(e) => {
+                  setFilters((prev) => ({ ...prev, caste: e.target.value }));
+                  setCurrentPage(1);
+                }}
+                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100 cursor-pointer"
+              >
+                <option value="ALL">All Casts</option>
+                {uniqueCastes.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <h4 className="font-bold text-slate-700 dark:text-slate-300">Occupation</h4>
+              <select
+                value={filters.occupation}
+                onChange={(e) => {
+                  setFilters((prev) => ({ ...prev, occupation: e.target.value }));
+                  setCurrentPage(1);
+                }}
+                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100 cursor-pointer"
+              >
+                <option value="ALL">All Occupations</option>
+                {uniqueOccupations.map((o) => (
+                  <option key={o} value={o}>
+                    {o}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <h4 className="font-bold text-slate-700 dark:text-slate-300">Color</h4>
+              <select
+                value={filters.colorCode}
+                onChange={(e) => {
+                  setFilters((prev) => ({ ...prev, colorCode: e.target.value }));
+                  setCurrentPage(1);
+                }}
+                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100 cursor-pointer"
+              >
+                <option value="ALL">All Colors</option>
+                {uniqueColors.map((cl) => (
+                  <option key={cl} value={cl}>
+                    {cl}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {/* 8. Government Scheme & 9. Qualification & Blood Group */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+            <div className="space-y-1.5">
+              <h4 className="font-bold text-slate-700 dark:text-slate-300">Government Scheme</h4>
+              <select
+                value={filters.scheme}
+                onChange={(e) => {
+                  setFilters((prev) => ({ ...prev, scheme: e.target.value }));
+                  setCurrentPage(1);
+                }}
+                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100 cursor-pointer"
+              >
+                <option value="ALL">All Schemes</option>
+                {uniqueSchemes.map((sc) => (
+                  <option key={sc} value={sc}>
+                    {sc}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <h4 className="font-bold text-slate-700 dark:text-slate-300">Qualification</h4>
+              <select
+                value={filters.qualification}
+                onChange={(e) => {
+                  setFilters((prev) => ({ ...prev, qualification: e.target.value }));
+                  setCurrentPage(1);
+                }}
+                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100 cursor-pointer"
+              >
+                <option value="ALL">All Qualifications</option>
+                {uniqueQualifications.map((q) => (
+                  <option key={q} value={q}>
+                    {q}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <h4 className="font-bold text-slate-700 dark:text-slate-300">Blood Group</h4>
+              <select
+                value={filters.bloodGroup}
+                onChange={(e) => {
+                  setFilters((prev) => ({ ...prev, bloodGroup: e.target.value }));
+                  setCurrentPage(1);
+                }}
+                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100 cursor-pointer"
+              >
+                <option value="ALL">All Blood Groups</option>
+                {BLOOD_GROUPS.map((bg) => (
+                  <option key={bg} value={bg}>
+                    {bg}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {/* Community / Stakeholder Groups (Preserved from INDIATA) */}
+          <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-1.5 text-xs">
+            <h4 className="font-bold text-slate-700 dark:text-slate-300">
+              Community / Stakeholder Groups
+            </h4>
+            <CommunityGroupDropdown
+              selectedGroups={filters.communityGroups}
+              onToggleGroup={handleToggleCommunityGroup}
+              onClearAll={handleClearCommunityGroups}
+              onSelectAll={handleSelectAllCommunityGroups}
+              align="full"
+            />
+          </div>
+        </div>
+      ) : isFilterPanelOpen ? (
         <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-xs space-y-4 animate-fade-in">
           {/* Header */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800/80 pb-3">
@@ -2865,7 +4872,7 @@ export function VoterManagementView({
             </div>
           </div>
         </div>
-      )}
+      ) : null}
 
       {/* ===================================================================== */}
       {/* SECTION 4: TABLE HEADER & TOOLBAR                                    */}
@@ -2933,8 +4940,193 @@ export function VoterManagementView({
         </div>
 
         {/* ===================================================================== */}
-        {/* SECTION 5: ELECTORS DATA TABLE (MATCHING SCREENSHOTS 3, 4, 5)        */}
+        {/* SECTION 5: ELECTORS DATA TABLE                                       */}
         {/* ===================================================================== */}
+        {portalMode === "CANDIDATE" ? (
+          <div className="w-full overflow-x-hidden">
+            <table className="w-full table-auto text-left border-collapse text-xs">
+              <thead>
+                <tr className="bg-slate-50/80 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider text-[10px]">
+                  <th className="py-3 px-2.5">ID</th>
+                  <th className="py-3 px-2.5">Voter Name</th>
+                  <th className="py-3 px-2">Age</th>
+                  <th className="py-3 px-2">Gender</th>
+                  <th className="py-3 px-2.5">EPIC</th>
+                  <th className="py-3 px-2.5">Mobile</th>
+                  <th className="py-3 px-2">Booth No</th>
+                  <th className="py-3 px-2.5">Karyakarta</th>
+                  <th className="py-3 px-2.5 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 font-medium">
+                {paginatedElectors.length > 0 ? (
+                  paginatedElectors.map((elector) => {
+                    const allocs = getAllocationsForElector(elector.id || elector.voterCode);
+                    const commStatus = getElectorCommunityStatus(elector.id || elector.voterCode);
+
+                    return (
+                      <tr
+                        key={elector.id}
+                        className="hover:bg-blue-50/30 dark:hover:bg-slate-800/40 transition-colors"
+                      >
+                        {/* ID */}
+                        <td className="py-2.5 px-2.5 font-mono text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                          {elector.voterCode || elector.id}
+                        </td>
+
+                        {/* Voter Name (with Part, Sr, Rel & Community badges) */}
+                        <td className="py-2.5 px-2.5">
+                          <div className="space-y-0.5 min-w-0">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <button
+                                type="button"
+                                onClick={() => handleOpenVoterProfile(elector)}
+                                className="font-bold text-slate-900 dark:text-white hover:text-blue-600 dark:hover:text-blue-400 text-left transition-colors cursor-pointer"
+                              >
+                                {elector.fullName}
+                              </button>
+                              {elector.hindiName && (
+                                <span className="text-[10px] font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700">
+                                  {elector.hindiName}
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="text-[10px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5 flex-wrap">
+                              <span className="px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 font-semibold text-slate-700 dark:text-slate-300">
+                                Part: {elector.partNo}
+                              </span>
+                              <span className="px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 font-semibold text-slate-700 dark:text-slate-300">
+                                Sr: {elector.serialNo}
+                              </span>
+                              <span>
+                                Rel: {elector.relativeName}
+                              </span>
+                            </div>
+
+                            {allocs.length > 0 ? (
+                              <div className="flex items-center gap-1 flex-wrap pt-0.5">
+                                {allocs.map((a) => (
+                                  <span
+                                    key={a.id}
+                                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800"
+                                  >
+                                    <Users className="w-2.5 h-2.5" />
+                                    <span>{a.groupName.split("/")[0]?.trim()}</span>
+                                  </span>
+                                ))}
+                              </div>
+                            ) : commStatus === "NOT_ASSOCIATED" ? (
+                              <span className="inline-block px-1.5 py-0.5 rounded text-[9px] font-semibold text-amber-700 bg-amber-50 border border-amber-200">
+                                Not Associated
+                              </span>
+                            ) : commStatus === "NOT_DISCLOSED" ? (
+                              <span className="inline-block px-1.5 py-0.5 rounded text-[9px] font-medium text-slate-500 bg-slate-100 border border-slate-200">
+                                Not Disclosed
+                              </span>
+                            ) : null}
+                          </div>
+                        </td>
+
+                        {/* Age */}
+                        <td className="py-2.5 px-2 font-mono font-bold text-slate-800 dark:text-slate-200">
+                          {elector.age}
+                        </td>
+
+                        {/* Gender */}
+                        <td className="py-2.5 px-2">
+                          <span
+                            className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                              elector.gender === "MALE"
+                                ? "bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-400 border border-blue-200 dark:border-blue-900/50"
+                                : elector.gender === "FEMALE"
+                                ? "bg-pink-50 dark:bg-pink-950/60 text-pink-700 dark:text-pink-400 border border-pink-200 dark:border-pink-900/50"
+                                : "bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-400 border border-purple-200 dark:border-purple-900/50"
+                            }`}
+                          >
+                            {elector.gender === "MALE" ? "Male" : elector.gender === "FEMALE" ? "Female" : "Other"}
+                          </span>
+                        </td>
+
+                        {/* EPIC */}
+                        <td className="py-2.5 px-2.5">
+                          <div className="inline-flex items-center gap-1">
+                            <span className="font-mono text-[11px] font-bold text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-1.5 py-0.5 rounded">
+                              {elector.epicNumber}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => handleCopyEpic(elector.epicNumber)}
+                              className="p-0.5 text-slate-400 hover:text-slate-600 cursor-pointer"
+                              title="Copy EPIC ID"
+                            >
+                              <Copy className="w-3 h-3" />
+                            </button>
+                          </div>
+                        </td>
+
+                        {/* Mobile */}
+                        <td className="py-2.5 px-2.5">
+                          {elector.mobile ? (
+                            <a
+                              href={`tel:${elector.mobile}`}
+                              className="inline-flex items-center gap-1 font-mono text-[11px] text-blue-600 dark:text-blue-400 hover:underline"
+                            >
+                              <span>{elector.mobile}</span>
+                            </a>
+                          ) : (
+                            <span className="text-slate-400 text-[11px]">No mobile</span>
+                          )}
+                        </td>
+
+                        {/* Booth No */}
+                        <td className="py-2.5 px-2">
+                          <span className="inline-flex items-center font-mono text-[11px] font-bold text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-900/50 px-1.5 py-0.5 rounded">
+                            #{elector.boothNumber}
+                          </span>
+                        </td>
+
+                        {/* Karyakarta */}
+                        <td className="py-2.5 px-2.5 text-[11px] text-slate-700 dark:text-slate-300">
+                          {elector.karyakartaName || "-"}
+                        </td>
+
+                        {/* Actions */}
+                        <td className="py-2.5 px-2.5 text-right">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenVoterProfile(elector)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#F98800] hover:bg-[#e57c00] text-white font-bold rounded-lg text-[11px] transition-colors shadow-xs cursor-pointer"
+                            title="View complete voter profile"
+                          >
+                            <Eye className="w-3 h-3" />
+                            <span>View</span>
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })
+                ) : (
+                  <tr>
+                    <td colSpan={9} className="py-12 text-center text-slate-500 dark:text-slate-400">
+                      <Users className="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto mb-2" />
+                      <p className="font-semibold text-xs text-slate-700 dark:text-slate-200">
+                        No voters found matching your filters
+                      </p>
+                      <button
+                        type="button"
+                        onClick={handleClearAllIncludingSearch}
+                        className="mt-3 px-3 py-1 bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 rounded-lg text-xs font-bold hover:bg-blue-100 transition-colors cursor-pointer"
+                      >
+                        Clear All Filters
+                      </button>
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
@@ -3169,6 +5361,7 @@ export function VoterManagementView({
             </tbody>
           </table>
         </div>
+        )}
 
         {/* ===================================================================== */}
         {/* SECTION 6: PAGINATION BAR                                            */}

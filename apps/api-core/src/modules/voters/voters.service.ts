@@ -147,10 +147,89 @@ export class VotersService {
     if (query.isKeyInfluencer !== undefined) where.isKeyInfluencer = query.isKeyInfluencer;
     if (query.isImportant !== undefined) where.isImportant = query.isImportant;
     if (query.isFavourite !== undefined) where.isFavourite = query.isFavourite;
+    if (query.isDeceased !== undefined) where.isDeceased = query.isDeceased;
+    if (query.isOutside !== undefined) where.isOutside = query.isOutside;
     if (query.familyId) where.familyId = query.familyId;
 
+    // Extended Multi-Attribute Filters (Total Voters Cards & Advanced Panel)
+    const andConditions: Prisma.VoterWhereInput[] = [];
+    if (query.hasMobile === true) {
+      andConditions.push({ phone: { not: null } }, { NOT: { phone: "" } });
+    } else if (query.hasMobile === false) {
+      andConditions.push({ OR: [{ phone: null }, { phone: "" }] });
+    }
+    if (query.hasEmail === true) {
+      andConditions.push({ email: { not: null } }, { NOT: { email: "" } });
+    } else if (query.hasEmail === false) {
+      andConditions.push({ OR: [{ email: null }, { email: "" }] });
+    }
+    if (query.hasKaryakarta === true) {
+      andConditions.push({ assignedKaryakartaId: { not: null } });
+    } else if (query.hasKaryakarta === false) {
+      andConditions.push({ assignedKaryakartaId: null });
+    }
+    if (query.hasScheme === true) {
+      andConditions.push({ scheme: { not: null } }, { NOT: { scheme: "" } });
+    }
+    if (query.namePrefix && query.namePrefix.trim() && query.namePrefix.toUpperCase() !== "ALL") {
+      andConditions.push({ name: { startsWith: query.namePrefix.trim() } });
+    }
+    if (query.surname && query.surname.trim() && query.surname.toUpperCase() !== "ALL") {
+      andConditions.push({ name: { endsWith: query.surname.trim() } });
+    }
+    if (query.voterName && query.voterName.trim()) {
+      const vn = query.voterName.trim();
+      andConditions.push({
+        OR: [
+          { name: { contains: vn } },
+          { marathiName: { contains: vn } },
+          { relativeName: { contains: vn } },
+        ],
+      });
+    }
+    if (query.prabhaag && query.prabhaag.trim()) {
+      andConditions.push({ prabhaag: query.prabhaag.trim() });
+    }
+    if (query.ward && query.ward.trim()) {
+      andConditions.push({ ward: query.ward.trim() });
+    }
+    if (query.electoralPart && query.electoralPart.trim()) {
+      andConditions.push({ electoralPart: query.electoralPart.trim() });
+    }
+    if (query.assignedKaryakartaId && query.assignedKaryakartaId.trim()) {
+      andConditions.push({ assignedKaryakartaId: query.assignedKaryakartaId.trim() });
+    }
+    if (query.dobMonth !== undefined) {
+      const mm = String(query.dobMonth).padStart(2, "0");
+      andConditions.push({
+        OR: [{ dob: { contains: `-${mm}-` } }, { dob: { contains: `/${mm}/` } }],
+      });
+    }
+    if (query.scheme && query.scheme.trim()) {
+      andConditions.push({ scheme: { contains: query.scheme.trim() } });
+    }
+    if (query.caste && query.caste.trim()) {
+      andConditions.push({ caste: query.caste.trim() });
+    }
+    if (query.occupation && query.occupation.trim()) {
+      andConditions.push({ occupation: query.occupation.trim() });
+    }
+    if (query.qualification && query.qualification.trim()) {
+      andConditions.push({ qualification: query.qualification.trim() });
+    }
+    if (query.epicId && query.epicId.trim()) {
+      andConditions.push({ epicId: { contains: query.epicId.trim() } });
+    }
+    if (query.houseNo && query.houseNo.trim()) {
+      andConditions.push({ houseNo: { contains: query.houseNo.trim() } });
+    }
+
+    if (andConditions.length > 0) {
+      where.AND = andConditions;
+    }
+
     const page = Math.max(1, query.page || 1);
-    const limit = Math.min(100, Math.max(1, query.limit || 20));
+    const limit = Math.min(500, Math.max(1, query.limit || 20));
     const skip = (page - 1) * limit;
 
     const sortOrder: Prisma.SortOrder = query.sortOrder === "desc" ? "desc" : "asc";

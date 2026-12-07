@@ -88,10 +88,11 @@ export class TicketsController {
   @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN, UserRole.KARYAKARTA)
   async update(
     @TenantId() tenantId: string,
+    @CurrentUser() user: AuthenticatedUser,
     @Param("id") id: string,
     @Body(new ZodValidationPipe(UpdateTicketDtoSchema)) dto: UpdateTicketDto,
   ) {
-    return this.surveysService.updateTicket(tenantId, id, dto);
+    return this.surveysService.updateTicket(tenantId, id, dto, user.id);
   }
 
   /**

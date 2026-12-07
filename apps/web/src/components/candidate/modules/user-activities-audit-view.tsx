@@ -1,152 +1,174 @@
 "use client";
 
-import React, { useState } from "react";
-import { Search, Download, Eye, X } from "lucide-react";
+import React, { useState, useEffect, useMemo } from "react";
+import {
+  Search,
+  Download,
+  Eye,
+  X,
+  RefreshCw,
+  ShieldCheck,
+  Clock,
+  ArrowRight,
+  Database,
+} from "lucide-react";
 import { useToast } from "@/context/toast-context";
+import {
+  AuditEventRecord,
+  AuditSourceCategory,
+  SEED_SYNCED_AUDIT_LOGS,
+  isVisibleToCandidateAudit,
+  loadSyncedCandidateAuditLogs,
+  loadPendingKaryakartaSyncQueue,
+  syncAndMergePendingKaryakartaQueue,
+} from "@/lib/audit-sync";
 
-export interface AuditEventRecord {
-  id: string;
-  timestamp: string;
-  actor: string;
-  role: string;
-  module: string;
-  action: string;
-  relatedRecord: string;
-  ipAddress: string;
-  device: string;
-  outcome: "SUCCESS" | "FAILED" | "WARNING";
-  details: string;
-}
+export type { AuditEventRecord };
 
-export const SEED_AUDIT_LOGS: AuditEventRecord[] = [
-  {
-    id: "aud-1092",
-    timestamp: "2024-04-18 10:42:15",
-    actor: "Adv. Vikram Patil (Candidate)",
-    role: "CANDIDATE_ADMIN",
-    module: "Total Voters",
-    action: "EXPORT_VOTER_LIST_CSV",
-    relatedRecord: "Booth #101 (Navbharat High School)",
-    ipAddress: "192.168.1.105 (Pune)",
-    device: "Chrome / Windows 11",
-    outcome: "SUCCESS",
-    details: "Exported CSV containing 1,142 verified voter records for field printing.",
-  },
-  {
-    id: "aud-1091",
-    timestamp: "2024-04-18 10:20:00",
-    actor: "Sachin Babar (Prabhaag Incharge)",
-    role: "PRABHAAG_INCHARGE",
-    module: "Office & Issues",
-    action: "CREATE_OFFICE_TICKET",
-    relatedRecord: "Ticket #TKT-9210 (Water Supply)",
-    ipAddress: "114.143.120.45 (Pune Mobile)",
-    device: "Mobile Safari / iOS 17",
-    outcome: "SUCCESS",
-    details: "Logged priority citizen grievance regarding municipal pipeline pressure.",
-  },
-  {
-    id: "aud-1090",
-    timestamp: "2024-04-18 09:12:44",
-    actor: "Dr. Sameer Deshpande (War Room Head)",
-    role: "WAR_ROOM_HEAD",
-    module: "Campaign Control",
-    action: "DISPATCH_CAMPAIGN_BROADCAST",
-    relatedRecord: "CMP-01 (Voter Slip Broadcast)",
-    ipAddress: "192.168.1.120 (War Room Server)",
-    device: "Firefox / Ubuntu 22.04",
-    outcome: "SUCCESS",
-    details: "Initiated 4,500 WhatsApp message dispatches with dynamic slip payload.",
-  },
-  {
-    id: "aud-1089",
-    timestamp: "2024-04-18 08:35:10",
-    actor: "Ganesh Patil",
-    role: "KARYAKARTA",
-    module: "Users & Karyakarta",
-    action: "SUBMIT_UPDATE_REQUEST",
-    relatedRecord: "User ID #kar-102",
-    ipAddress: "157.34.89.210 (Jio 5G)",
-    device: "Android App / Chrome Mobile",
-    outcome: "SUCCESS",
-    details: "Submitted request to update primary mobile number.",
-  },
-  {
-    id: "aud-1088",
-    timestamp: "2024-04-17 19:40:02",
-    actor: "Pooja Jadhav",
-    role: "KARYAKARTA",
-    module: "Live Field Map",
-    action: "LOG_SURVEY_LOCATION",
-    relatedRecord: "Voter #MH34089211",
-    ipAddress: "106.213.14.77 (Airtel 4G)",
-    device: "Indata Karyakarta App",
-    outcome: "SUCCESS",
-    details: "Survey location marked at Ideal Colony coordinates.",
-  },
-  {
-    id: "aud-1087",
-    timestamp: "2024-04-17 17:15:33",
-    actor: "Mahesh Thorat",
-    role: "DATA_OPERATOR",
-    module: "Total Voters",
-    action: "BULK_DELETE_ATTEMPT",
-    relatedRecord: "Booth #108 Roll",
-    ipAddress: "192.168.1.189",
-    device: "Chrome / Windows 10",
-    outcome: "FAILED",
-    details: "Unauthorized bulk deletion rejected by role policy. Alert flagged to Super Admin.",
-  },
+type CategoryFilterTab = "ALL" | AuditSourceCategory;
+
+const CATEGORY_TABS: { id: CategoryFilterTab; label: string }[] = [
+  { id: "ALL", label: "All Operations" },
+  { id: "CANDIDATE_PORTAL", label: "Candidate Portal" },
+  { id: "KARYAKARTA_APP", label: "Karyakarta App" },
+  { id: "CAMPAIGN_SETTINGS", label: "Campaign & Settings" },
+  { id: "DATA_ROLL_SYNC", label: "Data & Roll Syncs" },
 ];
+
+const SOURCE_LABELS: Record<AuditSourceCategory, { label: string; cls: string }> = {
+  CANDIDATE_PORTAL: {
+    label: "Candidate Portal",
+    cls: "bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800",
+  },
+  KARYAKARTA_APP: {
+    label: "Karyakarta App",
+    cls: "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800",
+  },
+  CAMPAIGN_SETTINGS: {
+    label: "Campaign & Settings",
+    cls: "bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-800",
+  },
+  DATA_ROLL_SYNC: {
+    label: "Data & Roll Syncs",
+    cls: "bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800",
+  },
+};
 
 export function UserActivitiesAuditView() {
   const { showToast } = useToast();
-  const [logs] = useState<AuditEventRecord[]>(SEED_AUDIT_LOGS);
+  const [logs, setLogs] = useState<AuditEventRecord[]>(() =>
+    SEED_SYNCED_AUDIT_LOGS.filter(isVisibleToCandidateAudit)
+  );
+  const [pendingQueueCount, setPendingQueueCount] = useState<number>(0);
+  const [isSyncing, setIsSyncing] = useState<boolean>(false);
+
+  const [categoryTab, setCategoryTab] = useState<CategoryFilterTab>("ALL");
   const [searchTerm, setSearchTerm] = useState("");
   const [moduleFilter, setModuleFilter] = useState("ALL");
   const [outcomeFilter, setOutcomeFilter] = useState("ALL");
   const [selectedEvent, setSelectedEvent] = useState<AuditEventRecord | null>(null);
 
-  const filteredLogs = logs.filter((item) => {
-    const matchesSearch =
-      item.actor.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      item.action.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      item.relatedRecord.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      item.details.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      item.ipAddress.toLowerCase().includes(searchTerm.toLowerCase());
+  useEffect(() => {
+    const hydrate = () => {
+      setLogs(loadSyncedCandidateAuditLogs());
+      setPendingQueueCount(loadPendingKaryakartaSyncQueue().length);
+    };
+    hydrate();
+    window.addEventListener("storage", hydrate);
+    return () => window.removeEventListener("storage", hydrate);
+  }, []);
 
-    const matchesModule = moduleFilter === "ALL" || item.module === moduleFilter;
-    const matchesOutcome = outcomeFilter === "ALL" || item.outcome === outcomeFilter;
+  const uniqueModules = useMemo(() => {
+    const s = new Set<string>();
+    logs.forEach((l) => {
+      if (l.module) s.add(l.module);
+    });
+    return Array.from(s).sort();
+  }, [logs]);
 
-    return matchesSearch && matchesModule && matchesOutcome;
-  });
+  const filteredLogs = useMemo(() => {
+    return logs.filter((item) => {
+      // Strictly enforce sync gate so unsynced Karyakarta activities never surface
+      if (!isVisibleToCandidateAudit(item)) return false;
+
+      if (categoryTab !== "ALL" && item.sourceCategory !== categoryTab) return false;
+
+      const q = searchTerm.trim().toLowerCase();
+      const matchesSearch =
+        !q ||
+        item.actor.toLowerCase().includes(q) ||
+        item.action.toLowerCase().includes(q) ||
+        item.operationDescription.toLowerCase().includes(q) ||
+        item.relatedRecord.toLowerCase().includes(q) ||
+        item.details.toLowerCase().includes(q) ||
+        item.ipAddress.toLowerCase().includes(q);
+
+      const matchesModule = moduleFilter === "ALL" || item.module === moduleFilter;
+      const matchesOutcome = outcomeFilter === "ALL" || item.outcome === outcomeFilter;
+
+      return matchesSearch && matchesModule && matchesOutcome;
+    });
+  }, [logs, categoryTab, searchTerm, moduleFilter, outcomeFilter]);
+
+  const handleSyncAndMergeKaryakartaDb = () => {
+    if (pendingQueueCount === 0 || isSyncing) {
+      showToast(
+        "info",
+        "Master Database Up to Date",
+        "All associated Karyakarta app databases are already synced and merged."
+      );
+      return;
+    }
+
+    setIsSyncing(true);
+    setTimeout(() => {
+      const { mergedCount, updatedLogs } = syncAndMergePendingKaryakartaQueue();
+      setLogs(updatedLogs);
+      setPendingQueueCount(0);
+      setIsSyncing(false);
+      showToast(
+        "success",
+        "Karyakarta DB Synced & Merged",
+        `${mergedCount} Karyakarta operation(s) merged into master database and unlocked with dual timestamps in Audit Log & Recent Activity Feed.`
+      );
+    }, 250);
+  };
 
   const handleExportCsv = () => {
     const headers = [
       "Event ID",
-      "Timestamp",
-      "Actor",
+      "Original Action Timestamp",
+      "Master DB Sync Timestamp",
+      "Source Category",
+      "Performed By",
       "Role",
       "Module",
-      "Action",
+      "Action Code",
+      "Operation Description",
+      "Before / After Changes",
       "Related Record",
-      "IP",
       "Outcome",
-      "Details",
     ];
 
-    const rows = filteredLogs.map((e) => [
-      e.id,
-      e.timestamp,
-      `"${e.actor}"`,
-      e.role,
-      e.module,
-      e.action,
-      `"${e.relatedRecord}"`,
-      e.ipAddress,
-      e.outcome,
-      `"${e.details}"`,
-    ]);
+    const rows = filteredLogs.map((e) => {
+      const diffText = (e.beforeAfter || [])
+        .map((d) => `${d.field}: ${d.before} -> ${d.after}`)
+        .join("; ");
+      return [
+        e.id,
+        e.timestamp,
+        e.syncedAt || e.timestamp,
+        e.sourceCategory,
+        `"${e.actor}"`,
+        e.role,
+        e.module,
+        e.action,
+        `"${e.operationDescription}"`,
+        `"${diffText}"`,
+        `"${e.relatedRecord}"`,
+        e.outcome,
+      ];
+    });
 
     const csvContent =
       "data:text/csv;charset=utf-8," +
@@ -157,71 +179,145 @@ export function UserActivitiesAuditView() {
     link.setAttribute("href", encodedUri);
     link.setAttribute(
       "download",
-      `Indata_Audit_Log_${new Date().toISOString().slice(0, 10)}.csv`
+      `Indiata_Audit_Log_${new Date().toISOString().slice(0, 10)}.csv`
     );
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
 
-    showToast("success", "Export Complete", `Exported ${filteredLogs.length} audit log events to CSV.`);
+    showToast(
+      "success",
+      "Export Complete",
+      `Exported ${filteredLogs.length} synchronized audit log events to CSV.`
+    );
   };
 
   return (
-    <div className="space-y-6 pb-12 animate-fade-in select-none">
+    <div className="space-y-5 pb-12 animate-fade-in">
       {/* HEADER CARD */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white dark:bg-[#151E2D] p-5 rounded-2xl border border-slate-200 dark:border-[#29364A] shadow-xs">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-              Compliance & Security
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-xs font-bold text-slate-500 dark:text-[#94A3B8] uppercase tracking-wider">
+              Centralized Governance &amp; Compliance
             </span>
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 text-sky-800 border border-sky-200">
-              Sample Audit Events
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+              <ShieldCheck className="w-3 h-3" />
+              <span>Sync-Gated Visibility Active</span>
             </span>
+            {pendingQueueCount > 0 && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                <Database className="w-3 h-3" />
+                <span>{pendingQueueCount} Unsynced Karyakarta Batch(es) Held Back</span>
+              </span>
+            )}
           </div>
-          <h1 className="text-xl md:text-2xl font-extrabold text-slate-900 mt-1">
-            User Activities & Security Audit Trail
+          <h1 className="text-xl md:text-2xl font-extrabold text-slate-900 dark:text-white mt-1">
+            Audit Log &amp; Synchronized Activity History
           </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Cryptographic ledger tracking voter lookups, CSV downloads, ticket assignments, and administrative actions.
+          <p className="text-xs text-slate-500 dark:text-[#94A3B8] mt-0.5">
+            Chronological history across Candidate Portal updates, campaigns, settings, roll syncs, and merged Karyakarta mobile app operations.
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={handleExportCsv}
-          className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs transition-colors shadow-xs cursor-pointer shrink-0"
-        >
-          <Download className="w-4 h-4" />
-          <span>Export Audit Trail CSV</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={handleSyncAndMergeKaryakartaDb}
+            disabled={isSyncing}
+            className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+              pendingQueueCount > 0
+                ? "bg-amber-500 hover:bg-amber-600 text-white border-amber-600 shadow-xs"
+                : "bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-100"
+            }`}
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? "animate-spin" : ""}`} />
+            <span>
+              {pendingQueueCount > 0
+                ? `Sync & Merge Karyakarta DB (${pendingQueueCount})`
+                : "Verify Master DB Sync"}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs transition-colors shadow-xs cursor-pointer"
+          >
+            <Download className="w-4 h-4" />
+            <span>Export Audit CSV</span>
+          </button>
+        </div>
       </div>
 
-      {/* SEARCH & FILTERS BAR */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col md:flex-row gap-3">
+      {/* SYNC-GATE INFO BANNER */}
+      <div className="p-3.5 rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800/60 flex items-start gap-2.5 text-xs">
+        <ShieldCheck className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
+        <p className="text-slate-700 dark:text-slate-300 leading-relaxed">
+          <strong className="text-slate-900 dark:text-white">Database Synchronization Policy:</strong>{" "}
+          Karyakarta app actions are withheld from both this Audit Log and the War Room Recent Activity Feed until their updated mobile database is successfully synced and merged into the Candidate&apos;s master database. Each synced Karyakarta record preserves both its <strong>Original Action Timestamp</strong> and <strong>Master DB Sync Timestamp</strong>.
+        </p>
+      </div>
+
+      {/* CATEGORY FILTER TABS */}
+      <div className="flex items-center gap-2 flex-wrap">
+        {CATEGORY_TABS.map((tab) => {
+          const isActive = categoryTab === tab.id;
+          const count =
+            tab.id === "ALL"
+              ? logs.filter(isVisibleToCandidateAudit).length
+              : logs.filter((l) => isVisibleToCandidateAudit(l) && l.sourceCategory === tab.id).length;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setCategoryTab(tab.id)}
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer flex items-center gap-1.5 ${
+                isActive
+                  ? "bg-[#2563EB] text-white border-[#2563EB] shadow-xs"
+                  : "bg-white dark:bg-[#151E2D] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-[#29364A] hover:bg-slate-50 dark:hover:bg-slate-800"
+              }`}
+            >
+              <span>{tab.label}</span>
+              <span
+                className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                  isActive
+                    ? "bg-white/20 text-white"
+                    : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400"
+                }`}
+              >
+                {count}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* SEARCH & SECONDARY FILTERS BAR */}
+      <div className="bg-white dark:bg-[#151E2D] p-4 rounded-2xl border border-slate-200 dark:border-[#29364A] shadow-xs flex flex-col md:flex-row gap-3">
         <div className="flex-1 relative">
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
-            placeholder="Search audit trail by actor, action, IP, or details..."
+            placeholder="Search audit log by operation, actor, record, or change summary..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-blue-500 focus:bg-white text-slate-800"
+            className="w-full pl-10 pr-4 py-2 bg-slate-50 dark:bg-[#0B101A] border border-slate-200 dark:border-[#29364A] rounded-xl text-xs focus:ring-2 focus:ring-blue-500 text-slate-800 dark:text-white"
           />
         </div>
 
-        <div className="w-full md:w-48">
+        <div className="w-full md:w-52">
           <select
             value={moduleFilter}
             onChange={(e) => setModuleFilter(e.target.value)}
-            className="w-full py-2 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-700 focus:ring-2 focus:ring-blue-500 cursor-pointer"
+            className="w-full py-2 px-3 bg-slate-50 dark:bg-[#0B101A] border border-slate-200 dark:border-[#29364A] rounded-xl text-xs font-medium text-slate-700 dark:text-white focus:ring-2 focus:ring-blue-500 cursor-pointer"
           >
             <option value="ALL">All Modules</option>
-            <option value="Total Voters">Total Voters</option>
-            <option value="Office & Issues">Office & Issues</option>
-            <option value="Campaign Control">Campaign Control</option>
-            <option value="Users & Karyakarta">Users & Karyakarta</option>
-            <option value="Live Field Map">Live Field Map</option>
+            {uniqueModules.map((mod) => (
+              <option key={mod} value={mod}>
+                {mod}
+              </option>
+            ))}
           </select>
         </div>
 
@@ -229,7 +325,7 @@ export function UserActivitiesAuditView() {
           <select
             value={outcomeFilter}
             onChange={(e) => setOutcomeFilter(e.target.value)}
-            className="w-full py-2 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-700 focus:ring-2 focus:ring-blue-500 cursor-pointer"
+            className="w-full py-2 px-3 bg-slate-50 dark:bg-[#0B101A] border border-slate-200 dark:border-[#29364A] rounded-xl text-xs font-medium text-slate-700 dark:text-white focus:ring-2 focus:ring-blue-500 cursor-pointer"
           >
             <option value="ALL">All Outcomes</option>
             <option value="SUCCESS">Success</option>
@@ -240,77 +336,134 @@ export function UserActivitiesAuditView() {
       </div>
 
       {/* AUDIT LOG TABLE */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+      <div className="bg-white dark:bg-[#151E2D] rounded-2xl border border-slate-200 dark:border-[#29364A] shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr className="bg-slate-50 text-slate-600 font-bold border-b border-slate-200 uppercase tracking-wider text-[11px]">
-                <th className="py-3 px-4">Timestamp</th>
-                <th className="py-3 px-4">User / Actor</th>
+              <tr className="bg-slate-50 dark:bg-[#0B101A] text-slate-600 dark:text-slate-400 font-bold border-b border-slate-200 dark:border-[#29364A] uppercase tracking-wider text-[10px]">
+                <th className="py-3 px-4">Date / Time &amp; Sync Status</th>
+                <th className="py-3 px-4">Performed By</th>
                 <th className="py-3 px-4">Module</th>
-                <th className="py-3 px-4">Action / Event</th>
-                <th className="py-3 px-4">Related Record</th>
-                <th className="py-3 px-4">IP & Device</th>
+                <th className="py-3 px-4">Operation Description</th>
+                <th className="py-3 px-4">Before &rarr; After Changes</th>
                 <th className="py-3 px-4">Outcome</th>
-                <th className="py-3 px-4 text-right">Details</th>
+                <th className="py-3 px-4 text-right">Inspect</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-slate-700">
-              {filteredLogs.map((item) => (
-                <tr key={item.id} className="hover:bg-slate-50 transition-colors">
-                  <td className="py-3 px-4 font-mono text-slate-500 whitespace-nowrap">
-                    {item.timestamp}
-                  </td>
-                  <td className="py-3 px-4">
-                    <span className="font-bold text-slate-900 block">{item.actor}</span>
-                    <span className="text-[10px] text-slate-400 font-semibold uppercase tracking-wide">
-                      {item.role}
-                    </span>
-                  </td>
-                  <td className="py-3 px-4">
-                    <span className="px-2 py-0.5 rounded font-bold text-[10px] bg-slate-100 text-slate-800">
-                      {item.module}
-                    </span>
-                  </td>
-                  <td className="py-3 px-4 font-mono font-semibold text-blue-700">
-                    {item.action}
-                  </td>
-                  <td className="py-3 px-4 font-medium text-slate-800 max-w-xs truncate">
-                    {item.relatedRecord}
-                  </td>
-                  <td className="py-3 px-4 text-[11px] text-slate-500 whitespace-nowrap">
-                    <span className="block font-mono">{item.ipAddress}</span>
-                    <span className="text-[10px] text-slate-400">{item.device}</span>
-                  </td>
-                  <td className="py-3 px-4">
-                    <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                        item.outcome === "SUCCESS"
-                          ? "bg-emerald-100 text-emerald-800"
-                          : item.outcome === "FAILED"
-                          ? "bg-rose-100 text-rose-800"
-                          : "bg-amber-100 text-amber-800"
-                      }`}
-                    >
-                      {item.outcome}
-                    </span>
-                  </td>
-                  <td className="py-3 px-4 text-right">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedEvent(item)}
-                      className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
-                      title="Inspect Event Payload"
-                    >
-                      <Eye className="w-4 h-4" />
-                    </button>
-                  </td>
-                </tr>
-              ))}
+            <tbody className="divide-y divide-slate-100 dark:divide-[#29364A] text-slate-700 dark:text-slate-300">
+              {filteredLogs.map((item) => {
+                const srcMeta = SOURCE_LABELS[item.sourceCategory];
+                return (
+                  <tr
+                    key={item.id}
+                    className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors"
+                  >
+                    {/* Date/Time & Sync Timestamp */}
+                    <td className="py-3 px-4 whitespace-nowrap space-y-1">
+                      <div className="font-mono text-[11px] font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1">
+                        <Clock className="w-3 h-3 text-slate-400" />
+                        <span>Action: {item.timestamp}</span>
+                      </div>
+                      {item.sourceCategory === "KARYAKARTA_APP" && item.syncedAt && (
+                        <div className="font-mono text-[10px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 px-1.5 py-0.5 rounded inline-block">
+                          DB Synced: {item.syncedAt}
+                        </div>
+                      )}
+                    </td>
+
+                    {/* Performed By */}
+                    <td className="py-3 px-4">
+                      <span className="font-bold text-slate-900 dark:text-white block">
+                        {item.actor}
+                      </span>
+                      <div className="flex items-center gap-1.5 mt-0.5">
+                        <span className="text-[10px] text-slate-400 font-semibold uppercase tracking-wide">
+                          {item.role}
+                        </span>
+                        <span className={`px-1.5 py-0.2 rounded border text-[9px] font-bold ${srcMeta.cls}`}>
+                          {srcMeta.label}
+                        </span>
+                      </div>
+                    </td>
+
+                    {/* Module */}
+                    <td className="py-3 px-4 whitespace-nowrap">
+                      <span className="px-2 py-0.5 rounded font-bold text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200">
+                        {item.module}
+                      </span>
+                    </td>
+
+                    {/* Operation Description */}
+                    <td className="py-3 px-4 max-w-xs">
+                      <span className="font-semibold text-slate-900 dark:text-white block">
+                        {item.operationDescription}
+                      </span>
+                      <span className="text-[10px] font-mono text-blue-600 dark:text-blue-400 block mt-0.5">
+                        {item.action} • {item.relatedRecord}
+                      </span>
+                    </td>
+
+                    {/* Before -> After Changes */}
+                    <td className="py-3 px-4 max-w-xs">
+                      {item.beforeAfter && item.beforeAfter.length > 0 ? (
+                        <div className="space-y-1">
+                          {item.beforeAfter.slice(0, 2).map((diff, idx) => (
+                            <div
+                              key={idx}
+                              className="text-[11px] flex items-center gap-1 flex-wrap bg-slate-50 dark:bg-slate-800/70 px-2 py-1 rounded border border-slate-200 dark:border-slate-700"
+                            >
+                              <span className="font-bold text-slate-600 dark:text-slate-300">
+                                {diff.field}:
+                              </span>
+                              <span className="text-rose-600 dark:text-rose-400 line-through">
+                                {diff.before}
+                              </span>
+                              <ArrowRight className="w-3 h-3 text-slate-400 shrink-0" />
+                              <span className="text-emerald-700 dark:text-emerald-400 font-bold">
+                                {diff.after}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <span className="text-[11px] text-slate-400">{item.details}</span>
+                      )}
+                    </td>
+
+                    {/* Outcome */}
+                    <td className="py-3 px-4 whitespace-nowrap">
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          item.outcome === "SUCCESS"
+                            ? "bg-emerald-100 text-emerald-800"
+                            : item.outcome === "FAILED"
+                            ? "bg-rose-100 text-rose-800"
+                            : "bg-amber-100 text-amber-800"
+                        }`}
+                      >
+                        {item.outcome}
+                      </span>
+                    </td>
+
+                    {/* Inspect */}
+                    <td className="py-3 px-4 text-right">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedEvent(item)}
+                        className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
+                        title="Inspect Operation & Diff"
+                      >
+                        <Eye className="w-4 h-4" />
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+
               {filteredLogs.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="py-12 text-center text-slate-400">
-                    No audit trail events match your filter criteria.
+                  <td colSpan={7} className="py-12 text-center text-slate-400">
+                    No synchronized audit log entries match the active filters.
                   </td>
                 </tr>
               )}
@@ -322,14 +475,14 @@ export function UserActivitiesAuditView() {
       {/* EVENT INSPECTOR MODAL */}
       {selectedEvent && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-fade-in">
-          <div className="bg-white rounded-3xl shadow-xl max-w-lg w-full border border-slate-200 overflow-hidden p-6 animate-scale-up">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
+          <div className="bg-white dark:bg-[#151E2D] rounded-3xl shadow-xl max-w-lg w-full border border-slate-200 dark:border-[#29364A] overflow-hidden p-6 animate-scale-up">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 mb-4">
               <div>
                 <span className="text-[10px] font-mono text-slate-400 block">
-                  {selectedEvent.id}
+                  {selectedEvent.id} • {SOURCE_LABELS[selectedEvent.sourceCategory].label}
                 </span>
-                <h3 className="font-bold text-slate-900 text-base">
-                  Security Audit Event Record
+                <h3 className="font-bold text-slate-900 dark:text-white text-base">
+                  Audit Operation Record
                 </h3>
               </div>
               <button
@@ -342,65 +495,83 @@ export function UserActivitiesAuditView() {
             </div>
 
             <div className="space-y-3 text-xs">
-              <div className="grid grid-cols-2 gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
+              <div className="grid grid-cols-2 gap-2.5 bg-slate-50 dark:bg-slate-800/70 p-3 rounded-xl border border-slate-200 dark:border-slate-700">
                 <div>
-                  <span className="text-slate-400 block text-[10px]">Actor:</span>
-                  <span className="font-bold text-slate-900">{selectedEvent.actor}</span>
-                </div>
-                <div>
-                  <span className="text-slate-400 block text-[10px]">Timestamp:</span>
-                  <span className="font-mono text-slate-800">{selectedEvent.timestamp}</span>
+                  <span className="text-slate-400 block text-[10px]">Performed By:</span>
+                  <span className="font-bold text-slate-900 dark:text-white">
+                    {selectedEvent.actor}
+                  </span>
                 </div>
                 <div>
                   <span className="text-slate-400 block text-[10px]">Module:</span>
-                  <span className="font-bold text-blue-700">{selectedEvent.module}</span>
+                  <span className="font-bold text-blue-700 dark:text-blue-400">
+                    {selectedEvent.module}
+                  </span>
                 </div>
                 <div>
-                  <span className="text-slate-400 block text-[10px]">Outcome:</span>
-                  <span
-                    className={`font-bold ${
-                      selectedEvent.outcome === "SUCCESS"
-                        ? "text-emerald-700"
-                        : selectedEvent.outcome === "FAILED"
-                        ? "text-rose-700"
-                        : "text-amber-700"
-                    }`}
-                  >
-                    {selectedEvent.outcome}
+                  <span className="text-slate-400 block text-[10px]">Original Action Timestamp:</span>
+                  <span className="font-mono text-slate-800 dark:text-slate-200">
+                    {selectedEvent.timestamp}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-slate-400 block text-[10px]">Master DB Sync Timestamp:</span>
+                  <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400">
+                    {selectedEvent.syncedAt || selectedEvent.timestamp}
                   </span>
                 </div>
               </div>
 
               <div>
-                <span className="font-bold text-slate-800 block mb-1">
-                  Action Identifier:
+                <span className="font-bold text-slate-800 dark:text-slate-200 block mb-1">
+                  Operation Description:
                 </span>
-                <p className="font-mono bg-slate-100 p-2 rounded-lg text-slate-800">
-                  {selectedEvent.action}
+                <p className="p-2.5 bg-slate-50 dark:bg-slate-800/70 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-medium">
+                  {selectedEvent.operationDescription}
                 </p>
               </div>
 
-              <div>
-                <span className="font-bold text-slate-800 block mb-1">
-                  Related Record Context:
-                </span>
-                <p className="p-2 bg-slate-50 rounded-lg border border-slate-200 text-slate-700">
-                  {selectedEvent.relatedRecord}
-                </p>
-              </div>
+              {selectedEvent.beforeAfter && selectedEvent.beforeAfter.length > 0 && (
+                <div>
+                  <span className="font-bold text-slate-800 dark:text-slate-200 block mb-1">
+                    Before &amp; After Changes:
+                  </span>
+                  <div className="space-y-1.5">
+                    {selectedEvent.beforeAfter.map((diff, idx) => (
+                      <div
+                        key={idx}
+                        className="p-2 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2"
+                      >
+                        <span className="font-bold text-slate-700 dark:text-slate-300">
+                          {diff.field}
+                        </span>
+                        <div className="flex items-center gap-1.5 font-mono text-[11px]">
+                          <span className="text-rose-600 dark:text-rose-400 line-through">
+                            {diff.before}
+                          </span>
+                          <ArrowRight className="w-3 h-3 text-slate-400" />
+                          <span className="text-emerald-700 dark:text-emerald-400 font-bold">
+                            {diff.after}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               <div>
-                <span className="font-bold text-slate-800 block mb-1">
-                  Payload Audit Details:
+                <span className="font-bold text-slate-800 dark:text-slate-200 block mb-1">
+                  Audit Details &amp; Related Record:
                 </span>
-                <p className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-slate-600 leading-relaxed">
+                <p className="p-3 bg-slate-50 dark:bg-slate-800/70 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 leading-relaxed">
                   {selectedEvent.details}
                 </p>
               </div>
 
-              <div className="text-[11px] text-slate-400 pt-2 border-t border-slate-100">
+              <div className="text-[11px] text-slate-400 pt-2 border-t border-slate-100 dark:border-slate-800">
                 <span>
-                  Client Signature: {selectedEvent.ipAddress} • {selectedEvent.device}
+                  Origin: {selectedEvent.ipAddress} • {selectedEvent.device}
                 </span>
               </div>
             </div>
@@ -409,7 +580,7 @@ export function UserActivitiesAuditView() {
               <button
                 type="button"
                 onClick={() => setSelectedEvent(null)}
-                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition-colors cursor-pointer"
+                className="px-4 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-200 font-bold rounded-xl text-xs transition-colors cursor-pointer"
               >
                 Close Inspector
               </button>

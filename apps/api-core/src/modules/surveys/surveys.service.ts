@@ -2,8 +2,10 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  Optional,
 } from "@nestjs/common";
 import { PrismaService } from "../../prisma/prisma.service";
+import { CampaignsService } from "../campaigns/campaigns.service";
 import {
   SurveyQueryDto,
   CreateSurveyDto,
@@ -27,7 +29,10 @@ import { Prisma } from "@prisma/client";
 
 @Injectable()
 export class SurveysService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly campaignsService?: CampaignsService,
+  ) {}
 
   // ==========================================================================
   // 1. DOORSTEP FIELD SURVEYS & VISITS
@@ -646,10 +651,25 @@ export class SurveysService {
     });
   }
 
-  async updateTicket(tenantId: string, id: string, dto: UpdateTicketDto) {
+  async updateTicket(
+    tenantId: string,
+    id: string,
+    dto: UpdateTicketDto,
+    actorId?: string,
+  ) {
     const existing = await this.findTicketById(tenantId, id);
 
-    return this.prisma.issueTicket.update({
+    const wasAlreadyResolved =
+      existing.status === TicketStatus.RESOLVED ||
+      existing.status === TicketStatus.CLOSED;
+    const isTransitioningToResolved =
+      dto.status === TicketStatus.RESOLVED && !wasAlreadyResolved;
+    const recipientPhone =
+      existing.voterPhone?.trim() || existing.voter?.phone?.trim() || "";
+    const hasValidPhone =
+      recipientPhone.length > 0 && recipientPhone.toUpperCase() !== "N/A";
+
+    const updated = await this.prisma.issueTicket.update({
       where: { id: existing.id },
       data: {
         ...(dto.title !== undefined && { title: dto.title }),
@@ -664,13 +684,68 @@ export class SurveysService {
       },
       include: {
         voter: {
-          select: { id: true, name: true, epicId: true, boothNumber: true },
+          select: { id: true, name: true, epicId: true, boothNumber: true, phone: true },
         },
         karyakarta: {
           select: { id: true, name: true, phone: true },
         },
       },
     });
+
+    // Strict Single-Send Trigger: Only dispatch once when status transitions -> RESOLVED
+    // with notifyVoter checked and a valid mobile number on file.
+    let notificationDispatch: Record<string, unknown> | null = null;
+    if (isTransitioningToResolved && dto.notifyVoter === true && hasValidPhone) {
+      const priorNotification = await this.prisma.auditLog.findFirst({
+        where: {
+          organizationId: tenantId,
+          resource: "OfficeTickets",
+          resourceId: existing.id,
+          action: "TICKET_RESOLVED_NOTIFY",
+        },
+        select: { id: true },
+      });
+
+      if (!priorNotification && this.campaignsService) {
+        const dispatchResult =
+          await this.campaignsService.dispatchTicketResolutionNotification({
+            tenantId,
+            actorId: actorId || existing.karyakartaId || "SYSTEM",
+            ticketId: existing.id,
+            ticketNumber: existing.ticketNumber,
+            voterName: existing.voterName || existing.voter?.name || "Citizen",
+            voterPhone: recipientPhone,
+            category: existing.category,
+            channel: dto.notificationChannel,
+          });
+
+        notificationDispatch = dispatchResult;
+
+        await this.prisma.auditLog.create({
+          data: {
+            organizationId: tenantId,
+            userId: actorId || null,
+            action: "TICKET_RESOLVED_NOTIFY",
+            resource: "OfficeTickets",
+            resourceId: existing.id,
+            diff: JSON.stringify({
+              ticketNumber: existing.ticketNumber,
+              previousStatus: existing.status,
+              newStatus: TicketStatus.RESOLVED,
+              recipientPhone,
+              channel: dispatchResult.channel,
+              campaignLogId: dispatchResult.campaignLogId,
+              dispatchedAt: dispatchResult.dispatchedAt,
+            }),
+          },
+        });
+      }
+    }
+
+    return {
+      ...updated,
+      notificationDispatch,
+    };
   }
 
   async deleteTicket(tenantId: string, id: string) {

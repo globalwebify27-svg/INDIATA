@@ -132,6 +132,8 @@ export const UpdateTicketDtoSchema = z.object({
   assignedTo: z.string().trim().max(150).optional(),
   resolutionNotes: z.string().trim().optional(),
   attachments: z.string().trim().optional(),
+  notifyVoter: z.boolean().optional(),
+  notificationChannel: z.enum(["SMS", "WHATSAPP"]).optional(),
 });
 
 export type UpdateTicketDto = z.infer<typeof UpdateTicketDtoSchema>;
