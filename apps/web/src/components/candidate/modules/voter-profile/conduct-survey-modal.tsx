@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { ClipboardCheck, HelpCircle, MapPin, Plus, X, WifiOff, CloudUpload } from "lucide-react";
 import type { ElectorRecord } from "../voter-management-view";
 import { useMasterFilterOptions } from "@/lib/master-options";
@@ -136,8 +136,14 @@ export function ConductSurveyModal({
   const [estimatedVoteInfluenceCount, setEstimatedVoteInfluenceCount] = useState("");
   const [psychologyNote, setPsychologyNote] = useState("");
 
+  const prevOpenRef = useRef(false);
+  const prevVoterIdRef = useRef(voter.id);
+
   useEffect(() => {
-    if (isOpen) {
+    const justOpened = isOpen && !prevOpenRef.current;
+    const voterChangedWhileOpen = isOpen && prevVoterIdRef.current !== voter.id;
+
+    if (justOpened || voterChangedWhileOpen) {
       setMobile(voter.mobile || "+91 97654 32110");
       setResidencyStatus(
         voter.isDeceased
@@ -146,26 +152,28 @@ export function ConductSurveyModal({
           ? "Shifted / Outside Constituency"
           : residencyOptions[0] || "Living at Address"
       );
+      setConfirmedFamilyVotes(4);
       setPrimaryOccupation(voter.occupation || occupationOptions[0] || "Business");
+      setEmploymentStatus(employmentOptions[0] || "Self-Employed / Business Owner");
+      setIncomeTier(incomeOptions[2] || "Middle Income Tier (MIG)");
       setSelectedSchemes(initialSchemes);
+      setNeedsSchemeHelp(false);
       setSelectedCommunities(
         initialCommunityGroups.length > 0 ? initialCommunityGroups : ["Not Disclosed"]
       );
+      setCommunityToAdd("");
       setOrientationLabel(
         CODE_TO_ORIENTATION_LABEL[initialPoliticalLeaning] || "Neutral / Undecided"
       );
       setEstimatedVoteInfluenceCount("");
       setPsychologyNote("");
     }
-  }, [
-    isOpen,
-    voter,
-    initialPoliticalLeaning,
-    initialSchemes,
-    initialCommunityGroups,
-    residencyOptions,
-    occupationOptions,
-  ]);
+
+    prevOpenRef.current = isOpen;
+    prevVoterIdRef.current = voter.id;
+    // Only reset local draft state when opening the modal or switching voters
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, voter.id]);
 
   if (!isOpen) return null;
 

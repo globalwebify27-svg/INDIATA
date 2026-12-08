@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 export type MasterFilterCategory =
   | "Political Interest / Orientation"
@@ -173,7 +173,12 @@ export function loadMasterFilterOptions(): MasterFilterOptionRecord[] {
     if (!raw) return INITIAL_MASTER_OPTIONS;
     const parsed = JSON.parse(raw);
     if (Array.isArray(parsed) && parsed.length > 0) {
-      return [...parsed].sort((a, b) => (a.sortOrder ?? 999) - (b.sortOrder ?? 999));
+      const existingCategories = new Set(parsed.map((item) => item?.category));
+      const missingSeedItems = INITIAL_MASTER_OPTIONS.filter(
+        (seed) => !existingCategories.has(seed.category)
+      );
+      const merged = missingSeedItems.length > 0 ? [...parsed, ...missingSeedItems] : parsed;
+      return [...merged].sort((a, b) => (a.sortOrder ?? 999) - (b.sortOrder ?? 999));
     }
     return INITIAL_MASTER_OPTIONS;
   } catch {
@@ -215,15 +220,28 @@ export function useMasterFilterOptions() {
     };
   }, []);
 
-  const updateAndPersist = (next: MasterFilterOptionRecord[]) => {
+  const updateAndPersist = useCallback((next: MasterFilterOptionRecord[]) => {
     const normalized = next.map((item, idx) => ({ ...item, sortOrder: idx + 1 }));
     setOptions(normalized);
     saveMasterFilterOptions(normalized);
-  };
+  }, []);
+
+  const activeByCategory = useMemo(() => {
+    const map = {} as Record<MasterFilterCategory, string[]>;
+    for (const cat of MASTER_CATEGORIES_LIST) {
+      map[cat] = getActiveOptionsByCategory(options, cat);
+    }
+    return map;
+  }, [options]);
+
+  const getActiveNames = useCallback(
+    (cat: MasterFilterCategory) => activeByCategory[cat] ?? [],
+    [activeByCategory]
+  );
 
   return {
     masterOptions: options,
     setMasterOptions: updateAndPersist,
-    getActiveNames: (cat: MasterFilterCategory) => getActiveOptionsByCategory(options, cat),
+    getActiveNames,
   };
 }
