@@ -256,7 +256,9 @@ export function SuperAdminPortal() {
 
       {/* 5. Candidate Requests & Enquiries */}
       {(activeNav === "candidate-requests" || activeNav === "enquiries") && (
-        <CandidateRequestsView />
+        <CandidateRequestsView
+          initialTab={activeNav === "enquiries" ? "enquiries" : "leads"}
+        />
       )}
 
       {/* 6. Distributor Partners & Applications */}

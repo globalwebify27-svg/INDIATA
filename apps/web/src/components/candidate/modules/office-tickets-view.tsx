@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useToast } from "@/context/toast-context";
 import { apiFetch } from "@/lib/api-client";
+import { useMasterFilterOptions } from "@/lib/master-options";
 
 // ============================================================================
 // DATA MODELS
@@ -227,6 +228,8 @@ const ELECTORAL_ROLL_DIRECTORY: LinkedVoterRecord[] = [
 
 export function OfficeTicketsView() {
   const { showToast } = useToast();
+  const { getActiveNames } = useMasterFilterOptions();
+  const grievanceCategories = getActiveNames("Grievance / Issue Category");
 
   const [tickets, setTickets] = useState<TicketRecord[]>(INITIAL_TICKETS);
   const [statusFilter, setStatusFilter] = useState("ALL");
@@ -713,13 +716,11 @@ export function OfficeTicketsView() {
             className="w-full py-2 pl-3 pr-8 bg-slate-50 dark:bg-[#0B101A] border border-slate-200 dark:border-[#29364A] rounded-xl text-xs font-medium text-slate-700 dark:text-white focus:ring-2 focus:ring-blue-500 appearance-none cursor-pointer"
           >
             <option value="ALL">All Categories</option>
-            <option value="Water Supply">Water Supply</option>
-            <option value="Roads &amp; Infrastructure">Roads &amp; Infrastructure</option>
-            <option value="Pension">Pension</option>
-            <option value="Electricity">Electricity</option>
-            <option value="Sanitation">Sanitation</option>
-            <option value="Ration &amp; Civil Supplies">Ration &amp; Civil Supplies</option>
-            <option value="Healthcare">Healthcare</option>
+            {grievanceCategories.map((catName) => (
+              <option key={catName} value={catName}>
+                {catName}
+              </option>
+            ))}
           </select>
           <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
         </div>
@@ -1281,13 +1282,11 @@ export function OfficeTicketsView() {
                     onChange={(e) => setCategory(e.target.value)}
                     className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-medium focus:ring-2 focus:ring-blue-500 cursor-pointer"
                   >
-                    <option value="Water Supply">Water Supply</option>
-                    <option value="Roads &amp; Infrastructure">Roads &amp; Infrastructure</option>
-                    <option value="Pension">Pension</option>
-                    <option value="Electricity">Electricity</option>
-                    <option value="Sanitation">Sanitation</option>
-                    <option value="Ration &amp; Civil Supplies">Ration &amp; Civil Supplies</option>
-                    <option value="Healthcare">Healthcare</option>
+                    {grievanceCategories.map((catName) => (
+                      <option key={catName} value={catName}>
+                        {catName}
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div>

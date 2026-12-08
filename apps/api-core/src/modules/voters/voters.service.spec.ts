@@ -124,6 +124,35 @@ describe("VotersService", () => {
         }),
       );
     });
+
+    it("should enforce booth & serialNumber range when Karyakarta has JSON serial scope", async () => {
+      prisma.user.findUnique.mockResolvedValue({
+        assignedBooths: JSON.stringify({
+          booths: ["101"],
+          serialFrom: 1,
+          serialTo: 250,
+        }),
+      });
+      prisma.voter.findMany.mockResolvedValue([]);
+      prisma.voter.count.mockResolvedValue(0);
+
+      await service.findAll(mockKaryakartaUser, {
+        page: 1,
+        limit: 20,
+        sortBy: "serialNumber",
+        sortOrder: "asc",
+      });
+
+      expect(prisma.voter.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            organizationId: "org-kasba-01",
+            boothNumber: { in: ["101"] },
+            serialNumber: { gte: 1, lte: 250 },
+          }),
+        }),
+      );
+    });
   });
 
   describe("getStats", () => {

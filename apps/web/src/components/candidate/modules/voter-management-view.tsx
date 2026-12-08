@@ -37,6 +37,8 @@ import {
 } from "lucide-react";
 import { useToast } from "@/context/toast-context";
 import { apiFetch } from "@/lib/api-client";
+import { useMasterFilterOptions } from "@/lib/master-options";
+import { appendCandidateAuditEvent } from "@/lib/audit-sync";
 import { VoterProfileDetailView as ContinuousVoterProfileView } from "./voter-profile-detail-view";
 
 // ============================================================================
@@ -1178,6 +1180,7 @@ export function VoterManagementView({
   cadreUserId,
 }: VoterManagementViewProps = {}) {
   const { showToast } = useToast();
+  const { getActiveNames } = useMasterFilterOptions();
 
   // Local state of electors for reactive updates (defaults to seed, replaced by live DB)
   const [electors, setElectors] = useState<ElectorRecord[]>(SEED_ELECTORS);
@@ -1294,6 +1297,22 @@ export function VoterManagementView({
             reason: reason || (nextVoted ? "Polling Booth Turnout Verification" : "Authorized Status Correction"),
           };
           const nextAudit = [...(e.votingAuditTrail || []), auditEntry];
+
+          appendCandidateAuditEvent({
+            module: "Live Polling",
+            action: nextVoted ? "MARK_VOTER_VOTED" : "REVERT_VOTER_TURNOUT",
+            operationDescription: `${nextVoted ? "Marked VOTED" : "Corrected to NOT_VOTED"} for ${e.fullName} (${e.epicNumber})`,
+            relatedRecord: `EPIC ${e.epicNumber} • Booth #${e.boothNumber}`,
+            auditType: "ELECTION_LIVE_POLLING",
+            sourceCategory: portalMode === "KARYAKARTA" ? "KARYAKARTA_APP" : "CANDIDATE_PORTAL",
+            isKaryakartaAppUnsynced: portalMode === "KARYAKARTA",
+            beforeAfter: [
+              { field: "Turnout Status", before: auditEntry.previousStatus, after: auditEntry.newStatus },
+            ],
+            details: auditEntry.reason || "Election-day turnout tracking update.",
+            feedTag: "SYSTEM",
+            feedLocation: `Booth #${e.boothNumber}`,
+          });
 
           showToast(
             nextVoted ? "success" : "info",
@@ -1751,6 +1770,17 @@ export function VoterManagementView({
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    appendCandidateAuditEvent({
+      module: "Analytical Reports",
+      action: "EXPORT_VOTER_LIST_CSV",
+      operationDescription: `Exported ${listToExport.length} voters from Total Voters to CSV`,
+      relatedRecord: `Total_Voters_Export (${listToExport.length} rows)`,
+      auditType: "DATA_EXPORT_REPORT",
+      sourceCategory: portalMode === "KARYAKARTA" ? "KARYAKARTA_APP" : "CANDIDATE_PORTAL",
+      isKaryakartaAppUnsynced: portalMode === "KARYAKARTA",
+      details: `Downloaded Total Voters CSV export with ${listToExport.length} elector record(s).`,
+      feedTag: "SYSTEM",
+    });
     showToast("success", "Export Complete", `Exported ${listToExport.length} voters to CSV successfully.`);
   };
 
@@ -1850,35 +1880,26 @@ export function VoterManagementView({
       .sort((a, b) => b.count - a.count || a.surname.localeCompare(b.surname));
   }, [electors]);
 
+  const masterCastes = getActiveNames("Caste / Social Category");
+  const masterOccupations = getActiveNames("Primary Occupation");
+  const masterSchemes = getActiveNames("Government Welfare Schemes");
+  const masterQualifications = getActiveNames("Educational Qualification");
+
   const uniqueCastes = useMemo(() => {
-    const s = new Set<string>(["Agri", "Kunbi", "Koli", "Maratha", "Brahmin", "OBC", "SC (Neo-Buddhist)", "Muslim (OBC)"]);
+    const s = new Set<string>([...masterCastes, "Agri", "Kunbi", "Koli"]);
     electors.forEach((e) => {
       if (e.caste?.trim()) s.add(e.caste.trim());
     });
     return Array.from(s);
-  }, [electors]);
+  }, [electors, masterCastes]);
 
   const uniqueOccupations = useMemo(() => {
-    const s = new Set<string>([
-      "Business",
-      "Hardware Store Owner",
-      "Private Service",
-      "School Teacher",
-      "Teacher",
-      "Senior Electrical Engineer, MSEDCL",
-      "Auto Rickshaw Driver",
-      "Homemaker",
-      "Student",
-      "Retired",
-      "Shopkeeper",
-      "Government Servant",
-      "Private Employee",
-    ]);
+    const s = new Set<string>(masterOccupations);
     electors.forEach((e) => {
       if (e.occupation?.trim() && e.occupation !== "N/A") s.add(e.occupation.trim());
     });
     return Array.from(s);
-  }, [electors]);
+  }, [electors, masterOccupations]);
 
   const uniqueColors = useMemo(() => {
     const s = new Set<string>(["Green", "Red", "Yellow", "Grey", "Blue", "Orange", "Purple", "Slate"]);
@@ -1889,43 +1910,22 @@ export function VoterManagementView({
   }, [electors]);
 
   const uniqueSchemes = useMemo(() => {
-    const s = new Set<string>([
-      "Ayushman Bharat",
-      "PM Awas Yojana",
-      "PM Mudra Loan",
-      "Majhi Ladki Bahin Yojana",
-      "Mahatma Phule Jan Arogya",
-      "Jan Arogya Yojana",
-      "Youth Apprenticeship Scheme",
-      "Senior Citizen Concession",
-      "PM-Kisan",
-    ]);
+    const s = new Set<string>(masterSchemes);
     electors.forEach((e) => {
       e.schemeBeneficiary?.forEach((sc) => {
         if (sc.trim()) s.add(sc.trim());
       });
     });
     return Array.from(s);
-  }, [electors]);
+  }, [electors, masterSchemes]);
 
   const uniqueQualifications = useMemo(() => {
-    const s = new Set<string>([
-      "Below 10th",
-      "Secondary (10th)",
-      "Higher Secondary (12th)",
-      "Diploma / ITI",
-      "Undergraduate",
-      "Graduate",
-      "Engineering Graduate",
-      "Post Graduate",
-      "Doctorate",
-      "Professional (MBBS/LLB/CA)",
-    ]);
+    const s = new Set<string>(masterQualifications);
     electors.forEach((e) => {
       if (e.qualification?.trim()) s.add(e.qualification.trim());
     });
     return Array.from(s);
-  }, [electors]);
+  }, [electors, masterQualifications]);
 
   const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
   const BIRTH_MONTHS = [
@@ -2713,6 +2713,7 @@ export function VoterManagementView({
     return (
       <ContinuousVoterProfileView
         voter={selectedVoter}
+        portalMode={portalMode}
         onBack={() => {
           setSelectedVoter(null);
           if (typeof window !== "undefined") {
@@ -2726,6 +2727,14 @@ export function VoterManagementView({
         isElectionActive={isElectionDayActive}
         onToggleTurnout={handleToggleTurnout}
         onToggleElectionActive={() => setIsElectionDayActive((prev) => !prev)}
+        onVoterUpdated={(updated) => {
+          setElectors((prev) =>
+            prev.map((row) => (row.id === updated.id ? { ...row, ...updated } : row))
+          );
+          setSelectedVoter((prev) =>
+            prev && prev.id === updated.id ? { ...prev, ...updated } : prev
+          );
+        }}
       />
     );
   }

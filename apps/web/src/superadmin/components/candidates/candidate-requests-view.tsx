@@ -9,17 +9,37 @@ import {
 import { superAdminApi } from "../../services/superadmin-api";
 import { useToast } from "@/context/toast-context";
 import { CandidateRequestItem, EnquiryRecord } from "../../types/superadmin.types";
+import {
+  loadQuotaRequests,
+  approveQuotaRequestAsSuperAdmin,
+  rejectQuotaRequestAsSuperAdmin,
+  formatQuotaBreakdown,
+  QUOTA_UPDATED_EVENT,
+  type QuotaRequestRecord,
+} from "@/lib/quota-requests";
 
-export function CandidateRequestsView() {
+export function CandidateRequestsView({
+  initialTab = "leads",
+}: {
+  initialTab?: "leads" | "enquiries";
+} = {}) {
   const { toast } = useToast();
-  const [activeTab, setActiveTab] = useState<"leads" | "enquiries">("leads");
+  const [activeTab, setActiveTab] = useState<"leads" | "enquiries">(initialTab);
   const [leads, setLeads] = useState<CandidateRequestItem[]>([]);
   const [enquiries, setEnquiries] = useState<EnquiryRecord[]>([]);
+  const [quotaRequests, setQuotaRequests] = useState<QuotaRequestRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
+  const [rejectModalReq, setRejectModalReq] = useState<QuotaRequestRecord | null>(null);
+  const [rejectReason, setRejectReason] = useState("");
+
+  useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab]);
 
   const loadData = async () => {
     setLoading(true);
+    setQuotaRequests(loadQuotaRequests());
     try {
       const [leadsRes, enqRes] = await Promise.all([
         superAdminApi.getCandidateRequests(),
@@ -36,6 +56,13 @@ export function CandidateRequestsView() {
 
   useEffect(() => {
     loadData();
+    const sync = () => setQuotaRequests(loadQuotaRequests());
+    window.addEventListener(QUOTA_UPDATED_EVENT, sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener(QUOTA_UPDATED_EVENT, sync);
+      window.removeEventListener("storage", sync);
+    };
   }, []);
 
   const handleLeadAction = async (id: string, action: "approve" | "decline") => {
@@ -110,7 +137,7 @@ export function CandidateRequestsView() {
                 : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
             }`}
           >
-            Quota Enquiries ({enquiries.filter((e) => e.status === "Pending" || e.status === "Under Review").length})
+            Quota Requests ({quotaRequests.filter((q) => q.status === "PENDING_SUPER_ADMIN").length + enquiries.filter((e) => e.status === "Pending" || e.status === "Under Review").length})
           </button>
         </div>
       </div>
@@ -206,70 +233,232 @@ export function CandidateRequestsView() {
           </table>
         </div>
       ) : (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs">
-          <table className="w-full text-left text-xs text-slate-600 dark:text-slate-300">
-            <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase text-[10px] font-bold border-b border-slate-200 dark:border-slate-800">
-              <tr>
-                <th className="p-4">Candidate</th>
-                <th className="p-4">Request Type &amp; Category</th>
-                <th className="p-4">Requested Quota</th>
-                <th className="p-4">Remarks</th>
-                <th className="p-4">Status</th>
-                <th className="p-4 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {filteredEnquiries.map((enq) => (
-                <tr key={enq.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition">
-                  <td className="p-4">
-                    <div className="font-bold text-slate-900 dark:text-white">{enq.candidateName}</div>
-                    <div className="text-[10px] font-mono text-slate-400">{enq.candidateId}</div>
-                  </td>
-                  <td className="p-4">
-                    <div className="font-semibold text-slate-800 dark:text-slate-200">{enq.type}</div>
-                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-950/40 text-[#2087FE] font-bold">
-                      {enq.category}
-                    </span>
-                  </td>
-                  <td className="p-4 font-bold text-slate-900 dark:text-white">{enq.requestedQuantity}</td>
-                  <td className="p-4 text-[11px] text-slate-500 max-w-xs truncate">{enq.remarks}</td>
-                  <td className="p-4">
-                    <span
-                      className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                        enq.status === "Approved" || enq.status === "Completed"
-                          ? "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400"
-                          : enq.status === "Rejected"
-                          ? "bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-400"
-                          : "bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400"
-                      }`}
-                    >
-                      {enq.status}
-                    </span>
-                  </td>
-                  <td className="p-4 text-right">
-                    {enq.status !== "Completed" && enq.status !== "Approved" ? (
-                      <div className="flex items-center justify-end gap-1.5">
-                        <button
-                          onClick={() => handleEnquiryAction(enq.id, "Approved")}
-                          className="px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition shadow-xs"
-                        >
-                          Approve Quota
-                        </button>
-                        <button
-                          onClick={() => handleEnquiryAction(enq.id, "Rejected")}
-                          className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 transition"
-                        >
-                          Reject
-                        </button>
-                      </div>
-                    ) : (
-                      <span className="text-[11px] text-emerald-600 font-bold">✓ Fulfilled</span>
-                    )}
-                  </td>
+        <div className="space-y-6">
+          {/* Candidate Quota Approval Queue (Synced with Candidate Billing) */}
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs">
+            <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+              <div>
+                <h3 className="font-bold text-sm text-slate-900 dark:text-white">
+                  Candidate Channel Quota Approval Queue ({quotaRequests.length})
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  Approving atomically credits the Candidate&apos;s WhatsApp, SMS, or AI Voice balance.
+                </p>
+              </div>
+            </div>
+            <table className="w-full text-left text-xs text-slate-600 dark:text-slate-300">
+              <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase text-[10px] font-bold border-b border-slate-200 dark:border-slate-800">
+                <tr>
+                  <th className="p-4">Req ID &amp; Time</th>
+                  <th className="p-4">Candidate &amp; Constituency</th>
+                  <th className="p-4">Plan / Channel</th>
+                  <th className="p-4">Requested Quota</th>
+                  <th className="p-4">Est. Amount</th>
+                  <th className="p-4">Remarks</th>
+                  <th className="p-4">Status</th>
+                  <th className="p-4 text-right">Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {quotaRequests
+                  .filter(
+                    (q) =>
+                      !searchTerm.trim() ||
+                      q.candidateName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                      q.constituencyName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                      q.planOrChannelLabel.toLowerCase().includes(searchTerm.toLowerCase())
+                  )
+                  .map((req) => (
+                    <tr key={req.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition">
+                      <td className="p-4">
+                        <div className="font-mono font-bold text-[#2087FE]">{req.id}</div>
+                        <div className="text-[10px] font-mono text-slate-400">{req.submittedAt}</div>
+                      </td>
+                      <td className="p-4">
+                        <div className="font-bold text-slate-900 dark:text-white">{req.candidateName}</div>
+                        <div className="text-[10px] text-slate-500">{req.constituencyName}</div>
+                      </td>
+                      <td className="p-4 font-semibold text-slate-800 dark:text-slate-200">
+                        {req.planOrChannelLabel}
+                      </td>
+                      <td className="p-4 font-mono font-bold text-slate-900 dark:text-white">
+                        {formatQuotaBreakdown(req)}
+                      </td>
+                      <td className="p-4 font-mono font-bold text-slate-900 dark:text-white">
+                        ₹{req.estimatedAmountInr.toLocaleString("en-IN")}
+                      </td>
+                      <td className="p-4 text-[11px] text-slate-500 max-w-xs truncate">
+                        {req.remarks || "—"}
+                      </td>
+                      <td className="p-4">
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                            req.status === "APPROVED_CREDITED"
+                              ? "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400"
+                              : req.status === "REJECTED"
+                              ? "bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-400"
+                              : "bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300"
+                          }`}
+                        >
+                          {req.status === "APPROVED_CREDITED"
+                            ? "APPROVED & CREDITED"
+                            : req.status === "REJECTED"
+                            ? "REJECTED"
+                            : "PENDING APPROVAL"}
+                        </span>
+                      </td>
+                      <td className="p-4 text-right">
+                        {req.status === "PENDING_SUPER_ADMIN" ? (
+                          <div className="flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const res = approveQuotaRequestAsSuperAdmin(req.id);
+                                if (res) {
+                                  setQuotaRequests(loadQuotaRequests());
+                                  toast(
+                                    `Approved ${req.id} & credited ${formatQuotaBreakdown(req)}.`,
+                                    "success"
+                                  );
+                                }
+                              }}
+                              className="px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition shadow-xs cursor-pointer"
+                            >
+                              Approve Quota
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setRejectReason("");
+                                setRejectModalReq(req);
+                              }}
+                              className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition cursor-pointer"
+                            >
+                              Reject Request
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="text-[11px] text-slate-400">
+                            {req.approvedBy || "Processed"}
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs">
+            <table className="w-full text-left text-xs text-slate-600 dark:text-slate-300">
+              <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase text-[10px] font-bold border-b border-slate-200 dark:border-slate-800">
+                <tr>
+                  <th className="p-4">Candidate</th>
+                  <th className="p-4">Request Type &amp; Category</th>
+                  <th className="p-4">Requested Quota</th>
+                  <th className="p-4">Remarks</th>
+                  <th className="p-4">Status</th>
+                  <th className="p-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {filteredEnquiries.map((enq) => (
+                  <tr key={enq.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition">
+                    <td className="p-4">
+                      <div className="font-bold text-slate-900 dark:text-white">{enq.candidateName}</div>
+                      <div className="text-[10px] font-mono text-slate-400">{enq.candidateId}</div>
+                    </td>
+                    <td className="p-4">
+                      <div className="font-semibold text-slate-800 dark:text-slate-200">{enq.type}</div>
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-950/40 text-[#2087FE] font-bold">
+                        {enq.category}
+                      </span>
+                    </td>
+                    <td className="p-4 font-bold text-slate-900 dark:text-white">{enq.requestedQuantity}</td>
+                    <td className="p-4 text-[11px] text-slate-500 max-w-xs truncate">{enq.remarks}</td>
+                    <td className="p-4">
+                      <span
+                        className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                          enq.status === "Approved" || enq.status === "Completed"
+                            ? "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400"
+                            : enq.status === "Rejected"
+                            ? "bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-400"
+                            : "bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400"
+                        }`}
+                      >
+                        {enq.status}
+                      </span>
+                    </td>
+                    <td className="p-4 text-right">
+                      {enq.status !== "Completed" && enq.status !== "Approved" ? (
+                        <div className="flex items-center justify-end gap-1.5">
+                          <button
+                            onClick={() => handleEnquiryAction(enq.id, "Approved")}
+                            className="px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition shadow-xs"
+                          >
+                            Approve Quota
+                          </button>
+                          <button
+                            onClick={() => handleEnquiryAction(enq.id, "Rejected")}
+                            className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 transition"
+                          >
+                            Reject
+                          </button>
+                        </div>
+                      ) : (
+                        <span className="text-[11px] text-emerald-600 font-bold">✓ Fulfilled</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Reject Reason Modal */}
+      {rejectModalReq && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 max-w-md w-full p-6 space-y-4 shadow-2xl">
+            <h3 className="font-bold text-base text-slate-900 dark:text-white">
+              Reject Quota Request {rejectModalReq.id}
+            </h3>
+            <p className="text-xs text-slate-500">
+              Record a reason for rejecting {rejectModalReq.candidateName}&apos;s request ({rejectModalReq.planOrChannelLabel}). Zero credits will be added.
+            </p>
+            <textarea
+              rows={3}
+              value={rejectReason}
+              onChange={(e) => setRejectReason(e.target.value)}
+              placeholder="Enter rejection reason..."
+              className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
+            />
+            <div className="flex justify-end gap-2 text-xs">
+              <button
+                type="button"
+                onClick={() => setRejectModalReq(null)}
+                className="px-4 py-2 rounded-xl border border-slate-200 font-bold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  rejectQuotaRequestAsSuperAdmin(
+                    rejectModalReq.id,
+                    rejectReason || "Rejected by Super Admin"
+                  );
+                  setQuotaRequests(loadQuotaRequests());
+                  toast(`Rejected quota request ${rejectModalReq.id}.`, "info");
+                  setRejectModalReq(null);
+                }}
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer"
+              >
+                Confirm Reject
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

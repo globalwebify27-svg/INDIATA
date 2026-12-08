@@ -68,3 +68,34 @@ export const EstimateAudienceDtoSchema = z.object({
 });
 
 export type EstimateAudienceDto = z.infer<typeof EstimateAudienceDtoSchema>;
+
+// ============================================================================
+// QUOTA REQUEST & SUPER ADMIN APPROVAL SCHEMAS
+// ============================================================================
+
+export const QuotaRequestTypeSchema = z.enum([
+  "COMBO",
+  "WHATSAPP",
+  "SMS",
+  "AI_VOICE",
+]);
+export type QuotaRequestType = z.infer<typeof QuotaRequestTypeSchema>;
+
+export const CreateQuotaRequestDtoSchema = z.object({
+  requestType: QuotaRequestTypeSchema,
+  planId: z.string().trim().optional(),
+  planName: z.string().trim().min(2).max(150),
+  candidateName: z.string().trim().max(150).optional(),
+  constituencyName: z.string().trim().max(150).optional(),
+  whatsappCredits: z.coerce.number().int().min(0).default(0),
+  smsCredits: z.coerce.number().int().min(0).default(0),
+  voiceCredits: z.coerce.number().int().min(0).default(0),
+  estimatedAmountInr: z.coerce.number().min(0),
+  remarks: z.string().trim().max(500).optional(),
+});
+export type CreateQuotaRequestDto = z.infer<typeof CreateQuotaRequestDtoSchema>;
+
+export const RejectQuotaRequestDtoSchema = z.object({
+  reason: z.string().trim().min(2, "Rejection reason is required").max(500),
+});
+export type RejectQuotaRequestDto = z.infer<typeof RejectQuotaRequestDtoSchema>;

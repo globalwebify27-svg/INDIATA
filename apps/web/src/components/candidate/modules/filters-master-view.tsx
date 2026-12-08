@@ -8,242 +8,33 @@ import {
   Trash2,
   X,
   Filter,
+  ArrowUp,
+  ArrowDown,
+  Power,
+  RefreshCw,
 } from "lucide-react";
 import { useToast } from "@/context/toast-context";
+import {
+  MASTER_CATEGORIES_LIST,
+  CATEGORY_SYNC_MAP,
+  INITIAL_MASTER_OPTIONS,
+  MasterFilterCategory,
+  MasterFilterOptionRecord,
+  useMasterFilterOptions,
+} from "@/lib/master-options";
+import { appendCandidateAuditEvent } from "@/lib/audit-sync";
 
-// ============================================================================
-// DATA MODELS & 23 SEED FILTER OPTIONS (Matching Reference Exactly)
-// ============================================================================
-
-export type FilterCategory =
-  | "Caste"
-  | "Occupation"
-  | "Scheme"
-  | "Qualification"
-  | "Custom Values";
-
-export interface FilterOptionRecord {
-  id: string;
-  category: FilterCategory;
-  name: string;
-  code: string;
-  usageCount: number;
-  description: string;
-}
-
-export const CATEGORIES_LIST: FilterCategory[] = [
-  "Caste",
-  "Occupation",
-  "Scheme",
-  "Qualification",
-  "Custom Values",
-];
-
-export const INITIAL_FILTER_OPTIONS: FilterOptionRecord[] = [
-  // Caste (6)
-  {
-    id: "flt-c1",
-    category: "Caste",
-    name: "Maratha",
-    code: "CST_MRT",
-    usageCount: 48210,
-    description: "Major agrarian & urban community across western Maharashtra",
-  },
-  {
-    id: "flt-c2",
-    category: "Caste",
-    name: "Brahmin",
-    code: "CST_BRH",
-    usageCount: 22400,
-    description: "Predominant demographic in Kothrud, Deccan & Erandwane segments",
-  },
-  {
-    id: "flt-c3",
-    category: "Caste",
-    name: "OBC (Mali, Vanjari, Dhangar)",
-    code: "CST_OBC",
-    usageCount: 31200,
-    description: "Crucial artisan and backward class voter clusters",
-  },
-  {
-    id: "flt-c4",
-    category: "Caste",
-    name: "SC (Neo-Buddhist / Matang)",
-    code: "CST_SC",
-    usageCount: 19800,
-    description: "Urban pocket communities with strong grassroots mobilization",
-  },
-  {
-    id: "flt-c5",
-    category: "Caste",
-    name: "Muslim",
-    code: "CST_MSL",
-    usageCount: 14200,
-    description: "Concentrated in central cantonment and Shivaji Nagar wards",
-  },
-  {
-    id: "flt-c6",
-    category: "Caste",
-    name: "Jain / Marwari",
-    code: "CST_JIN",
-    usageCount: 9400,
-    description: "Trading & merchant communities in commercial hubs",
-  },
-
-  // Occupation (6)
-  {
-    id: "flt-o1",
-    category: "Occupation",
-    name: "IT & Software Professional",
-    code: "OCC_IT",
-    usageCount: 38400,
-    description: "Hinjawadi & Senapati Bapat Road tech workforce",
-  },
-  {
-    id: "flt-o2",
-    category: "Occupation",
-    name: "Govt / PSU Employee",
-    code: "OCC_GOV",
-    usageCount: 16700,
-    description: "Secretariat, Postal, Defense & Railway personnel",
-  },
-  {
-    id: "flt-o3",
-    category: "Occupation",
-    name: "Business / Shop Owner",
-    code: "OCC_BIZ",
-    usageCount: 24500,
-    description: "Retailers, small-scale enterprises & service providers",
-  },
-  {
-    id: "flt-o4",
-    category: "Occupation",
-    name: "College Student",
-    code: "OCC_STU",
-    usageCount: 42100,
-    description: "Youth voters across Pune's educational institutions",
-  },
-  {
-    id: "flt-o5",
-    category: "Occupation",
-    name: "Homemaker",
-    code: "OCC_HMK",
-    usageCount: 51200,
-    description: "Key demographic for family welfare schemes",
-  },
-  {
-    id: "flt-o6",
-    category: "Occupation",
-    name: "Retired / Senior Citizen",
-    code: "OCC_RET",
-    usageCount: 29000,
-    description: "High voter turnout demographic (>82% historical)",
-  },
-
-  // Scheme (4)
-  {
-    id: "flt-s1",
-    category: "Scheme",
-    name: "Mukhyamantri Majhi Ladki Bahin Yojana",
-    code: "SCH_LBY",
-    usageCount: 38900,
-    description: "Direct benefit transfer of ₹1,500/month to eligible women",
-  },
-  {
-    id: "flt-s2",
-    category: "Scheme",
-    name: "Mahatma Jyotirao Phule Jan Arogya Yojana",
-    code: "SCH_MJP",
-    usageCount: 29400,
-    description: "Cashless medical insurance coverage up to ₹5 Lakh",
-  },
-  {
-    id: "flt-s3",
-    category: "Scheme",
-    name: "PM Awas Yojana (Urban)",
-    code: "SCH_PMAY",
-    usageCount: 8200,
-    description: "Subsidized housing loans & slum rehabilitation units",
-  },
-  {
-    id: "flt-s4",
-    category: "Scheme",
-    name: "Sanjay Gandhi Niradhar Anudan",
-    code: "SCH_SGNA",
-    usageCount: 6500,
-    description: "Pension for destitute, widows and disabled individuals",
-  },
-
-  // Qualification (4)
-  {
-    id: "flt-q1",
-    category: "Qualification",
-    name: "Post Graduate / Doctorate",
-    code: "QLF_PG",
-    usageCount: 24100,
-    description: "Engineers, Doctors, MBAs, Academics",
-  },
-  {
-    id: "flt-q2",
-    category: "Qualification",
-    name: "Graduate (Degree Holder)",
-    code: "QLF_GRD",
-    usageCount: 58200,
-    description: "Bachelor degree holders in arts, commerce, sciences",
-  },
-  {
-    id: "flt-q3",
-    category: "Qualification",
-    name: "Higher Secondary (12th Pass)",
-    code: "QLF_HSC",
-    usageCount: 34900,
-    description: "Completed junior college",
-  },
-  {
-    id: "flt-q4",
-    category: "Qualification",
-    name: "Secondary (10th Pass)",
-    code: "QLF_SSC",
-    usageCount: 28400,
-    description: "Matriculation completed",
-  },
-
-  // Custom Values (3)
-  {
-    id: "flt-v1",
-    category: "Custom Values",
-    name: "Society Committee Member",
-    code: "CST_RWA",
-    usageCount: 4200,
-    description: "RWA chairpersons and apartment management council",
-  },
-  {
-    id: "flt-v2",
-    category: "Custom Values",
-    name: "Youth Club / Ganesh Mandal Worker",
-    code: "CST_MND",
-    usageCount: 8900,
-    description: "Grassroots community festival organizers",
-  },
-  {
-    id: "flt-v3",
-    category: "Custom Values",
-    name: "Senior Citizen Club Leader",
-    code: "CST_SCC",
-    usageCount: 2100,
-    description: "Park morning groups & pensioners welfare circles",
-  },
-];
-
-// ============================================================================
-// MAIN COMPONENT: FILTERS MASTER VIEW
-// ============================================================================
+export type FilterCategory = MasterFilterCategory;
+export type FilterOptionRecord = MasterFilterOptionRecord;
+export const CATEGORIES_LIST = MASTER_CATEGORIES_LIST;
+export const INITIAL_FILTER_OPTIONS = INITIAL_MASTER_OPTIONS;
 
 export function FiltersMasterView() {
   const { showToast } = useToast();
+  const { masterOptions: options, setMasterOptions: setOptions } = useMasterFilterOptions();
 
-  const [options, setOptions] = useState<FilterOptionRecord[]>(INITIAL_FILTER_OPTIONS);
   const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
+  const [statusFilter, setStatusFilter] = useState<"ALL" | "ACTIVE" | "INACTIVE">("ALL");
   const [searchQuery, setSearchQuery] = useState<string>("");
 
   // Modal State
@@ -252,32 +43,67 @@ export function FiltersMasterView() {
   const [deleteCandidate, setDeleteCandidate] = useState<FilterOptionRecord | null>(null);
 
   // Form Fields
-  const [formCategory, setFormCategory] = useState<FilterCategory>("Caste");
+  const [formCategory, setFormCategory] = useState<FilterCategory>(
+    "Political Interest / Orientation"
+  );
   const [formName, setFormName] = useState<string>("");
   const [formCode, setFormCode] = useState<string>("");
   const [formDescription, setFormDescription] = useState<string>("");
+  const [formIsActive, setFormIsActive] = useState<boolean>(true);
 
-  // Filtered List
-  const filteredOptions = useMemo(() => {
-    return options.filter((item) => {
-      const matchCat = selectedCategory === "ALL" || item.category === selectedCategory;
-      const q = searchQuery.toLowerCase().trim();
-      const matchQuery =
-        !q ||
-        item.name.toLowerCase().includes(q) ||
-        item.code.toLowerCase().includes(q) ||
-        item.description.toLowerCase().includes(q);
-      return matchCat && matchQuery;
+  const emitFilterAudit = (
+    action: string,
+    operationDescription: string,
+    relatedRecord: string,
+    beforeAfter?: { field: string; before: string; after: string }[],
+    details?: string
+  ) => {
+    appendCandidateAuditEvent({
+      module: "Filters & Master Options",
+      action,
+      operationDescription,
+      relatedRecord,
+      auditType: "MASTER_FILTER_CHANGE",
+      sourceCategory: "CANDIDATE_PORTAL",
+      beforeAfter,
+      details: details || operationDescription,
+      feedTag: "SYSTEM",
+      feedLocation: "Master Dropdown Registry",
     });
-  }, [options, selectedCategory, searchQuery]);
+  };
+
+  // Filtered List (preserves sortOrder within each category)
+  const filteredOptions = useMemo(() => {
+    return [...options]
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .filter((item) => {
+        const matchCat = selectedCategory === "ALL" || item.category === selectedCategory;
+        const matchStatus =
+          statusFilter === "ALL" ||
+          (statusFilter === "ACTIVE" ? item.isActive : !item.isActive);
+        const q = searchQuery.toLowerCase().trim();
+        const matchQuery =
+          !q ||
+          item.name.toLowerCase().includes(q) ||
+          item.code.toLowerCase().includes(q) ||
+          item.category.toLowerCase().includes(q) ||
+          item.description.toLowerCase().includes(q);
+        return matchCat && matchStatus && matchQuery;
+      });
+  }, [options, selectedCategory, statusFilter, searchQuery]);
 
   // Open Create Modal
   const handleOpenCreate = () => {
     setEditingItem(null);
-    setFormCategory("Caste");
+    setFormCategory(
+      selectedCategory !== "ALL"
+        ? (selectedCategory as FilterCategory)
+        : "Political Interest / Orientation"
+    );
     setFormName("");
     setFormCode("");
     setFormDescription("");
+    setFormIsActive(true);
     setIsModalOpen(true);
   };
 
@@ -288,86 +114,208 @@ export function FiltersMasterView() {
     setFormName(item.name);
     setFormCode(item.code);
     setFormDescription(item.description);
+    setFormIsActive(item.isActive);
     setIsModalOpen(true);
   };
 
-  // Save (Create or Update)
+  // Save (Create or Update with duplicate check)
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formName.trim() || !formCode.trim()) {
-      showToast("error", "Validation Error", "Name and Code identifier are required.");
+    const trimmedName = formName.trim();
+    const normalizedCode = formCode.trim().toUpperCase().replace(/\s+/g, "_");
+    if (!trimmedName || !normalizedCode) {
+      showToast("error", "Validation Error", "Filter Value / Name and Code Identifier are required.");
+      return;
+    }
+
+    const duplicate = options.find(
+      (item) =>
+        item.id !== editingItem?.id &&
+        item.category === formCategory &&
+        (item.name.toLowerCase() === trimmedName.toLowerCase() ||
+          item.code.toUpperCase() === normalizedCode)
+    );
+    if (duplicate) {
+      showToast(
+        "warning",
+        "Duplicate Option Prevented",
+        `"${duplicate.name}" (${duplicate.code}) already exists under ${formCategory}.`
+      );
       return;
     }
 
     if (editingItem) {
-      setOptions((prev) =>
-        prev.map((item) =>
-          item.id === editingItem.id
-            ? {
-                ...item,
-                category: formCategory,
-                name: formName.trim(),
-                code: formCode.trim().toUpperCase(),
-                description: formDescription.trim(),
-              }
-            : item
-        )
+      const updatedList = options.map((item) =>
+        item.id === editingItem.id
+          ? {
+              ...item,
+              category: formCategory,
+              name: trimmedName,
+              code: normalizedCode,
+              description: formDescription.trim(),
+              isActive: formIsActive,
+            }
+          : item
       );
-      showToast("success", "Filter Updated", `Filter option "${formName}" updated successfully.`);
+      setOptions(updatedList);
+      emitFilterAudit(
+        "UPDATE_MASTER_FILTER_OPTION",
+        `Updated master option "${trimmedName}" in ${formCategory}`,
+        `${formCategory}: ${trimmedName}`,
+        [
+          {
+            field: "Value & Status",
+            before: `${editingItem.name} (${editingItem.code}, ${editingItem.isActive ? "Active" : "Inactive"})`,
+            after: `${trimmedName} (${normalizedCode}, ${formIsActive ? "Active" : "Inactive"})`,
+          },
+        ],
+        `Synced changes across: ${CATEGORY_SYNC_MAP[formCategory]}`
+      );
+      showToast(
+        "success",
+        "Master Option Updated",
+        `"${trimmedName}" updated and synced across connected modules.`
+      );
     } else {
+      const maxOrder = options.reduce((max, o) => Math.max(max, o.sortOrder || 0), 0);
       const newItem: FilterOptionRecord = {
-        id: `flt-custom-${Date.now()}`,
+        id: `mo-custom-${Date.now()}`,
         category: formCategory,
-        name: formName.trim(),
-        code: formCode.trim().toUpperCase(),
+        name: trimmedName,
+        code: normalizedCode,
         usageCount: 0,
         description: formDescription.trim(),
+        isActive: formIsActive,
+        sortOrder: maxOrder + 1,
       };
-      setOptions((prev) => [newItem, ...prev]);
-      showToast("success", "Filter Created", `New filter option "${formName}" created.`);
+      setOptions([...options, newItem]);
+      emitFilterAudit(
+        "ADD_MASTER_FILTER_OPTION",
+        `Added new master option "${trimmedName}" under ${formCategory}`,
+        `${formCategory}: ${trimmedName}`,
+        [{ field: "New Option", before: "NONE", after: `${trimmedName} (${normalizedCode})` }],
+        `Synced across: ${CATEGORY_SYNC_MAP[formCategory]}`
+      );
+      showToast(
+        "success",
+        "Master Option Added",
+        `"${trimmedName}" added to ${formCategory} and pushed to live dropdowns.`
+      );
     }
     setIsModalOpen(false);
+  };
+
+  // Toggle Active / Inactive
+  const handleToggleActive = (item: FilterOptionRecord) => {
+    const nextActive = !item.isActive;
+    setOptions(
+      options.map((opt) => (opt.id === item.id ? { ...opt, isActive: nextActive } : opt))
+    );
+    emitFilterAudit(
+      "TOGGLE_MASTER_FILTER_STATUS",
+      `${nextActive ? "Activated" : "Deactivated"} option "${item.name}" in ${item.category}`,
+      `${item.category}: ${item.name}`,
+      [
+        {
+          field: "Visibility",
+          before: item.isActive ? "Active" : "Inactive",
+          after: nextActive ? "Active" : "Inactive",
+        },
+      ]
+    );
+    showToast(
+      "info",
+      nextActive ? "Option Activated" : "Option Deactivated",
+      `"${item.name}" is now ${nextActive ? "visible" : "hidden"} in live dropdowns.`
+    );
+  };
+
+  // Reorder within same category
+  const handleMoveWithinCategory = (item: FilterOptionRecord, direction: "UP" | "DOWN") => {
+    const sorted = [...options].sort((a, b) => a.sortOrder - b.sortOrder);
+    const sameCategoryIndices = sorted
+      .map((opt, idx) => (opt.category === item.category ? idx : -1))
+      .filter((idx) => idx !== -1);
+    const currentPosInCat = sameCategoryIndices.findIndex(
+      (globalIdx) => sorted[globalIdx]?.id === item.id
+    );
+    const targetPosInCat = direction === "UP" ? currentPosInCat - 1 : currentPosInCat + 1;
+    if (
+      currentPosInCat === -1 ||
+      targetPosInCat < 0 ||
+      targetPosInCat >= sameCategoryIndices.length
+    ) {
+      return;
+    }
+
+    const idxA = sameCategoryIndices[currentPosInCat];
+    const idxB = sameCategoryIndices[targetPosInCat];
+    if (idxA === undefined || idxB === undefined) return;
+    const itemA = sorted[idxA];
+    const itemB = sorted[idxB];
+    if (!itemA || !itemB) return;
+    sorted[idxA] = itemB;
+    sorted[idxB] = itemA;
+
+    setOptions(sorted);
+    emitFilterAudit(
+      "REORDER_MASTER_FILTER_OPTION",
+      `Reordered "${item.name}" (${direction === "UP" ? "moved up" : "moved down"}) in ${item.category}`,
+      `${item.category}: ${item.name}`
+    );
   };
 
   // Delete Action
   const handleDeleteConfirm = () => {
     if (deleteCandidate) {
-      setOptions((prev) => prev.filter((item) => item.id !== deleteCandidate.id));
-      showToast("info", "Filter Removed", `Filter option "${deleteCandidate.name}" removed.`);
+      setOptions(options.filter((item) => item.id !== deleteCandidate.id));
+      emitFilterAudit(
+        "DELETE_MASTER_FILTER_OPTION",
+        `Deleted master option "${deleteCandidate.name}" from ${deleteCandidate.category}`,
+        `${deleteCandidate.category}: ${deleteCandidate.name}`,
+        [{ field: "Option", before: `${deleteCandidate.name} (${deleteCandidate.code})`, after: "DELETED" }]
+      );
+      showToast(
+        "info",
+        "Option Deleted",
+        `Filter option "${deleteCandidate.name}" removed from master dropdown registry.`
+      );
       setDeleteCandidate(null);
     }
   };
 
+  const activeCount = options.filter((o) => o.isActive).length;
+
   return (
-    <div className="space-y-6 pb-12 animate-fade-in text-slate-800 dark:text-slate-100">
+    <div className="space-y-5 pb-12 animate-fade-in text-slate-800 dark:text-slate-100">
       {/* ===================================================================== */}
-      {/* HEADER SECTION (Breadcrumb, Title, Subtitle, Add Button)              */}
+      {/* HEADER SECTION                                                        */}
       {/* ===================================================================== */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
         <div>
           <div className="flex items-center gap-2">
             <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-              Classification Master
+              Filters &amp; Master Options
             </span>
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
-              Taxonomy Management
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+              <RefreshCw className="w-3 h-3" /> Real-Time Module Sync ({activeCount}/{options.length} Active)
             </span>
           </div>
           <h1 className="text-xl md:text-2xl font-extrabold text-slate-900 dark:text-white mt-1">
             Central Filter Management
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Configure Caste, Occupation, Welfare Schemes, Education Qualifications, and Custom tag values.
+            Single source of truth for Voter Profile Survey dropdowns, Demographics, Office Desk Issues &amp; Total Voters filters.
           </p>
         </div>
 
         <button
           type="button"
           onClick={handleOpenCreate}
-          className="flex items-center gap-2 px-4 py-2 bg-[#2563EB] hover:bg-blue-700 text-white font-bold rounded-xl text-xs transition-colors shadow-xs cursor-pointer shrink-0"
+          className="flex items-center gap-2 px-4 py-2.5 bg-[#2563EB] hover:bg-blue-700 text-white font-bold rounded-xl text-xs transition-colors shadow-xs cursor-pointer shrink-0"
         >
           <Plus className="w-4 h-4" />
-          <span>+ + Add Filter Option</span>
+          <span>Add Filter Option</span>
         </button>
       </div>
 
@@ -375,7 +323,7 @@ export function FiltersMasterView() {
       {/* CATEGORY TABS & SEARCH BAR                                            */}
       {/* ===================================================================== */}
       <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-3">
-        {/* Category Pills Bar */}
+        {/* Category Pills Bar (All 12 System Categories) */}
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
           <button
             type="button"
@@ -409,29 +357,53 @@ export function FiltersMasterView() {
           })}
         </div>
 
-        {/* Search Input */}
-        <div className="relative">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            placeholder="Search filter name, code, or description..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white dark:focus:bg-slate-800 transition-all"
-          />
-          {searchQuery && (
-            <button
-              onClick={() => setSearchQuery("")}
-              className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          )}
+        {selectedCategory !== "ALL" && (
+          <div className="flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-blue-50/80 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-900/50 text-[11px]">
+            <div className="text-blue-800 dark:text-blue-200 font-medium">
+              <strong className="font-bold">Live Sync Target:</strong>{" "}
+              {CATEGORY_SYNC_MAP[selectedCategory as FilterCategory]}
+            </div>
+            <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-300 shrink-0">
+              Audit Logged
+            </span>
+          </div>
+        )}
+
+        {/* Search Input + Active Status Filter */}
+        <div className="flex flex-col sm:flex-row gap-2.5">
+          <div className="relative flex-1">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              placeholder="Search option name, code, category, or description..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full pl-10 pr-4 py-2 bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white dark:focus:bg-slate-800 transition-all"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value as "ALL" | "ACTIVE" | "INACTIVE")}
+            className="px-3 py-2 bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
+          >
+            <option value="ALL">Status: All</option>
+            <option value="ACTIVE">Active Only</option>
+            <option value="INACTIVE">Inactive Only</option>
+          </select>
         </div>
       </div>
 
       {/* ===================================================================== */}
-      {/* FILTER OPTIONS TABLE (MATCHING SCREENSHOTS 1, 2, 3)                   */}
+      {/* FILTER OPTIONS TABLE                                                  */}
       {/* ===================================================================== */}
       <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
@@ -441,74 +413,133 @@ export function FiltersMasterView() {
                 <th className="py-3 px-4">CATEGORY</th>
                 <th className="py-3 px-4">FILTER VALUE / NAME</th>
                 <th className="py-3 px-4">CODE IDENTIFIER</th>
+                <th className="py-3 px-4">STATUS</th>
                 <th className="py-3 px-4">ASSOCIATED VOTERS</th>
-                <th className="py-3 px-4">DESCRIPTION / NOTES</th>
+                <th className="py-3 px-4">SYNCS TO</th>
                 <th className="py-3 px-4 text-right">ACTIONS</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-slate-700 dark:text-slate-200">
               {filteredOptions.length > 0 ? (
-                filteredOptions.map((item) => (
-                  <tr
-                    key={item.id}
-                    className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors"
-                  >
-                    {/* Category */}
-                    <td className="py-3 px-4 whitespace-nowrap">
-                      <span className="px-2 py-0.5 rounded font-bold text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                        {item.category}
-                      </span>
-                    </td>
+                filteredOptions.map((item) => {
+                  const categoryOptions = options
+                    .filter((o) => o.category === item.category)
+                    .sort((a, b) => a.sortOrder - b.sortOrder);
+                  const pos = categoryOptions.findIndex((o) => o.id === item.id);
+                  const canMoveUp = pos > 0;
+                  const canMoveDown = pos !== -1 && pos < categoryOptions.length - 1;
 
-                    {/* Filter Value / Name */}
-                    <td className="py-3 px-4 font-bold text-slate-900 dark:text-white">
-                      {item.name}
-                    </td>
+                  return (
+                    <tr
+                      key={item.id}
+                      className={`hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors ${
+                        !item.isActive ? "opacity-60" : ""
+                      }`}
+                    >
+                      {/* Category */}
+                      <td className="py-3 px-4 whitespace-nowrap">
+                        <span className="px-2 py-0.5 rounded font-bold text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                          {item.category}
+                        </span>
+                      </td>
 
-                    {/* Code Identifier */}
-                    <td className="py-3 px-4 font-mono font-bold text-blue-600 dark:text-blue-400">
-                      {item.code}
-                    </td>
+                      {/* Filter Value / Name */}
+                      <td className="py-3 px-4">
+                        <div className="font-bold text-slate-900 dark:text-white">{item.name}</div>
+                        {item.description && (
+                          <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate max-w-[230px]">
+                            {item.description}
+                          </div>
+                        )}
+                      </td>
 
-                    {/* Associated Voters */}
-                    <td className="py-3 px-4 font-bold text-slate-800 dark:text-slate-200 whitespace-nowrap">
-                      {item.usageCount.toLocaleString()} Voters
-                    </td>
+                      {/* Code Identifier */}
+                      <td className="py-3 px-4 font-mono font-bold text-blue-600 dark:text-blue-400 whitespace-nowrap">
+                        {item.code}
+                      </td>
 
-                    {/* Description / Notes */}
-                    <td className="py-3 px-4 text-slate-500 dark:text-slate-400 text-[11px] max-w-xs truncate" title={item.description}>
-                      {item.description || "—"}
-                    </td>
-
-                    {/* Actions: Edit, Delete */}
-                    <td className="py-3 px-4 text-right whitespace-nowrap">
-                      <div className="flex items-center justify-end gap-1.5">
+                      {/* Active Status Toggle */}
+                      <td className="py-3 px-4 whitespace-nowrap">
                         <button
                           type="button"
-                          onClick={() => handleOpenEdit(item)}
-                          className="p-1.5 text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
-                          title="Edit Filter Option"
+                          onClick={() => handleToggleActive(item)}
+                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold border transition-colors cursor-pointer ${
+                            item.isActive
+                              ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800"
+                              : "bg-slate-100 text-slate-500 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700"
+                          }`}
+                          title={item.isActive ? "Click to deactivate" : "Click to activate"}
                         >
-                          <Edit2 className="w-4 h-4" />
+                          <Power className="w-3 h-3" />
+                          {item.isActive ? "Active" : "Inactive"}
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => setDeleteCandidate(item)}
-                          className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 rounded-lg transition-colors cursor-pointer"
-                          title="Delete Filter Option"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
+                      </td>
+
+                      {/* Associated Voters */}
+                      <td className="py-3 px-4 font-bold text-slate-800 dark:text-slate-200 whitespace-nowrap">
+                        {item.usageCount.toLocaleString()} Voters
+                      </td>
+
+                      {/* Connected Modules */}
+                      <td
+                        className="py-3 px-4 text-slate-500 dark:text-slate-400 text-[11px] max-w-[220px] truncate"
+                        title={CATEGORY_SYNC_MAP[item.category]}
+                      >
+                        {CATEGORY_SYNC_MAP[item.category]}
+                      </td>
+
+                      {/* Actions: Reorder Up/Down, Edit, Delete */}
+                      <td className="py-3 px-4 text-right whitespace-nowrap">
+                        <div className="flex items-center justify-end gap-1">
+                          <button
+                            type="button"
+                            disabled={!canMoveUp}
+                            onClick={() => handleMoveWithinCategory(item, "UP")}
+                            className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 disabled:opacity-30 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors cursor-pointer disabled:cursor-not-allowed"
+                            title="Move Up in Dropdown"
+                          >
+                            <ArrowUp className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={!canMoveDown}
+                            onClick={() => handleMoveWithinCategory(item, "DOWN")}
+                            className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 disabled:opacity-30 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors cursor-pointer disabled:cursor-not-allowed"
+                            title="Move Down in Dropdown"
+                          >
+                            <ArrowDown className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleOpenEdit(item)}
+                            className="p-1.5 text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
+                            title="Edit Filter Option"
+                          >
+                            <Edit2 className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeleteCandidate(item)}
+                            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 rounded-lg transition-colors cursor-pointer"
+                            title="Delete Filter Option"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
               ) : (
                 <tr>
-                  <td colSpan={6} className="py-12 text-center text-slate-400">
+                  <td colSpan={7} className="py-12 text-center text-slate-400">
                     <Filter className="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto mb-2" />
-                    <p className="font-semibold text-xs text-slate-700 dark:text-slate-200">No filter options found</p>
-                    <p className="text-[11px] text-slate-400 mt-1">Try selecting another category or clearing search query.</p>
+                    <p className="font-semibold text-xs text-slate-700 dark:text-slate-200">
+                      No filter options found
+                    </p>
+                    <p className="text-[11px] text-slate-400 mt-1">
+                      Try selecting another category or clearing search query.
+                    </p>
                   </td>
                 </tr>
               )}
@@ -525,7 +556,7 @@ export function FiltersMasterView() {
           <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xl max-w-md w-full border border-slate-200 dark:border-slate-800 overflow-hidden p-6 animate-scaleUp space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
               <h3 className="font-bold text-slate-900 dark:text-white text-base">
-                {editingItem ? "Edit Filter Option" : "Add New Filter Option"}
+                {editingItem ? "Edit Filter Option" : "Add Filter Option"}
               </h3>
               <button
                 type="button"
@@ -553,6 +584,9 @@ export function FiltersMasterView() {
                     </option>
                   ))}
                 </select>
+                <p className="text-[10px] text-blue-600 dark:text-blue-400 mt-1">
+                  Syncs to: {CATEGORY_SYNC_MAP[formCategory]}
+                </p>
               </div>
 
               {/* Display Name */}
@@ -599,6 +633,24 @@ export function FiltersMasterView() {
                 />
               </div>
 
+              {/* Active Toggle */}
+              <label className="flex items-center justify-between p-2.5 bg-slate-50 dark:bg-slate-800/70 rounded-xl border border-slate-200 dark:border-slate-700 cursor-pointer">
+                <div>
+                  <span className="font-semibold text-slate-800 dark:text-slate-200 block">
+                    Active in Portal Dropdowns
+                  </span>
+                  <span className="text-[10px] text-slate-500">
+                    Deactivated options stay in historical records but hide from new selections.
+                  </span>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={formIsActive}
+                  onChange={(e) => setFormIsActive(e.target.checked)}
+                  className="w-4 h-4 text-blue-600 rounded"
+                />
+              </label>
+
               {/* Actions */}
               <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
                 <button
@@ -630,7 +682,7 @@ export function FiltersMasterView() {
               Delete Filter Option?
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 mb-6">
-              Are you sure you want to delete <strong>{deleteCandidate.name}</strong> ({deleteCandidate.category})? This will untag associated voter demo records.
+              Are you sure you want to delete <strong>{deleteCandidate.name}</strong> ({deleteCandidate.category})? It will no longer appear in active dropdowns.
             </p>
             <div className="flex items-center justify-center gap-3 text-xs">
               <button

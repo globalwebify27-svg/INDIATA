@@ -30,6 +30,10 @@ import {
   CreateTemplateDtoSchema,
   EstimateAudienceDto,
   EstimateAudienceDtoSchema,
+  CreateQuotaRequestDto,
+  CreateQuotaRequestDtoSchema,
+  RejectQuotaRequestDto,
+  RejectQuotaRequestDtoSchema,
 } from "@rajtantra/common-types";
 
 @Controller("campaigns")
@@ -55,6 +59,73 @@ export class CampaignsController {
   @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN, UserRole.KARYAKARTA)
   async getCredits(@TenantId() tenantId: string) {
     return this.campaignsService.getChannelCredits(tenantId);
+  }
+
+  /**
+   * Configurable channel quota pricing rates, combo plans & top-up slabs.
+   */
+  @Get("quota-config")
+  @HttpCode(HttpStatus.OK)
+  @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN)
+  async getQuotaConfig() {
+    return this.campaignsService.getQuotaConfig();
+  }
+
+  /**
+   * List Candidate quota requests (or all requests when queried by Super Admin).
+   */
+  @Get("quota-requests")
+  @HttpCode(HttpStatus.OK)
+  @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN)
+  async getQuotaRequests(
+    @TenantId() tenantId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.campaignsService.findAllQuotaRequests(
+      tenantId,
+      user.role === UserRole.SUPER_ADMIN,
+    );
+  }
+
+  /**
+   * Candidate submits a combo plan or individual channel top-up quota request (no instant recharge).
+   */
+  @Post("quota-requests")
+  @HttpCode(HttpStatus.CREATED)
+  @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN)
+  async createQuotaRequest(
+    @TenantId() tenantId: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body(new ZodValidationPipe(CreateQuotaRequestDtoSchema)) dto: CreateQuotaRequestDto,
+  ) {
+    return this.campaignsService.createQuotaRequest(tenantId, user.name, dto);
+  }
+
+  /**
+   * Super Admin approves quota request and credits candidate channel balances atomically.
+   */
+  @Patch("quota-requests/:id/approve")
+  @HttpCode(HttpStatus.OK)
+  @Roles(UserRole.SUPER_ADMIN)
+  async approveQuotaRequest(
+    @Param("id") id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.campaignsService.approveQuotaRequest(id, user.name);
+  }
+
+  /**
+   * Super Admin rejects quota request with reason (zero credits added).
+   */
+  @Patch("quota-requests/:id/reject")
+  @HttpCode(HttpStatus.OK)
+  @Roles(UserRole.SUPER_ADMIN)
+  async rejectQuotaRequest(
+    @Param("id") id: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body(new ZodValidationPipe(RejectQuotaRequestDtoSchema)) dto: RejectQuotaRequestDto,
+  ) {
+    return this.campaignsService.rejectQuotaRequest(id, user.name, dto);
   }
 
   /**

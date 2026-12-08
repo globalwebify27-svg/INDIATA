@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { useToast } from "@/context/toast-context";
 import { apiFetch } from "@/lib/api-client";
+import { appendCandidateAuditEvent } from "@/lib/audit-sync";
 
 // ============================================================================
 // DATA MODELS & TELEMETRY DEFINITIONS
@@ -504,6 +505,17 @@ export function LivePollingView() {
       .filter(Boolean)
       .join(" + ");
 
+    appendCandidateAuditEvent({
+      module: "Live Polling",
+      action: "UPDATE_LIVE_POLLING_NOTIFICATIONS",
+      operationDescription: `Updated Live Polling notification dispatch (${recipientSummary || "None"})`,
+      relatedRecord: `In-App: ${inAppFrequency} • Email: ${emailFrequency}`,
+      auditType: "ELECTION_LIVE_POLLING",
+      sourceCategory: "CAMPAIGN_SETTINGS",
+      details: `Recipients: ${recipientSummary || "None"} • In-App: ${inAppFrequency}, Email: ${emailFrequency}.`,
+      feedTag: "SYSTEM",
+    });
+
     showToast(
       "success",
       "Notification Dispatch Synced",
@@ -512,6 +524,16 @@ export function LivePollingView() {
   };
 
   const handleExportData = (type: "PDF" | "EXCEL") => {
+    appendCandidateAuditEvent({
+      module: "Analytical Reports",
+      action: `EXPORT_LIVE_POLLING_${type}`,
+      operationDescription: `Exported Live Polling ECI Turnout Summary (${type})`,
+      relatedRecord: `Turnout ${type} Report`,
+      auditType: "DATA_EXPORT_REPORT",
+      sourceCategory: "CANDIDATE_PORTAL",
+      details: `Generated ${type} turnout summary export from Live Polling Console.`,
+      feedTag: "SYSTEM",
+    });
     showToast("info", `Exporting ${type} Report`, `ECI Turnout summary prepared for download.`);
   };
 

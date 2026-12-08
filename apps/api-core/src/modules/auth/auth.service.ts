@@ -571,9 +571,19 @@ export class AuthService {
     );
     const primaryPortal = portals.find((p) => p.isDefault) || portals[0];
 
-    const assignedBooths = user.assignedBooths
-      ? user.assignedBooths.split(",").map((b) => b.trim())
-      : [];
+    let assignedBooths: string[] = [];
+    if (user.assignedBooths) {
+      try {
+        const parsed = JSON.parse(user.assignedBooths);
+        if (Array.isArray(parsed)) {
+          assignedBooths = parsed.map(String).filter(Boolean);
+        } else if (parsed && typeof parsed === "object" && Array.isArray(parsed.booths)) {
+          assignedBooths = parsed.booths.map(String).filter(Boolean);
+        }
+      } catch {
+        assignedBooths = user.assignedBooths.split(",").map((b) => b.trim()).filter(Boolean);
+      }
+    }
 
     return {
       user: authenticatedUser,

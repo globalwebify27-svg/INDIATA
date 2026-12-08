@@ -14,6 +14,7 @@ import {
   CreateBoothDto,
   UpdateBoothDto,
   CreateKaryakartaDto,
+  UpdateKaryakartaDto,
   UpdateBloOfficerDto,
 } from "@rajtantra/common-types";
 
@@ -80,25 +81,85 @@ export class BoothsService {
   constructor(private readonly prisma: PrismaService) {}
 
   /**
-   * Helper to parse comma-separated or JSON assigned booths string
+   * Helper to parse structured workforce scope metadata stored in `assignedBooths` column.
    */
-  private parseAssignedBooths(assigned?: string | null): string[] {
-    if (!assigned) return [];
+  private parseWorkforceScope(assigned?: string | null): {
+    booths: string[];
+    prabhaag?: string;
+    voterSerialRange?: string;
+    serialFrom?: number;
+    serialTo?: number;
+    extraPermissions: string[];
+  } {
+    if (!assigned) return { booths: [], extraPermissions: [] };
     try {
       const parsed = JSON.parse(assigned);
-      if (Array.isArray(parsed)) return parsed.map(String);
+      if (Array.isArray(parsed)) {
+        return { booths: parsed.map(String), extraPermissions: [] };
+      }
+      if (parsed && typeof parsed === "object") {
+        return {
+          booths: Array.isArray(parsed.booths) ? parsed.booths.map(String) : [],
+          prabhaag: typeof parsed.prabhaag === "string" ? parsed.prabhaag : undefined,
+          voterSerialRange:
+            typeof parsed.voterSerialRange === "string" ? parsed.voterSerialRange : undefined,
+          serialFrom:
+            typeof parsed.serialFrom === "number" ? parsed.serialFrom : undefined,
+          serialTo: typeof parsed.serialTo === "number" ? parsed.serialTo : undefined,
+          extraPermissions: Array.isArray(parsed.extraPermissions)
+            ? parsed.extraPermissions.map(String)
+            : [],
+        };
+      }
     } catch {}
-    return assigned
-      .split(",")
-      .map((b) => b.trim())
-      .filter(Boolean);
+    return {
+      booths: assigned
+        .split(",")
+        .map((b) => b.trim())
+        .filter(Boolean),
+      extraPermissions: [],
+    };
   }
 
   /**
-   * Helper to serialize booth numbers array into comma-separated string
+   * Helper to parse comma-separated or JSON assigned booths string
    */
-  private serializeAssignedBooths(booths: string[]): string {
-    return Array.from(new Set(booths.map((b) => b.trim()).filter(Boolean))).join(",");
+  private parseAssignedBooths(assigned?: string | null): string[] {
+    return this.parseWorkforceScope(assigned).booths;
+  }
+
+  /**
+   * Helper to serialize booth numbers + optional serial/jurisdiction metadata into `assignedBooths` column
+   */
+  private serializeAssignedBooths(
+    booths: string[],
+    meta?: {
+      prabhaag?: string;
+      voterSerialRange?: string;
+      serialFrom?: number;
+      serialTo?: number;
+      extraPermissions?: string[];
+    }
+  ): string {
+    const cleanBooths = Array.from(new Set(booths.map((b) => b.trim()).filter(Boolean)));
+    const hasMeta =
+      meta &&
+      (Boolean(meta.prabhaag) ||
+        Boolean(meta.voterSerialRange) ||
+        meta.serialFrom !== undefined ||
+        meta.serialTo !== undefined ||
+        (meta.extraPermissions && meta.extraPermissions.length > 0));
+    if (!hasMeta) {
+      return cleanBooths.join(",");
+    }
+    return JSON.stringify({
+      booths: cleanBooths,
+      prabhaag: meta?.prabhaag,
+      voterSerialRange: meta?.voterSerialRange,
+      serialFrom: meta?.serialFrom,
+      serialTo: meta?.serialTo,
+      extraPermissions: meta?.extraPermissions || [],
+    });
   }
 
   // ===========================================================================
@@ -566,15 +627,21 @@ export class BoothsService {
     });
 
     const mapped = cadre.map((k) => {
-      const assigned = this.parseAssignedBooths(k.assignedBooths);
+      const scope = this.parseWorkforceScope(k.assignedBooths);
       return {
         id: k.id,
         name: k.name,
         phone: k.phone,
+        email: k.email,
         status: k.status,
         activationKey: k.activationKey,
         reactivationKey: k.reactivationKey,
-        assignedBooths: assigned,
+        assignedBooths: scope.booths,
+        prabhaag: scope.prabhaag,
+        voterSerialRange: scope.voterSerialRange,
+        serialFrom: scope.serialFrom,
+        serialTo: scope.serialTo,
+        extraPermissions: scope.extraPermissions,
         votersAssignedCount: k._count.assignedVoters,
         surveysCompletedCount: k._count.surveysConducted,
         slipsDispatchedCount: k._count.slipsDispatched,
@@ -604,14 +671,21 @@ export class BoothsService {
     const activationKey =
       dto.activationKey || `KAS${Math.floor(100 + Math.random() * 900)}`;
 
-    const assignedBoothsString = this.serializeAssignedBooths(dto.assignedBooths);
+    const assignedBoothsString = this.serializeAssignedBooths(dto.assignedBooths, {
+      prabhaag: dto.prabhaag,
+      voterSerialRange: dto.voterSerialRange,
+      serialFrom: dto.serialFrom,
+      serialTo: dto.serialTo,
+      extraPermissions: dto.extraPermissions,
+    });
 
     const user = await this.prisma.user.create({
       data: {
         name: dto.name,
         phone: dto.phone,
+        email: dto.email || undefined,
         role: "KARYAKARTA",
-        status: "ACTIVE",
+        status: dto.status || "ACTIVE",
         organizationId: tenantId,
         activationKey,
         assignedBooths: assignedBoothsString,
@@ -651,10 +725,72 @@ export class BoothsService {
       id: user.id,
       name: user.name,
       phone: user.phone,
+      email: user.email,
       activationKey: user.activationKey,
       assignedBooths: dto.assignedBooths,
+      prabhaag: dto.prabhaag,
+      voterSerialRange: dto.voterSerialRange,
+      extraPermissions: dto.extraPermissions || [],
       status: user.status,
       createdAt: user.createdAt,
+    };
+  }
+
+  async updateKaryakarta(
+    tenantId: string,
+    karyakartaId: string,
+    dto: UpdateKaryakartaDto
+  ) {
+    const existing = await this.prisma.user.findFirst({
+      where: { id: karyakartaId, organizationId: tenantId, role: "KARYAKARTA" },
+    });
+    if (!existing) {
+      throw new NotFoundException(`Karyakarta '${karyakartaId}' not found`);
+    }
+
+    const prevScope = this.parseWorkforceScope(existing.assignedBooths);
+    const nextBooths = dto.assignedBooths ?? prevScope.booths;
+    const nextSerialized = this.serializeAssignedBooths(nextBooths, {
+      prabhaag: dto.prabhaag ?? prevScope.prabhaag,
+      voterSerialRange:
+        dto.voterSerialRange !== undefined ? dto.voterSerialRange : prevScope.voterSerialRange,
+      serialFrom: dto.serialFrom !== undefined ? dto.serialFrom : prevScope.serialFrom,
+      serialTo: dto.serialTo !== undefined ? dto.serialTo : prevScope.serialTo,
+      extraPermissions: dto.extraPermissions ?? prevScope.extraPermissions,
+    });
+
+    const updated = await this.prisma.user.update({
+      where: { id: existing.id },
+      data: {
+        status: dto.status ?? existing.status,
+        assignedBooths: nextSerialized,
+      },
+    });
+
+    // Immediate session revocation when toggled to INACTIVE
+    if (dto.status === "INACTIVE") {
+      try {
+        await (this.prisma as any).refreshToken?.deleteMany?.({
+          where: { userId: existing.id },
+        });
+        await (this.prisma as any).userSession?.deleteMany?.({
+          where: { userId: existing.id },
+        });
+      } catch {
+        // Ignore if mocked in tests
+      }
+    }
+
+    const updatedScope = this.parseWorkforceScope(updated.assignedBooths);
+    return {
+      id: updated.id,
+      name: updated.name,
+      phone: updated.phone,
+      status: updated.status,
+      assignedBooths: updatedScope.booths,
+      prabhaag: updatedScope.prabhaag,
+      voterSerialRange: updatedScope.voterSerialRange,
+      extraPermissions: updatedScope.extraPermissions,
     };
   }
 

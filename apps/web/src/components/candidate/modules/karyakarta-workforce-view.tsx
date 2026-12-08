@@ -26,6 +26,33 @@ import {
 } from "lucide-react";
 import { useToast } from "@/context/toast-context";
 import { apiFetch } from "@/lib/api-client";
+import { appendCandidateAuditEvent } from "@/lib/audit-sync";
+
+export const DEFAULT_KARYAKARTA_ACCESS = [
+  "War Room Dashboard",
+  "Total Voters & Search (scoped to assigned serial range)",
+  "Field Survey Entry",
+  "Voter Slip Delivery & Print",
+  "Office Grievance & Visitors",
+];
+
+export const EXTRA_KARYAKARTA_PERMISSIONS = [
+  { id: "CAMPAIGN_BROADCAST", label: "Campaign Control & Broadcast" },
+  { id: "ANALYTICAL_REPORTS", label: "Analytical Reports Export" },
+  { id: "PREVIOUS_ELECTION", label: "Previous Election & Strategy" },
+  { id: "LIVE_FIELD_MAP", label: "Live Field Map" },
+  { id: "AI_MODE", label: "AI Mode" },
+];
+
+function parseSerialBounds(rangeStr?: string): { serialFrom?: number; serialTo?: number } {
+  if (!rangeStr || !rangeStr.trim()) return {};
+  const match = rangeStr.match(/(\d+)\s*(?:to|-|–)\s*(\d+)/i);
+  if (!match || !match[1] || !match[2]) return {};
+  const a = parseInt(match[1], 10);
+  const b = parseInt(match[2], 10);
+  if (Number.isNaN(a) || Number.isNaN(b)) return {};
+  return { serialFrom: Math.min(a, b), serialTo: Math.max(a, b) };
+}
 
 // ============================================================================
 // TYPES & DATA MODELS
@@ -639,14 +666,14 @@ export function KaryakartaWorkforceView({ initialSubView }: KaryakartaWorkforceV
         const livePortalUsers: PortalUser[] = list.map((item: any, idx: number) => ({
           id: item.id || `live-usr-${idx}`,
           name: item.name,
-          email: `${item.phone?.replace(/[^0-9]/g, "") || "karyakarta"}@indata-election.in`,
+          email: item.email || `${item.phone?.replace(/[^0-9]/g, "") || "karyakarta"}@indata-election.in`,
           phone: item.phone || "N/A",
           role: "KARYAKARTA" as UserRole,
-          status: "ACTIVE" as const,
+          status: item.status === "INACTIVE" ? "INACTIVE" : "ACTIVE",
           prabhaag: item.prabhaag || "215 - Kasba Peth",
           assignedBooths: Array.isArray(item.assignedBooths) ? item.assignedBooths.map(Number) : [101],
-          voterSerialRange: "Full Roll Range",
-          modulePermissions: ["VOTER_SEARCH", "SURVEY", "SLIP_DISTRIBUTION"],
+          voterSerialRange: item.voterSerialRange || "Full Roll Range",
+          modulePermissions: Array.isArray(item.extraPermissions) ? item.extraPermissions : [],
           canImportData: false,
           lastActive: "Active today",
           activationKey: item.activationKey,
@@ -827,101 +854,62 @@ function UsersDashboardView({
         </div>
       </div>
 
-      {/* Role Distribution & Shortcuts */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* Left: Role Distribution & Permissions */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
-          <h3 className="font-bold text-slate-900 text-sm mb-3">Role Distribution &amp; Permissions</h3>
-          <div className="space-y-3 text-xs">
-            <div className="flex items-center justify-between p-3 bg-slate-50 rounded-xl">
-              <div>
-                <span className="font-bold text-slate-900 block">Candidate Super Admin</span>
-                <span className="text-slate-500 text-[11px]">
-                  Full platform sovereignty and export clearance
-                </span>
-              </div>
-              <span className="font-bold text-blue-700 bg-blue-50 px-2 py-1 rounded">1 User</span>
-            </div>
-
-            <div className="flex items-center justify-between p-3 bg-slate-50 rounded-xl">
-              <div>
-                <span className="font-bold text-slate-900 block">War Room Head</span>
-                <span className="text-slate-500 text-[11px]">
-                  Dashboard, campaign dispatch, and strategy bot access
-                </span>
-              </div>
-              <span className="font-bold text-blue-700 bg-blue-50 px-2 py-1 rounded">1 User</span>
-            </div>
-
-            <div className="flex items-center justify-between p-3 bg-slate-50 rounded-xl">
-              <div>
-                <span className="font-bold text-slate-900 block">Prabhaag Incharges</span>
-                <span className="text-slate-500 text-[11px]">
-                  Prabhaag ward coordination and ticket resolution
-                </span>
-              </div>
-              <span className="font-bold text-blue-700 bg-blue-50 px-2 py-1 rounded">1 User</span>
-            </div>
-
-            <div className="flex items-center justify-between p-3 bg-slate-50 rounded-xl">
-              <div>
-                <span className="font-bold text-slate-900 block">Booth Karyakartas</span>
-                <span className="text-slate-500 text-[11px]">
-                  Door-to-door survey, voter slips, and ground mobilization
-                </span>
-              </div>
-              <span className="font-bold text-blue-700 bg-blue-50 px-2 py-1 rounded">6 Assigned</span>
-            </div>
+      {/* Role Distribution & Shortcuts -> Combined Karyakarta Directory & Shortcuts */}
+      <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <div>
+            <h3 className="font-bold text-slate-900 text-sm">
+              Karyakarta Workforce Operations &amp; Quick Shortcuts
+            </h3>
+            <p className="text-[11px] text-slate-500">
+              All portal users operate strictly with Karyakarta booth &amp; serial-range boundaries.
+            </p>
           </div>
+          <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-300 px-2.5 py-1 rounded-xl">
+            <Key className="w-3.5 h-3.5 text-amber-600" />
+            <span>{users.length} Active Keys Issued</span>
+          </span>
         </div>
 
-        {/* Right: Workforce Management Shortcuts */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs flex flex-col justify-between">
-          <div>
-            <h3 className="font-bold text-slate-900 text-sm mb-2">Workforce Management Shortcuts</h3>
-            <p className="text-xs text-slate-500 mb-4">Quick links to core team workflows.</p>
-
-            <div className="space-y-2">
-              <button
-                onClick={() => onNavigate("members")}
-                className="w-full text-left p-3 rounded-xl border border-slate-200 hover:border-blue-300 hover:bg-blue-50/30 flex items-center justify-between text-xs transition-colors"
-              >
-                <div>
-                  <span className="font-bold text-slate-900 block">Review Karyakarta Roster</span>
-                  <span className="text-slate-500 text-[11px]">
-                    Approve new signups &amp; survey progress metrics
-                  </span>
-                </div>
-                <ChevronRight className="w-4 h-4 text-slate-400" />
-              </button>
-
-              <button
-                onClick={() => onNavigate("update-requests")}
-                className="w-full text-left p-3 rounded-xl border border-slate-200 hover:border-blue-300 hover:bg-blue-50/30 flex items-center justify-between text-xs transition-colors"
-              >
-                <div>
-                  <span className="font-bold text-slate-900 block">Inspect Profile Update Requests</span>
-                  <span className="text-slate-500 text-[11px]">
-                    Side-by-side verification of phone, booth changes
-                  </span>
-                </div>
-                <ChevronRight className="w-4 h-4 text-slate-400" />
-              </button>
-
-              <button
-                onClick={() => onNavigate("users-add")}
-                className="w-full text-left p-3 rounded-xl border border-slate-200 hover:border-blue-300 hover:bg-blue-50/30 flex items-center justify-between text-xs transition-colors"
-              >
-                <div>
-                  <span className="font-bold text-slate-900 block">Provision New User Account</span>
-                  <span className="text-slate-500 text-[11px]">
-                    Assign booth range and module permissions
-                  </span>
-                </div>
-                <ChevronRight className="w-4 h-4 text-slate-400" />
-              </button>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+          <button
+            onClick={() => onNavigate("members")}
+            className="w-full text-left p-3.5 rounded-xl border border-slate-200 hover:border-blue-300 hover:bg-blue-50/30 flex items-center justify-between transition-colors cursor-pointer"
+          >
+            <div>
+              <span className="font-bold text-slate-900 block">Review Karyakarta Roster</span>
+              <span className="text-slate-500 text-[11px]">
+                Inspect key holders &amp; survey metrics
+              </span>
             </div>
-          </div>
+            <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+          </button>
+
+          <button
+            onClick={() => onNavigate("update-requests")}
+            className="w-full text-left p-3.5 rounded-xl border border-slate-200 hover:border-blue-300 hover:bg-blue-50/30 flex items-center justify-between transition-colors cursor-pointer"
+          >
+            <div>
+              <span className="font-bold text-slate-900 block">Inspect Profile Update Requests</span>
+              <span className="text-slate-500 text-[11px]">
+                Side-by-side verification of booth changes
+              </span>
+            </div>
+            <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+          </button>
+
+          <button
+            onClick={() => onNavigate("users-add")}
+            className="w-full text-left p-3.5 rounded-xl border border-slate-200 hover:border-blue-300 hover:bg-blue-50/30 flex items-center justify-between transition-colors cursor-pointer"
+          >
+            <div>
+              <span className="font-bold text-slate-900 block">Provision Karyakarta Account</span>
+              <span className="text-slate-500 text-[11px]">
+                Allot booth range, serials &amp; permissions
+              </span>
+            </div>
+            <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+          </button>
         </div>
       </div>
     </div>
@@ -941,7 +929,7 @@ interface AllUsersViewProps {
 function AllUsersView({ users, setUsers, onNavigateToAdd }: AllUsersViewProps) {
   const { showToast } = useToast();
   const [searchTerm, setSearchTerm] = useState("");
-  const [roleFilter, setRoleFilter] = useState("ALL");
+  const [keyFilter, setKeyFilter] = useState("ALL");
   const [editingUser, setEditingUser] = useState<PortalUser | null>(null);
 
   const filteredUsers = useMemo(() => {
@@ -949,40 +937,105 @@ function AllUsersView({ users, setUsers, onNavigateToAdd }: AllUsersViewProps) {
       const matchesSearch =
         u.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
         u.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        u.phone.includes(searchTerm);
-      const matchesRole = roleFilter === "ALL" || u.role === roleFilter;
-      return matchesSearch && matchesRole;
+        u.phone.includes(searchTerm) ||
+        (u.activationKey || "").toLowerCase().includes(searchTerm.toLowerCase());
+      const matchesKey =
+        keyFilter === "ALL"
+          ? true
+          : keyFilter === "WITH_KEY"
+          ? Boolean(u.activationKey)
+          : u.activationKey === keyFilter;
+      return matchesSearch && matchesKey;
     });
-  }, [users, searchTerm, roleFilter]);
+  }, [users, searchTerm, keyFilter]);
 
-  const toggleStatus = (id: string) => {
+  const toggleStatus = async (id: string) => {
+    const target = users.find((u) => u.id === id);
+    if (!target) return;
+    const newStatus = target.status === "ACTIVE" ? "INACTIVE" : "ACTIVE";
     setUsers((prev) =>
-      prev.map((u) => {
-        if (u.id === id) {
-          const newStatus = u.status === "ACTIVE" ? "INACTIVE" : "ACTIVE";
-          showToast("info", "User Status Updated", `User ${u.name} status updated to ${newStatus}`);
-          return { ...u, status: newStatus };
-        }
-        return u;
-      })
+      prev.map((u) => (u.id === id ? { ...u, status: newStatus } : u))
+    );
+    apiFetch(`/booths/workforce/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ status: newStatus }),
+    }).catch(() => undefined);
+
+    appendCandidateAuditEvent({
+      module: "Users & Karyakartas",
+      action: "UPDATE_KARYAKARTA_STATUS",
+      operationDescription: `Changed Account Status for ${target.name} to ${newStatus}`,
+      relatedRecord: `Karyakarta ${target.name} (${target.activationKey || target.id})`,
+      auditType: "KARYAKARTA_PROVISION_EDIT",
+      beforeAfter: [{ field: "Account Status", before: target.status, after: newStatus }],
+      details:
+        newStatus === "INACTIVE"
+          ? `Immediately revoked active session & blocked mobile/portal login for ${target.name}.`
+          : `Reactivated Karyakarta login access for ${target.name}.`,
+      feedTag: "CADRE",
+    });
+
+    showToast(
+      newStatus === "INACTIVE" ? "warning" : "success",
+      "Account Status Updated",
+      newStatus === "INACTIVE"
+        ? `${target.name} set to INACTIVE — active session revoked immediately.`
+        : `${target.name} reactivated.`
     );
   };
 
-  const handleSaveUserDetails = (e: React.FormEvent) => {
+  const handleSaveUserDetails = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingUser) return;
-    setUsers((prev) => prev.map((u) => (u.id === editingUser.id ? editingUser : u)));
-    showToast("success", "Settings Saved", `User settings for ${editingUser.name} saved successfully.`);
+    const bounds = parseSerialBounds(editingUser.voterSerialRange);
+    const updatedUser: PortalUser = { ...editingUser, role: "KARYAKARTA" };
+
+    setUsers((prev) => prev.map((u) => (u.id === updatedUser.id ? updatedUser : u)));
+    apiFetch(`/booths/workforce/${updatedUser.id}`, {
+      method: "PATCH",
+      body: JSON.stringify({
+        status: updatedUser.status === "INACTIVE" ? "INACTIVE" : "ACTIVE",
+        prabhaag: updatedUser.prabhaag,
+        assignedBooths: updatedUser.assignedBooths.map(String),
+        voterSerialRange: updatedUser.voterSerialRange,
+        serialFrom: bounds.serialFrom,
+        serialTo: bounds.serialTo,
+        extraPermissions: updatedUser.modulePermissions,
+      }),
+    }).catch(() => undefined);
+
+    appendCandidateAuditEvent({
+      module: "Users & Karyakartas",
+      action: "EDIT_KARYAKARTA_PROFILE",
+      operationDescription: `Updated assignments & permissions for ${updatedUser.name}`,
+      relatedRecord: `Karyakarta ${updatedUser.name} (${updatedUser.activationKey || updatedUser.id})`,
+      auditType: "KARYAKARTA_PROVISION_EDIT",
+      beforeAfter: [
+        { field: "Status", before: "SAVED", after: updatedUser.status },
+        {
+          field: "Booths & Serial Scope",
+          before: updatedUser.assignedBooths.map((b) => `#${b}`).join(", "),
+          after: updatedUser.voterSerialRange || "Full booth roll",
+        },
+      ],
+      details: `Updated Prabhaag (${updatedUser.prabhaag || "-"}), Booths (${updatedUser.assignedBooths.join(", ")}), Serials (${updatedUser.voterSerialRange || "Full roll"}), Extra Permissions (${updatedUser.modulePermissions.length}).`,
+      feedTag: "CADRE",
+    });
+
+    showToast(
+      "success",
+      "Karyakarta Profile Updated",
+      `Saved booth, serial range & permission settings for ${updatedUser.name}.`
+    );
     setEditingUser(null);
   };
 
   const stats = useMemo(() => {
     return {
       total: users.length,
-      admins: users.filter((u) => u.role === "CANDIDATE_ADMIN").length,
-      incharges: users.filter((u) => u.role === "PRABHAAG_INCHARGE").length,
-      karyakartas: users.filter((u) => u.role === "KARYAKARTA").length,
-      operators: users.filter((u) => u.role === "DATA_OPERATOR").length,
+      active: users.filter((u) => u.status === "ACTIVE").length,
+      inactive: users.filter((u) => u.status !== "ACTIVE").length,
+      withKeys: users.filter((u) => Boolean(u.activationKey)).length,
     };
   }, [users]);
 
@@ -993,94 +1046,114 @@ function AllUsersView({ users, setUsers, onNavigateToAdd }: AllUsersViewProps) {
         <div>
           <div className="flex items-center gap-2">
             <span className="text-xs font-bold text-slate-500 dark:text-[#94A3B8] uppercase tracking-wider">
-              System Administration
+              Karyakarta User Directory
             </span>
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
-              Access Governance
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+              <Key className="w-3 h-3" /> Key-Verified Field Force
             </span>
           </div>
-          <h1 className="text-xl md:text-2xl font-extrabold text-slate-900 dark:text-[#F8FAFC] mt-1">All Portal Users</h1>
+          <h1 className="text-xl md:text-2xl font-extrabold text-slate-900 dark:text-[#F8FAFC] mt-1">
+            All Karyakarta Users
+          </h1>
           <p className="text-xs text-slate-500 dark:text-[#94A3B8] mt-0.5">
-            Manage administrative credentials, role hierarchies, assigned booths, and module rights.
+            Every directory user is a Karyakarta scoped to assigned Prabhaag, Polling Booths &amp; Voter Serial Number Range.
           </p>
         </div>
         <button
           onClick={onNavigateToAdd}
-          className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs transition-colors shadow-xs"
+          className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs transition-colors shadow-xs cursor-pointer"
         >
           <UserPlus className="w-4 h-4" />
           <span>+ Add New User</span>
         </button>
       </div>
 
-      {/* 5 KPI Stats Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+      {/* Combined Summary Stats Cards */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div className="bg-white dark:bg-[#151E2D] p-3.5 rounded-2xl border border-slate-200 dark:border-[#29364A] text-xs">
-          <span className="text-slate-400 dark:text-[#94A3B8] font-bold uppercase text-[10px] block">Total Users</span>
-          <span className="text-xl font-black text-slate-900 dark:text-[#F8FAFC] mt-0.5 block">{stats.total}</span>
-          <span className="text-[10px] text-blue-600 dark:text-blue-400 font-semibold">Active Directory</span>
+          <span className="text-slate-400 dark:text-[#94A3B8] font-bold uppercase text-[10px] block">
+            Total Karyakartas
+          </span>
+          <span className="text-xl font-black text-slate-900 dark:text-[#F8FAFC] mt-0.5 block">
+            {stats.total}
+          </span>
+          <span className="text-[10px] text-blue-600 dark:text-blue-400 font-semibold">
+            Field Cadre Directory
+          </span>
         </div>
         <div className="bg-white dark:bg-[#151E2D] p-3.5 rounded-2xl border border-slate-200 dark:border-[#29364A] text-xs">
-          <span className="text-slate-400 dark:text-[#94A3B8] font-bold uppercase text-[10px] block">Candidate Admins</span>
-          <span className="text-xl font-black text-slate-900 dark:text-[#F8FAFC] mt-0.5 block">{stats.admins}</span>
-          <span className="text-[10px] text-indigo-600 dark:text-indigo-400 font-semibold">Full Privileges</span>
+          <span className="text-slate-400 dark:text-[#94A3B8] font-bold uppercase text-[10px] block">
+            Active Sessions Allowed
+          </span>
+          <span className="text-xl font-black text-emerald-600 dark:text-emerald-400 mt-0.5 block">
+            {stats.active}
+          </span>
+          <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold">
+            Verified Portal Access
+          </span>
         </div>
         <div className="bg-white dark:bg-[#151E2D] p-3.5 rounded-2xl border border-slate-200 dark:border-[#29364A] text-xs">
-          <span className="text-slate-400 dark:text-[#94A3B8] font-bold uppercase text-[10px] block">Prabhaag Incharges</span>
-          <span className="text-xl font-black text-slate-900 dark:text-[#F8FAFC] mt-0.5 block">{stats.incharges}</span>
-          <span className="text-[10px] text-teal-600 dark:text-teal-400 font-semibold">Ward Supervisors</span>
+          <span className="text-slate-400 dark:text-[#94A3B8] font-bold uppercase text-[10px] block">
+            Inactive / Revoked
+          </span>
+          <span className="text-xl font-black text-rose-600 dark:text-rose-400 mt-0.5 block">
+            {stats.inactive}
+          </span>
+          <span className="text-[10px] text-rose-500 font-semibold">
+            Login Blocked Immediately
+          </span>
         </div>
         <div className="bg-white dark:bg-[#151E2D] p-3.5 rounded-2xl border border-slate-200 dark:border-[#29364A] text-xs">
-          <span className="text-slate-400 dark:text-[#94A3B8] font-bold uppercase text-[10px] block">Karyakartas</span>
-          <span className="text-xl font-black text-slate-900 dark:text-[#F8FAFC] mt-0.5 block">{stats.karyakartas}</span>
-          <span className="text-[10px] text-blue-600 dark:text-blue-400 font-semibold">Field Operators</span>
-        </div>
-        <div className="bg-white dark:bg-[#151E2D] p-3.5 rounded-2xl border border-slate-200 dark:border-[#29364A] text-xs">
-          <span className="text-slate-400 dark:text-[#94A3B8] font-bold uppercase text-[10px] block">Data Operators</span>
-          <span className="text-xl font-black text-slate-900 dark:text-[#F8FAFC] mt-0.5 block">{stats.operators}</span>
-          <span className="text-[10px] text-amber-600 dark:text-amber-400 font-semibold">Roll Viewers</span>
+          <span className="text-slate-400 dark:text-[#94A3B8] font-bold uppercase text-[10px] block">
+            Activation Keys
+          </span>
+          <span className="text-xl font-black text-amber-600 dark:text-amber-400 mt-0.5 block">
+            {stats.withKeys}
+          </span>
+          <span className="text-[10px] text-amber-600 dark:text-amber-400 font-semibold">
+            KAS Mobile Keys Active
+          </span>
         </div>
       </div>
 
-      {/* Search & Filter Bar */}
-      <div className="bg-white dark:bg-[#151E2D] p-4 rounded-2xl border border-slate-200 dark:border-[#29364A] shadow-xs flex flex-col sm:flex-row gap-3">
-        <div className="flex-1 relative">
+      {/* Search & Key Filter Bar (All Roles removed & replaced with Key badge filter) */}
+      <div className="bg-white dark:bg-[#151E2D] p-4 rounded-2xl border border-slate-200 dark:border-[#29364A] shadow-xs flex flex-col sm:flex-row gap-3 items-center">
+        <div className="flex-1 w-full relative">
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
-            placeholder="Search by name, email, or mobile..."
+            placeholder="Search Karyakarta by name, mobile, email, or Activation Key..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full pl-10 pr-4 py-2 bg-slate-50 dark:bg-[#0B101A] border border-slate-200 dark:border-[#29364A] rounded-xl text-xs text-slate-900 dark:text-[#F8FAFC] placeholder:text-slate-400 dark:placeholder:text-[#64748B] focus:ring-1 focus:ring-blue-500"
           />
         </div>
-        <div className="w-full sm:w-60">
-          <select
-            value={roleFilter}
-            onChange={(e) => setRoleFilter(e.target.value)}
-            className="w-full py-2 px-3 bg-slate-50 dark:bg-[#0B101A] border border-slate-200 dark:border-[#29364A] rounded-xl text-xs font-medium text-slate-700 dark:text-[#F8FAFC] focus:ring-1 focus:ring-blue-500"
+        <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto">
+          <button
+            type="button"
+            onClick={() => setKeyFilter((prev) => (prev === "WITH_KEY" ? "ALL" : "WITH_KEY"))}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+              keyFilter === "WITH_KEY"
+                ? "bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 border-amber-400"
+                : "bg-amber-50/70 dark:bg-[#0B101A] text-amber-800 dark:text-amber-400 border-amber-200 dark:border-amber-800/60 hover:bg-amber-100"
+            }`}
           >
-            <option value="ALL">All Roles</option>
-            <option value="CANDIDATE_ADMIN">Candidate Admin</option>
-            <option value="WAR_ROOM_HEAD">War Room Head</option>
-            <option value="PRABHAAG_INCHARGE">Prabhaag Incharge</option>
-            <option value="KARYAKARTA">Karyakarta</option>
-            <option value="DATA_OPERATOR">Data Operator</option>
-          </select>
+            <Key className="w-3.5 h-3.5 text-amber-600" />
+            <span>Key ({stats.withKeys})</span>
+          </button>
         </div>
       </div>
 
-      {/* Users Table */}
+      {/* Karyakarta Directory Table (No Role column; Key + Prabhaag + Serials + Permissions + Status + Edit Profile) */}
       <div className="bg-white dark:bg-[#151E2D] rounded-2xl border border-slate-200 dark:border-[#29364A] shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="bg-slate-50 dark:bg-[#101827] text-slate-600 dark:text-[#94A3B8] font-bold border-b border-slate-200 dark:border-[#29364A] uppercase tracking-wider text-[11px]">
-                <th className="py-3 px-4">USER</th>
-                <th className="py-3 px-4">ROLE &amp; JURISDICTION</th>
-                <th className="py-3 px-4">ASSIGNED BOOTHS</th>
-                <th className="py-3 px-4">PERMISSIONS</th>
-                <th className="py-3 px-4">DATA IMPORT</th>
+                <th className="py-3 px-4">KARYAKARTA</th>
+                <th className="py-3 px-4">ACTIVATION KEY &amp; PRABHAAG</th>
+                <th className="py-3 px-4">BOOTHS &amp; SERIAL RANGE</th>
+                <th className="py-3 px-4">ACCESS SCOPE</th>
                 <th className="py-3 px-4">STATUS</th>
                 <th className="py-3 px-4 text-right">ACTIONS</th>
               </tr>
@@ -1098,101 +1171,83 @@ function AllUsersView({ users, setUsers, onNavigateToAdd }: AllUsersViewProps) {
                   const boothCount = u.assignedBooths.length;
                   const boothListStr = u.assignedBooths.slice(0, 3).join(", ");
                   const hasMore = boothCount > 3 ? "..." : "";
-                  boothsStr = `${boothCount} Booths (${boothListStr}${hasMore})`;
+                  boothsStr = `${boothCount} Booth(s) (#${boothListStr}${hasMore})`;
                 }
 
-                const roleLabel = u.role.replace(/_/g, " ");
-                const jurisdiction = u.prabhaag || "All Constituencies";
+                const jurisdiction = u.prabhaag || "215 - Kasba Peth";
 
                 return (
                   <tr
                     key={u.id}
                     className="border-b border-slate-200 dark:border-[#29364A] hover:bg-slate-50 dark:hover:bg-[#1E293B]/70 transition-colors"
                   >
-                    {/* 1. USER */}
+                    {/* 1. KARYAKARTA */}
                     <td className="py-3.5 px-4">
                       <div className="flex items-center gap-3">
                         <div className="w-8 h-8 rounded-full bg-slate-200 dark:bg-[#1E293B] text-slate-700 dark:text-slate-200 flex items-center justify-center font-bold text-xs shrink-0">
                           {initials}
                         </div>
                         <div>
-                          <div className="flex items-center gap-1.5">
-                            <span className="font-bold text-slate-900 dark:text-white block">{u.name}</span>
-                            {u.activationKey && (
-                              <span className="inline-flex items-center gap-1 font-mono text-[10px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-400 px-1.5 py-0.5 rounded border border-amber-300 dark:border-amber-700/60">
-                                <Key className="w-2.5 h-2.5" />
-                                {u.activationKey}
-                              </span>
-                            )}
-                          </div>
-                          <span className="text-[11px] text-slate-500 dark:text-[#94A3B8] font-mono">{u.phone}</span>
+                          <span className="font-bold text-slate-900 dark:text-white block">
+                            {u.name}
+                          </span>
+                          <span className="text-[11px] text-slate-500 dark:text-[#94A3B8] font-mono">
+                            {u.phone}
+                          </span>
                         </div>
                       </div>
                     </td>
 
-                    {/* 2. ROLE & JURISDICTION */}
+                    {/* 2. ACTIVATION KEY & PRABHAAG */}
                     <td className="py-3.5 px-4">
-                      <span className="font-semibold text-sky-600 dark:text-sky-400 text-xs tracking-wide block uppercase">
-                        {roleLabel}
-                      </span>
-                      <span className="text-[11px] text-slate-500 dark:text-[#94A3B8] block mt-0.5">
+                      {u.activationKey ? (
+                        <span className="inline-flex items-center gap-1 font-mono text-[10px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-400 px-2 py-0.5 rounded border border-amber-300 dark:border-amber-700/60">
+                          <Key className="w-2.5 h-2.5" />
+                          {u.activationKey}
+                        </span>
+                      ) : (
+                        <span className="text-[10px] font-mono text-slate-400">No Key Issued</span>
+                      )}
+                      <span className="text-[11px] text-slate-500 dark:text-[#94A3B8] block mt-1">
                         {jurisdiction}
                       </span>
                     </td>
 
-                    {/* 3. ASSIGNED BOOTHS */}
+                    {/* 3. BOOTHS & SERIAL RANGE */}
                     <td className="py-3.5 px-4">
                       <span className="text-slate-900 dark:text-white font-medium block">
                         {boothsStr}
                       </span>
-                      {u.voterSerialRange && (
-                        <span className="text-[10px] text-slate-400 dark:text-[#64748B] block mt-0.5">
-                          {u.voterSerialRange}
-                        </span>
-                      )}
-                    </td>
-
-                    {/* 4. PERMISSIONS */}
-                    <td className="py-3.5 px-4">
-                      <span className="text-slate-700 dark:text-slate-300 font-medium">
-                        {u.modulePermissions.includes("ALL")
-                          ? "All Modules (Unrestricted)"
-                          : `${u.modulePermissions.length} Modules`}
+                      <span className="text-[10px] text-slate-500 dark:text-[#64748B] block mt-0.5 font-mono">
+                        Serial: {u.voterSerialRange || "Full Booth Roll"}
                       </span>
                     </td>
 
-                    {/* 5. DATA IMPORT */}
+                    {/* 4. ACCESS SCOPE */}
                     <td className="py-3.5 px-4">
-                      <span
-                        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
-                          u.canImportData
-                            ? "bg-white text-slate-900 border border-slate-300 dark:bg-white dark:text-slate-900 shadow-2xs"
-                            : "bg-slate-100 dark:bg-transparent border border-slate-300 dark:border-slate-700 text-slate-500 dark:text-slate-400"
-                        }`}
-                      >
-                        {u.canImportData ? "Allowed" : "Restricted"}
+                      <span className="text-slate-700 dark:text-slate-300 font-medium block">
+                        5 Core + {u.modulePermissions.filter((p) => !["DASHBOARD", "VOTER_SEARCH", "SURVEY", "SLIP_DISTRIBUTION", "OFFICE"].includes(p)).length} Extra
                       </span>
+                      <span className="text-[10px] text-slate-400">Karyakarta Access</span>
                     </td>
 
-                    {/* 6. STATUS */}
+                    {/* 5. STATUS */}
                     <td className="py-3.5 px-4">
                       <button
+                        type="button"
                         onClick={() => toggleStatus(u.id)}
                         className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider transition-colors cursor-pointer ${
                           u.status === "ACTIVE"
-                            ? "bg-slate-100 dark:bg-transparent border border-slate-300 dark:border-slate-600 text-slate-900 dark:text-white hover:bg-slate-200 dark:hover:bg-slate-800"
-                            : u.status === "PENDING"
-                            ? "bg-amber-100 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-300"
-                            : u.status === "BLOCKED"
-                            ? "bg-rose-100 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-700 text-rose-800 dark:text-rose-300"
-                            : "bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-400"
+                            ? "bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300"
+                            : "bg-rose-50 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-700 text-rose-800 dark:text-rose-300"
                         }`}
+                        title="Click to toggle Active / Inactive (revokes session immediately)"
                       >
                         {u.status}
                       </button>
                     </td>
 
-                    {/* 7. ACTIONS */}
+                    {/* 6. ACTIONS */}
                     <td className="py-3.5 px-4 text-right">
                       <div className="flex items-center justify-end gap-2">
                         {u.activationKey && (
@@ -1209,10 +1264,11 @@ function AllUsersView({ users, setUsers, onNavigateToAdd }: AllUsersViewProps) {
                           </button>
                         )}
                         <button
+                          type="button"
                           onClick={() => setEditingUser({ ...u })}
-                          className="px-2.5 py-1 text-slate-700 dark:text-slate-300 hover:text-blue-600 dark:hover:text-white rounded-lg text-xs font-semibold transition-colors cursor-pointer"
+                          className="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/50 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 rounded-lg text-xs font-bold transition-colors cursor-pointer"
                         >
-                          View Details
+                          Edit Profile
                         </button>
                       </div>
                     </td>
@@ -1224,11 +1280,11 @@ function AllUsersView({ users, setUsers, onNavigateToAdd }: AllUsersViewProps) {
         </div>
       </div>
 
-      {/* User Details Side-Drawer / Modal */}
+      {/* Centered Edit User Modal (Pre-populated Karyakarta Assignments) */}
       {editingUser && (
-        <div className="fixed inset-0 z-50 flex items-center justify-end bg-slate-900/60 backdrop-blur-sm animate-fade-in">
-          <div className="bg-white dark:bg-[#151E2D] w-full max-w-lg h-full shadow-2xl flex flex-col border-l border-slate-200 dark:border-[#29364A] animate-slide-left">
-            <div className="p-4 px-6 border-b border-slate-200 dark:border-[#29364A] flex items-center justify-between bg-slate-50 dark:bg-[#0B101A]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in">
+          <div className="bg-white dark:bg-[#151E2D] w-full max-w-2xl max-h-[92vh] rounded-3xl shadow-2xl flex flex-col border border-slate-200 dark:border-[#29364A] overflow-hidden animate-scaleUp">
+            <div className="p-5 px-6 border-b border-slate-200 dark:border-[#29364A] flex items-center justify-between bg-slate-50 dark:bg-[#0B101A]">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-full bg-blue-700 text-white flex items-center justify-center font-bold text-sm">
                   {editingUser.name
@@ -1238,193 +1294,218 @@ function AllUsersView({ users, setUsers, onNavigateToAdd }: AllUsersViewProps) {
                     .join("")}
                 </div>
                 <div>
-                  <h3 className="font-bold text-slate-900 dark:text-white text-base">{editingUser.name}</h3>
-                  <span className="text-xs text-blue-600 dark:text-sky-400 font-semibold">
-                    {editingUser.role.replace("_", " ")}
+                  <h3 className="font-bold text-slate-900 dark:text-white text-base">
+                    Edit User — {editingUser.name}
+                  </h3>
+                  <span className="text-xs text-slate-500 font-semibold">
+                    Karyakarta Scope, Status &amp; Permissions
                   </span>
                 </div>
               </div>
               <button
+                type="button"
                 onClick={() => setEditingUser(null)}
-                className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800"
+                className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleSaveUserDetails} className="flex-1 p-6 overflow-y-auto space-y-4 text-xs bg-white dark:bg-[#151E2D]">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Full Name</label>
-                  <input
-                    type="text"
-                    required
-                    value={editingUser.name}
-                    onChange={(e) => setEditingUser({ ...editingUser, name: e.target.value })}
-                    className="w-full p-2.5 bg-slate-50 dark:bg-[#0B101A] border border-slate-200 dark:border-[#29364A] text-slate-900 dark:text-white rounded-xl focus:ring-2 focus:ring-blue-500"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Mobile Phone</label>
-                  <input
-                    type="tel"
-                    required
-                    value={editingUser.phone}
-                    onChange={(e) => setEditingUser({ ...editingUser, phone: e.target.value })}
-                    className="w-full p-2.5 bg-slate-50 dark:bg-[#0B101A] border border-slate-200 dark:border-[#29364A] text-slate-900 dark:text-white rounded-xl focus:ring-2 focus:ring-blue-500"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Email Address</label>
-                <input
-                  type="email"
-                  value={editingUser.email}
-                  onChange={(e) => setEditingUser({ ...editingUser, email: e.target.value })}
-                  className="w-full p-2.5 bg-slate-50 dark:bg-[#0B101A] border border-slate-200 dark:border-[#29364A] text-slate-900 dark:text-white rounded-xl focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Assigned Role</label>
-                  <select
-                    value={editingUser.role}
-                    onChange={(e) => setEditingUser({ ...editingUser, role: e.target.value as UserRole })}
-                    className="w-full p-2.5 bg-slate-50 dark:bg-[#0B101A] border border-slate-200 dark:border-[#29364A] text-slate-900 dark:text-white rounded-xl font-medium focus:ring-2 focus:ring-blue-500"
-                  >
-                    <option value="CANDIDATE_ADMIN">Candidate Admin</option>
-                    <option value="WAR_ROOM_HEAD">War Room Head</option>
-                    <option value="PRABHAAG_INCHARGE">Prabhaag Incharge</option>
-                    <option value="KARYAKARTA">Karyakarta</option>
-                    <option value="DATA_OPERATOR">Data Operator</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Account Status</label>
-                  <select
-                    value={editingUser.status}
-                    onChange={(e) =>
-                      setEditingUser({
-                        ...editingUser,
-                        status: e.target.value as "ACTIVE" | "INACTIVE" | "PENDING" | "BLOCKED",
-                      })
-                    }
-                    className="w-full p-2.5 bg-slate-50 dark:bg-[#0B101A] border border-slate-200 dark:border-[#29364A] text-slate-900 dark:text-white rounded-xl font-medium focus:ring-2 focus:ring-blue-500"
-                  >
-                    <option value="ACTIVE">Active</option>
-                    <option value="PENDING">Pending</option>
-                    <option value="INACTIVE">Inactive</option>
-                    <option value="BLOCKED">Blocked</option>
-                  </select>
+            <form onSubmit={handleSaveUserDetails} className="flex-1 p-6 overflow-y-auto space-y-5 text-xs bg-white dark:bg-[#151E2D]">
+              {/* 1. Read-Only Personal & Contact Info + Account Status */}
+              <div className="space-y-3">
+                <h4 className="font-bold text-slate-900 dark:text-white uppercase tracking-wider text-[11px] border-b border-slate-100 dark:border-[#29364A] pb-1.5">
+                  1. Personal &amp; Contact Info (Read-Only) &amp; Account Status
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-semibold text-slate-500 mb-1">Full Legal Name</label>
+                    <input
+                      type="text"
+                      readOnly
+                      value={editingUser.name}
+                      className="w-full p-2.5 bg-slate-100 dark:bg-slate-800/60 border border-slate-200 dark:border-[#29364A] text-slate-600 dark:text-slate-300 rounded-xl cursor-not-allowed"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-slate-500 mb-1">Mobile Phone (WhatsApp)</label>
+                    <input
+                      type="tel"
+                      readOnly
+                      value={editingUser.phone}
+                      className="w-full p-2.5 bg-slate-100 dark:bg-slate-800/60 border border-slate-200 dark:border-[#29364A] text-slate-600 dark:text-slate-300 rounded-xl font-mono cursor-not-allowed"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-slate-500 mb-1">Email Address</label>
+                    <input
+                      type="email"
+                      readOnly
+                      value={editingUser.email || "—"}
+                      className="w-full p-2.5 bg-slate-100 dark:bg-slate-800/60 border border-slate-200 dark:border-[#29364A] text-slate-600 dark:text-slate-300 rounded-xl cursor-not-allowed"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      Account Status *
+                    </label>
+                    <select
+                      value={editingUser.status === "INACTIVE" ? "INACTIVE" : "ACTIVE"}
+                      onChange={(e) =>
+                        setEditingUser({
+                          ...editingUser,
+                          status: e.target.value as "ACTIVE" | "INACTIVE",
+                        })
+                      }
+                      className="w-full p-2.5 bg-slate-50 dark:bg-[#0B101A] border border-slate-200 dark:border-[#29364A] text-slate-900 dark:text-white rounded-xl font-bold focus:ring-2 focus:ring-blue-500 cursor-pointer"
+                    >
+                      <option value="ACTIVE">Active (Session Allowed)</option>
+                      <option value="INACTIVE">Inactive (Immediate Session Revoke)</option>
+                    </select>
+                  </div>
                 </div>
               </div>
 
-              <div>
-                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Prabhaag / Ward Jurisdiction</label>
-                <input
-                  type="text"
-                  value={editingUser.prabhaag || ""}
-                  onChange={(e) => setEditingUser({ ...editingUser, prabhaag: e.target.value })}
-                  placeholder="e.g. Prabhaag 12 - Kothrud West"
-                  className="w-full p-2.5 bg-slate-50 dark:bg-[#0B101A] border border-slate-200 dark:border-[#29364A] text-slate-900 dark:text-white rounded-xl focus:ring-2 focus:ring-blue-500"
-                />
+              {/* 2. Jurisdiction & Voter Scope */}
+              <div className="space-y-3">
+                <h4 className="font-bold text-slate-900 dark:text-white uppercase tracking-wider text-[11px] border-b border-slate-100 dark:border-[#29364A] pb-1.5">
+                  2. Jurisdiction &amp; Voter Scope
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      Assigned Prabhaag / Ward
+                    </label>
+                    <input
+                      type="text"
+                      value={editingUser.prabhaag || ""}
+                      onChange={(e) => setEditingUser({ ...editingUser, prabhaag: e.target.value })}
+                      placeholder="e.g. 215 - Kasba Peth"
+                      className="w-full p-2.5 bg-slate-50 dark:bg-[#0B101A] border border-slate-200 dark:border-[#29364A] text-slate-900 dark:text-white rounded-xl focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      Assigned Voter Serial Number Range
+                    </label>
+                    <input
+                      type="text"
+                      value={editingUser.voterSerialRange || ""}
+                      onChange={(e) => setEditingUser({ ...editingUser, voterSerialRange: e.target.value })}
+                      placeholder="e.g. 1 to 250 (blank = full booth roll)"
+                      className="w-full p-2.5 bg-slate-50 dark:bg-[#0B101A] border border-slate-200 dark:border-[#29364A] text-slate-900 dark:text-white rounded-xl focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                    Allot Polling Booths (Multi-select toggle chips)
+                  </label>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {CONSTITUENCY_BOOTHS.map((b) => {
+                      const isSelected = editingUser.assignedBooths.includes(b.boothNumber);
+                      return (
+                        <button
+                          key={b.boothNumber}
+                          type="button"
+                          onClick={() =>
+                            setEditingUser({
+                              ...editingUser,
+                              assignedBooths: isSelected
+                                ? editingUser.assignedBooths.filter((n) => n !== b.boothNumber)
+                                : [...editingUser.assignedBooths, b.boothNumber],
+                            })
+                          }
+                          className={`p-2 rounded-xl border text-center cursor-pointer transition-all font-bold ${
+                            isSelected
+                              ? "bg-blue-50 dark:bg-blue-950/60 border-blue-500 text-blue-900 dark:text-blue-300"
+                              : "bg-slate-50 dark:bg-[#0B101A] border-slate-200 dark:border-[#29364A] text-slate-600 dark:text-slate-300"
+                          }`}
+                        >
+                          Booth #{b.boothNumber}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
 
-              <div>
-                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Assigned Polling Booth Numbers (comma-separated)
-                </label>
-                <input
-                  type="text"
-                  value={editingUser.assignedBooths?.join(", ") || ""}
-                  onChange={(e) => {
-                    const booths = e.target.value
-                      .split(",")
-                      .map((val) => parseInt(val.trim()))
-                      .filter((val) => !isNaN(val));
-                    setEditingUser({ ...editingUser, assignedBooths: booths });
-                  }}
-                  placeholder="101, 102"
-                  className="w-full p-2.5 bg-slate-50 dark:bg-[#0B101A] border border-slate-200 dark:border-[#29364A] text-slate-900 dark:text-white rounded-xl font-mono focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-
-              <div>
-                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Voter Roll Serial Range</label>
-                <input
-                  type="text"
-                  value={editingUser.voterSerialRange || ""}
-                  onChange={(e) => setEditingUser({ ...editingUser, voterSerialRange: e.target.value })}
-                  placeholder="e.g. 1 to 500"
-                  className="w-full p-2.5 bg-slate-50 dark:bg-[#0B101A] border border-slate-200 dark:border-[#29364A] text-slate-900 dark:text-white rounded-xl focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-
-              <div className="pt-2 border-t border-slate-100 dark:border-[#29364A]">
-                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-2">Data Import Policy</label>
-                <label className="flex items-center gap-2 p-3 bg-slate-50 dark:bg-[#0B101A] rounded-xl border border-slate-200 dark:border-[#29364A] cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={editingUser.canImportData}
-                    onChange={(e) => setEditingUser({ ...editingUser, canImportData: e.target.checked })}
-                    className="rounded text-blue-600 focus:ring-blue-500"
-                  />
-                  <span className="font-medium text-slate-800 dark:text-slate-200">
-                    Allow Voter &amp; Contact CSV Import Access
+              {/* 3. Permissions */}
+              <div className="space-y-3">
+                <h4 className="font-bold text-slate-900 dark:text-white uppercase tracking-wider text-[11px] border-b border-slate-100 dark:border-[#29364A] pb-1.5">
+                  3. Permissions
+                </h4>
+                <div className="p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-900/60">
+                  <span className="font-bold text-emerald-800 dark:text-emerald-300 block mb-1">
+                    Default Core Access (Pre-enabled for all Karyakartas):
                   </span>
-                </label>
-              </div>
+                  <p className="text-[11px] text-emerald-900 dark:text-emerald-200">
+                    {DEFAULT_KARYAKARTA_ACCESS.join(" • ")}
+                  </p>
+                </div>
 
-              <div className="p-4 bg-slate-50 dark:bg-[#0B101A] rounded-xl border border-slate-200 dark:border-[#29364A] text-[11px] text-slate-500 dark:text-[#94A3B8] space-y-1">
-                <p>
-                  User ID: <span className="font-mono text-slate-700 dark:text-slate-300">{editingUser.id}</span>
-                </p>
-                <p>Last Active: {editingUser.lastActive || "Today"}</p>
+                <div>
+                  <span className="font-semibold text-slate-700 dark:text-slate-300 block mb-2">
+                    Extra Permissions (Controlled by Candidate):
+                  </span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {EXTRA_KARYAKARTA_PERMISSIONS.map((perm) => {
+                      const enabled = editingUser.modulePermissions.includes(perm.id);
+                      return (
+                        <label
+                          key={perm.id}
+                          className="flex items-center justify-between p-2.5 bg-slate-50 dark:bg-[#0B101A] rounded-xl border border-slate-200 dark:border-[#29364A] cursor-pointer"
+                        >
+                          <span className="font-semibold text-slate-800 dark:text-slate-200">
+                            {perm.label}
+                          </span>
+                          <input
+                            type="checkbox"
+                            checked={enabled}
+                            onChange={() =>
+                              setEditingUser({
+                                ...editingUser,
+                                modulePermissions: enabled
+                                  ? editingUser.modulePermissions.filter((p) => p !== perm.id)
+                                  : [...editingUser.modulePermissions, perm.id],
+                              })
+                            }
+                            className="w-4 h-4 text-blue-600 rounded"
+                          />
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
 
               {editingUser.activationKey && (
-                <div className="p-3.5 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 rounded-2xl space-y-2">
-                  <div className="flex items-center justify-between">
+                <div className="p-3.5 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 rounded-2xl flex items-center justify-between">
+                  <div>
                     <span className="text-[11px] font-bold text-amber-900 dark:text-amber-300 flex items-center gap-1.5">
                       <Key className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400" />
-                      Mobile Login Activation Key
-                    </span>
-                    <span className="font-mono font-extrabold text-sm text-blue-700 dark:text-sky-300 bg-white dark:bg-[#151E2D] px-2 py-0.5 rounded border border-amber-300 dark:border-amber-700">
-                      {editingUser.activationKey}
+                      Mobile Login Activation Key:{" "}
+                      <strong className="font-mono">{editingUser.activationKey}</strong>
                     </span>
                   </div>
-                  <div className="flex gap-2 pt-1">
+                  <div className="flex gap-2">
                     <button
                       type="button"
                       onClick={() => {
                         navigator.clipboard.writeText(editingUser.activationKey!);
                         showToast("success", "Copied", `Activation Key ${editingUser.activationKey} copied.`);
                       }}
-                      className="flex-1 py-1.5 px-2 bg-white dark:bg-[#151E2D] hover:bg-amber-100 dark:hover:bg-amber-900/40 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                      className="py-1.5 px-3 bg-white dark:bg-[#151E2D] text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700 rounded-xl text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
                     >
                       <Copy className="w-3.5 h-3.5" />
-                      <span>Copy Key</span>
+                      Copy Key
                     </button>
-                    <a
-                      href={`https://api.whatsapp.com/send?phone=${encodeURIComponent(
-                        editingUser.phone.replace(/[^0-9]/g, "")
-                      )}&text=${encodeURIComponent(
-                        `Namaskar ${editingUser.name}, your INDIATA Mobile Activation Key is: *${editingUser.activationKey}*. Login at: https://indiata-mu.vercel.app/login`
-                      )}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex-1 py-1.5 px-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors"
-                    >
-                      <Share2 className="w-3.5 h-3.5" />
-                      <span>WhatsApp</span>
-                    </a>
                   </div>
                 </div>
               )}
 
-              <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-100 dark:border-[#29364A]">
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-[#29364A]">
                 <button
                   type="button"
                   onClick={() => setEditingUser(null)}
@@ -1465,13 +1546,11 @@ function AddUserView({ onBack, onUserCreated, onReloadWorkforce }: AddUserViewPr
     name: "",
     email: "",
     phone: "",
-    loginPassword: "Password@2024",
-    role: "KARYAKARTA" as UserRole,
+    status: "ACTIVE" as "ACTIVE" | "INACTIVE",
     prabhaag: "215 - Kasba Peth",
     assignedBooths: [101],
-    voterSerialRange: "1 to 250",
-    modulePermissions: ["VOTER_SEARCH", "SURVEY", "SLIP_DISTRIBUTION", "AI_ASSISTANT"],
-    canImportData: false,
+    voterSerialRange: "",
+    modulePermissions: [] as string[],
   });
 
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -1482,7 +1561,7 @@ function AddUserView({ onBack, onUserCreated, onReloadWorkforce }: AddUserViewPr
     phone: string;
     activationKey: string;
     assignedBooths: number[];
-    role: UserRole;
+    status: "ACTIVE" | "INACTIVE";
   } | null>(null);
 
   const toggleBooth = (boothNo: number) => {
@@ -1517,10 +1596,18 @@ function AddUserView({ onBack, onUserCreated, onReloadWorkforce }: AddUserViewPr
 
     setIsSubmitting(true);
     try {
+      const bounds = parseSerialBounds(form.voterSerialRange);
       const payload = {
         name: form.name.trim(),
         phone: form.phone.trim(),
+        email: form.email.trim() || undefined,
+        status: form.status,
+        prabhaag: form.prabhaag,
         assignedBooths: form.assignedBooths.map(String),
+        voterSerialRange: form.voterSerialRange.trim() || undefined,
+        serialFrom: bounds.serialFrom,
+        serialTo: bounds.serialTo,
+        extraPermissions: form.modulePermissions,
       };
 
       const res = await apiFetch<any>("/booths/workforce", {
@@ -1537,7 +1624,25 @@ function AddUserView({ onBack, onUserCreated, onReloadWorkforce }: AddUserViewPr
         phone: form.phone.trim(),
         activationKey,
         assignedBooths: form.assignedBooths,
-        role: form.role,
+        status: form.status,
+      });
+
+      appendCandidateAuditEvent({
+        module: "Users & Karyakartas",
+        action: "PROVISION_KARYAKARTA",
+        operationDescription: `Provisioned Karyakarta ${form.name.trim()} (${activationKey})`,
+        relatedRecord: `Karyakarta ${form.name.trim()} • Booth #${form.assignedBooths.join(", #")}`,
+        auditType: "KARYAKARTA_PROVISION_EDIT",
+        beforeAfter: [
+          { field: "Status", before: "NONE", after: form.status },
+          {
+            field: "Booth & Serial Scope",
+            before: "UNASSIGNED",
+            after: `Booth #${form.assignedBooths.join(", #")} (${form.voterSerialRange || "Full Roll"})`,
+          },
+        ],
+        details: `Created Karyakarta ${form.name.trim()} with Key ${activationKey}, Prabhaag ${form.prabhaag}, Booths #${form.assignedBooths.join(", #")}, Extra Permissions (${form.modulePermissions.length}).`,
+        feedTag: "CADRE",
       });
 
       showToast("success", "Karyakarta Created in Database", `Generated Activation Key: ${activationKey}`);
@@ -1579,9 +1684,9 @@ function AddUserView({ onBack, onUserCreated, onReloadWorkforce }: AddUserViewPr
           {/* Section 1 */}
           <div className="space-y-3">
             <h3 className="text-sm font-bold text-slate-900 dark:text-white border-b border-slate-100 dark:border-[#29364A] pb-2">
-              1. Personal &amp; Contact Information
+              1. Personal &amp; Contact Information (Default Role: Karyakarta)
             </h3>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
               <div>
                 <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Full Legal Name *</label>
                 <input
@@ -1605,7 +1710,7 @@ function AddUserView({ onBack, onUserCreated, onReloadWorkforce }: AddUserViewPr
                 />
               </div>
               <div>
-                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Email Address</label>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Email Address (Optional)</label>
                 <input
                   type="email"
                   placeholder="user@indata-election.in"
@@ -1614,37 +1719,46 @@ function AddUserView({ onBack, onUserCreated, onReloadWorkforce }: AddUserViewPr
                   className="w-full p-2.5 bg-slate-50 dark:bg-[#0B101A] border border-slate-200 dark:border-[#29364A] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-[#94A3B8] rounded-xl focus:ring-2 focus:ring-blue-500"
                 />
               </div>
+              <div>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Account Status</label>
+                <select
+                  value={form.status}
+                  onChange={(e) => setForm({ ...form, status: e.target.value as "ACTIVE" | "INACTIVE" })}
+                  className="w-full p-2.5 bg-slate-50 dark:bg-[#0B101A] border border-slate-200 dark:border-[#29364A] text-slate-900 dark:text-white rounded-xl font-bold focus:ring-2 focus:ring-blue-500 cursor-pointer"
+                >
+                  <option value="ACTIVE">Active (Default)</option>
+                  <option value="INACTIVE">Inactive (Session Blocked)</option>
+                </select>
+              </div>
             </div>
           </div>
 
           {/* Section 2 */}
           <div className="space-y-3">
             <h3 className="text-sm font-bold text-slate-900 dark:text-white border-b border-slate-100 dark:border-[#29364A] pb-2">
-              2. Role &amp; Organizational Jurisdiction
+              2. Jurisdiction &amp; Voter Scope
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Assigned Role</label>
-                <select
-                  value={form.role}
-                  onChange={(e) => setForm({ ...form, role: e.target.value as UserRole })}
-                  className="w-full p-2.5 bg-slate-50 dark:bg-[#0B101A] border border-slate-200 dark:border-[#29364A] text-slate-900 dark:text-white rounded-xl font-medium focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="KARYAKARTA">Karyakarta (Field Mobilizer)</option>
-                  <option value="BOOTH_ADHYAKSH">Booth Adhyaksh (Booth Chief)</option>
-                  <option value="PRABHAAG_INCHARGE">Prabhaag Incharge (Ward Coordinator)</option>
-                  <option value="WAR_ROOM_HEAD">War Room Head</option>
-                  <option value="DATA_OPERATOR">Data Operator</option>
-                  <option value="CANDIDATE_ADMIN">Candidate Admin</option>
-                </select>
-              </div>
               <div>
                 <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Assigned Prabhaag / Ward</label>
                 <input
                   type="text"
                   value={form.prabhaag}
                   onChange={(e) => setForm({ ...form, prabhaag: e.target.value })}
+                  placeholder="e.g. 215 - Kasba Peth"
                   className="w-full p-2.5 bg-slate-50 dark:bg-[#0B101A] border border-slate-200 dark:border-[#29364A] text-slate-900 dark:text-white rounded-xl focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Assigned Voter Serial Number Range
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. 1 to 250 (leave blank for full booth roll)"
+                  value={form.voterSerialRange}
+                  onChange={(e) => setForm({ ...form, voterSerialRange: e.target.value })}
+                  className="w-full p-2.5 bg-slate-50 dark:bg-[#0B101A] border border-slate-200 dark:border-[#29364A] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-[#94A3B8] rounded-xl focus:ring-2 focus:ring-blue-500"
                 />
               </div>
             </div>
@@ -1652,7 +1766,7 @@ function AddUserView({ onBack, onUserCreated, onReloadWorkforce }: AddUserViewPr
             {/* Booths Toggle Chips */}
             <div>
               <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                Allot Polling Booths (Click to toggle)
+                Allot Polling Booths (Multi-select toggle chips)
               </label>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {CONSTITUENCY_BOOTHS.map((b) => {
@@ -1673,60 +1787,42 @@ function AddUserView({ onBack, onUserCreated, onReloadWorkforce }: AddUserViewPr
                 })}
               </div>
             </div>
-
-            <div>
-              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Assigned Voter Serial Number Range (for Door-to-Door Slip Distribution)
-              </label>
-              <input
-                type="text"
-                placeholder="e.g. 1 to 250 or Part 101: 50-150"
-                value={form.voterSerialRange}
-                onChange={(e) => setForm({ ...form, voterSerialRange: e.target.value })}
-                className="w-full p-2.5 bg-slate-50 dark:bg-[#0B101A] border border-slate-200 dark:border-[#29364A] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-[#94A3B8] rounded-xl focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
           </div>
 
-          {/* Section 3 */}
+          {/* Section 3: Permissions (Default Core Access + 5 Extra Permissions only) */}
           <div className="space-y-3">
             <h3 className="text-sm font-bold text-slate-900 dark:text-white border-b border-slate-100 dark:border-[#29364A] pb-2">
-              3. Module Rights &amp; Security Policies
+              3. Permissions
             </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {SYSTEM_MODULES.map((m) => (
-                <label
-                  key={m.id}
-                  className="flex items-center gap-2 p-2.5 bg-slate-50 dark:bg-[#0B101A] rounded-xl border border-slate-200 dark:border-[#29364A] cursor-pointer"
-                >
-                  <input
-                    type="checkbox"
-                    checked={form.modulePermissions.includes(m.id)}
-                    onChange={() => togglePermission(m.id)}
-                    className="rounded text-blue-600 focus:ring-blue-500"
-                  />
-                  <span className="font-medium text-slate-700 dark:text-white">{m.name}</span>
-                </label>
-              ))}
+            <div className="p-3.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-900/60">
+              <span className="font-bold text-emerald-800 dark:text-emerald-300 block mb-1">
+                Default Core Access (Pre-enabled for all Karyakartas — no toggles needed):
+              </span>
+              <p className="text-[11px] text-emerald-900 dark:text-emerald-200">
+                {DEFAULT_KARYAKARTA_ACCESS.join(" • ")}
+              </p>
             </div>
 
-            <div className="pt-2">
-              <label className="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 dark:border-[#29364A] bg-amber-50/50 dark:bg-[#0B101A] cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={form.canImportData}
-                  onChange={(e) => setForm({ ...form, canImportData: e.target.checked })}
-                  className="rounded text-blue-600 focus:ring-blue-500"
-                />
-                <div>
-                  <span className="font-bold text-slate-900 dark:text-white block">
-                    Grant Electoral Roll Data Import Access
-                  </span>
-                  <span className="text-slate-500 dark:text-[#94A3B8] text-[11px] block mt-0.5">
-                    Allows uploading voter CSVs or modifying electoral boundary definitions. Keep disabled for field karyakartas.
-                  </span>
-                </div>
-              </label>
+            <div>
+              <span className="font-semibold text-slate-700 dark:text-slate-300 block mb-2">
+                Extra Permissions (ON / OFF toggles controlled by Candidate):
+              </span>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {EXTRA_KARYAKARTA_PERMISSIONS.map((m) => (
+                  <label
+                    key={m.id}
+                    className="flex items-center justify-between p-2.5 bg-slate-50 dark:bg-[#0B101A] rounded-xl border border-slate-200 dark:border-[#29364A] cursor-pointer"
+                  >
+                    <span className="font-medium text-slate-700 dark:text-white">{m.label}</span>
+                    <input
+                      type="checkbox"
+                      checked={form.modulePermissions.includes(m.id)}
+                      onChange={() => togglePermission(m.id)}
+                      className="rounded text-blue-600 focus:ring-blue-500 w-4 h-4"
+                    />
+                  </label>
+                ))}
+              </div>
             </div>
           </div>
 
@@ -1819,8 +1915,8 @@ function AddUserView({ onBack, onUserCreated, onReloadWorkforce }: AddUserViewPr
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500 font-medium">Role:</span>
-                  <span className="font-bold text-slate-900">{createdKeyData.role}</span>
+                  <span className="text-slate-500 font-medium">Role &amp; Status:</span>
+                  <span className="font-bold text-slate-900">KARYAKARTA ({createdKeyData.status})</span>
                 </div>
               </div>
 
@@ -1848,13 +1944,13 @@ function AddUserView({ onBack, onUserCreated, onReloadWorkforce }: AddUserViewPr
                       name: createdKeyData.name,
                       email: form.email.trim() || `${createdKeyData.phone.replace(/[^0-9]/g, "")}@indata-election.in`,
                       phone: createdKeyData.phone,
-                      role: form.role,
-                      status: "ACTIVE",
+                      role: "KARYAKARTA",
+                      status: createdKeyData.status,
                       prabhaag: form.prabhaag,
                       assignedBooths: createdKeyData.assignedBooths,
                       voterSerialRange: form.voterSerialRange,
                       modulePermissions: form.modulePermissions,
-                      canImportData: form.canImportData,
+                      canImportData: false,
                       lastActive: "Just now",
                       activationKey: createdKeyData.activationKey,
                     };

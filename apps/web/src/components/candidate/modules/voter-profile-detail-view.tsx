@@ -35,11 +35,27 @@ import {
   Tag,
   Plus,
   X,
-  Download,
   PhoneCall,
 } from "lucide-react";
 import { useToast } from "@/context/toast-context";
+import { apiFetch } from "@/lib/api-client";
+import { appendCandidateAuditEvent } from "@/lib/audit-sync";
+import { useMasterFilterOptions } from "@/lib/master-options";
 import type { ElectorRecord, CommunityAllocation } from "./voter-management-view";
+import {
+  EditVoterProfileModal,
+  type EditVoterFormValues,
+} from "./voter-profile/edit-voter-profile-modal";
+import {
+  CreateTicketModal,
+  type VoterTicketItem,
+} from "./voter-profile/create-ticket-modal";
+import { AddVoterNoteModal } from "./voter-profile/add-voter-note-modal";
+import {
+  ConductSurveyModal,
+  type ConductSurveySubmission,
+} from "./voter-profile/conduct-survey-modal";
+import { VoterSlipPreviewModal } from "./voter-profile/voter-slip-preview-modal";
 
 export interface VoterProfileDetailViewProps {
   voter: ElectorRecord;
@@ -49,6 +65,8 @@ export interface VoterProfileDetailViewProps {
   isElectionActive?: boolean;
   onToggleTurnout?: (voterId: string, customTimestamp?: string, reason?: string) => void;
   onToggleElectionActive?: () => void;
+  portalMode?: "CANDIDATE" | "KARYAKARTA";
+  onVoterUpdated?: (updated: Partial<ElectorRecord> & { id: string }) => void;
 }
 
 export function VoterProfileDetailView({
@@ -59,8 +77,13 @@ export function VoterProfileDetailView({
   isElectionActive = true,
   onToggleTurnout,
   onToggleElectionActive,
+  portalMode = "CANDIDATE",
+  onVoterUpdated,
 }: VoterProfileDetailViewProps) {
   const { showToast } = useToast();
+  const { getActiveNames } = useMasterFilterOptions();
+  const masterCustomTags = getActiveNames("Custom Segmentation Tags");
+  const masterPoliticalOptions = getActiveNames("Political Interest / Orientation");
 
   // Ensure view opens from top whenever profile is opened or active elector changes
   useEffect(() => {
@@ -105,6 +128,89 @@ export function VoterProfileDetailView({
 
   // Timeline Filter State
   const [timelineFilter, setTimelineFilter] = useState<"ALL" | "SURVEY" | "TICKET" | "COMMUNICATION" | "OFFICE" | "SYSTEM">("ALL");
+
+  // Modals & Interactive Operational State
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [isCreateTicketModalOpen, setIsCreateTicketModalOpen] = useState(false);
+  const [isAddNoteModalOpen, setIsAddNoteModalOpen] = useState(false);
+  const [isConductSurveyModalOpen, setIsConductSurveyModalOpen] = useState(false);
+  const [isSlipPreviewOpen, setIsSlipPreviewOpen] = useState(false);
+
+  // Local reactive profile attributes updated via modals
+  const [alternatePhoneState, setAlternatePhoneState] = useState("+91 94220 88123");
+  const [employmentStatus, setEmploymentStatus] = useState("Self-Employed / Business Owner");
+  const [incomeTier, setIncomeTier] = useState("Middle Income Tier (MIG)");
+  const [welfareSchemes, setWelfareSchemes] = useState<string[]>(
+    voter.schemeBeneficiary && voter.schemeBeneficiary.length > 0
+      ? voter.schemeBeneficiary
+      : [
+          "Ladki Bahin Yojana",
+          "Ayushman Bharat Golden Card",
+          "PM Awas Yojana",
+          "PM Mudra Loan Scheme",
+        ]
+  );
+  const [localCommunityGroups, setLocalCommunityGroups] = useState<string[]>([]);
+  const [residencyLabel, setResidencyLabel] = useState(
+    voter.isDeceased
+      ? "Deceased"
+      : voter.isOutside
+      ? "Shifted / Outside Constituency"
+      : "Living at Address"
+  );
+  const [surveyRecords, setSurveyRecords] = useState([
+    {
+      surveyor: "Ganesh Patil (Karyakarta #104)",
+      status: "COMPLETED",
+      date: "2024-04-10",
+      grievance: "Morning water pressure problem in 4th floor flats",
+      opinion: "Highly positive due to work on Kothrud flyover and streetlights",
+      likelihood: "Definite (10/10)",
+      note: "Whole family confirmed support. Requested candidate to attend society festival.",
+    },
+    {
+      surveyor: "Pooja Jadhav (Karyakarta #109)",
+      status: "COMPLETED",
+      date: "2024-02-14",
+      grievance: "Need pedestrian crossing near Navbharat School",
+      opinion: "Favorable",
+      likelihood: "Definite (9/10)",
+      note: "Follow-up required on pedestrian crossing request.",
+    },
+  ]);
+  const [voterTickets, setVoterTickets] = useState<VoterTicketItem[]>([
+    {
+      id: "TKT-8491",
+      category: "Water Supply",
+      priority: "HIGH",
+      assignedTo: "PMC Water Engineering Team",
+      description: "Low water pressure reported during 6:00 AM - 8:00 AM supply slot.",
+      status: "RESOLVED",
+      createdAt: "2024-03-22",
+      resolution: "PMC water engineering team inspected line 3; valve adjusted on 26 March 2024.",
+    },
+    {
+      id: "TKT-9204",
+      category: "Roads & Infrastructure",
+      priority: "MEDIUM",
+      assignedTo: "PMC Traffic Department",
+      description: "Speed breaker requested near Ideal Colony Gate 2 for school pedestrian safety.",
+      status: "IN_PROGRESS",
+      createdAt: "2024-04-05",
+      resolution: "Submitted to PMC Traffic Department. Work order scheduled for next budget cycle.",
+    },
+  ]);
+  const [dynamicTimelineItems, setDynamicTimelineItems] = useState<
+    {
+      id: string;
+      title: string;
+      tag: "SLIP" | "SURVEY" | "TICKET" | "NOTE";
+      timestamp: string;
+      description: string;
+      actor: string;
+      dotColor: string;
+    }[]
+  >([]);
 
   // LPIANE Modal states
   const [isConfirmVoteOpen, setIsConfirmVoteOpen] = useState(false);
@@ -176,7 +282,7 @@ export function VoterProfileDetailView({
     .toUpperCase() || "PS";
 
   const primaryPhone = voter.mobile || "+91 97654 32110";
-  const alternatePhone = "+91 94220 88123";
+  const alternatePhone = alternatePhoneState;
   const emailAddr = voter.email || "rajesh.verma@example.com";
   const boothNumber = voter.boothNumber || 107;
   const partNumber = voter.partNo || 325;
@@ -184,6 +290,221 @@ export function VoterProfileDetailView({
   const constituencyName = voter.constituency || "Pune";
   const constituencyNo = voter.constituencyNo || "34";
   const pollingStation = voter.pollingStation || "Navin Marathi Shala, Shanipar";
+
+  const handleSaveEditProfile = (values: EditVoterFormValues) => {
+    setAlternatePhoneState(values.alternateContact);
+    onVoterUpdated?.({
+      id: voter.id,
+      fullName: values.fullName,
+      relativeName: values.relativeName,
+      age: values.age,
+      gender: values.gender,
+      mobile: values.mobile,
+      email: values.email,
+      occupation: values.occupation,
+      address: values.address,
+    });
+    const nowLabel = new Date().toLocaleString("en-IN");
+    setDynamicTimelineItems((prev) => [
+      {
+        id: `tl-edit-${Date.now()}`,
+        title: "Voter Demographic Profile Updated",
+        tag: "NOTE",
+        timestamp: nowLabel,
+        description: `Updated contact/occupation/address fields (${values.fullName}, ${values.occupation}).`,
+        actor: portalMode === "KARYAKARTA" ? "Booth Karyakarta" : "Candidate Admin (Anand Shinde)",
+        dotColor: "bg-blue-600",
+      },
+      ...prev,
+    ]);
+    appendCandidateAuditEvent({
+      module: "Total Voters",
+      action: "UPDATE_VOTER_PROFILE",
+      operationDescription: `Edited Voter Roll Info for ${values.fullName} (${voter.epicNumber})`,
+      relatedRecord: `Voter #${voter.epicNumber} (${values.fullName})`,
+      auditType: "VOTER_PROFILE_SURVEY",
+      sourceCategory: portalMode === "KARYAKARTA" ? "KARYAKARTA_APP" : "CANDIDATE_PORTAL",
+      beforeAfter: [
+        { field: "Full Name", before: voter.fullName, after: values.fullName },
+        { field: "Mobile", before: voter.mobile || "N/A", after: values.mobile },
+        { field: "Occupation", before: voter.occupation || "N/A", after: values.occupation },
+      ],
+      details: `Updated demographic & contact details for ${values.fullName} (EPIC ${voter.epicNumber}).`,
+      feedTag: "SURVEY",
+      feedLocation: `Booth #${boothNumber}`,
+    });
+    showToast("success", "Profile Updated", `Saved updated information for ${values.fullName}.`);
+  };
+
+  const handleCreateTicket = (ticket: VoterTicketItem) => {
+    setVoterTickets((prev) => [ticket, ...prev]);
+    apiFetch("/tickets", {
+      method: "POST",
+      body: JSON.stringify({
+        visitorName: voter.fullName,
+        visitorPhone: primaryPhone,
+        voterEpic: voter.epicNumber,
+        category: ticket.category,
+        priority: ticket.priority,
+        assignedTo: ticket.assignedTo,
+        description: ticket.description,
+      }),
+    }).catch(() => undefined);
+
+    setDynamicTimelineItems((prev) => [
+      {
+        id: `tl-tkt-${Date.now()}`,
+        title: `Grievance Ticket Created (${ticket.id} - ${ticket.category})`,
+        tag: "TICKET",
+        timestamp: new Date().toLocaleString("en-IN"),
+        description: `${ticket.description} (Assigned to ${ticket.assignedTo})`,
+        actor: portalMode === "KARYAKARTA" ? "Booth Karyakarta" : "Candidate Admin (Anand Shinde)",
+        dotColor: "bg-rose-600",
+      },
+      ...prev,
+    ]);
+    appendCandidateAuditEvent({
+      module: "Office & Issues",
+      action: "CREATE_VOTER_TICKET",
+      operationDescription: `Logged Grievance ${ticket.id} (${ticket.category}) from Voter Profile`,
+      relatedRecord: `${ticket.id} (${voter.fullName})`,
+      auditType: "OFFICE_GRIEVANCE",
+      sourceCategory: portalMode === "KARYAKARTA" ? "KARYAKARTA_APP" : "CANDIDATE_PORTAL",
+      details: `${ticket.priority} priority ${ticket.category} ticket assigned to ${ticket.assignedTo}: ${ticket.description}`,
+      feedTag: "OFFICE",
+      feedLocation: `Booth #${boothNumber}`,
+    });
+    showToast("success", "Ticket Created", `Grievance ${ticket.id} (${ticket.category}) logged.`);
+  };
+
+  const handleSaveOperationalNote = (noteText: string) => {
+    setDynamicTimelineItems((prev) => [
+      {
+        id: `tl-note-${Date.now()}`,
+        title: "Operational Field Note Added",
+        tag: "NOTE",
+        timestamp: new Date().toLocaleString("en-IN"),
+        description: noteText,
+        actor: portalMode === "KARYAKARTA" ? "Booth Karyakarta" : "Candidate Admin (Anand Shinde)",
+        dotColor: "bg-pink-600",
+      },
+      ...prev,
+    ]);
+    appendCandidateAuditEvent({
+      module: "Total Voters",
+      action: "ADD_VOTER_NOTE",
+      operationDescription: `Added operational field note for ${voter.fullName} (${voter.epicNumber})`,
+      relatedRecord: `Voter #${voter.epicNumber}`,
+      auditType: "VOTER_PROFILE_SURVEY",
+      sourceCategory: portalMode === "KARYAKARTA" ? "KARYAKARTA_APP" : "CANDIDATE_PORTAL",
+      details: noteText,
+      feedTag: "SURVEY",
+      feedLocation: `Booth #${boothNumber}`,
+    });
+    showToast("success", "Note Saved", `Operational note appended to ${voter.fullName}'s timeline.`);
+  };
+
+  const handleSubmitConductSurvey = (sub: ConductSurveySubmission) => {
+    setPoliticalLeaning(sub.politicalLeaning);
+    setEmploymentStatus(sub.employmentStatus);
+    setIncomeTier(sub.incomeTier);
+    setWelfareSchemes(sub.welfareSchemes);
+    setLocalCommunityGroups(sub.communityGroups);
+    setResidencyLabel(sub.residencyStatus);
+
+    const isOutsideNext = sub.residencyStatus.toLowerCase().includes("outside");
+    const isDeceasedNext = sub.residencyStatus.toLowerCase().includes("deceased");
+
+    onVoterUpdated?.({
+      id: voter.id,
+      mobile: sub.mobile,
+      occupation: sub.primaryOccupation,
+      schemeBeneficiary: sub.welfareSchemes,
+      politicalLeaning: sub.politicalLeaning,
+      isOutside: isOutsideNext,
+      isDeceased: isDeceasedNext,
+    });
+
+    setSurveyRecords((prev) => [
+      {
+        surveyor: sub.surveyorName,
+        status: sub.saveOfflineOnly ? "OFFLINE QUEUED" : "COMPLETED",
+        date: new Date().toISOString().slice(0, 10),
+        grievance: sub.needsSchemeHelp
+          ? `Requested scheme assistance (${sub.welfareSchemes.join(", ") || "General"})`
+          : `Income: ${sub.incomeTier} • Residency: ${sub.residencyStatus}`,
+        opinion: sub.politicalOrientationLabel,
+        likelihood: `${sub.confirmedFamilyVotes} Confirmed Family Vote(s)`,
+        note: `Survey ${sub.surveyId} • GPS ${sub.gpsTag}`,
+      },
+      ...prev,
+    ]);
+
+    setDynamicTimelineItems((prev) => [
+      {
+        id: `tl-sur-${Date.now()}`,
+        title: `Field Survey ${sub.surveyId} (${sub.politicalOrientationLabel})`,
+        tag: "SURVEY",
+        timestamp: sub.timestamp,
+        description: `Recorded ${sub.confirmedFamilyVotes} confirmed family vote(s), ${sub.primaryOccupation}, ${sub.welfareSchemes.length} welfare scheme(s).`,
+        actor: sub.surveyorName,
+        dotColor: "bg-purple-600",
+      },
+      ...prev,
+    ]);
+
+    const unsynced = sub.saveOfflineOnly || portalMode === "KARYAKARTA";
+    appendCandidateAuditEvent({
+      module: "Total Voters",
+      action: "SUBMIT_CONDUCT_SURVEY",
+      operationDescription: `Conducted voter survey ${sub.surveyId} for ${voter.fullName} (${sub.politicalOrientationLabel})`,
+      relatedRecord: `Voter #${voter.epicNumber} (${voter.fullName})`,
+      auditType: "VOTER_PROFILE_SURVEY",
+      sourceCategory: unsynced ? "KARYAKARTA_APP" : "CANDIDATE_PORTAL",
+      isKaryakartaAppUnsynced: unsynced,
+      beforeAfter: [
+        { field: "Political Orientation", before: voter.politicalLeaning, after: sub.politicalOrientationLabel },
+        { field: "Residency Status", before: residencyLabel, after: sub.residencyStatus },
+      ],
+      details: `Survey ${sub.surveyId} saved ${sub.saveOfflineOnly ? "offline (pending sync)" : "to master DB"}.`,
+      feedTag: "SURVEY",
+      feedLocation: `Booth #${boothNumber}`,
+    });
+
+    showToast(
+      sub.saveOfflineOnly ? "warning" : "success",
+      sub.saveOfflineOnly ? "Saved Offline (Pending Sync)" : "Survey Synced to Master DB",
+      `Survey ${sub.surveyId} recorded for ${voter.fullName}.`
+    );
+  };
+
+  const handleSlipWhatsAppSend = () => {
+    setDynamicTimelineItems((prev) => [
+      {
+        id: `tl-slip-${Date.now()}`,
+        title: "Digital Voter Slip Sent via WhatsApp",
+        tag: "SLIP",
+        timestamp: new Date().toLocaleString("en-IN"),
+        description: `Bilingual voter slip (Booth #${boothNumber}, Part ${partNumber}, Sr #${serialNumber}) sent to ${primaryPhone}.`,
+        actor: "WhatsApp Campaign Dispatch",
+        dotColor: "bg-emerald-600",
+      },
+      ...prev,
+    ]);
+    appendCandidateAuditEvent({
+      module: "Total Voters",
+      action: "SEND_VOTER_SLIP_WHATSAPP",
+      operationDescription: `Sent bilingual Voter Slip on WhatsApp to ${voter.fullName} (${primaryPhone})`,
+      relatedRecord: `EPIC ${voter.epicNumber}`,
+      auditType: "VOTER_SLIP_WHATSAPP",
+      sourceCategory: "CANDIDATE_PORTAL",
+      details: `Delivered voter slip preview Card (Booth #${boothNumber}, Serial #${serialNumber}) to ${primaryPhone}.`,
+      feedTag: "SLIP",
+      feedLocation: `Booth #${boothNumber}`,
+    });
+    showToast("success", "Slip Sent on WhatsApp", `Digital voter slip delivered to ${primaryPhone}.`);
+    setIsSlipPreviewOpen(false);
+  };
 
   return (
     <div id="voter-profile-root" className="space-y-6 animate-fade-in pb-20 text-slate-900 dark:text-slate-100 max-w-7xl mx-auto">
@@ -506,7 +827,7 @@ export function VoterProfileDetailView({
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 pt-2">
           {/* 1. Edit Details */}
           <div
-            onClick={() => showToast("info", "Edit Details", "Edit voter roll modal will open.")}
+            onClick={() => setIsEditModalOpen(true)}
             className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-blue-400 dark:hover:border-blue-500 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 transition cursor-pointer text-center group"
           >
             <div className="w-9 h-9 mx-auto rounded-xl bg-blue-100 dark:bg-blue-950 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
@@ -554,7 +875,7 @@ export function VoterProfileDetailView({
 
           {/* 5. Conduct Survey */}
           <div
-            onClick={() => showToast("info", "Conduct Survey", "Opening field survey intake form...")}
+            onClick={() => setIsConductSurveyModalOpen(true)}
             className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-purple-400 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 transition cursor-pointer text-center group"
           >
             <div className="w-9 h-9 mx-auto rounded-xl bg-purple-100 dark:bg-purple-950 text-purple-600 dark:text-purple-400 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
@@ -566,7 +887,7 @@ export function VoterProfileDetailView({
 
           {/* 6. Create Ticket */}
           <div
-            onClick={() => showToast("info", "Grievance Ticket", "Constituency helpdesk ticket modal opened.")}
+            onClick={() => setIsCreateTicketModalOpen(true)}
             className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-amber-400 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 transition cursor-pointer text-center group"
           >
             <div className="w-9 h-9 mx-auto rounded-xl bg-amber-100 dark:bg-amber-950 text-amber-600 dark:text-amber-400 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
@@ -578,7 +899,7 @@ export function VoterProfileDetailView({
 
           {/* 7. Add Note */}
           <div
-            onClick={() => showToast("info", "Field Note", "Field observation intake ready.")}
+            onClick={() => setIsAddNoteModalOpen(true)}
             className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-pink-400 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 transition cursor-pointer text-center group"
           >
             <div className="w-9 h-9 mx-auto rounded-xl bg-pink-100 dark:bg-pink-950 text-pink-600 dark:text-pink-400 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
@@ -590,7 +911,7 @@ export function VoterProfileDetailView({
 
           {/* 8. Print Voter Slip */}
           <div
-            onClick={() => showToast("info", "Print Slip", `Rendering official ECI thermal voter slip for ${voter.fullName}...`)}
+            onClick={() => setIsSlipPreviewOpen(true)}
             className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-blue-400 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 transition cursor-pointer text-center group"
           >
             <div className="w-9 h-9 mx-auto rounded-xl bg-blue-100 dark:bg-blue-950 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
@@ -602,7 +923,7 @@ export function VoterProfileDetailView({
 
           {/* 9. Slip on WhatsApp */}
           <div
-            onClick={() => showToast("info", "Slip on WhatsApp", `Generating WhatsApp card link for ${primaryPhone}...`)}
+            onClick={() => setIsSlipPreviewOpen(true)}
             className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-indigo-400 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 transition cursor-pointer text-center group"
           >
             <div className="w-9 h-9 mx-auto rounded-xl bg-indigo-100 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
@@ -669,7 +990,7 @@ export function VoterProfileDetailView({
             </div>
           </div>
           <button
-            onClick={() => showToast("info", "Edit Information", "Elector civil information editor ready.")}
+            onClick={() => setIsEditModalOpen(true)}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 text-slate-700 dark:text-slate-200 text-xs font-bold transition shadow-2xs cursor-pointer"
           >
             <Edit3 className="w-3.5 h-3.5" />
@@ -927,37 +1248,6 @@ export function VoterProfileDetailView({
           </span>
         </div>
 
-        {/* 4 Status Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-          <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
-            <span className="text-slate-400 block text-[11px] mb-1">Voter Status:</span>
-            <span className="font-black text-emerald-600 dark:text-emerald-400 text-sm flex items-center gap-1">
-              <Check className="w-3.5 h-3.5" />
-              Active on Official Roll
-            </span>
-          </div>
-
-          <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
-            <span className="text-slate-400 block text-[11px] mb-1">Voter Classification:</span>
-            <span className="font-black text-slate-900 dark:text-white text-sm">Priority Core Voter</span>
-          </div>
-
-          <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
-            <span className="text-slate-400 block text-[11px] mb-1">Part &amp; Serial Sequence:</span>
-            <span className="font-mono font-black text-slate-900 dark:text-white text-sm">
-              Part {partNumber} • Serial #{serialNumber}
-            </span>
-          </div>
-
-          <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
-            <span className="text-slate-400 block text-[11px] mb-1">Voter Slip Delivery Status:</span>
-            <span className="font-black text-emerald-600 dark:text-emerald-400 text-sm flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-emerald-500" />
-              PRINTED
-            </span>
-          </div>
-        </div>
-
         {/* Historical Turnout Track Record (5 Elections row) */}
         <div className="space-y-2 pt-2">
           <h4 className="font-extrabold text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">
@@ -984,6 +1274,62 @@ export function VoterProfileDetailView({
             ))}
           </div>
         </div>
+
+        {/* Election-Day Voting Status Audit Log (Aligned to Image 19 Mockup) */}
+        {(() => {
+          const auditEntries =
+            voter.votingAuditTrail && voter.votingAuditTrail.length > 0
+              ? voter.votingAuditTrail
+              : [
+                  {
+                    id: "default-audit-1",
+                    previousStatus: "NOT_VOTED" as const,
+                    newStatus: voter.hasVoted ? ("VOTED" as const) : ("NOT_VOTED" as const),
+                    updatedBy: "Adv. Vikram Patil (Candidate Admin)",
+                    userId: "usr-01",
+                    timestamp: voter.votedAt || "19 Nov 2024, 09:15 AM",
+                    reason: "",
+                  },
+                ];
+          return (
+            <div className="space-y-2.5 pt-2">
+              <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                <span className="w-2.5 h-2.5 rounded-full border-2 border-slate-400 inline-block" />
+                <span>ELECTION-DAY VOTING STATUS AUDIT LOG ({auditEntries.length} EVENTS)</span>
+              </div>
+              <div className="space-y-2">
+                {auditEntries.map((ev) => (
+                  <div
+                    key={ev.id}
+                    className="p-3.5 rounded-2xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 text-xs"
+                  >
+                    <div className="space-y-0.5">
+                      <div className="font-bold text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
+                        <span>
+                          Status changed: {ev.previousStatus} &rarr; {ev.newStatus}
+                        </span>
+                        <span className="font-normal text-[11px] text-slate-400">
+                          {ev.timestamp}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-slate-600 dark:text-slate-400">
+                        Updated by {ev.updatedBy} (ID: {ev.userId}) &bull; Booth #{boothNumber}
+                      </div>
+                      {ev.reason && (
+                        <div className="text-[11px] font-semibold text-amber-700 dark:text-amber-400">
+                          Correction Justification: {ev.reason}
+                        </div>
+                      )}
+                    </div>
+                    <span className="px-2.5 py-0.5 rounded-md text-[10px] font-bold bg-slate-200/70 dark:bg-slate-800 text-slate-700 dark:text-slate-300 shrink-0">
+                      Audited
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        })()}
       </div>
 
       {/* ===================================================================== */}
@@ -1005,7 +1351,7 @@ export function VoterProfileDetailView({
             </div>
           </div>
           <button
-            onClick={() => showToast("info", "Edit Profile", "Socio-economic profile editor ready.")}
+            onClick={() => setIsEditModalOpen(true)}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold transition shadow-2xs cursor-pointer"
           >
             <Edit3 className="w-3.5 h-3.5" />
@@ -1013,8 +1359,8 @@ export function VoterProfileDetailView({
           </button>
         </div>
 
-        {/* 4 Socio-Economic Attributes */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 text-xs">
+        {/* 3 Socio-Economic Attributes (Communication Preference removed per specification) */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 text-xs">
           <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
             <span className="text-[11px] font-medium text-slate-400 block mb-1">Primary Occupation:</span>
             <span className="font-black text-slate-900 dark:text-white text-sm">{voter.occupation || "Student"}</span>
@@ -1022,17 +1368,12 @@ export function VoterProfileDetailView({
 
           <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
             <span className="text-[11px] font-medium text-slate-400 block mb-1">Employment Status:</span>
-            <span className="font-black text-slate-900 dark:text-white text-sm">Self-Employed / Business Owner</span>
+            <span className="font-black text-slate-900 dark:text-white text-sm">{employmentStatus}</span>
           </div>
 
           <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
             <span className="text-[11px] font-medium text-slate-400 block mb-1">Estimated Income Tier:</span>
-            <span className="font-black text-blue-600 dark:text-blue-400 text-sm">Middle Income Tier (MIG)</span>
-          </div>
-
-          <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
-            <span className="text-[11px] font-medium text-slate-400 block mb-1">Communication Preference:</span>
-            <span className="font-black text-slate-900 dark:text-white text-sm">WhatsApp &amp; In-Person Visits</span>
+            <span className="font-black text-blue-600 dark:text-blue-400 text-sm">{incomeTier}</span>
           </div>
         </div>
 
@@ -1042,12 +1383,7 @@ export function VoterProfileDetailView({
             Availing Government Welfare Schemes:
           </span>
           <div className="flex items-center gap-2 flex-wrap">
-            {[
-              "Ladki Bahin Yojana (Family Beneficiary)",
-              "Ayushman Bharat Golden Card",
-              "PM Awas Yojana (Subsidized Housing)",
-              "PM Mudra Loan Scheme",
-            ].map((scheme) => (
+            {welfareSchemes.map((scheme) => (
               <span
                 key={scheme}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800"
@@ -1161,7 +1497,7 @@ export function VoterProfileDetailView({
       </div>
 
       {/* ===================================================================== */}
-      {/* SECTION 7: POLITICAL INTEREST & GRASSROOTS ORIENTATION (Screenshot 8) */}
+      {/* SECTION 7: POLITICAL INTEREST (Simplified per Client Spec)            */}
       {/* ===================================================================== */}
       <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 shadow-xs space-y-4">
         <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
@@ -1171,10 +1507,10 @@ export function VoterProfileDetailView({
             </div>
             <div>
               <h3 className="font-black text-slate-900 dark:text-white text-base">
-                Political Interest &amp; Grassroots Orientation
+                Political Interest
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Surveyor-verified political leaning, influence scope, and community standing
+                Surveyor-verified political leaning
               </p>
             </div>
           </div>
@@ -1191,58 +1527,50 @@ export function VoterProfileDetailView({
           </p>
         </div>
 
-        {/* Segmented Leaning Buttons */}
+        {/* Segmented Leaning Buttons (5 Orientation Options + Master Sync) */}
         <div className="space-y-2">
           <label className="font-bold text-xs text-slate-700 dark:text-slate-300 block">
             Classify Political Orientation (Admin / Surveyor Control)
           </label>
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs font-bold">
-            {[
-              { id: "STRONG_SUPPORTER", label: "Strong Supporter" },
-              { id: "LEANING_SUPPORTER", label: "Leaning Supporter" },
-              { id: "NEUTRAL", label: "Neutral / Undecided" },
-              { id: "LEANING_OPPOSITION", label: "Leaning Opposition" },
-              { id: "STRONG_OPPOSITION", label: "Strong Opposition" },
-            ].map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => {
-                  setPoliticalLeaning(opt.id as any);
-                  showToast("info", "Classification Updated", `Set to ${opt.label}`);
-                }}
-                className={`py-2 px-3 rounded-xl border text-center transition cursor-pointer ${
-                  politicalLeaning === opt.id
-                    ? "bg-[#1D61E0] text-white border-[#1D61E0] shadow-sm font-black"
-                    : "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50"
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Grassroots & Voter Psychology 2 Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
-          <div className="p-4 rounded-2xl bg-purple-50/40 dark:bg-purple-950/20 border border-purple-200/80 dark:border-purple-900/60 space-y-1">
-            <span className="font-black text-xs text-purple-900 dark:text-purple-300 flex items-center gap-1.5">
-              <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
-              Grassroots Influence Classification
-            </span>
-            <p className="font-bold text-slate-900 dark:text-white text-sm">
-              Vyapar Mandal Committee Member
-            </p>
-          </div>
-
-          <div className="p-4 rounded-2xl bg-blue-50/40 dark:bg-blue-950/20 border border-blue-200/80 dark:border-blue-900/60 space-y-1">
-            <span className="font-black text-xs text-blue-900 dark:text-blue-300 flex items-center gap-1.5">
-              <Tag className="w-3.5 h-3.5 text-blue-500" />
-              Personality &amp; Voter Psychology Profile
-            </span>
-            <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
-              Respected elder in society block. Values civic delivery and water pipeline maintenance. Direct influence on 20-25 shopkeeper families in lane 3.
-            </p>
+            {(masterPoliticalOptions.length > 0
+              ? masterPoliticalOptions.slice(0, 5)
+              : [
+                  "Strong Supporter",
+                  "Leaning Supporter",
+                  "Neutral / Undecided",
+                  "Leaning Opposition",
+                  "Strong Opposition",
+                ]
+            ).map((label) => {
+              const mappedId = label.toLowerCase().includes("strong supporter")
+                ? "STRONG_SUPPORTER"
+                : label.toLowerCase().includes("leaning supporter")
+                ? "LEANING_SUPPORTER"
+                : label.toLowerCase().includes("leaning opposition")
+                ? "LEANING_OPPOSITION"
+                : label.toLowerCase().includes("strong opposition")
+                ? "STRONG_OPPOSITION"
+                : "NEUTRAL";
+              return (
+                <button
+                  key={label}
+                  type="button"
+                  onClick={() => {
+                    setPoliticalLeaning(mappedId);
+                    onVoterUpdated?.({ id: voter.id, politicalLeaning: mappedId });
+                    showToast("info", "Classification Updated", `Set to ${label}`);
+                  }}
+                  className={`py-2 px-3 rounded-xl border text-center transition cursor-pointer ${
+                    politicalLeaning === mappedId
+                      ? "bg-[#1D61E0] text-white border-[#1D61E0] shadow-sm font-black"
+                      : "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50"
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>
@@ -1358,7 +1686,7 @@ export function VoterProfileDetailView({
             </div>
           </div>
           <button
-            onClick={() => showToast("info", "Conduct Survey", "Field survey form initiated.")}
+            onClick={() => setIsConductSurveyModalOpen(true)}
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#1D61E0] hover:bg-blue-700 text-white text-xs font-bold transition shadow-xs cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
@@ -1367,77 +1695,41 @@ export function VoterProfileDetailView({
         </div>
 
         <div className="space-y-3">
-          {/* Survey Record 1 */}
-          <div className="p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-2 text-xs">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="font-black text-sm text-slate-900 dark:text-white">
-                  Surveyor: Ganesh Patil (Karyakarta #104)
-                </span>
-                <span className="px-2 py-0.5 rounded-md text-[10px] font-black bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                  COMPLETED
-                </span>
+          {surveyRecords.map((sr, sIdx) => (
+            <div key={sIdx} className="p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-2 text-xs">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className="font-black text-sm text-slate-900 dark:text-white">
+                    Surveyor: {sr.surveyor}
+                  </span>
+                  <span
+                    className={`px-2 py-0.5 rounded-md text-[10px] font-black ${
+                      sr.status === "COMPLETED"
+                        ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                        : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+                    }`}
+                  >
+                    {sr.status}
+                  </span>
+                </div>
+                <span className="font-mono text-slate-400 text-[11px]">{sr.date}</span>
               </div>
-              <span className="font-mono text-slate-400 text-[11px]">2024-04-10</span>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-              <div>
-                <span className="text-slate-400 block mb-0.5">Key Grievance / Issue Raised:</span>
-                <p className="font-bold text-slate-800 dark:text-slate-200">
-                  Morning water pressure problem in 4th floor flats
-                </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                <div>
+                  <span className="text-slate-400 block mb-0.5">Key Observation / Status:</span>
+                  <p className="font-bold text-slate-800 dark:text-slate-200">{sr.grievance}</p>
+                </div>
+                <div>
+                  <span className="text-slate-400 block mb-0.5">Opinion on Candidate:</span>
+                  <p className="font-bold text-slate-800 dark:text-slate-200">{sr.opinion}</p>
+                </div>
               </div>
-              <div>
-                <span className="text-slate-400 block mb-0.5">Opinion on Candidate:</span>
-                <p className="font-bold text-slate-800 dark:text-slate-200">
-                  Highly positive due to work on Kothrud flyover and streetlights
-                </p>
-              </div>
-            </div>
-            <div className="pt-2 border-t border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-[11px]">
-              <span className="font-black text-blue-600 dark:text-blue-400">
-                Likelihood to Vote: Definite (10/10)
-              </span>
-              <span className="text-slate-500 italic">
-                Note: Whole family confirmed support. Requested candidate to attend society festival.
-              </span>
-            </div>
-          </div>
-
-          {/* Survey Record 2 */}
-          <div className="p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-2 text-xs">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="font-black text-sm text-slate-900 dark:text-white">
-                  Surveyor: Pooja Jadhav (Karyakarta #109)
-                </span>
-                <span className="px-2 py-0.5 rounded-md text-[10px] font-black bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                  COMPLETED
-                </span>
-              </div>
-              <span className="font-mono text-slate-400 text-[11px]">2024-02-14</span>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-              <div>
-                <span className="text-slate-400 block mb-0.5">Key Grievance / Issue Raised:</span>
-                <p className="font-bold text-slate-800 dark:text-slate-200">
-                  Need pedestrian crossing near Navbharat School
-                </p>
-              </div>
-              <div>
-                <span className="text-slate-400 block mb-0.5">Opinion on Candidate:</span>
-                <p className="font-bold text-slate-800 dark:text-slate-200">Favorable</p>
+              <div className="pt-2 border-t border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-[11px]">
+                <span className="font-black text-blue-600 dark:text-blue-400">{sr.likelihood}</span>
+                <span className="text-slate-500 italic">{sr.note}</span>
               </div>
             </div>
-            <div className="pt-2 border-t border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-[11px]">
-              <span className="font-black text-blue-600 dark:text-blue-400">
-                Likelihood to Vote: Definite (9/10)
-              </span>
-              <span className="text-slate-500 italic">
-                Note: Follow-up required on pedestrian crossing request.
-              </span>
-            </div>
-          </div>
+          ))}
         </div>
       </div>
 
@@ -1522,7 +1814,7 @@ export function VoterProfileDetailView({
             </div>
             <div>
               <h3 className="font-black text-slate-900 dark:text-white text-base">
-                Constituency Grievance Tickets (2)
+                Constituency Grievance Tickets ({voterTickets.length})
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 Civic issues, public works petitions, and resolution tracking
@@ -1530,7 +1822,7 @@ export function VoterProfileDetailView({
             </div>
           </div>
           <button
-            onClick={() => showToast("info", "New Ticket", "Constituency issue tracker opened.")}
+            onClick={() => setIsCreateTicketModalOpen(true)}
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#1D61E0] hover:bg-blue-700 text-white text-xs font-bold transition shadow-xs cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
@@ -1539,53 +1831,38 @@ export function VoterProfileDetailView({
         </div>
 
         <div className="space-y-3 text-xs">
-          {/* Ticket 1 */}
-          <div className="p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-2">
-            <div className="flex items-center justify-between flex-wrap gap-2">
-              <div className="flex items-center gap-2">
-                <span className="font-mono font-black text-sm text-slate-900 dark:text-white">
-                  TKT-8491 Water Supply
-                </span>
-                <span className="font-mono text-slate-400 text-[11px]">2024-03-22</span>
-                <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300">
-                  HIGH PRIORITY
-                </span>
-              </div>
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                RESOLVED
-              </span>
-            </div>
-            <p className="text-slate-700 dark:text-slate-300">
-              Low water pressure reported during 6:00 AM - 8:00 AM supply slot.
-            </p>
-            <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 text-emerald-900 dark:text-emerald-200 text-[11px]">
-              <strong>Resolution:</strong> PMC water engineering team inspected line 3; valve adjusted on 26 March 2024.
-            </div>
-          </div>
-
-          {/* Ticket 2 */}
-          <div className="p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-2">
-            <div className="flex items-center justify-between flex-wrap gap-2">
-              <div className="flex items-center gap-2">
-                <span className="font-mono font-black text-sm text-slate-900 dark:text-white">
-                  TKT-9204 Roads &amp; Infrastructure
-                </span>
-                <span className="font-mono text-slate-400 text-[11px]">2024-04-05</span>
-                <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
-                  MEDIUM PRIORITY
+          {voterTickets.map((tkt) => (
+            <div
+              key={tkt.id}
+              className="p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-2"
+            >
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="font-mono font-black text-sm text-slate-900 dark:text-white">
+                    {tkt.id} {tkt.category}
+                  </span>
+                  <span className="font-mono text-slate-400 text-[11px]">{tkt.createdAt}</span>
+                  <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300">
+                    {tkt.priority} PRIORITY
+                  </span>
+                </div>
+                <span
+                  className={`px-2.5 py-0.5 rounded-full text-[10px] font-black ${
+                    tkt.status === "RESOLVED"
+                      ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                      : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+                  }`}
+                >
+                  {tkt.status}
                 </span>
               </div>
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
-                IN_PROGRESS
-              </span>
+              <p className="text-slate-700 dark:text-slate-300">{tkt.description}</p>
+              <div className="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[11px]">
+                <strong>{tkt.resolution ? "Resolution:" : "Assigned To:"}</strong>{" "}
+                {tkt.resolution || tkt.assignedTo}
+              </div>
             </div>
-            <p className="text-slate-700 dark:text-slate-300">
-              Speed breaker requested near Ideal Colony Gate 2 for school pedestrian safety.
-            </p>
-            <div className="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[11px]">
-              <strong>Resolution:</strong> Submitted to PMC Traffic Department. Work order scheduled for next budget cycle.
-            </div>
-          </div>
+          ))}
         </div>
       </div>
 
@@ -1685,80 +1962,7 @@ export function VoterProfileDetailView({
         </div>
       </div>
 
-      {/* ===================================================================== */}
-      {/* SECTION 13: OFFICIAL ELECTORAL ARTIFACTS & DOCUMENTS (Screenshot 14)  */}
-      {/* ===================================================================== */}
-      <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 shadow-xs space-y-4">
-        <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-purple-100 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 flex items-center justify-center font-bold">
-              <FileText className="w-4 h-4" />
-            </div>
-            <div>
-              <h3 className="font-black text-slate-900 dark:text-white text-base">
-                Official Electoral Artifacts &amp; Documents (3)
-              </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Generated voter slips, Form 8 representations, and civil ID copies
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={() => showToast("info", "Upload Document", "Secure document upload window opened.")}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#1D61E0] hover:bg-blue-700 text-white text-xs font-bold transition shadow-xs cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Upload Document</span>
-          </button>
-        </div>
-
-        <div className="space-y-2.5 text-xs">
-          {[
-            {
-              name: "Voter_Information_Slip_MH34089211.pdf",
-              sub: "Official Slip (Generated) • 342 KB • Uploaded 2024-04-14",
-            },
-            {
-              name: "Booth_Mapping_Certificate.pdf",
-              sub: "ECI Form 8 Record • 1.2 MB • Uploaded 2024-01-20",
-            },
-            {
-              name: "Aadhaar_Address_Verification_Copy.pdf",
-              sub: "Identity Proof Verification • 820 KB • Uploaded 2024-01-18",
-            },
-          ].map((doc) => (
-            <div
-              key={doc.name}
-              className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 flex items-center justify-between"
-            >
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-blue-100 dark:bg-blue-950 text-blue-600 flex items-center justify-center">
-                  <FileText className="w-4 h-4" />
-                </div>
-                <div>
-                  <span className="font-mono font-bold text-slate-900 dark:text-white block">{doc.name}</span>
-                  <span className="text-[11px] text-slate-400">{doc.sub}</span>
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => showToast("info", "Document Preview", `Opening ${doc.name}...`)}
-                  className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 font-bold text-xs hover:bg-slate-100 cursor-pointer"
-                >
-                  View
-                </button>
-                <button
-                  onClick={() => showToast("success", "Download", `Downloading ${doc.name}...`)}
-                  className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 cursor-pointer"
-                  title="Download File"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
+      {/* Document upload section removed completely per client specification (Line 395) */}
 
       {/* ===================================================================== */}
       {/* SECTION 14: VOTER CLASSIFICATION & CUSTOM SEGMENTATION TAGS (15)      */}
@@ -1817,42 +2021,24 @@ export function VoterProfileDetailView({
                   value={newTagInput}
                   onChange={(e) => setNewTagInput(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && handleAddTag()}
-                  placeholder="Type tag name..."
-                  className="text-xs bg-transparent outline-none px-1 w-32"
+                  placeholder="Type or select tag..."
+                  list="master-custom-tag-options"
+                  className="text-xs bg-transparent outline-none px-1 w-36"
                   autoFocus
                 />
-                <button onClick={handleAddTag} className="text-emerald-600 font-bold text-xs">
+                <datalist id="master-custom-tag-options">
+                  {masterCustomTags.map((t) => (
+                    <option key={t} value={t} />
+                  ))}
+                </datalist>
+                <button onClick={handleAddTag} className="text-emerald-600 font-bold text-xs cursor-pointer">
                   Add
                 </button>
-                <button onClick={() => setIsAddingTag(false)} className="text-slate-400">
+                <button onClick={() => setIsAddingTag(false)} className="text-slate-400 cursor-pointer">
                   <X className="w-3 h-3" />
                 </button>
               </div>
             )}
-          </div>
-        </div>
-
-        {/* 3 Summary Attribute Boxes */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-2 text-xs">
-          <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
-            <span className="text-slate-400 text-[11px] block mb-1">Primary Segment:</span>
-            <span className="font-black text-slate-900 dark:text-white text-sm">
-              Urban Merchant Middle Class
-            </span>
-          </div>
-
-          <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
-            <span className="text-slate-400 text-[11px] block mb-1">Mobilization Priority:</span>
-            <span className="font-black text-emerald-600 dark:text-emerald-400 text-sm">
-              High (Morning Slot Voter)
-            </span>
-          </div>
-
-          <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
-            <span className="text-slate-400 text-[11px] block mb-1">Assigned Karyakarta:</span>
-            <span className="font-black text-slate-900 dark:text-white text-sm">
-              Ramesh M. More
-            </span>
           </div>
         </div>
       </div>
@@ -1896,6 +2082,28 @@ export function VoterProfileDetailView({
 
         {/* Timeline Entries */}
         <div className="relative pl-6 space-y-6 before:absolute before:left-2.5 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200 dark:before:bg-slate-800 pt-2">
+          {dynamicTimelineItems.map((item) => (
+            <div key={item.id} className="relative">
+              <div className={`absolute -left-[19px] top-1 w-3.5 h-3.5 rounded-full ${item.dotColor} border-2 border-white dark:border-slate-900`} />
+              <div className="p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-1.5 text-xs">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span className="font-black text-sm text-slate-900 dark:text-white">
+                      {item.title}
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 font-mono">
+                      {item.tag}
+                    </span>
+                  </div>
+                  <span className="font-mono text-slate-400 text-[11px]">{item.timestamp}</span>
+                </div>
+                <p className="text-slate-600 dark:text-slate-300">{item.description}</p>
+                <div className="text-[11px] text-slate-400 pt-1 border-t border-slate-200 dark:border-slate-700">
+                  Action performed by: <strong>{item.actor}</strong>
+                </div>
+              </div>
+            </div>
+          ))}
           {/* Item 1: Digital Voter Slip */}
           <div className="relative">
             <div className="absolute -left-[19px] top-1 w-3.5 h-3.5 rounded-full bg-blue-600 border-2 border-white dark:border-slate-900" />
@@ -2088,6 +2296,57 @@ export function VoterProfileDetailView({
           </div>
         </div>
       )}
+
+      {/* CENTRAL VOTER PROFILE INTERACTIVE MODALS */}
+      <EditVoterProfileModal
+        isOpen={isEditModalOpen}
+        onClose={() => setIsEditModalOpen(false)}
+        voter={voter}
+        alternateContact={alternatePhone}
+        onSave={handleSaveEditProfile}
+      />
+
+      <CreateTicketModal
+        isOpen={isCreateTicketModalOpen}
+        onClose={() => setIsCreateTicketModalOpen(false)}
+        voterName={voter.fullName}
+        onCreateTicket={handleCreateTicket}
+      />
+
+      <AddVoterNoteModal
+        isOpen={isAddNoteModalOpen}
+        onClose={() => setIsAddNoteModalOpen(false)}
+        voterName={voter.fullName}
+        epicNumber={voter.epicNumber}
+        onSaveNote={handleSaveOperationalNote}
+      />
+
+      <ConductSurveyModal
+        isOpen={isConductSurveyModalOpen}
+        onClose={() => setIsConductSurveyModalOpen(false)}
+        voter={voter}
+        surveyorName={
+          portalMode === "KARYAKARTA"
+            ? "Booth Karyakarta (#101)"
+            : "Anand Shinde (Candidate)"
+        }
+        initialPoliticalLeaning={politicalLeaning}
+        initialSchemes={welfareSchemes}
+        initialCommunityGroups={localCommunityGroups}
+        onSubmitSurvey={handleSubmitConductSurvey}
+      />
+
+      <VoterSlipPreviewModal
+        isOpen={isSlipPreviewOpen}
+        onClose={() => setIsSlipPreviewOpen(false)}
+        voter={voter}
+        primaryPhone={primaryPhone}
+        onPrintSlip={() => {
+          if (typeof window !== "undefined") window.print();
+          showToast("success", "Printing Voter Slip", `Prepared print slip for ${voter.fullName}.`);
+        }}
+        onSendWhatsApp={handleSlipWhatsAppSend}
+      />
     </div>
   );
 }

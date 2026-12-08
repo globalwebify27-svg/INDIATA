@@ -58,10 +58,20 @@ export type AssignKaryakartaDto = z.infer<typeof AssignKaryakartaDtoSchema>;
 export const CreateKaryakartaDtoSchema = z.object({
   name: z.string().trim().min(2, "Name must be at least 2 characters").max(150),
   phone: z.string().trim().min(10, "Phone number must be at least 10 characters").max(20),
+  email: z.string().trim().email().optional().or(z.literal("")),
+  status: z.enum(["ACTIVE", "INACTIVE"]).default("ACTIVE"),
   assignedBooths: z.array(z.string()).default([]),
   activationKey: z.string().max(6).optional(),
+  prabhaag: z.string().trim().max(120).optional(),
+  voterSerialRange: z.string().trim().max(100).optional(),
+  serialFrom: z.coerce.number().int().positive().optional(),
+  serialTo: z.coerce.number().int().positive().optional(),
+  extraPermissions: z.array(z.string()).default([]),
 });
 export type CreateKaryakartaDto = z.infer<typeof CreateKaryakartaDtoSchema>;
+
+export const UpdateKaryakartaDtoSchema = CreateKaryakartaDtoSchema.partial();
+export type UpdateKaryakartaDto = z.infer<typeof UpdateKaryakartaDtoSchema>;
 
 export const UpdateBloOfficerDtoSchema = z.object({
   bloName: z.string().trim().max(100).optional(),

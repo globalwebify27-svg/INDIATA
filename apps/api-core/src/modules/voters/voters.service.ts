@@ -65,9 +65,13 @@ export class VotersService {
   }
 
   /**
-   * Resolves booth scope if user is Karyakarta.
+   * Resolves booth & serial range scope if user is Karyakarta.
    */
-  private async resolveKaryakartaBooths(user: AuthenticatedUser): Promise<string[] | null> {
+  private async resolveKaryakartaScope(user: AuthenticatedUser): Promise<{
+    booths: string[];
+    serialFrom?: number;
+    serialTo?: number;
+  } | null> {
     if (user.role !== UserRole.KARYAKARTA) return null;
 
     const dbUser = await this.prisma.user.findUnique({
@@ -75,12 +79,38 @@ export class VotersService {
       select: { assignedBooths: true },
     });
 
-    if (!dbUser || !dbUser.assignedBooths) return [];
+    if (!dbUser || !dbUser.assignedBooths) return { booths: [] };
 
-    return dbUser.assignedBooths
-      .split(",")
-      .map((b) => b.trim())
-      .filter(Boolean);
+    const raw = dbUser.assignedBooths.trim();
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        return { booths: parsed.map(String).filter(Boolean) };
+      }
+      if (parsed && typeof parsed === "object") {
+        let sFrom = typeof parsed.serialFrom === "number" ? parsed.serialFrom : undefined;
+        let sTo = typeof parsed.serialTo === "number" ? parsed.serialTo : undefined;
+        if ((sFrom === undefined || sTo === undefined) && typeof parsed.voterSerialRange === "string") {
+          const match = parsed.voterSerialRange.match(/(\d+)\s*(?:to|-|–)\s*(\d+)/i);
+          if (match) {
+            sFrom = parseInt(match[1], 10);
+            sTo = parseInt(match[2], 10);
+          }
+        }
+        return {
+          booths: Array.isArray(parsed.booths) ? parsed.booths.map(String).filter(Boolean) : [],
+          serialFrom: sFrom,
+          serialTo: sTo,
+        };
+      }
+    } catch {}
+
+    return {
+      booths: raw
+        .split(",")
+        .map((b) => b.trim())
+        .filter(Boolean),
+    };
   }
 
   /**
@@ -92,15 +122,20 @@ export class VotersService {
     explicitTenantId?: string,
   ) {
     const orgId = await this.resolveTargetOrgId(user, explicitTenantId);
-    const karyakartaBooths = await this.resolveKaryakartaBooths(user);
+    const karyakartaScope = await this.resolveKaryakartaScope(user);
 
     const where: Prisma.VoterWhereInput = {
       organizationId: orgId,
     };
 
-    // Scoping to assigned booths for field karyakartas
-    if (karyakartaBooths !== null) {
-      where.boothNumber = { in: karyakartaBooths };
+    // Scoping to assigned booths & serial number range for field karyakartas
+    if (karyakartaScope !== null) {
+      where.boothNumber = { in: karyakartaScope.booths };
+      if (karyakartaScope.serialFrom !== undefined || karyakartaScope.serialTo !== undefined) {
+        where.serialNumber = {};
+        if (karyakartaScope.serialFrom !== undefined) where.serialNumber.gte = karyakartaScope.serialFrom;
+        if (karyakartaScope.serialTo !== undefined) where.serialNumber.lte = karyakartaScope.serialTo;
+      }
     } else if (query.boothNumber) {
       where.boothNumber = query.boothNumber;
     }
@@ -266,14 +301,19 @@ export class VotersService {
     explicitTenantId?: string,
   ): Promise<VoterStatsSummary> {
     const orgId = await this.resolveTargetOrgId(user, explicitTenantId);
-    const karyakartaBooths = await this.resolveKaryakartaBooths(user);
+    const karyakartaScope = await this.resolveKaryakartaScope(user);
 
     const baseWhere: Prisma.VoterWhereInput = {
       organizationId: orgId,
     };
 
-    if (karyakartaBooths !== null) {
-      baseWhere.boothNumber = { in: karyakartaBooths };
+    if (karyakartaScope !== null) {
+      baseWhere.boothNumber = { in: karyakartaScope.booths };
+      if (karyakartaScope.serialFrom !== undefined || karyakartaScope.serialTo !== undefined) {
+        baseWhere.serialNumber = {};
+        if (karyakartaScope.serialFrom !== undefined) baseWhere.serialNumber.gte = karyakartaScope.serialFrom;
+        if (karyakartaScope.serialTo !== undefined) baseWhere.serialNumber.lte = karyakartaScope.serialTo;
+      }
     }
 
     const [

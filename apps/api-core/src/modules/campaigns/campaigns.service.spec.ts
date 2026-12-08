@@ -122,4 +122,49 @@ describe("CampaignsService", () => {
       );
     });
   });
+
+  describe("quota requests and Super Admin approval workflow", () => {
+    it("does not credit candidate balances until Super Admin approves the request", async () => {
+      const before = await service.getChannelCredits(tenantId);
+      const req = await service.createQuotaRequest(tenantId, "Anand Shinde", {
+        requestType: "COMBO",
+        planName: "Starter Ward Combo",
+        whatsappCredits: 25000,
+        smsCredits: 25000,
+        voiceCredits: 5000,
+        estimatedAmountInr: 18500,
+        remarks: "PO #101",
+      });
+
+      expect(req.status).toBe("PENDING_SUPER_ADMIN");
+      const mid = await service.getChannelCredits(tenantId);
+      expect(mid.whatsapp).toBe(before.whatsapp);
+
+      const approved = await service.approveQuotaRequest(req.id, "Super Admin");
+      expect(approved.request.status).toBe("APPROVED_CREDITED");
+      const after = await service.getChannelCredits(tenantId);
+      expect(after.whatsapp).toBe(before.whatsapp + 25000);
+      expect(after.sms).toBe(before.sms + 25000);
+      expect(after.voice).toBe(before.voice + 5000);
+    });
+
+    it("rejects request without crediting balance", async () => {
+      const before = await service.getChannelCredits(tenantId);
+      const req = await service.createQuotaRequest(tenantId, "Anand Shinde", {
+        requestType: "SMS",
+        planName: "DLT SMS Top-Up",
+        whatsappCredits: 0,
+        smsCredits: 10000,
+        voiceCredits: 0,
+        estimatedAmountInr: 1500,
+      });
+
+      const rejected = await service.rejectQuotaRequest(req.id, "Super Admin", {
+        reason: "PO mismatch",
+      });
+      expect(rejected.request.status).toBe("REJECTED");
+      const after = await service.getChannelCredits(tenantId);
+      expect(after.sms).toBe(before.sms);
+    });
+  });
 });

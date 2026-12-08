@@ -297,7 +297,6 @@ export function BloDirectoryView() {
                 <th className="py-3 px-4">Govt Parent Department</th>
                 <th className="py-3 px-4">Direct Phone</th>
                 <th className="py-3 px-4">Polling Station Location</th>
-                <th className="py-3 px-4">Verification</th>
                 <th className="py-3 px-4 text-right">Contact Action</th>
               </tr>
             </thead>
@@ -320,22 +319,6 @@ export function BloDirectoryView() {
                   <td className="py-3 px-4 text-slate-600">
                     {blo.pollingStation}
                   </td>
-                  <td className="py-3 px-4">
-                    <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                        blo.status === "ACTIVE"
-                          ? "bg-blue-100 text-blue-800"
-                          : blo.status === "ON_LEAVE"
-                          ? "bg-amber-100 text-amber-800"
-                          : "bg-rose-100 text-rose-800"
-                      }`}
-                    >
-                      {blo.status}
-                    </span>
-                    <span className="text-[10px] text-slate-400 block mt-0.5">
-                      Verified {blo.lastVerifiedDate}
-                    </span>
-                  </td>
                   <td className="py-3 px-4 text-right">
                     <button
                       type="button"
@@ -350,7 +333,7 @@ export function BloDirectoryView() {
               ))}
               {filteredBlos.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center text-slate-400">
+                  <td colSpan={6} className="py-12 text-center text-slate-400">
                     No Booth Level Officers match your current filter or search criteria.
                   </td>
                 </tr>

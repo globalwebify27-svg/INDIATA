@@ -28,6 +28,8 @@ import {
   AssignKaryakartaDtoSchema,
   CreateKaryakartaDto,
   CreateKaryakartaDtoSchema,
+  UpdateKaryakartaDto,
+  UpdateKaryakartaDtoSchema,
   UpdateBloOfficerDto,
   UpdateBloOfficerDtoSchema,
 } from "@rajtantra/common-types";
@@ -74,6 +76,20 @@ export class BoothsController {
     @Body(new ZodValidationPipe(CreateKaryakartaDtoSchema)) dto: CreateKaryakartaDto
   ) {
     return this.boothsService.createKaryakarta(tenantId, dto);
+  }
+
+  /**
+   * Update a Karyakarta's status (Active/Inactive), jurisdiction, booth/serial range, and extra permissions.
+   */
+  @Patch("workforce/:id")
+  @HttpCode(HttpStatus.OK)
+  @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN)
+  async updateKaryakarta(
+    @TenantId() tenantId: string,
+    @Param("id") id: string,
+    @Body(new ZodValidationPipe(UpdateKaryakartaDtoSchema)) dto: UpdateKaryakartaDto
+  ) {
+    return this.boothsService.updateKaryakarta(tenantId, id, dto);
   }
 
   /**

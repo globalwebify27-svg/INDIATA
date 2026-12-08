@@ -14,9 +14,11 @@ import {
 } from "lucide-react";
 import { useToast } from "@/context/toast-context";
 import {
+  AuditActionType,
   AuditEventRecord,
   AuditSourceCategory,
   SEED_SYNCED_AUDIT_LOGS,
+  inferAuditType,
   isVisibleToCandidateAudit,
   loadSyncedCandidateAuditLogs,
   loadPendingKaryakartaSyncQueue,
@@ -24,6 +26,29 @@ import {
 } from "@/lib/audit-sync";
 
 export type { AuditEventRecord };
+
+const AUDIT_TYPE_OPTIONS: { value: "ALL" | AuditActionType; label: string }[] = [
+  { value: "ALL", label: "All Audit Types" },
+  { value: "VOTER_PROFILE_SURVEY", label: "Voter Profile & Survey Updates" },
+  { value: "VOTER_SLIP_WHATSAPP", label: "Voter Slip & WhatsApp Delivery" },
+  { value: "KARYAKARTA_PROVISION_EDIT", label: "Karyakarta Provisioning & Edits" },
+  { value: "MASTER_FILTER_CHANGE", label: "Master Filters & Dropdown Changes" },
+  { value: "CAMPAIGN_BROADCAST", label: "Campaign Broadcasts" },
+  { value: "DATA_EXPORT_REPORT", label: "Data Exports & Report Downloads" },
+  { value: "ELECTION_LIVE_POLLING", label: "Election-Day & Live Polling Edits" },
+  { value: "OFFICE_GRIEVANCE", label: "Office Grievances & Visitor Logs" },
+  { value: "LOGIN_SECURITY", label: "Login & Security Events" },
+];
+
+const STANDARD_MODULES = [
+  "Total Voters",
+  "Users & Karyakartas",
+  "Filters & Master Options",
+  "Campaign Control",
+  "Office & Issues",
+  "Live Polling",
+  "Analytical Reports",
+];
 
 type CategoryFilterTab = "ALL" | AuditSourceCategory;
 
@@ -64,6 +89,7 @@ export function UserActivitiesAuditView() {
 
   const [categoryTab, setCategoryTab] = useState<CategoryFilterTab>("ALL");
   const [searchTerm, setSearchTerm] = useState("");
+  const [auditTypeFilter, setAuditTypeFilter] = useState<"ALL" | AuditActionType>("ALL");
   const [moduleFilter, setModuleFilter] = useState("ALL");
   const [outcomeFilter, setOutcomeFilter] = useState("ALL");
   const [selectedEvent, setSelectedEvent] = useState<AuditEventRecord | null>(null);
@@ -75,15 +101,19 @@ export function UserActivitiesAuditView() {
     };
     hydrate();
     window.addEventListener("storage", hydrate);
-    return () => window.removeEventListener("storage", hydrate);
+    window.addEventListener("rajtantra:audit-updated", hydrate);
+    return () => {
+      window.removeEventListener("storage", hydrate);
+      window.removeEventListener("rajtantra:audit-updated", hydrate);
+    };
   }, []);
 
   const uniqueModules = useMemo(() => {
-    const s = new Set<string>();
+    const s = new Set<string>(STANDARD_MODULES);
     logs.forEach((l) => {
       if (l.module) s.add(l.module);
     });
-    return Array.from(s).sort();
+    return Array.from(s);
   }, [logs]);
 
   const filteredLogs = useMemo(() => {
@@ -92,6 +122,11 @@ export function UserActivitiesAuditView() {
       if (!isVisibleToCandidateAudit(item)) return false;
 
       if (categoryTab !== "ALL" && item.sourceCategory !== categoryTab) return false;
+
+      if (auditTypeFilter !== "ALL") {
+        const resolvedType = item.auditType || inferAuditType(item.action, item.module);
+        if (resolvedType !== auditTypeFilter) return false;
+      }
 
       const q = searchTerm.trim().toLowerCase();
       const matchesSearch =
@@ -108,7 +143,7 @@ export function UserActivitiesAuditView() {
 
       return matchesSearch && matchesModule && matchesOutcome;
     });
-  }, [logs, categoryTab, searchTerm, moduleFilter, outcomeFilter]);
+  }, [logs, categoryTab, auditTypeFilter, searchTerm, moduleFilter, outcomeFilter]);
 
   const handleSyncAndMergeKaryakartaDb = () => {
     if (pendingQueueCount === 0 || isSyncing) {
@@ -213,10 +248,10 @@ export function UserActivitiesAuditView() {
             )}
           </div>
           <h1 className="text-xl md:text-2xl font-extrabold text-slate-900 dark:text-white mt-1">
-            Audit Log &amp; Synchronized Activity History
+            Audit Trails
           </h1>
           <p className="text-xs text-slate-500 dark:text-[#94A3B8] mt-0.5">
-            Chronological history across Candidate Portal updates, campaigns, settings, roll syncs, and merged Karyakarta mobile app operations.
+            Complete chronological log of all actions performed by the Candidate across the portal.
           </p>
         </div>
 
@@ -245,7 +280,7 @@ export function UserActivitiesAuditView() {
             className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs transition-colors shadow-xs cursor-pointer"
           >
             <Download className="w-4 h-4" />
-            <span>Export Audit CSV</span>
+            <span>Export Audit Trail CSV</span>
           </button>
         </div>
       </div>
@@ -293,20 +328,34 @@ export function UserActivitiesAuditView() {
         })}
       </div>
 
-      {/* SEARCH & SECONDARY FILTERS BAR */}
-      <div className="bg-white dark:bg-[#151E2D] p-4 rounded-2xl border border-slate-200 dark:border-[#29364A] shadow-xs flex flex-col md:flex-row gap-3">
+      {/* SEARCH & HORIZONTAL FILTER BAR */}
+      <div className="bg-white dark:bg-[#151E2D] p-4 rounded-2xl border border-slate-200 dark:border-[#29364A] shadow-xs flex flex-col lg:flex-row gap-3">
         <div className="flex-1 relative">
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
-            placeholder="Search audit log by operation, actor, record, or change summary..."
+            placeholder="Search audit trail by action, module, record, or details..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full pl-10 pr-4 py-2 bg-slate-50 dark:bg-[#0B101A] border border-slate-200 dark:border-[#29364A] rounded-xl text-xs focus:ring-2 focus:ring-blue-500 text-slate-800 dark:text-white"
           />
         </div>
 
-        <div className="w-full md:w-52">
+        <div className="w-full lg:w-60">
+          <select
+            value={auditTypeFilter}
+            onChange={(e) => setAuditTypeFilter(e.target.value as "ALL" | AuditActionType)}
+            className="w-full py-2 px-3 bg-slate-50 dark:bg-[#0B101A] border border-slate-200 dark:border-[#29364A] rounded-xl text-xs font-medium text-slate-700 dark:text-white focus:ring-2 focus:ring-blue-500 cursor-pointer"
+          >
+            {AUDIT_TYPE_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="w-full lg:w-52">
           <select
             value={moduleFilter}
             onChange={(e) => setModuleFilter(e.target.value)}
@@ -321,16 +370,15 @@ export function UserActivitiesAuditView() {
           </select>
         </div>
 
-        <div className="w-full md:w-44">
+        <div className="w-full lg:w-40">
           <select
             value={outcomeFilter}
             onChange={(e) => setOutcomeFilter(e.target.value)}
             className="w-full py-2 px-3 bg-slate-50 dark:bg-[#0B101A] border border-slate-200 dark:border-[#29364A] rounded-xl text-xs font-medium text-slate-700 dark:text-white focus:ring-2 focus:ring-blue-500 cursor-pointer"
           >
             <option value="ALL">All Outcomes</option>
-            <option value="SUCCESS">Success</option>
-            <option value="FAILED">Failed / Blocked</option>
-            <option value="WARNING">Warning</option>
+            <option value="SUCCESS">SUCCESS</option>
+            <option value="FAILED">FAILED</option>
           </select>
         </div>
       </div>

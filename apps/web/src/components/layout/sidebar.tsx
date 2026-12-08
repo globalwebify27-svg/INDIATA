@@ -130,7 +130,7 @@ export const NAV_GROUPS: NavGroupConfig[] = [
       },
       {
         key: "activities",
-        label: "Audit Log",
+        label: "Audit Trails",
         href: "/candidate/audit-log",
         icon: Activity,
         iconColor: "text-cyan-400",
@@ -373,7 +373,7 @@ export function Sidebar({
                             role="tooltip"
                             className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-3.5 z-50 whitespace-nowrap rounded-xl bg-slate-900 border border-slate-800 text-white px-3 py-1.5 text-xs font-semibold shadow-xl opacity-0 transition-opacity duration-150 group-hover:opacity-100 flex items-center gap-2"
                           >
-                            <span>Users & Karyakarta</span>
+                            <span>Karyakarta User</span>
                             <div className="absolute right-full top-1/2 -translate-y-1/2 border-4 border-transparent border-r-slate-900" />
                           </div>
                         </Link>
@@ -391,7 +391,7 @@ export function Sidebar({
                         >
                           <div className="flex items-center gap-3">
                             <Users className={`w-4 h-4 shrink-0 ${isUsersActive ? "text-white" : "text-teal-400"}`} />
-                            <span>Users</span>
+                            <span>Karyakarta User</span>
                           </div>
                           <div className="flex items-center gap-1.5">
                             <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" />

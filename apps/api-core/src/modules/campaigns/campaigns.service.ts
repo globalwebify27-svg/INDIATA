@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
@@ -9,6 +10,8 @@ import {
   UpdateCampaignStatusDto,
   CreateTemplateDto,
   EstimateAudienceDto,
+  CreateQuotaRequestDto,
+  RejectQuotaRequestDto,
   CampaignChannel,
   CampaignStatus,
 } from "@rajtantra/common-types";
@@ -79,13 +82,37 @@ export interface StoredVoterResponse {
   summary?: string;
 }
 
+export interface StoredQuotaRequest {
+  id: string;
+  organizationId: string;
+  candidateName: string;
+  constituencyName: string;
+  requestType: "COMBO" | "WHATSAPP" | "SMS" | "AI_VOICE";
+  planName: string;
+  whatsappCredits: number;
+  smsCredits: number;
+  voiceCredits: number;
+  estimatedAmountInr: number;
+  remarks?: string;
+  submittedAt: string;
+  status: "PENDING_SUPER_ADMIN" | "APPROVED_CREDITED" | "REJECTED";
+  approvedBy?: string;
+  decisionAt?: string;
+  rejectionReason?: string;
+}
+
 @Injectable()
 export class CampaignsService {
-  // In-memory persistent campaign storage scoped by organizationId
+  // In-memory persistent campaign & quota request storage scoped by organizationId
   private campaigns: StoredCampaign[] = [];
   private templates: StoredTemplate[] = [];
   private triggers: StoredTrigger[] = [];
   private responses: StoredVoterResponse[] = [];
+  private quotaRequests: StoredQuotaRequest[] = [];
+  private creditsByTenant: Record<
+    string,
+    { whatsapp: number; sms: number; voice: number; totalBalanceInr: number }
+  > = {};
 
   constructor(private readonly prisma: PrismaService) {
     this.seedDefaultStore();
@@ -365,15 +392,125 @@ export class CampaignsService {
     };
   }
 
-  async getChannelCredits(_tenantId: string) {
+  private getOrInitTenantCredits(tenantId: string) {
+    if (!this.creditsByTenant[tenantId]) {
+      this.creditsByTenant[tenantId] = {
+        whatsapp: 142500,
+        sms: 88200,
+        voice: 24000,
+        totalBalanceInr: 42500,
+      };
+    }
+    return this.creditsByTenant[tenantId];
+  }
+
+  async getChannelCredits(tenantId: string) {
+    const bal = this.getOrInitTenantCredits(tenantId);
+    const pendingQuotaCount = this.quotaRequests.filter(
+      (r) =>
+        (r.organizationId === tenantId || r.organizationId === "kasba-peth-2026") &&
+        r.status === "PENDING_SUPER_ADMIN",
+    ).length;
+
     return {
-      whatsapp: 142500,
-      sms: 88200,
-      voice: 24000,
-      totalBalanceInr: 42500,
+      whatsapp: bal.whatsapp,
+      sms: bal.sms,
+      voice: bal.voice,
+      totalBalanceInr: bal.totalBalanceInr,
+      pendingQuotaCount,
       currency: "INR",
       planType: "ELECTION_PRO_COMMUNICATIONS",
     };
+  }
+
+  async getQuotaConfig() {
+    return {
+      rates: {
+        whatsappPerMessageInr: Number(process.env.QUOTA_RATE_WA_INR || 0.65),
+        smsPerMessageInr: Number(process.env.QUOTA_RATE_SMS_INR || 0.15),
+        voicePerCallInr: Number(process.env.QUOTA_RATE_VOICE_INR || 0.85),
+      },
+      comboPlans: [
+        { id: "combo-starter", name: "Starter Ward Combo", whatsapp: 25000, sms: 25000, voice: 5000, priceInr: 18500 },
+        { id: "combo-booster", name: "Constituency Booster Combo", whatsapp: 50000, sms: 50000, voice: 15000, priceInr: 35000, popular: true },
+        { id: "combo-blitz", name: "Mega Election Blitz Combo", whatsapp: 200000, sms: 200000, voice: 50000, priceInr: 115000 },
+      ],
+      slabs: [5000, 10000, 100000, 500000],
+    };
+  }
+
+  async findAllQuotaRequests(tenantId?: string, includeAllTenants = false) {
+    if (includeAllTenants || !tenantId) {
+      return this.quotaRequests;
+    }
+    return this.quotaRequests.filter(
+      (r) => r.organizationId === tenantId || r.organizationId === "kasba-peth-2026",
+    );
+  }
+
+  async createQuotaRequest(tenantId: string, actorName: string, dto: CreateQuotaRequestDto) {
+    if (dto.whatsappCredits + dto.smsCredits + dto.voiceCredits <= 0) {
+      throw new BadRequestException("Requested quota must include at least one channel credit allocation.");
+    }
+    const reqNum = 104 + this.quotaRequests.length;
+    const reqRecord: StoredQuotaRequest = {
+      id: `REQ-${reqNum}`,
+      organizationId: tenantId,
+      candidateName: dto.candidateName || actorName || "Anand Shinde (Candidate)",
+      constituencyName: dto.constituencyName || "215 - Kasba Peth, Pune",
+      requestType: dto.requestType,
+      planName: dto.planName,
+      whatsappCredits: dto.whatsappCredits,
+      smsCredits: dto.smsCredits,
+      voiceCredits: dto.voiceCredits,
+      estimatedAmountInr: dto.estimatedAmountInr,
+      remarks: dto.remarks,
+      submittedAt: new Date().toISOString(),
+      status: "PENDING_SUPER_ADMIN",
+    };
+    this.quotaRequests.unshift(reqRecord);
+    return reqRecord;
+  }
+
+  async approveQuotaRequest(id: string, adminName: string) {
+    const reqRecord = this.quotaRequests.find((r) => r.id === id);
+    if (!reqRecord) {
+      throw new NotFoundException(`Quota request '${id}' not found`);
+    }
+    if (reqRecord.status !== "PENDING_SUPER_ADMIN") {
+      throw new BadRequestException(`Quota request '${id}' has already been processed (${reqRecord.status}).`);
+    }
+
+    const bal = this.getOrInitTenantCredits(reqRecord.organizationId);
+    bal.whatsapp += reqRecord.whatsappCredits;
+    bal.sms += reqRecord.smsCredits;
+    bal.voice += reqRecord.voiceCredits;
+
+    reqRecord.status = "APPROVED_CREDITED";
+    reqRecord.approvedBy = adminName;
+    reqRecord.decisionAt = new Date().toISOString();
+
+    return {
+      request: reqRecord,
+      updatedBalances: { whatsapp: bal.whatsapp, sms: bal.sms, voice: bal.voice },
+    };
+  }
+
+  async rejectQuotaRequest(id: string, adminName: string, dto: RejectQuotaRequestDto) {
+    const reqRecord = this.quotaRequests.find((r) => r.id === id);
+    if (!reqRecord) {
+      throw new NotFoundException(`Quota request '${id}' not found`);
+    }
+    if (reqRecord.status !== "PENDING_SUPER_ADMIN") {
+      throw new BadRequestException(`Quota request '${id}' has already been processed (${reqRecord.status}).`);
+    }
+
+    reqRecord.status = "REJECTED";
+    reqRecord.approvedBy = adminName;
+    reqRecord.decisionAt = new Date().toISOString();
+    reqRecord.rejectionReason = dto.reason;
+
+    return { request: reqRecord };
   }
 
   async findCampaignById(tenantId: string, id: string) {

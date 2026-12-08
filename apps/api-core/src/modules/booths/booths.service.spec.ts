@@ -329,4 +329,38 @@ describe("BoothsService", () => {
       expect(directory[0]!.boothNumber).toBe("101");
     });
   });
+
+  describe("updateKaryakarta", () => {
+    it("should update status to INACTIVE and persist serial range & extra permissions", async () => {
+      prisma.user.findFirst.mockResolvedValue({
+        id: "k-01",
+        name: "Ramesh Jadhav",
+        phone: "+919822144001",
+        status: "ACTIVE",
+        assignedBooths: "101",
+      });
+      prisma.user.update.mockImplementation(async ({ data }: any) => ({
+        id: "k-01",
+        name: "Ramesh Jadhav",
+        phone: "+919822144001",
+        status: data.status,
+        assignedBooths: data.assignedBooths,
+      }));
+
+      const res = await service.updateKaryakarta(tenantId, "k-01", {
+        status: "INACTIVE",
+        assignedBooths: ["101", "102"],
+        prabhaag: "215 - Kasba Peth",
+        voterSerialRange: "1 to 250",
+        serialFrom: 1,
+        serialTo: 250,
+        extraPermissions: ["CAMPAIGN_BROADCAST", "AI_MODE"],
+      });
+
+      expect(res.status).toBe("INACTIVE");
+      expect(res.assignedBooths).toEqual(["101", "102"]);
+      expect(res.voterSerialRange).toBe("1 to 250");
+      expect(res.extraPermissions).toEqual(["CAMPAIGN_BROADCAST", "AI_MODE"]);
+    });
+  });
 });

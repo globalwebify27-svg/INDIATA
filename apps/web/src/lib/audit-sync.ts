@@ -6,6 +6,17 @@ export type AuditSourceCategory =
   | "CAMPAIGN_SETTINGS"
   | "DATA_ROLL_SYNC";
 
+export type AuditActionType =
+  | "VOTER_PROFILE_SURVEY"
+  | "VOTER_SLIP_WHATSAPP"
+  | "KARYAKARTA_PROVISION_EDIT"
+  | "MASTER_FILTER_CHANGE"
+  | "CAMPAIGN_BROADCAST"
+  | "DATA_EXPORT_REPORT"
+  | "ELECTION_LIVE_POLLING"
+  | "OFFICE_GRIEVANCE"
+  | "LOGIN_SECURITY";
+
 export type AuditFeedTag = "SLIP" | "OFFICE" | "SURVEY" | "CAMPAIGN" | "BLO" | "CADRE" | "SYSTEM";
 
 export interface AuditEventRecord {
@@ -15,6 +26,7 @@ export interface AuditEventRecord {
   syncStatus: "SYNCED" | "PENDING_SYNC";
   dbMerged: boolean;
   sourceCategory: AuditSourceCategory;
+  auditType?: AuditActionType;
   actor: string;
   role: string;
   module: string;
@@ -323,6 +335,7 @@ function normalizeLegacyAuditEntry(raw: any): AuditEventRecord {
     syncStatus: raw?.syncStatus || (isKaryakarta && !raw?.syncedAt ? "PENDING_SYNC" : "SYNCED"),
     dbMerged: raw?.dbMerged !== undefined ? Boolean(raw.dbMerged) : !isKaryakarta || Boolean(raw?.syncedAt),
     sourceCategory: category,
+    auditType: raw?.auditType || inferAuditType(raw?.action, raw?.module),
     actor: String(raw?.actor || "System"),
     role: String(raw?.role || "CANDIDATE_ADMIN"),
     module: String(raw?.module || "Candidate Portal"),
@@ -337,6 +350,97 @@ function normalizeLegacyAuditEntry(raw: any): AuditEventRecord {
     feedTag: raw?.feedTag || (raw?.module === "Office & Issues" ? "OFFICE" : "SYSTEM"),
     feedLocation: raw?.feedLocation || raw?.relatedRecord,
   };
+}
+
+export function inferAuditType(action?: string, moduleName?: string): AuditActionType {
+  const a = String(action || "").toUpperCase();
+  const m = String(moduleName || "").toUpperCase();
+  if (a.includes("SLIP") || a.includes("WHATSAPP_SLIP")) return "VOTER_SLIP_WHATSAPP";
+  if (a.includes("FILTER") || m.includes("FILTER")) return "MASTER_FILTER_CHANGE";
+  if (a.includes("KARYAKARTA") || a.includes("USER") || m.includes("KARYAKARTA") || m.includes("USER")) {
+    return "KARYAKARTA_PROVISION_EDIT";
+  }
+  if (a.includes("EXPORT") || a.includes("ROLL") || a.includes("IMPORT") || m.includes("REPORT")) {
+    return "DATA_EXPORT_REPORT";
+  }
+  if (a.includes("CAMPAIGN") || a.includes("QUOTA") || m.includes("CAMPAIGN")) return "CAMPAIGN_BROADCAST";
+  if (a.includes("TURNOUT") || a.includes("VOTED") || m.includes("POLLING")) return "ELECTION_LIVE_POLLING";
+  if (a.includes("TICKET") || m.includes("OFFICE")) return "OFFICE_GRIEVANCE";
+  if (a.includes("DELETE_ATTEMPT") || a.includes("LOGIN") || a.includes("SECURITY") || a.includes("STATUS")) {
+    return "LOGIN_SECURITY";
+  }
+  return "VOTER_PROFILE_SURVEY";
+}
+
+export function appendCandidateAuditEvent(params: {
+  actor?: string;
+  role?: string;
+  module: string;
+  action: string;
+  operationDescription: string;
+  relatedRecord: string;
+  auditType: AuditActionType;
+  sourceCategory?: AuditSourceCategory;
+  beforeAfter?: { field: string; before: string; after: string }[];
+  outcome?: "SUCCESS" | "FAILED" | "WARNING";
+  details: string;
+  feedTag?: AuditFeedTag;
+  feedLocation?: string;
+  isKaryakartaAppUnsynced?: boolean;
+}): AuditEventRecord {
+  const nowIso = new Date().toISOString().replace("T", " ").slice(0, 19);
+  const unsyncedKaryakarta = Boolean(params.isKaryakartaAppUnsynced);
+
+  const entry: AuditEventRecord = {
+    id: `aud-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    timestamp: nowIso,
+    syncedAt: unsyncedKaryakarta ? undefined : nowIso,
+    syncStatus: unsyncedKaryakarta ? "PENDING_SYNC" : "SYNCED",
+    dbMerged: !unsyncedKaryakarta,
+    sourceCategory:
+      params.sourceCategory || (unsyncedKaryakarta ? "KARYAKARTA_APP" : "CANDIDATE_PORTAL"),
+    auditType: params.auditType,
+    actor: params.actor || "Anand Shinde (Candidate)",
+    role: params.role || "CANDIDATE_ADMIN",
+    module: params.module,
+    action: params.action,
+    operationDescription: params.operationDescription,
+    relatedRecord: params.relatedRecord,
+    beforeAfter: params.beforeAfter,
+    ipAddress: unsyncedKaryakarta ? "Mobile Offline Buffer" : "192.168.1.105 (Pune)",
+    device: unsyncedKaryakarta ? "Indiata Karyakarta App v2.4" : "Candidate Web Portal",
+    outcome: params.outcome || "SUCCESS",
+    details: params.details,
+    feedTag: params.feedTag || "SYSTEM",
+    feedLocation: params.feedLocation || params.relatedRecord,
+  };
+
+  if (typeof window !== "undefined") {
+    try {
+      if (unsyncedKaryakarta) {
+        const pendingRaw = window.localStorage.getItem(PENDING_SYNC_STORAGE_KEY);
+        const pending: AuditEventRecord[] = pendingRaw
+          ? JSON.parse(pendingRaw)
+          : INITIAL_PENDING_KARYAKARTA_QUEUE;
+        window.localStorage.setItem(
+          PENDING_SYNC_STORAGE_KEY,
+          JSON.stringify([entry, ...(Array.isArray(pending) ? pending : [])])
+        );
+      } else {
+        const curRaw = window.localStorage.getItem(AUDIT_LOGS_STORAGE_KEY);
+        const cur: AuditEventRecord[] = curRaw ? JSON.parse(curRaw) : [];
+        window.localStorage.setItem(
+          AUDIT_LOGS_STORAGE_KEY,
+          JSON.stringify([entry, ...(Array.isArray(cur) ? cur : [])])
+        );
+      }
+      window.dispatchEvent(new CustomEvent("rajtantra:audit-updated"));
+    } catch {
+      // Ignore storage quota errors cleanly
+    }
+  }
+
+  return entry;
 }
 
 /**

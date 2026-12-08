@@ -16,10 +16,28 @@ import {
   TrendingUp,
   Layers,
   User,
-  DollarSign,
+  ShieldCheck,
 } from "lucide-react";
 import { useToast } from "@/context/toast-context";
 import { apiFetch } from "@/lib/api-client";
+import { appendCandidateAuditEvent } from "@/lib/audit-sync";
+import {
+  ChannelWorkspacePanel,
+  type ChannelSubView,
+  type WorkspaceChannel,
+} from "./campaigns/channel-workspace-panel";
+import {
+  COMBO_PLANS,
+  TOPUP_SLABS,
+  QUOTA_UPDATED_EVENT,
+  formatQuotaBreakdown,
+  loadChannelRates,
+  loadQuotaBalances,
+  loadQuotaRequests,
+  submitCandidateQuotaRequest,
+  type ConfigurableChannelRates,
+  type QuotaRequestRecord,
+} from "@/lib/quota-requests";
 
 export type CampaignChannel = "WHATSAPP" | "SMS" | "AI_VOICE" | "BULK";
 export type CampaignStatus = "RUNNING" | "SCHEDULED" | "COMPLETED" | "PAUSED" | "DRAFT";
@@ -252,19 +270,41 @@ export const SEED_TEMPLATES: TemplateItem[] = [
 export function CampaignControlView() {
   const { showToast } = useToast();
 
-  // Navigation Tabs
+  // Navigation Tabs (preserve sub-view state independently per channel)
   const [activeTab, setActiveTab] = useState<"OVERVIEW" | "WHATSAPP" | "SMS" | "AI_VOICE" | "BILLING">("OVERVIEW");
-  const [channelSubView, setChannelSubView] = useState<
-    "DASHBOARD" | "LIVE" | "CREATE" | "INDIVIDUAL" | "AUTOMATED" | "TEMPLATES" | "STATS" | "RESPONSES"
-  >("DASHBOARD");
-
-  // Balances
-  const [credits, setCredits] = useState<ChannelCredits>({
-    whatsapp: 48250,
-    sms: 92400,
-    voice: 31800,
-    totalBalanceInr: 18450,
+  const [channelSubViewMap, setChannelSubViewMap] = useState<
+    Record<WorkspaceChannel, ChannelSubView>
+  >({
+    WHATSAPP: "DASHBOARD",
+    SMS: "DASHBOARD",
+    AI_VOICE: "DASHBOARD",
   });
+
+  // Balances & Quota Request Workflow State
+  const [credits, setCredits] = useState<ChannelCredits>({
+    whatsapp: 142500,
+    sms: 88200,
+    voice: 24000,
+    totalBalanceInr: 42500,
+  });
+  const [channelRates, setChannelRates] = useState<ConfigurableChannelRates>(loadChannelRates);
+  const [quotaRequests, setQuotaRequests] = useState<QuotaRequestRecord[]>([]);
+
+  // Individual channel slab selections
+  const [waTopUpSlab, setWaTopUpSlab] = useState<number>(10000);
+  const [smsTopUpSlab, setSmsTopUpSlab] = useState<number>(10000);
+  const [voiceTopUpSlab, setVoiceTopUpSlab] = useState<number>(10000);
+
+  // Pending Quota Request Confirmation Modal
+  const [pendingQuotaDraft, setPendingQuotaDraft] = useState<{
+    requestType: QuotaRequestRecord["requestType"];
+    planOrChannelLabel: string;
+    whatsappCredits: number;
+    smsCredits: number;
+    voiceCredits: number;
+    estimatedAmountInr: number;
+  } | null>(null);
+  const [quotaRemarks, setQuotaRemarks] = useState("");
 
   // Campaigns Data
   const [campaigns, setCampaigns] = useState<CampaignRecord[]>(SEED_CAMPAIGNS);
@@ -311,11 +351,12 @@ export function CampaignControlView() {
 
         if (credRes.status === "fulfilled" && credRes.value?.data && isMounted) {
           const cred = credRes.value.data;
+          const localBal = loadQuotaBalances();
           setCredits({
-            whatsapp: cred.whatsapp ?? 48250,
-            sms: cred.sms ?? 92400,
-            voice: cred.voice ?? 31800,
-            totalBalanceInr: cred.totalBalanceInr ?? 18450,
+            whatsapp: Math.max(cred.whatsapp ?? 142500, localBal.whatsapp),
+            sms: Math.max(cred.sms ?? 88200, localBal.sms),
+            voice: Math.max(cred.voice ?? 24000, localBal.voice),
+            totalBalanceInr: cred.totalBalanceInr ?? 42500,
           });
         }
       } catch {
@@ -323,8 +364,26 @@ export function CampaignControlView() {
       }
     }
     loadCampaignData();
+
+    const syncQuotaStore = () => {
+      const bal = loadQuotaBalances();
+      setCredits((prev) => ({
+        ...prev,
+        whatsapp: bal.whatsapp,
+        sms: bal.sms,
+        voice: bal.voice,
+      }));
+      setQuotaRequests(loadQuotaRequests());
+      setChannelRates(loadChannelRates());
+    };
+    syncQuotaStore();
+    window.addEventListener(QUOTA_UPDATED_EVENT, syncQuotaStore);
+    window.addEventListener("storage", syncQuotaStore);
+
     return () => {
       isMounted = false;
+      window.removeEventListener(QUOTA_UPDATED_EVENT, syncQuotaStore);
+      window.removeEventListener("storage", syncQuotaStore);
     };
   }, []);
 
@@ -334,7 +393,6 @@ export function CampaignControlView() {
   const [searchQuery, setSearchQuery] = useState<string>("");
 
   // Modals
-  const [showRechargeModal, setShowRechargeModal] = useState<boolean>(false);
   const [showGenerateModal, setShowGenerateModal] = useState<boolean>(false);
   const [wizardStep, setWizardStep] = useState<number>(1);
   const [selectedCampaign, setSelectedCampaign] = useState<CampaignRecord | null>(null);
@@ -500,27 +558,19 @@ export function CampaignControlView() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          {/* Total Balance Badge */}
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-            <CreditCard className="w-4 h-4 text-amber-500" />
-            <div>
-              <span className="text-[10px] uppercase font-bold text-slate-400 block leading-tight">
-                Total Balance
-              </span>
-              <span className="font-bold text-slate-900">
-                ₹{credits.totalBalanceInr.toLocaleString()} (Credits)
-              </span>
-            </div>
-          </div>
-
-          {/* Recharge Credits Button */}
+          {/* Request Quota Button (navigates smoothly to Quota Plans) */}
           <button
             type="button"
-            onClick={() => setShowRechargeModal(true)}
+            onClick={() => {
+              setActiveTab("BILLING");
+              setTimeout(() => {
+                document.getElementById("quota-packages-section")?.scrollIntoView({ behavior: "smooth" });
+              }, 80);
+            }}
             className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200 transition cursor-pointer"
           >
-            <DollarSign className="w-3.5 h-3.5 text-blue-600" />
-            <span>$ Recharge Credits</span>
+            <Plus className="w-3.5 h-3.5 text-blue-600" />
+            <span>+ Request Quota</span>
           </button>
 
           {/* Generate Campaign Primary Button */}
@@ -538,89 +588,77 @@ export function CampaignControlView() {
         </div>
       </div>
 
-      {/* 2. TOP WORKSPACE TABS */}
-      <div className="flex flex-wrap items-center bg-white p-1.5 rounded-2xl border border-slate-200 text-xs font-bold shadow-xs gap-1">
+      {/* 2. TOP WORKSPACE TABS (EQUAL 100% WIDTH DISTRIBUTION ACROSS ALL 5 TABS) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 bg-white p-1.5 rounded-2xl border border-slate-200 text-xs font-bold shadow-xs gap-1.5 w-full">
         <button
           type="button"
           onClick={() => setActiveTab("OVERVIEW")}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl transition cursor-pointer ${
+          className={`w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl transition cursor-pointer ${
             activeTab === "OVERVIEW"
               ? "bg-blue-600 text-white shadow-xs"
               : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
           }`}
         >
-          <TrendingUp className="w-4 h-4" />
-          <span>Campaign Dashboard</span>
+          <TrendingUp className="w-4 h-4 shrink-0" />
+          <span className="truncate">Campaign Dashboard</span>
         </button>
 
         <button
           type="button"
-          onClick={() => {
-            setActiveTab("WHATSAPP");
-            setChannelSubView("DASHBOARD");
-          }}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl transition cursor-pointer ${
+          onClick={() => setActiveTab("WHATSAPP")}
+          className={`w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl transition cursor-pointer ${
             activeTab === "WHATSAPP"
               ? "bg-blue-600 text-white shadow-xs"
               : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
           }`}
         >
-          <MessageSquare className="w-4 h-4" />
-          <span>WhatsApp Workspace</span>
-          <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-slate-100 text-slate-700">
-            {credits.whatsapp.toLocaleString()}
+          <MessageSquare className="w-4 h-4 shrink-0" />
+          <span className="truncate">
+            WhatsApp &ndash; {credits.whatsapp.toLocaleString()} Credits
           </span>
         </button>
 
         <button
           type="button"
-          onClick={() => {
-            setActiveTab("SMS");
-            setChannelSubView("DASHBOARD");
-          }}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl transition cursor-pointer ${
+          onClick={() => setActiveTab("SMS")}
+          className={`w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl transition cursor-pointer ${
             activeTab === "SMS"
               ? "bg-blue-600 text-white shadow-xs"
               : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
           }`}
         >
-          <Mail className="w-4 h-4" />
-          <span>SMS Workspace</span>
-          <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-slate-100 text-slate-700">
-            {credits.sms.toLocaleString()}
+          <Mail className="w-4 h-4 shrink-0" />
+          <span className="truncate">
+            SMS &ndash; {credits.sms.toLocaleString()} Credits
           </span>
         </button>
 
         <button
           type="button"
-          onClick={() => {
-            setActiveTab("AI_VOICE");
-            setChannelSubView("DASHBOARD");
-          }}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl transition cursor-pointer ${
+          onClick={() => setActiveTab("AI_VOICE")}
+          className={`w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl transition cursor-pointer ${
             activeTab === "AI_VOICE"
               ? "bg-blue-600 text-white shadow-xs"
               : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
           }`}
         >
-          <Headphones className="w-4 h-4 text-purple-500" />
-          <span>AI Voice Call Workspace</span>
-          <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-purple-100 text-purple-700">
-            {credits.voice.toLocaleString()}
+          <Headphones className="w-4 h-4 shrink-0 text-purple-500" />
+          <span className="truncate">
+            AI Voice &ndash; {credits.voice.toLocaleString()} Credits
           </span>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveTab("BILLING")}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl transition cursor-pointer ${
+          className={`w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl transition cursor-pointer ${
             activeTab === "BILLING"
               ? "bg-blue-600 text-white shadow-xs"
               : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
           }`}
         >
-          <CreditCard className="w-4 h-4 text-amber-500" />
-          <span>Recharge & Billing</span>
+          <CreditCard className="w-4 h-4 shrink-0 text-amber-500" />
+          <span className="truncate">Recharge &amp; Billing</span>
         </button>
       </div>
 
@@ -740,7 +778,7 @@ export function CampaignControlView() {
                 type="button"
                 onClick={() => {
                   setActiveTab("WHATSAPP");
-                  setChannelSubView("DASHBOARD");
+                  setChannelSubViewMap((prev) => ({ ...prev, WHATSAPP: "DASHBOARD" }));
                 }}
                 className="w-full mt-2 py-2 rounded-xl text-xs font-bold text-blue-700 dark:text-white bg-blue-50 dark:bg-blue-600 hover:bg-blue-100 dark:hover:bg-blue-500 border border-blue-200 dark:border-blue-500 transition flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
               >
@@ -795,7 +833,7 @@ export function CampaignControlView() {
                 type="button"
                 onClick={() => {
                   setActiveTab("SMS");
-                  setChannelSubView("DASHBOARD");
+                  setChannelSubViewMap((prev) => ({ ...prev, SMS: "DASHBOARD" }));
                 }}
                 className="w-full mt-2 py-2 rounded-xl text-xs font-bold text-blue-700 dark:text-white bg-blue-50 dark:bg-blue-600 hover:bg-blue-100 dark:hover:bg-blue-500 border border-blue-200 dark:border-blue-500 transition flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
               >
@@ -850,7 +888,7 @@ export function CampaignControlView() {
                 type="button"
                 onClick={() => {
                   setActiveTab("AI_VOICE");
-                  setChannelSubView("DASHBOARD");
+                  setChannelSubViewMap((prev) => ({ ...prev, AI_VOICE: "DASHBOARD" }));
                 }}
                 className="w-full mt-2 py-2 rounded-xl text-xs font-bold text-purple-700 dark:text-white bg-purple-50 dark:bg-[#7C3AED] hover:bg-purple-100 dark:hover:bg-[#6D28D9] border border-purple-200 dark:border-purple-500 transition flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
               >
@@ -1026,343 +1064,370 @@ export function CampaignControlView() {
         </div>
       )}
 
-      {/* 4. CHANNEL WORKSPACE TABS (WHATSAPP, SMS, AI_VOICE) */}
+      {/* 4. CHANNEL WORKSPACE TABS (WHATSAPP, SMS, AI_VOICE - ALL 8 COMPLETE SCREENS) */}
       {(activeTab === "WHATSAPP" || activeTab === "SMS" || activeTab === "AI_VOICE") && (
+        <ChannelWorkspacePanel
+          channel={activeTab}
+          subView={channelSubViewMap[activeTab]}
+          onChangeSubView={(nextSub) =>
+            setChannelSubViewMap((prev) => ({ ...prev, [activeTab]: nextSub }))
+          }
+          availableCredits={
+            activeTab === "WHATSAPP"
+              ? credits.whatsapp
+              : activeTab === "SMS"
+              ? credits.sms
+              : credits.voice
+          }
+          campaigns={campaigns}
+          onCreateCampaign={(newCamp) => setCampaigns((prev) => [newCamp, ...prev])}
+          onToggleCampaignStatus={(id, nextStatus) => {
+            setCampaigns((prev) =>
+              prev.map((c) => (c.id === id ? { ...c, status: nextStatus } : c))
+            );
+            showToast("info", "Campaign Status Updated", `Campaign ${id} marked ${nextStatus}.`);
+          }}
+          onSelectCampaign={(camp) => setSelectedCampaign(camp)}
+          onOpenQuickWizard={() => {
+            setWizardChannel(activeTab);
+            setShowGenerateModal(true);
+            setWizardStep(1);
+          }}
+        />
+      )}
+
+      {/* 5. RECHARGE & BILLING TAB — QUOTA REQUEST & SUPER ADMIN APPROVAL */}
+      {activeTab === "BILLING" && (
         <div className="space-y-6 animate-fade-in">
-          {/* Sub-Tabs Nav */}
-          <div className="flex flex-wrap items-center bg-slate-100 p-1 rounded-xl text-xs font-bold text-slate-700 gap-1">
-            {[
-              { id: "DASHBOARD", label: "Dashboard" },
-              { id: "LIVE", label: "Live Campaigns" },
-              { id: "CREATE", label: "Create Campaign" },
-              { id: "INDIVIDUAL", label: "Individual Comms" },
-              { id: "AUTOMATED", label: "Automated Campaigns" },
-              {
-                id: "TEMPLATES",
-                label: activeTab === "AI_VOICE" ? "Script Library" : "Template Library",
-              },
-              { id: "STATS", label: "Statistics & Analytics" },
-              { id: "RESPONSES", label: activeTab === "AI_VOICE" ? "Call History" : "Responses" },
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setChannelSubView(tab.id as typeof channelSubView)}
-                className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${
-                  channelSubView === tab.id
-                    ? "bg-white text-slate-900 shadow-xs"
-                    : "hover:text-slate-900"
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-
-          {/* Quick Metrics Bar */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
-            <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                Available Credits
-              </span>
-              <div className="text-2xl font-black text-blue-600 mt-1">
-                {activeTab === "WHATSAPP"
-                  ? credits.whatsapp.toLocaleString()
-                  : activeTab === "SMS"
-                  ? credits.sms.toLocaleString()
-                  : credits.voice.toLocaleString()}
-              </div>
-            </div>
-
-            <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                Active Campaigns
-              </span>
-              <div className="text-2xl font-black text-slate-900 mt-1">
-                {campaigns.filter((c) => c.channel === activeTab && c.status === "RUNNING").length}
-              </div>
-            </div>
-
-            <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600 block">
-                Delivered Messages
-              </span>
-              <div className="text-2xl font-black text-blue-600 mt-1">
-                {campaigns
-                  .filter((c) => c.channel === activeTab)
-                  .reduce((acc, c) => acc + (c.deliveredCount || 0), 0)
-                  .toLocaleString()}
-              </div>
-            </div>
-
-            <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-purple-600 block">
-                Read / Engaged
-              </span>
-              <div className="text-2xl font-black text-purple-600 mt-1">
-                {campaigns
-                  .filter((c) => c.channel === activeTab)
-                  .reduce((acc, c) => acc + (c.readCount || 0), 0)
-                  .toLocaleString()}
-              </div>
-            </div>
-
-            <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-rose-600 block">
-                Failed / Undelivered
-              </span>
-              <div className="text-2xl font-black text-rose-600 mt-1">
-                {campaigns
-                  .filter((c) => c.channel === activeTab)
-                  .reduce((acc, c) => acc + (c.failedCount || 0), 0)}
-              </div>
-            </div>
-
-            <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-amber-600 block">
-                Active Automations
-              </span>
-              <div className="text-2xl font-black text-amber-600 mt-1">2 Active</div>
-            </div>
-          </div>
-
-          {/* Banner for Quick Launch */}
-          <div className="p-5 rounded-2xl bg-gradient-to-r from-blue-900 via-indigo-950 to-slate-900 text-white flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm border border-blue-800/40">
+          {/* Header + + Request Quota CTA */}
+          <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h3 className="text-base font-black">
-                Launch New{" "}
-                {activeTab === "WHATSAPP"
-                  ? "WhatsApp Broadcast"
-                  : activeTab === "SMS"
-                  ? "DLT SMS Campaign"
-                  : "AI Voice Outbound Blast"}
-              </h3>
-              <p className="text-xs text-blue-200/90 max-w-xl mt-0.5">
-                Target verified voters across booths with pre-approved templates and automated variable substitution.
+              <div className="flex items-center gap-2">
+                <h2 className="text-lg font-black text-slate-900">
+                  Communication Quotas &amp; Super Admin Approval Requests
+                </h2>
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
+                  <ShieldCheck className="w-3 h-3" /> Super Admin Controlled Allocation
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Request multi-channel Combo Plans or individual top-ups. Credits are added automatically only after Super Admin approval.
               </p>
             </div>
             <button
               type="button"
-              onClick={() => {
-                setWizardChannel(activeTab);
-                setShowGenerateModal(true);
-                setWizardStep(1);
-              }}
-              className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs transition shadow-xs cursor-pointer shrink-0"
+              onClick={() =>
+                document.getElementById("quota-packages-section")?.scrollIntoView({ behavior: "smooth" })
+              }
+              className="px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 shadow-sm cursor-pointer shrink-0"
             >
-              + Quick Campaign Wizard
+              + Request Quota
             </button>
           </div>
 
-          {/* Filtered Campaigns Table for this channel */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
-            <h3 className="font-bold text-sm text-slate-900">
-              {activeTab === "WHATSAPP"
-                ? "Active & Past WhatsApp Campaigns"
-                : activeTab === "SMS"
-                ? "Active & Past SMS Campaigns"
-                : "Active & Past AI Voice Campaigns"}
-            </h3>
+          {/* 4 Balance Summary Cards (Wallet Reserve Card Removed) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-blue-700 block">
+                WhatsApp Balance
+              </span>
+              <div className="text-2xl font-black text-slate-900 mt-1">
+                {credits.whatsapp.toLocaleString()}
+              </div>
+              <span className="text-[11px] text-slate-500 block mt-0.5">
+                Available message credits (Rate: ₹{channelRates.whatsappPerMessageInr.toFixed(2)})
+              </span>
+            </div>
+
+            <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-blue-700 block">
+                DLT SMS Balance
+              </span>
+              <div className="text-2xl font-black text-slate-900 mt-1">
+                {credits.sms.toLocaleString()}
+              </div>
+              <span className="text-[11px] text-slate-500 block mt-0.5">
+                Available SMS credits (Rate: ₹{channelRates.smsPerMessageInr.toFixed(2)})
+              </span>
+            </div>
+
+            <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-purple-700 block">
+                AI Voice Balance
+              </span>
+              <div className="text-2xl font-black text-slate-900 mt-1">
+                {credits.voice.toLocaleString()}
+              </div>
+              <span className="text-[11px] text-slate-500 block mt-0.5">
+                Available calling mins (Rate: ₹{channelRates.voicePerCallInr.toFixed(2)})
+              </span>
+            </div>
+
+            <div className="bg-amber-50/70 p-4 rounded-2xl border border-amber-200 shadow-xs">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800 block">
+                Pending Quota Requests
+              </span>
+              <div className="text-2xl font-black text-amber-900 mt-1">
+                {quotaRequests.filter((r) => r.status === "PENDING_SUPER_ADMIN").length}
+              </div>
+              <span className="text-[11px] text-amber-800 block mt-0.5">
+                Awaiting Super Admin approval
+              </span>
+            </div>
+          </div>
+
+          {/* 2. ALL-THREE COMBO PLANS */}
+          <div
+            id="quota-packages-section"
+            className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4"
+          >
+            <div>
+              <h3 className="text-sm font-black text-slate-900">
+                All-Three Channel Combo Plans (WhatsApp + DLT SMS + AI Voice)
+              </h3>
+              <p className="text-xs text-slate-500">
+                Select a fixed multi-channel quota package and submit to Super Admin for approval.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {COMBO_PLANS.map((plan) => (
+                <div
+                  key={plan.id}
+                  className={`p-5 rounded-2xl border flex flex-col justify-between ${
+                    plan.popular
+                      ? "border-blue-500 bg-blue-50/30 ring-2 ring-blue-500/15"
+                      : "border-slate-200 bg-white"
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-black text-blue-700">{plan.name}</span>
+                      {plan.popular && (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-blue-600 text-white">
+                          POPULAR
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-2xl font-black text-slate-900 mt-1">
+                      ₹{plan.priceInr.toLocaleString("en-IN")}
+                    </div>
+                    <ul className="mt-3 space-y-1.5 text-xs text-slate-700 font-semibold">
+                      <li>&bull; {plan.whatsapp.toLocaleString("en-IN")} WhatsApp Credits</li>
+                      <li>&bull; {plan.sms.toLocaleString("en-IN")} DLT SMS Credits</li>
+                      <li>&bull; {plan.voice.toLocaleString("en-IN")} AI Voice Calls</li>
+                    </ul>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuotaRemarks("");
+                      setPendingQuotaDraft({
+                        requestType: "COMBO",
+                        planOrChannelLabel: plan.name,
+                        whatsappCredits: plan.whatsapp,
+                        smsCredits: plan.sms,
+                        voiceCredits: plan.voice,
+                        estimatedAmountInr: plan.priceInr,
+                      });
+                    }}
+                    className="mt-4 w-full py-2.5 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 cursor-pointer transition"
+                  >
+                    Make Request
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* 3. INDIVIDUAL CHANNEL TOP-UPS */}
+          <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4">
+            <div>
+              <h3 className="text-sm font-black text-slate-900">
+                Individual Channel Quota Top-Ups (Configurable Rate Calculator)
+              </h3>
+              <p className="text-xs text-slate-500">
+                Choose a single channel slab below to preview estimated cost and submit a request.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+              {[
+                {
+                  key: "WHATSAPP" as const,
+                  title: "A. WhatsApp Message Top-Up",
+                  unitLabel: "Messages",
+                  rate: channelRates.whatsappPerMessageInr,
+                  selectedSlab: waTopUpSlab,
+                  onSelectSlab: setWaTopUpSlab,
+                  accent: "text-emerald-700 bg-emerald-50 border-emerald-200",
+                },
+                {
+                  key: "SMS" as const,
+                  title: "B. DLT SMS Top-Up",
+                  unitLabel: "SMS",
+                  rate: channelRates.smsPerMessageInr,
+                  selectedSlab: smsTopUpSlab,
+                  onSelectSlab: setSmsTopUpSlab,
+                  accent: "text-blue-700 bg-blue-50 border-blue-200",
+                },
+                {
+                  key: "AI_VOICE" as const,
+                  title: "C. AI Voice Calling Top-Up",
+                  unitLabel: "Calls / Mins",
+                  rate: channelRates.voicePerCallInr,
+                  selectedSlab: voiceTopUpSlab,
+                  onSelectSlab: setVoiceTopUpSlab,
+                  accent: "text-purple-700 bg-purple-50 border-purple-200",
+                },
+              ].map((ch) => {
+                const estTotal = Math.round(ch.selectedSlab * ch.rate);
+                return (
+                  <div
+                    key={ch.key}
+                    className="p-5 rounded-2xl border border-slate-200 bg-slate-50/40 flex flex-col justify-between space-y-4"
+                  >
+                    <div className="space-y-3">
+                      <div>
+                        <h4 className="font-black text-sm text-slate-900">{ch.title}</h4>
+                        <span className="text-[11px] text-slate-500">
+                          Configured Rate: ₹{ch.rate.toFixed(2)} per unit
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        {TOPUP_SLABS.map((slab) => {
+                          const isSelected = ch.selectedSlab === slab;
+                          return (
+                            <button
+                              key={slab}
+                              type="button"
+                              onClick={() => ch.onSelectSlab(slab)}
+                              className={`p-2 rounded-xl border font-bold text-center cursor-pointer transition ${
+                                isSelected
+                                  ? "bg-blue-600 text-white border-blue-600 shadow-xs"
+                                  : "bg-white text-slate-700 border-slate-200 hover:bg-slate-100"
+                              }`}
+                            >
+                              {slab.toLocaleString("en-IN")} {ch.unitLabel}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <div className={`p-3 rounded-xl border ${ch.accent}`}>
+                        <div className="flex justify-between">
+                          <span>Selected Quota:</span>
+                          <span className="font-bold">
+                            {ch.selectedSlab.toLocaleString("en-IN")} {ch.unitLabel}
+                          </span>
+                        </div>
+                        <div className="flex justify-between mt-1">
+                          <span>Estimated Amount:</span>
+                          <span className="font-black text-sm">
+                            ₹{estTotal.toLocaleString("en-IN")}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setQuotaRemarks("");
+                        setPendingQuotaDraft({
+                          requestType: ch.key,
+                          planOrChannelLabel: `${ch.title.replace(/^[A-C]\.\s*/, "")}`,
+                          whatsappCredits: ch.key === "WHATSAPP" ? ch.selectedSlab : 0,
+                          smsCredits: ch.key === "SMS" ? ch.selectedSlab : 0,
+                          voiceCredits: ch.key === "AI_VOICE" ? ch.selectedSlab : 0,
+                          estimatedAmountInr: estTotal,
+                        });
+                      }}
+                      className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold cursor-pointer"
+                    >
+                      Make Request
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 4. QUOTA REQUEST HISTORY TABLE */}
+          <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4">
+            <div>
+              <h3 className="text-sm font-black text-slate-900">
+                Quota Request History ({quotaRequests.length})
+              </h3>
+              <p className="text-xs text-slate-500">
+                Live approval audit ledger tracking Super Admin quota decisions and credit allocations.
+              </p>
+            </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
-                  <tr className="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                    <th className="py-2.5 px-3">Campaign Name</th>
-                    <th className="py-2.5 px-3">Type</th>
-                    <th className="py-2.5 px-3">Target Audience</th>
-                    <th className="py-2.5 px-3">Delivered</th>
-                    <th className="py-2.5 px-3">Read / Answered</th>
+                  <tr className="bg-slate-50 text-slate-600 font-bold border-b border-slate-200 uppercase text-[10px]">
+                    <th className="py-2.5 px-3">Request ID</th>
+                    <th className="py-2.5 px-3">Date &amp; Time</th>
+                    <th className="py-2.5 px-3">Channel / Plan</th>
+                    <th className="py-2.5 px-3">Quota</th>
+                    <th className="py-2.5 px-3">Estimated Amount</th>
                     <th className="py-2.5 px-3">Status</th>
-                    <th className="py-2.5 px-3 text-right">Actions</th>
+                    <th className="py-2.5 px-3">Approved By</th>
+                    <th className="py-2.5 px-3">Approval Timestamp</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
-                  {campaigns
-                    .filter((c) => c.channel === activeTab)
-                    .map((c) => (
-                      <tr key={c.id} className="hover:bg-slate-50">
-                        <td className="py-3 px-3">
-                          <span className="font-bold text-slate-900 block">{c.name}</span>
-                          <span className="text-[10px] text-slate-400 font-mono">{c.id}</span>
-                        </td>
-                        <td className="py-3 px-3">{c.campaignType}</td>
-                        <td className="py-3 px-3">
-                          <span className="text-slate-800 font-semibold block">{c.targetAudience}</span>
-                          <span className="text-[10px] text-slate-400">{c.recipientCount} contacts</span>
-                        </td>
-                        <td className="py-3 px-3 font-mono font-bold text-blue-600">
-                          {c.deliveredCount?.toLocaleString() || 0}
-                        </td>
-                        <td className="py-3 px-3 font-mono font-bold text-purple-600">
-                          {c.readCount?.toLocaleString() || c.answeredCount?.toLocaleString() || 0}
-                        </td>
-                        <td className="py-3 px-3">
-                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
-                            {c.status}
+                <tbody className="divide-y divide-slate-100">
+                  {quotaRequests.map((req) => (
+                    <tr key={req.id} className="hover:bg-slate-50">
+                      <td className="py-3 px-3 font-mono font-bold text-blue-700">{req.id}</td>
+                      <td className="py-3 px-3 font-mono text-[11px] text-slate-500">
+                        {req.submittedAt}
+                      </td>
+                      <td className="py-3 px-3 font-bold text-slate-900">
+                        {req.planOrChannelLabel}
+                        {req.remarks && (
+                          <span className="block text-[10px] font-normal text-slate-400">
+                            {req.remarks}
                           </span>
-                        </td>
-                        <td className="py-3 px-3 text-right">
-                          <button
-                            type="button"
-                            onClick={() => setSelectedCampaign(c)}
-                            className="px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 cursor-pointer"
-                          >
-                            Details
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
+                        )}
+                      </td>
+                      <td className="py-3 px-3 font-mono font-semibold text-slate-800">
+                        {formatQuotaBreakdown(req)}
+                      </td>
+                      <td className="py-3 px-3 font-mono font-bold text-slate-900">
+                        ₹{req.estimatedAmountInr.toLocaleString("en-IN")}
+                      </td>
+                      <td className="py-3 px-3 whitespace-nowrap">
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-black border ${
+                            req.status === "APPROVED_CREDITED"
+                              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                              : req.status === "REJECTED"
+                              ? "bg-rose-50 text-rose-700 border-rose-200"
+                              : "bg-amber-50 text-amber-800 border-amber-200"
+                          }`}
+                        >
+                          {req.status === "APPROVED_CREDITED"
+                            ? "APPROVED & CREDITED"
+                            : req.status === "REJECTED"
+                            ? "REJECTED"
+                            : "PENDING APPROVAL"}
+                        </span>
+                        {req.rejectionReason && (
+                          <span className="block text-[10px] text-rose-600 mt-0.5">
+                            {req.rejectionReason}
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-3 px-3 text-slate-700">{req.approvedBy || "—"}</td>
+                      <td className="py-3 px-3 font-mono text-[11px] text-slate-500">
+                        {req.decisionAt || "—"}
+                      </td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* 5. RECHARGE & BILLING TAB */}
-      {activeTab === "BILLING" && (
-        <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-6 animate-fade-in">
-          <div className="border-b border-slate-100 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h2 className="text-lg font-black text-slate-900">
-                Communication Credits, Billing & Invoice Ledger
-              </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Centralized balance management across WhatsApp Meta Business API, DLT SMS, and AI Outbound Speech.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setShowRechargeModal(true)}
-              className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 shadow-sm cursor-pointer"
-            >
-              + Recharge Wallet
-            </button>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-            <div className="p-4 rounded-2xl bg-blue-50/70 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/60">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-blue-700 dark:text-blue-400 block">
-                WhatsApp Balance
-              </span>
-              <div className="text-2xl font-black text-slate-900 dark:text-white mt-1">
-                {credits.whatsapp.toLocaleString()}
-              </div>
-              <span className="text-[11px] text-slate-500 dark:text-slate-400 block mt-0.5">
-                ₹0.65 / utility conversation
-              </span>
-            </div>
-
-            <div className="p-4 rounded-2xl bg-blue-50/70 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/60">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-blue-700 dark:text-blue-400 block">
-                DLT SMS Balance
-              </span>
-              <div className="text-2xl font-black text-slate-900 dark:text-white mt-1">
-                {credits.sms.toLocaleString()}
-              </div>
-              <span className="text-[11px] text-slate-500 dark:text-slate-400 block mt-0.5">
-                ₹0.15 / 160-char segment
-              </span>
-            </div>
-
-            <div className="p-4 rounded-2xl bg-purple-50/70 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800/60">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-purple-700 dark:text-purple-400 block">
-                AI Voice Call Balance
-              </span>
-              <div className="text-2xl font-black text-slate-900 dark:text-white mt-1">
-                {credits.voice.toLocaleString()}
-              </div>
-              <span className="text-[11px] text-slate-500 dark:text-slate-400 block mt-0.5">
-                ₹0.85 / connected minute
-              </span>
-            </div>
-
-            <div className="p-4 rounded-2xl bg-amber-50/70 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400 block">
-                Total Wallet Reserve
-              </span>
-              <div className="text-2xl font-black text-slate-900 dark:text-white mt-1">
-                ₹{credits.totalBalanceInr.toLocaleString()}
-              </div>
-              <span className="text-[11px] text-slate-500 dark:text-slate-400 block mt-0.5">
-                Direct GST Tax Invoice
-              </span>
-            </div>
-          </div>
-
-          <div>
-            <h3 className="text-sm font-bold text-slate-900 mb-3">
-              Available Channel Recharge Bundles
-            </h3>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="p-4 rounded-2xl border border-slate-200 bg-white flex flex-col justify-between">
-                <div>
-                  <div className="text-xs font-bold text-blue-600">WhatsApp High-Volume Pack</div>
-                  <div className="text-xl font-black text-slate-900 mt-1">₹15,000</div>
-                  <p className="text-xs text-slate-500 mt-1">
-                    25,000 Meta Business Utility Messages with full QR & media support.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCredits((prev) => ({ ...prev, whatsapp: prev.whatsapp + 25000 }));
-                    showToast("success", "Recharge Successful", "25,000 WhatsApp credits added.");
-                  }}
-                  className="mt-4 w-full py-2 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 cursor-pointer"
-                >
-                  Recharge WhatsApp
-                </button>
-              </div>
-
-              <div className="p-4 rounded-2xl border border-slate-200 bg-white flex flex-col justify-between">
-                <div>
-                  <div className="text-xs font-bold text-blue-600">DLT SMS Blast Pack</div>
-                  <div className="text-xl font-black text-slate-900 mt-1">₹10,000</div>
-                  <p className="text-xs text-slate-500 mt-1">
-                    70,000 160-character promotional/transactional SMS credits.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCredits((prev) => ({ ...prev, sms: prev.sms + 70000 }));
-                    showToast("success", "Recharge Successful", "70,000 SMS credits added.");
-                  }}
-                  className="mt-4 w-full py-2 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 cursor-pointer"
-                >
-                  Recharge SMS
-                </button>
-              </div>
-
-              <div className="p-4 rounded-2xl border border-slate-200 bg-white flex flex-col justify-between">
-                <div>
-                  <div className="text-xs font-bold text-purple-600">Combo Triple-Power Pack</div>
-                  <div className="text-xl font-black text-slate-900 mt-1">₹35,000</div>
-                  <p className="text-xs text-slate-500 mt-1">
-                    50,000 WhatsApp + 50,000 SMS + 15,000 AI Voice Outbound Minutes.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCredits((prev) => ({
-                      ...prev,
-                      whatsapp: prev.whatsapp + 50000,
-                      sms: prev.sms + 50000,
-                      voice: prev.voice + 15000,
-                    }));
-                    showToast(
-                      "success",
-                      "Triple Pack Activated!",
-                      "WhatsApp, SMS, and Voice balances topped up."
-                    );
-                  }}
-                  className="mt-4 w-full py-2 rounded-xl text-xs font-bold text-white bg-purple-600 hover:bg-purple-700 cursor-pointer"
-                >
-                  Activate Combo
-                </button>
-              </div>
             </div>
           </div>
         </div>
@@ -1654,74 +1719,131 @@ export function CampaignControlView() {
         </div>
       )}
 
-      {/* 7. RECHARGE MODAL */}
-      {showRechargeModal && (
+      {/* 7. QUOTA REQUEST CONFIRMATION MODAL (No instant recharge / payment gateway) */}
+      {pendingQuotaDraft && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-fade-in">
-          <div className="w-full max-w-md bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden p-6 animate-scale-up">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
-              <h3 className="font-bold text-slate-900 text-base">Recharge Communication Wallet</h3>
+          <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden p-6 animate-scale-up space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div>
+                <h3 className="font-black text-slate-900 text-base">Confirm Quota Request</h3>
+                <p className="text-[11px] text-slate-500">
+                  Submitted directly to Super Admin for approval
+                </p>
+              </div>
               <button
                 type="button"
-                onClick={() => setShowRechargeModal(false)}
+                onClick={() => setPendingQuotaDraft(null)}
                 className="p-1 rounded text-slate-400 hover:text-slate-600 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="space-y-3">
-              <div className="p-3 bg-amber-50 rounded-xl border border-amber-200 flex justify-between items-center text-xs">
-                <span className="font-semibold text-amber-800">Current Wallet Reserve:</span>
-                <span className="font-bold text-amber-900 text-sm">
-                  ₹{credits.totalBalanceInr.toLocaleString()}
-                </span>
+            <div className="space-y-3 text-xs">
+              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Selected Package / Channel:</span>
+                  <span className="font-black text-slate-900">
+                    {pendingQuotaDraft.planOrChannelLabel}
+                  </span>
+                </div>
+                {pendingQuotaDraft.whatsappCredits > 0 && (
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">WhatsApp Credits:</span>
+                    <span className="font-bold text-emerald-700">
+                      +{pendingQuotaDraft.whatsappCredits.toLocaleString("en-IN")}
+                    </span>
+                  </div>
+                )}
+                {pendingQuotaDraft.smsCredits > 0 && (
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">DLT SMS Credits:</span>
+                    <span className="font-bold text-blue-700">
+                      +{pendingQuotaDraft.smsCredits.toLocaleString("en-IN")}
+                    </span>
+                  </div>
+                )}
+                {pendingQuotaDraft.voiceCredits > 0 && (
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">AI Voice Credits:</span>
+                    <span className="font-bold text-purple-700">
+                      +{pendingQuotaDraft.voiceCredits.toLocaleString("en-IN")}
+                    </span>
+                  </div>
+                )}
+                <div className="flex justify-between pt-2 border-t border-slate-200">
+                  <span className="font-bold text-slate-700">Estimated Cost:</span>
+                  <span className="font-black text-sm text-slate-900">
+                    ₹{pendingQuotaDraft.estimatedAmountInr.toLocaleString("en-IN")}
+                  </span>
+                </div>
               </div>
 
-              {[
-                {
-                  title: "WhatsApp Surge Pack",
-                  cost: "₹10,000",
-                  perk: "15,000 WhatsApp Messages",
-                  action: () => setCredits((p) => ({ ...p, whatsapp: p.whatsapp + 15000 })),
-                },
-                {
-                  title: "SMS High-Throughput Pack",
-                  cost: "₹5,000",
-                  perk: "35,000 SMS Broadcasts",
-                  action: () => setCredits((p) => ({ ...p, sms: p.sms + 35000 })),
-                },
-                {
-                  title: "AI Voice Marathi Pack",
-                  cost: "₹15,000",
-                  perk: "18,000 Outbound Call Mins",
-                  action: () => setCredits((p) => ({ ...p, voice: p.voice + 18000 })),
-                },
-              ].map((pack) => (
-                <div
-                  key={pack.title}
-                  className="p-3 rounded-xl border border-slate-200 flex items-center justify-between hover:bg-slate-50"
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">
+                  Optional Remarks / PO Note
+                </label>
+                <textarea
+                  rows={2}
+                  value={quotaRemarks}
+                  onChange={(e) => setQuotaRemarks(e.target.value)}
+                  placeholder="Enter approval remarks, PO reference, or urgent campaign notes..."
+                  className="w-full p-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setPendingQuotaDraft(null)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 font-bold cursor-pointer"
                 >
-                  <div>
-                    <h5 className="font-bold text-xs text-slate-900">{pack.title}</h5>
-                    <p className="text-[11px] text-slate-500">{pack.perk}</p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      pack.action();
-                      setShowRechargeModal(false);
-                      showToast(
-                        "success",
-                        "Recharge Completed",
-                        `Added ${pack.perk} to your organization balance.`
-                      );
-                    }}
-                    className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg cursor-pointer"
-                  >
-                    Pay {pack.cost}
-                  </button>
-                </div>
-              ))}
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const created = submitCandidateQuotaRequest({
+                      ...pendingQuotaDraft,
+                      remarks: quotaRemarks,
+                    });
+                    apiFetch("/campaigns/quota-requests", {
+                      method: "POST",
+                      body: JSON.stringify({
+                        requestType: pendingQuotaDraft.requestType,
+                        planName: pendingQuotaDraft.planOrChannelLabel,
+                        whatsappCredits: pendingQuotaDraft.whatsappCredits,
+                        smsCredits: pendingQuotaDraft.smsCredits,
+                        voiceCredits: pendingQuotaDraft.voiceCredits,
+                        estimatedAmountInr: pendingQuotaDraft.estimatedAmountInr,
+                        remarks: quotaRemarks,
+                      }),
+                    }).catch(() => undefined);
+
+                    appendCandidateAuditEvent({
+                      module: "Campaign Control",
+                      action: "SUBMIT_QUOTA_REQUEST",
+                      operationDescription: `Submitted quota request #${created.id} (${created.planOrChannelLabel})`,
+                      relatedRecord: `#${created.id} • ₹${created.estimatedAmountInr.toLocaleString("en-IN")}`,
+                      auditType: "CAMPAIGN_BROADCAST",
+                      sourceCategory: "CAMPAIGN_SETTINGS",
+                      details: `Status: PENDING_SUPER_ADMIN • Quota: ${formatQuotaBreakdown(created)}`,
+                      feedTag: "CAMPAIGN",
+                    });
+
+                    setQuotaRequests(loadQuotaRequests());
+                    setPendingQuotaDraft(null);
+                    showToast(
+                      "success",
+                      "Quota Request Submitted",
+                      `Quota request (#${created.id}) sent to Super Admin for approval.`
+                    );
+                  }}
+                  className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold shadow-xs cursor-pointer"
+                >
+                  Submit Quota Request
+                </button>
+              </div>
             </div>
           </div>
         </div>
