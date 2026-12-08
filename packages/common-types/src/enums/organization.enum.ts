@@ -3,6 +3,7 @@
  */
 export enum OrganizationPlanType {
   TRIAL_5D = "TRIAL_5D",
+  OFFICE_1M = "OFFICE_1M",
   OFFICE_6M = "OFFICE_6M",
   OFFICE_12M = "OFFICE_12M",
   ELECTION_MODULE = "ELECTION_MODULE",

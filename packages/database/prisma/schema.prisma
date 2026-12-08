@@ -34,6 +34,7 @@ enum OrganizationStatus {
 
 enum PlanType {
   TRIAL_5D
+  OFFICE_1M
   OFFICE_6M
   OFFICE_12M
   ELECTION_MODULE
@@ -813,4 +814,52 @@ model BroadcastNotification {
 
   @@index([organizationId, scope])
   @@map("broadcast_notifications")
+}
+
+// =============================================================
+// SUBSCRIPTION REQUESTS & PARTNER STORE CONFIGURATION
+// =============================================================
+
+model SubscriptionRequest {
+  id              String    @id @default(uuid()) @db.VarChar(36)
+  referenceId     String    @unique @db.VarChar(64)
+  organizationId  String?   @db.VarChar(36)
+  candidateName   String    @db.VarChar(150)
+  partyName       String    @db.VarChar(150)
+  state           String    @db.VarChar(80)
+  electionType    String    @db.VarChar(120)
+  constituency    String    @db.VarChar(180)
+  module          String    @db.VarChar(30)
+  planName        String    @db.VarChar(150)
+  planType        PlanType  @default(ELECTION_MODULE)
+  durationLabel   String    @db.VarChar(120)
+  durationMonths  Int?
+  hasAiMode       Boolean   @default(true)
+  distributorId   String?   @db.VarChar(36)
+  distributorName String?   @db.VarChar(150)
+  referralCode    String?   @db.VarChar(64)
+  status          String    @default("PENDING") @db.VarChar(30)
+  decisionReason  String?   @db.Text
+  reviewedBy      String?   @db.VarChar(150)
+  reviewedAt      DateTime?
+
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([organizationId, status])
+  @@index([distributorId, status])
+  @@map("subscription_requests")
+}
+
+model PartnerStoreConfig {
+  id                String   @id @default("default") @db.VarChar(36)
+  storeBaseUrl      String   @db.VarChar(255)
+  evmDemoUrl        String   @db.VarChar(255)
+  voterKioskUrl     String   @db.VarChar(255)
+  merchandiseUrl    String   @db.VarChar(255)
+  printerOrderPhone String   @db.VarChar(32)
+  updatedBy         String?  @db.VarChar(150)
+  updatedAt         DateTime @updatedAt
+
+  @@map("partner_store_configs")
 }

@@ -7,13 +7,39 @@ import {
   Plus,
   RefreshCw,
   Search,
+  CheckCircle2,
+  XCircle,
+  Clock,
+  Store,
+  Phone,
+  Save,
+  RotateCcw,
+  ExternalLink,
+  X,
+  Inbox,
 } from "lucide-react";
 import { superAdminApi } from "../../services/superadmin-api";
 import { useToast } from "@/context/toast-context";
 import { LicenseRecord } from "@/app/api/superadmin/store";
+import { apiFetch } from "@/lib/api-client";
+import {
+  loadSubscriptionRequests,
+  decideSubscriptionRequestAsSuperAdmin,
+  loadPartnerStoreConfig,
+  savePartnerStoreConfig,
+  DEFAULT_PARTNER_STORE_CONFIG,
+  SUBSCRIPTION_UPDATED_EVENT,
+  type SubscriptionRequestRecord,
+  type PartnerStoreConfig,
+} from "@/lib/subscription-requests";
+
+type SubAdminTab = "requests" | "store" | "licenses";
 
 export function SubscriptionsView() {
   const { toast } = useToast();
+  const [activeTab, setActiveTab] = useState<SubAdminTab>("requests");
+
+  // Existing License Governance state
   const [licenses, setLicenses] = useState<LicenseRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
@@ -22,8 +48,20 @@ export function SubscriptionsView() {
   const [newPlanName, setNewPlanName] = useState("Vidhan Sabha Enterprise (12M)");
   const [newAmount, setNewAmount] = useState("₹2,50,000");
 
+  // Multi-Portal Subscription Requests Queue
+  const [subRequests, setSubRequests] = useState<SubscriptionRequestRecord[]>([]);
+  const [statusFilter, setStatusFilter] = useState<"ALL" | "PENDING" | "ACTIVE" | "DECLINED">("ALL");
+  const [declineTarget, setDeclineTarget] = useState<SubscriptionRequestRecord | null>(null);
+  const [declineReason, setDeclineReason] = useState("");
+
+  // Partner Store & Promotional Links Settings Card
+  const [storeForm, setStoreForm] = useState<PartnerStoreConfig>(DEFAULT_PARTNER_STORE_CONFIG);
+  const [savingStore, setSavingStore] = useState(false);
+
   const loadData = async () => {
     setLoading(true);
+    setSubRequests(loadSubscriptionRequests());
+    setStoreForm(loadPartnerStoreConfig());
     try {
       const res = await superAdminApi.getSubscriptions();
       if (res.success) setLicenses(res.data);
@@ -36,6 +74,16 @@ export function SubscriptionsView() {
 
   useEffect(() => {
     loadData();
+    const sync = () => {
+      setSubRequests(loadSubscriptionRequests());
+      setStoreForm(loadPartnerStoreConfig());
+    };
+    window.addEventListener(SUBSCRIPTION_UPDATED_EVENT, sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener(SUBSCRIPTION_UPDATED_EVENT, sync);
+      window.removeEventListener("storage", sync);
+    };
   }, []);
 
   const handleGenerate = async (e: React.FormEvent) => {
@@ -57,6 +105,91 @@ export function SubscriptionsView() {
     }
   };
 
+  const handleApproveRequest = async (req: SubscriptionRequestRecord) => {
+    const updated = decideSubscriptionRequestAsSuperAdmin(req.id, "APPROVE");
+    if (updated) {
+      setSubRequests(loadSubscriptionRequests());
+      apiFetch(`/subscriptions/admin/requests/${req.id}/decision`, {
+        method: "PATCH",
+        body: JSON.stringify({ decision: "APPROVE" }),
+      }).catch(() => {});
+      superAdminApi
+        .generateLicense(req.candidateName, req.planName, "Approved Custom Quote")
+        .then((res) => {
+          if (res.success) loadData();
+        })
+        .catch(() => {});
+      toast(
+        `Approved & Activated ${req.referenceId} (${req.candidateName} • ${req.constituency}).`,
+        "success"
+      );
+    }
+  };
+
+  const handleConfirmDecline = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!declineTarget) return;
+    const updated = decideSubscriptionRequestAsSuperAdmin(
+      declineTarget.id,
+      "DECLINE",
+      undefined,
+      declineReason.trim() || "Declined by Super Admin review"
+    );
+    if (updated) {
+      setSubRequests(loadSubscriptionRequests());
+      apiFetch(`/subscriptions/admin/requests/${declineTarget.id}/decision`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          decision: "DECLINE",
+          reason: declineReason.trim() || "Declined by Super Admin review",
+        }),
+      }).catch(() => {});
+      toast(`Declined subscription request ${declineTarget.referenceId}.`, "info");
+    }
+    setDeclineTarget(null);
+    setDeclineReason("");
+  };
+
+  const handleSaveStoreConfig = (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingStore(true);
+    const saved = savePartnerStoreConfig({
+      ...storeForm,
+      updatedBy: "Super Admin",
+    });
+    setStoreForm(saved);
+    apiFetch("/subscriptions/store-config", {
+      method: "PUT",
+      body: JSON.stringify({
+        storeBaseUrl: saved.storeBaseUrl,
+        evmDemoUrl: saved.evmDemoUrl,
+        voterKioskUrl: saved.voterKioskUrl,
+        merchandiseUrl: saved.merchandiseUrl,
+        printerOrderPhone: saved.printerOrderPhone,
+      }),
+    }).catch(() => {});
+    setSavingStore(false);
+    toast(
+      "Partner Store URLs & Thermal Printer Phone updated dynamically across all Candidate portals.",
+      "success"
+    );
+  };
+
+  const filteredRequests = subRequests.filter((r) => {
+    const matchesStatus = statusFilter === "ALL" || r.status === statusFilter;
+    const q = searchTerm.toLowerCase().trim();
+    const matchesQuery =
+      !q ||
+      r.referenceId.toLowerCase().includes(q) ||
+      r.candidateName.toLowerCase().includes(q) ||
+      r.partyName.toLowerCase().includes(q) ||
+      r.state.toLowerCase().includes(q) ||
+      r.constituency.toLowerCase().includes(q) ||
+      r.planName.toLowerCase().includes(q) ||
+      (r.distributorName || "").toLowerCase().includes(q);
+    return matchesStatus && matchesQuery;
+  });
+
   const filteredLicenses = licenses.filter(
     (l) =>
       l.candidateName.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -64,119 +197,531 @@ export function SubscriptionsView() {
       l.planName.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
+  const pendingReqCount = subRequests.filter((r) => r.status === "PENDING").length;
+
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs">
+      {/* Header + Sub-Navigation */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs">
         <div>
           <div className="flex items-center gap-2">
             <CreditCard className="w-5 h-5 text-[#2087FE]" />
             <h2 className="text-base font-bold text-slate-900 dark:text-white">
-              Subscriptions, Licensing Governance &amp; Revenue Ledger
+              Subscriptions, Approval Queue &amp; Partner Store Controls
             </h2>
           </div>
           <p className="text-xs text-slate-500 mt-1">
-            Official cryptographic election license issuance, renewal alerts, and quota entitlement verification.
+            Approve or decline candidate subscription requests, configure partner store URLs, and issue license keys.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl text-xs">
+            <button
+              type="button"
+              onClick={() => setActiveTab("requests")}
+              className={`px-3 py-1.5 rounded-lg font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                activeTab === "requests"
+                  ? "bg-white dark:bg-slate-900 text-[#2087FE] shadow-xs"
+                  : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
+              }`}
+            >
+              <Inbox className="w-3.5 h-3.5" />
+              <span>Subscription Queue ({pendingReqCount} Pending)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("store")}
+              className={`px-3 py-1.5 rounded-lg font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                activeTab === "store"
+                  ? "bg-white dark:bg-slate-900 text-[#2087FE] shadow-xs"
+                  : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
+              }`}
+            >
+              <Store className="w-3.5 h-3.5" />
+              <span>Partner Store Config</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("licenses")}
+              className={`px-3 py-1.5 rounded-lg font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                activeTab === "licenses"
+                  ? "bg-white dark:bg-slate-900 text-[#2087FE] shadow-xs"
+                  : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
+              }`}
+            >
+              <Key className="w-3.5 h-3.5" />
+              <span>License Ledger ({licenses.length})</span>
+            </button>
+          </div>
+
           <button
-            onClick={() => setShowGenModal(true)}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-[#2087FE] hover:bg-blue-600 text-white transition shadow-xs"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Generate License Key</span>
-          </button>
-          <button
+            type="button"
             onClick={loadData}
             disabled={loading}
-            className="p-2 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 transition"
+            className="p-2 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 transition cursor-pointer"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
           </button>
         </div>
       </div>
 
-      {/* Tier Overview Metric Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
-          <div className="text-xs text-slate-500 font-semibold">Active War Room Licenses</div>
-          <div className="text-2xl font-black text-slate-900 dark:text-white mt-1">
-            {licenses.filter((l) => l.status === "Active").length} Paid
+      {/* TAB 1: SUBSCRIPTION REQUESTS QUEUE */}
+      {activeTab === "requests" && (
+        <div className="space-y-4">
+          {/* KPI Summary */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="p-4 rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/20 shadow-xs">
+              <div className="text-xs text-amber-800 dark:text-amber-300 font-semibold">
+                Pending Subscription Approvals
+              </div>
+              <div className="text-2xl font-black text-amber-700 dark:text-amber-400 mt-1">
+                {pendingReqCount} Requests
+              </div>
+              <p className="text-[11px] text-amber-700/80 dark:text-amber-300/70 mt-1">
+                Exclusive Super Admin approval unlocks electoral roll &amp; tutorials
+              </p>
+            </div>
+            <div className="p-4 rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/70 dark:bg-emerald-950/20 shadow-xs">
+              <div className="text-xs text-emerald-800 dark:text-emerald-300 font-semibold">
+                Approved &amp; Active Subscriptions
+              </div>
+              <div className="text-2xl font-black text-emerald-700 dark:text-emerald-400 mt-1">
+                {subRequests.filter((r) => r.status === "ACTIVE").length} Active
+              </div>
+              <p className="text-[11px] text-emerald-700/80 dark:text-emerald-300/70 mt-1">
+                Live synced across Candidate &amp; Distributor portals
+              </p>
+            </div>
+            <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
+              <div className="text-xs text-slate-500 font-semibold">Distributor Referred</div>
+              <div className="text-2xl font-black text-indigo-600 dark:text-indigo-400 mt-1">
+                {subRequests.filter((r) => Boolean(r.distributorId)).length} Referred
+              </div>
+              <p className="text-[11px] text-slate-400 mt-1">
+                Read-only tracking auto-enabled for referring franchise
+              </p>
+            </div>
           </div>
-          <p className="text-[11px] text-emerald-600 font-medium mt-1">92% retention this general election cycle</p>
-        </div>
-        <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
-          <div className="text-xs text-slate-500 font-semibold">Expiring Within 30 Days</div>
-          <div className="text-2xl font-black text-amber-500 mt-1">
-            {licenses.filter((l) => l.status === "Expiring Soon").length} Accounts
+
+          {/* Search & Status Filter */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="relative max-w-sm w-full">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                placeholder="Search Ref ID, candidate, state, constituency..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="w-full pl-9 pr-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#2087FE]"
+              />
+            </div>
+
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as any)}
+              className="px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer"
+            >
+              <option value="ALL">All Statuses</option>
+              <option value="PENDING">Pending Approval</option>
+              <option value="ACTIVE">Approved &amp; Active</option>
+              <option value="DECLINED">Declined</option>
+            </select>
           </div>
-          <p className="text-[11px] text-slate-400 mt-1">Automatic renewal dispatched to campaign leads</p>
-        </div>
-        <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
-          <div className="text-xs text-slate-500 font-semibold">Public Pricing Mode</div>
-          <div className="text-base font-bold text-slate-900 dark:text-white mt-1">Visible on Landing Page</div>
-          <p className="text-[11px] text-[#2087FE] font-medium mt-1">Standardized transparent electoral rates</p>
-        </div>
-      </div>
 
-      {/* Filter Bar */}
-      <div className="relative max-w-sm w-full">
-        <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-        <input
-          type="text"
-          placeholder="Search by license key, candidate, plan..."
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-          className="w-full pl-9 pr-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#2087FE]"
-        />
-      </div>
+          {/* Subscription Requests Queue Table */}
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs text-slate-600 dark:text-slate-300">
+                <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase text-[10px] font-bold border-b border-slate-200 dark:border-slate-800">
+                  <tr>
+                    <th className="p-4">Reference &amp; Time</th>
+                    <th className="p-4">Candidate &amp; Party</th>
+                    <th className="p-4">State, Election &amp; Constituency</th>
+                    <th className="p-4">Selected Plan</th>
+                    <th className="p-4">Referral</th>
+                    <th className="p-4">Status</th>
+                    <th className="p-4 text-right">Super Admin Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {filteredRequests.map((req) => (
+                    <tr
+                      key={req.id}
+                      className="hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition"
+                    >
+                      <td className="p-4 whitespace-nowrap">
+                        <div className="font-mono font-bold text-[#2087FE]">{req.referenceId}</div>
+                        <div className="text-[10px] text-slate-400">{req.submittedAt}</div>
+                      </td>
+                      <td className="p-4">
+                        <div className="font-bold text-slate-900 dark:text-white">
+                          {req.candidateName}
+                        </div>
+                        <div className="text-[11px] text-slate-500">{req.partyName}</div>
+                      </td>
+                      <td className="p-4">
+                        <div className="font-semibold text-slate-800 dark:text-slate-200">
+                          {req.constituency}
+                        </div>
+                        <div className="text-[10px] text-slate-500">
+                          {req.state} &bull; {req.electionType}
+                        </div>
+                      </td>
+                      <td className="p-4">
+                        <div className="font-bold text-slate-900 dark:text-white">{req.planName}</div>
+                        <div className="text-[10px] text-slate-500">
+                          {req.durationLabel} &bull; {req.hasAiMode ? "AI Mode" : "No AI"}
+                        </div>
+                      </td>
+                      <td className="p-4">
+                        {req.distributorName ? (
+                          <div>
+                            <span className="px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-bold text-[10px]">
+                              {req.referralCode || req.distributorId}
+                            </span>
+                            <div className="text-[10px] text-slate-500 mt-0.5 truncate max-w-[140px]">
+                              {req.distributorName}
+                            </div>
+                          </div>
+                        ) : (
+                          <span className="text-[11px] text-slate-400">Direct Signup</span>
+                        )}
+                      </td>
+                      <td className="p-4 whitespace-nowrap">
+                        <span
+                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+                            req.status === "ACTIVE"
+                              ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
+                              : req.status === "DECLINED"
+                              ? "bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300"
+                              : "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+                          }`}
+                        >
+                          {req.status === "ACTIVE" && <CheckCircle2 className="w-3 h-3" />}
+                          {req.status === "DECLINED" && <XCircle className="w-3 h-3" />}
+                          {req.status === "PENDING" && <Clock className="w-3 h-3" />}
+                          {req.status}
+                        </span>
+                      </td>
+                      <td className="p-4 text-right whitespace-nowrap">
+                        {req.status === "PENDING" ? (
+                          <div className="flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => handleApproveRequest(req)}
+                              className="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs cursor-pointer"
+                            >
+                              Approve &amp; Activate
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setDeclineTarget(req);
+                                setDeclineReason("");
+                              }}
+                              className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 cursor-pointer"
+                            >
+                              Decline
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="text-[10px] text-slate-400">
+                            {req.reviewedBy ? `By ${req.reviewedBy}` : "Processed"}
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                  {filteredRequests.length === 0 && (
+                    <tr>
+                      <td colSpan={7} className="p-8 text-center text-slate-400">
+                        No subscription requests match your filters.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
 
-      {/* Licenses Table */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs">
-        <table className="w-full text-left text-xs text-slate-600 dark:text-slate-300">
-          <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase text-[10px] font-bold border-b border-slate-200 dark:border-slate-800">
-            <tr>
-              <th className="p-4">License Key</th>
-              <th className="p-4">Candidate / Campaign</th>
-              <th className="p-4">Subscription Plan</th>
-              <th className="p-4">Amount</th>
-              <th className="p-4">Issued Date</th>
-              <th className="p-4">Expires At</th>
-              <th className="p-4">Status</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-            {filteredLicenses.map((lic) => (
-              <tr key={lic.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition">
-                <td className="p-4">
-                  <div className="font-mono font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                    <Key className="w-3.5 h-3.5 text-[#2087FE]" />
-                    {lic.licenseKey}
-                  </div>
-                </td>
-                <td className="p-4 font-bold text-slate-800 dark:text-slate-200">{lic.candidateName}</td>
-                <td className="p-4 font-medium text-slate-700 dark:text-slate-300">{lic.planName}</td>
-                <td className="p-4 font-black text-slate-900 dark:text-white">{lic.amount}</td>
-                <td className="p-4 text-slate-500">{lic.issuedDate}</td>
-                <td className="p-4 text-slate-500">{lic.expiresAt}</td>
-                <td className="p-4">
-                  <span
-                    className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                      lic.status === "Active"
-                        ? "bg-emerald-100 text-emerald-700"
-                        : "bg-amber-100 text-amber-700"
-                    }`}
-                  >
-                    {lic.status}
-                  </span>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      {/* TAB 2: STORE & PROMOTIONAL LINKS SETTINGS CARD */}
+      {activeTab === "store" && (
+        <form
+          onSubmit={handleSaveStoreConfig}
+          className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-xs space-y-5 text-xs"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-4">
+            <div>
+              <h3 className="font-black text-base text-slate-900 dark:text-white flex items-center gap-2">
+                <Store className="w-4 h-4 text-amber-600" />
+                Store &amp; Promotional Links Settings Card
+              </h3>
+              <p className="text-slate-500 mt-0.5">
+                Configure external E-Commerce Partner Store links and Bluetooth Thermal Printer order phone number. Updates push live to all Candidate Portals.
+              </p>
+            </div>
+            <span className="text-[11px] font-semibold text-slate-400">
+              Last updated: {storeForm.updatedAt || "Today"}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="md:col-span-2">
+              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                E-Commerce Store Base URL *
+              </label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="url"
+                  required
+                  value={storeForm.storeBaseUrl}
+                  onChange={(e) =>
+                    setStoreForm((prev) => ({ ...prev, storeBaseUrl: e.target.value }))
+                  }
+                  className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono text-xs"
+                />
+                <a
+                  href={storeForm.storeBaseUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 text-slate-600"
+                  title="Test URL"
+                >
+                  <ExternalLink className="w-4 h-4" />
+                </a>
+              </div>
+            </div>
+
+            <div>
+              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                EVM Demo Machine — Product URL *
+              </label>
+              <input
+                type="url"
+                required
+                value={storeForm.evmDemoUrl}
+                onChange={(e) =>
+                  setStoreForm((prev) => ({ ...prev, evmDemoUrl: e.target.value }))
+                }
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono text-xs"
+              />
+            </div>
+
+            <div>
+              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Voter Search Kiosk &amp; Mobile App — Product URL *
+              </label>
+              <input
+                type="url"
+                required
+                value={storeForm.voterKioskUrl}
+                onChange={(e) =>
+                  setStoreForm((prev) => ({ ...prev, voterKioskUrl: e.target.value }))
+                }
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono text-xs"
+              />
+            </div>
+
+            <div>
+              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Campaign Merchandise &amp; Kits — Product URL *
+              </label>
+              <input
+                type="url"
+                required
+                value={storeForm.merchandiseUrl}
+                onChange={(e) =>
+                  setStoreForm((prev) => ({ ...prev, merchandiseUrl: e.target.value }))
+                }
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono text-xs"
+              />
+            </div>
+
+            <div>
+              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Bluetooth Thermal Printer Order Phone Number (Phone Order Only) *
+              </label>
+              <div className="relative">
+                <Phone className="w-3.5 h-3.5 text-amber-600 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  required
+                  value={storeForm.printerOrderPhone}
+                  onChange={(e) =>
+                    setStoreForm((prev) => ({ ...prev, printerOrderPhone: e.target.value }))
+                  }
+                  className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50/50 dark:bg-slate-800 font-mono font-bold text-xs"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={() => setStoreForm(DEFAULT_PARTNER_STORE_CONFIG)}
+              className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-bold inline-flex items-center gap-1.5 hover:bg-slate-50 cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              Reset Defaults
+            </button>
+            <button
+              type="submit"
+              disabled={savingStore}
+              className="px-5 py-2 rounded-xl bg-[#2087FE] hover:bg-blue-600 text-white font-bold inline-flex items-center gap-1.5 shadow-xs cursor-pointer"
+            >
+              <Save className="w-3.5 h-3.5" />
+              <span>Save Store &amp; Phone Settings</span>
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* TAB 3: LICENSE KEYS & GOVERNANCE (PRESERVED) */}
+      {activeTab === "licenses" && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
+              <div className="text-xs text-slate-500 font-semibold">Active War Room Licenses</div>
+              <div className="text-2xl font-black text-slate-900 dark:text-white mt-1">
+                {licenses.filter((l) => l.status === "Active").length} Paid
+              </div>
+              <p className="text-[11px] text-emerald-600 font-medium mt-1">
+                92% retention this general election cycle
+              </p>
+            </div>
+            <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
+              <div className="text-xs text-slate-500 font-semibold">Expiring Within 30 Days</div>
+              <div className="text-2xl font-black text-amber-500 mt-1">
+                {licenses.filter((l) => l.status === "Expiring Soon").length} Accounts
+              </div>
+              <p className="text-[11px] text-slate-400 mt-1">
+                Automatic renewal dispatched to campaign leads
+              </p>
+            </div>
+            <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs flex items-center justify-between">
+              <div>
+                <div className="text-xs text-slate-500 font-semibold">Issue New Key</div>
+                <p className="text-[11px] text-slate-400 mt-1">Generate cryptographic license</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowGenModal(true)}
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-[#2087FE] hover:bg-blue-600 text-white transition shadow-xs cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Generate Key</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="relative max-w-sm w-full">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              placeholder="Search by license key, candidate, plan..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="w-full pl-9 pr-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#2087FE]"
+            />
+          </div>
+
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs">
+            <table className="w-full text-left text-xs text-slate-600 dark:text-slate-300">
+              <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase text-[10px] font-bold border-b border-slate-200 dark:border-slate-800">
+                <tr>
+                  <th className="p-4">License Key</th>
+                  <th className="p-4">Candidate / Campaign</th>
+                  <th className="p-4">Subscription Plan</th>
+                  <th className="p-4">Amount</th>
+                  <th className="p-4">Issued Date</th>
+                  <th className="p-4">Expires At</th>
+                  <th className="p-4">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {filteredLicenses.map((lic) => (
+                  <tr key={lic.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition">
+                    <td className="p-4">
+                      <div className="font-mono font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                        <Key className="w-3.5 h-3.5 text-[#2087FE]" />
+                        {lic.licenseKey}
+                      </div>
+                    </td>
+                    <td className="p-4 font-bold text-slate-800 dark:text-slate-200">{lic.candidateName}</td>
+                    <td className="p-4 font-medium text-slate-700 dark:text-slate-300">{lic.planName}</td>
+                    <td className="p-4 font-black text-slate-900 dark:text-white">{lic.amount}</td>
+                    <td className="p-4 text-slate-500">{lic.issuedDate}</td>
+                    <td className="p-4 text-slate-500">{lic.expiresAt}</td>
+                    <td className="p-4">
+                      <span
+                        className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                          lic.status === "Active"
+                            ? "bg-emerald-100 text-emerald-700"
+                            : "bg-amber-100 text-amber-700"
+                        }`}
+                      >
+                        {lic.status}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Decline Subscription Request */}
+      {declineTarget && (
+        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                Decline Request {declineTarget.referenceId}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setDeclineTarget(null)}
+                className="text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form onSubmit={handleConfirmDecline} className="space-y-3 text-xs">
+              <p className="text-slate-500">
+                Provide a reason for declining <strong>{declineTarget.candidateName}</strong>&apos;s
+                request ({declineTarget.planName}):
+              </p>
+              <textarea
+                rows={3}
+                value={declineReason}
+                onChange={(e) => setDeclineReason(e.target.value)}
+                placeholder="Reason for decline (visible to candidate)..."
+                className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+              />
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setDeclineTarget(null)}
+                  className="px-3.5 py-2 rounded-xl border border-slate-200 font-semibold cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer"
+                >
+                  Confirm Decline
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Modal: Generate License Key */}
       {showGenModal && (
@@ -192,7 +737,9 @@ export function SubscriptionsView() {
 
             <form onSubmit={handleGenerate} className="mt-4 space-y-4 text-xs">
               <div>
-                <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">Candidate Name</label>
+                <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                  Candidate Name
+                </label>
                 <input
                   type="text"
                   placeholder="e.g. Adv. Ganesh V. Narvekar"
@@ -204,7 +751,9 @@ export function SubscriptionsView() {
               </div>
 
               <div>
-                <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">Plan Tier</label>
+                <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                  Plan Tier
+                </label>
                 <select
                   value={newPlanName}
                   onChange={(e) => setNewPlanName(e.target.value)}
@@ -212,13 +761,15 @@ export function SubscriptionsView() {
                 >
                   <option value="Vidhan Sabha Enterprise (12M)">Vidhan Sabha Enterprise (12M)</option>
                   <option value="Lok Sabha Supreme (Full Cadence)">Lok Sabha Supreme (Full Cadence)</option>
-                  <option value="Municipal Corporation Gold (6M)">Municipal Corporation Gold (6M)</option>
-                  <option value="Zilla Parishad Standard (6M)">Zilla Parishad Standard (6M)</option>
+                  <option value="Office 1 Month Standard (1M)">Office 1 Month Standard (1M)</option>
+                  <option value="Office 12 Months Annual (12M)">Office 12 Months Annual (12M)</option>
                 </select>
               </div>
 
               <div>
-                <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">Contract Amount</label>
+                <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                  Contract Amount
+                </label>
                 <input
                   type="text"
                   value={newAmount}
@@ -231,13 +782,13 @@ export function SubscriptionsView() {
                 <button
                   type="button"
                   onClick={() => setShowGenModal(false)}
-                  className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50"
+                  className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-1.5 rounded-xl bg-[#2087FE] hover:bg-blue-600 text-white font-bold shadow-xs"
+                  className="px-4 py-1.5 rounded-xl bg-[#2087FE] hover:bg-blue-600 text-white font-bold shadow-xs cursor-pointer"
                 >
                   Issue License
                 </button>

@@ -1,16 +1,26 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   Search,
   Plus,
   Eye,
   X,
+  Lock,
 } from "lucide-react";
 import { DistributorLayout } from "../../../distributor/components/distributor-layout";
+import { useDistributorAuth } from "../../../distributor/context/distributor-auth-context";
 import { mockScopedEnquiries, mockScopedCandidates, ScopedCandidate, ScopedEnquiry } from "../../../distributor/data/mock-distributor-data";
+import {
+  loadSubscriptionRequests,
+  SUBSCRIPTION_UPDATED_EVENT,
+  type SubscriptionRequestRecord,
+} from "@/lib/subscription-requests";
 
 export default function GeneratedEnquiriesPage() {
+  const { distributor } = useDistributorAuth();
+  const [activeTab, setActiveTab] = useState<"ENQUIRIES" | "REFERRED_SUBSCRIPTIONS">("ENQUIRIES");
+  const [referredRequests, setReferredRequests] = useState<SubscriptionRequestRecord[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [enquiryStatusFilter, setEnquiryStatusFilter] = useState("ALL");
   const [paymentStatusFilter, setPaymentStatusFilter] = useState("ALL");
@@ -18,6 +28,22 @@ export default function GeneratedEnquiriesPage() {
 
   const [selectedEnquiry, setSelectedEnquiry] = useState<any | null>(null);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+
+  // Sync strictly referred candidate subscription requests (read-only)
+  useEffect(() => {
+    const myDistId = distributor?.id || "DIS-101";
+    const sync = () => {
+      const all = loadSubscriptionRequests();
+      setReferredRequests(all.filter((req) => req.distributorId === myDistId));
+    };
+    sync();
+    window.addEventListener(SUBSCRIPTION_UPDATED_EVENT, sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener(SUBSCRIPTION_UPDATED_EVENT, sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, [distributor?.id]);
 
   // New enquiry form state
   const [newCandidateId, setNewCandidateId] = useState(mockScopedCandidates[0]?.id || "");
@@ -70,6 +96,123 @@ export default function GeneratedEnquiriesPage() {
       subtitle="Track add-on campaigns and subscription requests with 3 independent status lifecycles"
     >
       <div className="space-y-6">
+        {/* Top Mode Tabs: Service Enquiries vs. Read-Only Referred Candidate Subscription Requests */}
+        <div className="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-[#151E2D] rounded-2xl p-3 border border-slate-200 dark:border-[#29364A]">
+          <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-[#0B101A] p-1 rounded-xl text-xs">
+            <button
+              type="button"
+              onClick={() => setActiveTab("ENQUIRIES")}
+              className={`px-3.5 py-2 rounded-lg font-bold transition cursor-pointer ${
+                activeTab === "ENQUIRIES"
+                  ? "bg-white dark:bg-[#151E2D] text-[#1D61E0] dark:text-[#38BDF8] shadow-xs"
+                  : "text-slate-600 dark:text-[#94A3B8] hover:text-slate-900"
+              }`}
+            >
+              Service &amp; Add-on Enquiries ({filteredEnquiries.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("REFERRED_SUBSCRIPTIONS")}
+              className={`px-3.5 py-2 rounded-lg font-bold transition cursor-pointer ${
+                activeTab === "REFERRED_SUBSCRIPTIONS"
+                  ? "bg-white dark:bg-[#151E2D] text-[#1D61E0] dark:text-[#38BDF8] shadow-xs"
+                  : "text-slate-600 dark:text-[#94A3B8] hover:text-slate-900"
+              }`}
+            >
+              Referred Candidate Requests ({referredRequests.length})
+            </button>
+          </div>
+          {activeTab === "REFERRED_SUBSCRIPTIONS" && (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+              <Lock className="w-3 h-3" />
+              Read-Only • Super Admin Controlled
+            </span>
+          )}
+        </div>
+
+        {activeTab === "REFERRED_SUBSCRIPTIONS" ? (
+          <div className="bg-white dark:bg-[#151E2D] rounded-2xl border border-slate-200 dark:border-[#29364A] shadow-premium-xs overflow-hidden">
+            <div className="p-4 border-b border-slate-100 dark:border-[#29364A] flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="font-bold text-sm text-slate-900 dark:text-[#F8FAFC]">
+                  Referred Candidate Subscription Requests (Read-Only)
+                </h3>
+                <p className="text-[11px] text-slate-500 dark:text-[#94A3B8]">
+                  Live status tracking for candidates onboarded via your referral ({distributor?.distributorCode || "DIS-101"}). Only Super Admin can approve or decline subscriptions.
+                </p>
+              </div>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs text-slate-600 dark:text-[#94A3B8]">
+                <thead className="bg-slate-50 dark:bg-[#111A28] font-bold text-slate-700 dark:text-[#94A3B8] border-b border-slate-200 dark:border-[#29364A]">
+                  <tr>
+                    <th className="px-5 py-3.5">Reference ID</th>
+                    <th className="px-4 py-3.5">Candidate</th>
+                    <th className="px-4 py-3.5">State &amp; Constituency</th>
+                    <th className="px-4 py-3.5">Selected Plan</th>
+                    <th className="px-4 py-3.5">Submitted On</th>
+                    <th className="px-5 py-3.5 text-right">Live Approval Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-white/[0.12]">
+                  {referredRequests.map((req) => (
+                    <tr key={req.id} className="hover:bg-slate-50/60 dark:hover:bg-[#202D40] transition">
+                      <td className="px-5 py-3.5 font-mono font-bold text-blue-600 dark:text-[#38BDF8]">
+                        {req.referenceId}
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <div className="font-bold text-slate-900 dark:text-[#F8FAFC]">
+                          {req.candidateName}
+                        </div>
+                        <div className="text-[11px] text-slate-500">{req.partyName}</div>
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <div className="font-semibold text-slate-800 dark:text-[#F8FAFC]">
+                          {req.constituency}
+                        </div>
+                        <div className="text-[10px] text-slate-500">
+                          {req.state} &bull; {req.electionType}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <div className="font-semibold text-slate-900 dark:text-[#F8FAFC]">
+                          {req.planName}
+                        </div>
+                        <div className="text-[10px] text-slate-500">{req.durationLabel}</div>
+                      </td>
+                      <td className="px-4 py-3.5 font-mono text-[11px]">{req.submittedAt}</td>
+                      <td className="px-5 py-3.5 text-right">
+                        <span
+                          className={`inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+                            req.status === "ACTIVE"
+                              ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300"
+                              : req.status === "DECLINED"
+                              ? "bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300"
+                              : "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300"
+                          }`}
+                        >
+                          {req.status === "ACTIVE"
+                            ? "Approved"
+                            : req.status === "DECLINED"
+                            ? "Declined"
+                            : "Pending"}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                  {referredRequests.length === 0 && (
+                    <tr>
+                      <td colSpan={6} className="p-8 text-center text-slate-400">
+                        No referred candidate subscription requests recorded yet.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ) : (
+        <>
         {/* Controls Bar */}
         <div className="bg-white dark:bg-[#151E2D] rounded-2xl p-5 border border-slate-200 dark:border-[#29364A] shadow-premium-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           {/* Search */}
@@ -436,6 +579,8 @@ export default function GeneratedEnquiriesPage() {
               </form>
             </div>
           </div>
+        )}
+        </>
         )}
       </div>
     </DistributorLayout>
