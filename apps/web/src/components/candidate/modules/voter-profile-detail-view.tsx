@@ -434,8 +434,17 @@ export function VoterProfileDetailView({
           ? `Requested scheme assistance (${sub.welfareSchemes.join(", ") || "General"})`
           : `Income: ${sub.incomeTier} • Residency: ${sub.residencyStatus}`,
         opinion: sub.politicalOrientationLabel,
-        likelihood: `${sub.confirmedFamilyVotes} Confirmed Family Vote(s)`,
-        note: `Survey ${sub.surveyId} • GPS ${sub.gpsTag}`,
+        likelihood: `${sub.confirmedFamilyVotes} Confirmed Family Vote(s)${
+          sub.estimatedVoteInfluenceCount !== undefined
+            ? ` • Est. Influence: ${sub.estimatedVoteInfluenceCount}`
+            : ""
+        }`,
+        note: [
+          `Survey ${sub.surveyId} • GPS ${sub.gpsTag}`,
+          sub.psychologyNote ? `Note: ${sub.psychologyNote}` : null,
+        ]
+          .filter(Boolean)
+          .join(" • "),
       },
       ...prev,
     ]);
@@ -446,7 +455,13 @@ export function VoterProfileDetailView({
         title: `Field Survey ${sub.surveyId} (${sub.politicalOrientationLabel})`,
         tag: "SURVEY",
         timestamp: sub.timestamp,
-        description: `Recorded ${sub.confirmedFamilyVotes} confirmed family vote(s), ${sub.primaryOccupation}, ${sub.welfareSchemes.length} welfare scheme(s).`,
+        description: `Recorded ${sub.confirmedFamilyVotes} confirmed family vote(s)${
+          sub.estimatedVoteInfluenceCount !== undefined
+            ? `, est. vote influence: ${sub.estimatedVoteInfluenceCount}`
+            : ""
+        }, ${sub.primaryOccupation}, ${sub.welfareSchemes.length} welfare scheme(s).${
+          sub.psychologyNote ? ` Note: ${sub.psychologyNote}` : ""
+        }`,
         actor: sub.surveyorName,
         dotColor: "bg-purple-600",
       },
@@ -466,7 +481,11 @@ export function VoterProfileDetailView({
         { field: "Political Orientation", before: voter.politicalLeaning, after: sub.politicalOrientationLabel },
         { field: "Residency Status", before: residencyLabel, after: sub.residencyStatus },
       ],
-      details: `Survey ${sub.surveyId} saved ${sub.saveOfflineOnly ? "offline (pending sync)" : "to master DB"}.`,
+      details: `Survey ${sub.surveyId} saved ${sub.saveOfflineOnly ? "offline (pending sync)" : "to master DB"}${
+        sub.estimatedVoteInfluenceCount !== undefined
+          ? ` • Influence: ${sub.estimatedVoteInfluenceCount}`
+          : ""
+      }${sub.psychologyNote ? ` • Note recorded` : ""}.`,
       feedTag: "SURVEY",
       feedLocation: `Booth #${boothNumber}`,
     });
@@ -618,9 +637,10 @@ export function VoterProfileDetailView({
               </div>
               <button
                 type="button"
-                onClick={() => showToast("info", "Update Photo", "Photo upload interface will open.")}
+                onClick={() => setIsEditModalOpen(true)}
                 className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-blue-600 hover:bg-blue-500 text-white flex items-center justify-center shadow-md cursor-pointer border border-white/20"
-                title="Edit / Replace Photo"
+                title="Edit Voter Information"
+                aria-label="Edit Voter Information"
               >
                 <Edit3 className="w-3 h-3" />
               </button>

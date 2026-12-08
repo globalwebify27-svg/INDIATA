@@ -26,6 +26,8 @@ export interface ConductSurveySubmission {
     | "LEANING_OPPOSITION"
     | "STRONG_OPPOSITION";
   politicalOrientationLabel: string;
+  estimatedVoteInfluenceCount?: number;
+  psychologyNote?: string;
   saveOfflineOnly: boolean;
 }
 
@@ -131,6 +133,8 @@ export function ConductSurveyModal({
   const [orientationLabel, setOrientationLabel] = useState(
     CODE_TO_ORIENTATION_LABEL[initialPoliticalLeaning] || "Neutral / Undecided"
   );
+  const [estimatedVoteInfluenceCount, setEstimatedVoteInfluenceCount] = useState("");
+  const [psychologyNote, setPsychologyNote] = useState("");
 
   useEffect(() => {
     if (isOpen) {
@@ -150,6 +154,8 @@ export function ConductSurveyModal({
       setOrientationLabel(
         CODE_TO_ORIENTATION_LABEL[initialPoliticalLeaning] || "Neutral / Undecided"
       );
+      setEstimatedVoteInfluenceCount("");
+      setPsychologyNote("");
     }
   }, [
     isOpen,
@@ -197,6 +203,12 @@ export function ConductSurveyModal({
         ? "STRONG_OPPOSITION"
         : "NEUTRAL");
 
+    const parsedInfluenceCount =
+      estimatedVoteInfluenceCount.trim() === ""
+        ? undefined
+        : Math.max(0, Number.parseInt(estimatedVoteInfluenceCount, 10) || 0);
+    const trimmedPsychologyNote = psychologyNote.trim() || undefined;
+
     onSubmitSurvey({
       surveyId,
       timestamp,
@@ -213,6 +225,8 @@ export function ConductSurveyModal({
       communityGroups: selectedCommunities,
       politicalLeaning: mappedCode,
       politicalOrientationLabel: orientationLabel,
+      estimatedVoteInfluenceCount: parsedInfluenceCount,
+      psychologyNote: trimmedPsychologyNote,
       saveOfflineOnly,
     });
     onClose();
@@ -488,26 +502,70 @@ export function ConductSurveyModal({
             </div>
           </div>
 
-          {/* Section D: Political Interest (5 Options Only per Line 392) */}
+          {/* Section D: Political Interest & Grassroots Orientation (Role-Restricted) */}
           <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-3">
-            <h4 className="font-black text-[11px] uppercase tracking-wider text-slate-500">
-              D. Political Interest
-            </h4>
-            <FieldLabelWithTooltip
-              label="Political Orientation"
-              tip="Role-restricted field recorded only from explicit field survey interactions."
-            />
-            <select
-              value={orientationLabel}
-              onChange={(e) => setOrientationLabel(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 font-bold cursor-pointer"
-            >
-              {orientationOptions.map((opt) => (
-                <option key={opt} value={opt}>
-                  {opt}
-                </option>
-              ))}
-            </select>
+            <div className="flex items-center gap-1.5">
+              <h4 className="font-black text-[11px] uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                D. Political Interest &amp; Grassroots Orientation{" "}
+                <span className="font-semibold normal-case text-slate-400">
+                  (Role-Restricted)
+                </span>
+              </h4>
+              <span
+                title="Role-restricted field recorded only from explicit field survey interactions."
+                className="inline-flex items-center text-slate-400 hover:text-blue-600 cursor-help"
+              >
+                <HelpCircle className="w-3.5 h-3.5" />
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <FieldLabelWithTooltip
+                  label="Political Orientation"
+                  tip="Role-restricted field recorded only from explicit field survey interactions."
+                />
+                <select
+                  value={orientationLabel}
+                  onChange={(e) => setOrientationLabel(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 font-bold cursor-pointer"
+                >
+                  {orientationOptions.map((opt) => (
+                    <option key={opt} value={opt}>
+                      {opt}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <FieldLabelWithTooltip
+                  label="Estimated Vote Influence Count"
+                  tip="Estimated number of household or neighborhood votes this voter can influence."
+                />
+                <input
+                  type="number"
+                  min={0}
+                  value={estimatedVoteInfluenceCount}
+                  onChange={(e) => setEstimatedVoteInfluenceCount(e.target.value)}
+                  placeholder="e.g. 20"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold"
+                />
+              </div>
+            </div>
+
+            <div>
+              <FieldLabelWithTooltip
+                label="Personality & Voter Psychology Note"
+                tip="Field observation on voter influence, civic priorities, and local sentiment."
+              />
+              <textarea
+                rows={2}
+                value={psychologyNote}
+                onChange={(e) => setPsychologyNote(e.target.value)}
+                placeholder="Respected elder in society block. Values civic delivery and water pipeline maintenance. Direct influence on 20-25 shopkeeper families in lane 3."
+                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium resize-y"
+              />
+            </div>
           </div>
         </div>
 
