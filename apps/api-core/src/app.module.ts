@@ -11,6 +11,8 @@ import { PollingModule } from "./modules/polling/polling.module";
 import { CampaignsModule } from "./modules/campaigns/campaigns.module";
 import { DistributorModule } from "./modules/distributor/distributor.module";
 import { SubscriptionsModule } from "./modules/subscriptions/subscriptions.module";
+import { ReportsModule } from "./modules/reports/reports.module";
+import { SettingsModule } from "./modules/settings/settings.module";
 import { JwtAuthGuard } from "./common/guards/jwt-auth.guard";
 import { RolesGuard } from "./common/guards/roles.guard";
 import { TransformInterceptor } from "./common/interceptors/transform.interceptor";
@@ -31,6 +33,8 @@ import { RequestIdMiddleware } from "./common/middleware/request-id.middleware";
     CampaignsModule,
     DistributorModule,
     SubscriptionsModule,
+    ReportsModule,
+    SettingsModule,
   ],
   providers: [
     // Deny-by-default global JWT authentication guard

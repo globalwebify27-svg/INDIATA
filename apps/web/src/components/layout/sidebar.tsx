@@ -176,11 +176,11 @@ export const NAV_GROUPS: NavGroupConfig[] = [
     ],
   },
   {
-    groupTitle: "ADMINISTRATION",
+    groupTitle: "PORTAL CONFIGURATION",
     items: [
       {
         key: "settings",
-        label: "Profile & Party Settings",
+        label: "Profile Settings",
         href: "/candidate/settings",
         icon: Settings,
         iconColor: "text-slate-400",

@@ -863,3 +863,22 @@ model PartnerStoreConfig {
 
   @@map("partner_store_configs")
 }
+
+// =============================================================
+// PROFILE SETTINGS & KARYAKARTA MOBILE APP CONFIG
+// =============================================================
+
+model PortalProfileSettings {
+  id              String    @id @default(uuid()) @db.VarChar(36)
+  organizationId  String    @unique @db.VarChar(36)
+  configVersion   Int       @default(1)
+  settingsJson    String    @db.LongText
+  apkBuildStatus  String    @default("IDLE") @db.VarChar(30)
+  apkDownloadUrl  String?   @db.VarChar(255)
+  lastApkBuiltAt  DateTime?
+  updatedBy       String?   @db.VarChar(150)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@map("portal_profile_settings")
+}

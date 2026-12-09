@@ -1,8 +1,14 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Printer, MessageCircle, X } from "lucide-react";
 import type { ElectorRecord } from "../voter-management-view";
+import {
+  loadPortalSettings,
+  DEFAULT_PORTAL_SETTINGS,
+  PORTAL_SETTINGS_EVENT,
+  type PortalProfileSettings,
+} from "@/lib/portal-settings-store";
 
 interface VoterSlipPreviewModalProps {
   isOpen: boolean;
@@ -21,6 +27,21 @@ export function VoterSlipPreviewModal({
   onPrintSlip,
   onSendWhatsApp,
 }: VoterSlipPreviewModalProps) {
+  const [settings, setSettings] = useState<PortalProfileSettings>(
+    DEFAULT_PORTAL_SETTINGS
+  );
+
+  useEffect(() => {
+    const sync = () => setSettings(loadPortalSettings());
+    sync();
+    window.addEventListener(PORTAL_SETTINGS_EVENT, sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener(PORTAL_SETTINGS_EVENT, sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   const genderLabel =
@@ -61,11 +82,11 @@ export function VoterSlipPreviewModal({
             {/* Candidate & Party Header */}
             <div className="text-center border-b border-dashed border-slate-400 pb-2 space-y-1">
               <div className="flex items-center justify-between px-2 text-[10px] font-bold text-slate-700">
-                <span>Anand Shinde (Candidate)</span>
+                <span>{settings.candidateNameEn}</span>
                 <span>Booth #{voter.boothNumber} Team</span>
               </div>
               <div className="font-black text-sm tracking-tight text-slate-950">
-                लोकसेवा विकास आघाडी / INDIATA
+                {settings.partyNameLocal} / {settings.partyNameEn}
               </div>
               <div className="font-bold text-[12px] text-slate-800">
                 Voter Information / मतदाता पर्ची
