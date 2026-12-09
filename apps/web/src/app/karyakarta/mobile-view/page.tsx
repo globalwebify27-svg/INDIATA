@@ -37,6 +37,8 @@ import {
 } from "@/karyakarta/data/mock-karyakarta-data";
 import { VoterRecord, IssueTicket } from "@/karyakarta/types/karyakarta.types";
 import { useKaryakartaAuth } from "@/karyakarta/context/karyakarta-auth-context";
+import { KaryakartaAppScreenShortcut } from "@rajtantra/common-types";
+import { KaryakartaNotificationsCenter } from "@/karyakarta/components/notifications/karyakarta-notifications-center";
 
 export default function KaryakartaMobileViewSimulator() {
   const { user } = useKaryakartaAuth();
@@ -313,9 +315,38 @@ export default function KaryakartaMobileViewSimulator() {
           {/* ========================================================= */}
           {/* PHONE STATUS BAR (Time, 5G, Battery, Sync Status)        */}
           {/* ========================================================= */}
-          <div className="pt-2 px-6 pb-1 flex items-center justify-between text-[11px] font-bold text-slate-300 shrink-0 z-40 select-none">
+          <div className="pt-2 px-6 pb-1 flex items-center justify-between text-[11px] font-bold text-slate-300 shrink-0 select-none">
             <span>09:41</span>
-            <div className="flex items-center gap-1.5 text-slate-300">
+            <div className="flex items-center gap-2 text-slate-300">
+              {isActivated && (
+                <KaryakartaNotificationsCenter
+                  karyakartaId={user?.id}
+                  karyakartaPhone={user?.phone || mobilePhone}
+                  isActivated={isActivated}
+                  isOnline={networkOnline}
+                  variant="mobile-simulator"
+                  bellButtonClassName="relative p-1 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-amber-300 cursor-pointer"
+                  bellIconClassName="w-3.5 h-3.5"
+                  onNavigateShortcut={(shortcut) => {
+                    switch (shortcut) {
+                      case KaryakartaAppScreenShortcut.VOTER_SLIP_DELIVERY:
+                        setCurrentTab("slips");
+                        break;
+                      case KaryakartaAppScreenShortcut.FIELD_SURVEY_ENTRY:
+                        setCurrentTab("surveys");
+                        break;
+                      case KaryakartaAppScreenShortcut.TOTAL_VOTERS_SEARCH:
+                        setCurrentTab("voters");
+                        break;
+                      case KaryakartaAppScreenShortcut.MARK_VOTED_COUNTER:
+                        setCurrentTab("home");
+                        break;
+                      default:
+                        break;
+                    }
+                  }}
+                />
+              )}
               <span className="text-[10px] tracking-tight">5G</span>
               <Wifi className="w-3 h-3 text-slate-300" />
               <Battery className="w-3.5 h-3.5 text-slate-300" />

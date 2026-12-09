@@ -168,8 +168,9 @@ model Organization {
   turnoutAudits         VoterTurnoutAudit[]
   slipDispatches        VoterSlipDispatch[]
   hourlyTurnoutLogs     BoothHourlyTurnoutLog[]
-  broadcasts            BroadcastNotification[]
-  correctionRequests    VoterCorrectionRequest[]
+  broadcasts                BroadcastNotification[]
+  correctionRequests        VoterCorrectionRequest[]
+  karyakartaNotifications   KaryakartaNotification[]
   
   createdAt             DateTime               @default(now())
   updatedAt             DateTime               @updatedAt
@@ -289,8 +290,10 @@ model User {
   surveysConducted      VoterSurveyRecord[]
   turnoutsLogged        VoterTurnoutAudit[]
   slipsDispatched       VoterSlipDispatch[]
-  correctionProposals   VoterCorrectionRequest[]
-  broadcastsSent        BroadcastNotification[]
+  correctionProposals            VoterCorrectionRequest[]
+  broadcastsSent                 BroadcastNotification[]
+  karyakartaNotificationsSent    KaryakartaNotification[]        @relation("CandidateNotificationSender")
+  karyakartaNotificationReceipts KaryakartaNotificationReceipt[] @relation("KaryakartaNotificationRecipient")
   
   createdAt             DateTime               @default(now())
   updatedAt             DateTime               @updatedAt
@@ -881,4 +884,89 @@ model PortalProfileSettings {
   updatedAt       DateTime  @updatedAt
 
   @@map("portal_profile_settings")
+}
+
+// =============================================================
+// KARYAKARTA IN-APP NOTIFICATIONS & RECEIPT TRACKING
+// =============================================================
+
+enum KaryakartaNotificationTargetMode {
+  ALL_ACTIVE
+  MULTI_SELECT
+  ONE_ON_ONE
+}
+
+enum KaryakartaNotificationCategory {
+  CANDIDATE_ORDER
+  CAMPAIGN_ANNOUNCEMENT
+  BOOTH_REMINDER
+}
+
+enum KaryakartaAppScreenShortcut {
+  NONE
+  VOTER_SLIP_DELIVERY
+  FIELD_SURVEY_ENTRY
+  TOTAL_VOTERS_SEARCH
+  MARK_VOTED_COUNTER
+}
+
+enum KaryakartaReceiptStatus {
+  PENDING
+  DELIVERED
+  SEEN
+  ACKNOWLEDGED
+}
+
+model KaryakartaNotification {
+  id                    String                            @id @default(uuid()) @db.VarChar(36)
+  organizationId        String                            @db.VarChar(36)
+  organization          Organization                      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  senderId              String?                           @db.VarChar(36)
+  sender                User?                             @relation("CandidateNotificationSender", fields: [senderId], references: [id], onDelete: SetNull)
+  senderName            String                            @db.VarChar(150)
+  senderPhotoUrl        String?                           @db.VarChar(500)
+
+  targetMode            KaryakartaNotificationTargetMode  @default(ALL_ACTIVE)
+  targetSummary         String                            @db.VarChar(200)
+  category              KaryakartaNotificationCategory    @default(CANDIDATE_ORDER)
+  title                 String                            @db.VarChar(80)
+  message               String                            @db.Text
+  screenShortcut        KaryakartaAppScreenShortcut       @default(NONE)
+  requireAcknowledgment Boolean                           @default(true)
+  totalTargeted         Int                               @default(0)
+  sentAt                DateTime                          @default(now())
+
+  receipts              KaryakartaNotificationReceipt[]
+
+  createdAt             DateTime                          @default(now())
+  updatedAt             DateTime                          @updatedAt
+
+  @@index([organizationId, sentAt])
+  @@index([organizationId, category, targetMode])
+  @@map("karyakarta_notifications")
+}
+
+model KaryakartaNotificationReceipt {
+  id              String                   @id @default(uuid()) @db.VarChar(36)
+  notificationId  String                   @db.VarChar(36)
+  notification    KaryakartaNotification   @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  organizationId  String                   @db.VarChar(36)
+  recipientId     String                   @db.VarChar(36)
+  recipient       User                     @relation("KaryakartaNotificationRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  recipientName   String                   @db.VarChar(150)
+  recipientPhone  String                   @db.VarChar(20)
+  recipientBooths String?                  @db.VarChar(255)
+
+  status          KaryakartaReceiptStatus  @default(PENDING)
+  deliveredAt     DateTime?
+  seenAt          DateTime?
+  acknowledgedAt  DateTime?
+
+  createdAt       DateTime                 @default(now())
+  updatedAt       DateTime                 @updatedAt
+
+  @@unique([notificationId, recipientId])
+  @@index([recipientId, status])
+  @@index([organizationId, recipientId])
+  @@map("karyakarta_notification_receipts")
 }

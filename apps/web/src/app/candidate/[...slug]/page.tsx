@@ -4,6 +4,7 @@ import React from "react";
 import { usePathname } from "next/navigation";
 import { VoterManagementView } from "@/components/candidate/modules/voter-management-view";
 import { KaryakartaWorkforceView } from "@/components/candidate/modules/karyakarta-workforce-view";
+import { KaryakartaNotificationsView } from "@/components/candidate/modules/karyakarta-notifications-view";
 import { FiltersMasterView } from "@/components/candidate/modules/filters-master-view";
 import { UserActivitiesAuditView } from "@/components/candidate/modules/user-activities-audit-view";
 import { PhoneBookView } from "@/components/candidate/modules/phone-book-view";
@@ -49,6 +50,11 @@ export default function CandidateDynamicModulePage() {
   // Module 07 & 08: Total Voters & Central Voter Profile
   if (pathname.includes("/voters")) {
     return <VoterManagementView />;
+  }
+
+  // Module 03B: Karyakarta In-App Notifications
+  if (pathname.includes("/users/notifications") || pathname.includes("/karyakarta-notifications")) {
+    return <KaryakartaNotificationsView />;
   }
 
   // Module 03: Workforce, Users, Members & Field Update Requests

@@ -2,9 +2,9 @@
 
 import React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Menu,
-  Bell,
   Search,
   Sparkles,
   MapPin,
@@ -12,10 +12,12 @@ import {
   Sun,
   Moon,
 } from "lucide-react";
+import { KaryakartaAppScreenShortcut } from "@rajtantra/common-types";
 import { useKaryakartaAuth } from "../../context/karyakarta-auth-context";
 import { useKaryakartaLanguage } from "../../context/karyakarta-language-context";
 import { useTheme } from "@/context/theme-context";
 import { LanguageType } from "../../types/karyakarta.types";
+import { KaryakartaNotificationsCenter } from "../notifications/karyakarta-notifications-center";
 
 interface KaryakartaHeaderProps {
   onOpenMobile: () => void;
@@ -28,9 +30,29 @@ export function KaryakartaHeader({
   collapsed,
   onToggleCollapse,
 }: KaryakartaHeaderProps) {
+  const router = useRouter();
   const { user } = useKaryakartaAuth();
   const { language, setLanguage } = useKaryakartaLanguage();
   const { theme, toggleTheme } = useTheme();
+
+  const handleShortcutNavigate = (shortcut: KaryakartaAppScreenShortcut) => {
+    switch (shortcut) {
+      case KaryakartaAppScreenShortcut.VOTER_SLIP_DELIVERY:
+        router.push("/karyakarta/slip-history");
+        break;
+      case KaryakartaAppScreenShortcut.FIELD_SURVEY_ENTRY:
+        router.push("/karyakarta/surveys");
+        break;
+      case KaryakartaAppScreenShortcut.TOTAL_VOTERS_SEARCH:
+        router.push("/karyakarta/search-voter");
+        break;
+      case KaryakartaAppScreenShortcut.MARK_VOTED_COUNTER:
+        router.push("/karyakarta/live-polling");
+        break;
+      default:
+        break;
+    }
+  };
 
   const handleToggle = () => {
     if (typeof window !== "undefined" && window.innerWidth < 1024) {
@@ -114,14 +136,13 @@ export function KaryakartaHeader({
           {theme === "dark" ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-600" />}
         </button>
 
-        {/* Notifications Icon */}
-        <button
-          className="relative p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-          title="Field Alerts"
-        >
-          <Bell className="w-4 h-4" />
-          <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#2087FE]" />
-        </button>
+        {/* Notifications Icon + 2-Tab Inbox + Foreground Pop-Up */}
+        <KaryakartaNotificationsCenter
+          karyakartaId={user?.id}
+          karyakartaPhone={user?.phone}
+          variant="portal"
+          onNavigateShortcut={handleShortcutNavigate}
+        />
 
         {/* Cadre Badge & Avatar */}
         <div className="flex items-center gap-2 pl-2 border-l border-slate-200 dark:border-slate-800">

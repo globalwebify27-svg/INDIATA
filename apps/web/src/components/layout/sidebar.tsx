@@ -212,7 +212,8 @@ export function Sidebar({
       pathname.includes("/users") ||
       pathname.includes("/members") ||
       pathname.includes("/update-requests") ||
-      pathname.includes("/requests")
+      pathname.includes("/requests") ||
+      pathname.includes("/karyakarta-notifications")
     ) {
       setUsersExpanded(true);
     }
@@ -223,6 +224,7 @@ export function Sidebar({
     pathname.includes("/candidate/members") ||
     pathname.includes("/candidate/update-requests") ||
     pathname.includes("/candidate/requests") ||
+    pathname.includes("/candidate/karyakarta-notifications") ||
     pathname.startsWith("/users") ||
     pathname.startsWith("/members");
 
@@ -463,6 +465,17 @@ export function Sidebar({
                               <span className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold bg-amber-500/20 text-amber-400 border border-amber-500/40">
                                 3
                               </span>
+                            </Link>
+                            <Link
+                              href="/candidate/users/notifications"
+                              onClick={onCloseMobile}
+                              className={`w-full flex items-center justify-between py-1.5 px-3 rounded-xl text-xs transition-all ${
+                                pathname === "/candidate/users/notifications" || pathname === "/candidate/karyakarta-notifications"
+                                  ? "border-2 border-white text-white font-bold bg-slate-900/80 shadow-xs"
+                                  : "text-slate-400 hover:text-white hover:bg-slate-800/40 font-medium"
+                              }`}
+                            >
+                              <span>Karyakarta Notifications</span>
                             </Link>
                           </div>
                         )}

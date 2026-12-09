@@ -1,3 +1,7 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 // ==============================================================================
@@ -232,6 +236,52 @@ class ActivityItem {
   });
 }
 
+class KaryakartaNotificationItem {
+  final String receiptId;
+  final String notificationId;
+  final String category; // CANDIDATE_ORDER | CAMPAIGN_ANNOUNCEMENT | BOOTH_REMINDER
+  final String title;
+  final String message;
+  final String senderName;
+  final String? senderPhotoUrl;
+  final String screenShortcut; // NONE | VOTER_SLIP_DELIVERY | FIELD_SURVEY_ENTRY | TOTAL_VOTERS_SEARCH | MARK_VOTED_COUNTER
+  final bool requireAcknowledgment;
+  final String sentAt;
+  String status; // PENDING | DELIVERED | SEEN | ACKNOWLEDGED
+  String? seenAt;
+  String? acknowledgedAt;
+
+  KaryakartaNotificationItem({
+    required this.receiptId,
+    required this.notificationId,
+    required this.category,
+    required this.title,
+    required this.message,
+    required this.senderName,
+    this.senderPhotoUrl,
+    this.screenShortcut = "NONE",
+    this.requireAcknowledgment = true,
+    required this.sentAt,
+    this.status = "DELIVERED",
+    this.seenAt,
+    this.acknowledgedAt,
+  });
+}
+
+class SystemUpdateNoticeItem {
+  final String id;
+  final String title;
+  final String message;
+  final String timestamp;
+
+  const SystemUpdateNoticeItem({
+    required this.id,
+    required this.title,
+    required this.message,
+    required this.timestamp,
+  });
+}
+
 // ==============================================================================
 // MASTER NAVIGATION SCAFFOLD (DRAWER + QUICK ACTIONS + BOTTOM TABS)
 // ==============================================================================
@@ -272,6 +322,12 @@ class _MainMobileScaffoldState extends State<MainMobileScaffold> {
   late List<BoothItem> _booths;
   late List<SlipHistoryItem> _slipHistory;
   late List<ActivityItem> _activities;
+  late List<KaryakartaNotificationItem> _candidateNotifications;
+  late List<SystemUpdateNoticeItem> _systemNotices;
+  Timer? _notificationPollTimer;
+  String? _openPopupReceiptId;
+  String? _apiBaseUrl;
+  String? _authToken;
 
   // Advanced Filters State
   String _filterBooth = "All";
@@ -288,6 +344,424 @@ class _MainMobileScaffoldState extends State<MainMobileScaffold> {
   void initState() {
     super.initState();
     _initMockData();
+    _initNotifications();
+  }
+
+  @override
+  void dispose() {
+    _notificationPollTimer?.cancel();
+    super.dispose();
+  }
+
+  void _initNotifications() {
+    _candidateNotifications = [
+      KaryakartaNotificationItem(
+        receiptId: "rcp-demo-1",
+        notificationId: "kn-demo-1",
+        category: "CANDIDATE_ORDER",
+        title: "Complete Booth #101 Voter Slip Delivery by 6:00 PM",
+        message:
+            "All Karyakartas in Booth #101 must finish remaining household voter slips before 6:00 PM and confirm inside the app.",
+        senderName: "Adv. Vikram Patil",
+        screenShortcut: "VOTER_SLIP_DELIVERY",
+        requireAcknowledgment: true,
+        sentAt: "Today, 10:15 AM",
+        status: "DELIVERED",
+      ),
+      KaryakartaNotificationItem(
+        receiptId: "rcp-demo-2",
+        notificationId: "kn-demo-2",
+        category: "CAMPAIGN_ANNOUNCEMENT",
+        title: "Ward 12 Karyakarta Coordination Meeting at 7:30 PM",
+        message:
+            "Join the briefing at Kasba Peth War Room Office to review booth turnout targets and senior citizen outreach.",
+        senderName: "Adv. Vikram Patil",
+        screenShortcut: "NONE",
+        requireAcknowledgment: false,
+        sentAt: "Yesterday, 05:00 PM",
+        status: "ACKNOWLEDGED",
+        seenAt: "17:04",
+        acknowledgedAt: "17:05",
+      ),
+    ];
+
+    _systemNotices = const [
+      SystemUpdateNoticeItem(
+        id: "sys-1",
+        title: "Offline SQLite Cache Synchronized",
+        message: "Assigned Booth #101 voter rolls synced with Candidate Master Database.",
+        timestamp: "Today, 09:30 AM",
+      ),
+      SystemUpdateNoticeItem(
+        id: "sys-2",
+        title: "GPS Telemetry Verified",
+        message: "Background polling booth location ping active.",
+        timestamp: "Today, 08:45 AM",
+      ),
+    ];
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _syncNotificationsFromApi();
+      _maybeShowForegroundPopup();
+    });
+
+    _notificationPollTimer = Timer.periodic(
+      const Duration(seconds: 15),
+      (_) => _syncNotificationsFromApi(),
+    );
+  }
+
+  Future<void> _syncNotificationsFromApi() async {
+    if (kIsWeb || !_isOnline || !_isActivated || _apiBaseUrl == null || _authToken == null) {
+      return;
+    }
+    try {
+      final client = HttpClient();
+      final req = await client.getUrl(Uri.parse("$_apiBaseUrl/karyakarta-notifications/my-inbox"));
+      req.headers.set("Authorization", "Bearer $_authToken");
+      final res = await req.close();
+      if (res.statusCode == 200) {
+        final body = await res.transform(utf8.decoder).join();
+        final decoded = jsonDecode(body) as Map<String, dynamic>;
+        final data = decoded["data"] as Map<String, dynamic>?;
+        final list = (data?["items"] as List?) ?? [];
+        if (mounted) {
+          setState(() {
+            _candidateNotifications = list.map((raw) {
+              final m = raw as Map<String, dynamic>;
+              return KaryakartaNotificationItem(
+                receiptId: (m["receiptId"] ?? "").toString(),
+                notificationId: (m["notificationId"] ?? "").toString(),
+                category: (m["category"] ?? "CANDIDATE_ORDER").toString(),
+                title: (m["title"] ?? "").toString(),
+                message: (m["message"] ?? "").toString(),
+                senderName: (m["senderName"] ?? "Candidate").toString(),
+                senderPhotoUrl: m["senderPhotoUrl"]?.toString(),
+                screenShortcut: (m["screenShortcut"] ?? "NONE").toString(),
+                requireAcknowledgment: m["requireAcknowledgment"] == true,
+                sentAt: (m["sentAt"] ?? "").toString(),
+                status: (m["status"] ?? "DELIVERED").toString(),
+                seenAt: m["seenAt"]?.toString(),
+                acknowledgedAt: m["acknowledgedAt"]?.toString(),
+              );
+            }).toList();
+          });
+          _maybeShowForegroundPopup();
+        }
+      }
+      client.close();
+    } catch (_) {
+      // Keep cached/local notifications when backend isn't attached
+    }
+  }
+
+  Future<void> _updateReceiptRemote(String receiptId, String action) async {
+    if (kIsWeb || !_isOnline || _apiBaseUrl == null || _authToken == null) return;
+    try {
+      final client = HttpClient();
+      final req = await client.patchUrl(
+        Uri.parse("$_apiBaseUrl/karyakarta-notifications/receipts/$receiptId/$action"),
+      );
+      req.headers.set("Authorization", "Bearer $_authToken");
+      await req.close();
+      client.close();
+    } catch (_) {}
+  }
+
+  void _markNotificationSeen(KaryakartaNotificationItem item) {
+    final nowTime = TimeOfDay.now();
+    final hhmm = "${nowTime.hour.toString().padLeft(2, '0')}:${nowTime.minute.toString().padLeft(2, '0')}";
+    setState(() {
+      item.seenAt ??= hhmm;
+      if (item.status != "ACKNOWLEDGED") item.status = "SEEN";
+    });
+    _updateReceiptRemote(item.receiptId, "seen");
+  }
+
+  void _acknowledgeNotification(KaryakartaNotificationItem item) {
+    final nowTime = TimeOfDay.now();
+    final hhmm = "${nowTime.hour.toString().padLeft(2, '0')}:${nowTime.minute.toString().padLeft(2, '0')}";
+    setState(() {
+      item.seenAt ??= hhmm;
+      item.acknowledgedAt ??= hhmm;
+      item.status = "ACKNOWLEDGED";
+    });
+    _updateReceiptRemote(item.receiptId, "acknowledge");
+  }
+
+  String _shortcutRouteFor(String shortcut) {
+    switch (shortcut) {
+      case "VOTER_SLIP_DELIVERY":
+        return "slips";
+      case "FIELD_SURVEY_ENTRY":
+        return "surveys";
+      case "TOTAL_VOTERS_SEARCH":
+        return "voters";
+      case "MARK_VOTED_COUNTER":
+        return "dashboard";
+      default:
+        return "dashboard";
+    }
+  }
+
+  String _shortcutLabelFor(String shortcut) {
+    switch (shortcut) {
+      case "VOTER_SLIP_DELIVERY":
+        return "Open Voter Slip Delivery & Print";
+      case "FIELD_SURVEY_ENTRY":
+        return "Open Field Survey Entry";
+      case "TOTAL_VOTERS_SEARCH":
+        return "Open Total Voters & Search";
+      case "MARK_VOTED_COUNTER":
+        return "Open Polling Day Mark Voted Counter";
+      default:
+        return "";
+    }
+  }
+
+  void _maybeShowForegroundPopup() {
+    if (!mounted || !_isActivated || _qaState != "active" || _openPopupReceiptId != null) {
+      return;
+    }
+    KaryakartaNotificationItem? target;
+    for (final item in _candidateNotifications) {
+      final needsAck = item.requireAcknowledgment && item.acknowledgedAt == null;
+      final isUnread = item.seenAt == null;
+      if (needsAck || isUnread) {
+        target = item;
+        break;
+      }
+    }
+    if (target == null) return;
+    _openPopupReceiptId = target.receiptId;
+    _showCandidatePopupModal(target);
+  }
+
+  void _showCandidatePopupModal(KaryakartaNotificationItem item) {
+    final bool locked = item.requireAcknowledgment;
+    showDialog<void>(
+      context: context,
+      barrierDismissible: !locked,
+      builder: (ctx) => PopScope(
+        canPop: !locked,
+        child: Dialog(
+          backgroundColor: Colors.transparent,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
+          child: Container(
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF312E81), Color(0xFF1E1B4B), Color(0xFF0F172A)],
+              ),
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: const Color(0xFFF59E0B), width: 2),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.45),
+                  blurRadius: 24,
+                  offset: const Offset(0, 12),
+                ),
+              ],
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(colors: [Color(0xFFF59E0B), Color(0xFFF97316)]),
+                    borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Row(
+                        children: [
+                          Icon(Icons.verified_user_rounded, size: 16, color: Color(0xFF0F172A)),
+                          SizedBox(width: 6),
+                          Text(
+                            "DIRECT FROM CANDIDATE",
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w900,
+                              color: Color(0xFF0F172A),
+                              letterSpacing: 0.8,
+                            ),
+                          ),
+                        ],
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withOpacity(0.14),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          item.category == "CANDIDATE_ORDER"
+                              ? "Order / Instruction"
+                              : item.category == "BOOTH_REMINDER"
+                                  ? "Booth Reminder"
+                                  : "Announcement",
+                          style: const TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF0F172A),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          CircleAvatar(
+                            radius: 20,
+                            backgroundColor: const Color(0xFFF59E0B).withOpacity(0.22),
+                            child: Text(
+                              item.senderName.isNotEmpty
+                                  ? item.senderName.substring(0, 1).toUpperCase()
+                                  : "C",
+                              style: const TextStyle(
+                                color: Color(0xFFFCD34D),
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  item.senderName,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                                Text(
+                                  item.sentAt,
+                                  style: const TextStyle(
+                                    color: Color(0xFFFDE68A),
+                                    fontSize: 10,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (!locked)
+                            IconButton(
+                              onPressed: () {
+                                _markNotificationSeen(item);
+                                Navigator.of(ctx).pop();
+                              },
+                              icon: const Icon(Icons.close, color: Colors.white70, size: 18),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withOpacity(0.10),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: Colors.white.withOpacity(0.15)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              item.title,
+                              style: const TextStyle(
+                                color: Color(0xFFFCD34D),
+                                fontWeight: FontWeight.w900,
+                                fontSize: 14,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              item.message,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 12,
+                                height: 1.45,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (item.screenShortcut != "NONE") ...[
+                        const SizedBox(height: 12),
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton.icon(
+                            onPressed: () {
+                              _acknowledgeNotification(item);
+                              Navigator.of(ctx).pop();
+                              _navigateTo(_shortcutRouteFor(item.screenShortcut));
+                            },
+                            icon: const Icon(Icons.open_in_new_rounded, size: 15, color: Colors.white),
+                            label: Text(
+                              _shortcutLabelFor(item.screenShortcut),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 12,
+                              ),
+                            ),
+                            style: OutlinedButton.styleFrom(
+                              side: BorderSide(color: Colors.white.withOpacity(0.3)),
+                              padding: const EdgeInsets.symmetric(vertical: 11),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            ),
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton.icon(
+                          onPressed: () {
+                            _acknowledgeNotification(item);
+                            Navigator.of(ctx).pop();
+                          },
+                          icon: const Icon(Icons.check_circle_rounded, size: 17, color: Color(0xFF0F172A)),
+                          label: const Text(
+                            "Acknowledge / Understood",
+                            style: TextStyle(
+                              color: Color(0xFF0F172A),
+                              fontWeight: FontWeight.w900,
+                              fontSize: 13,
+                            ),
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFFF59E0B),
+                            padding: const EdgeInsets.symmetric(vertical: 13),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ).then((_) {
+      _openPopupReceiptId = null;
+      _maybeShowForegroundPopup();
+    });
   }
 
   void _initMockData() {
@@ -728,6 +1202,45 @@ class _MainMobileScaffoldState extends State<MainMobileScaffold> {
           ],
         ),
         actions: [
+          // 0. NOTIFICATION BELL WITH UNREAD BADGE
+          Builder(
+            builder: (context) {
+              final unreadCount = _candidateNotifications
+                  .where((n) => n.seenAt == null || (n.requireAcknowledgment && n.acknowledgedAt == null))
+                  .length;
+              return Stack(
+                alignment: Alignment.center,
+                children: [
+                  IconButton(
+                    icon: Icon(Icons.notifications_rounded, color: c.textPrimary, size: 21),
+                    tooltip: "Candidate Orders & System Updates",
+                    onPressed: () => _navigateTo("notifications"),
+                  ),
+                  if (unreadCount > 0)
+                    Positioned(
+                      right: 8,
+                      top: 8,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF59E0B),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          "$unreadCount",
+                          style: const TextStyle(
+                            fontSize: 9,
+                            fontWeight: FontWeight.w900,
+                            color: Color(0xFF0F172A),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+
           // 1. THEME MODE TOGGLE (☀️ / 🌙)
           IconButton(
             icon: Icon(
@@ -949,6 +1462,14 @@ class _MainMobileScaffoldState extends State<MainMobileScaffold> {
 
             // SECTION 2: LEDGER & SETTINGS
             _drawerSectionHeader("LEDGER & SETTINGS", c),
+            _drawerItem(
+              Icons.notifications_active_rounded,
+              "Candidate Notifications",
+              "notifications",
+              c,
+              badge: "${_candidateNotifications.where((n) => n.seenAt == null).length}",
+              badgeColor: c.amber,
+            ),
             _drawerItem(Icons.receipt_long_rounded, "Slip History", "slipHistory", c),
             _drawerItem(Icons.history_rounded, "Activity Audit History", "activityHistory", c),
             _drawerItem(Icons.manage_accounts_rounded, "Profile & Device Settings", "profile", c),
@@ -1312,6 +1833,19 @@ class _MainMobileScaffoldState extends State<MainMobileScaffold> {
 
       case "slipHistory":
         return SlipHistoryScreen(c: c, isDark: isDark, slips: _slipHistory);
+
+      case "notifications":
+        return KaryakartaNotificationInboxScreen(
+          c: c,
+          candidateNotifications: _candidateNotifications,
+          systemNotices: _systemNotices,
+          shortcutLabelBuilder: _shortcutLabelFor,
+          onAcknowledge: _acknowledgeNotification,
+          onOpenShortcut: (item) {
+            _acknowledgeNotification(item);
+            _navigateTo(_shortcutRouteFor(item.screenShortcut));
+          },
+        );
 
       case "activityHistory":
         return ActivityHistoryScreen(c: c, isDark: isDark, activities: _activities);
@@ -5619,6 +6153,201 @@ class _ActivationScreenState extends State<ActivationScreen> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+// ==============================================================================
+// KARYAKARTA NOTIFICATION INBOX (CANDIDATE ORDERS & ANNOUNCEMENTS + SYSTEM UPDATES)
+// ==============================================================================
+class KaryakartaNotificationInboxScreen extends StatelessWidget {
+  final AppThemeColors c;
+  final List<KaryakartaNotificationItem> candidateNotifications;
+  final List<SystemUpdateNoticeItem> systemNotices;
+  final String Function(String) shortcutLabelBuilder;
+  final void Function(KaryakartaNotificationItem) onAcknowledge;
+  final void Function(KaryakartaNotificationItem) onOpenShortcut;
+
+  const KaryakartaNotificationInboxScreen({
+    super.key,
+    required this.c,
+    required this.candidateNotifications,
+    required this.systemNotices,
+    required this.shortcutLabelBuilder,
+    required this.onAcknowledge,
+    required this.onOpenShortcut,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final unreadCount =
+        candidateNotifications.where((n) => n.seenAt == null || (n.requireAcknowledgment && n.acknowledgedAt == null)).length;
+
+    return DefaultTabController(
+      length: 2,
+      child: Column(
+        children: [
+          Container(
+            color: c.cardBg,
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  "Notifications Inbox",
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: c.textPrimary),
+                ),
+                const SizedBox(height: 8),
+                TabBar(
+                  labelColor: c.primary,
+                  unselectedLabelColor: c.textSecondary,
+                  indicatorColor: c.primary,
+                  labelStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
+                  tabs: [
+                    Tab(text: "Candidate Orders ($unreadCount)"),
+                    const Tab(text: "System Updates"),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: TabBarView(
+              children: [
+                // Tab 1: Candidate Orders & Announcements
+                ListView.separated(
+                  padding: const EdgeInsets.all(14),
+                  itemCount: candidateNotifications.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 10),
+                  itemBuilder: (ctx, i) {
+                    final item = candidateNotifications[i];
+                    final isAcked = item.acknowledgedAt != null;
+                    return Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: c.cardBg,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: isAcked ? c.borderColor : const Color(0xFFF59E0B),
+                          width: isAcked ? 1 : 1.5,
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF59E0B),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: const Text(
+                                  "DIRECT FROM CANDIDATE",
+                                  style: TextStyle(
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.w900,
+                                    color: Color(0xFF0F172A),
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                isAcked ? "Ack at ${item.acknowledgedAt}" : "Action Needed",
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w800,
+                                  color: isAcked ? c.green : const Color(0xFFD97706),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            item.title,
+                            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: c.textPrimary),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            item.message,
+                            style: TextStyle(fontSize: 11.5, color: c.textSecondary, height: 1.4),
+                          ),
+                          const SizedBox(height: 10),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 6,
+                            children: [
+                              if (item.screenShortcut != "NONE")
+                                OutlinedButton(
+                                  onPressed: () => onOpenShortcut(item),
+                                  child: Text(
+                                    shortcutLabelBuilder(item.screenShortcut),
+                                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                                  ),
+                                ),
+                              if (!isAcked)
+                                ElevatedButton(
+                                  onPressed: () => onAcknowledge(item),
+                                  style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF59E0B)),
+                                  child: const Text(
+                                    "Acknowledge / Understood",
+                                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Color(0xFF0F172A)),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+
+                // Tab 2: System Updates (Subtle grey/blue banners)
+                ListView.separated(
+                  padding: const EdgeInsets.all(14),
+                  itemCount: systemNotices.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 8),
+                  itemBuilder: (ctx, i) {
+                    final sys = systemNotices[i];
+                    return Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: c.surfaceBg,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: c.borderColor),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                sys.title,
+                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: c.textPrimary),
+                              ),
+                              Text(
+                                sys.timestamp,
+                                style: TextStyle(fontSize: 10, color: c.textSecondary),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            sys.message,
+                            style: TextStyle(fontSize: 11, color: c.textSecondary),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -13,6 +13,7 @@ import { DistributorModule } from "./modules/distributor/distributor.module";
 import { SubscriptionsModule } from "./modules/subscriptions/subscriptions.module";
 import { ReportsModule } from "./modules/reports/reports.module";
 import { SettingsModule } from "./modules/settings/settings.module";
+import { KaryakartaNotificationsModule } from "./modules/karyakarta-notifications/karyakarta-notifications.module";
 import { JwtAuthGuard } from "./common/guards/jwt-auth.guard";
 import { RolesGuard } from "./common/guards/roles.guard";
 import { TransformInterceptor } from "./common/interceptors/transform.interceptor";
@@ -35,6 +36,7 @@ import { RequestIdMiddleware } from "./common/middleware/request-id.middleware";
     SubscriptionsModule,
     ReportsModule,
     SettingsModule,
+    KaryakartaNotificationsModule,
   ],
   providers: [
     // Deny-by-default global JWT authentication guard
