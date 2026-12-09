@@ -89,6 +89,11 @@ export interface ElectorRecord {
   occupation?: string;
   qualification?: string;
   bloodGroup?: string;
+  photoUrl?: string;
+  coverImage?: string;
+  alternatePhone?: string;
+  employmentStatus?: string;
+  incomeTier?: string;
   schemeBeneficiary?: string[];
   politicalLeaning: "STRONG_SUPPORTER" | "LEANING_SUPPORTER" | "NEUTRAL" | "LEANING_OPPOSITION" | "STRONG_OPPOSITION";
   isInfluencer?: boolean;
@@ -1145,6 +1150,11 @@ function mapDbVoterToElector(db: any): ElectorRecord {
     occupation: db.occupation || "N/A",
     qualification: db.qualification || "Graduate",
     bloodGroup: db.bloodGroup || undefined,
+    photoUrl: db.photoUrl || undefined,
+    coverImage: db.coverImage || undefined,
+    alternatePhone: db.alternatePhone || undefined,
+    employmentStatus: db.employmentStatus || undefined,
+    incomeTier: db.incomeTier || undefined,
     schemeBeneficiary: db.scheme ? String(db.scheme).split(",").map((s: string) => s.trim()).filter(Boolean) : [],
     politicalLeaning: leaningMap[db.classification] || "NEUTRAL",
     isInfluencer: !!db.isKeyInfluencer,

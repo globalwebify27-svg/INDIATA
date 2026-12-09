@@ -43,8 +43,10 @@ import { appendCandidateAuditEvent } from "@/lib/audit-sync";
 import { useMasterFilterOptions } from "@/lib/master-options";
 import type { ElectorRecord, CommunityAllocation } from "./voter-management-view";
 import {
+  DEFAULT_HERO_COVER_GRADIENT,
   EditVoterProfileModal,
-  type EditVoterFormValues,
+  type EditSectionMode,
+  type EditVoterSectionPayload,
 } from "./voter-profile/edit-voter-profile-modal";
 import {
   CreateTicketModal,
@@ -130,16 +132,24 @@ export function VoterProfileDetailView({
   const [timelineFilter, setTimelineFilter] = useState<"ALL" | "SURVEY" | "TICKET" | "COMMUNICATION" | "OFFICE" | "SYSTEM">("ALL");
 
   // Modals & Interactive Operational State
-  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [activeEditSection, setActiveEditSection] = useState<EditSectionMode | null>(null);
   const [isCreateTicketModalOpen, setIsCreateTicketModalOpen] = useState(false);
   const [isAddNoteModalOpen, setIsAddNoteModalOpen] = useState(false);
   const [isConductSurveyModalOpen, setIsConductSurveyModalOpen] = useState(false);
   const [isSlipPreviewOpen, setIsSlipPreviewOpen] = useState(false);
 
   // Local reactive profile attributes updated via modals
-  const [alternatePhoneState, setAlternatePhoneState] = useState("+91 94220 88123");
-  const [employmentStatus, setEmploymentStatus] = useState("Self-Employed / Business Owner");
-  const [incomeTier, setIncomeTier] = useState("Middle Income Tier (MIG)");
+  const [photoUrlState, setPhotoUrlState] = useState(voter.photoUrl || "");
+  const [coverImageState, setCoverImageState] = useState(voter.coverImage || "");
+  const [alternatePhoneState, setAlternatePhoneState] = useState(
+    voter.alternatePhone || "+91 94220 88123"
+  );
+  const [employmentStatus, setEmploymentStatus] = useState(
+    voter.employmentStatus || "Self-Employed / Business Owner"
+  );
+  const [incomeTier, setIncomeTier] = useState(
+    voter.incomeTier || "Middle Income Tier (MIG)"
+  );
   const [welfareSchemes, setWelfareSchemes] = useState<string[]>(
     voter.schemeBeneficiary && voter.schemeBeneficiary.length > 0
       ? voter.schemeBeneficiary
@@ -150,6 +160,24 @@ export function VoterProfileDetailView({
           "PM Mudra Loan Scheme",
         ]
   );
+
+  useEffect(() => {
+    setPhotoUrlState(voter.photoUrl || "");
+    setCoverImageState(voter.coverImage || "");
+    setAlternatePhoneState(voter.alternatePhone || "+91 94220 88123");
+    setEmploymentStatus(voter.employmentStatus || "Self-Employed / Business Owner");
+    setIncomeTier(voter.incomeTier || "Middle Income Tier (MIG)");
+    setWelfareSchemes(
+      voter.schemeBeneficiary && voter.schemeBeneficiary.length > 0
+        ? voter.schemeBeneficiary
+        : [
+            "Ladki Bahin Yojana",
+            "Ayushman Bharat Golden Card",
+            "PM Awas Yojana",
+            "PM Mudra Loan Scheme",
+          ]
+    );
+  }, [voter.id]);
   const [localCommunityGroups, setLocalCommunityGroups] = useState<string[]>([]);
   const [residencyLabel, setResidencyLabel] = useState(
     voter.isDeceased
@@ -291,49 +319,229 @@ export function VoterProfileDetailView({
   const constituencyNo = voter.constituencyNo || "34";
   const pollingStation = voter.pollingStation || "Navin Marathi Shala, Shanipar";
 
-  const handleSaveEditProfile = (values: EditVoterFormValues) => {
-    setAlternatePhoneState(values.alternateContact);
+  const handleSaveEditSection = (payload: EditVoterSectionPayload) => {
+    const nowLabel = new Date().toLocaleString("en-IN");
+    const actorName =
+      portalMode === "KARYAKARTA" ? "Booth Karyakarta" : "Candidate Admin (Anand Shinde)";
+    const sourceCat = portalMode === "KARYAKARTA" ? "KARYAKARTA_APP" : "CANDIDATE_PORTAL";
+
+    const syncVoterPatchToApi = (body: Record<string, unknown>) => {
+      if (portalMode === "KARYAKARTA") return;
+      apiFetch(`/voters/${voter.id}`, {
+        method: "PATCH",
+        body: JSON.stringify(body),
+      }).catch(() => undefined);
+    };
+
+    if (payload.section === "hero_profile") {
+      const v = payload.values;
+      setPhotoUrlState(v.photoUrl || "");
+      setCoverImageState(v.coverImage || "");
+      onVoterUpdated?.({
+        id: voter.id,
+        photoUrl: v.photoUrl,
+        coverImage: v.coverImage,
+        fullName: v.fullName,
+        age: v.age,
+        gender: v.gender,
+        mobile: v.mobile,
+      });
+      syncVoterPatchToApi({
+        name: v.fullName,
+        age: v.age,
+        gender: v.gender,
+        phone: v.mobile,
+      });
+      setDynamicTimelineItems((prev) => [
+        {
+          id: `tl-hero-${Date.now()}`,
+          title: "Profile Media & Summary Updated",
+          tag: "NOTE",
+          timestamp: nowLabel,
+          description: `Updated hero profile details for ${v.fullName}${
+            v.photoUrl ? " (photo updated)" : ""
+          }${v.coverImage ? " (cover banner updated)" : ""}.`,
+          actor: actorName,
+          dotColor: "bg-blue-600",
+        },
+        ...prev,
+      ]);
+      appendCandidateAuditEvent({
+        module: "Total Voters",
+        action: "UPDATE_VOTER_HERO_PROFILE",
+        operationDescription: `Updated Hero Profile/Media for ${v.fullName} (${voter.epicNumber})`,
+        relatedRecord: `Voter #${voter.epicNumber} (${v.fullName})`,
+        auditType: "VOTER_PROFILE_SURVEY",
+        sourceCategory: sourceCat,
+        beforeAfter: [
+          { field: "Full Name", before: voter.fullName, after: v.fullName },
+          { field: "Mobile", before: voter.mobile || "N/A", after: v.mobile },
+        ],
+        details: `Updated hero profile photo, cover theme, and personal summary for ${v.fullName}.`,
+        feedTag: "SURVEY",
+        feedLocation: `Booth #${boothNumber}`,
+      });
+      showToast("success", "Profile Updated", `Updated profile photo, cover, and summary for ${v.fullName}.`);
+      return;
+    }
+
+    if (payload.section === "roll_details") {
+      const v = payload.values;
+      onVoterUpdated?.({
+        id: voter.id,
+        fullName: v.fullName,
+        epicNumber: v.epicNumber,
+        partNo: v.partNo,
+        serialNo: v.serialNo,
+        houseNo: v.houseNo,
+        prabhaag: v.prabhaag,
+        assemblySegment: v.assemblySegment,
+        address: v.address,
+      });
+      syncVoterPatchToApi({
+        name: v.fullName,
+        epicId: v.epicNumber,
+        electoralPart: String(v.partNo),
+        serialNumber: v.serialNo,
+        houseNo: v.houseNo,
+        prabhaag: v.prabhaag,
+        address: v.address,
+      });
+      setDynamicTimelineItems((prev) => [
+        {
+          id: `tl-roll-${Date.now()}`,
+          title: "Electoral Roll & Address Updated",
+          tag: "NOTE",
+          timestamp: nowLabel,
+          description: `Updated roll info (EPIC ${v.epicNumber}, Part ${v.partNo}, Sr #${v.serialNo}) and residence address.`,
+          actor: actorName,
+          dotColor: "bg-blue-600",
+        },
+        ...prev,
+      ]);
+      appendCandidateAuditEvent({
+        module: "Total Voters",
+        action: "UPDATE_VOTER_ROLL_DETAILS",
+        operationDescription: `Edited Roll & Address Info for ${v.fullName} (${v.epicNumber})`,
+        relatedRecord: `Voter #${v.epicNumber} (${v.fullName})`,
+        auditType: "VOTER_PROFILE_SURVEY",
+        sourceCategory: sourceCat,
+        beforeAfter: [
+          { field: "EPIC Number", before: voter.epicNumber, after: v.epicNumber },
+          { field: "Address", before: voter.address || "N/A", after: v.address },
+        ],
+        details: `Updated ECI roll metadata & address details for ${v.fullName}.`,
+        feedTag: "SURVEY",
+        feedLocation: `Booth #${boothNumber}`,
+      });
+      showToast("success", "Roll Details Updated", `Saved electoral roll & address details for ${v.fullName}.`);
+      return;
+    }
+
+    if (payload.section === "personal_info") {
+      const v = payload.values;
+      setAlternatePhoneState(v.alternateContact);
+      onVoterUpdated?.({
+        id: voter.id,
+        fullName: v.fullName,
+        relativeName: v.relativeName,
+        gender: v.gender,
+        bloodGroup: v.bloodGroup,
+        dob: v.dob,
+        age: v.age,
+        mobile: v.mobile,
+        alternatePhone: v.alternateContact,
+        email: v.email,
+        qualification: v.qualification,
+        caste: v.caste,
+      });
+      syncVoterPatchToApi({
+        name: v.fullName,
+        relativeName: v.relativeName,
+        gender: v.gender,
+        dob: v.dob,
+        age: v.age,
+        phone: v.mobile,
+        email: v.email || "",
+        qualification: v.qualification,
+        caste: v.caste,
+      });
+      setDynamicTimelineItems((prev) => [
+        {
+          id: `tl-personal-${Date.now()}`,
+          title: "Basic & Personal Identification Updated",
+          tag: "NOTE",
+          timestamp: nowLabel,
+          description: `Updated personal identification, contacts, qualification (${v.qualification}), and caste cluster (${v.caste}).`,
+          actor: actorName,
+          dotColor: "bg-blue-600",
+        },
+        ...prev,
+      ]);
+      appendCandidateAuditEvent({
+        module: "Total Voters",
+        action: "UPDATE_VOTER_PERSONAL_INFO",
+        operationDescription: `Edited Personal Identification for ${v.fullName} (${voter.epicNumber})`,
+        relatedRecord: `Voter #${voter.epicNumber} (${v.fullName})`,
+        auditType: "VOTER_PROFILE_SURVEY",
+        sourceCategory: sourceCat,
+        beforeAfter: [
+          { field: "Full Name", before: voter.fullName, after: v.fullName },
+          { field: "Mobile", before: voter.mobile || "N/A", after: v.mobile },
+          { field: "Qualification", before: voter.qualification || "N/A", after: v.qualification },
+        ],
+        details: `Updated basic & personal identification attributes for ${v.fullName}.`,
+        feedTag: "SURVEY",
+        feedLocation: `Booth #${boothNumber}`,
+      });
+      showToast("success", "Information Updated", `Saved basic & personal identification for ${v.fullName}.`);
+      return;
+    }
+
+    // payload.section === "occupation_welfare"
+    const v = payload.values;
+    setEmploymentStatus(v.employmentStatus);
+    setIncomeTier(v.incomeTier);
+    setWelfareSchemes(v.welfareSchemes);
     onVoterUpdated?.({
       id: voter.id,
-      fullName: values.fullName,
-      relativeName: values.relativeName,
-      age: values.age,
-      gender: values.gender,
-      mobile: values.mobile,
-      email: values.email,
-      occupation: values.occupation,
-      address: values.address,
+      occupation: v.occupation,
+      employmentStatus: v.employmentStatus,
+      incomeTier: v.incomeTier,
+      schemeBeneficiary: v.welfareSchemes,
     });
-    const nowLabel = new Date().toLocaleString("en-IN");
+    syncVoterPatchToApi({
+      occupation: v.occupation,
+      scheme: v.welfareSchemes.join(", "),
+    });
     setDynamicTimelineItems((prev) => [
       {
-        id: `tl-edit-${Date.now()}`,
-        title: "Voter Demographic Profile Updated",
+        id: `tl-occ-${Date.now()}`,
+        title: "Occupation & Welfare Profile Updated",
         tag: "NOTE",
         timestamp: nowLabel,
-        description: `Updated contact/occupation/address fields (${values.fullName}, ${values.occupation}).`,
-        actor: portalMode === "KARYAKARTA" ? "Booth Karyakarta" : "Candidate Admin (Anand Shinde)",
-        dotColor: "bg-blue-600",
+        description: `Updated occupation (${v.occupation}), employment (${v.employmentStatus}), income tier (${v.incomeTier}), and ${v.welfareSchemes.length} welfare scheme(s).`,
+        actor: actorName,
+        dotColor: "bg-teal-600",
       },
       ...prev,
     ]);
     appendCandidateAuditEvent({
       module: "Total Voters",
-      action: "UPDATE_VOTER_PROFILE",
-      operationDescription: `Edited Voter Roll Info for ${values.fullName} (${voter.epicNumber})`,
-      relatedRecord: `Voter #${voter.epicNumber} (${values.fullName})`,
+      action: "UPDATE_VOTER_OCCUPATION_WELFARE",
+      operationDescription: `Edited Occupation & Welfare Profile for ${voter.fullName} (${voter.epicNumber})`,
+      relatedRecord: `Voter #${voter.epicNumber} (${voter.fullName})`,
       auditType: "VOTER_PROFILE_SURVEY",
-      sourceCategory: portalMode === "KARYAKARTA" ? "KARYAKARTA_APP" : "CANDIDATE_PORTAL",
+      sourceCategory: sourceCat,
       beforeAfter: [
-        { field: "Full Name", before: voter.fullName, after: values.fullName },
-        { field: "Mobile", before: voter.mobile || "N/A", after: values.mobile },
-        { field: "Occupation", before: voter.occupation || "N/A", after: values.occupation },
+        { field: "Occupation", before: voter.occupation || "N/A", after: v.occupation },
+        { field: "Income Tier", before: incomeTier, after: v.incomeTier },
       ],
-      details: `Updated demographic & contact details for ${values.fullName} (EPIC ${voter.epicNumber}).`,
+      details: `Updated socio-economic occupation & welfare schemes for ${voter.fullName}.`,
       feedTag: "SURVEY",
       feedLocation: `Booth #${boothNumber}`,
     });
-    showToast("success", "Profile Updated", `Saved updated information for ${values.fullName}.`);
+    showToast("success", "Occupation & Welfare Updated", `Saved socio-economic and scheme details for ${voter.fullName}.`);
   };
 
   const handleCreateTicket = (ticket: VoterTicketItem) => {
@@ -623,24 +831,42 @@ export function VoterProfileDetailView({
       <div
         id="sec-hero"
         className="rounded-3xl p-6 sm:p-7 text-white shadow-xl border border-slate-800 relative overflow-hidden"
-        style={{
-          background: "linear-gradient(135deg, #070B14 0%, #0F172A 50%, #0B132B 100%)",
-        }}
+        style={
+          coverImageState
+            ? coverImageState.startsWith("linear-gradient") || coverImageState.startsWith("radial-gradient")
+              ? { background: coverImageState }
+              : {
+                  backgroundImage: `linear-gradient(135deg, rgba(7,11,20,0.72), rgba(15,23,42,0.78)), url(${coverImageState})`,
+                  backgroundSize: "cover",
+                  backgroundPosition: "center",
+                }
+            : { background: DEFAULT_HERO_COVER_GRADIENT }
+        }
       >
         <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 relative z-10">
           {/* Left: Avatar & Identity Details */}
           <div className="flex items-start sm:items-center gap-5">
             <div className="relative shrink-0">
-              <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-slate-800 to-slate-900 border-2 border-slate-700/80 p-1 flex flex-col items-center justify-center shadow-lg">
-                <span className="text-xl font-black text-amber-400 tracking-wider">{initials}</span>
-                <span className="text-[9px] uppercase font-bold text-slate-400 tracking-widest mt-0.5">ROLL PHOTO</span>
+              <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-slate-800 to-slate-900 border-2 border-slate-700/80 overflow-hidden flex flex-col items-center justify-center shadow-lg">
+                {photoUrlState ? (
+                  <img
+                    src={photoUrlState}
+                    alt={voter.fullName}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <div className="p-1 flex flex-col items-center justify-center">
+                    <span className="text-xl font-black text-amber-400 tracking-wider">{initials}</span>
+                    <span className="text-[9px] uppercase font-bold text-slate-400 tracking-widest mt-0.5">ROLL PHOTO</span>
+                  </div>
+                )}
               </div>
               <button
                 type="button"
-                onClick={() => setIsEditModalOpen(true)}
+                onClick={() => setActiveEditSection("hero_profile")}
                 className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-blue-600 hover:bg-blue-500 text-white flex items-center justify-center shadow-md cursor-pointer border border-white/20"
-                title="Edit Voter Information"
-                aria-label="Edit Voter Information"
+                title="Edit Profile Photo, Cover & Personal Info"
+                aria-label="Edit Profile Photo, Cover & Personal Info"
               >
                 <Edit3 className="w-3 h-3" />
               </button>
@@ -847,7 +1073,7 @@ export function VoterProfileDetailView({
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 pt-2">
           {/* 1. Edit Details */}
           <div
-            onClick={() => setIsEditModalOpen(true)}
+            onClick={() => setActiveEditSection("roll_details")}
             className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-blue-400 dark:hover:border-blue-500 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 transition cursor-pointer text-center group"
           >
             <div className="w-9 h-9 mx-auto rounded-xl bg-blue-100 dark:bg-blue-950 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
@@ -1010,7 +1236,7 @@ export function VoterProfileDetailView({
             </div>
           </div>
           <button
-            onClick={() => setIsEditModalOpen(true)}
+            onClick={() => setActiveEditSection("personal_info")}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 text-slate-700 dark:text-slate-200 text-xs font-bold transition shadow-2xs cursor-pointer"
           >
             <Edit3 className="w-3.5 h-3.5" />
@@ -1371,8 +1597,8 @@ export function VoterProfileDetailView({
             </div>
           </div>
           <button
-            onClick={() => setIsEditModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold transition shadow-2xs cursor-pointer"
+            onClick={() => setActiveEditSection("occupation_welfare")}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 text-slate-700 dark:text-slate-200 text-xs font-bold transition shadow-2xs cursor-pointer"
           >
             <Edit3 className="w-3.5 h-3.5" />
             <span>Edit Profile</span>
@@ -1403,15 +1629,19 @@ export function VoterProfileDetailView({
             Availing Government Welfare Schemes:
           </span>
           <div className="flex items-center gap-2 flex-wrap">
-            {welfareSchemes.map((scheme) => (
-              <span
-                key={scheme}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800"
-              >
-                <Check className="w-3.5 h-3.5 text-emerald-600" />
-                <span>{scheme}</span>
-              </span>
-            ))}
+            {welfareSchemes.length > 0 ? (
+              welfareSchemes.map((scheme) => (
+                <span
+                  key={scheme}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800"
+                >
+                  <Check className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>{scheme}</span>
+                </span>
+              ))
+            ) : (
+              <span className="text-xs text-slate-400 italic">No government welfare schemes recorded.</span>
+            )}
           </div>
         </div>
       </div>
@@ -2319,11 +2549,17 @@ export function VoterProfileDetailView({
 
       {/* CENTRAL VOTER PROFILE INTERACTIVE MODALS */}
       <EditVoterProfileModal
-        isOpen={isEditModalOpen}
-        onClose={() => setIsEditModalOpen(false)}
+        isOpen={activeEditSection !== null}
+        section={activeEditSection ?? "hero_profile"}
+        onClose={() => setActiveEditSection(null)}
         voter={voter}
+        photoUrl={photoUrlState}
+        coverImage={coverImageState}
         alternateContact={alternatePhone}
-        onSave={handleSaveEditProfile}
+        employmentStatus={employmentStatus}
+        incomeTier={incomeTier}
+        welfareSchemes={welfareSchemes}
+        onSave={handleSaveEditSection}
       />
 
       <CreateTicketModal
