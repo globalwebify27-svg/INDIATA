@@ -17,6 +17,7 @@ export * from "./enums/phase1.enum";
 export * from "./enums/phase2.enum";
 export * from "./enums/phase3.enum";
 export * from "./enums/phase4.enum";
+export * from "./enums/phase6.enum";
 
 // Auth & Session
 export * from "./auth/jwt-payload.interface";
@@ -40,3 +41,4 @@ export * from "./validation/phase1.schema";
 export * from "./validation/phase2.schema";
 export * from "./validation/phase3.schema";
 export * from "./validation/phase4.schema";
+export * from "./validation/phase6.schema";

@@ -30,6 +30,7 @@ import {
   BellRing,
   Sparkles,
   ShieldCheck,
+  Landmark,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useAuth } from "@/context/auth-context";
@@ -202,6 +203,13 @@ export const NAV_GROUPS: NavGroupConfig[] = [
         href: "/candidate/compliance",
         icon: ShieldCheck,
         iconColor: "text-emerald-400",
+      },
+      {
+        key: "pr-office",
+        label: "PR Office CRM",
+        href: "/candidate/pr-office",
+        icon: Landmark,
+        iconColor: "text-cyan-400",
       },
       {
         key: "subscriptions",

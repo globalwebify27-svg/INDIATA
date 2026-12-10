@@ -24,6 +24,9 @@ import {
   ExpenseApprovalStatus,
   DpdpRequestType,
   DpdpRequestStatus,
+  SchemeEligibilityStatus,
+  GrievanceStatus,
+  GrievanceNotifyChannel,
 } from "@prisma/client";
 import { SeedLogger } from "../shared/logger";
 import { SeedOptions, SeedResult } from "../shared/types";
@@ -974,6 +977,225 @@ export async function seedEngagement(
         logger.recordInserted("DpdpConsentAndRequestLog", log.citizenName);
       } else {
         logger.recordSkipped("DpdpConsentAndRequestLog", log.citizenName, "DPDP log exists");
+      }
+    }
+
+    // -------------------------------------------------------------
+    // 12. Phase 6: Post-Election Constituency PR Office CRM
+    // -------------------------------------------------------------
+    const schemes = [
+      {
+        id: "sch-global-ladki-bahin",
+        organizationId: null,
+        schemeCode: "LADKI-BAHIN",
+        name: "Mukhyamantri Majhi Ladki Bahin Yojana",
+        nameLocal: "मुख्यमंत्री माझी लाडकी बहीण योजना",
+        department: "Women & Child Development Dept (Maharashtra)",
+        benefitSummary: "₹1,500 / month Direct Benefit Transfer (DBT) financial assistance",
+        minAge: 21,
+        maxAge: 65,
+        targetGender: "F",
+        maxAnnualIncomeInr: 250000,
+        occupationKeywords: null,
+        requiredDocsJson: JSON.stringify([
+          "Aadhaar Card",
+          "Ration Card / Income Certificate (≤ ₹2.5L)",
+          "Aadhaar-Seeded Bank Passbook",
+          "Domicile / Voter Roll Extract",
+        ]),
+        isActive: true,
+      },
+      {
+        id: "sch-global-pm-kisan",
+        organizationId: null,
+        schemeCode: "PM-KISAN",
+        name: "PM-Kisan & Namo Shetkari Mahasanman Nidhi",
+        nameLocal: "पीएम-किसान व नमो शेतकरी सन्मान निधी",
+        department: "Agriculture & Farmer Welfare Dept",
+        benefitSummary: "₹12,000 / year combined farmer income support in 3 installments",
+        minAge: 18,
+        maxAge: null,
+        targetGender: null,
+        maxAnnualIncomeInr: 300000,
+        occupationKeywords: "farmer,agri,shetkari,agriculture,farming",
+        requiredDocsJson: JSON.stringify([
+          "7/12 & 8A Land Extract",
+          "Aadhaar e-KYC",
+          "Bank Account Linked with NPCI",
+        ]),
+        isActive: true,
+      },
+      {
+        id: "sch-global-niradhar",
+        organizationId: null,
+        schemeCode: "SGNY-PENSION",
+        name: "Sanjay Gandhi Niradhar Anudan Yojana",
+        nameLocal: "संजय गांधी निराधार अनुदान योजना",
+        department: "Social Justice & Special Assistance Dept",
+        benefitSummary: "₹1,500 / month pension for destitute seniors, widows & differently-abled",
+        minAge: 60,
+        maxAge: null,
+        targetGender: null,
+        maxAnnualIncomeInr: 50000,
+        occupationKeywords: "retired,pension,homemaker,widow,senior",
+        requiredDocsJson: JSON.stringify([
+          "Age Proof / EPIC Card",
+          "Income Certificate (Tehsildar)",
+          "Residence Proof (15 yrs)",
+        ]),
+        isActive: true,
+      },
+      {
+        id: "sch-global-mjpjay",
+        organizationId: null,
+        schemeCode: "MJPJAY-HEALTH",
+        name: "Mahatma Jyotirao Phule Jan Arogya & Ayushman Yojana",
+        nameLocal: "महात्मा ज्योतिराव फुले जन आरोग्य योजना",
+        department: "Public Health Department",
+        benefitSummary: "Cashless health cover up to ₹5,00,000 per family per year",
+        minAge: 18,
+        maxAge: null,
+        targetGender: null,
+        maxAnnualIncomeInr: 400000,
+        occupationKeywords: null,
+        requiredDocsJson: JSON.stringify([
+          "Yellow / Orange / Antyodaya Ration Card",
+          "Aadhaar Card",
+        ]),
+        isActive: true,
+      },
+    ];
+
+    for (const sch of schemes) {
+      const existing = await prisma.governmentScheme.findUnique({ where: { id: sch.id } });
+      if (!existing) {
+        await prisma.governmentScheme.create({ data: sch });
+        logger.recordInserted("GovernmentScheme", sch.schemeCode);
+      } else {
+        logger.recordSkipped("GovernmentScheme", sch.schemeCode, "Scheme exists");
+      }
+    }
+
+    if (voterVerma) {
+      const matchId1 = "sbm-kasba-01";
+      const existingM1 = await prisma.schemeBeneficiaryMatch.findUnique({ where: { id: matchId1 } });
+      if (!existingM1) {
+        await prisma.schemeBeneficiaryMatch.create({
+          data: {
+            id: matchId1,
+            organizationId: org.id,
+            schemeId: "sch-global-ladki-bahin",
+            voterId: voterVerma.id,
+            voterName: voterVerma.name ?? "Sunita Verma",
+            voterPhone: voterVerma.phone ?? "9822033001",
+            boothNumber: voterVerma.boothNumber ?? "101",
+            ward: voterVerma.ward ?? "Ward 12",
+            age: voterVerma.age ?? 38,
+            gender: voterVerma.gender ?? "F",
+            occupation: voterVerma.occupation ?? "Homemaker",
+            annualIncomeInr: 180000,
+            matchScore: 95,
+            matchReasons: "Gender: F • Age 38 yrs • Income cap ≤ ₹2,50,000",
+            status: SchemeEligibilityStatus.APPLIED,
+            applicationRefNo: "LADKI-PNQ-44821",
+            handledById: karyakarta1?.id ?? null,
+            handledByName: karyakarta1?.name ?? "Ramesh Kulkarni",
+          },
+        });
+        logger.recordInserted("SchemeBeneficiaryMatch", "Ladki Bahin Sample");
+      }
+    }
+
+    if (voterPatil) {
+      const matchId2 = "sbm-kasba-02";
+      const existingM2 = await prisma.schemeBeneficiaryMatch.findUnique({ where: { id: matchId2 } });
+      if (!existingM2) {
+        await prisma.schemeBeneficiaryMatch.create({
+          data: {
+            id: matchId2,
+            organizationId: org.id,
+            schemeId: "sch-global-mjpjay",
+            voterId: voterPatil.id,
+            voterName: voterPatil.name ?? "Suresh R. Patil",
+            voterPhone: voterPatil.phone ?? "9822011223",
+            boothNumber: voterPatil.boothNumber ?? "101",
+            ward: voterPatil.ward ?? "Ward 12",
+            age: voterPatil.age ?? 62,
+            gender: voterPatil.gender ?? "M",
+            occupation: voterPatil.occupation ?? "Trader",
+            annualIncomeInr: 220000,
+            matchScore: 88,
+            matchReasons: "Age 62 yrs • Family healthcare eligibility ≤ ₹4,00,000",
+            status: SchemeEligibilityStatus.ELIGIBLE_UNAPPLIED,
+            handledById: karyakarta1?.id ?? null,
+            handledByName: karyakarta1?.name ?? "Ramesh Kulkarni",
+          },
+        });
+        logger.recordInserted("SchemeBeneficiaryMatch", "MJPJAY Health Sample");
+      }
+    }
+
+    const grievances = [
+      {
+        id: "cg-kasba-01",
+        organizationId: org.id,
+        grievanceNumber: "GRV-2026-1001",
+        voterId: voterPatil?.id ?? null,
+        citizenName: voterPatil?.name ?? "Suresh R. Patil",
+        citizenPhone: voterPatil?.phone ?? "9822011223",
+        ward: "Ward 12",
+        boothNumber: "101",
+        category: "WATER_PIPELINE",
+        subject: "Low morning water pressure in Tambat Ali lane",
+        description: "Residents in Shree Ganesh Krupa lane receive muddy, low-pressure water after 7 AM.",
+        departmentName: "PMC Water Supply Dept",
+        officialName: "Shri V. K. Sawant",
+        officialDesignation: "Executive Engineer (Kasba Zone)",
+        officialPhone: "+91 20 2550 1122",
+        officialRefNo: "PMC-WSD-2026-412",
+        forwardedAt: new Date(),
+        status: GrievanceStatus.FORWARDED_TO_OFFICIAL,
+        notifyChannel: GrievanceNotifyChannel.SMS,
+        handledById: candidateAdmin?.id ?? null,
+        handledByName: candidateAdmin?.name ?? "Anand Shinde",
+      },
+      {
+        id: "cg-kasba-02",
+        organizationId: org.id,
+        grievanceNumber: "GRV-2026-1002",
+        voterId: voterDeshmukh?.id ?? null,
+        citizenName: voterDeshmukh?.name ?? "Madhuri Deshmukh",
+        citizenPhone: voterDeshmukh?.phone ?? "9822044556",
+        ward: "Ward 18",
+        boothNumber: "102",
+        category: "ELECTRICITY_MSEB",
+        subject: "4 Streetlight poles non-functional near Nutan Vidyalaya",
+        description: "Evening commuters and senior citizens face dark stretches along the school lane.",
+        departmentName: "PMC Electrical Dept",
+        officialName: "Smt. P. Kulkarni",
+        officialDesignation: "Junior Engineer",
+        officialRefNo: "PMC-EL-2026-198",
+        forwardedAt: new Date(),
+        status: GrievanceStatus.RESOLVED,
+        resolutionSummary: "All 4 LED fixtures replaced and timer relay calibrated on 09-Dec.",
+        resolvedAt: new Date(),
+        autoSmsSent: true,
+        smsNotificationText:
+          "Namaskar Madhuri Deshmukh! Your grievance GRV-2026-1002 (4 Streetlight poles non-functional near Nutan Vidyalaya) is RESOLVED: All 4 LED fixtures replaced and timer relay calibrated on 09-Dec. - Kasba Peth PR Desk",
+        smsSentAt: new Date(),
+        notifyChannel: GrievanceNotifyChannel.SMS,
+        handledById: candidateAdmin?.id ?? null,
+        handledByName: candidateAdmin?.name ?? "Anand Shinde",
+      },
+    ];
+
+    for (const grv of grievances) {
+      const existing = await prisma.constituencyGrievance.findUnique({ where: { id: grv.id } });
+      if (!existing) {
+        await prisma.constituencyGrievance.create({ data: grv });
+        logger.recordInserted("ConstituencyGrievance", grv.grievanceNumber);
+      } else {
+        logger.recordSkipped("ConstituencyGrievance", grv.grievanceNumber, "Grievance exists");
       }
     }
 

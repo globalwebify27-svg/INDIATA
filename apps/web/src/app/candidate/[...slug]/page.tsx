@@ -25,9 +25,15 @@ import { KnowledgeCenterView } from "@/components/candidate/modules/knowledge-ce
 import { LiveQueueAlertsView } from "@/components/candidate/modules/live-queue-alerts-view";
 import { MicroIssueBriefingsView } from "@/components/candidate/modules/micro-issue-briefings-view";
 import { ComplianceGuardrailView } from "@/components/candidate/modules/compliance-guardrail-view";
+import { PrOfficeCrmView } from "@/components/candidate/modules/pr-office-crm-view";
 
 export default function CandidateDynamicModulePage() {
   const pathname = usePathname();
+
+  // Phase 6: Post-Election Constituency PR Office CRM
+  if (pathname.includes("/pr-office") || pathname.includes("/schemes-crm")) {
+    return <PrOfficeCrmView portalMode="CANDIDATE" />;
+  }
 
   // Phase 4: ECI Expense Tracker & DPDP Privacy Guardrail
   if (pathname.includes("/compliance") || pathname.includes("/expenses")) {

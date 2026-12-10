@@ -287,6 +287,28 @@ enum DpdpRequestStatus {
   REJECTED
 }
 
+enum SchemeEligibilityStatus {
+  ELIGIBLE_UNAPPLIED
+  DOCUMENTS_COLLECTED
+  APPLIED
+  BENEFIT_SANCTIONED
+  REJECTED
+}
+
+enum GrievanceStatus {
+  OPEN
+  FORWARDED_TO_OFFICIAL
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+enum GrievanceNotifyChannel {
+  SMS
+  WHATSAPP
+  BOTH
+}
+
 // =============================================================
 // MULTI-TENANCY & FRANCHISE COMMERCIAL ENTITIES
 // =============================================================
@@ -339,6 +361,9 @@ model Organization {
   expenseEntries            CampaignExpenseEntry[]
   dpdpComplianceSetting     DpdpComplianceSetting?
   dpdpRequestLogs           DpdpConsentAndRequestLog[]
+  governmentSchemes         GovernmentScheme[]
+  schemeBeneficiaryMatches  SchemeBeneficiaryMatch[]
+  constituencyGrievances    ConstituencyGrievance[]
   
   createdAt             DateTime               @default(now())
   updatedAt             DateTime               @updatedAt
@@ -475,6 +500,8 @@ model User {
   verifiedExpenses               CampaignExpenseEntry[]          @relation("VerifiedExpenses")
   updatedDpdpSettings            DpdpComplianceSetting[]         @relation("UpdatedDpdpSettings")
   recordedDpdpRequests           DpdpConsentAndRequestLog[]      @relation("RecordedDpdpRequests")
+  handledSchemeMatches           SchemeBeneficiaryMatch[]        @relation("HandledSchemeMatches")
+  handledGrievances              ConstituencyGrievance[]         @relation("HandledGrievances")
   
   createdAt             DateTime               @default(now())
   updatedAt             DateTime               @updatedAt
@@ -877,6 +904,8 @@ model Voter {
   rollEntries          ElectoralRollEntry[]
   influencerProfiles   LocalInfluencer[]
   objections           VoterObjection[]
+  schemeMatches        SchemeBeneficiaryMatch[]
+  grievances           ConstituencyGrievance[]
 
   createdAt            DateTime               @default(now())
   updatedAt            DateTime               @updatedAt
@@ -1676,4 +1705,105 @@ model DpdpConsentAndRequestLog {
   @@index([organizationId, requestType, createdAt], map: "dcrl_org_type_crt_idx")
   @@index([organizationId, status], map: "dcrl_org_status_idx")
   @@map("dpdp_consent_request_logs")
+}
+
+// =============================================================
+// PHASE 6: POST-ELECTION CONSTITUENCY PR OFFICE CRM
+// =============================================================
+
+model GovernmentScheme {
+  id                 String                   @id @default(uuid()) @db.VarChar(36)
+  organizationId     String?                  @db.VarChar(36)
+  organization       Organization?            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  schemeCode         String                   @db.VarChar(40)
+  name               String                   @db.VarChar(180)
+  nameLocal          String?                  @db.VarChar(180)
+  department         String                   @db.VarChar(120)
+  benefitSummary     String                   @db.VarChar(255)
+  minAge             Int?
+  maxAge             Int?
+  targetGender       String?                  @db.VarChar(15)
+  maxAnnualIncomeInr Int?
+  occupationKeywords String?                  @db.VarChar(255)
+  requiredDocsJson   String?                  @db.Text
+  isActive           Boolean                  @default(true)
+  matches            SchemeBeneficiaryMatch[]
+  createdAt          DateTime                 @default(now())
+  updatedAt          DateTime                 @updatedAt
+
+  @@index([organizationId, isActive], map: "gs_org_active_idx")
+  @@map("government_schemes")
+}
+
+model SchemeBeneficiaryMatch {
+  id               String                  @id @default(uuid()) @db.VarChar(36)
+  organizationId   String                  @db.VarChar(36)
+  organization     Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  schemeId         String                  @db.VarChar(36)
+  scheme           GovernmentScheme        @relation(fields: [schemeId], references: [id], onDelete: Cascade)
+  voterId          String                  @db.VarChar(36)
+  voter            Voter                   @relation(fields: [voterId], references: [id], onDelete: Cascade)
+  voterName        String                  @db.VarChar(150)
+  voterPhone       String?                 @db.VarChar(20)
+  boothNumber      String?                 @db.VarChar(50)
+  ward             String?                 @db.VarChar(50)
+  age              Int?
+  gender           String?                 @db.VarChar(10)
+  occupation       String?                 @db.VarChar(100)
+  annualIncomeInr  Int?
+  matchScore       Int                     @default(85)
+  matchReasons     String                  @db.VarChar(255)
+  status           SchemeEligibilityStatus @default(ELIGIBLE_UNAPPLIED)
+  applicationRefNo String?                 @db.VarChar(80)
+  handledById      String?                 @db.VarChar(36)
+  handledBy        User?                   @relation("HandledSchemeMatches", fields: [handledById], references: [id], onDelete: SetNull)
+  handledByName    String?                 @db.VarChar(150)
+  notes            String?                 @db.VarChar(500)
+  createdAt        DateTime                @default(now())
+  updatedAt        DateTime                @updatedAt
+
+  @@unique([organizationId, schemeId, voterId], map: "sbm_org_scheme_voter_key")
+  @@index([organizationId, schemeId, status], map: "sbm_org_sch_status_idx")
+  @@index([organizationId, boothNumber], map: "sbm_org_booth_idx")
+  @@map("scheme_beneficiary_matches")
+}
+
+model ConstituencyGrievance {
+  id                  String                 @id @default(uuid()) @db.VarChar(36)
+  organizationId      String                 @db.VarChar(36)
+  organization        Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  grievanceNumber     String                 @db.VarChar(40)
+  voterId             String?                @db.VarChar(36)
+  voter               Voter?                 @relation(fields: [voterId], references: [id], onDelete: SetNull)
+  citizenName         String                 @db.VarChar(150)
+  citizenPhone        String                 @db.VarChar(20)
+  epicId              String?                @db.VarChar(30)
+  ward                String?                @db.VarChar(80)
+  boothNumber         String?                @db.VarChar(50)
+  category            String                 @db.VarChar(100)
+  subject             String                 @db.VarChar(200)
+  description         String                 @db.Text
+  departmentName      String?                @db.VarChar(150)
+  officialName        String?                @db.VarChar(150)
+  officialDesignation String?                @db.VarChar(120)
+  officialPhone       String?                @db.VarChar(20)
+  officialRefNo       String?                @db.VarChar(80)
+  forwardedAt         DateTime?
+  status              GrievanceStatus        @default(OPEN)
+  resolutionSummary   String?                @db.Text
+  resolvedAt          DateTime?
+  autoSmsSent         Boolean                @default(false)
+  smsNotificationText String?                @db.Text
+  smsSentAt           DateTime?
+  notifyChannel       GrievanceNotifyChannel @default(SMS)
+  handledById         String?                @db.VarChar(36)
+  handledBy           User?                  @relation("HandledGrievances", fields: [handledById], references: [id], onDelete: SetNull)
+  handledByName       String                 @db.VarChar(150)
+  createdAt           DateTime               @default(now())
+  updatedAt           DateTime               @updatedAt
+
+  @@unique([organizationId, grievanceNumber], map: "cg_org_gno_key")
+  @@index([organizationId, status, createdAt], map: "cg_org_stat_crt_idx")
+  @@index([organizationId, departmentName], map: "cg_org_dept_idx")
+  @@map("constituency_grievances")
 }

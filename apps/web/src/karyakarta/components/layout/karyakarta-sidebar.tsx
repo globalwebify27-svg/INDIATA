@@ -26,6 +26,7 @@ import {
   BookOpen,
   BellRing,
   ShieldCheck,
+  Landmark,
 } from "lucide-react";
 import { useKaryakartaAuth } from "../../context/karyakarta-auth-context";
 import { useKaryakartaLanguage } from "../../context/karyakarta-language-context";
@@ -68,6 +69,7 @@ export function KaryakartaSidebar({
     { href: "/karyakarta/slip-analytics", label: "Slip Analytics", icon: BarChart3 },
     { href: "/karyakarta/knowledge-center", label: "Knowledge Center & Forms", icon: BookOpen },
     { href: "/karyakarta/compliance", label: "ECI Expense & DPDP", icon: ShieldCheck },
+    { href: "/karyakarta/pr-office", label: "PR Office & Schemes", icon: Landmark },
     { href: "/karyakarta/activity-history", label: t("nav.activity_history", "Activity History"), icon: History },
     { href: "/karyakarta/profile", label: t("nav.profile", "Profile & Settings"), icon: UserCheck },
   ];

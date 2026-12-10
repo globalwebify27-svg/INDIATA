@@ -65,6 +65,11 @@ export const PERMISSIONS = {
   COMPLIANCE_VIEW: "compliance.view",
   COMPLIANCE_EXPENSES_MANAGE: "compliance.expenses.manage",
   COMPLIANCE_DPDP_MANAGE: "compliance.dpdp.manage",
+
+  // Phase 6: Post-Election Constituency PR Office CRM
+  PR_OFFICE_VIEW: "pr.office.view",
+  PR_SCHEMES_MANAGE: "pr.schemes.manage",
+  PR_GRIEVANCES_MANAGE: "pr.grievances.manage",
 } as const;
 
 export type PermissionCode = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
