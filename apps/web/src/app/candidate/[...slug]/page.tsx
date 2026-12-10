@@ -22,9 +22,21 @@ import { HouseholdInfluencersView } from "@/components/candidate/modules/househo
 import { HarkatObjectionsView } from "@/components/candidate/modules/harkat-objections-view";
 import { SlipAnalyticsView } from "@/components/candidate/modules/slip-analytics-view";
 import { KnowledgeCenterView } from "@/components/candidate/modules/knowledge-center-view";
+import { LiveQueueAlertsView } from "@/components/candidate/modules/live-queue-alerts-view";
+import { MicroIssueBriefingsView } from "@/components/candidate/modules/micro-issue-briefings-view";
 
 export default function CandidateDynamicModulePage() {
   const pathname = usePathname();
+
+  // Phase 3: Election Day Live Queue Status & Predictive Alerts
+  if (pathname.includes("/live-queue")) {
+    return <LiveQueueAlertsView portalMode="CANDIDATE" />;
+  }
+
+  // Phase 3: Micro-Issue Geo-Briefing Cards
+  if (pathname.includes("/briefings")) {
+    return <MicroIssueBriefingsView portalMode="CANDIDATE" />;
+  }
 
   // Live Polling Intelligence & Automated Notification Engine (LPIANE)
   if (pathname.includes("/live-polling") || pathname.includes("/polling")) {

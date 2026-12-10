@@ -24,6 +24,7 @@ import {
   FileWarning,
   BarChart3,
   BookOpen,
+  BellRing,
 } from "lucide-react";
 import { useKaryakartaAuth } from "../../context/karyakarta-auth-context";
 import { useKaryakartaLanguage } from "../../context/karyakarta-language-context";
@@ -47,6 +48,8 @@ export function KaryakartaSidebar({
   const mainNavItems = [
     { href: "/karyakarta/dashboard", label: t("nav.dashboard", "Dashboard"), icon: LayoutDashboard },
     { href: "/karyakarta/live-polling", label: "Live Polling", icon: Radio, badge: "LIVE" },
+    { href: "/karyakarta/live-queue", label: "Live Queue Status", icon: BellRing },
+    { href: "/karyakarta/briefings", label: "Ward Briefings", icon: Sparkles },
     { href: "/karyakarta/search-voter", label: t("nav.search_voter", "Search Voter"), icon: Search },
     { href: "/karyakarta/households", label: "Households & Influencers", icon: Home },
     { href: "/karyakarta/harkat", label: "Harkat Objections", icon: FileWarning },

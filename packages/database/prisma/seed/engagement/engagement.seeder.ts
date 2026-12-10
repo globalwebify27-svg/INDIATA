@@ -16,6 +16,9 @@ import {
   HarkatObjectionStatus,
   KnowledgeCategory,
   KnowledgeElectionTier,
+  BoothQueueLevel,
+  QueueAlertChannel,
+  TurnoutAlertStatus,
 } from "@prisma/client";
 import { SeedLogger } from "../shared/logger";
 import { SeedOptions, SeedResult } from "../shared/types";
@@ -623,6 +626,176 @@ export async function seedEngagement(
       } else {
         logger.recordSkipped("KnowledgeResource", kr.title, "Resource exists");
       }
+    }
+
+    // -------------------------------------------------------------
+    // 10. Phase 3: Live Queue Alerts & Micro-Issue Briefings
+    // -------------------------------------------------------------
+    if (booth101 && booth102) {
+      const queueLogs = [
+        {
+          id: "qlog-kasba-101-low",
+          organizationId: org.id,
+          boothId: booth101.id,
+          boothNumber: booth101.boothNumber,
+          queueLevel: BoothQueueLevel.LOW,
+          estimatedWaitMins: 5,
+          crowdNotes: "Morning rush cleared; zero line near Gate A for senior citizens.",
+          reportedById: karyakarta1?.id ?? null,
+          reportedByName: karyakarta1?.name ?? "Ramesh Kulkarni",
+          autoAlertTriggered: true,
+          notifiedSupportersCount: 4,
+        },
+        {
+          id: "qlog-kasba-102-heavy",
+          organizationId: org.id,
+          boothId: booth102.id,
+          boothNumber: booth102.boothNumber,
+          queueLevel: BoothQueueLevel.HEAVY,
+          estimatedWaitMins: 35,
+          crowdNotes: "Queue backed up outside Nutan Marathi Vidyalaya; shade & water needed.",
+          reportedById: karyakarta1?.id ?? null,
+          reportedByName: karyakarta1?.name ?? "Ramesh Kulkarni",
+          autoAlertTriggered: false,
+          notifiedSupportersCount: 0,
+        },
+      ];
+
+      for (const ql of queueLogs) {
+        const existing = await prisma.boothQueueStatusLog.findUnique({ where: { id: ql.id } });
+        if (!existing) {
+          await prisma.boothQueueStatusLog.create({ data: ql });
+          logger.recordInserted("BoothQueueStatusLog", `Booth #${ql.boothNumber} (${ql.queueLevel})`);
+        } else {
+          logger.recordSkipped("BoothQueueStatusLog", `Booth #${ql.boothNumber}`, "Log exists");
+        }
+      }
+
+      const supporterAlertId = "sqa-kasba-101-01";
+      const existingSqa = await prisma.supporterQueueAlert.findUnique({ where: { id: supporterAlertId } });
+      if (!existingSqa) {
+        await prisma.supporterQueueAlert.create({
+          data: {
+            id: supporterAlertId,
+            organizationId: org.id,
+            queueLogId: "qlog-kasba-101-low",
+            boothNumber: booth101.boothNumber,
+            channel: QueueAlertChannel.WHATSAPP,
+            targetSegment: "UNVOTED_SENIORS_AND_WORKING",
+            recipientCount: 4,
+            messageText:
+              "नमस्कार! बूथ क्र. 101 वर सध्या गर्दी खूप कमी आहे (अंदाजे 5 मिनिटे प्रतीक्षा). कृपया त्वरित मतदान करून लोकशाही बळकट करा!",
+            sampleRecipientsJson: JSON.stringify([
+              { id: voterPatil?.id ?? "voter-kasba-001", name: voterPatil?.fullName ?? "Suresh Patil", age: 62 },
+              { id: voterVerma?.id ?? "voter-kasba-004", name: voterVerma?.fullName ?? "Rajesh Verma", age: 42 },
+            ]),
+          },
+        });
+        logger.recordInserted("SupporterQueueAlert", "Booth #101 Low-Queue Alert");
+      } else {
+        logger.recordSkipped("SupporterQueueAlert", "Booth #101 Low-Queue Alert", "Alert exists");
+      }
+
+      const turnoutAlertId = "twa-kasba-102-11am";
+      const existingTwa = await prisma.turnoutWarRoomAlert.findUnique({ where: { id: turnoutAlertId } });
+      if (!existingTwa) {
+        await prisma.turnoutWarRoomAlert.create({
+          data: {
+            id: turnoutAlertId,
+            organizationId: org.id,
+            boothNumber: booth102.boothNumber,
+            boothName: booth102.boothName,
+            checkpointLabel: "11:00 AM",
+            actualTurnoutPct: 24.5,
+            expectedTurnoutPct: 45.0,
+            gapPct: 20.5,
+            status: TurnoutAlertStatus.OPEN,
+            vehiclesDispatched: 1,
+            actionNotes: "1 e-rickshaw dispatched for senior voters along Kumthekar Road.",
+          },
+        });
+        logger.recordInserted("TurnoutWarRoomAlert", "Booth #102 Lag Alert");
+      } else {
+        logger.recordSkipped("TurnoutWarRoomAlert", "Booth #102 Lag Alert", "Turnout alert exists");
+      }
+    }
+
+    const briefings = [
+      {
+        id: "brief-kasba-ward12",
+        organizationId: org.id,
+        wardCode: "Ward 12",
+        areaName: "Ward 12 • Kasba Peth North (Ganesh Mandir Belt)",
+        latitude: 18.5196,
+        longitude: 73.8553,
+        radiusMeters: 500,
+        totalVoters: 1420,
+        householdsCount: 410,
+        firstTimeYouthCount: 185,
+        seniorCitizensCount: 230,
+        topIssueCategory: "WATER_SUPPLY",
+        topIssueSharePct: 58.0,
+        issueBreakdownJson: JSON.stringify([
+          { category: "WATER_SUPPLY", count: 14, sharePct: 58 },
+          { category: "SANITATION", count: 6, sharePct: 25 },
+          { category: "PARKING", count: 4, sharePct: 17 },
+        ]),
+        briefingSummary:
+          "Approaching Ward 12 (Kasba Peth North): 1,420 voters (410 households), 185 youth & 230 seniors. 58% of recorded issues cite morning low-pressure water supply near Tambat Ali.",
+      },
+      {
+        id: "brief-kasba-ward18",
+        organizationId: org.id,
+        wardCode: "Ward 18",
+        areaName: "Ward 18 • Shaniwar Peth & Narayan Peth",
+        latitude: 18.5162,
+        longitude: 73.8498,
+        radiusMeters: 500,
+        totalVoters: 1680,
+        householdsCount: 495,
+        firstTimeYouthCount: 260,
+        seniorCitizensCount: 310,
+        topIssueCategory: "ROADS_AND_TRAFFIC",
+        topIssueSharePct: 46.0,
+        issueBreakdownJson: JSON.stringify([
+          { category: "ROADS_AND_TRAFFIC", count: 11, sharePct: 46 },
+          { category: "REDEVELOPMENT_NOC", count: 8, sharePct: 33 },
+          { category: "STREETLIGHTS", count: 5, sharePct: 21 },
+        ]),
+        briefingSummary:
+          "Approaching Ward 18 (Shaniwar Peth): 1,680 voters (495 households), 260 first-time/youth voters & 310 seniors. Focus on narrow lane traffic congestion & old wada redevelopment NOC delays.",
+      },
+    ];
+
+    for (const card of briefings) {
+      const existing = await prisma.candidateBriefingCard.findUnique({ where: { id: card.id } });
+      if (!existing) {
+        await prisma.candidateBriefingCard.create({ data: card });
+        logger.recordInserted("CandidateBriefingCard", card.wardCode);
+      } else {
+        logger.recordSkipped("CandidateBriefingCard", card.wardCode, "Briefing exists");
+      }
+    }
+
+    const notifLogId = "bnl-kasba-ward12-01";
+    const existingBnl = await prisma.briefingNotificationLog.findUnique({ where: { id: notifLogId } });
+    if (!existingBnl) {
+      await prisma.briefingNotificationLog.create({
+        data: {
+          id: notifLogId,
+          organizationId: org.id,
+          briefingCardId: "brief-kasba-ward12",
+          candidateUserId: candidateAdmin?.id ?? null,
+          latitude: 18.5199,
+          longitude: 73.8551,
+          distanceMeters: 42,
+          messageText:
+            "Geofence Briefing [Ward 12 • 42m away]: 58% voters flagged morning water-pressure drops; 230 senior citizens & 185 youth registered.",
+        },
+      });
+      logger.recordInserted("BriefingNotificationLog", "Ward 12 Geofence Ping");
+    } else {
+      logger.recordSkipped("BriefingNotificationLog", "Ward 12 Geofence Ping", "Notification log exists");
     }
 
     logger.info("✓ Engagement domain seeder finished.");

@@ -27,6 +27,8 @@ import {
   FileWarning,
   Printer,
   BookOpen,
+  BellRing,
+  Sparkles,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useAuth } from "@/context/auth-context";
@@ -76,6 +78,20 @@ export const NAV_GROUPS: NavGroupConfig[] = [
         icon: Radio,
         iconColor: "text-emerald-400",
         pulseDot: true,
+      },
+      {
+        key: "live-queue",
+        label: "Live Queue & Alerts",
+        href: "/candidate/live-queue",
+        icon: BellRing,
+        iconColor: "text-emerald-400",
+      },
+      {
+        key: "briefings",
+        label: "Micro-Issue Briefings",
+        href: "/candidate/briefings",
+        icon: Sparkles,
+        iconColor: "text-cyan-400",
       },
       {
         key: "field-map",

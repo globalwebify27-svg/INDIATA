@@ -230,6 +230,24 @@ enum KnowledgeElectionTier {
   LOK_SABHA
 }
 
+enum BoothQueueLevel {
+  NO_QUEUE
+  LOW
+  MEDIUM
+  HEAVY
+}
+
+enum QueueAlertChannel {
+  WHATSAPP
+  SMS
+}
+
+enum TurnoutAlertStatus {
+  OPEN
+  DISPATCHED_VEHICLES
+  RESOLVED
+}
+
 // =============================================================
 // MULTI-TENANCY & FRANCHISE COMMERCIAL ENTITIES
 // =============================================================
@@ -273,6 +291,11 @@ model Organization {
   influencerOutreachLogs    InfluencerOutreachLog[]
   voterObjections           VoterObjection[]
   knowledgeResources        KnowledgeResource[]
+  boothQueueLogs            BoothQueueStatusLog[]
+  supporterQueueAlerts      SupporterQueueAlert[]
+  turnoutWarRoomAlerts      TurnoutWarRoomAlert[]
+  candidateBriefingCards    CandidateBriefingCard[]
+  briefingNotificationLogs  BriefingNotificationLog[]
   
   createdAt             DateTime               @default(now())
   updatedAt             DateTime               @updatedAt
@@ -401,6 +424,9 @@ model User {
   influencerOutreachLogs         InfluencerOutreachLog[]         @relation("OutreachContactedBy")
   flaggedObjections              VoterObjection[]                @relation("FlaggedObjections")
   reviewedObjections             VoterObjection[]                @relation("ReviewedObjections")
+  reportedQueueLogs              BoothQueueStatusLog[]           @relation("ReportedQueueLogs")
+  resolvedTurnoutAlerts          TurnoutWarRoomAlert[]           @relation("ResolvedTurnoutAlerts")
+  briefingNotificationLogs       BriefingNotificationLog[]       @relation("CandidateBriefingRecipient")
   
   createdAt             DateTime               @default(now())
   updatedAt             DateTime               @updatedAt
@@ -675,6 +701,7 @@ model PollingBooth {
   voters                  Voter[]
   hourlyLogs              BoothHourlyTurnoutLog[]
   rollEntries             ElectoralRollEntry[]
+  queueStatusLogs         BoothQueueStatusLog[]
   
   createdAt               DateTime                @default(now())
   updatedAt               DateTime                @updatedAt
@@ -1390,4 +1417,120 @@ model KnowledgeResource {
   @@index([electionTier, category, isActive])
   @@index([organizationId, isActive])
   @@map("knowledge_resources")
+}
+
+// =============================================================
+// PHASE 3: LIVE QUEUE STATUS ALERTS & MICRO-ISSUE BRIEFINGS
+// =============================================================
+
+model BoothQueueStatusLog {
+  id                       String                @id @default(uuid()) @db.VarChar(36)
+  organizationId           String                @db.VarChar(36)
+  organization             Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  boothId                  String                @db.VarChar(36)
+  booth                    PollingBooth          @relation(fields: [boothId], references: [id], onDelete: Cascade)
+  boothNumber              String                @db.VarChar(50)
+  queueLevel               BoothQueueLevel       @default(LOW)
+  estimatedWaitMins        Int                   @default(5)
+  crowdNotes               String?               @db.VarChar(255)
+  reportedById             String?               @db.VarChar(36)
+  reportedBy               User?                 @relation("ReportedQueueLogs", fields: [reportedById], references: [id], onDelete: SetNull)
+  reportedByName           String                @db.VarChar(150)
+  autoAlertTriggered       Boolean               @default(false)
+  notifiedSupportersCount  Int                   @default(0)
+  recordedAt               DateTime              @default(now())
+
+  supporterAlerts          SupporterQueueAlert[]
+
+  @@index([organizationId, boothNumber, recordedAt], map: "bqsl_org_booth_rec_idx")
+  @@index([organizationId, queueLevel, recordedAt], map: "bqsl_org_lvl_rec_idx")
+  @@map("booth_queue_status_logs")
+}
+
+model SupporterQueueAlert {
+  id                   String               @id @default(uuid()) @db.VarChar(36)
+  organizationId       String               @db.VarChar(36)
+  organization         Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  queueLogId           String?              @db.VarChar(36)
+  queueLog             BoothQueueStatusLog? @relation(fields: [queueLogId], references: [id], onDelete: SetNull)
+  boothNumber          String               @db.VarChar(50)
+  channel              QueueAlertChannel    @default(WHATSAPP)
+  targetSegment        String               @db.VarChar(60)
+  recipientCount       Int                  @default(0)
+  messageText          String               @db.Text
+  sampleRecipientsJson String?              @db.Text
+  sentAt               DateTime             @default(now())
+
+  @@index([organizationId, boothNumber, sentAt])
+  @@map("supporter_queue_alerts")
+}
+
+model TurnoutWarRoomAlert {
+  id                 String             @id @default(uuid()) @db.VarChar(36)
+  organizationId     String             @db.VarChar(36)
+  organization       Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  boothNumber        String             @db.VarChar(50)
+  boothName          String             @db.VarChar(255)
+  checkpointLabel    String             @db.VarChar(50)
+  actualTurnoutPct   Decimal            @db.Decimal(5, 2)
+  expectedTurnoutPct Decimal            @db.Decimal(5, 2)
+  gapPct             Decimal            @db.Decimal(5, 2)
+  status             TurnoutAlertStatus @default(OPEN)
+  vehiclesDispatched Int                @default(0)
+  actionNotes        String?            @db.Text
+  resolvedById       String?            @db.VarChar(36)
+  resolvedBy         User?              @relation("ResolvedTurnoutAlerts", fields: [resolvedById], references: [id], onDelete: SetNull)
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  @@index([organizationId, status, createdAt])
+  @@index([organizationId, boothNumber])
+  @@map("turnout_war_room_alerts")
+}
+
+model CandidateBriefingCard {
+  id                   String                    @id @default(uuid()) @db.VarChar(36)
+  organizationId       String                    @db.VarChar(36)
+  organization         Organization              @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  wardCode             String                    @db.VarChar(80)
+  areaName             String                    @db.VarChar(150)
+  latitude             Decimal?                  @db.Decimal(10, 7)
+  longitude            Decimal?                  @db.Decimal(10, 7)
+  radiusMeters         Int                       @default(500)
+  totalVoters          Int                       @default(0)
+  householdsCount      Int                       @default(0)
+  firstTimeYouthCount  Int                       @default(0)
+  seniorCitizensCount  Int                       @default(0)
+  topIssueCategory     String                    @db.VarChar(100)
+  topIssueSharePct     Decimal                   @default(0) @db.Decimal(5, 2)
+  issueBreakdownJson   String                    @db.Text
+  briefingSummary      String                    @db.Text
+  lastTriggeredAt      DateTime?
+  generatedAt          DateTime                  @default(now())
+  updatedAt            DateTime                  @updatedAt
+
+  notifications        BriefingNotificationLog[]
+
+  @@unique([organizationId, wardCode])
+  @@index([organizationId, topIssueSharePct])
+  @@map("candidate_briefing_cards")
+}
+
+model BriefingNotificationLog {
+  id              String                @id @default(uuid()) @db.VarChar(36)
+  organizationId  String                @db.VarChar(36)
+  organization    Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  briefingCardId  String                @db.VarChar(36)
+  briefingCard    CandidateBriefingCard @relation(fields: [briefingCardId], references: [id], onDelete: Cascade)
+  candidateUserId String?               @db.VarChar(36)
+  candidateUser   User?                 @relation("CandidateBriefingRecipient", fields: [candidateUserId], references: [id], onDelete: SetNull)
+  latitude        Decimal?              @db.Decimal(10, 7)
+  longitude       Decimal?              @db.Decimal(10, 7)
+  distanceMeters  Int?
+  messageText     String                @db.Text
+  triggeredAt     DateTime              @default(now())
+
+  @@index([organizationId, briefingCardId, triggeredAt], map: "bnl_org_card_trig_idx")
+  @@index([organizationId, candidateUserId])
+  @@map("briefing_notification_logs")
 }

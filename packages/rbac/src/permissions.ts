@@ -55,6 +55,11 @@ export const PERMISSIONS = {
   SLIPS_ANALYTICS_VIEW: "slips.analytics.view",
   KNOWLEDGE_VIEW: "knowledge.view",
   KNOWLEDGE_MANAGE: "knowledge.manage",
+
+  // Phase 3: Live Queue Alerts & Micro-Issue Briefings
+  POLLING_QUEUE_MANAGE: "polling.queue.manage",
+  BRIEFINGS_VIEW: "briefings.view",
+  BRIEFINGS_TRIGGER: "briefings.trigger",
 } as const;
 
 export type PermissionCode = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
