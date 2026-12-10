@@ -350,7 +350,7 @@ const CRITICAL_ALERTS: CriticalAlert[] = [
     affectedArea: "Prabhaag 12 & 14 (3 Polling Stations, 3,420 Electors)",
     timestamp: "12m ago",
     actionLabel: "Dispatch Surge Squad ->",
-    actionHref: "/field-map",
+    actionHref: "/candidate/field-map",
   },
   {
     id: "alt-02",
@@ -362,7 +362,7 @@ const CRITICAL_ALERTS: CriticalAlert[] = [
     affectedArea: "Dahanukar Colony, Kothrud (Booth #102 & #103)",
     timestamp: "24m ago",
     actionLabel: "Open Ticket Desk ->",
-    actionHref: "/office/tickets",
+    actionHref: "/candidate/office/tickets",
   },
   {
     id: "alt-03",
@@ -374,7 +374,7 @@ const CRITICAL_ALERTS: CriticalAlert[] = [
     affectedArea: "Ward 14 - Shivajinagar Gaothan",
     timestamp: "1h ago",
     actionLabel: "Reassign Cadre ->",
-    actionHref: "/users",
+    actionHref: "/candidate/users",
   },
 ];
 
@@ -478,7 +478,7 @@ export default function CandidateWarRoomDashboard() {
         target: "Target Indicator: 1,240 records pending review",
         classification: "Classification: Awaiting sync approval",
         actionText: "Review Update Requests ->",
-        actionHref: "/voters",
+        actionHref: "/candidate/voters",
       },
       {
         id: "sug-2",
@@ -489,7 +489,7 @@ export default function CandidateWarRoomDashboard() {
         target: "Target Indicator: 18 booths covered in records",
         classification: "Classification: Prior election blueprint",
         actionText: "View Historical Strategy ->",
-        actionHref: "/strategy",
+        actionHref: "/candidate/strategy",
       },
       {
         id: "sug-3",
@@ -500,7 +500,7 @@ export default function CandidateWarRoomDashboard() {
         target: "Target Indicator: 2,450 matching records",
         classification: "Classification: Incomplete contact roll",
         actionText: "View Filtered Voters ->",
-        actionHref: "/voters",
+        actionHref: "/candidate/voters",
       },
     ],
     []
@@ -900,7 +900,7 @@ export default function CandidateWarRoomDashboard() {
         </div>
 
         <Link
-          href="/field-map"
+          href="/candidate/field-map"
           className="px-4 py-2 bg-[#F59E0B] hover:bg-[#D97706] text-white rounded-xl text-xs font-bold shadow-sm shadow-amber-500/20 cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
         >
           <span>Dispatch on Live Map</span>
@@ -1062,7 +1062,7 @@ export default function CandidateWarRoomDashboard() {
             </div>
 
             <Link
-              href="/field-map"
+              href="/candidate/field-map"
               className="text-xs font-bold text-blue-600 hover:text-blue-700 flex items-center gap-1 self-start sm:self-auto cursor-pointer"
             >
               <span>Expand Interactive Full Map</span>
@@ -1535,7 +1535,7 @@ export default function CandidateWarRoomDashboard() {
 
           <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
             <span className="text-slate-500">Primary Demographic: <strong>General + OBC (62.1%)</strong></span>
-            <Link href="/voters" className="font-bold text-blue-600 hover:text-blue-700">
+            <Link href="/candidate/voters" className="font-bold text-blue-600 hover:text-blue-700">
               Filter Roll by Caste &rarr;
             </Link>
           </div>
@@ -1783,7 +1783,7 @@ export default function CandidateWarRoomDashboard() {
                   </td>
                   <td className="py-3 px-3 text-right">
                     <Link
-                      href={`/voters?booth=${booth.boothNumber}`}
+                      href={`/candidate/voters?booth=${booth.boothNumber}`}
                       className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-[11px] shadow-2xs"
                     >
                       Inspect Roll
@@ -1902,7 +1902,7 @@ export default function CandidateWarRoomDashboard() {
                     </td>
                     <td className="py-3 px-3 text-right">
                       <Link
-                        href={`/voters?booth=${booth.boothNumber}`}
+                        href={`/candidate/voters?booth=${booth.boothNumber}`}
                         className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-[11px]"
                       >
                         Inspect Roll
@@ -2005,7 +2005,7 @@ export default function CandidateWarRoomDashboard() {
               </div>
               <p className="text-xs text-slate-500 mt-0.5">Constituency grievances logged via Candidate Office Helpdesk.</p>
             </div>
-            <Link href="/office/tickets" className="text-xs font-bold text-blue-600 hover:text-blue-700">
+            <Link href="/candidate/office/tickets" className="text-xs font-bold text-blue-600 hover:text-blue-700">
               Open Ticket Desk &rarr;
             </Link>
           </div>
@@ -3165,7 +3165,7 @@ export default function CandidateWarRoomDashboard() {
                 Real-time feedback collected by booth karyakartas, WhatsApp citizen lines, and outbound IVR calls.
               </p>
             </div>
-            <Link href="/feedback" className="text-xs font-bold text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300">
+            <Link href="/candidate/feedback" className="text-xs font-bold text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300">
               Open Live Feedback Hub &rarr;
             </Link>
           </div>
@@ -3220,7 +3220,7 @@ export default function CandidateWarRoomDashboard() {
                 Constituency-wide throughput of printed, digital WhatsApp slips, and door-to-door handovers.
               </p>
             </div>
-            <Link href="/voters" className="text-xs font-bold text-blue-600 hover:text-blue-700">
+            <Link href="/candidate/voters" className="text-xs font-bold text-blue-600 hover:text-blue-700">
               Launch Slip Batch Generator &rarr;
             </Link>
           </div>

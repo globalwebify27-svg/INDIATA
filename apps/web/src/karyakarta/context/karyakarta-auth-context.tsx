@@ -30,20 +30,9 @@ export function KaryakartaAuthProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
 
-  // Read authenticated Karyakarta profile from localStorage first, else null
-  const [user, setUser] = useState<KaryakartaUser | null>(() => {
-    if (typeof window !== "undefined") {
-      const saved = localStorage.getItem("karyakarta_user");
-      if (saved) {
-        try {
-          return JSON.parse(saved);
-        } catch {
-          // ignore parsing error
-        }
-      }
-    }
-    return null;
-  });
+  // Initialize null on both SSR and initial client render to avoid Next.js hydration mismatches;
+  // cached localStorage user is hydrated inside useEffect below.
+  const [user, setUser] = useState<KaryakartaUser | null>(null);
 
   const [isLoading, setIsLoading] = useState(true);
 
@@ -52,6 +41,15 @@ export function KaryakartaAuthProvider({ children }: { children: ReactNode }) {
     if (typeof window === "undefined") {
       setIsLoading(false);
       return;
+    }
+
+    const saved = localStorage.getItem("karyakarta_user");
+    if (saved) {
+      try {
+        setUser(JSON.parse(saved));
+      } catch {
+        // ignore parsing error
+      }
     }
 
     const token = localStorage.getItem("rajtantra_access_token");
