@@ -29,6 +29,7 @@ import {
   BookOpen,
   BellRing,
   Sparkles,
+  ShieldCheck,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useAuth } from "@/context/auth-context";
@@ -194,6 +195,13 @@ export const NAV_GROUPS: NavGroupConfig[] = [
         href: "/candidate/knowledge-center",
         icon: BookOpen,
         iconColor: "text-indigo-400",
+      },
+      {
+        key: "compliance",
+        label: "ECI Expense & DPDP",
+        href: "/candidate/compliance",
+        icon: ShieldCheck,
+        iconColor: "text-emerald-400",
       },
       {
         key: "subscriptions",

@@ -60,6 +60,11 @@ export const PERMISSIONS = {
   POLLING_QUEUE_MANAGE: "polling.queue.manage",
   BRIEFINGS_VIEW: "briefings.view",
   BRIEFINGS_TRIGGER: "briefings.trigger",
+
+  // Phase 4: ECI Expense & DPDP Compliance Guardrails
+  COMPLIANCE_VIEW: "compliance.view",
+  COMPLIANCE_EXPENSES_MANAGE: "compliance.expenses.manage",
+  COMPLIANCE_DPDP_MANAGE: "compliance.dpdp.manage",
 } as const;
 
 export type PermissionCode = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];

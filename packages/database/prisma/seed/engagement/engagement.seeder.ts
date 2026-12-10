@@ -19,6 +19,11 @@ import {
   BoothQueueLevel,
   QueueAlertChannel,
   TurnoutAlertStatus,
+  ExpenseCategory,
+  ExpensePaymentMode,
+  ExpenseApprovalStatus,
+  DpdpRequestType,
+  DpdpRequestStatus,
 } from "@prisma/client";
 import { SeedLogger } from "../shared/logger";
 import { SeedOptions, SeedResult } from "../shared/types";
@@ -796,6 +801,180 @@ export async function seedEngagement(
       logger.recordInserted("BriefingNotificationLog", "Ward 12 Geofence Ping");
     } else {
       logger.recordSkipped("BriefingNotificationLog", "Ward 12 Geofence Ping", "Notification log exists");
+    }
+
+    // -------------------------------------------------------------
+    // 11. Phase 4: ECI Expense Tracker & DPDP Compliance Guardrails
+    // -------------------------------------------------------------
+    const existingExpCfg = await prisma.campaignExpenseConfig.findUnique({
+      where: { organizationId: org.id },
+    });
+    if (!existingExpCfg) {
+      await prisma.campaignExpenseConfig.create({
+        data: {
+          id: "cec-kasba-2026",
+          organizationId: org.id,
+          electionTier: "ASSEMBLY",
+          statutoryLimitInr: 4000000.0,
+          alertThresholdPct: 80,
+          bankAccountLast4: "4821",
+          roSubmissionDesk: "Kasba Peth Assembly RO Office, Pune",
+          updatedById: candidateAdmin?.id ?? null,
+        },
+      });
+      logger.recordInserted("CampaignExpenseConfig", "Kasba Peth 40L Cap");
+    } else {
+      logger.recordSkipped("CampaignExpenseConfig", "Kasba Peth 40L Cap", "Config exists");
+    }
+
+    const expenseEntries = [
+      {
+        id: "cee-kasba-01",
+        organizationId: org.id,
+        category: ExpenseCategory.RALLY_STAGE,
+        title: "Janashirwad Kickoff Sabha Stage, Pandal & Sound",
+        vendorName: "Sahyadri Mandap & Acoustics Pvt Ltd",
+        amountInr: 1250000.0,
+        expenseDate: new Date("2026-12-01"),
+        paymentMode: ExpensePaymentMode.ELECTION_BANK_ACCOUNT,
+        invoiceNumber: "INV-2026-014",
+        mccApproved: true,
+        boothNumber: "101",
+        notes: "Suvidha RO approval attached (#SUV-2026-881).",
+        approvalStatus: ExpenseApprovalStatus.VERIFIED_FOR_ECI,
+        loggedById: candidateAdmin?.id ?? null,
+        loggedByName: candidateAdmin?.name ?? "Anand Shinde",
+        verifiedById: candidateAdmin?.id ?? null,
+      },
+      {
+        id: "cee-kasba-02",
+        organizationId: org.id,
+        category: ExpenseCategory.BANNERS_POSTERS,
+        title: "Eco-Friendly Cloth Hoardings & Booth Flex Kits",
+        vendorName: "Deccan Print & Signage Works",
+        amountInr: 820000.0,
+        expenseDate: new Date("2026-12-03"),
+        paymentMode: ExpensePaymentMode.CHEQUE,
+        invoiceNumber: "DEC-2026-409",
+        mccApproved: true,
+        boothNumber: null,
+        notes: "Sec 127A printer name & quantity printed on all units.",
+        approvalStatus: ExpenseApprovalStatus.VERIFIED_FOR_ECI,
+        loggedById: candidateAdmin?.id ?? null,
+        loggedByName: candidateAdmin?.name ?? "Anand Shinde",
+        verifiedById: candidateAdmin?.id ?? null,
+      },
+      {
+        id: "cee-kasba-03",
+        organizationId: org.id,
+        category: ExpenseCategory.VEHICLES_FUEL,
+        title: "12 Campaign E-Autos & Padyatra Publicity Vans",
+        vendorName: "Pune Mobility Campaign Fleet",
+        amountInr: 560000.0,
+        expenseDate: new Date("2026-12-05"),
+        paymentMode: ExpensePaymentMode.ELECTION_BANK_ACCOUNT,
+        invoiceNumber: "PMC-902",
+        mccApproved: true,
+        boothNumber: "102",
+        notes: "RO vehicle permit passes displayed on windshields.",
+        approvalStatus: ExpenseApprovalStatus.RECORDED,
+        loggedById: karyakarta1?.id ?? null,
+        loggedByName: karyakarta1?.name ?? "Ramesh Kulkarni",
+        verifiedById: null,
+      },
+      {
+        id: "cee-kasba-04",
+        organizationId: org.id,
+        category: ExpenseCategory.SOCIAL_MEDIA_ADS,
+        title: "MCMC Certified Marathi Video & Local Reels Boost",
+        vendorName: "Lokmat Digital Campaign Desk",
+        amountInr: 320000.0,
+        expenseDate: new Date("2026-12-07"),
+        paymentMode: ExpensePaymentMode.UPI,
+        invoiceNumber: "LD-7721",
+        mccApproved: true,
+        boothNumber: null,
+        notes: "MCMC pre-certification #MCMC-PUNE-312 approved.",
+        approvalStatus: ExpenseApprovalStatus.VERIFIED_FOR_ECI,
+        loggedById: candidateAdmin?.id ?? null,
+        loggedByName: candidateAdmin?.name ?? "Anand Shinde",
+        verifiedById: candidateAdmin?.id ?? null,
+      },
+    ];
+
+    for (const exp of expenseEntries) {
+      const existing = await prisma.campaignExpenseEntry.findUnique({ where: { id: exp.id } });
+      if (!existing) {
+        await prisma.campaignExpenseEntry.create({ data: exp });
+        logger.recordInserted("CampaignExpenseEntry", exp.title);
+      } else {
+        logger.recordSkipped("CampaignExpenseEntry", exp.title, "Expense exists");
+      }
+    }
+
+    const existingDpdpCfg = await prisma.dpdpComplianceSetting.findUnique({
+      where: { organizationId: org.id },
+    });
+    if (!existingDpdpCfg) {
+      await prisma.dpdpComplianceSetting.create({
+        data: {
+          id: "dpdp-cfg-kasba-2026",
+          organizationId: org.id,
+          encryptionStandard: "AES-256-GCM / TLS 1.3",
+          maskPhoneInExports: true,
+          requireConsentForSurveys: true,
+          retentionDaysPostPoll: 180,
+          dpoName: "Adv. M. V. Deshmukh",
+          dpoEmail: "dpo.kasba@rajtantra-campaign.in",
+          dpoPhone: "+91 20 2445 0011",
+          privacyNoticeText:
+            "Citizen phone numbers and civic grievance records are collected strictly with verbal/digital notice under the Digital Personal Data Protection (DPDP) Act, 2023, encrypted using TLS 1.3 & AES-256-GCM, masked on exports, and retained for 180 days post-election.",
+          lastSecurityAuditAt: new Date(),
+          updatedById: candidateAdmin?.id ?? null,
+        },
+      });
+      logger.recordInserted("DpdpComplianceSetting", "Kasba Peth DPDP Policy");
+    } else {
+      logger.recordSkipped("DpdpComplianceSetting", "Kasba Peth DPDP Policy", "Policy exists");
+    }
+
+    const dpdpLogs = [
+      {
+        id: "dpdp-req-kasba-01",
+        organizationId: org.id,
+        requestType: DpdpRequestType.CONSENT_CAPTURE,
+        citizenName: voterPatil?.fullName ?? "Suresh R. Patil",
+        epicId: voterPatil?.epicNumber ?? "WXE4829100",
+        phoneMasked: "******1223",
+        purposeLabel: "Door-to-door civic welfare & voter slip outreach",
+        status: DpdpRequestStatus.GRANTED,
+        resolutionNotes: "Opted-in to WhatsApp polling booth updates.",
+        recordedById: karyakarta1?.id ?? null,
+        recordedByName: karyakarta1?.name ?? "Ramesh Kulkarni",
+      },
+      {
+        id: "dpdp-req-kasba-02",
+        organizationId: org.id,
+        requestType: DpdpRequestType.DATA_ERASURE,
+        citizenName: voterVerma?.fullName ?? "Rajesh Verma",
+        epicId: voterVerma?.epicNumber ?? "WXE4829102",
+        phoneMasked: "******3001",
+        purposeLabel: "Withdraw mobile contact from campaign SMS list",
+        status: DpdpRequestStatus.PENDING_REVIEW,
+        resolutionNotes: null,
+        recordedById: karyakarta1?.id ?? null,
+        recordedByName: karyakarta1?.name ?? "Ramesh Kulkarni",
+      },
+    ];
+
+    for (const log of dpdpLogs) {
+      const existing = await prisma.dpdpConsentAndRequestLog.findUnique({ where: { id: log.id } });
+      if (!existing) {
+        await prisma.dpdpConsentAndRequestLog.create({ data: log });
+        logger.recordInserted("DpdpConsentAndRequestLog", log.citizenName);
+      } else {
+        logger.recordSkipped("DpdpConsentAndRequestLog", log.citizenName, "DPDP log exists");
+      }
     }
 
     logger.info("✓ Engagement domain seeder finished.");

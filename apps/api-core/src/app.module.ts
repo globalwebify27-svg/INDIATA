@@ -19,6 +19,7 @@ import { HouseholdsModule } from "./modules/households/households.module";
 import { HarkatModule } from "./modules/harkat/harkat.module";
 import { KnowledgeCenterModule } from "./modules/knowledge-center/knowledge-center.module";
 import { BriefingsModule } from "./modules/briefings/briefings.module";
+import { ComplianceModule } from "./modules/compliance/compliance.module";
 import { JwtAuthGuard } from "./common/guards/jwt-auth.guard";
 import { RolesGuard } from "./common/guards/roles.guard";
 import { TransformInterceptor } from "./common/interceptors/transform.interceptor";
@@ -47,6 +48,7 @@ import { RequestIdMiddleware } from "./common/middleware/request-id.middleware";
     HarkatModule,
     KnowledgeCenterModule,
     BriefingsModule,
+    ComplianceModule,
   ],
   providers: [
     // Deny-by-default global JWT authentication guard

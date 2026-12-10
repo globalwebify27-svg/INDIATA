@@ -24,9 +24,15 @@ import { SlipAnalyticsView } from "@/components/candidate/modules/slip-analytics
 import { KnowledgeCenterView } from "@/components/candidate/modules/knowledge-center-view";
 import { LiveQueueAlertsView } from "@/components/candidate/modules/live-queue-alerts-view";
 import { MicroIssueBriefingsView } from "@/components/candidate/modules/micro-issue-briefings-view";
+import { ComplianceGuardrailView } from "@/components/candidate/modules/compliance-guardrail-view";
 
 export default function CandidateDynamicModulePage() {
   const pathname = usePathname();
+
+  // Phase 4: ECI Expense Tracker & DPDP Privacy Guardrail
+  if (pathname.includes("/compliance") || pathname.includes("/expenses")) {
+    return <ComplianceGuardrailView portalMode="CANDIDATE" />;
+  }
 
   // Phase 3: Election Day Live Queue Status & Predictive Alerts
   if (pathname.includes("/live-queue")) {
