@@ -98,6 +98,7 @@ enum TurnoutStatus {
 
 enum SlipChannel {
   WHATSAPP_DIGITAL
+  SMS_DIGITAL
   THERMAL_58MM
   PHYSICAL_DELIVERY
 }
@@ -211,6 +212,24 @@ enum HarkatObjectionStatus {
   REJECTED
 }
 
+enum KnowledgeCategory {
+  ECI_FORM
+  NOMINATION_GUIDE
+  AFFIDAVIT_CHECKLIST
+  PERMISSION_FORMAT
+  MCC_RULE
+  COUNTING_RULE
+  FAQ_PLAYBOOK
+}
+
+enum KnowledgeElectionTier {
+  ALL
+  MUNICIPAL_CORP
+  ZILLA_PARISHAD
+  ASSEMBLY
+  LOK_SABHA
+}
+
 // =============================================================
 // MULTI-TENANCY & FRANCHISE COMMERCIAL ENTITIES
 // =============================================================
@@ -253,6 +272,7 @@ model Organization {
   localInfluencers          LocalInfluencer[]
   influencerOutreachLogs    InfluencerOutreachLog[]
   voterObjections           VoterObjection[]
+  knowledgeResources        KnowledgeResource[]
   
   createdAt             DateTime               @default(now())
   updatedAt             DateTime               @updatedAt
@@ -1088,6 +1108,8 @@ model VoterSlipDispatch {
   voter           Voter         @relation(fields: [voterId], references: [id], onDelete: Cascade)
   channel         SlipChannel
   status          SlipStatus    @default(GENERATED)
+  boothNumber     String?       @db.VarChar(50)
+  batchTag        String?       @db.VarChar(50)
   dispatchedById  String?       @db.VarChar(36)
   dispatchedBy    User?         @relation(fields: [dispatchedById], references: [id], onDelete: SetNull)
   dispatchedAt    DateTime      @default(now())
@@ -1096,6 +1118,10 @@ model VoterSlipDispatch {
   organization    Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@index([organizationId, voterId])
+  @@index([organizationId, dispatchedById, status])
+  @@index([organizationId, boothNumber, status])
+  @@index([organizationId, channel, status])
+  @@index([organizationId, dispatchedAt])
   @@map("voter_slip_dispatches")
 }
 
@@ -1335,4 +1361,33 @@ model KaryakartaNotificationReceipt {
   @@index([recipientId, status])
   @@index([organizationId, recipientId])
   @@map("karyakarta_notification_receipts")
+}
+
+// =============================================================
+// PHASE 2: CANDIDATE KNOWLEDGE CENTER & LEGAL FORMS REPOSITORY
+// =============================================================
+
+model KnowledgeResource {
+  id              String                @id @default(uuid()) @db.VarChar(36)
+  organizationId  String?               @db.VarChar(36)
+  organization    Organization?         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  title           String                @db.VarChar(200)
+  titleLocal      String?               @db.VarChar(200)
+  category        KnowledgeCategory
+  electionTier    KnowledgeElectionTier @default(ALL)
+  formCode        String?               @db.VarChar(40)
+  summary         String                @db.VarChar(500)
+  contentMarkdown String                @db.Text
+  fileUrl         String?               @db.VarChar(500)
+  isOfficialForm  Boolean               @default(false)
+  sortOrder       Int                   @default(100)
+  isActive        Boolean               @default(true)
+
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+
+  @@index([electionTier, category, isActive])
+  @@index([organizationId, isActive])
+  @@map("knowledge_resources")
 }

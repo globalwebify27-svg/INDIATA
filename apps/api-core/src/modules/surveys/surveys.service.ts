@@ -381,6 +381,7 @@ export class SurveysService {
       data: {
         organizationId: tenantId,
         voterId: dto.voterId,
+        boothNumber: voter.boothNumber ?? null,
         channel: dto.channel,
         status: dto.status,
         dispatchedById: dto.dispatchedById || actorId,
@@ -402,19 +403,18 @@ export class SurveysService {
         id: { in: dto.voterIds },
         organizationId: tenantId,
       },
-      select: { id: true },
+      select: { id: true, boothNumber: true },
     });
 
     if (voters.length === 0) {
       throw new BadRequestException("No matching voters found in organization");
     }
 
-    const validVoterIds = voters.map((v) => v.id);
-
     await this.prisma.voterSlipDispatch.createMany({
-      data: validVoterIds.map((vId) => ({
+      data: voters.map((v) => ({
         organizationId: tenantId,
-        voterId: vId,
+        voterId: v.id,
+        boothNumber: v.boothNumber ?? null,
         channel: dto.channel,
         status: dto.status,
         dispatchedById: actorId,
@@ -423,7 +423,7 @@ export class SurveysService {
 
     return {
       success: true,
-      totalDispatched: validVoterIds.length,
+      totalDispatched: voters.length,
       channel: dto.channel,
       status: dto.status,
     };

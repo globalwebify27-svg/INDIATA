@@ -25,6 +25,8 @@ import {
   Radio,
   Home,
   FileWarning,
+  Printer,
+  BookOpen,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useAuth } from "@/context/auth-context";
@@ -162,6 +164,20 @@ export const NAV_GROUPS: NavGroupConfig[] = [
         href: "/candidate/campaigns",
         icon: Megaphone,
         iconColor: "text-rose-400",
+      },
+      {
+        key: "slip-analytics",
+        label: "Slip Distribution Analytics",
+        href: "/candidate/slip-analytics",
+        icon: Printer,
+        iconColor: "text-cyan-400",
+      },
+      {
+        key: "knowledge-center",
+        label: "Knowledge Center & Forms",
+        href: "/candidate/knowledge-center",
+        icon: BookOpen,
+        iconColor: "text-indigo-400",
       },
       {
         key: "subscriptions",

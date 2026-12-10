@@ -32,6 +32,7 @@ async function verifyCounts() {
     localInfluencers: await prisma.localInfluencer.count(),
     influencerOutreachLogs: await prisma.influencerOutreachLog.count(),
     voterObjections: await prisma.voterObjection.count(),
+    knowledgeResources: await prisma.knowledgeResource.count(),
     voters: await prisma.voter.count(),
     surveys: await prisma.voterSurveyRecord.count(),
     turnoutAudits: await prisma.voterTurnoutAudit.count(),

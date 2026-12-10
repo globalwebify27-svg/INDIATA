@@ -14,6 +14,7 @@ export * from "./enums/distributor.enum";
 export * from "./enums/karyakarta-notification.enum";
 export * from "./enums/electoral-roll.enum";
 export * from "./enums/phase1.enum";
+export * from "./enums/phase2.enum";
 
 // Auth & Session
 export * from "./auth/jwt-payload.interface";
@@ -34,3 +35,4 @@ export * from "./validation/distributor.schema";
 export * from "./validation/karyakarta-notification.schema";
 export * from "./validation/electoral-roll.schema";
 export * from "./validation/phase1.schema";
+export * from "./validation/phase2.schema";

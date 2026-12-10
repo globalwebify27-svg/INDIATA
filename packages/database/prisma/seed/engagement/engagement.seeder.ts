@@ -14,6 +14,8 @@ import {
   HarkatObjectionType,
   EciFormType,
   HarkatObjectionStatus,
+  KnowledgeCategory,
+  KnowledgeElectionTier,
 } from "@prisma/client";
 import { SeedLogger } from "../shared/logger";
 import { SeedOptions, SeedResult } from "../shared/types";
@@ -484,6 +486,142 @@ export async function seedEngagement(
         logger.recordInserted("VoterObjection", obj.objectionNumber);
       } else {
         logger.recordSkipped("VoterObjection", obj.objectionNumber, "Objection exists");
+      }
+    }
+
+    // -------------------------------------------------------------
+    // 9. Phase 2: Candidate Knowledge Center & Official Forms Hub
+    // -------------------------------------------------------------
+    const knowledgeItems = [
+      {
+        id: "kr-global-form2b",
+        organizationId: null,
+        title: "Form 2B — Vidhan Sabha Nomination Paper & Checklist",
+        titleLocal: "नमुना २ब — विधानसभा निवडणूक नामनिर्देशन पत्र",
+        category: KnowledgeCategory.ECI_FORM,
+        electionTier: KnowledgeElectionTier.ASSEMBLY,
+        formCode: "FORM-2B",
+        summary: "Official nomination paper format and proposer rules for State Assembly elections.",
+        contentMarkdown:
+          "1. Recognized Party Candidate: Requires 1 proposer from the constituency.\n2. Independent / Unrecognized Party: Requires 10 proposers registered in the constituency roll.\n3. Attach certified electoral roll extract if contesting from another AC.\n4. Deposit: Rs. 10,000 (Rs. 5,000 for SC/ST) via Treasury Challan or cash receipt before RO.\n5. Submit Form A & Form B (for party symbol) before 3:00 PM on last date of filing.",
+        fileUrl: "https://eci.gov.in",
+        isOfficialForm: true,
+        sortOrder: 10,
+      },
+      {
+        id: "kr-global-form2a",
+        organizationId: null,
+        title: "Form 2A — Lok Sabha Parliamentary Nomination Guide",
+        titleLocal: "नमुना २अ — लोकसभा नामनिर्देशन मार्गदर्शक",
+        category: KnowledgeCategory.NOMINATION_GUIDE,
+        electionTier: KnowledgeElectionTier.LOK_SABHA,
+        formCode: "FORM-2A",
+        summary: "Parliamentary constituency nomination procedure, security deposit (Rs. 25,000), and proposer rules.",
+        contentMarkdown:
+          "1. Security Deposit: Rs. 25,000 (Rs. 12,500 for SC/ST).\n2. Maximum 4 sets of nomination papers can be filed.\n3. Separate Bank Account must be opened at least 1 day before nomination filing for all election expenses.",
+        fileUrl: "https://eci.gov.in",
+        isOfficialForm: true,
+        sortOrder: 20,
+      },
+      {
+        id: "kr-global-form26",
+        organizationId: null,
+        title: "Form 26 — Candidate Criminal, Asset & Liability Affidavit",
+        titleLocal: "नमुना २६ — उमेदवार प्रतिज्ञापत्र तपासणी यादी",
+        category: KnowledgeCategory.AFFIDAVIT_CHECKLIST,
+        electionTier: KnowledgeElectionTier.ALL,
+        formCode: "FORM-26",
+        summary: "Mandatory notarized affidavit rules — leaving any column blank risks rejection.",
+        contentMarkdown:
+          "1. Never leave any field blank — write 'NIL' or 'Not Applicable'.\n2. Declare PAN, last 5 years ITR, movable/immovable assets for self, spouse & dependents.\n3. Pending criminal cases must be published in newspapers/TV 3 times as per ECI timeline.\n4. Verify Notary / First-Class Magistrate stamp on every page.",
+        fileUrl: "https://eci.gov.in",
+        isOfficialForm: true,
+        sortOrder: 30,
+      },
+      {
+        id: "kr-global-form678",
+        organizationId: null,
+        title: "ECI Forms 6, 7 & 8 — Roll Addition, Deletion (Harkat) & Correction",
+        titleLocal: "नमुना ६, ७ व ८ — मतदार यादी दुरुस्ती व हरकत अर्ज",
+        category: KnowledgeCategory.ECI_FORM,
+        electionTier: KnowledgeElectionTier.ALL,
+        formCode: "FORM-6/7/8",
+        summary: "Quick reference for adding new voters (Form 6), objecting to duplicate/dead entries (Form 7), and shifting/corrections (Form 8).",
+        contentMarkdown:
+          "• Form 6: New voter registration (Age 18+).\n• Form 7: Objection / deletion of Duplicate (Dubar), Shifted, or Deceased voters.\n• Form 8: Correction of EPIC details, address change, or booth transfer.\nTip: Export compiled dossiers directly from the Claims & Objections (Harkat) module.",
+        fileUrl: "https://voters.eci.gov.in",
+        isOfficialForm: true,
+        sortOrder: 40,
+      },
+      {
+        id: "kr-global-form10",
+        organizationId: null,
+        title: "Form 10 & Form 18 — Polling & Counting Agent Appointment Letters",
+        titleLocal: "नमुना १० व १८ — मतदान व मतमोजणी प्रतिनिधी नेमणूक पत्र",
+        category: KnowledgeCategory.ECI_FORM,
+        electionTier: KnowledgeElectionTier.ALL,
+        formCode: "FORM-10/18",
+        summary: "Appoint authorized Booth-Level Polling Agents (1 + 2 relief) and Counting Table Agents.",
+        contentMarkdown:
+          "1. Polling Agent (Form 10) must be a registered voter in that booth or neighboring booth with valid EPIC.\n2. Agent should reach polling station at least 60 minutes before polling for Mock Poll.\n3. Counting Agent (Form 18) photos & list must be submitted to Returning Officer 3 days before counting.",
+        fileUrl: "https://eci.gov.in",
+        isOfficialForm: true,
+        sortOrder: 50,
+      },
+      {
+        id: "kr-global-vehicle-perm",
+        organizationId: null,
+        title: "Vehicle, Loudspeaker & Rally Permission (Suvidha Format)",
+        titleLocal: "वाहन, ध्वनीक्षेपक व प्रचार सभा परवानगी नमुना",
+        category: KnowledgeCategory.PERMISSION_FORMAT,
+        electionTier: KnowledgeElectionTier.MUNICIPAL_CORP,
+        formCode: "SUVIDHA-PERM",
+        summary: "Single-window checklist for campaign vehicle passes, loudspeaker timings (6 AM–10 PM), and ward rallies.",
+        contentMarkdown:
+          "1. Apply at least 48 hours prior via Suvidha / Ward RO Desk.\n2. Attach Vehicle RC, Insurance, Driver License, and Fire NOC (for pandals).\n3. Loudspeaker permitted only between 6:00 AM and 10:00 PM.\n4. Log all approved vehicle & rally expenses in the ECI Expense Ledger.",
+        fileUrl: "https://suvidha.eci.gov.in",
+        isOfficialForm: false,
+        sortOrder: 60,
+      },
+      {
+        id: "kr-global-mcc",
+        organizationId: null,
+        title: "Model Code of Conduct (MCC) — Campaign Dos & Don'ts",
+        titleLocal: "आदर्श आचारसंहिता (MCC) — काय करावे व काय टाळावे",
+        category: KnowledgeCategory.MCC_RULE,
+        electionTier: KnowledgeElectionTier.ALL,
+        formCode: "MCC-GUIDE",
+        summary: "Essential compliance playbook to avoid MCC notices during campaigning and silence period.",
+        contentMarkdown:
+          "DOs:\n• Print publisher/printer name and quantity on all pamphlets & posters (Sec 127A).\n• Obtain prior media certification (MCMC) for TV/radio/social-media paid ads.\nDON'Ts:\n• No campaigning inside religious places or using government machinery.\n• Complete halt of public meetings & bulk SMS/voice campaigns 48 hours before poll close (Silence Period).",
+        fileUrl: null,
+        isOfficialForm: false,
+        sortOrder: 70,
+      },
+      {
+        id: "kr-global-zp-guide",
+        organizationId: null,
+        title: "Zilla Parishad & Panchayat Samiti Nomination & Counting Rules",
+        titleLocal: "जिल्हा परिषद व पंचायत समिती निवडणूक नियम मार्गदर्शिका",
+        category: KnowledgeCategory.COUNTING_RULE,
+        electionTier: KnowledgeElectionTier.ZILLA_PARISHAD,
+        formCode: "SEC-ZP-RULES",
+        summary: "State Election Commission rules for Zilla Parishad wards, caste validity certificate norms & counting.",
+        contentMarkdown:
+          "1. For reserved seats, attach Caste Certificate and Caste Validity Certificate (or receipt as permitted by SEC).\n2. Two-child norm declaration & property tax/house tax No-Dues certificate from Gram Panchayat.\n3. Verify Form 17C (Account of Votes Recorded) at every booth before signing off on EVM seal.",
+        fileUrl: null,
+        isOfficialForm: false,
+        sortOrder: 80,
+      },
+    ];
+
+    for (const kr of knowledgeItems) {
+      const existing = await prisma.knowledgeResource.findUnique({ where: { id: kr.id } });
+      if (!existing) {
+        await prisma.knowledgeResource.create({ data: kr });
+        logger.recordInserted("KnowledgeResource", kr.title);
+      } else {
+        logger.recordSkipped("KnowledgeResource", kr.title, "Resource exists");
       }
     }
 

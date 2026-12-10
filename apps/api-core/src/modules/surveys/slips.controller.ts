@@ -11,6 +11,7 @@ import {
   HttpStatus,
 } from "@nestjs/common";
 import { SurveysService } from "./surveys.service";
+import { SlipAnalyticsService } from "./slip-analytics.service";
 import { TenantIsolationGuard } from "../../common/guards/tenant-isolation.guard";
 import { TenantId } from "../../common/decorators/tenant.decorator";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
@@ -27,12 +28,49 @@ import {
   BulkSlipDispatchDtoSchema,
   UpdateSlipStatusDto,
   UpdateSlipStatusDtoSchema,
+  SlipAnalyticsQueryDto,
+  SlipAnalyticsQueryDtoSchema,
+  FilteredBulkSlipDispatchDto,
+  FilteredBulkSlipDispatchDtoSchema,
 } from "@rajtantra/common-types";
 
 @Controller("slips")
 @UseGuards(TenantIsolationGuard)
 export class SlipsController {
-  constructor(private readonly surveysService: SurveysService) {}
+  constructor(
+    private readonly surveysService: SurveysService,
+    private readonly slipAnalyticsService: SlipAnalyticsService,
+  ) {}
+
+  /**
+   * Phase 2 Command-Center Slip Distribution Analytics Dashboard.
+   */
+  @Get("analytics")
+  @HttpCode(HttpStatus.OK)
+  @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN, UserRole.KARYAKARTA)
+  async getAnalyticsDashboard(
+    @TenantId() tenantId: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Query(new ZodValidationPipe(SlipAnalyticsQueryDtoSchema))
+    query: SlipAnalyticsQueryDto,
+  ) {
+    return this.slipAnalyticsService.getAnalyticsDashboard(tenantId, user, query);
+  }
+
+  /**
+   * Phase 2 Filtered Bulk Digital / Thermal Slip Dispatch.
+   */
+  @Post("dispatch-filtered")
+  @HttpCode(HttpStatus.CREATED)
+  @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN, UserRole.KARYAKARTA)
+  async dispatchFiltered(
+    @TenantId() tenantId: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body(new ZodValidationPipe(FilteredBulkSlipDispatchDtoSchema))
+    dto: FilteredBulkSlipDispatchDto,
+  ) {
+    return this.slipAnalyticsService.dispatchFilteredSlips(tenantId, user.id, dto);
+  }
 
   /**
    * Aggregate statistics for voter slip dispatches & channel distribution.

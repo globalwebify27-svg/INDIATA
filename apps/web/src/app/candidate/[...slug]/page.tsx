@@ -20,6 +20,8 @@ import { LiveFeedbackView } from "@/components/candidate/modules/live-feedback-v
 import { LivePollingView } from "@/components/candidate/modules/live-polling-view";
 import { HouseholdInfluencersView } from "@/components/candidate/modules/household-influencers-view";
 import { HarkatObjectionsView } from "@/components/candidate/modules/harkat-objections-view";
+import { SlipAnalyticsView } from "@/components/candidate/modules/slip-analytics-view";
+import { KnowledgeCenterView } from "@/components/candidate/modules/knowledge-center-view";
 
 export default function CandidateDynamicModulePage() {
   const pathname = usePathname();
@@ -62,6 +64,16 @@ export default function CandidateDynamicModulePage() {
   // Phase 1: Voter Roll Claims & Objections (Harkat)
   if (pathname.includes("/harkat")) {
     return <HarkatObjectionsView portalMode="CANDIDATE" />;
+  }
+
+  // Phase 2: Dedicated Voter Slip Distribution Analytics Dashboard
+  if (pathname.includes("/slip-analytics")) {
+    return <SlipAnalyticsView portalMode="CANDIDATE" />;
+  }
+
+  // Phase 2: Candidate Knowledge Center & Legal Forms Repository
+  if (pathname.includes("/knowledge-center")) {
+    return <KnowledgeCenterView portalMode="CANDIDATE" />;
   }
 
   // Module 03B: Karyakarta In-App Notifications

@@ -50,6 +50,11 @@ export const PERMISSIONS = {
   INFLUENCERS_MANAGE: "influencers.manage",
   HARKAT_FLAG: "harkat.flag",
   HARKAT_MANAGE: "harkat.manage",
+
+  // Phase 2: Slip Distribution Analytics & Knowledge Center
+  SLIPS_ANALYTICS_VIEW: "slips.analytics.view",
+  KNOWLEDGE_VIEW: "knowledge.view",
+  KNOWLEDGE_MANAGE: "knowledge.manage",
 } as const;
 
 export type PermissionCode = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];

@@ -3,6 +3,7 @@ import { SurveysController } from "./surveys.controller";
 import { SlipsController } from "./slips.controller";
 import { TicketsController } from "./tickets.controller";
 import { SurveysService } from "./surveys.service";
+import { SlipAnalyticsService } from "./slip-analytics.service";
 import {
   UserRole,
   AuthenticatedUser,
@@ -77,7 +78,16 @@ describe("Surveys, Slips & Tickets Controllers", () => {
 
     const module: TestingModule = await Test.createTestingModule({
       controllers: [SurveysController, SlipsController, TicketsController],
-      providers: [{ provide: SurveysService, useValue: service }],
+      providers: [
+        { provide: SurveysService, useValue: service },
+        {
+          provide: SlipAnalyticsService,
+          useValue: {
+            getAnalyticsDashboard: jest.fn(),
+            dispatchFilteredSlips: jest.fn(),
+          },
+        },
+      ],
     }).compile();
 
     surveysController = module.get<SurveysController>(SurveysController);
