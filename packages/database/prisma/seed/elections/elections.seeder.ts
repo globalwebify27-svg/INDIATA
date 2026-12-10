@@ -1,4 +1,9 @@
-import { PrismaClient, OrganizationStatus, PlanType } from "@prisma/client";
+import {
+  PrismaClient,
+  OrganizationStatus,
+  PlanType,
+  ElectoralRollStatus,
+} from "@prisma/client";
 import { SeedLogger } from "../shared/logger";
 import { SeedOptions, SeedResult } from "../shared/types";
 import { SEED_ORGANIZATIONS } from "../shared/constants";
@@ -12,11 +17,11 @@ export async function seedElections(
 
   try {
     for (const org of SEED_ORGANIZATIONS) {
-      const existing = await prisma.organization.findUnique({
+      let resolvedOrg = await prisma.organization.findUnique({
         where: { slug: org.slug },
       });
 
-      if (!existing) {
+      if (!resolvedOrg) {
         // Verify distributor exists before linking
         let validDistributorId: string | null = null;
         if (org.distributorId) {
@@ -26,7 +31,7 @@ export async function seedElections(
           if (dist) validDistributorId = dist.id;
         }
 
-        await prisma.organization.create({
+        resolvedOrg = await prisma.organization.create({
           data: {
             id: org.id,
             name: org.name,
@@ -46,6 +51,59 @@ export async function seedElections(
         logger.recordInserted("Organization", `${org.name} (${org.slug})`);
       } else {
         logger.recordSkipped("Organization", `${org.name} (${org.slug})`, "Organization exists");
+      }
+
+      const targetOrgId = resolvedOrg.id;
+
+      // Idempotently ensure Step 0 Constituency & active ElectoralRoll exist for this organization
+      const acMatch = org.constituencyName.match(/\d+/);
+      const acNo = acMatch ? parseInt(acMatch[0], 10) : 215;
+
+      let constituency = await prisma.constituency.findFirst({
+        where: {
+          organizationId: targetOrgId,
+          acNo,
+          electionType: org.electionType,
+        },
+      });
+
+      if (!constituency) {
+        constituency = await prisma.constituency.create({
+          data: {
+            organizationId: targetOrgId,
+            acNo,
+            pcNo: 34,
+            name: org.constituencyName,
+            state: org.state,
+            district: org.district,
+            electionType: org.electionType,
+          },
+        });
+        logger.recordInserted("Constituency", `AC-${acNo} ${org.constituencyName}`);
+      }
+
+      const editionCode = "2026-FINAL-Q4";
+      const existingRoll = await prisma.electoralRoll.findFirst({
+        where: {
+          organizationId: targetOrgId,
+          constituencyId: constituency.id,
+          editionCode,
+        },
+      });
+
+      if (!existingRoll) {
+        await prisma.electoralRoll.create({
+          data: {
+            organizationId: targetOrgId,
+            constituencyId: constituency.id,
+            rollName: `AC-${acNo} Final Electoral Roll 2026`,
+            editionCode,
+            revisionYear: 2026,
+            isCurrent: true,
+            status: ElectoralRollStatus.ACTIVE,
+          },
+        });
+        logger.recordInserted("ElectoralRoll", `AC-${acNo} (${editionCode})`);
       }
     }
 

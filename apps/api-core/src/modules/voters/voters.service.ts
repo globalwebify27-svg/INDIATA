@@ -144,6 +144,22 @@ export class VotersService {
       where.boothId = query.boothId;
     }
 
+    if (query.constituencyId) {
+      where.constituencyId = query.constituencyId;
+    }
+
+    // Keyset cursor fast-path for 22L-30L scale (avoids O(N) OFFSET scans)
+    if (query.cursorSerialNumber !== undefined) {
+      const existingSerial =
+        typeof where.serialNumber === "object" && where.serialNumber !== null
+          ? (where.serialNumber as Prisma.IntNullableFilter)
+          : {};
+      where.serialNumber =
+        query.sortOrder === "desc"
+          ? { ...existingSerial, lt: query.cursorSerialNumber }
+          : { ...existingSerial, gt: query.cursorSerialNumber };
+    }
+
     // Search query term (Name, Marathi, EPIC ID, Phone, House No)
     if (query.q && query.q.trim()) {
       const term = query.q.trim();
@@ -276,11 +292,15 @@ export class VotersService {
       this.prisma.voter.findMany({
         where,
         orderBy,
-        skip,
+        ...(query.cursorId
+          ? { cursor: { id: query.cursorId }, skip: 1 }
+          : { skip }),
         take: limit,
       }),
       this.prisma.voter.count({ where }),
     ]);
+
+    const lastVoter = voters.length === limit ? voters[voters.length - 1] : null;
 
     return {
       voters,
@@ -289,6 +309,8 @@ export class VotersService {
         limit,
         totalRecords,
         totalPages: Math.ceil(totalRecords / limit),
+        nextCursorId: lastVoter?.id ?? null,
+        nextCursorSerialNumber: lastVoter?.serialNumber ?? null,
       },
     };
   }

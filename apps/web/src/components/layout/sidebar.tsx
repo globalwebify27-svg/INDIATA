@@ -23,6 +23,8 @@ import {
   ChevronLeft,
   X,
   Radio,
+  Home,
+  FileWarning,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useAuth } from "@/context/auth-context";
@@ -101,6 +103,20 @@ export const NAV_GROUPS: NavGroupConfig[] = [
         href: "/candidate/voters",
         icon: CheckSquare,
         iconColor: "text-cyan-400",
+      },
+      {
+        key: "households",
+        label: "Households & Influencers",
+        href: "/candidate/households",
+        icon: Home,
+        iconColor: "text-indigo-400",
+      },
+      {
+        key: "harkat",
+        label: "Claims & Objections (Harkat)",
+        href: "/candidate/harkat",
+        icon: FileWarning,
+        iconColor: "text-amber-400",
       },
       {
         key: "phonebook",

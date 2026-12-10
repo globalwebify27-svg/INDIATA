@@ -620,6 +620,71 @@ export async function seedVoters(
       }
     }
 
+    // Step 0 backfill: ensure active ElectoralRollEntry links exist for seeded voters
+    const activeRoll = await prisma.electoralRoll.findFirst({
+      where: { organizationId: org.id, isCurrent: true },
+      include: { constituency: { select: { id: true, acNo: true } } },
+    });
+
+    if (activeRoll) {
+      const orgVoters = await prisma.voter.findMany({
+        where: { organizationId: org.id },
+        select: {
+          id: true,
+          boothId: true,
+          boothNumber: true,
+          serialNumber: true,
+          constituencyId: true,
+        },
+      });
+
+      let linkedEntries = 0;
+      for (const voter of orgVoters) {
+        if (!voter.constituencyId) {
+          await prisma.voter.update({
+            where: { id: voter.id },
+            data: { constituencyId: activeRoll.constituencyId },
+          });
+        }
+        const partNo = parseInt(String(voter.boothNumber || "101").replace(/\D/g, ""), 10) || 101;
+        const slnoInPart = voter.serialNumber || 1;
+        const existingEntry = await prisma.electoralRollEntry.findFirst({
+          where: {
+            electoralRollId: activeRoll.id,
+            acNo: activeRoll.constituency.acNo,
+            partNo,
+            slnoInPart,
+          },
+        });
+        if (!existingEntry) {
+          await prisma.electoralRollEntry.create({
+            data: {
+              organizationId: org.id,
+              electoralRollId: activeRoll.id,
+              voterId: voter.id,
+              boothId: voter.boothId,
+              acNo: activeRoll.constituency.acNo,
+              partNo,
+              slnoInPart,
+              isCurrent: true,
+            },
+          });
+          linkedEntries += 1;
+        }
+      }
+
+      if (linkedEntries > 0) {
+        const totalEntries = await prisma.electoralRollEntry.count({
+          where: { organizationId: org.id, electoralRollId: activeRoll.id },
+        });
+        await prisma.electoralRoll.update({
+          where: { id: activeRoll.id },
+          data: { totalEntries },
+        });
+        logger.recordInserted("ElectoralRollEntry", `${linkedEntries} roll entries backfilled`);
+      }
+    }
+
     logger.info("✓ 9-Facet Voters seeder finished.");
     logger.printSummary();
     return logger.toResult(true);

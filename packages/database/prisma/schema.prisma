@@ -137,6 +137,80 @@ enum BroadcastScope {
   WARD_SPECIFIC
 }
 
+enum ElectoralRollStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+enum VoterImportBatchStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  COMPLETED_WITH_WARNINGS
+  FAILED
+}
+
+enum ImportErrorSeverity {
+  WARNING
+  ERROR
+}
+
+enum ImportErrorResolution {
+  OPEN
+  ACKNOWLEDGED
+  RESOLVED
+  IGNORED
+}
+
+enum InfluencerCategory {
+  COMMUNITY_LEADER
+  SHG_HEAD
+  SOCIETY_SECRETARY
+  YOUTH_CLUB
+  RELIGIOUS_ELDER
+  EDUCATOR
+  BUSINESS_LEADER
+  OTHER
+}
+
+enum OutreachChannel {
+  IN_PERSON_VISIT
+  PHONE_CALL
+  WHATSAPP
+  MEETING
+  EVENT_INVITE
+}
+
+enum OutreachSentiment {
+  POSITIVE
+  NEUTRAL
+  CAUTIOUS
+  UNRESPONSIVE
+}
+
+enum HarkatObjectionType {
+  DUPLICATE_DUBAR
+  WRONG_EPIC
+  WRONG_BOOTH
+  SHIFTED_DECEASED
+  ADDRESS_MISMATCH
+}
+
+enum EciFormType {
+  FORM_7
+  FORM_8
+}
+
+enum HarkatObjectionStatus {
+  DRAFT
+  SUBMITTED_BY_BLA
+  VERIFIED_BY_LEGAL
+  FILED_WITH_RO
+  RESOLVED
+  REJECTED
+}
+
 // =============================================================
 // MULTI-TENANCY & FRANCHISE COMMERCIAL ENTITIES
 // =============================================================
@@ -171,6 +245,14 @@ model Organization {
   broadcasts                BroadcastNotification[]
   correctionRequests        VoterCorrectionRequest[]
   karyakartaNotifications   KaryakartaNotification[]
+  constituencies            Constituency[]
+  electoralRolls            ElectoralRoll[]
+  electoralRollEntries      ElectoralRollEntry[]
+  voterImportBatches        VoterImportBatch[]
+  voterImportErrors         VoterImportError[]
+  localInfluencers          LocalInfluencer[]
+  influencerOutreachLogs    InfluencerOutreachLog[]
+  voterObjections           VoterObjection[]
   
   createdAt             DateTime               @default(now())
   updatedAt             DateTime               @updatedAt
@@ -294,6 +376,11 @@ model User {
   broadcastsSent                 BroadcastNotification[]
   karyakartaNotificationsSent    KaryakartaNotification[]        @relation("CandidateNotificationSender")
   karyakartaNotificationReceipts KaryakartaNotificationReceipt[] @relation("KaryakartaNotificationRecipient")
+  uploadedImportBatches          VoterImportBatch[]              @relation("UploadedImportBatches")
+  createdInfluencers             LocalInfluencer[]               @relation("CreatedInfluencers")
+  influencerOutreachLogs         InfluencerOutreachLog[]         @relation("OutreachContactedBy")
+  flaggedObjections              VoterObjection[]                @relation("FlaggedObjections")
+  reviewedObjections             VoterObjection[]                @relation("ReviewedObjections")
   
   createdAt             DateTime               @default(now())
   updatedAt             DateTime               @updatedAt
@@ -484,15 +571,67 @@ model RegistrationEnquiry {
 }
 
 // =============================================================
-// POLLING BOOTH & GROUND INFRASTRUCTURE
+// CONSTITUENCY, ELECTORAL ROLL & POLLING BOOTH INFRASTRUCTURE
 // =============================================================
+
+model Constituency {
+  id             String          @id @default(uuid()) @db.VarChar(36)
+  organizationId String          @db.VarChar(36)
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  acNo           Int
+  pcNo           Int?
+  name           String          @db.VarChar(150)
+  nameLocal      String?         @db.VarChar(150)
+  state          String          @default("Maharashtra") @db.VarChar(80)
+  district       String          @db.VarChar(100)
+  electionType   String          @db.VarChar(40)
+
+  electoralRolls ElectoralRoll[]
+  booths         PollingBooth[]
+  voters         Voter[]
+
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  @@unique([organizationId, acNo, electionType])
+  @@index([organizationId])
+  @@map("constituencies")
+}
+
+model ElectoralRoll {
+  id             String               @id @default(uuid()) @db.VarChar(36)
+  organizationId String               @db.VarChar(36)
+  organization   Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  constituencyId String               @db.VarChar(36)
+  constituency   Constituency         @relation(fields: [constituencyId], references: [id], onDelete: Cascade)
+  rollName       String               @db.VarChar(150)
+  editionCode    String               @db.VarChar(50)
+  revisionYear   Int
+  isCurrent      Boolean              @default(true)
+  status         ElectoralRollStatus  @default(DRAFT)
+  totalEntries   Int                  @default(0)
+
+  entries        ElectoralRollEntry[]
+  importBatches  VoterImportBatch[]
+  objections     VoterObjection[]
+
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+
+  @@unique([organizationId, constituencyId, editionCode])
+  @@index([organizationId, isCurrent, status])
+  @@index([constituencyId])
+  @@map("electoral_rolls")
+}
 
 model PollingBooth {
   id                      String                  @id @default(uuid()) @db.VarChar(36)
   boothNumber             String                  @db.VarChar(50)
-  boothName               String                  @db.VarChar(200)
+  boothName               String                  @db.VarChar(255)
+  boothNameMarathi        String?                 @db.VarChar(255)
   locality                String?                 @db.VarChar(150)
   partNumber              String?                 @db.VarChar(50)
+  acNo                    Int?
   pollingCentre           String?                 @db.VarChar(200)
   pollingAddress          String?                 @db.Text
   latitude                Decimal?                @db.Decimal(10, 7)
@@ -510,15 +649,20 @@ model PollingBooth {
   
   organizationId          String                  @db.VarChar(36)
   organization            Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  constituencyId          String?                 @db.VarChar(36)
+  constituency            Constituency?           @relation(fields: [constituencyId], references: [id], onDelete: SetNull)
   
   voters                  Voter[]
   hourlyLogs              BoothHourlyTurnoutLog[]
+  rollEntries             ElectoralRollEntry[]
   
   createdAt               DateTime                @default(now())
   updatedAt               DateTime                @updatedAt
 
   @@unique([organizationId, boothNumber])
   @@index([organizationId, boothNumber])
+  @@index([organizationId, constituencyId, acNo])
+  @@index([organizationId, partNumber])
   @@map("polling_booths")
 }
 
@@ -530,14 +674,21 @@ model Voter {
   id                   String                 @id @default(uuid()) @db.VarChar(36)
   
   // 1. Identity & ECI Roll
-  epicId               String?                @db.VarChar(20)
-  serialNumber         Int?
-  name                 String                 @db.VarChar(150)
-  marathiName          String?                @db.VarChar(150)
-  relativeName         String?                @db.VarChar(150)
-  relation             String?                @db.VarChar(20)
-  hasPhoto             Boolean                @default(false)
-  photoUrl             String?                @db.VarChar(255)
+  epicId                String?                @db.VarChar(30)
+  serialNumber          Int?
+  name                  String                 @db.VarChar(150)
+  marathiName           String?                @db.VarChar(150)
+  firstName             String?                @db.VarChar(100)
+  firstNameLocal        String?                @db.VarChar(100)
+  lastName              String?                @db.VarChar(100)
+  lastNameLocal         String?                @db.VarChar(100)
+  relativeName          String?                @db.VarChar(150)
+  relativeNameLocal     String?                @db.VarChar(150)
+  relativeLastName      String?                @db.VarChar(100)
+  relativeLastNameLocal String?                @db.VarChar(100)
+  relation              String?                @db.VarChar(20)
+  hasPhoto              Boolean                @default(false)
+  photoUrl              String?                @db.VarChar(255)
   
   // 2. Demographic Profile
   age                  Int?
@@ -557,6 +708,7 @@ model Voter {
   area                 String?                @db.VarChar(150)
   landmark             String?                @db.VarChar(150)
   address              String?                @db.Text
+  marathiAddress       String?                @db.Text
   village              String?                @db.VarChar(100)
   ward                 String?                @db.VarChar(50)
   prabhaag             String?                @db.VarChar(50)
@@ -613,6 +765,8 @@ model Voter {
   
   organizationId       String                 @db.VarChar(36)
   organization         Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  constituencyId       String?                @db.VarChar(36)
+  constituency         Constituency?          @relation(fields: [constituencyId], references: [id], onDelete: SetNull)
   
   assignedKaryakartaId String?                @db.VarChar(36)
   assignedKaryakarta   User?                  @relation("KaryakartaVoters", fields: [assignedKaryakartaId], references: [id], onDelete: SetNull)
@@ -625,17 +779,229 @@ model Voter {
   turnoutAudits        VoterTurnoutAudit[]
   slipDispatches       VoterSlipDispatch[]
   correctionRequests   VoterCorrectionRequest[]
+  rollEntries          ElectoralRollEntry[]
+  influencerProfiles   LocalInfluencer[]
+  objections           VoterObjection[]
 
   createdAt            DateTime               @default(now())
   updatedAt            DateTime               @updatedAt
 
   @@index([organizationId, boothNumber])
+  @@index([organizationId, boothNumber, serialNumber])
+  @@index([organizationId, serialNumber])
   @@index([organizationId, epicId])
   @@index([organizationId, phone])
   @@index([organizationId, classification])
   @@index([organizationId, familyId])
   @@index([organizationId, isVoted])
+  @@index([organizationId, isVisited])
+  @@index([organizationId, boothNumber, houseNo])
+  @@index([organizationId, lastName, boothNumber])
+  @@index([organizationId, ward, classification])
+  @@index([organizationId, age])
+  @@index([organizationId, name])
+  @@index([organizationId, constituencyId])
+  @@index([organizationId, assignedKaryakartaId])
   @@map("voters")
+}
+
+// =============================================================
+// ELECTORAL ROLL VERSIONING & BULK EXCEL IMPORT ENGINE
+// =============================================================
+
+model ElectoralRollEntry {
+  id              String            @id @default(uuid()) @db.VarChar(36)
+  organizationId  String            @db.VarChar(36)
+  organization    Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  electoralRollId String            @db.VarChar(36)
+  electoralRoll   ElectoralRoll     @relation(fields: [electoralRollId], references: [id], onDelete: Cascade)
+  voterId         String            @db.VarChar(36)
+  voter           Voter             @relation(fields: [voterId], references: [id], onDelete: Cascade)
+  boothId         String?           @db.VarChar(36)
+  booth           PollingBooth?     @relation(fields: [boothId], references: [id], onDelete: SetNull)
+  importBatchId   String?           @db.VarChar(36)
+  importBatch     VoterImportBatch? @relation(fields: [importBatchId], references: [id], onDelete: SetNull)
+
+  acNo            Int
+  partNo          Int
+  slnoInPart      Int
+  sectionNo       Int?
+  sourceRowNumber Int?
+  isCurrent       Boolean           @default(true)
+
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  @@unique([electoralRollId, acNo, partNo, slnoInPart])
+  @@index([organizationId, electoralRollId, partNo, slnoInPart])
+  @@index([organizationId, voterId, isCurrent])
+  @@index([organizationId, importBatchId])
+  @@index([boothId])
+  @@map("electoral_roll_entries")
+}
+
+model VoterImportBatch {
+  id              String                 @id @default(uuid()) @db.VarChar(36)
+  organizationId  String                 @db.VarChar(36)
+  organization    Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  electoralRollId String                 @db.VarChar(36)
+  electoralRoll   ElectoralRoll          @relation(fields: [electoralRollId], references: [id], onDelete: Cascade)
+  uploadedById    String?                @db.VarChar(36)
+  uploadedBy      User?                  @relation("UploadedImportBatches", fields: [uploadedById], references: [id], onDelete: SetNull)
+
+  fileName        String                 @db.VarChar(255)
+  sheetName       String?                @db.VarChar(100)
+  totalRows       Int                    @default(0)
+  processedRows   Int                    @default(0)
+  insertedCount   Int                    @default(0)
+  updatedCount    Int                    @default(0)
+  warningCount    Int                    @default(0)
+  errorCount      Int                    @default(0)
+  status          VoterImportBatchStatus @default(PENDING)
+  startedAt       DateTime?
+  completedAt     DateTime?
+
+  errors          VoterImportError[]
+  rollEntries     ElectoralRollEntry[]
+
+  createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @updatedAt
+
+  @@index([organizationId, status, createdAt])
+  @@index([electoralRollId])
+  @@map("voter_import_batches")
+}
+
+model VoterImportError {
+  id              String                @id @default(uuid()) @db.VarChar(36)
+  organizationId  String                @db.VarChar(36)
+  organization    Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  importBatchId   String                @db.VarChar(36)
+  importBatch     VoterImportBatch      @relation(fields: [importBatchId], references: [id], onDelete: Cascade)
+
+  sourceRowNumber Int
+  epicId          String?               @db.VarChar(30)
+  partNo          Int?
+  slnoInPart      Int?
+  severity        ImportErrorSeverity   @default(WARNING)
+  errorCode       String                @db.VarChar(60)
+  fieldName       String?               @db.VarChar(80)
+  rawValue        String?               @db.VarChar(255)
+  message         String                @db.Text
+  resolution      ImportErrorResolution @default(OPEN)
+  objections      VoterObjection[]
+
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+
+  @@index([organizationId, importBatchId, resolution])
+  @@index([importBatchId, severity])
+  @@index([organizationId, errorCode])
+  @@map("voter_import_errors")
+}
+
+// =============================================================
+// PHASE 1: HOUSEHOLD INFLUENCERS & VOTER ROLL HARKAT OBJECTIONS
+// =============================================================
+
+model LocalInfluencer {
+  id               String                  @id @default(uuid()) @db.VarChar(36)
+  organizationId   String                  @db.VarChar(36)
+  organization     Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  voterId          String?                 @db.VarChar(36)
+  voter            Voter?                  @relation(fields: [voterId], references: [id], onDelete: SetNull)
+  createdById      String?                 @db.VarChar(36)
+  createdBy        User?                   @relation("CreatedInfluencers", fields: [createdById], references: [id], onDelete: SetNull)
+
+  name             String                  @db.VarChar(150)
+  marathiName      String?                 @db.VarChar(150)
+  phone            String?                 @db.VarChar(20)
+  category         InfluencerCategory      @default(COMMUNITY_LEADER)
+  organizationName String?                 @db.VarChar(150)
+  ward             String?                 @db.VarChar(50)
+  boothNumber      String?                 @db.VarChar(50)
+  estimatedReach   Int                     @default(50)
+  supportLeaning   VoterClassification     @default(NEUTRAL)
+  outreachCount    Int                     @default(0)
+  lastContactedAt  DateTime?
+  notes            String?                 @db.Text
+  isActive         Boolean                 @default(true)
+
+  outreachLogs     InfluencerOutreachLog[]
+
+  createdAt        DateTime                @default(now())
+  updatedAt        DateTime                @updatedAt
+
+  @@index([organizationId, boothNumber, category])
+  @@index([organizationId, ward])
+  @@index([organizationId, outreachCount])
+  @@index([organizationId, voterId])
+  @@map("local_influencers")
+}
+
+model InfluencerOutreachLog {
+  id              String            @id @default(uuid()) @db.VarChar(36)
+  organizationId  String            @db.VarChar(36)
+  organization    Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  influencerId    String            @db.VarChar(36)
+  influencer      LocalInfluencer   @relation(fields: [influencerId], references: [id], onDelete: Cascade)
+  contactedById   String?           @db.VarChar(36)
+  contactedBy     User?             @relation("OutreachContactedBy", fields: [contactedById], references: [id], onDelete: SetNull)
+  contactedByName String            @db.VarChar(150)
+
+  channel         OutreachChannel   @default(IN_PERSON_VISIT)
+  sentiment       OutreachSentiment @default(POSITIVE)
+  summary         String            @db.Text
+  nextFollowUpAt  DateTime?
+  contactedAt     DateTime          @default(now())
+  createdAt       DateTime          @default(now())
+
+  @@index([organizationId, influencerId, contactedAt])
+  @@index([organizationId, contactedById])
+  @@map("influencer_outreach_logs")
+}
+
+model VoterObjection {
+  id               String                @id @default(uuid()) @db.VarChar(36)
+  objectionNumber  String                @unique @db.VarChar(32)
+  organizationId   String                @db.VarChar(36)
+  organization     Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  voterId          String?               @db.VarChar(36)
+  voter            Voter?                @relation(fields: [voterId], references: [id], onDelete: SetNull)
+  electoralRollId  String?               @db.VarChar(36)
+  electoralRoll    ElectoralRoll?        @relation(fields: [electoralRollId], references: [id], onDelete: SetNull)
+  importErrorId    String?               @db.VarChar(36)
+  importError      VoterImportError?     @relation(fields: [importErrorId], references: [id], onDelete: SetNull)
+  flaggedById      String?               @db.VarChar(36)
+  flaggedBy        User?                 @relation("FlaggedObjections", fields: [flaggedById], references: [id], onDelete: SetNull)
+  flaggedByName    String                @db.VarChar(150)
+  reviewedById     String?               @db.VarChar(36)
+  reviewedBy       User?                 @relation("ReviewedObjections", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  voterName        String                @db.VarChar(150)
+  epicId           String?               @db.VarChar(30)
+  boothNumber      String?               @db.VarChar(50)
+  partNo           Int?
+  slnoInPart       Int?
+  objectionType    HarkatObjectionType
+  eciFormType      EciFormType           @default(FORM_7)
+  status           HarkatObjectionStatus @default(SUBMITTED_BY_BLA)
+  reason           String                @db.Text
+  proofUrlsJson    String?               @db.Text
+  dossierBatchCode String?               @db.VarChar(50)
+  legalRemarks     String?               @db.Text
+  filedAt          DateTime?
+  resolvedAt       DateTime?
+
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
+
+  @@index([organizationId, status, objectionType])
+  @@index([organizationId, boothNumber, eciFormType])
+  @@index([organizationId, voterId])
+  @@index([organizationId, importErrorId])
+  @@index([organizationId, dossierBatchCode])
+  @@map("voter_objections")
 }
 
 // =============================================================

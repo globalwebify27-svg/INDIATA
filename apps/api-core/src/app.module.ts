@@ -14,6 +14,9 @@ import { SubscriptionsModule } from "./modules/subscriptions/subscriptions.modul
 import { ReportsModule } from "./modules/reports/reports.module";
 import { SettingsModule } from "./modules/settings/settings.module";
 import { KaryakartaNotificationsModule } from "./modules/karyakarta-notifications/karyakarta-notifications.module";
+import { ElectoralRollsModule } from "./modules/electoral-rolls/electoral-rolls.module";
+import { HouseholdsModule } from "./modules/households/households.module";
+import { HarkatModule } from "./modules/harkat/harkat.module";
 import { JwtAuthGuard } from "./common/guards/jwt-auth.guard";
 import { RolesGuard } from "./common/guards/roles.guard";
 import { TransformInterceptor } from "./common/interceptors/transform.interceptor";
@@ -37,6 +40,9 @@ import { RequestIdMiddleware } from "./common/middleware/request-id.middleware";
     ReportsModule,
     SettingsModule,
     KaryakartaNotificationsModule,
+    ElectoralRollsModule,
+    HouseholdsModule,
+    HarkatModule,
   ],
   providers: [
     // Deny-by-default global JWT authentication guard

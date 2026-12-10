@@ -18,6 +18,8 @@ import { ReportsAnalyticsView } from "@/components/candidate/modules/reports-ana
 import { PortalSettingsView } from "@/components/candidate/modules/portal-settings-view";
 import { LiveFeedbackView } from "@/components/candidate/modules/live-feedback-view";
 import { LivePollingView } from "@/components/candidate/modules/live-polling-view";
+import { HouseholdInfluencersView } from "@/components/candidate/modules/household-influencers-view";
+import { HarkatObjectionsView } from "@/components/candidate/modules/harkat-objections-view";
 
 export default function CandidateDynamicModulePage() {
   const pathname = usePathname();
@@ -50,6 +52,16 @@ export default function CandidateDynamicModulePage() {
   // Module 07 & 08: Total Voters & Central Voter Profile
   if (pathname.includes("/voters")) {
     return <VoterManagementView />;
+  }
+
+  // Phase 1: Household Graph & Local Influencer Mapping
+  if (pathname.includes("/households") || pathname.includes("/influencers")) {
+    return <HouseholdInfluencersView portalMode="CANDIDATE" />;
+  }
+
+  // Phase 1: Voter Roll Claims & Objections (Harkat)
+  if (pathname.includes("/harkat")) {
+    return <HarkatObjectionsView portalMode="CANDIDATE" />;
   }
 
   // Module 03B: Karyakarta In-App Notifications

@@ -1,0 +1,156 @@
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
+} from "@nestjs/common";
+import { ElectoralRollsService } from "./electoral-rolls.service";
+import { TenantIsolationGuard } from "../../common/guards/tenant-isolation.guard";
+import { TenantId } from "../../common/decorators/tenant.decorator";
+import { CurrentUser } from "../../common/decorators/current-user.decorator";
+import { Roles } from "../../common/decorators/roles.decorator";
+import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
+import {
+  AuthenticatedUser,
+  CreateConstituencyDto,
+  CreateConstituencyDtoSchema,
+  CreateElectoralRollDto,
+  CreateElectoralRollDtoSchema,
+  IngestImportChunkDto,
+  IngestImportChunkDtoSchema,
+  QueryImportBatchesDto,
+  QueryImportBatchesDtoSchema,
+  QueryImportErrorsDto,
+  QueryImportErrorsDtoSchema,
+  ResolveImportErrorDto,
+  ResolveImportErrorDtoSchema,
+  StartVoterImportBatchDto,
+  StartVoterImportBatchDtoSchema,
+  UserRole,
+} from "@rajtantra/common-types";
+
+@Controller("electoral-rolls")
+@UseGuards(TenantIsolationGuard)
+export class ElectoralRollsController {
+  constructor(private readonly electoralRollsService: ElectoralRollsService) {}
+
+  @Get("constituencies")
+  @HttpCode(HttpStatus.OK)
+  @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN, UserRole.KARYAKARTA)
+  async listConstituencies(@TenantId() tenantId: string) {
+    return this.electoralRollsService.listConstituencies(tenantId);
+  }
+
+  @Post("constituencies")
+  @HttpCode(HttpStatus.CREATED)
+  @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN)
+  async createConstituency(
+    @TenantId() tenantId: string,
+    @Body(new ZodValidationPipe(CreateConstituencyDtoSchema)) dto: CreateConstituencyDto,
+  ) {
+    return this.electoralRollsService.createConstituency(tenantId, dto);
+  }
+
+  @Get()
+  @HttpCode(HttpStatus.OK)
+  @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN, UserRole.KARYAKARTA)
+  async listRolls(
+    @TenantId() tenantId: string,
+    @Query("constituencyId") constituencyId?: string,
+  ) {
+    return this.electoralRollsService.listElectoralRolls(tenantId, constituencyId);
+  }
+
+  @Post()
+  @HttpCode(HttpStatus.CREATED)
+  @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN)
+  async createRoll(
+    @TenantId() tenantId: string,
+    @Body(new ZodValidationPipe(CreateElectoralRollDtoSchema)) dto: CreateElectoralRollDto,
+  ) {
+    return this.electoralRollsService.createElectoralRoll(tenantId, dto);
+  }
+
+  @Patch(":id/activate")
+  @HttpCode(HttpStatus.OK)
+  @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN)
+  async activateRoll(@TenantId() tenantId: string, @Param("id") id: string) {
+    return this.electoralRollsService.activateElectoralRoll(tenantId, id);
+  }
+
+  @Get("import-batches")
+  @HttpCode(HttpStatus.OK)
+  @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN)
+  async listBatches(
+    @TenantId() tenantId: string,
+    @Query(new ZodValidationPipe(QueryImportBatchesDtoSchema)) query: QueryImportBatchesDto,
+  ) {
+    return this.electoralRollsService.listImportBatches(tenantId, query);
+  }
+
+  @Post("import-batches")
+  @HttpCode(HttpStatus.CREATED)
+  @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN)
+  async startBatch(
+    @TenantId() tenantId: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body(new ZodValidationPipe(StartVoterImportBatchDtoSchema))
+    dto: StartVoterImportBatchDto,
+  ) {
+    return this.electoralRollsService.startImportBatch(tenantId, user.id, dto);
+  }
+
+  @Get("import-batches/:batchId")
+  @HttpCode(HttpStatus.OK)
+  @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN)
+  async getBatch(@TenantId() tenantId: string, @Param("batchId") batchId: string) {
+    return this.electoralRollsService.getImportBatch(tenantId, batchId);
+  }
+
+  @Post("import-batches/:batchId/chunks")
+  @HttpCode(HttpStatus.OK)
+  @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN)
+  async ingestChunk(
+    @TenantId() tenantId: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("batchId") batchId: string,
+    @Body(new ZodValidationPipe(IngestImportChunkDtoSchema)) dto: IngestImportChunkDto,
+  ) {
+    return this.electoralRollsService.ingestImportChunk(tenantId, user.id, batchId, dto);
+  }
+
+  @Post("import-batches/:batchId/complete")
+  @HttpCode(HttpStatus.OK)
+  @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN)
+  async completeBatch(@TenantId() tenantId: string, @Param("batchId") batchId: string) {
+    return this.electoralRollsService.completeImportBatch(tenantId, batchId);
+  }
+
+  @Get("import-batches/:batchId/errors")
+  @HttpCode(HttpStatus.OK)
+  @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN)
+  async listErrors(
+    @TenantId() tenantId: string,
+    @Param("batchId") batchId: string,
+    @Query(new ZodValidationPipe(QueryImportErrorsDtoSchema)) query: QueryImportErrorsDto,
+  ) {
+    return this.electoralRollsService.listImportErrors(tenantId, batchId, query);
+  }
+
+  @Patch("import-errors/:errorId/resolve")
+  @HttpCode(HttpStatus.OK)
+  @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN)
+  async resolveError(
+    @TenantId() tenantId: string,
+    @Param("errorId") errorId: string,
+    @Body(new ZodValidationPipe(ResolveImportErrorDtoSchema)) dto: ResolveImportErrorDto,
+  ) {
+    return this.electoralRollsService.resolveImportError(tenantId, errorId, dto);
+  }
+}

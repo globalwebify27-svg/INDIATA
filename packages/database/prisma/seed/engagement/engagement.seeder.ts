@@ -7,6 +7,13 @@ import {
   TicketStatus,
   CorrectionStatus,
   BroadcastScope,
+  InfluencerCategory,
+  OutreachChannel,
+  OutreachSentiment,
+  VoterClassification,
+  HarkatObjectionType,
+  EciFormType,
+  HarkatObjectionStatus,
 } from "@prisma/client";
 import { SeedLogger } from "../shared/logger";
 import { SeedOptions, SeedResult } from "../shared/types";
@@ -356,6 +363,127 @@ export async function seedEngagement(
         logger.recordInserted("BroadcastNotification", bc.title);
       } else {
         logger.recordSkipped("BroadcastNotification", bc.title, "Broadcast exists");
+      }
+    }
+
+    // -------------------------------------------------------------
+    // 8. Phase 1: Local Influencers, Outreach Logs & Harkat Objections
+    // -------------------------------------------------------------
+    const influencers = [
+      {
+        id: "inf-kasba-001",
+        organizationId: org.id,
+        voterId: voterPatil?.id ?? null,
+        createdById: candidateAdmin?.id ?? null,
+        name: "Sunita Kale",
+        marathiName: "सुनीता काळे",
+        phone: "+91 98220 44110",
+        category: InfluencerCategory.SHG_HEAD,
+        organizationName: "Savitribai Mahila Bachat Gat (Shaniwar Peth)",
+        ward: "Ward 18",
+        boothNumber: "101",
+        estimatedReach: 180,
+        supportLeaning: VoterClassification.SUPPORTER,
+        outreachCount: 1,
+        lastContactedAt: new Date("2026-11-12T10:30:00Z"),
+        notes: "Coordinates 12 women self-help groups in Booth 101.",
+      },
+      {
+        id: "inf-kasba-002",
+        organizationId: org.id,
+        voterId: null,
+        createdById: candidateAdmin?.id ?? null,
+        name: "Dr. Milind Joshi",
+        marathiName: "डॉ. मिलिंद जोशी",
+        phone: "+91 98220 55221",
+        category: InfluencerCategory.SOCIETY_SECRETARY,
+        organizationName: "Lokmanya Co-op Housing Society Federation",
+        ward: "Ward 18",
+        boothNumber: "102",
+        estimatedReach: 240,
+        supportLeaning: VoterClassification.NEUTRAL,
+        outreachCount: 0,
+        lastContactedAt: null,
+        notes: "High priority society federation secretary — pending candidate visit.",
+      },
+    ];
+
+    for (const inf of influencers) {
+      const existing = await prisma.localInfluencer.findUnique({ where: { id: inf.id } });
+      if (!existing) {
+        await prisma.localInfluencer.create({ data: inf });
+        logger.recordInserted("LocalInfluencer", inf.name);
+      } else {
+        logger.recordSkipped("LocalInfluencer", inf.name, "Influencer exists");
+      }
+    }
+
+    const existingOutreach = await prisma.influencerOutreachLog.findUnique({
+      where: { id: "outreach-kasba-001" },
+    });
+    if (!existingOutreach) {
+      await prisma.influencerOutreachLog.create({
+        data: {
+          id: "outreach-kasba-001",
+          organizationId: org.id,
+          influencerId: "inf-kasba-001",
+          contactedById: candidateAdmin?.id ?? null,
+          contactedByName: candidateAdmin?.name || "Candidate Admin",
+          channel: OutreachChannel.IN_PERSON_VISIT,
+          sentiment: OutreachSentiment.POSITIVE,
+          summary: "Discussed Mahila Bachat Gat micro-credit camp & voter outreach.",
+          contactedAt: new Date("2026-11-12T10:30:00Z"),
+        },
+      });
+      logger.recordInserted("InfluencerOutreachLog", "outreach-kasba-001");
+    }
+
+    const objections = [
+      {
+        id: "hrk-kasba-001",
+        objectionNumber: "HRK-2026-100001",
+        organizationId: org.id,
+        voterId: voterDeshmukh?.id ?? null,
+        flaggedById: karyakarta1?.id ?? null,
+        flaggedByName: karyakarta1?.name || "Booth Karyakarta 101",
+        voterName: "Ramesh V. Deshmukh (Duplicate Entry)",
+        epicId: "MH/12/215/009911",
+        boothNumber: "101",
+        partNo: 101,
+        slnoInPart: 88,
+        objectionType: HarkatObjectionType.DUPLICATE_DUBAR,
+        eciFormType: EciFormType.FORM_7,
+        status: HarkatObjectionStatus.SUBMITTED_BY_BLA,
+        reason: "Voter appears in Booth 101 Sl #88 and Booth 104 Sl #212 with same EPIC.",
+        proofUrlsJson: JSON.stringify(["https://example.com/proofs/dubar-101-104.jpg"]),
+      },
+      {
+        id: "hrk-kasba-002",
+        objectionNumber: "HRK-2026-100002",
+        organizationId: org.id,
+        voterId: voterVerma?.id ?? null,
+        flaggedById: karyakarta1?.id ?? null,
+        flaggedByName: karyakarta1?.name || "Booth Karyakarta 101",
+        voterName: "Prakash S. Verma",
+        epicId: "MH/12/215/004412",
+        boothNumber: "102",
+        partNo: 102,
+        slnoInPart: 31,
+        objectionType: HarkatObjectionType.WRONG_BOOTH,
+        eciFormType: EciFormType.FORM_8,
+        status: HarkatObjectionStatus.VERIFIED_BY_LEGAL,
+        reason: "Resides in Lane 2 (Booth 101) but wrongly allotted to Booth 102.",
+        proofUrlsJson: JSON.stringify([]),
+      },
+    ];
+
+    for (const obj of objections) {
+      const existing = await prisma.voterObjection.findUnique({ where: { id: obj.id } });
+      if (!existing) {
+        await prisma.voterObjection.create({ data: obj });
+        logger.recordInserted("VoterObjection", obj.objectionNumber);
+      } else {
+        logger.recordSkipped("VoterObjection", obj.objectionNumber, "Objection exists");
       }
     }
 

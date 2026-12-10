@@ -44,6 +44,12 @@ export const PERMISSIONS = {
   SUBSCRIPTIONS_VIEW: "subscriptions.view",
   SUBSCRIPTIONS_UPGRADE: "subscriptions.upgrade",
   PAYMENTS_VERIFY: "payments.verify",
+
+  // Phase 1: Household Graph, Influencers & Harkat Objections
+  INFLUENCERS_VIEW: "influencers.view",
+  INFLUENCERS_MANAGE: "influencers.manage",
+  HARKAT_FLAG: "harkat.flag",
+  HARKAT_MANAGE: "harkat.manage",
 } as const;
 
 export type PermissionCode = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];

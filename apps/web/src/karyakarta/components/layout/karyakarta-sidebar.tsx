@@ -20,6 +20,8 @@ import {
   Languages,
   Radio,
   ClipboardCheck,
+  Home,
+  FileWarning,
 } from "lucide-react";
 import { useKaryakartaAuth } from "../../context/karyakarta-auth-context";
 import { useKaryakartaLanguage } from "../../context/karyakarta-language-context";
@@ -44,6 +46,8 @@ export function KaryakartaSidebar({
     { href: "/karyakarta/dashboard", label: t("nav.dashboard", "Dashboard"), icon: LayoutDashboard },
     { href: "/karyakarta/live-polling", label: "Live Polling", icon: Radio, badge: "LIVE" },
     { href: "/karyakarta/search-voter", label: t("nav.search_voter", "Search Voter"), icon: Search },
+    { href: "/karyakarta/households", label: "Households & Influencers", icon: Home },
+    { href: "/karyakarta/harkat", label: "Harkat Objections", icon: FileWarning },
     { href: "/karyakarta/surveys", label: "Doorstep Surveys", icon: ClipboardCheck },
     { href: "/karyakarta/advanced-search", label: t("nav.advanced_search", "Advanced Filter"), icon: Filter },
     { href: "/karyakarta/issues", label: t("nav.issues", "Voter Issues"), icon: AlertCircle, badge: "2 Open" },
