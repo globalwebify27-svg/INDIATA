@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { Suspense, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   AlertCircle,
   Plus,
@@ -18,13 +19,27 @@ import { CreateIssueModal } from "../../../karyakarta/components/issues/create-i
 import { MOCK_ISSUES } from "../../../karyakarta/data/mock-karyakarta-data";
 import { IssueTicket, TicketStatus } from "../../../karyakarta/types/karyakarta.types";
 
-export default function VoterIssuesPage() {
+function VoterIssuesContent() {
   const { user } = useKaryakartaAuth();
   const { t } = useKaryakartaLanguage();
+  const searchParams = useSearchParams();
 
   const [tickets, setTickets] = useState<IssueTicket[]>(MOCK_ISSUES);
+  const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [initialVoterId, setInitialVoterId] = useState<string | undefined>(undefined);
   const [successToast, setSuccessToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    const catParam = searchParams.get("category");
+    const newParam = searchParams.get("new");
+    const voterParam = searchParams.get("voter");
+    if (catParam) setSelectedCategory(catParam);
+    if (newParam === "1" || voterParam) {
+      if (voterParam) setInitialVoterId(voterParam);
+      setIsCreateOpen(true);
+    }
+  }, [searchParams]);
 
   // Scoped tickets: show tickets belonging to user's assigned booths
   const scopedTickets = tickets.filter(
@@ -237,6 +252,8 @@ export default function VoterIssuesPage() {
       {/* Main Issue Tickets Table */}
       <IssueTicketTable
         tickets={scopedTickets}
+        selectedCategory={selectedCategory}
+        onCategoryChange={setSelectedCategory}
         onOpenCreateModal={() => setIsCreateOpen(true)}
         onUpdateTicketStatus={handleUpdateStatus}
       />
@@ -244,8 +261,12 @@ export default function VoterIssuesPage() {
       {/* Create Issue Modal */}
       <CreateIssueModal
         isOpen={isCreateOpen}
-        onClose={() => setIsCreateOpen(false)}
+        onClose={() => {
+          setIsCreateOpen(false);
+          setInitialVoterId(undefined);
+        }}
         onSubmitIssue={handleCreateIssue}
+        initialVoterId={initialVoterId}
       />
 
       {/* Guidelines Accordion / Helper */}
@@ -267,5 +288,13 @@ export default function VoterIssuesPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function VoterIssuesPage() {
+  return (
+    <Suspense fallback={<div className="p-8 text-xs text-slate-400">Loading issues desk...</div>}>
+      <VoterIssuesContent />
+    </Suspense>
   );
 }

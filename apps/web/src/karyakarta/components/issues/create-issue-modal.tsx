@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import {
   IssueTicket,
+  STANDARD_ISSUE_CATEGORIES,
   TicketPriority,
   VoterRecord,
 } from "../../types/karyakarta.types";
@@ -39,14 +40,7 @@ interface CreateIssueModalProps {
   initialPhone?: string;
 }
 
-const ISSUE_CATEGORIES: Array<IssueTicket["category"]> = [
-  "Water Supply",
-  "Road Infrastructure",
-  "Sanitation",
-  "Pension / Scheme",
-  "Electricity",
-  "Other",
-];
+const ISSUE_CATEGORIES: Array<IssueTicket["category"]> = [...STANDARD_ISSUE_CATEGORIES];
 
 export function CreateIssueModal({
   isOpen,
@@ -77,7 +71,7 @@ export function CreateIssueModal({
     initialBooth || (user?.assignedBooths?.[0] ?? "#101")
   );
   const [category, setCategory] = useState<IssueTicket["category"]>(
-    ISSUE_CATEGORIES[0] ?? "Other"
+    ISSUE_CATEGORIES[0] ?? "Water Supply & Drainage"
   );
   const [title, setTitle] = useState("");
   const [priority, setPriority] = useState<TicketPriority>("MEDIUM");

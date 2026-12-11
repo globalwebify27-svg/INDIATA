@@ -8,11 +8,27 @@ const booleanQueryParam = z
   ])
   .optional();
 
+const stringListParam = z
+  .union([
+    z.array(z.string().trim().min(1)),
+    z
+      .string()
+      .transform((val) =>
+        val
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean),
+      ),
+  ])
+  .optional();
+
 export const VoterQueryDtoSchema = z.object({
   q: z.string().optional(),
   boothNumber: z.string().optional(),
+  boothNumbers: stringListParam,
   boothId: z.string().optional(),
   classification: z.nativeEnum(VoterClassification).optional(),
+  classifications: stringListParam,
   gender: z.enum(["M", "F", "O", "MALE", "FEMALE", "OTHER"]).optional(),
   minAge: z.coerce.number().min(18).max(120).optional(),
   maxAge: z.coerce.number().min(18).max(120).optional(),
@@ -24,6 +40,7 @@ export const VoterQueryDtoSchema = z.object({
   isDeceased: booleanQueryParam,
   isOutside: booleanQueryParam,
   hasMobile: booleanQueryParam,
+  hasAlternatePhone: booleanQueryParam,
   hasEmail: booleanQueryParam,
   hasKaryakarta: booleanQueryParam,
   hasScheme: booleanQueryParam,
@@ -31,9 +48,38 @@ export const VoterQueryDtoSchema = z.object({
   surname: z.string().trim().max(100).optional(),
   voterName: z.string().trim().max(150).optional(),
   prabhaag: z.string().trim().max(100).optional(),
+  prabhaags: stringListParam,
   ward: z.string().trim().max(100).optional(),
+  wards: stringListParam,
   electoralPart: z.string().trim().max(50).optional(),
+  electoralParts: stringListParam,
+  assemblySegment: z.string().trim().max(100).optional(),
+  serialFrom: z.coerce.number().int().positive().optional(),
+  serialTo: z.coerce.number().int().positive().optional(),
+  address: z.string().trim().max(200).optional(),
+  rollVerificationStatus: z.string().trim().max(40).optional(),
   assignedKaryakartaId: z.string().trim().max(64).optional(),
+  surveyorId: z.string().trim().max(64).optional(),
+  surveyStatus: z.enum(["ALL", "COMPLETED", "PENDING"]).optional(),
+  kutumbPramukhFilter: z.enum(["ALL", "ONLY", "NON_HEAD"]).optional(),
+  minFamilyVotes: z.coerce.number().int().min(1).optional(),
+  minSupportScore: z.coerce.number().int().min(0).max(100).optional(),
+  maxSupportScore: z.coerce.number().int().min(0).max(100).optional(),
+  bloodGroups: stringListParam,
+  qualifications: stringListParam,
+  castes: stringListParam,
+  employmentStatuses: stringListParam,
+  incomeTier: z.string().trim().max(40).optional(),
+  schemes: stringListParam,
+  communityGroups: stringListParam,
+  ticketStatus: z.enum(["ALL", "OPEN", "RESOLVED", "NONE"]).optional(),
+  grievanceCategories: stringListParam,
+  ticketPriority: z.string().trim().max(20).optional(),
+  officeVisited: z.enum(["ALL", "VISITED", "NEVER"]).optional(),
+  officeFollowUpDate: z.string().trim().max(40).optional(),
+  slipDeliveryStatus: z.enum(["ALL", "WHATSAPP_DELIVERED", "PRINTED", "NOT_DELIVERED"]).optional(),
+  historicalElections: stringListParam,
+  minPastElectionsVoted: z.coerce.number().int().min(1).max(10).optional(),
   dobMonth: z.coerce.number().min(1).max(12).optional(),
   scheme: z.string().trim().max(200).optional(),
   caste: z.string().trim().max(100).optional(),
@@ -99,6 +145,15 @@ export const CreateVoterDtoSchema = z.object({
   scheme: z.string().optional(),
   demand: z.string().optional(),
   candidateHelp: z.string().optional(),
+  bloodGroup: z.string().optional(),
+  alternatePhone: z.string().optional(),
+  employmentStatus: z.string().optional(),
+  incomeTier: z.string().optional(),
+  supportScore: z.number().int().min(0).max(100).optional(),
+  rollVerificationStatus: z.string().optional(),
+  historicalTurnoutJson: z.string().optional(),
+  kutumbPramukhSource: z.enum(["AUTO", "MANUAL"]).optional(),
+  kutumbPramukhLocked: z.boolean().optional(),
   boothId: z.string().optional(),
   boothNumber: z.union([z.string(), z.number()]).transform((val) => String(val)).optional(),
   boothName: z.string().optional(),
@@ -128,3 +183,15 @@ export const BulkImportVoterDtoSchema = z.object({
   voters: z.array(CreateVoterDtoSchema).min(1).max(5000),
 });
 export type BulkImportVoterDto = z.infer<typeof BulkImportVoterDtoSchema>;
+
+export const SetKutumbPramukhDtoSchema = z.object({
+  isKutumbPramukh: z.boolean(),
+  lockOverride: z.boolean().default(true),
+});
+export type SetKutumbPramukhDto = z.infer<typeof SetKutumbPramukhDtoSchema>;
+
+export const ApplyFamilySentimentDtoSchema = z.object({
+  classification: z.nativeEnum(VoterClassification),
+  remarks: z.string().trim().max(500).optional(),
+});
+export type ApplyFamilySentimentDto = z.infer<typeof ApplyFamilySentimentDtoSchema>;

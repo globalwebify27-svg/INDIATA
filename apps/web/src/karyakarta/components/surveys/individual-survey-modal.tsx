@@ -69,7 +69,7 @@ export function IndividualSurveyModal({
 
   // Form states initialized with voter current attributes
   const [classification, setClassification] = useState<VoterClassification>(
-    voter.classification || "Neutral"
+    voter.classification || "NEUTRAL"
   );
   const [isVisited, setIsVisited] = useState<boolean>(true); // default true upon survey submission
   const [caste, setCaste] = useState<string>(voter.caste || "");
@@ -186,61 +186,70 @@ export function IndividualSurveyModal({
             <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-2">
               Voter Leaning &amp; Sentiment Classification <span className="text-rose-500">*</span>
             </label>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
               <button
                 type="button"
-                onClick={() => setClassification("Supporter")}
-                className={`p-3 rounded-xl border text-center transition-all cursor-pointer flex flex-col items-center gap-1.5 ${
-                  classification === "Supporter"
-                    ? "border-2 border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200 shadow-sm"
+                onClick={() => setClassification("STRONG_SUPPORTER")}
+                className={`p-2.5 rounded-xl border text-center transition-all cursor-pointer flex flex-col items-center gap-1 ${
+                  classification === "STRONG_SUPPORTER"
+                    ? "border-2 border-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200 shadow-sm"
                     : "border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 text-slate-700 dark:text-slate-300 hover:bg-slate-100"
                 }`}
               >
                 <ThumbsUp className="w-4 h-4 text-emerald-600" />
-                <span className="text-xs font-bold">Supporter</span>
-                <span className="text-[10px] text-emerald-600 font-marathi">अनुकूल</span>
+                <span className="text-[11px] font-bold">Strong Supporter</span>
               </button>
 
               <button
                 type="button"
-                onClick={() => setClassification("Doubtful")}
-                className={`p-3 rounded-xl border text-center transition-all cursor-pointer flex flex-col items-center gap-1.5 ${
-                  classification === "Doubtful"
+                onClick={() => setClassification("LEANING_SUPPORTER")}
+                className={`p-2.5 rounded-xl border text-center transition-all cursor-pointer flex flex-col items-center gap-1 ${
+                  classification === "LEANING_SUPPORTER"
+                    ? "border-2 border-teal-500 bg-teal-50 dark:bg-teal-950/40 text-teal-900 dark:text-teal-200 shadow-sm"
+                    : "border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 text-slate-700 dark:text-slate-300 hover:bg-slate-100"
+                }`}
+              >
+                <ThumbsUp className="w-4 h-4 text-teal-600" />
+                <span className="text-[11px] font-bold">Leaning Supporter</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setClassification("NEUTRAL")}
+                className={`p-2.5 rounded-xl border text-center transition-all cursor-pointer flex flex-col items-center gap-1 ${
+                  classification === "NEUTRAL"
                     ? "border-2 border-amber-500 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 shadow-sm"
                     : "border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 text-slate-700 dark:text-slate-300 hover:bg-slate-100"
                 }`}
               >
-                <HelpCircle className="w-4 h-4 text-amber-600" />
-                <span className="text-xs font-bold">Doubtful</span>
-                <span className="text-[10px] text-amber-600 font-marathi">साशंक</span>
+                <Scale className="w-4 h-4 text-amber-600" />
+                <span className="text-[11px] font-bold">Neutral / Undecided</span>
               </button>
 
               <button
                 type="button"
-                onClick={() => setClassification("Opponent")}
-                className={`p-3 rounded-xl border text-center transition-all cursor-pointer flex flex-col items-center gap-1.5 ${
-                  classification === "Opponent"
-                    ? "border-2 border-rose-500 bg-rose-50 dark:bg-rose-950/40 text-rose-900 dark:text-rose-200 shadow-sm"
+                onClick={() => setClassification("LEANING_OPPOSITION")}
+                className={`p-2.5 rounded-xl border text-center transition-all cursor-pointer flex flex-col items-center gap-1 ${
+                  classification === "LEANING_OPPOSITION"
+                    ? "border-2 border-orange-500 bg-orange-50 dark:bg-orange-950/40 text-orange-900 dark:text-orange-200 shadow-sm"
+                    : "border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 text-slate-700 dark:text-slate-300 hover:bg-slate-100"
+                }`}
+              >
+                <HelpCircle className="w-4 h-4 text-orange-600" />
+                <span className="text-[11px] font-bold">Leaning Opposition</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setClassification("STRONG_OPPOSITION")}
+                className={`p-2.5 rounded-xl border text-center transition-all cursor-pointer flex flex-col items-center gap-1 ${
+                  classification === "STRONG_OPPOSITION"
+                    ? "border-2 border-rose-600 bg-rose-50 dark:bg-rose-950/40 text-rose-900 dark:text-rose-200 shadow-sm"
                     : "border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 text-slate-700 dark:text-slate-300 hover:bg-slate-100"
                 }`}
               >
                 <ThumbsDown className="w-4 h-4 text-rose-600" />
-                <span className="text-xs font-bold">Opponent</span>
-                <span className="text-[10px] text-rose-600 font-marathi">विरोधी</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setClassification("Neutral")}
-                className={`p-3 rounded-xl border text-center transition-all cursor-pointer flex flex-col items-center gap-1.5 ${
-                  classification === "Neutral"
-                    ? "border-2 border-slate-500 bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm"
-                    : "border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 text-slate-700 dark:text-slate-300 hover:bg-slate-100"
-                }`}
-              >
-                <Scale className="w-4 h-4 text-slate-600" />
-                <span className="text-xs font-bold">Neutral</span>
-                <span className="text-[10px] text-slate-500 font-marathi">तटस्थ</span>
+                <span className="text-[11px] font-bold">Strong Opposition</span>
               </button>
             </div>
           </div>

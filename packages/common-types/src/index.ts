@@ -42,3 +42,4 @@ export * from "./validation/phase2.schema";
 export * from "./validation/phase3.schema";
 export * from "./validation/phase4.schema";
 export * from "./validation/phase6.schema";
+export * from "./validation/phone-book.schema";

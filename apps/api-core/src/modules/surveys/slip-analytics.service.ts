@@ -37,7 +37,9 @@ export class SlipAnalyticsService {
     } else if (filters.demographicSegment === "FIRST_TIME_YOUTH") {
       where.age = { gte: 18, lte: 25 };
     } else if (filters.demographicSegment === "SUPPORTERS") {
-      where.classification = VoterClassification.SUPPORTER;
+      where.classification = {
+        in: [VoterClassification.STRONG_SUPPORTER, VoterClassification.LEANING_SUPPORTER],
+      };
     }
 
     return where;
@@ -135,12 +137,22 @@ export class SlipAnalyticsService {
         _count: { _all: true },
       }),
       this.prisma.voter.count({
-        where: { ...voterWhere, classification: VoterClassification.SUPPORTER },
+        where: {
+          ...voterWhere,
+          classification: {
+            in: [VoterClassification.STRONG_SUPPORTER, VoterClassification.LEANING_SUPPORTER],
+          },
+        },
       }),
       this.prisma.voterSlipDispatch.count({
         where: {
           organizationId: tenantId,
-          voter: { ...voterWhere, classification: VoterClassification.SUPPORTER },
+          voter: {
+            ...voterWhere,
+            classification: {
+              in: [VoterClassification.STRONG_SUPPORTER, VoterClassification.LEANING_SUPPORTER],
+            },
+          },
         },
       }),
       this.prisma.voter.count({

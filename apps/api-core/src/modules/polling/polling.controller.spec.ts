@@ -18,6 +18,8 @@ describe("PollingController", () => {
     createBroadcastNotification: jest.Mock;
     getBroadcastNotifications: jest.Mock;
     triggerLpianeMobilizationAlert: jest.Mock;
+    sendLowCrowdAlert: jest.Mock;
+    getLowCrowdAlerts: jest.Mock;
   };
 
   const tenantId = "org-kasba-001";
@@ -41,6 +43,8 @@ describe("PollingController", () => {
       createBroadcastNotification: jest.fn(),
       getBroadcastNotifications: jest.fn(),
       triggerLpianeMobilizationAlert: jest.fn(),
+      sendLowCrowdAlert: jest.fn(),
+      getLowCrowdAlerts: jest.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({

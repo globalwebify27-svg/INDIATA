@@ -18,6 +18,7 @@ describe("VotersService", () => {
       create: jest.Mock;
       createMany: jest.Mock;
       update: jest.Mock;
+      updateMany: jest.Mock;
     };
     organization: {
       findFirst: jest.Mock;
@@ -25,6 +26,7 @@ describe("VotersService", () => {
     user: {
       findUnique: jest.Mock;
     };
+    $transaction: jest.Mock;
   };
 
   const mockCandidateUser: AuthenticatedUser = {
@@ -58,6 +60,7 @@ describe("VotersService", () => {
         create: jest.fn(),
         createMany: jest.fn(),
         update: jest.fn(),
+        updateMany: jest.fn(),
       },
       organization: {
         findFirst: jest.fn(),
@@ -65,6 +68,10 @@ describe("VotersService", () => {
       user: {
         findUnique: jest.fn(),
       },
+      $transaction: jest.fn().mockImplementation(async (arg: unknown) => {
+        if (Array.isArray(arg)) return Promise.all(arg);
+        return arg;
+      }),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -156,23 +163,34 @@ describe("VotersService", () => {
   });
 
   describe("getStats", () => {
-    it("should aggregate political classification and turnout vitals", async () => {
+    it("should aggregate 5-point political classification and turnout vitals", async () => {
       prisma.voter.count
         .mockResolvedValueOnce(100) // total
-        .mockResolvedValueOnce(50)  // supporters
-        .mockResolvedValueOnce(20)  // opponents
-        .mockResolvedValueOnce(15)  // doubtful
+        .mockResolvedValueOnce(35)  // strong supporters
+        .mockResolvedValueOnce(15)  // leaning supporters
         .mockResolvedValueOnce(15)  // neutral
+        .mockResolvedValueOnce(10)  // leaning opposition
+        .mockResolvedValueOnce(25)  // strong opposition
         .mockResolvedValueOnce(60)  // visited
         .mockResolvedValueOnce(45)  // voted
         .mockResolvedValueOnce(55)  // male
         .mockResolvedValueOnce(45)  // female
-        .mockResolvedValueOnce(8);  // key influencers
+        .mockResolvedValueOnce(8)   // key influencers
+        .mockResolvedValueOnce(22)  // kutumb pramukh
+        .mockResolvedValueOnce(78); // mobile available
 
       const stats = await service.getStats(mockCandidateUser);
 
       expect(stats.totalElectors).toBe(100);
+      expect(stats.strongSupportersCount).toBe(35);
+      expect(stats.leaningSupportersCount).toBe(15);
       expect(stats.supportersCount).toBe(50);
+      expect(stats.opponentsCount).toBe(35);
+      expect(stats.surveysCompleted).toBe(60);
+      expect(stats.surveysRemaining).toBe(40);
+      expect(stats.kutumbPramukhCount).toBe(22);
+      expect(stats.mobileAvailable).toBe(78);
+      expect(stats.mobileMissing).toBe(22);
       expect(stats.reachPercentage).toBe(60);
       expect(stats.turnoutPercentage).toBe(45);
     });
@@ -214,12 +232,12 @@ describe("VotersService", () => {
       prisma.voter.findFirst.mockResolvedValue({ id: "voter-001" });
       prisma.voter.update.mockResolvedValue({
         id: "voter-001",
-        classification: VoterClassification.SUPPORTER,
+        classification: VoterClassification.STRONG_SUPPORTER,
       });
 
       const updated = await service.updateClassification(
         "voter-001",
-        { classification: VoterClassification.SUPPORTER, remarks: "Pledged vote" },
+        { classification: VoterClassification.STRONG_SUPPORTER, remarks: "Pledged vote" },
         mockCandidateUser,
       );
 
@@ -227,12 +245,83 @@ describe("VotersService", () => {
         expect.objectContaining({
           where: { id: "voter-001" },
           data: expect.objectContaining({
-            classification: VoterClassification.SUPPORTER,
+            classification: VoterClassification.STRONG_SUPPORTER,
             remarks: "Pledged vote",
           }),
         }),
       );
-      expect(updated.classification).toBe(VoterClassification.SUPPORTER);
+      expect(updated.classification).toBe(VoterClassification.STRONG_SUPPORTER);
+    });
+  });
+
+  describe("findAll 7-group filters & RBAC isolation", () => {
+    it("should strip sensitive caste filters for KARYAKARTA and intersect assigned booths", async () => {
+      prisma.user.findUnique.mockResolvedValue({
+        assignedBooths: "101,102",
+        assignedSerialFrom: null,
+        assignedSerialTo: null,
+      });
+      prisma.voter.findMany.mockResolvedValue([]);
+      prisma.voter.count.mockResolvedValue(0);
+
+      await service.findAll(
+        { ...mockCandidateUser, id: "k-1", role: UserRole.KARYAKARTA },
+        {
+          page: 1,
+          limit: 20,
+          sortBy: "serialNumber",
+          sortOrder: "asc",
+          boothNumbers: ["101", "999"],
+          caste: "Maratha",
+          castes: ["Maratha"],
+          ticketStatus: "OPEN",
+          kutumbPramukhFilter: "ONLY",
+          minFamilyVotes: 3,
+          slipDeliveryStatus: "WHATSAPP_DELIVERED",
+        },
+      );
+
+      const findManyArg = prisma.voter.findMany.mock.calls[0]?.[0];
+      expect(findManyArg?.where?.boothNumber).toEqual({ in: ["101"] });
+      const andJson = JSON.stringify(findManyArg?.where?.AND ?? []);
+      expect(andJson).not.toContain("Maratha");
+      expect(andJson).toContain('"familyHead":true');
+      expect(andJson).toContain('"gte":3');
+      expect(andJson).toContain("WHATSAPP_DIGITAL");
+    });
+
+    it("should toggle manual Kutumb Pramukh lock via setKutumbPramukh", async () => {
+      prisma.voter.findFirst.mockResolvedValue({
+        id: "voter-001",
+        name: "Ramesh Patil",
+        familyId: "FAM-101",
+      });
+      prisma.voter.updateMany.mockResolvedValue({ count: 2 });
+      prisma.voter.update.mockResolvedValue({
+        id: "voter-001",
+        familyHead: true,
+        kutumbPramukhSource: "MANUAL",
+        kutumbPramukhLocked: true,
+      });
+
+      const res = await service.setKutumbPramukh(
+        "voter-001",
+        { isKutumbPramukh: true, lockOverride: true },
+        mockCandidateUser,
+      );
+
+      expect(prisma.voter.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: "voter-001" },
+          data: {
+            familyHead: true,
+            isImportant: true,
+            kutumbPramukhSource: "MANUAL",
+            kutumbPramukhLocked: true,
+          },
+        }),
+      );
+      expect((res as any).kutumbPramukhLocked).toBe(true);
     });
   });
 

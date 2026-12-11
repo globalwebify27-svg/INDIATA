@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { centralVoterStore } from "@/lib/voters/central-voter-store";
+import { normalizeVoterClassification } from "@/karyakarta/types/karyakarta.types";
 import { createVoterProfileSchema } from "@rajtantra/validation";
 
 // GET /api/voters?q=...&booth=...&limit=...
@@ -75,7 +76,10 @@ export async function POST(request: NextRequest) {
       "org-kasba-peth-2026";
 
     const { voter, isDuplicateWarning, duplicateOfId } = centralVoterStore.createVoter(
-      validatedData,
+      {
+        ...validatedData,
+        classification: normalizeVoterClassification(validatedData.classification),
+      },
       {
         karyakartaId,
         organizationId,

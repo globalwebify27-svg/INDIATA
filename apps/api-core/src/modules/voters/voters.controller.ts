@@ -31,6 +31,8 @@ import {
   UpdateVoterTurnoutDtoSchema,
   BulkImportVoterDto,
   BulkImportVoterDtoSchema,
+  SetKutumbPramukhDto,
+  SetKutumbPramukhDtoSchema,
 } from "@rajtantra/common-types";
 
 @Controller("voters")
@@ -137,6 +139,21 @@ export class VotersController {
     @TenantId() tenantId: string,
   ) {
     return this.votersService.updateClassification(id, dto, user, tenantId);
+  }
+
+  /**
+   * Manual Kutumb Pramukh toggle (sets MANUAL source & lock override).
+   */
+  @Patch(":id/kutumb-pramukh")
+  @HttpCode(HttpStatus.OK)
+  @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN, UserRole.KARYAKARTA)
+  async setKutumbPramukh(
+    @Param("id") id: string,
+    @Body(new ZodValidationPipe(SetKutumbPramukhDtoSchema)) dto: SetKutumbPramukhDto,
+    @CurrentUser() user: AuthenticatedUser,
+    @TenantId() tenantId: string,
+  ) {
+    return this.votersService.setKutumbPramukh(id, dto, user, tenantId);
   }
 
   /**

@@ -94,6 +94,7 @@ export const TARGET_MODE_LABELS: Record<KaryakartaNotificationTargetMode, string
 
 export const KARYAKARTA_NOTIFS_STORAGE_KEY = "rajtantra_karyakarta_notifications_v1";
 export const KARYAKARTA_NOTIFS_EVENT = "rajtantra:karyakarta-notifications-changed";
+export const KARYAKARTA_NOTIFS_OPEN_EVENT = "rajtantra:open-karyakarta-notifications";
 
 export interface LocalNotificationEntry {
   notification: SentKaryakartaNotificationItem;

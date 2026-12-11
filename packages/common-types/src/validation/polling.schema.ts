@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { BroadcastScope, BroadcastPriority } from "../enums/polling.enum";
+import { LowCrowdAlertFlowType } from "../enums/voter.enum";
 
 // ============================================================================
 // HOURLY TURNOUT SCHEMAS
@@ -58,3 +59,14 @@ export const QueryTurnoutAuditDtoSchema = z.object({
 });
 
 export type QueryTurnoutAuditDto = z.infer<typeof QueryTurnoutAuditDtoSchema>;
+
+// ============================================================================
+// LOW CROWD WHATSAPP ALERT DISPATCH
+// ============================================================================
+
+export const SendLowCrowdAlertDtoSchema = z.object({
+  voterIds: z.array(z.string().trim().min(1)).min(1).max(500),
+  flowType: z.nativeEnum(LowCrowdAlertFlowType).default(LowCrowdAlertFlowType.BULK_API),
+});
+
+export type SendLowCrowdAlertDto = z.infer<typeof SendLowCrowdAlertDtoSchema>;

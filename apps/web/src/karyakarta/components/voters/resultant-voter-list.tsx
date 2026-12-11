@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import {
   VoterRecord,
   VoterClassification,
@@ -35,6 +35,8 @@ interface ResultantVoterListProps {
   onBulkSurvey?: (selectedVoters: VoterRecord[]) => void;
   onBulkPrintSlips?: (selectedVoters: VoterRecord[]) => void;
   onCreateNewVoter?: () => void;
+  onSelectionChange?: (selectedVoters: VoterRecord[]) => void;
+  extraBatchActions?: (selectedVoters: VoterRecord[], clearSelection: () => void) => React.ReactNode;
   pageSizeDefault?: number;
   showBatchActions?: boolean;
 }
@@ -49,6 +51,8 @@ export function ResultantVoterList({
   onBulkSurvey,
   onBulkPrintSlips,
   onCreateNewVoter,
+  onSelectionChange,
+  extraBatchActions,
   pageSizeDefault = 10,
   showBatchActions = true,
 }: ResultantVoterListProps) {
@@ -129,36 +133,47 @@ export function ResultantVoterList({
     return voters.filter((v) => selectedIds.has(v.id));
   }, [voters, selectedIds]);
 
-  // Sentiment badge styling helper
+  useEffect(() => {
+    onSelectionChange?.(selectedVoters);
+  }, [selectedVoters, onSelectionChange]);
+
+  // Sentiment badge styling helper (5-Point Spectrum)
   const getClassificationBadge = (cls: VoterClassification) => {
     switch (cls) {
-      case "Supporter":
+      case "STRONG_SUPPORTER":
         return (
           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-            {t("status.supporter", "Supporter")}
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
+            {t("status.strong_supporter", "Strong Supporter")}
           </span>
         );
-      case "Doubtful":
+      case "LEANING_SUPPORTER":
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-            <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-            {t("status.doubtful", "Doubtful")}
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-teal-100 text-teal-800 dark:bg-teal-950/60 dark:text-teal-300 border border-teal-200 dark:border-teal-800">
+            <span className="w-1.5 h-1.5 rounded-full bg-teal-500" />
+            {t("status.leaning_supporter", "Leaning Supporter")}
           </span>
         );
-      case "Opponent":
+      case "LEANING_OPPOSITION":
+        return (
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-orange-100 text-orange-800 dark:bg-orange-950/60 dark:text-orange-300 border border-orange-200 dark:border-orange-800">
+            <span className="w-1.5 h-1.5 rounded-full bg-orange-500" />
+            {t("status.leaning_opposition", "Leaning Opposition")}
+          </span>
+        );
+      case "STRONG_OPPOSITION":
         return (
           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
-            <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
-            {t("status.opponent", "Opponent")}
+            <span className="w-1.5 h-1.5 rounded-full bg-rose-600" />
+            {t("status.strong_opposition", "Strong Opposition")}
           </span>
         );
-      case "Neutral":
+      case "NEUTRAL":
       default:
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-            <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
-            {t("status.neutral", "Neutral")}
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+            <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+            {t("status.neutral", "Neutral / Undecided")}
           </span>
         );
     }
@@ -207,6 +222,8 @@ export function ResultantVoterList({
                 <span>Print Slips ({selectedIds.size})</span>
               </button>
             )}
+
+            {extraBatchActions?.(selectedVoters, clearSelection)}
 
             <button
               onClick={clearSelection}

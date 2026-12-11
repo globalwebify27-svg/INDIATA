@@ -73,15 +73,19 @@ export default function KaryakartaMobileViewSimulator() {
   const [issuesList, setIssuesList] = useState<IssueTicket[]>(MOCK_ISSUES);
   const [isCreateIssueOpen, setIsCreateIssueOpen] = useState<boolean>(false);
   const [issueCategory, setIssueCategory] = useState<
-    "Water Supply" | "Road Infrastructure" | "Sanitation" | "Pension / Scheme" | "Electricity" | "Other"
-  >("Water Supply");
+    | "Water Supply & Drainage"
+    | "Roads & Streetlights"
+    | "Garbage & Sanitation"
+    | "Ration Card & Govt. Schemes"
+    | "Voter ID / Slip Corrections"
+  >("Water Supply & Drainage");
   const [issueDescription, setIssueDescription] = useState<string>("");
   const [isRecordingVoice, setIsRecordingVoice] = useState<boolean>(false);
   const [voiceRecordSeconds, setVoiceRecordSeconds] = useState<number>(0);
   const [hasRecordedVoice, setHasRecordedVoice] = useState<boolean>(false);
 
   // Survey Engine Module 5 State
-  const [surveySentiment, setSurveySentiment] = useState<string>("Supporter");
+  const [surveySentiment, setSurveySentiment] = useState<string>("STRONG_SUPPORTER");
   const [surveySchemes, setSurveySchemes] = useState<string[]>(["Ladki Bahin Yojana"]);
 
   // AI Copilot Module 8 State
@@ -130,8 +134,12 @@ export default function KaryakartaMobileViewSimulator() {
 
     // Filter Chips
     if (selectedFilterChip === "unvisited") result = result.filter((v) => !v.isVisited);
-    if (selectedFilterChip === "supporters") result = result.filter((v) => v.classification === "Supporter");
-    if (selectedFilterChip === "swing") result = result.filter((v) => v.classification === "Doubtful");
+    if (selectedFilterChip === "supporters") {
+      result = result.filter(
+        (v) => v.classification === "STRONG_SUPPORTER" || v.classification === "LEANING_SUPPORTER",
+      );
+    }
+    if (selectedFilterChip === "swing") result = result.filter((v) => v.classification === "NEUTRAL");
     if (selectedFilterChip === "influencers") result = result.filter((v) => v.isImportant);
     if (selectedFilterChip === "seniors") result = result.filter((v) => v.age >= 60);
 
@@ -139,8 +147,12 @@ export default function KaryakartaMobileViewSimulator() {
     if (kpiFilter === "visited") result = result.filter((v) => v.isVisited);
     if (kpiFilter === "not_visited") result = result.filter((v) => !v.isVisited);
     if (kpiFilter === "mobile_missing") result = result.filter((v) => !v.phone);
-    if (kpiFilter === "opponents") result = result.filter((v) => v.classification === "Opponent");
-    if (kpiFilter === "neutral") result = result.filter((v) => v.classification === "Neutral");
+    if (kpiFilter === "opponents") {
+      result = result.filter(
+        (v) => v.classification === "STRONG_OPPOSITION" || v.classification === "LEANING_OPPOSITION",
+      );
+    }
+    if (kpiFilter === "neutral") result = result.filter((v) => v.classification === "NEUTRAL");
 
     return result;
   }, [voterList, searchQuery, selectedFilterChip, kpiFilter]);
@@ -762,16 +774,18 @@ export default function KaryakartaMobileViewSimulator() {
                             {/* Classification Badge */}
                             <span
                               className={`px-2 py-0.5 rounded-md text-[9px] font-bold uppercase shrink-0 ${
-                                voter.classification === "Supporter"
+                                voter.classification === "STRONG_SUPPORTER"
                                   ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
-                                  : voter.classification === "Doubtful"
-                                  ? "bg-amber-500/20 text-amber-300 border border-amber-500/30"
-                                  : voter.classification === "Opponent"
+                                  : voter.classification === "LEANING_SUPPORTER"
+                                  ? "bg-teal-500/20 text-teal-300 border border-teal-500/30"
+                                  : voter.classification === "LEANING_OPPOSITION"
+                                  ? "bg-orange-500/20 text-orange-300 border border-orange-500/30"
+                                  : voter.classification === "STRONG_OPPOSITION"
                                   ? "bg-rose-500/20 text-rose-300 border border-rose-500/30"
-                                  : "bg-slate-800 text-slate-400 border border-slate-700"
+                                  : "bg-amber-500/20 text-amber-300 border border-amber-500/30"
                               }`}
                             >
-                              {voter.classification}
+                              {voter.classification.replace(/_/g, " ")}
                             </span>
                           </div>
 
@@ -1543,12 +1557,11 @@ export default function KaryakartaMobileViewSimulator() {
                     <div className="grid grid-cols-2 gap-1.5">
                       {(
                         [
-                          "Water Supply",
-                          "Road Infrastructure",
-                          "Sanitation",
-                          "Pension / Scheme",
-                          "Electricity",
-                          "Other",
+                          "Water Supply & Drainage",
+                          "Roads & Streetlights",
+                          "Garbage & Sanitation",
+                          "Ration Card & Govt. Schemes",
+                          "Voter ID / Slip Corrections",
                         ] as const
                       ).map((cat) => (
                         <button

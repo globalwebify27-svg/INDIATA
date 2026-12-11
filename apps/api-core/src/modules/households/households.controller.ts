@@ -17,6 +17,8 @@ import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { Roles } from "../../common/decorators/roles.decorator";
 import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
 import {
+  ApplyFamilySentimentDto,
+  ApplyFamilySentimentDtoSchema,
   AuthenticatedUser,
   AutoGroupHouseholdsDto,
   AutoGroupHouseholdsDtoSchema,
@@ -113,9 +115,22 @@ export class HouseholdsController {
   @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN, UserRole.KARYAKARTA)
   async setHead(
     @TenantId() tenantId: string,
+    @CurrentUser() user: AuthenticatedUser,
     @Body(new ZodValidationPipe(SetHouseholdHeadDtoSchema)) dto: SetHouseholdHeadDto,
   ) {
-    return this.householdsService.setHouseholdHead(tenantId, dto);
+    return this.householdsService.setHouseholdHead(tenantId, dto, user);
+  }
+
+  @Patch(":familyId/sentiment")
+  @HttpCode(HttpStatus.OK)
+  @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN, UserRole.KARYAKARTA)
+  async applyFamilySentiment(
+    @TenantId() tenantId: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("familyId") familyId: string,
+    @Body(new ZodValidationPipe(ApplyFamilySentimentDtoSchema)) dto: ApplyFamilySentimentDto,
+  ) {
+    return this.householdsService.applyFamilySentiment(tenantId, familyId, dto, user);
   }
 
   @Get()
@@ -134,8 +149,9 @@ export class HouseholdsController {
   @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN, UserRole.KARYAKARTA)
   async getHouseholdDetail(
     @TenantId() tenantId: string,
+    @CurrentUser() user: AuthenticatedUser,
     @Param("familyId") familyId: string,
   ) {
-    return this.householdsService.getHouseholdDetail(tenantId, familyId);
+    return this.householdsService.getHouseholdDetail(tenantId, familyId, user);
   }
 }

@@ -1,11 +1,13 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
 import { randomUUID } from "crypto";
 import { PrismaService } from "../../prisma/prisma.service";
 import {
+  ApplyFamilySentimentDto,
   AuthenticatedUser,
   AutoGroupHouseholdsDto,
   CreateInfluencerDto,
@@ -17,7 +19,7 @@ import {
   UserRole,
   VoterClassification,
 } from "@rajtantra/common-types";
-import { Prisma } from "@prisma/client";
+import { KutumbPramukhSource, Prisma } from "@prisma/client";
 
 @Injectable()
 export class HouseholdsService {
@@ -65,6 +67,98 @@ export class HouseholdsService {
     return score;
   }
 
+  private normalizePersonName(name?: string | null): string {
+    return (name || "")
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9\s]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  private pickAutoKutumbPramukh<
+    T extends {
+      id: string;
+      name: string;
+      relativeName?: string | null;
+      age?: number | null;
+      relation?: string | null;
+      phone?: string | null;
+      isKeyInfluencer?: boolean;
+      gender?: string | null;
+      familyHead?: boolean;
+      kutumbPramukhLocked?: boolean;
+      kutumbPramukhSource?: KutumbPramukhSource | null;
+    },
+  >(members: T[]): { headVoter: T; isManuallyLocked: boolean; matchedViaRelativeName: boolean } {
+    const lockedHead = members.find((m) => m.kutumbPramukhLocked && m.familyHead);
+    if (lockedHead) {
+      return { headVoter: lockedHead, isManuallyLocked: true, matchedViaRelativeName: false };
+    }
+    const anyLocked = members.some((m) => m.kutumbPramukhLocked);
+    if (anyLocked) {
+      const manualOrExisting =
+        members.find((m) => m.familyHead) || members.find((m) => m.kutumbPramukhLocked)!;
+      return {
+        headVoter: manualOrExisting,
+        isManuallyLocked: true,
+        matchedViaRelativeName: false,
+      };
+    }
+
+    // Primary heuristic for 2+ voters: most frequent `relativeName` inside the household cluster
+    if (members.length >= 2) {
+      const relCounts = new Map<string, number>();
+      for (const m of members) {
+        const rel = this.normalizePersonName(m.relativeName);
+        if (rel.length >= 2) {
+          relCounts.set(rel, (relCounts.get(rel) ?? 0) + 1);
+        }
+      }
+
+      const sortedRels = Array.from(relCounts.entries()).sort((a, b) => b[1] - a[1]);
+      for (const [relTarget] of sortedRels) {
+        const relTokens = relTarget.split(" ").filter(Boolean);
+        const matchedMember = members.find((m) => {
+          const memberName = this.normalizePersonName(m.name);
+          if (!memberName) return false;
+          if (memberName === relTarget || memberName.includes(relTarget)) return true;
+          if (relTokens.length >= 2 && relTokens.every((t) => memberName.includes(t))) {
+            return true;
+          }
+          const memberFirst = memberName.split(" ")[0];
+          return Boolean(memberFirst && relTokens[0] === memberFirst);
+        });
+
+        if (matchedMember) {
+          return {
+            headVoter: matchedMember,
+            isManuallyLocked: false,
+            matchedViaRelativeName: true,
+          };
+        }
+      }
+    }
+
+    // Deterministic fallback: decision-maker score -> age desc -> id asc
+    const fallbackHead =
+      members.find((m) => m.familyHead && m.kutumbPramukhSource === "MANUAL") ||
+      [...members].sort((a, b) => {
+        const scoreDiff = this.scoreDecisionMaker(b) - this.scoreDecisionMaker(a);
+        if (scoreDiff !== 0) return scoreDiff;
+        const ageDiff = (b.age ?? 0) - (a.age ?? 0);
+        if (ageDiff !== 0) return ageDiff;
+        return a.id.localeCompare(b.id);
+      })[0] ||
+      members[0]!;
+
+    return {
+      headVoter: fallbackHead,
+      isManuallyLocked: false,
+      matchedViaRelativeName: false,
+    };
+  }
+
   // ==========================================================================
   // 1. HOUSEHOLD GRAPH (AUTO-GROUPING & DECISION-MAKER DETECTION)
   // ==========================================================================
@@ -83,6 +177,7 @@ export class HouseholdsService {
         id: true,
         name: true,
         lastName: true,
+        relativeName: true,
         houseNo: true,
         boothNumber: true,
         age: true,
@@ -90,8 +185,11 @@ export class HouseholdsService {
         relation: true,
         phone: true,
         isKeyInfluencer: true,
+        isImportant: true,
         familyId: true,
         familyHead: true,
+        kutumbPramukhSource: true,
+        kutumbPramukhLocked: true,
       },
       take: 10000, // Bounded batch per invocation for 22L-30L safety
     });
@@ -110,6 +208,7 @@ export class HouseholdsService {
 
     let familiesFormed = 0;
     let votersUpdated = 0;
+    let lockedPreserved = 0;
     const previewFamilies: Array<{
       familyId: string;
       boothNumber: string;
@@ -117,6 +216,8 @@ export class HouseholdsService {
       surname: string;
       membersCount: number;
       headVoterName: string;
+      kutumbPramukhSource: "AUTO" | "MANUAL" | "NONE";
+      kutumbPramukhLocked: boolean;
     }> = [];
 
     for (const [key, members] of groups.entries()) {
@@ -125,15 +226,14 @@ export class HouseholdsService {
       const [booth = "0", houseToken = "H", surname = "FAMILY"] = key.split("__");
       const familyId = `FAM-${booth}-${houseToken.slice(0, 12)}-${surname.slice(0, 10)}`;
 
-      // Pick highest-scoring potential Head of Household (preserving manual head if already set)
-      const headVoter =
-        members.find((m) => m.familyHead) ||
-        [...members].sort(
-          (a, b) => this.scoreDecisionMaker(b) - this.scoreDecisionMaker(a),
-        )[0] ||
-        firstMember;
+      const { headVoter, isManuallyLocked } = this.pickAutoKutumbPramukh(members);
+      const qualifiesKutumbPramukh = members.length >= 2;
 
       familiesFormed += 1;
+      if (isManuallyLocked) {
+        lockedPreserved += 1;
+      }
+
       if (previewFamilies.length < 25) {
         previewFamilies.push({
           familyId,
@@ -142,26 +242,59 @@ export class HouseholdsService {
           surname,
           membersCount: members.length,
           headVoterName: headVoter.name,
+          kutumbPramukhSource: isManuallyLocked
+            ? "MANUAL"
+            : qualifiesKutumbPramukh
+              ? "AUTO"
+              : "NONE",
+          kutumbPramukhLocked: isManuallyLocked,
         });
       }
 
       if (!dto.dryRun) {
-        const memberIds = members.map((m) => m.id);
-        await this.prisma.$transaction([
-          this.prisma.voter.updateMany({
-            where: { organizationId, id: { in: memberIds } },
-            data: {
-              familyId,
-              familyMembersCount: members.length,
-              familyHead: false,
-            },
-          }),
-          this.prisma.voter.update({
-            where: { id: headVoter.id },
-            data: { familyHead: true },
-          }),
-        ]);
-        votersUpdated += members.length;
+        if (isManuallyLocked) {
+          // Never overwrite MANUAL lock or familyHead / isImportant on locked households
+          const unlockedIds = members
+            .filter((m) => !m.kutumbPramukhLocked)
+            .map((m) => m.id);
+          if (unlockedIds.length > 0) {
+            await this.prisma.voter.updateMany({
+              where: { organizationId, id: { in: unlockedIds } },
+              data: {
+                familyId,
+                familyMembersCount: members.length,
+              },
+            });
+            votersUpdated += unlockedIds.length;
+          }
+        } else {
+          const memberIds = members.map((m) => m.id);
+          await this.prisma.$transaction([
+            this.prisma.voter.updateMany({
+              where: { organizationId, id: { in: memberIds }, kutumbPramukhLocked: false },
+              data: {
+                familyId,
+                familyMembersCount: members.length,
+                familyHead: false,
+                isImportant: false,
+                kutumbPramukhSource: null,
+              },
+            }),
+            ...(qualifiesKutumbPramukh
+              ? [
+                  this.prisma.voter.update({
+                    where: { id: headVoter.id },
+                    data: {
+                      familyHead: true,
+                      isImportant: true,
+                      kutumbPramukhSource: KutumbPramukhSource.AUTO,
+                    },
+                  }),
+                ]
+              : []),
+          ]);
+          votersUpdated += members.length;
+        }
       }
     }
 
@@ -170,6 +303,7 @@ export class HouseholdsService {
       scannedVoters: voters.length,
       familiesFormed,
       votersUpdated,
+      lockedPreserved,
       preview: previewFamilies,
     };
   }
@@ -201,6 +335,7 @@ export class HouseholdsService {
         id: true,
         name: true,
         marathiName: true,
+        relativeName: true,
         epicId: true,
         age: true,
         gender: true,
@@ -212,9 +347,12 @@ export class HouseholdsService {
         serialNumber: true,
         classification: true,
         isKeyInfluencer: true,
+        isImportant: true,
         familyId: true,
         familyHead: true,
         familyMembersCount: true,
+        kutumbPramukhSource: true,
+        kutumbPramukhLocked: true,
       },
       orderBy: [{ boothNumber: "asc" }, { houseNo: "asc" }, { serialNumber: "asc" }],
       take: 2500,
@@ -232,6 +370,11 @@ export class HouseholdsService {
         supportersCount: number;
         opponentsCount: number;
         doubtfulCount: number;
+        strongSupportersCount: number;
+        leaningSupportersCount: number;
+        neutralCount: number;
+        leaningOppositionCount: number;
+        strongOppositionCount: number;
         headVoter: (typeof voters)[number] | null;
         members: typeof voters;
       }
@@ -251,6 +394,11 @@ export class HouseholdsService {
           supportersCount: 0,
           opponentsCount: 0,
           doubtfulCount: 0,
+          strongSupportersCount: 0,
+          leaningSupportersCount: 0,
+          neutralCount: 0,
+          leaningOppositionCount: 0,
+          strongOppositionCount: 0,
           headVoter: null,
           members: [],
         };
@@ -258,9 +406,22 @@ export class HouseholdsService {
       }
       card.members.push(v);
       card.membersCount += 1;
-      if (v.classification === VoterClassification.SUPPORTER) card.supportersCount += 1;
-      else if (v.classification === VoterClassification.OPPONENT) card.opponentsCount += 1;
-      else if (v.classification === VoterClassification.DOUBTFUL) card.doubtfulCount += 1;
+      if (v.classification === VoterClassification.STRONG_SUPPORTER) {
+        card.strongSupportersCount += 1;
+        card.supportersCount += 1;
+      } else if (v.classification === VoterClassification.LEANING_SUPPORTER) {
+        card.leaningSupportersCount += 1;
+        card.supportersCount += 1;
+      } else if (v.classification === VoterClassification.NEUTRAL) {
+        card.neutralCount += 1;
+        card.doubtfulCount += 1;
+      } else if (v.classification === VoterClassification.LEANING_OPPOSITION) {
+        card.leaningOppositionCount += 1;
+        card.opponentsCount += 1;
+      } else if (v.classification === VoterClassification.STRONG_OPPOSITION) {
+        card.strongOppositionCount += 1;
+        card.opponentsCount += 1;
+      }
       if (v.familyHead || !card.headVoter) {
         if (v.familyHead || this.scoreDecisionMaker(v) > this.scoreDecisionMaker(card.headVoter || {})) {
           card.headVoter = v;
@@ -286,9 +447,14 @@ export class HouseholdsService {
     };
   }
 
-  async getHouseholdDetail(organizationId: string, familyId: string) {
+  async getHouseholdDetail(organizationId: string, familyId: string, user?: AuthenticatedUser) {
+    const boothFilter = user ? await this.resolveKaryakartaBoothFilter(user) : undefined;
     const members = await this.prisma.voter.findMany({
-      where: { organizationId, familyId },
+      where: {
+        organizationId,
+        familyId,
+        ...(boothFilter !== undefined ? { boothNumber: boothFilter } : {}),
+      },
       orderBy: [{ familyHead: "desc" }, { age: "desc" }, { serialNumber: "asc" }],
     });
 
@@ -324,10 +490,20 @@ export class HouseholdsService {
     };
   }
 
-  async setHouseholdHead(organizationId: string, dto: SetHouseholdHeadDto) {
+  async setHouseholdHead(
+    organizationId: string,
+    dto: SetHouseholdHeadDto,
+    user?: AuthenticatedUser,
+  ) {
+    const boothFilter = user ? await this.resolveKaryakartaBoothFilter(user) : undefined;
     const target = await this.prisma.voter.findFirst({
-      where: { id: dto.voterId, organizationId, familyId: dto.familyId },
-      select: { id: true, name: true },
+      where: {
+        id: dto.voterId,
+        organizationId,
+        familyId: dto.familyId,
+        ...(boothFilter !== undefined ? { boothNumber: boothFilter } : {}),
+      },
+      select: { id: true, name: true, boothNumber: true },
     });
 
     if (!target) {
@@ -339,11 +515,19 @@ export class HouseholdsService {
     await this.prisma.$transaction([
       this.prisma.voter.updateMany({
         where: { organizationId, familyId: dto.familyId },
-        data: { familyHead: false },
+        data: {
+          familyHead: false,
+          isImportant: false,
+        },
       }),
       this.prisma.voter.update({
         where: { id: dto.voterId },
-        data: { familyHead: true },
+        data: {
+          familyHead: true,
+          isImportant: true,
+          kutumbPramukhSource: KutumbPramukhSource.MANUAL,
+          kutumbPramukhLocked: true,
+        },
       }),
     ]);
 
@@ -351,6 +535,47 @@ export class HouseholdsService {
       familyId: dto.familyId,
       headVoterId: target.id,
       headVoterName: target.name,
+      kutumbPramukhSource: KutumbPramukhSource.MANUAL,
+      kutumbPramukhLocked: true,
+    };
+  }
+
+  async applyFamilySentiment(
+    organizationId: string,
+    familyId: string,
+    dto: ApplyFamilySentimentDto,
+    user?: AuthenticatedUser,
+  ) {
+    const boothFilter = user ? await this.resolveKaryakartaBoothFilter(user) : undefined;
+    const members = await this.prisma.voter.findMany({
+      where: {
+        organizationId,
+        familyId,
+        ...(boothFilter !== undefined ? { boothNumber: boothFilter } : {}),
+      },
+      select: { id: true },
+    });
+
+    if (members.length === 0) {
+      throw new NotFoundException(`Household '${familyId}' not found or outside assigned booths.`);
+    }
+
+    const updated = await this.prisma.voter.updateMany({
+      where: {
+        organizationId,
+        familyId,
+        id: { in: members.map((m) => m.id) },
+      },
+      data: {
+        classification: dto.classification,
+      },
+    });
+
+    return {
+      familyId,
+      classification: dto.classification,
+      updatedCount: updated.count,
+      memberIds: members.map((m) => m.id),
     };
   }
 
@@ -590,9 +815,15 @@ export class HouseholdsService {
       .map((b) => b.trim())
       .filter(Boolean);
 
-    if (requestedBooth && booths.includes(requestedBooth)) {
+    if (booths.length === 0) {
+      return { in: [] };
+    }
+    if (requestedBooth) {
+      if (!booths.includes(requestedBooth)) {
+        throw new ForbiddenException(`Booth ${requestedBooth} is not assigned to you.`);
+      }
       return requestedBooth;
     }
-    return booths.length > 0 ? { in: booths } : undefined;
+    return { in: booths };
   }
 }

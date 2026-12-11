@@ -46,6 +46,11 @@ export default function VoterProfileDeepLinkPage() {
     setVoters((prev) => prev.map((v) => (v.id === updated.id ? updated : v)));
   };
 
+  const handleBulkUpdateVoters = (updatedList: VoterRecord[]) => {
+    const map = new Map(updatedList.map((u) => [u.id, u]));
+    setVoters((prev) => prev.map((v) => (map.has(v.id) ? map.get(v.id)! : v)));
+  };
+
   if (!matchedVoter) {
     return (
       <div className="p-8 text-center max-w-lg mx-auto bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm mt-8 space-y-4">
@@ -103,6 +108,7 @@ export default function VoterProfileDeepLinkPage() {
       <CentralVoterProfile
         voter={matchedVoter}
         isOpen={true}
+        embedded={true}
         onClose={() => router.push("/karyakarta/search-voter")}
         allVoters={voters}
         allBooths={MOCK_BOOTHS}
@@ -112,6 +118,8 @@ export default function VoterProfileDeepLinkPage() {
         onPrintSlip={(v) => router.push(`/karyakarta/slip-history?voter=${v.epicId}`)}
         onRaiseIssue={(v) => router.push(`/karyakarta/issues?voter=${v.epicId}`)}
         onSelectFamilyMember={(m) => router.push(`/karyakarta/voters/${m.id}`)}
+        onUpdateVoter={handleUpdateVoter}
+        onBulkUpdateVoters={handleBulkUpdateVoters}
       />
 
       <IndividualSurveyModal

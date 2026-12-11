@@ -28,6 +28,8 @@ import {
   QueryBroadcastNotificationDtoSchema,
   QueryTurnoutAuditDto,
   QueryTurnoutAuditDtoSchema,
+  SendLowCrowdAlertDto,
+  SendLowCrowdAlertDtoSchema,
   BoothTurnoutPaceStatus,
 } from "@rajtantra/common-types";
 
@@ -140,5 +142,37 @@ export class PollingController {
     @Param("boothNumber") boothNumber: string,
   ) {
     return this.pollingService.triggerLpianeMobilizationAlert(tenantId, user.id, boothNumber);
+  }
+
+  /**
+   * Low Crowd Alert Dispatch: Supports Flow A (1-on-1 wa.me redirect) and Flow B (Bulk WhatsApp Business API).
+   */
+  @Post("low-crowd-alert")
+  @HttpCode(HttpStatus.OK)
+  @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN, UserRole.KARYAKARTA)
+  async sendLowCrowdAlert(
+    @TenantId() tenantId: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body(new ZodValidationPipe(SendLowCrowdAlertDtoSchema)) dto: SendLowCrowdAlertDto,
+  ) {
+    return this.pollingService.sendLowCrowdAlert(tenantId, user, dto);
+  }
+
+  /**
+   * History of Low Crowd Alert batches with confirmed / failed / skipped counts.
+   */
+  @Get("low-crowd-alerts")
+  @HttpCode(HttpStatus.OK)
+  @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN, UserRole.KARYAKARTA)
+  async getLowCrowdAlerts(
+    @TenantId() tenantId: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Query("limit") limit?: string,
+  ) {
+    return this.pollingService.getLowCrowdAlerts(
+      tenantId,
+      user,
+      limit ? Number(limit) : 20,
+    );
   }
 }

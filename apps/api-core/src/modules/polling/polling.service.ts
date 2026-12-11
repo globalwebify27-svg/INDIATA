@@ -1,23 +1,35 @@
 import {
+  ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from "@nestjs/common";
+import { randomUUID } from "crypto";
 import { PrismaService } from "../../prisma/prisma.service";
+import { WhatsappProviderService } from "./whatsapp-provider.service";
 import {
+  AuthenticatedUser,
   RecordHourlyTurnoutDto,
   QueryHourlyTurnoutDto,
   CreateBroadcastNotificationDto,
   QueryBroadcastNotificationDto,
   QueryTurnoutAuditDto,
+  SendLowCrowdAlertDto,
   BoothTurnoutPaceStatus,
   BroadcastScope,
   BroadcastPriority,
+  LowCrowdAlertFlowType,
+  LowCrowdAlertStatus,
+  UserRole,
 } from "@rajtantra/common-types";
 import { Prisma } from "@prisma/client";
 
 @Injectable()
 export class PollingService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly whatsappProvider?: WhatsappProviderService,
+  ) {}
 
   // ==========================================================================
   // 1. LIVE TELEMETRY & WAR ROOM vitals (LPIANE ENGINE)
@@ -466,6 +478,254 @@ export class PollingService {
       broadcastId: broadcast.id,
       timestamp: broadcast.sentAt,
     };
+  }
+
+  // ==========================================================================
+  // LOW CROWD WHATSAPP MOBILIZATION ALERT (1-ON-1 WA.ME + BULK BUSINESS API)
+  // ==========================================================================
+
+  async sendLowCrowdAlert(
+    tenantId: string,
+    user: AuthenticatedUser,
+    dto: SendLowCrowdAlertDto,
+  ) {
+    const provider = this.whatsappProvider ?? new WhatsappProviderService();
+    const uniqueVoterIds = Array.from(new Set(dto.voterIds));
+
+    let assignedBooths: string[] | null = null;
+    if (user.role === UserRole.KARYAKARTA) {
+      const dbUser = await this.prisma.user.findUnique({
+        where: { id: user.id },
+        select: { assignedBooths: true },
+      });
+      assignedBooths = (dbUser?.assignedBooths || "")
+        .split(",")
+        .map((b) => b.trim())
+        .filter(Boolean);
+    }
+
+    const voters = await this.prisma.voter.findMany({
+      where: {
+        organizationId: tenantId,
+        id: { in: uniqueVoterIds },
+        ...(assignedBooths !== null ? { boothNumber: { in: assignedBooths } } : {}),
+      },
+      select: {
+        id: true,
+        name: true,
+        boothNumber: true,
+        phone: true,
+        whatsapp: true,
+      },
+    });
+
+    if (voters.length === 0) {
+      throw new NotFoundException(
+        "No selected voters found within your assigned booths and organization.",
+      );
+    }
+
+    if (assignedBooths !== null && voters.length < uniqueVoterIds.length) {
+      throw new ForbiddenException(
+        "One or more selected voters belong to booths outside your assignment.",
+      );
+    }
+
+    const batchId = randomUUID();
+    const flowType = dto.flowType;
+    const providerConfigured = provider.isConfigured();
+
+    let sentCount = 0;
+    let failedCount = 0;
+    let skippedNoMobile = 0;
+    const redirects: Array<{
+      voterId: string;
+      voterName: string;
+      boothNumber: string | null;
+      mobile: string;
+      message: string;
+      waMeUrl: string;
+    }> = [];
+    const errorSet = new Set<string>();
+
+    const recipientRecords: Array<{
+      id: string;
+      batchId: string;
+      organizationId: string;
+      voterId: string;
+      voterName: string;
+      boothNumber: string | null;
+      mobile: string | null;
+      flowType: LowCrowdAlertFlowType;
+      status: LowCrowdAlertStatus;
+      providerMessageId?: string | null;
+      errorMessage?: string | null;
+      sentAt?: Date | null;
+    }> = [];
+
+    for (const v of voters) {
+      const msg = provider.formatLowCrowdMessage(v.boothNumber);
+      const digits10 = provider.normalizeIndianMobile(v.whatsapp || v.phone);
+
+      if (!digits10) {
+        skippedNoMobile += 1;
+        recipientRecords.push({
+          id: randomUUID(),
+          batchId,
+          organizationId: tenantId,
+          voterId: v.id,
+          voterName: v.name,
+          boothNumber: v.boothNumber,
+          mobile: v.whatsapp || v.phone || null,
+          flowType,
+          status: LowCrowdAlertStatus.SKIPPED_NO_MOBILE,
+          errorMessage: "Missing or invalid 10-digit Indian mobile number.",
+        });
+        continue;
+      }
+
+      if (flowType === LowCrowdAlertFlowType.ONE_ON_ONE) {
+        const waMeUrl = provider.buildWaMeUrl(digits10, msg);
+        redirects.push({
+          voterId: v.id,
+          voterName: v.name,
+          boothNumber: v.boothNumber,
+          mobile: `+91${digits10}`,
+          message: msg,
+          waMeUrl,
+        });
+        recipientRecords.push({
+          id: randomUUID(),
+          batchId,
+          organizationId: tenantId,
+          voterId: v.id,
+          voterName: v.name,
+          boothNumber: v.boothNumber,
+          mobile: `+91${digits10}`,
+          flowType,
+          status: LowCrowdAlertStatus.REDIRECTED_WA_ME,
+          sentAt: new Date(),
+        });
+      } else {
+        const dispatch = await provider.sendLowCrowdAlertMessage(
+          digits10,
+          msg,
+          v.boothNumber,
+        );
+        if (dispatch.confirmed && dispatch.providerMessageId) {
+          sentCount += 1;
+          recipientRecords.push({
+            id: randomUUID(),
+            batchId,
+            organizationId: tenantId,
+            voterId: v.id,
+            voterName: v.name,
+            boothNumber: v.boothNumber,
+            mobile: `+91${digits10}`,
+            flowType,
+            status: LowCrowdAlertStatus.SENT,
+            providerMessageId: dispatch.providerMessageId,
+            sentAt: new Date(),
+          });
+        } else {
+          failedCount += 1;
+          const errMsg = dispatch.error || "Provider confirmation unavailable";
+          errorSet.add(errMsg);
+          recipientRecords.push({
+            id: randomUUID(),
+            batchId,
+            organizationId: tenantId,
+            voterId: v.id,
+            voterName: v.name,
+            boothNumber: v.boothNumber,
+            mobile: `+91${digits10}`,
+            flowType,
+            status: LowCrowdAlertStatus.FAILED,
+            errorMessage: errMsg,
+          });
+        }
+      }
+    }
+
+    let batchStatus: "REDIRECTED_WA_ME" | "SENT" | "PARTIAL" | "FAILED";
+    if (flowType === LowCrowdAlertFlowType.ONE_ON_ONE) {
+      batchStatus = redirects.length > 0 ? "REDIRECTED_WA_ME" : "FAILED";
+    } else if (sentCount > 0 && failedCount === 0 && skippedNoMobile === 0) {
+      batchStatus = "SENT";
+    } else if (sentCount > 0) {
+      batchStatus = "PARTIAL";
+    } else {
+      // Never mark Sent when no provider confirmation succeeded
+      batchStatus = "FAILED";
+    }
+
+    const firstBooth = voters.find((v) => v.boothNumber)?.boothNumber || null;
+    const eligibleCount = voters.length - skippedNoMobile;
+    const providerName =
+      flowType === LowCrowdAlertFlowType.ONE_ON_ONE
+        ? "WHATSAPP_WA_ME"
+        : (process.env.WHATSAPP_PROVIDER || "META_CLOUD_UNCONFIGURED").trim() ||
+          "META_CLOUD_UNCONFIGURED";
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.lowCrowdAlertBatch.create({
+        data: {
+          id: batchId,
+          organizationId: tenantId,
+          triggeredById: user.id,
+          triggeredByName: user.name || "Field Officer",
+          boothNumber: firstBooth,
+          flowType,
+          provider: providerName,
+          templateText: provider.formatLowCrowdMessage(firstBooth || "{{booth_no}}"),
+          totalSelected: voters.length,
+          eligibleCount,
+          skippedMissingMobile: skippedNoMobile,
+          sentCount,
+          failedCount,
+          pendingCount: 0,
+        },
+      });
+      await tx.lowCrowdAlertRecipient.createMany({
+        data: recipientRecords,
+      });
+    });
+
+    return {
+      batchId,
+      flowType,
+      status: batchStatus,
+      providerConfigured,
+      confirmed: flowType === LowCrowdAlertFlowType.BULK_API ? sentCount > 0 : redirects.length > 0,
+      totalTargeted: voters.length,
+      eligibleCount,
+      sentCount,
+      failedCount,
+      skippedMissingMobile: skippedNoMobile,
+      redirects,
+      errors: Array.from(errorSet),
+    };
+  }
+
+  async getLowCrowdAlerts(tenantId: string, user: AuthenticatedUser, limit = 20) {
+    const where: Prisma.LowCrowdAlertBatchWhereInput = {
+      organizationId: tenantId,
+      ...(user.role === UserRole.KARYAKARTA ? { triggeredById: user.id } : {}),
+    };
+
+    return this.prisma.lowCrowdAlertBatch.findMany({
+      where,
+      take: Math.min(50, Math.max(1, limit)),
+      orderBy: { createdAt: "desc" },
+      include: {
+        triggeredBy: {
+          select: { id: true, name: true, role: true },
+        },
+        _count: {
+          select: { recipients: true },
+        },
+      },
+    });
   }
 
   // ==========================================================================

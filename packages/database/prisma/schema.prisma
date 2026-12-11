@@ -84,11 +84,35 @@ enum VoterRecordSource {
 }
 
 enum VoterClassification {
-  SUPPORTER
-  OPPONENT
-  DOUBTFUL
+  STRONG_SUPPORTER
+  LEANING_SUPPORTER
   NEUTRAL
-  UNDECIDED
+  LEANING_OPPOSITION
+  STRONG_OPPOSITION
+}
+
+enum KutumbPramukhSource {
+  AUTO
+  MANUAL
+}
+
+enum LowCrowdAlertFlowType {
+  ONE_ON_ONE
+  BULK_API
+}
+
+enum LowCrowdAlertStatus {
+  PENDING
+  SENT
+  DELIVERED
+  FAILED
+  SKIPPED_NO_MOBILE
+  REDIRECTED_WA_ME
+}
+
+enum PhoneBookSource {
+  MOBILE_SYNC
+  MANUAL_ADD
 }
 
 enum TurnoutStatus {
@@ -364,6 +388,10 @@ model Organization {
   governmentSchemes         GovernmentScheme[]
   schemeBeneficiaryMatches  SchemeBeneficiaryMatch[]
   constituencyGrievances    ConstituencyGrievance[]
+  lowCrowdAlertBatches      LowCrowdAlertBatch[]
+  lowCrowdAlertRecipients   LowCrowdAlertRecipient[]
+  phoneBookContacts         PhoneBookContact[]
+  phoneBookSyncLogs         PhoneBookSyncLog[]
   
   createdAt             DateTime               @default(now())
   updatedAt             DateTime               @updatedAt
@@ -502,6 +530,9 @@ model User {
   recordedDpdpRequests           DpdpConsentAndRequestLog[]      @relation("RecordedDpdpRequests")
   handledSchemeMatches           SchemeBeneficiaryMatch[]        @relation("HandledSchemeMatches")
   handledGrievances              ConstituencyGrievance[]         @relation("HandledGrievances")
+  lowCrowdAlertBatches           LowCrowdAlertBatch[]
+  phoneBookContacts              PhoneBookContact[]
+  phoneBookSyncLogs              PhoneBookSyncLog[]
   
   createdAt             DateTime               @default(now())
   updatedAt             DateTime               @updatedAt
@@ -816,9 +847,11 @@ model Voter {
   age                  Int?
   gender               String?                @db.VarChar(10)
   dob                  String?                @db.VarChar(20)
+  bloodGroup           String?                @db.VarChar(10)
   
   // 3. Contact Details
   phone                String?                @db.VarChar(20)
+  alternatePhone       String?                @db.VarChar(20)
   whatsapp             String?                @db.VarChar(20)
   email                String?                @db.VarChar(120)
   isPhoneVerified      Boolean                @default(false)
@@ -845,6 +878,8 @@ model Voter {
   communityGroup       String?                @db.VarChar(100)
   primaryLanguage      String?                @default("Marathi") @db.VarChar(50)
   occupation           String?                @db.VarChar(100)
+  employmentStatus     String?                @db.VarChar(80)
+  incomeTier           String?                @db.VarChar(40)
   qualification        String?                @db.VarChar(100)
   
   // 6. Political Stance & Alignment
@@ -853,6 +888,7 @@ model Voter {
   isImportant          Boolean                @default(false)
   isFavourite          Boolean                @default(false)
   votingLikelihoodPct  Int?                   @default(80)
+  supportScore         Int?
   strategyNotes        String?                @db.Text
   remarks              String?                @db.Text
   
@@ -860,6 +896,8 @@ model Voter {
   familyId             String?                @db.VarChar(50)
   familyHead           Boolean                @default(false)
   familyMembersCount   Int                    @default(1)
+  kutumbPramukhSource  KutumbPramukhSource?
+  kutumbPramukhLocked  Boolean                @default(false)
   
   // 8. Doorstep Visit & Welfare
   isVisited            Boolean                @default(false)
@@ -867,16 +905,21 @@ model Voter {
   scheme               String?                @db.VarChar(200)
   demand               String?                @db.Text
   candidateHelp        String?                @db.Text
+  officeInteractionCount Int                  @default(0)
+  lastOfficeVisitAt    DateTime?
+  nextOfficeFollowUpAt DateTime?
   
   // 9. Polling Day Turnout (LPIANE)
   isVoted              Boolean                @default(false)
   votedAt              String?                @db.VarChar(50)
   votedBy              String?                @db.VarChar(100)
+  historicalTurnoutJson String?               @db.Text
   
   // Status Flags & Scoping
   isOutside            Boolean                @default(false)
   isDeceased           Boolean                @default(false)
   status               VoterStatus            @default(VERIFIED)
+  rollVerificationStatus String?              @default("FINAL_VERIFIED") @db.VarChar(30)
   source               VoterRecordSource      @default(KARYAKARTA_CREATED)
   
   boothId              String?                @db.VarChar(36)
@@ -906,6 +949,8 @@ model Voter {
   objections           VoterObjection[]
   schemeMatches        SchemeBeneficiaryMatch[]
   grievances           ConstituencyGrievance[]
+  lowCrowdAlertRecipients LowCrowdAlertRecipient[]
+  phoneBookContacts    PhoneBookContact[]
 
   createdAt            DateTime               @default(now())
   updatedAt            DateTime               @updatedAt
@@ -917,15 +962,20 @@ model Voter {
   @@index([organizationId, phone])
   @@index([organizationId, classification])
   @@index([organizationId, familyId])
+  @@index([organizationId, familyHead, kutumbPramukhLocked])
   @@index([organizationId, isVoted])
   @@index([organizationId, isVisited])
   @@index([organizationId, boothNumber, houseNo])
+  @@index([organizationId, boothNumber, houseNo, lastName])
   @@index([organizationId, lastName, boothNumber])
   @@index([organizationId, ward, classification])
   @@index([organizationId, age])
   @@index([organizationId, name])
   @@index([organizationId, constituencyId])
   @@index([organizationId, assignedKaryakartaId])
+  @@index([organizationId, rollVerificationStatus])
+  @@index([organizationId, employmentStatus])
+  @@index([organizationId, incomeTier])
   @@map("voters")
 }
 
@@ -1806,4 +1856,108 @@ model ConstituencyGrievance {
   @@index([organizationId, status, createdAt], map: "cg_org_stat_crt_idx")
   @@index([organizationId, departmentName], map: "cg_org_dept_idx")
   @@map("constituency_grievances")
+}
+
+// =============================================================
+// KARYAKARTA PHASE 1: LOW CROWD WHATSAPP ALERTS & PHONE BOOK
+// =============================================================
+
+model LowCrowdAlertBatch {
+  id                   String                 @id @default(uuid()) @db.VarChar(36)
+  organizationId       String                 @db.VarChar(36)
+  organization         Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  boothNumber          String?                @db.VarChar(50)
+  triggeredById        String?                @db.VarChar(36)
+  triggeredBy          User?                  @relation(fields: [triggeredById], references: [id], onDelete: SetNull)
+  triggeredByName      String                 @db.VarChar(150)
+  flowType             LowCrowdAlertFlowType  @default(BULK_API)
+  provider             String                 @db.VarChar(60)
+  templateText         String                 @db.Text
+  totalSelected        Int                    @default(0)
+  eligibleCount        Int                    @default(0)
+  skippedMissingMobile Int                    @default(0)
+  sentCount            Int                    @default(0)
+  failedCount          Int                    @default(0)
+  pendingCount         Int                    @default(0)
+  recipients           LowCrowdAlertRecipient[]
+  createdAt            DateTime               @default(now())
+  updatedAt            DateTime               @updatedAt
+
+  @@index([organizationId, createdAt], map: "lcab_org_crt_idx")
+  @@index([organizationId, boothNumber], map: "lcab_org_booth_idx")
+  @@map("low_crowd_alert_batches")
+}
+
+model LowCrowdAlertRecipient {
+  id                String                @id @default(uuid()) @db.VarChar(36)
+  batchId           String                @db.VarChar(36)
+  batch             LowCrowdAlertBatch    @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  organizationId    String                @db.VarChar(36)
+  organization      Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  voterId           String                @db.VarChar(36)
+  voter             Voter                 @relation(fields: [voterId], references: [id], onDelete: Cascade)
+  voterName         String                @db.VarChar(150)
+  boothNumber       String?               @db.VarChar(50)
+  mobile            String?               @db.VarChar(20)
+  flowType          LowCrowdAlertFlowType @default(BULK_API)
+  status            LowCrowdAlertStatus   @default(PENDING)
+  providerMessageId String?               @db.VarChar(120)
+  errorCode         String?               @db.VarChar(60)
+  errorMessage      String?               @db.VarChar(500)
+  sentAt            DateTime?
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
+
+  @@index([organizationId, voterId, createdAt], map: "lcar_org_voter_idx")
+  @@index([batchId, status], map: "lcar_batch_status_idx")
+  @@map("low_crowd_alert_recipients")
+}
+
+model PhoneBookContact {
+  id              String          @id @default(uuid()) @db.VarChar(36)
+  organizationId  String          @db.VarChar(36)
+  organization    Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  ownerUserId     String          @db.VarChar(36)
+  owner           User            @relation(fields: [ownerUserId], references: [id], onDelete: Cascade)
+  ownerRole       Role            @default(KARYAKARTA)
+  ownerName       String          @db.VarChar(150)
+  ownerBooths     String?         @db.VarChar(255)
+  name            String          @db.VarChar(150)
+  phone           String          @db.VarChar(25)
+  normalizedPhone String          @db.VarChar(20)
+  source          PhoneBookSource @default(MOBILE_SYNC)
+  deviceContactId String?         @db.VarChar(120)
+  linkedVoterId   String?         @db.VarChar(36)
+  linkedVoter     Voter?          @relation(fields: [linkedVoterId], references: [id], onDelete: SetNull)
+  linkedEpicId    String?         @db.VarChar(30)
+  boothNumber     String?         @db.VarChar(50)
+  matchStatus     String          @default("UNMAPPED") @db.VarChar(20)
+  syncedAt        DateTime        @default(now())
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  @@unique([organizationId, ownerUserId, normalizedPhone], map: "pbc_org_owner_phone_key")
+  @@index([organizationId, ownerUserId], map: "pbc_org_owner_idx")
+  @@index([organizationId, normalizedPhone], map: "pbc_org_norm_phone_idx")
+  @@index([organizationId, boothNumber], map: "pbc_org_booth_idx")
+  @@index([organizationId, linkedVoterId], map: "pbc_org_voter_idx")
+  @@map("phone_book_contacts")
+}
+
+model PhoneBookSyncLog {
+  id                String       @id @default(uuid()) @db.VarChar(36)
+  organizationId    String       @db.VarChar(36)
+  organization      Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  ownerUserId       String       @db.VarChar(36)
+  owner             User         @relation(fields: [ownerUserId], references: [id], onDelete: Cascade)
+  ownerName         String       @db.VarChar(150)
+  deviceType        String       @default("ANDROID") @db.VarChar(30)
+  totalReceived     Int          @default(0)
+  insertedCount     Int          @default(0)
+  updatedCount      Int          @default(0)
+  matchedVoterCount Int          @default(0)
+  syncedAt          DateTime     @default(now())
+
+  @@index([organizationId, ownerUserId, syncedAt], map: "pbsl_org_owner_sync_idx")
+  @@map("phone_book_sync_logs")
 }

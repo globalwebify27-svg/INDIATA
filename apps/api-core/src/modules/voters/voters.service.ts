@@ -14,21 +14,31 @@ import {
   UpdateVoterClassificationDto,
   UpdateVoterTurnoutDto,
   BulkImportVoterDto,
+  SetKutumbPramukhDto,
   VoterClassification,
 } from "@rajtantra/common-types";
-import { Prisma } from "@prisma/client";
+import { KutumbPramukhSource, Prisma, SlipChannel, TicketPriority, TicketStatus } from "@prisma/client";
 
 export interface VoterStatsSummary {
   totalElectors: number;
+  strongSupportersCount: number;
+  leaningSupportersCount: number;
+  neutralCount: number;
+  leaningOppositionCount: number;
+  strongOppositionCount: number;
   supportersCount: number;
   opponentsCount: number;
   doubtfulCount: number;
-  neutralCount: number;
   visitedCount: number;
+  surveysCompleted: number;
+  surveysRemaining: number;
   votedCount: number;
   maleCount: number;
   femaleCount: number;
   keyInfluencersCount: number;
+  kutumbPramukhCount: number;
+  mobileAvailable: number;
+  mobileMissing: number;
   reachPercentage: number;
   turnoutPercentage: number;
 }
@@ -130,12 +140,22 @@ export class VotersService {
 
     // Scoping to assigned booths & serial number range for field karyakartas
     if (karyakartaScope !== null) {
-      where.boothNumber = { in: karyakartaScope.booths };
+      let allowedBooths = karyakartaScope.booths;
+      const requestedBooths = [
+        ...(query.boothNumber ? [query.boothNumber] : []),
+        ...(query.boothNumbers ?? []),
+      ].filter(Boolean);
+      if (requestedBooths.length > 0) {
+        allowedBooths = allowedBooths.filter((b) => requestedBooths.includes(b));
+      }
+      where.boothNumber = { in: allowedBooths };
       if (karyakartaScope.serialFrom !== undefined || karyakartaScope.serialTo !== undefined) {
         where.serialNumber = {};
         if (karyakartaScope.serialFrom !== undefined) where.serialNumber.gte = karyakartaScope.serialFrom;
         if (karyakartaScope.serialTo !== undefined) where.serialNumber.lte = karyakartaScope.serialTo;
       }
+    } else if (query.boothNumbers && query.boothNumbers.length > 0) {
+      where.boothNumber = { in: query.boothNumbers };
     } else if (query.boothNumber) {
       where.boothNumber = query.boothNumber;
     }
@@ -146,6 +166,31 @@ export class VotersService {
 
     if (query.constituencyId) {
       where.constituencyId = query.constituencyId;
+    }
+
+    // Group 1 additional serial bounds & cursor fast-path
+    if (query.serialFrom !== undefined || query.serialTo !== undefined) {
+      const existingSerial =
+        typeof where.serialNumber === "object" && where.serialNumber !== null
+          ? (where.serialNumber as Prisma.IntNullableFilter)
+          : {};
+      const gteBound =
+        query.serialFrom !== undefined
+          ? existingSerial.gte !== undefined
+            ? Math.max(existingSerial.gte, query.serialFrom)
+            : query.serialFrom
+          : existingSerial.gte;
+      const lteBound =
+        query.serialTo !== undefined
+          ? existingSerial.lte !== undefined
+            ? Math.min(existingSerial.lte, query.serialTo)
+            : query.serialTo
+          : existingSerial.lte;
+      where.serialNumber = {
+        ...existingSerial,
+        ...(gteBound !== undefined ? { gte: gteBound } : {}),
+        ...(lteBound !== undefined ? { lte: lteBound } : {}),
+      };
     }
 
     // Keyset cursor fast-path for 22L-30L scale (avoids O(N) OFFSET scans)
@@ -174,8 +219,12 @@ export class VotersService {
       ];
     }
 
-    // Political Leaning / Classification Filter
-    if (query.classification) {
+    // Political Leaning / 5-Point Sentiment Filter
+    if (query.classifications && query.classifications.length > 0) {
+      where.classification = {
+        in: query.classifications as VoterClassification[],
+      };
+    } else if (query.classification) {
       where.classification = query.classification as VoterClassification;
     }
 
@@ -202,12 +251,19 @@ export class VotersService {
     if (query.isOutside !== undefined) where.isOutside = query.isOutside;
     if (query.familyId) where.familyId = query.familyId;
 
-    // Extended Multi-Attribute Filters (Total Voters Cards & Advanced Panel)
+    // Extended Multi-Attribute 7-Group Filters
+    const canFilterSensitiveCaste =
+      user.role === UserRole.SUPER_ADMIN || user.role === UserRole.CANDIDATE_ADMIN;
     const andConditions: Prisma.VoterWhereInput[] = [];
     if (query.hasMobile === true) {
       andConditions.push({ phone: { not: null } }, { NOT: { phone: "" } });
     } else if (query.hasMobile === false) {
       andConditions.push({ OR: [{ phone: null }, { phone: "" }] });
+    }
+    if (query.hasAlternatePhone === true) {
+      andConditions.push({ alternatePhone: { not: null } }, { NOT: { alternatePhone: "" } });
+    } else if (query.hasAlternatePhone === false) {
+      andConditions.push({ OR: [{ alternatePhone: null }, { alternatePhone: "" }] });
     }
     if (query.hasEmail === true) {
       andConditions.push({ email: { not: null } }, { NOT: { email: "" } });
@@ -238,14 +294,42 @@ export class VotersService {
         ],
       });
     }
-    if (query.prabhaag && query.prabhaag.trim()) {
+    if (query.prabhaags && query.prabhaags.length > 0) {
+      andConditions.push({ prabhaag: { in: query.prabhaags } });
+    } else if (query.prabhaag && query.prabhaag.trim()) {
       andConditions.push({ prabhaag: query.prabhaag.trim() });
     }
-    if (query.ward && query.ward.trim()) {
+    if (query.wards && query.wards.length > 0) {
+      andConditions.push({ ward: { in: query.wards } });
+    } else if (query.ward && query.ward.trim()) {
       andConditions.push({ ward: query.ward.trim() });
     }
-    if (query.electoralPart && query.electoralPart.trim()) {
+    if (query.electoralParts && query.electoralParts.length > 0) {
+      andConditions.push({ electoralPart: { in: query.electoralParts } });
+    } else if (query.electoralPart && query.electoralPart.trim()) {
       andConditions.push({ electoralPart: query.electoralPart.trim() });
+    }
+    if (query.assemblySegment && query.assemblySegment.trim()) {
+      const seg = query.assemblySegment.trim();
+      andConditions.push({
+        OR: [
+          { constituency: { name: { contains: seg } } },
+          { ward: { contains: seg } },
+          { area: { contains: seg } },
+        ],
+      });
+    }
+    if (query.address && query.address.trim()) {
+      const addr = query.address.trim();
+      andConditions.push({
+        OR: [
+          { address: { contains: addr } },
+          { street: { contains: addr } },
+          { area: { contains: addr } },
+          { buildingChawl: { contains: addr } },
+          { landmark: { contains: addr } },
+        ],
+      });
     }
     if (query.assignedKaryakartaId && query.assignedKaryakartaId.trim()) {
       andConditions.push({ assignedKaryakartaId: query.assignedKaryakartaId.trim() });
@@ -256,16 +340,41 @@ export class VotersService {
         OR: [{ dob: { contains: `-${mm}-` } }, { dob: { contains: `/${mm}/` } }],
       });
     }
-    if (query.scheme && query.scheme.trim()) {
+    if (query.schemes && query.schemes.length > 0) {
+      andConditions.push({
+        OR: query.schemes.map((s) => ({ scheme: { contains: s } })),
+      });
+    } else if (query.scheme && query.scheme.trim()) {
       andConditions.push({ scheme: { contains: query.scheme.trim() } });
     }
-    if (query.caste && query.caste.trim()) {
-      andConditions.push({ caste: query.caste.trim() });
+    if (canFilterSensitiveCaste) {
+      if (query.castes && query.castes.length > 0) {
+        andConditions.push({ caste: { in: query.castes } });
+      } else if (query.caste && query.caste.trim()) {
+        andConditions.push({ caste: query.caste.trim() });
+      }
+    }
+    if (query.communityGroups && query.communityGroups.length > 0) {
+      andConditions.push({ communityGroup: { in: query.communityGroups } });
+    }
+    if (query.bloodGroups && query.bloodGroups.length > 0) {
+      andConditions.push({ bloodGroup: { in: query.bloodGroups } });
+    }
+    if (query.employmentStatuses && query.employmentStatuses.length > 0) {
+      andConditions.push({ employmentStatus: { in: query.employmentStatuses } });
+    }
+    if (query.incomeTier && query.incomeTier.trim()) {
+      andConditions.push({ incomeTier: query.incomeTier.trim() });
+    }
+    if (query.rollVerificationStatus && query.rollVerificationStatus.trim()) {
+      andConditions.push({ rollVerificationStatus: query.rollVerificationStatus.trim() });
     }
     if (query.occupation && query.occupation.trim()) {
       andConditions.push({ occupation: query.occupation.trim() });
     }
-    if (query.qualification && query.qualification.trim()) {
+    if (query.qualifications && query.qualifications.length > 0) {
+      andConditions.push({ qualification: { in: query.qualifications } });
+    } else if (query.qualification && query.qualification.trim()) {
       andConditions.push({ qualification: query.qualification.trim() });
     }
     if (query.epicId && query.epicId.trim()) {
@@ -273,6 +382,110 @@ export class VotersService {
     }
     if (query.houseNo && query.houseNo.trim()) {
       andConditions.push({ houseNo: { contains: query.houseNo.trim() } });
+    }
+    // Group 4: Survey & Kutumb Pramukh
+    if (query.surveyStatus === "COMPLETED") {
+      andConditions.push({ OR: [{ isVisited: true }, { surveys: { some: {} } }] });
+    } else if (query.surveyStatus === "PENDING") {
+      andConditions.push({ isVisited: false, surveys: { none: {} } });
+    }
+    if (query.surveyorId && query.surveyorId.trim()) {
+      andConditions.push({ surveys: { some: { karyakartaId: query.surveyorId.trim() } } });
+    }
+    if (query.kutumbPramukhFilter === "ONLY") {
+      andConditions.push({ familyHead: true });
+    } else if (query.kutumbPramukhFilter === "NON_HEAD") {
+      andConditions.push({ familyHead: false });
+    }
+    if (query.minFamilyVotes !== undefined) {
+      andConditions.push({ familyMembersCount: { gte: query.minFamilyVotes } });
+    }
+    if (query.minSupportScore !== undefined || query.maxSupportScore !== undefined) {
+      andConditions.push({
+        supportScore: {
+          ...(query.minSupportScore !== undefined ? { gte: query.minSupportScore } : {}),
+          ...(query.maxSupportScore !== undefined ? { lte: query.maxSupportScore } : {}),
+        },
+      });
+    }
+    // Group 6: Grievances & Office Visits
+    if (query.ticketStatus === "OPEN") {
+      andConditions.push({
+        tickets: {
+          some: {
+            status: {
+              in: [
+                TicketStatus.NEW,
+                TicketStatus.ASSIGNED,
+                TicketStatus.IN_PROGRESS,
+                TicketStatus.FOLLOW_UP,
+              ],
+            },
+          },
+        },
+      });
+    } else if (query.ticketStatus === "RESOLVED") {
+      andConditions.push({
+        tickets: {
+          some: { status: { in: [TicketStatus.RESOLVED, TicketStatus.CLOSED] } },
+        },
+      });
+    } else if (query.ticketStatus === "NONE") {
+      andConditions.push({ tickets: { none: {} } });
+    }
+    if (query.grievanceCategories && query.grievanceCategories.length > 0) {
+      andConditions.push({
+        tickets: { some: { category: { in: query.grievanceCategories } } },
+      });
+    }
+    if (query.ticketPriority && query.ticketPriority.trim()) {
+      const normalizedPriority = query.ticketPriority.trim().toUpperCase() as TicketPriority;
+      if (Object.values(TicketPriority).includes(normalizedPriority)) {
+        andConditions.push({
+          tickets: { some: { priority: normalizedPriority } },
+        });
+      }
+    }
+    if (query.officeVisited === "VISITED") {
+      andConditions.push({ officeInteractionCount: { gt: 0 } });
+    } else if (query.officeVisited === "NEVER") {
+      andConditions.push({ officeInteractionCount: 0 });
+    }
+    if (query.officeFollowUpDate && query.officeFollowUpDate.trim()) {
+      const start = new Date(query.officeFollowUpDate.trim());
+      if (!Number.isNaN(start.getTime())) {
+        start.setUTCHours(0, 0, 0, 0);
+        const end = new Date(start);
+        end.setUTCDate(end.getUTCDate() + 1);
+        andConditions.push({ nextOfficeFollowUpAt: { gte: start, lt: end } });
+      }
+    }
+    // Group 7: Polling Slips & Historical Turnout
+    if (query.slipDeliveryStatus === "WHATSAPP_DELIVERED") {
+      andConditions.push({
+        slipDispatches: { some: { channel: SlipChannel.WHATSAPP_DIGITAL, status: "DELIVERED" } },
+      });
+    } else if (query.slipDeliveryStatus === "PRINTED") {
+      andConditions.push({
+        slipDispatches: {
+          some: { channel: { in: [SlipChannel.THERMAL_58MM, SlipChannel.PHYSICAL_DELIVERY] } },
+        },
+      });
+    } else if (query.slipDeliveryStatus === "NOT_DELIVERED") {
+      andConditions.push({ slipDispatches: { none: {} } });
+    }
+    if (query.historicalElections && query.historicalElections.length > 0) {
+      andConditions.push({
+        OR: query.historicalElections.map((el) => ({
+          historicalTurnoutJson: { contains: el },
+        })),
+      });
+    }
+    if (query.minPastElectionsVoted !== undefined && query.minPastElectionsVoted > 0) {
+      andConditions.push({
+        historicalTurnoutJson: { not: null },
+        NOT: { OR: [{ historicalTurnoutJson: "" }, { historicalTurnoutJson: "[]" }] },
+      });
     }
 
     if (andConditions.length > 0) {
@@ -340,27 +553,52 @@ export class VotersService {
 
     const [
       totalElectors,
-      supportersCount,
-      opponentsCount,
-      doubtfulCount,
+      strongSupportersCount,
+      leaningSupportersCount,
       neutralCount,
+      leaningOppositionCount,
+      strongOppositionCount,
       visitedCount,
       votedCount,
       maleCount,
       femaleCount,
       keyInfluencersCount,
+      kutumbPramukhCount,
+      mobileAvailable,
     ] = await Promise.all([
       this.prisma.voter.count({ where: baseWhere }),
-      this.prisma.voter.count({ where: { ...baseWhere, classification: "SUPPORTER" } }),
-      this.prisma.voter.count({ where: { ...baseWhere, classification: "OPPONENT" } }),
-      this.prisma.voter.count({ where: { ...baseWhere, classification: "DOUBTFUL" } }),
-      this.prisma.voter.count({ where: { ...baseWhere, classification: "NEUTRAL" } }),
+      this.prisma.voter.count({
+        where: { ...baseWhere, classification: VoterClassification.STRONG_SUPPORTER },
+      }),
+      this.prisma.voter.count({
+        where: { ...baseWhere, classification: VoterClassification.LEANING_SUPPORTER },
+      }),
+      this.prisma.voter.count({
+        where: { ...baseWhere, classification: VoterClassification.NEUTRAL },
+      }),
+      this.prisma.voter.count({
+        where: { ...baseWhere, classification: VoterClassification.LEANING_OPPOSITION },
+      }),
+      this.prisma.voter.count({
+        where: { ...baseWhere, classification: VoterClassification.STRONG_OPPOSITION },
+      }),
       this.prisma.voter.count({ where: { ...baseWhere, isVisited: true } }),
       this.prisma.voter.count({ where: { ...baseWhere, isVoted: true } }),
       this.prisma.voter.count({ where: { ...baseWhere, gender: { in: ["M", "MALE", "m"] } } }),
       this.prisma.voter.count({ where: { ...baseWhere, gender: { in: ["F", "FEMALE", "f"] } } }),
       this.prisma.voter.count({ where: { ...baseWhere, isKeyInfluencer: true } }),
+      this.prisma.voter.count({ where: { ...baseWhere, familyHead: true } }),
+      this.prisma.voter.count({
+        where: { ...baseWhere, phone: { not: null }, NOT: { phone: "" } },
+      }),
     ]);
+
+    const supportersCount = strongSupportersCount + leaningSupportersCount;
+    const opponentsCount = strongOppositionCount + leaningOppositionCount;
+    const doubtfulCount = neutralCount;
+    const surveysCompleted = visitedCount;
+    const surveysRemaining = Math.max(0, totalElectors - surveysCompleted);
+    const mobileMissing = Math.max(0, totalElectors - mobileAvailable);
 
     const reachPercentage =
       totalElectors > 0 ? Math.round((visitedCount / totalElectors) * 100) : 0;
@@ -369,15 +607,24 @@ export class VotersService {
 
     return {
       totalElectors,
+      strongSupportersCount,
+      leaningSupportersCount,
+      neutralCount,
+      leaningOppositionCount,
+      strongOppositionCount,
       supportersCount,
       opponentsCount,
       doubtfulCount,
-      neutralCount,
       visitedCount,
+      surveysCompleted,
+      surveysRemaining,
       votedCount,
       maleCount,
       femaleCount,
       keyInfluencersCount,
+      kutumbPramukhCount,
+      mobileAvailable,
+      mobileMissing,
       reachPercentage,
       turnoutPercentage,
     };
@@ -392,9 +639,14 @@ export class VotersService {
     explicitTenantId?: string,
   ) {
     const orgId = await this.resolveTargetOrgId(user, explicitTenantId);
+    const karyakartaScope = await this.resolveKaryakartaScope(user);
 
     const voter = await this.prisma.voter.findFirst({
-      where: { id, organizationId: orgId },
+      where: {
+        id,
+        organizationId: orgId,
+        ...(karyakartaScope !== null ? { boothNumber: { in: karyakartaScope.booths } } : {}),
+      },
       include: {
         booth: true,
         tickets: {
@@ -425,9 +677,14 @@ export class VotersService {
           age: true,
           gender: true,
           epicId: true,
+          phone: true,
           classification: true,
           isVoted: true,
           isVisited: true,
+          familyHead: true,
+          isImportant: true,
+          kutumbPramukhSource: true,
+          kutumbPramukhLocked: true,
         },
       });
     }
@@ -564,9 +821,14 @@ export class VotersService {
     explicitTenantId?: string,
   ) {
     const orgId = await this.resolveTargetOrgId(user, explicitTenantId);
+    const karyakartaScope = await this.resolveKaryakartaScope(user);
 
     const existing = await this.prisma.voter.findFirst({
-      where: { id, organizationId: orgId },
+      where: {
+        id,
+        organizationId: orgId,
+        ...(karyakartaScope !== null ? { boothNumber: { in: karyakartaScope.booths } } : {}),
+      },
       select: { id: true },
     });
 
@@ -584,6 +846,74 @@ export class VotersService {
   }
 
   /**
+   * Manual Kutumb Pramukh toggle with lock protection so auto-tagging never overrides it.
+   */
+  async setKutumbPramukh(
+    id: string,
+    dto: SetKutumbPramukhDto,
+    user: AuthenticatedUser,
+    explicitTenantId?: string,
+  ) {
+    const orgId = await this.resolveTargetOrgId(user, explicitTenantId);
+    const karyakartaScope = await this.resolveKaryakartaScope(user);
+
+    const existing = await this.prisma.voter.findFirst({
+      where: {
+        id,
+        organizationId: orgId,
+        ...(karyakartaScope !== null ? { boothNumber: { in: karyakartaScope.booths } } : {}),
+      },
+      select: { id: true, name: true, familyId: true },
+    });
+
+    if (!existing) {
+      throw new NotFoundException(`Voter record with ID '${id}' not found.`);
+    }
+
+    if (dto.isKutumbPramukh) {
+      const updates: Prisma.PrismaPromise<unknown>[] = [];
+      if (existing.familyId) {
+        updates.push(
+          this.prisma.voter.updateMany({
+            where: {
+              organizationId: orgId,
+              familyId: existing.familyId,
+              id: { not: existing.id },
+            },
+            data: {
+              familyHead: false,
+              isImportant: false,
+            },
+          }),
+        );
+      }
+      updates.push(
+        this.prisma.voter.update({
+          where: { id: existing.id },
+          data: {
+            familyHead: true,
+            isImportant: true,
+            kutumbPramukhSource: KutumbPramukhSource.MANUAL,
+            kutumbPramukhLocked: dto.lockOverride !== false,
+          },
+        }),
+      );
+      const results = await this.prisma.$transaction(updates);
+      return results[results.length - 1];
+    }
+
+    return this.prisma.voter.update({
+      where: { id: existing.id },
+      data: {
+        familyHead: false,
+        isImportant: false,
+        kutumbPramukhSource: null,
+        kutumbPramukhLocked: false,
+      },
+    });
+  }
+
+  /**
    * Fast 1-click election-day turnout marking (LPIANE).
    */
   async updateTurnout(
@@ -593,9 +923,14 @@ export class VotersService {
     explicitTenantId?: string,
   ) {
     const orgId = await this.resolveTargetOrgId(user, explicitTenantId);
+    const karyakartaScope = await this.resolveKaryakartaScope(user);
 
     const existing = await this.prisma.voter.findFirst({
-      where: { id, organizationId: orgId },
+      where: {
+        id,
+        organizationId: orgId,
+        ...(karyakartaScope !== null ? { boothNumber: { in: karyakartaScope.booths } } : {}),
+      },
       select: { id: true, isVoted: true },
     });
 

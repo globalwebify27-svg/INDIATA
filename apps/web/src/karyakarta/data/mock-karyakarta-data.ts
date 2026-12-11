@@ -167,7 +167,7 @@ export const MOCK_SCOPED_VOTERS: VoterRecord[] = [
     candidateHelp: "Medical assistance provided in 2024",
     extraInfo: "Respected community elder in Somwar Ali",
     remarks: "Strongly inclined towards Candidate Anand Shinde",
-    classification: "Neutral",
+    classification: "NEUTRAL",
     isImportant: true,
     isFavourite: true,
     isVisited: true,
@@ -211,7 +211,7 @@ export const MOCK_SCOPED_VOTERS: VoterRecord[] = [
     candidateHelp: "SHG exhibition participation permit",
     extraInfo: "Treasury head for local Mahila Mandal",
     remarks: "Confirmed supporter, active mobilizer",
-    classification: "Neutral",
+    classification: "NEUTRAL",
     isImportant: false,
     isFavourite: false,
     isVisited: true,
@@ -255,7 +255,7 @@ export const MOCK_SCOPED_VOTERS: VoterRecord[] = [
     candidateHelp: "None",
     extraInfo: "First-time voter in this election",
     remarks: "Needs youth outreach team connection",
-    classification: "Neutral",
+    classification: "NEUTRAL",
     isImportant: false,
     isFavourite: false,
     isVisited: false,
@@ -299,7 +299,7 @@ export const MOCK_SCOPED_VOTERS: VoterRecord[] = [
     candidateHelp: "Passport office NOC facilitation",
     extraInfo: "Works from home, active on social media",
     remarks: "Neutral urban voter, prioritizes governance records",
-    classification: "Neutral",
+    classification: "NEUTRAL",
     isImportant: true,
     isFavourite: false,
     isVisited: true,
@@ -343,7 +343,7 @@ export const MOCK_SCOPED_VOTERS: VoterRecord[] = [
     candidateHelp: "Pension release query follow-up",
     extraInfo: "President, Shaniwar Peth Resident Welfare",
     remarks: "Favorable to candidate's heritage conservation work",
-    classification: "Neutral",
+    classification: "NEUTRAL",
     isImportant: true,
     isFavourite: true,
     isVisited: true,
@@ -387,7 +387,7 @@ export const MOCK_SCOPED_VOTERS: VoterRecord[] = [
     candidateHelp: "Trade union license clarification",
     extraInfo: "Influence among 35+ jewelers in Moti Chowk",
     remarks: "Critical of local opposition councillor",
-    classification: "Neutral",
+    classification: "NEUTRAL",
     isImportant: true,
     isFavourite: true,
     isVisited: true,
@@ -431,7 +431,7 @@ export const MOCK_SCOPED_VOTERS: VoterRecord[] = [
     candidateHelp: "None",
     extraInfo: "Prefers morning home visits before market opening",
     remarks: "Undecided; requested candidate manifesto leaflet",
-    classification: "Neutral",
+    classification: "NEUTRAL",
     isImportant: false,
     isFavourite: false,
     isVisited: false,
@@ -475,7 +475,7 @@ export const MOCK_SCOPED_VOTERS: VoterRecord[] = [
     candidateHelp: "School cultural function sponsorship",
     extraInfo: "Very active in Navratri and Ganeshotsav committees",
     remarks: "Dedicated supporter, agreed to distribute voter slips",
-    classification: "Neutral",
+    classification: "NEUTRAL",
     isImportant: true,
     isFavourite: true,
     isVisited: true,
@@ -519,7 +519,7 @@ export const MOCK_SCOPED_VOTERS: VoterRecord[] = [
     candidateHelp: "Rickshaw permit renewal assistance",
     extraInfo: "Local Rickshaw Union Booth Representative",
     remarks: "Leaning towards opposition party; ongoing persuasion",
-    classification: "Neutral",
+    classification: "NEUTRAL",
     isImportant: true,
     isFavourite: false,
     isVisited: true,
@@ -563,7 +563,7 @@ export const MOCK_SCOPED_VOTERS: VoterRecord[] = [
     candidateHelp: "Health camp medicine delivery",
     extraInfo: "Bedridden senior citizen, needs home voting or vehicle",
     remarks: "Needs volunteer vehicle assistance on voting day",
-    classification: "Neutral",
+    classification: "NEUTRAL",
     isImportant: true,
     isFavourite: false,
     isVisited: true,
@@ -591,7 +591,7 @@ export const MOCK_ISSUES: IssueTicket[] = [
     voterBooth: "#101",
     karyakartaId: "KAR-2026-001",
     karyakartaName: "Sachin D. Mane",
-    category: "Road Infrastructure",
+    category: "Roads & Streetlights",
     description: "Somwar Ali road surface severely eroded after drainage digging; immediate tarring required before monsoon.",
     priority: "HIGH",
     status: "IN_PROGRESS",
@@ -623,7 +623,7 @@ export const MOCK_ISSUES: IssueTicket[] = [
     voterBooth: "#101",
     karyakartaId: "KAR-2026-001",
     karyakartaName: "Sachin D. Mane",
-    category: "Pension / Scheme",
+    category: "Ration Card & Govt. Schemes",
     description: "Senior citizen voter cannot walk up the stairs to Polling Station #101. Wheelchair and ground-floor assistance requested.",
     priority: "URGENT",
     status: "ASSIGNED",
@@ -649,7 +649,7 @@ export const MOCK_ISSUES: IssueTicket[] = [
     voterBooth: "#102",
     karyakartaId: "KAR-2026-001",
     karyakartaName: "Sachin D. Mane",
-    category: "Water Supply",
+    category: "Water Supply & Drainage",
     description: "Drinking water supply pressure very low in Omkareshwar lane between 6 AM and 8 AM.",
     priority: "MEDIUM",
     status: "RESOLVED",
@@ -868,38 +868,50 @@ export function computeKaryakartaKpiStats(
 ): KaryakartaKpiStats {
   const totalAssignedVoters = voters.length;
   const visitedVoters = voters.filter((v) => v.isVisited).length;
-  const unvisitedVoters = totalAssignedVoters - visitedVoters;
-  const surveysCompleted = voters.filter((v) => !!(v.remarks || v.demand || v.scheme)).length;
-  const importantVoters = voters.filter((v) => v.isImportant).length;
+  const surveysCompleted = voters.filter((v) => v.isVisited || !!(v.remarks || v.demand || v.scheme)).length;
+  const surveysRemaining = Math.max(0, totalAssignedVoters - surveysCompleted);
+  const unvisitedVoters = surveysRemaining;
+  const kutumbPramukhCount = voters.filter((v) => v.familyHead || v.isImportant).length;
+  const importantVoters = kutumbPramukhCount;
   const favouriteVoters = voters.filter((v) => v.isFavourite).length;
   const mobileAvailable = voters.filter((v) => !!v.phone).length;
   const mobileMissing = totalAssignedVoters - mobileAvailable;
-  const supportersCount = voters.filter((v) => v.classification === "Supporter").length;
-  const doubtfulCount = voters.filter((v) => v.classification === "Doubtful").length;
-  const opponentsCount = voters.filter((v) => v.classification === "Opponent").length;
-  const neutralCount = voters.filter((v) => v.classification === "Neutral").length;
+  const strongSupportersCount = voters.filter((v) => v.classification === "STRONG_SUPPORTER").length;
+  const leaningSupportersCount = voters.filter((v) => v.classification === "LEANING_SUPPORTER").length;
+  const neutralCount = voters.filter((v) => v.classification === "NEUTRAL").length;
+  const leaningOppositionCount = voters.filter((v) => v.classification === "LEANING_OPPOSITION").length;
+  const strongOppositionCount = voters.filter((v) => v.classification === "STRONG_OPPOSITION").length;
+  const supportersCount = strongSupportersCount + leaningSupportersCount;
+  const doubtfulCount = neutralCount;
+  const opponentsCount = strongOppositionCount + leaningOppositionCount;
   const openIssues = issues.filter((i) => i.status !== "RESOLVED" && i.status !== "CLOSED").length;
   const resolvedIssues = issues.filter((i) => i.status === "RESOLVED" || i.status === "CLOSED").length;
   const slipsGenerated = slips.length;
   const slipsPrinted = slips.filter((s) => s.deliveryMethod === "PRINTED").length;
   const digitalSlipsSent = slips.filter((s) => s.deliveryMethod === "DIGITAL_WHATSAPP").length;
   const assignedBoothsCount = booths.length;
-  const visitPercentage = totalAssignedVoters > 0 ? Math.round((visitedVoters / totalAssignedVoters) * 100) : 0;
-  const surveyPercentage = totalAssignedVoters > 0 ? Math.round((surveysCompleted / totalAssignedVoters) * 100) : 0;
+  const visitPercentage = totalAssignedVoters > 0 ? Math.round((surveysCompleted / totalAssignedVoters) * 100) : 0;
+  const surveyPercentage = visitPercentage;
 
   return {
     totalAssignedVoters,
     visitedVoters,
     unvisitedVoters,
     surveysCompleted,
+    surveysRemaining,
     importantVoters,
+    kutumbPramukhCount,
     favouriteVoters,
     mobileAvailable,
     mobileMissing,
+    strongSupportersCount,
+    leaningSupportersCount,
+    neutralCount,
+    leaningOppositionCount,
+    strongOppositionCount,
     supportersCount,
     doubtfulCount,
     opponentsCount,
-    neutralCount,
     openIssues,
     resolvedIssues,
     slipsGenerated,

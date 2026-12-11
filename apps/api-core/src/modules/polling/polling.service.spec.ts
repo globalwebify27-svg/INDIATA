@@ -1,11 +1,15 @@
 import { Test, TestingModule } from "@nestjs/testing";
 import { NotFoundException } from "@nestjs/common";
 import { PollingService } from "./polling.service";
+import { WhatsappProviderService } from "./whatsapp-provider.service";
 import { PrismaService } from "../../prisma/prisma.service";
 import {
   BroadcastScope,
   BroadcastPriority,
   BoothTurnoutPaceStatus,
+  LowCrowdAlertFlowType,
+  LowCrowdAlertStatus,
+  UserRole,
 } from "@rajtantra/common-types";
 
 describe("PollingService", () => {
@@ -24,7 +28,19 @@ describe("PollingService", () => {
       voter: {
         count: jest.fn(),
         groupBy: jest.fn(),
+        findMany: jest.fn(),
       },
+      user: {
+        findUnique: jest.fn(),
+      },
+      lowCrowdAlertBatch: {
+        create: jest.fn(),
+        findMany: jest.fn(),
+      },
+      lowCrowdAlertRecipient: {
+        createMany: jest.fn(),
+      },
+      $transaction: jest.fn(),
       boothHourlyTurnoutLog: {
         findMany: jest.fn(),
         create: jest.fn(),
@@ -40,9 +56,15 @@ describe("PollingService", () => {
       },
     };
 
+    prisma.$transaction.mockImplementation(async (arg: any) => {
+      if (typeof arg === "function") return arg(prisma);
+      return Promise.all(arg);
+    });
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         PollingService,
+        WhatsappProviderService,
         { provide: PrismaService, useValue: prisma },
       ],
     }).compile();
@@ -187,6 +209,111 @@ describe("PollingService", () => {
           }),
         }),
       );
+    });
+  });
+
+  describe("sendLowCrowdAlert", () => {
+    const karyakartaUser = {
+      id: "k-1",
+      email: null,
+      phone: "+919876543210",
+      name: "Suresh Patil",
+      role: UserRole.KARYAKARTA,
+      organizationId: tenantId,
+      hasAiSeat: false,
+    };
+
+    it("Flow A (ONE_ON_ONE): generates pre-filled wa.me link and skips missing mobile numbers", async () => {
+      prisma.user.findUnique.mockResolvedValue({ assignedBooths: "101" });
+      prisma.voter.findMany.mockResolvedValue([
+        { id: "v1", name: "Ramesh Kulkarni", boothNumber: "101", phone: "9822011223", whatsapp: null },
+        { id: "v2", name: "NoPhone Voter", boothNumber: "101", phone: null, whatsapp: null },
+      ]);
+      prisma.lowCrowdAlertBatch.create.mockResolvedValue({ id: "batch-1" });
+      prisma.lowCrowdAlertRecipient.createMany.mockResolvedValue({ count: 2 });
+
+      const res = await service.sendLowCrowdAlert(tenantId, karyakartaUser, {
+        voterIds: ["v1", "v2"],
+        flowType: LowCrowdAlertFlowType.ONE_ON_ONE,
+      });
+
+      expect(res.status).toBe(LowCrowdAlertStatus.REDIRECTED_WA_ME);
+      expect(res.skippedMissingMobile).toBe(1);
+      expect(res.redirects).toHaveLength(1);
+      expect(res.redirects[0]?.waMeUrl).toContain("https://wa.me/919822011223?text=");
+      expect(res.redirects[0]?.waMeUrl).toContain("Booth%20101%20crowd%20is%20low%2C%20come%20and%20vote!");
+    });
+
+    it("Flow B (BULK_API): fails explicitly when provider credentials are unconfigured without faking Sent", async () => {
+      delete process.env.WHATSAPP_PROVIDER;
+      delete process.env.WHATSAPP_ACCESS_TOKEN;
+      delete process.env.WHATSAPP_PHONE_NUMBER_ID;
+
+      prisma.user.findUnique.mockResolvedValue({ assignedBooths: "101" });
+      prisma.voter.findMany.mockResolvedValue([
+        { id: "v1", name: "Ramesh Kulkarni", boothNumber: "101", phone: "9822011223", whatsapp: null },
+      ]);
+      prisma.lowCrowdAlertBatch.create.mockResolvedValue({ id: "batch-2" });
+      prisma.lowCrowdAlertRecipient.createMany.mockResolvedValue({ count: 1 });
+
+      const res = await service.sendLowCrowdAlert(tenantId, karyakartaUser, {
+        voterIds: ["v1"],
+        flowType: LowCrowdAlertFlowType.BULK_API,
+      });
+
+      expect(res.providerConfigured).toBe(false);
+      expect(res.confirmed).toBe(false);
+      expect(res.sentCount).toBe(0);
+      expect(res.failedCount).toBe(1);
+      expect(res.status).toBe(LowCrowdAlertStatus.FAILED);
+      expect(res.errors[0]).toContain("not configured");
+    });
+
+    it("Flow B (BULK_API): marks SENT with providerMessageId only upon HTTP 2xx confirmation", async () => {
+      process.env.WHATSAPP_PROVIDER = "META_CLOUD";
+      process.env.WHATSAPP_ACCESS_TOKEN = "test-wa-token";
+      process.env.WHATSAPP_PHONE_NUMBER_ID = "1234567890";
+
+      const originalFetch = global.fetch;
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        text: async () => JSON.stringify({ messages: [{ id: "wamid.HBgM12345" }] }),
+      }) as any;
+
+      try {
+        prisma.user.findUnique.mockResolvedValue({ assignedBooths: "101" });
+        prisma.voter.findMany.mockResolvedValue([
+          { id: "v1", name: "Ramesh Kulkarni", boothNumber: "101", phone: "9822011223", whatsapp: null },
+        ]);
+        prisma.lowCrowdAlertBatch.create.mockResolvedValue({ id: "batch-3" });
+        prisma.lowCrowdAlertRecipient.createMany.mockResolvedValue({ count: 1 });
+
+        const res = await service.sendLowCrowdAlert(tenantId, karyakartaUser, {
+          voterIds: ["v1"],
+          flowType: LowCrowdAlertFlowType.BULK_API,
+        });
+
+        expect(res.providerConfigured).toBe(true);
+        expect(res.confirmed).toBe(true);
+        expect(res.sentCount).toBe(1);
+        expect(res.failedCount).toBe(0);
+        expect(res.status).toBe(LowCrowdAlertStatus.SENT);
+        expect(prisma.lowCrowdAlertRecipient.createMany).toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: expect.arrayContaining([
+              expect.objectContaining({
+                status: LowCrowdAlertStatus.SENT,
+                providerMessageId: "wamid.HBgM12345",
+              }),
+            ]),
+          }),
+        );
+      } finally {
+        global.fetch = originalFetch;
+        delete process.env.WHATSAPP_PROVIDER;
+        delete process.env.WHATSAPP_ACCESS_TOKEN;
+        delete process.env.WHATSAPP_PHONE_NUMBER_ID;
+      }
     });
   });
 });

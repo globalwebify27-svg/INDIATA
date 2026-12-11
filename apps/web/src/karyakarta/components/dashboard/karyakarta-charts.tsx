@@ -1,287 +1,516 @@
 "use client";
 
-import React from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import {
-  PieChart,
-  CheckCircle2,
-  TrendingUp,
+  Bell,
+  ClipboardList,
   MapPin,
   Printer,
   Share2,
 } from "lucide-react";
-import { KaryakartaKpiStats, PollingBooth } from "../../types/karyakarta.types";
+import { apiFetch } from "@/lib/api-client";
+import {
+  DEFAULT_KARYAKARTA_SYSTEM_UPDATES,
+  KARYAKARTA_NOTIFS_EVENT,
+  KARYAKARTA_NOTIFS_OPEN_EVENT,
+  getLocalInboxForKaryakarta,
+  updateLocalKaryakartaReceipt,
+  type KaryakartaInboxItem,
+} from "@/lib/karyakarta-notifications-store";
+import {
+  IssueTicket,
+  KaryakartaKpiStats,
+  PollingBooth,
+  STANDARD_ISSUE_CATEGORIES,
+  VoterRecord,
+  normalizeIssueCategory,
+} from "../../types/karyakarta.types";
+import { useKaryakartaAuth } from "../../context/karyakarta-auth-context";
 
 interface KaryakartaChartsProps {
   stats: KaryakartaKpiStats;
   booths: PollingBooth[];
+  issues: IssueTicket[];
+  voters: VoterRecord[];
   onFilterClick?: (filterType: string) => void;
 }
 
-export function KaryakartaCharts({ stats, booths, onFilterClick }: KaryakartaChartsProps) {
-  const total = stats.totalAssignedVoters || 1;
-  const supporterPct = Math.round((stats.supportersCount / total) * 100);
-  const doubtfulPct = Math.round((stats.doubtfulCount / total) * 100);
-  const opponentPct = Math.round((stats.opponentsCount / total) * 100);
-  const neutralPct = Math.max(0, 100 - supporterPct - doubtfulPct - opponentPct);
+interface FeedNotificationItem {
+  id: string;
+  receiptId?: string;
+  source: "Candidate" | "System";
+  text: string;
+  timeAgo: string;
+  isUnread: boolean;
+}
+
+const DEFAULT_FALLBACK_NOTIFICATIONS: FeedNotificationItem[] = [
+  {
+    id: "fallback-cand-1",
+    source: "Candidate",
+    text: "Doorstep target increased for Ward 4 before Sunday's Sabha.",
+    timeAgo: "15m ago",
+    isUnread: true,
+  },
+  {
+    id: "fallback-sys-1",
+    source: "System",
+    text: "120 new mobile numbers synced from field surveys.",
+    timeAgo: "1h ago",
+    isUnread: true,
+  },
+  {
+    id: "fallback-cand-2",
+    source: "Candidate",
+    text: "Prioritize Kutumb Pramukh visits in Booth #104 this week.",
+    timeAgo: "3h ago",
+    isUnread: false,
+  },
+];
+
+function formatRelativeTime(isoOrText?: string | null): string {
+  if (!isoOrText) return "Just now";
+  const parsed = new Date(isoOrText);
+  if (Number.isNaN(parsed.getTime())) return isoOrText;
+  const diffMin = Math.max(1, Math.round((Date.now() - parsed.getTime()) / 60000));
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHr = Math.round(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h ago`;
+  return `${Math.round(diffHr / 24)}d ago`;
+}
+
+export function KaryakartaCharts({
+  stats,
+  booths,
+  issues,
+  voters,
+  onFilterClick,
+}: KaryakartaChartsProps) {
+  const { user } = useKaryakartaAuth();
+  const [notifTab, setNotifTab] = useState<"all" | "candidate" | "system" | "unread">("all");
+  const [inboxItems, setInboxItems] = useState<KaryakartaInboxItem[]>([]);
+  const [locallyReadIds, setLocallyReadIds] = useState<string[]>([]);
+
+  const loadNotifications = useCallback(async () => {
+    try {
+      const res = await apiFetch<{ items: KaryakartaInboxItem[] }>(
+        "/karyakarta-notifications/my-inbox",
+      );
+      if (Array.isArray(res.data?.items) && res.data.items.length > 0) {
+        setInboxItems(res.data.items);
+        return;
+      }
+    } catch {
+      // Fallback to localStorage inbox if API unavailable
+    }
+    const local = getLocalInboxForKaryakarta(user?.id, user?.phone);
+    setInboxItems(local);
+  }, [user?.id, user?.phone]);
+
+  useEffect(() => {
+    loadNotifications();
+    const onChange = () => loadNotifications();
+    window.addEventListener(KARYAKARTA_NOTIFS_EVENT, onChange);
+    return () => window.removeEventListener(KARYAKARTA_NOTIFS_EVENT, onChange);
+  }, [loadNotifications]);
+
+  const feedItems = useMemo<FeedNotificationItem[]>(() => {
+    if (inboxItems.length > 0) {
+      const candidateFeed: FeedNotificationItem[] = inboxItems.map((item) => ({
+        id: item.receiptId,
+        receiptId: item.receiptId,
+        source: "Candidate",
+        text: item.title ? `${item.title}: ${item.message}` : item.message,
+        timeAgo: formatRelativeTime(item.sentAt),
+        isUnread: item.seenAt === null && !locallyReadIds.includes(item.receiptId),
+      }));
+      const sysFeed: FeedNotificationItem[] = DEFAULT_KARYAKARTA_SYSTEM_UPDATES.slice(0, 2).map(
+        (s) => ({
+          id: s.id,
+          source: "System",
+          text: `${s.title} — ${s.message}`,
+          timeAgo: s.timestamp,
+          isUnread: !locallyReadIds.includes(s.id),
+        }),
+      );
+      return [...candidateFeed, ...sysFeed];
+    }
+    return DEFAULT_FALLBACK_NOTIFICATIONS.map((item) => ({
+      ...item,
+      isUnread: item.isUnread && !locallyReadIds.includes(item.id),
+    }));
+  }, [inboxItems, locallyReadIds]);
+
+  const unreadCount = useMemo(
+    () => feedItems.filter((i) => i.isUnread).length,
+    [feedItems],
+  );
+
+  const visibleNotifications = useMemo(() => {
+    const filtered = feedItems.filter((item) => {
+      if (notifTab === "candidate") return item.source === "Candidate";
+      if (notifTab === "system") return item.source === "System";
+      if (notifTab === "unread") return item.isUnread;
+      return true;
+    });
+    return filtered.slice(0, 4);
+  }, [feedItems, notifTab]);
+
+  const handleMarkItemRead = async (item: FeedNotificationItem) => {
+    setLocallyReadIds((prev) => (prev.includes(item.id) ? prev : [...prev, item.id]));
+    if (item.receiptId) {
+      try {
+        await apiFetch(`/karyakarta-notifications/receipts/${item.receiptId}/seen`, {
+          method: "PATCH",
+        });
+      } catch {
+        updateLocalKaryakartaReceipt(item.receiptId, "seen");
+      }
+    }
+  };
+
+  const handleMarkAllRead = async () => {
+    const unread = feedItems.filter((i) => i.isUnread);
+    setLocallyReadIds((prev) => Array.from(new Set([...prev, ...unread.map((u) => u.id)])));
+    await Promise.all(
+      unread
+        .filter((u) => u.receiptId)
+        .map(async (u) => {
+          try {
+            await apiFetch(`/karyakarta-notifications/receipts/${u.receiptId}/seen`, {
+              method: "PATCH",
+            });
+          } catch {
+            if (u.receiptId) updateLocalKaryakartaReceipt(u.receiptId, "seen");
+          }
+        }),
+    );
+  };
+
+  const handleOpenNotificationsDrawer = () => {
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(
+        new CustomEvent(KARYAKARTA_NOTIFS_OPEN_EVENT, {
+          detail: { tab: notifTab === "system" ? "system" : "candidate" },
+        }),
+      );
+    }
+  };
+
+  // Box 2: Aggregate Issues across the 5 standardized categories & sort descending
+  const categoryBreakdown = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const cat of STANDARD_ISSUE_CATEGORIES) {
+      counts.set(cat, 0);
+    }
+    for (const issue of issues) {
+      const normalized = normalizeIssueCategory(issue.category);
+      counts.set(normalized, (counts.get(normalized) ?? 0) + 1);
+    }
+    const barColors = [
+      "bg-blue-500",
+      "bg-orange-500",
+      "bg-emerald-500",
+      "bg-amber-400",
+      "bg-purple-500",
+    ];
+    const sorted = Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .map(([category, count], idx) => ({
+        category,
+        count,
+        barColor: barColors[idx % barColors.length] ?? "bg-blue-500",
+      }));
+    const maxCount = Math.max(1, sorted[0]?.count ?? 1);
+    return { items: sorted, maxCount, total: issues.length };
+  }, [issues]);
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-      {/* Chart 1: Doorstep Coverage & Visit Velocity */}
+      {/* ================================================================= */}
+      {/* BOX 1 (LEFT): NOTIFICATIONS & ALERTS                              */}
+      {/* ================================================================= */}
       <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-col justify-between">
         <div>
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-2">
-              <div className="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600">
-                <CheckCircle2 className="w-4 h-4" />
+          <div className="flex items-start justify-between gap-2 mb-3">
+            <div className="flex items-center gap-2.5">
+              <div className="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400">
+                <Bell className="w-4 h-4" />
               </div>
               <div>
                 <h4 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
-                  Doorstep Outreach Progress
+                  NOTIFICATIONS &amp; ALERTS
                 </h4>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Visited vs. Remaining in Assigned Booths
+                  Live updates from candidate &amp; system
                 </p>
               </div>
             </div>
-            <span className="text-xs font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300">
-              {stats.visitPercentage}% Done
+            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900/50 shrink-0">
+              {unreadCount} Unread
             </span>
           </div>
 
-          {/* Visual Progress Bar */}
-          <div className="h-4 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden flex">
-            <div
-              className="bg-emerald-500 transition-all duration-700"
-              style={{ width: `${stats.visitPercentage}%` }}
-              title={`Visited: ${stats.visitedVoters}`}
-            />
-            <div
-              className="bg-amber-400/80 transition-all duration-700"
-              style={{ width: `${100 - stats.visitPercentage}%` }}
-              title={`Unvisited: ${stats.unvisitedVoters}`}
-            />
+          {/* Filter Tabs Pill Bar */}
+          <div className="flex items-center gap-1.5 flex-wrap pb-3 border-b border-slate-100 dark:border-slate-800">
+            {(
+              [
+                { id: "all", label: "All" },
+                { id: "candidate", label: "Candidate" },
+                { id: "system", label: "System" },
+                { id: "unread", label: "Unread" },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setNotifTab(tab.id)}
+                className={`px-3 py-1 rounded-full text-[11px] font-bold transition-colors cursor-pointer ${
+                  notifTab === tab.id
+                    ? "bg-[#1D61E0] text-white shadow-2xs"
+                    : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
           </div>
 
-          {/* Legend Stats */}
-          <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
-            <button
-              type="button"
-              onClick={() => onFilterClick?.("visited")}
-              className="p-2.5 rounded-xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-100 dark:border-emerald-900/30 text-left hover:border-emerald-400 hover:shadow-xs transition-all cursor-pointer"
-            >
-              <span className="text-[11px] text-emerald-700 dark:text-emerald-400 flex items-center gap-1 font-semibold">
-                <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                Visited &amp; Verified
-              </span>
-              <span className="text-lg font-black text-slate-900 dark:text-white mt-1 block">
-                {stats.visitedVoters.toLocaleString()}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onFilterClick?.("unvisited")}
-              className="p-2.5 rounded-xl bg-amber-50/50 dark:bg-amber-950/20 border border-amber-100 dark:border-amber-900/30 text-left hover:border-amber-400 hover:shadow-xs transition-all cursor-pointer"
-            >
-              <span className="text-[11px] text-amber-700 dark:text-amber-400 flex items-center gap-1 font-semibold">
-                <span className="w-2 h-2 rounded-full bg-amber-500" />
-                Pending Outreach
-              </span>
-              <span className="text-lg font-black text-slate-900 dark:text-white mt-1 block">
-                {stats.unvisitedVoters.toLocaleString()}
-              </span>
-            </button>
+          {/* Notification Feed */}
+          <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-60 overflow-y-auto">
+            {visibleNotifications.length === 0 ? (
+              <div className="py-10 text-center text-xs text-slate-400">
+                No notifications in this filter.
+              </div>
+            ) : (
+              visibleNotifications.map((item) => (
+                <button
+                  type="button"
+                  key={item.id}
+                  onClick={() => handleMarkItemRead(item)}
+                  className="w-full py-2.5 text-left hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors cursor-pointer space-y-1"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      {item.isUnread && (
+                        <span className="w-2 h-2 rounded-full bg-[#2087FE] shrink-0" />
+                      )}
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                          item.source === "Candidate"
+                            ? "bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-800"
+                            : "bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800"
+                        }`}
+                      >
+                        {item.source}
+                      </span>
+                    </div>
+                    <span className="text-[10px] text-slate-400 font-medium shrink-0">
+                      {item.timeAgo}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-700 dark:text-slate-200 line-clamp-2 leading-snug pl-0.5">
+                    {item.text}
+                  </p>
+                </button>
+              ))
+            )}
           </div>
         </div>
 
-        <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400 flex items-center justify-between">
-          <span>Target: 100% door-to-door before silence period</span>
-          <span className="font-semibold text-emerald-600 dark:text-emerald-400">On Track</span>
+        <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 text-[11px] flex items-center justify-between">
+          <button
+            type="button"
+            onClick={handleMarkAllRead}
+            className="text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white font-semibold cursor-pointer"
+          >
+            Mark all as read
+          </button>
+          <button
+            type="button"
+            onClick={handleOpenNotificationsDrawer}
+            className="text-[#1D61E0] dark:text-blue-400 font-bold hover:underline cursor-pointer"
+          >
+            View All Notifications →
+          </button>
         </div>
       </div>
 
-      {/* Chart 2: Voter Sentiment Breakdown */}
+      {/* ================================================================= */}
+      {/* BOX 2 (CENTER): LOCAL ISSUES & GRIEVANCES                         */}
+      {/* ================================================================= */}
       <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-col justify-between">
         <div>
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-2">
-              <div className="p-2 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-[#2087FE]">
-                <PieChart className="w-4 h-4" />
+          <div className="flex items-start justify-between gap-2 mb-4">
+            <div className="flex items-center gap-2.5">
+              <div className="p-2 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400">
+                <ClipboardList className="w-4 h-4" />
               </div>
               <div>
                 <h4 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
-                  Voter Leaning &amp; Sentiment
+                  LOCAL ISSUES &amp; GRIEVANCES
                 </h4>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Field Classification Index
+                  Top voter complaints by category
                 </p>
               </div>
             </div>
-            <span className="text-xs font-mono font-bold text-[#2087FE] dark:text-blue-400">
-              {stats.surveysCompleted} Classified
+            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-900/50 shrink-0">
+              {categoryBreakdown.total} Total Issues
             </span>
           </div>
 
-          {/* Segmented Sentiment Bar */}
-          <div className="h-4 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden flex">
-            <div
-              className="bg-emerald-500 transition-all duration-700"
-              style={{ width: `${supporterPct}%` }}
-              title={`Supporter: ${supporterPct}%`}
-            />
-            <div
-              className="bg-amber-400 transition-all duration-700"
-              style={{ width: `${doubtfulPct}%` }}
-              title={`Doubtful: ${doubtfulPct}%`}
-            />
-            <div
-              className="bg-rose-500 transition-all duration-700"
-              style={{ width: `${opponentPct}%` }}
-              title={`Opponent: ${opponentPct}%`}
-            />
-            <div
-              className="bg-slate-400 transition-all duration-700"
-              style={{ width: `${neutralPct}%` }}
-              title={`Neutral: ${neutralPct}%`}
-            />
-          </div>
-
-          {/* 4 Sentiment Badges */}
-          <div className="mt-4 grid grid-cols-2 gap-2 text-xs">
-            <button
-              type="button"
-              onClick={() => onFilterClick?.("supporters")}
-              className="flex items-center justify-between p-2 rounded-lg bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-100 dark:border-emerald-900/30 hover:border-emerald-400 hover:shadow-xs transition-all text-left cursor-pointer"
-            >
-              <span className="text-emerald-700 dark:text-emerald-400 font-semibold text-[11px] flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                Supporter
-              </span>
-              <span className="font-bold text-slate-900 dark:text-white font-mono">
-                {stats.supportersCount} ({supporterPct}%)
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onFilterClick?.("doubtful")}
-              className="flex items-center justify-between p-2 rounded-lg bg-amber-50/60 dark:bg-amber-950/30 border border-amber-100 dark:border-amber-900/30 hover:border-amber-400 hover:shadow-xs transition-all text-left cursor-pointer"
-            >
-              <span className="text-amber-700 dark:text-amber-400 font-semibold text-[11px] flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-amber-400" />
-                Doubtful
-              </span>
-              <span className="font-bold text-slate-900 dark:text-white font-mono">
-                {stats.doubtfulCount} ({doubtfulPct}%)
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onFilterClick?.("opponents")}
-              className="flex items-center justify-between p-2 rounded-lg bg-rose-50/60 dark:bg-rose-950/30 border border-rose-100 dark:border-rose-900/30 hover:border-rose-400 hover:shadow-xs transition-all text-left cursor-pointer"
-            >
-              <span className="text-rose-700 dark:text-rose-400 font-semibold text-[11px] flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-rose-500" />
-                Opponent
-              </span>
-              <span className="font-bold text-slate-900 dark:text-white font-mono">
-                {stats.opponentsCount} ({opponentPct}%)
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onFilterClick?.("neutral")}
-              className="flex items-center justify-between p-2 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 hover:border-slate-400 hover:shadow-xs transition-all text-left cursor-pointer"
-            >
-              <span className="text-slate-600 dark:text-slate-300 font-semibold text-[11px] flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-slate-400" />
-                Neutral
-              </span>
-              <span className="font-bold text-slate-900 dark:text-white font-mono">
-                {stats.neutralCount} ({neutralPct}%)
-              </span>
-            </button>
+          {/* Descending Sorted Clickable Category List */}
+          <div className="divide-y divide-slate-100 dark:divide-slate-800">
+            {categoryBreakdown.items.map((row) => {
+              const barPct =
+                row.count > 0
+                  ? Math.max(8, Math.round((row.count / categoryBreakdown.maxCount) * 100))
+                  : 0;
+              return (
+                <Link
+                  key={row.category}
+                  href={`/karyakarta/issues?category=${encodeURIComponent(row.category)}`}
+                  className="block py-2.5 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 rounded-lg px-1 -mx-1 transition-colors"
+                >
+                  <div className="flex items-center justify-between text-xs mb-1.5">
+                    <span className="font-bold text-slate-800 dark:text-slate-200 truncate">
+                      {row.category}
+                    </span>
+                    <span className="font-bold text-slate-900 dark:text-white font-mono shrink-0">
+                      {row.count} {row.count === 1 ? "Issue" : "Issues"}
+                    </span>
+                  </div>
+                  <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-1.5 overflow-hidden">
+                    <div
+                      className={`h-full rounded-full transition-all duration-500 ${row.barColor}`}
+                      style={{ width: `${barPct}%` }}
+                    />
+                  </div>
+                </Link>
+              );
+            })}
           </div>
         </div>
 
-        <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400 flex items-center justify-between">
-          <span>Priority: Convert Doubtful into Supporters</span>
-          <TrendingUp className="w-3.5 h-3.5 text-purple-500" />
+        <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 text-[11px] flex items-center justify-between gap-2">
+          <span className="text-slate-500 dark:text-slate-400 truncate">
+            Top Issue:{" "}
+            <strong className="text-slate-700 dark:text-slate-200">
+              {categoryBreakdown.items[0]?.category || "Water Supply & Drainage"}
+            </strong>
+          </span>
+          <Link
+            href="/karyakarta/issues?new=1"
+            className="text-[#1D61E0] dark:text-blue-400 font-bold hover:underline shrink-0"
+          >
+            + Log New Issue →
+          </Link>
         </div>
       </div>
 
-      {/* Chart 3: Booth Workload Distribution */}
+      {/* ================================================================= */}
+      {/* BOX 3 (RIGHT): ALLOCATED BOOTHS LOAD                              */}
+      {/* ================================================================= */}
       <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-col justify-between">
         <div>
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-2">
-              <div className="p-2 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-600">
+          <div className="flex items-start justify-between gap-2 mb-4">
+            <div className="flex items-center gap-2.5">
+              <div className="p-2 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400">
                 <MapPin className="w-4 h-4" />
               </div>
               <div>
                 <h4 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
-                  Allocated Booths Load
+                  ALLOCATED BOOTHS LOAD
                 </h4>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
                   Cadre distribution &amp; voter counts
                 </p>
               </div>
             </div>
-            <span className="text-xs font-mono font-bold text-blue-600 dark:text-blue-400">
-              {booths.length} Stations
+            <span className="text-xs font-mono font-bold text-blue-600 dark:text-blue-400 shrink-0">
+              {booths.length} {booths.length === 1 ? "Station" : "Stations"}
             </span>
           </div>
 
-          <div className="space-y-3">
-            {booths.slice(0, 3).map((b) => (
-              <button
-                key={b.id}
-                type="button"
-                onClick={() => onFilterClick?.(`booth_${b.boothNumber}`)}
-                className="w-full text-left space-y-1 p-1.5 -mx-1.5 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors cursor-pointer"
-              >
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                    <span className="font-mono px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-900/50 text-blue-800 dark:text-blue-300 text-[10px]">
-                      {b.boothNumber}
-                    </span>
-                    <span className="truncate max-w-[170px]">{b.boothName}</span>
-                  </span>
-                  <span className="font-mono text-slate-600 dark:text-slate-400">
-                    {b.totalVoters} Voters
-                  </span>
-                </div>
-                <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-1.5 overflow-hidden">
-                  <div
-                    className="h-full bg-blue-500 rounded-full"
-                    style={{
-                      width: `${Math.min(100, Math.round((b.totalVoters / 1000) * 100))}%`,
-                    }}
-                  />
-                </div>
-                <div className="flex items-center justify-between text-[10px] text-slate-400">
-                  <span>BLO: {b.bloName}</span>
-                  <span>{b.bloPhone}</span>
-                </div>
-              </button>
-            ))}
+          <div className="space-y-4">
+            {booths.length === 0 ? (
+              <div className="py-10 text-center text-xs text-slate-400">
+                No polling stations allocated yet.
+              </div>
+            ) : (
+              booths.slice(0, 4).map((b, idx) => {
+                const boothVoters = voters.filter(
+                  (v) =>
+                    v.boothNumber.replace(/^#/, "") === b.boothNumber.replace(/^#/, ""),
+                );
+                const surveyed = boothVoters.filter(
+                  (v) => v.isVisited || !!(v.remarks || v.demand || v.scheme),
+                ).length;
+                const surveyedPct =
+                  boothVoters.length > 0
+                    ? Math.round((surveyed / boothVoters.length) * 100)
+                    : 0;
+                const labelNum = b.boothNumber.startsWith("#")
+                  ? b.boothNumber
+                  : `#${b.boothNumber}`;
+                const barClass =
+                  surveyedPct >= 50
+                    ? "bg-cyan-500"
+                    : surveyedPct > 0
+                      ? "bg-orange-500"
+                      : idx === 0
+                        ? "bg-cyan-500"
+                        : "bg-slate-300 dark:bg-slate-700";
+
+                return (
+                  <button
+                    key={b.id}
+                    type="button"
+                    onClick={() => onFilterClick?.(`booth_${b.boothNumber}`)}
+                    className="w-full text-left space-y-1.5 p-1.5 -mx-1.5 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between text-xs gap-2">
+                      <span className="font-bold text-slate-800 dark:text-slate-200 truncate">
+                        Booth {labelNum} — {(b.totalVoters || boothVoters.length).toLocaleString()} Voters
+                      </span>
+                      <span className="font-mono font-semibold text-slate-600 dark:text-slate-400 shrink-0">
+                        {surveyedPct}% Surveyed
+                      </span>
+                    </div>
+                    <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-1.5 overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-all duration-500 ${barClass}`}
+                        style={{ width: `${surveyedPct}%` }}
+                      />
+                    </div>
+                  </button>
+                );
+              })
+            )}
           </div>
         </div>
 
-        <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400 flex items-center justify-between">
+        <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1 text-indigo-600 font-semibold">
+            <span className="inline-flex items-center gap-1 text-indigo-600 dark:text-indigo-400 font-semibold">
               <Share2 className="w-3 h-3" />
               <span>{stats.digitalSlipsSent} Shared</span>
             </span>
             <span>•</span>
-            <span className="inline-flex items-center gap-1 text-blue-600 font-semibold">
+            <span className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 font-semibold">
               <Printer className="w-3 h-3" />
               <span>{stats.slipsPrinted} Printed</span>
             </span>
           </div>
+
+          <Link
+            href="/karyakarta/booth-info"
+            className="text-[#1D61E0] dark:text-blue-400 font-bold hover:underline shrink-0"
+          >
+            View Booth Directory →
+          </Link>
         </div>
       </div>
     </div>

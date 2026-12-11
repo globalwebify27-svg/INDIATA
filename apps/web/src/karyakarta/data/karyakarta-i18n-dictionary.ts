@@ -18,10 +18,12 @@ export const I18N_DICTIONARY: Record<LanguageType, Record<string, string>> = {
 
     // Dashboard
     "dash.assigned_voters": "Assigned Voters",
-    "dash.visited": "Total Visited",
-    "dash.not_visited": "Not Visited",
+    "dash.visited": "Surveys Completed",
+    "dash.not_visited": "Surveys Remaining",
     "dash.surveys_completed": "Surveys Completed",
-    "dash.important_voters": "Important Voters",
+    "dash.surveys_remaining": "Surveys Remaining",
+    "dash.important_voters": "Kutumb Pramukh",
+    "dash.kutumb_pramukh": "Kutumb Pramukh",
     "dash.mobile_available": "Mobile Available",
     "dash.slips_generated": "Slips Generated",
     "dash.slips_printed": "Slips Printed",
@@ -46,14 +48,18 @@ export const I18N_DICTIONARY: Record<LanguageType, Record<string, string>> = {
     "voter.issue": "Raise Issue",
     "voter.profile": "Open Profile",
 
-    // Statuses
+    // Statuses (5-Point Spectrum)
     "status.visited": "Visited",
     "status.not_visited": "Not Visited",
+    "status.strong_supporter": "Strong Supporter",
+    "status.leaning_supporter": "Leaning Supporter",
+    "status.neutral": "Neutral / Undecided",
+    "status.leaning_opposition": "Leaning Opposition",
+    "status.strong_opposition": "Strong Opposition",
     "status.supporter": "Supporter",
     "status.opponent": "Opponent",
     "status.doubtful": "Doubtful",
-    "status.neutral": "Neutral",
-    "status.important": "Important",
+    "status.important": "Kutumb Pramukh",
 
     // Common
     "common.search": "Search by name, surname, EPIC ID, mobile...",
@@ -83,10 +89,12 @@ export const I18N_DICTIONARY: Record<LanguageType, Record<string, string>> = {
 
     // Dashboard
     "dash.assigned_voters": "वाटप केलेले मतदार",
-    "dash.visited": "भेट दिलेले मतदार",
-    "dash.not_visited": "भेट न दिलेले",
+    "dash.visited": "पूर्ण झालेले सर्वेक्षण",
+    "dash.not_visited": "बाकी सर्वेक्षण",
     "dash.surveys_completed": "पूर्ण झालेले सर्वेक्षण",
-    "dash.important_voters": "महत्त्वाचे मतदार",
+    "dash.surveys_remaining": "बाकी सर्वेक्षण",
+    "dash.important_voters": "कुटुंब प्रमुख",
+    "dash.kutumb_pramukh": "कुटुंब प्रमुख",
     "dash.mobile_available": "मोबाईल उपलब्ध",
     "dash.slips_generated": "तयार केलेल्या पावत्या",
     "dash.slips_printed": "छापलेल्या पावत्या",
@@ -148,10 +156,12 @@ export const I18N_DICTIONARY: Record<LanguageType, Record<string, string>> = {
 
     // Dashboard
     "dash.assigned_voters": "आवंटित मतदाता",
-    "dash.visited": "भेंट किए गए मतदाता",
-    "dash.not_visited": "भेंट नहीं किए गए",
+    "dash.visited": "पूर्ण सर्वेक्षण",
+    "dash.not_visited": "शेष सर्वेक्षण",
     "dash.surveys_completed": "पूर्ण सर्वेक्षण",
-    "dash.important_voters": "महत्वपूर्ण मतदाता",
+    "dash.surveys_remaining": "शेष सर्वेक्षण",
+    "dash.important_voters": "कुटुंब प्रमुख",
+    "dash.kutumb_pramukh": "कुटुंब प्रमुख",
     "dash.mobile_available": "मोबाइल उपलब्ध",
     "dash.slips_generated": "जनरेट की गई पर्चियां",
     "dash.slips_printed": "प्रिंट की गई पर्चियां",

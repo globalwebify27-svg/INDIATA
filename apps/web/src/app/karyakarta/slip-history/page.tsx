@@ -105,7 +105,7 @@ export default function SlipHistoryPage() {
         candidateHelp: "",
         extraInfo: "",
         remarks: "",
-        classification: "Supporter",
+        classification: "STRONG_SUPPORTER",
         isImportant: false,
         isFavourite: false,
         isVisited: true,

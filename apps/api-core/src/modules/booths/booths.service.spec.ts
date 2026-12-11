@@ -210,8 +210,8 @@ describe("BoothsService", () => {
         },
       ]);
       prisma.voter.groupBy.mockResolvedValue([
-        { classification: "SUPPORTER", _count: { id: 8 } },
-        { classification: "OPPONENT", _count: { id: 2 } },
+        { classification: "STRONG_SUPPORTER", _count: { id: 8 } },
+        { classification: "STRONG_OPPOSITION", _count: { id: 2 } },
       ]);
 
       const result = await service.findById(tenantId, "101");
@@ -219,7 +219,7 @@ describe("BoothsService", () => {
       expect(result.boothNumber).toBe("101");
       expect(result.assignedKaryakartas).toHaveLength(1);
       expect(result.assignedKaryakartas[0]!.name).toBe("Suresh Patil");
-      expect(result.classificationBreakdown.SUPPORTER).toBe(8);
+      expect(result.classificationBreakdown.STRONG_SUPPORTER).toBe(8);
     });
 
     it("should throw NotFoundException if booth does not exist", async () => {

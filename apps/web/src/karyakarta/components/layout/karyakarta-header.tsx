@@ -41,7 +41,7 @@ export function KaryakartaHeader({
         router.push("/karyakarta/slip-history");
         break;
       case KaryakartaAppScreenShortcut.FIELD_SURVEY_ENTRY:
-        router.push("/karyakarta/surveys");
+        router.push("/karyakarta/search-voter?surveyStatus=PENDING");
         break;
       case KaryakartaAppScreenShortcut.TOTAL_VOTERS_SEARCH:
         router.push("/karyakarta/search-voter");

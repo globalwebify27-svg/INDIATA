@@ -1,6 +1,7 @@
 import {
   VoterRecord,
   IssueTicket,
+  normalizeVoterClassification,
 } from "@/karyakarta/types/karyakarta.types";
 import {
   MOCK_SCOPED_VOTERS,
@@ -252,7 +253,7 @@ class CentralVoterStore {
       candidateHelp: input.candidateHelp?.trim() || "",
       extraInfo: input.extraInfo?.trim() || "",
       remarks: input.remarks?.trim() || "",
-      classification: input.classification || "Neutral",
+      classification: normalizeVoterClassification(input.classification),
       status: input.status || "Verified",
       source: "KARYAKARTA_CREATED",
       isImportant: !!input.isImportant,

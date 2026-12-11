@@ -396,7 +396,7 @@ export async function seedEngagement(
         ward: "Ward 18",
         boothNumber: "101",
         estimatedReach: 180,
-        supportLeaning: VoterClassification.SUPPORTER,
+        supportLeaning: VoterClassification.STRONG_SUPPORTER,
         outreachCount: 1,
         lastContactedAt: new Date("2026-11-12T10:30:00Z"),
         notes: "Coordinates 12 women self-help groups in Booth 101.",

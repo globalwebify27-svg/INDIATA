@@ -24,6 +24,7 @@ import {
   CATEGORY_LABELS,
   DEFAULT_KARYAKARTA_SYSTEM_UPDATES,
   KARYAKARTA_NOTIFS_EVENT,
+  KARYAKARTA_NOTIFS_OPEN_EVENT,
   SHORTCUT_LABELS,
   getLocalInboxForKaryakarta,
   updateLocalKaryakartaReceipt,
@@ -79,17 +80,28 @@ export function KaryakartaNotificationsCenter({
     fetchInbox();
     const timer = setInterval(fetchInbox, 15000);
     const onFocusOrSync = () => fetchInbox();
+    const onOpenDrawer = (evt: Event) => {
+      if (variant !== "portal") return;
+      const customEvt = evt as CustomEvent<{ tab?: "candidate" | "system" }>;
+      if (customEvt?.detail?.tab) {
+        setActiveTab(customEvt.detail.tab);
+      }
+      setIsInboxOpen(true);
+      fetchInbox();
+    };
     window.addEventListener("focus", onFocusOrSync);
     window.addEventListener(KARYAKARTA_NOTIFS_EVENT, onFocusOrSync);
+    window.addEventListener(KARYAKARTA_NOTIFS_OPEN_EVENT, onOpenDrawer);
     window.addEventListener("storage", onFocusOrSync);
 
     return () => {
       clearInterval(timer);
       window.removeEventListener("focus", onFocusOrSync);
       window.removeEventListener(KARYAKARTA_NOTIFS_EVENT, onFocusOrSync);
+      window.removeEventListener(KARYAKARTA_NOTIFS_OPEN_EVENT, onOpenDrawer);
       window.removeEventListener("storage", onFocusOrSync);
     };
-  }, [fetchInbox]);
+  }, [fetchInbox, variant]);
 
   const unreadCount = useMemo(
     () => items.filter((item) => item.seenAt === null).length,

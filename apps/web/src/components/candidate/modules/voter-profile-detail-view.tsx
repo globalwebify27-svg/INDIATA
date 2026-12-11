@@ -59,9 +59,27 @@ import {
 } from "./voter-profile/conduct-survey-modal";
 import { VoterSlipPreviewModal } from "./voter-profile/voter-slip-preview-modal";
 
+export interface LinkedFamilyMemberItem {
+  id: string;
+  name: string;
+  marathiName?: string;
+  epicId: string;
+  serialNumber?: number;
+  age: number;
+  gender: string;
+  relation: string;
+  phone?: string | null;
+  boothNumber: string;
+  familyHead: boolean;
+  kutumbPramukhSource?: "AUTO" | "MANUAL" | null;
+  kutumbPramukhLocked?: boolean;
+  classification: string;
+}
+
 export interface VoterProfileDetailViewProps {
   voter: ElectorRecord;
   onBack: () => void;
+  backLabel?: string;
   communityAllocations?: CommunityAllocation[];
   electorStatus?: string;
   isElectionActive?: boolean;
@@ -69,11 +87,23 @@ export interface VoterProfileDetailViewProps {
   onToggleElectionActive?: () => void;
   portalMode?: "CANDIDATE" | "KARYAKARTA";
   onVoterUpdated?: (updated: Partial<ElectorRecord> & { id: string }) => void;
+  familyMembers?: LinkedFamilyMemberItem[];
+  familyId?: string;
+  isKutumbPramukh?: boolean;
+  kutumbPramukhSource?: "AUTO" | "MANUAL" | null;
+  kutumbPramukhLocked?: boolean;
+  onToggleKutumbPramukh?: (voterId: string, nextValue: boolean) => Promise<void> | void;
+  onSelectFamilyMember?: (memberId: string) => void;
+  onApplyFamilySentiment?: (familyId: string, nextClassification: string) => Promise<void> | void;
+  onOpenExternalSurvey?: () => void;
+  onOpenExternalIssue?: () => void;
+  onOpenExternalSlip?: () => void;
 }
 
 export function VoterProfileDetailView({
   voter,
   onBack,
+  backLabel,
   communityAllocations = [],
   electorStatus,
   isElectionActive = true,
@@ -81,6 +111,17 @@ export function VoterProfileDetailView({
   onToggleElectionActive,
   portalMode = "CANDIDATE",
   onVoterUpdated,
+  familyMembers,
+  familyId,
+  isKutumbPramukh,
+  kutumbPramukhSource,
+  kutumbPramukhLocked,
+  onToggleKutumbPramukh,
+  onSelectFamilyMember,
+  onApplyFamilySentiment,
+  onOpenExternalSurvey,
+  onOpenExternalIssue,
+  onOpenExternalSlip,
 }: VoterProfileDetailViewProps) {
   const { showToast } = useToast();
   const { getActiveNames } = useMasterFilterOptions();
@@ -116,6 +157,22 @@ export function VoterProfileDetailView({
   const [politicalLeaning, setPoliticalLeaning] = useState<
     "STRONG_SUPPORTER" | "LEANING_SUPPORTER" | "NEUTRAL" | "LEANING_OPPOSITION" | "STRONG_OPPOSITION"
   >(voter.politicalLeaning || "NEUTRAL");
+
+  // Kutumb Pramukh state (Karyakarta Mode)
+  const [kutumbPramukhState, setKutumbPramukhState] = useState<boolean>(
+    Boolean(isKutumbPramukh ?? voter.isHelped),
+  );
+  const [kutumbSourceState, setKutumbSourceState] = useState<"AUTO" | "MANUAL" | null>(
+    kutumbPramukhSource ?? null,
+  );
+  const [kutumbLockedState, setKutumbLockedState] = useState<boolean>(
+    Boolean(kutumbPramukhLocked),
+  );
+  const [isUpdatingKutumb, setIsUpdatingKutumb] = useState(false);
+  const [bulkFamilySentiment, setBulkFamilySentiment] = useState<
+    "STRONG_SUPPORTER" | "LEANING_SUPPORTER" | "NEUTRAL" | "LEANING_OPPOSITION" | "STRONG_OPPOSITION"
+  >(voter.politicalLeaning || "STRONG_SUPPORTER");
+  const [isApplyingFamilySentiment, setIsApplyingFamilySentiment] = useState(false);
 
   // Custom tags state
   const [tags, setTags] = useState<string[]>([
@@ -167,6 +224,10 @@ export function VoterProfileDetailView({
     setAlternatePhoneState(voter.alternatePhone || "+91 94220 88123");
     setEmploymentStatus(voter.employmentStatus || "Self-Employed / Business Owner");
     setIncomeTier(voter.incomeTier || "Middle Income Tier (MIG)");
+    setPoliticalLeaning(voter.politicalLeaning || "NEUTRAL");
+    setKutumbPramukhState(Boolean(isKutumbPramukh));
+    setKutumbSourceState(kutumbPramukhSource ?? null);
+    setKutumbLockedState(Boolean(kutumbPramukhLocked));
     setWelfareSchemes(
       voter.schemeBeneficiary && voter.schemeBeneficiary.length > 0
         ? voter.schemeBeneficiary
@@ -177,7 +238,58 @@ export function VoterProfileDetailView({
             "PM Mudra Loan Scheme",
           ]
     );
-  }, [voter.id]);
+  }, [voter.id, voter.politicalLeaning, isKutumbPramukh, kutumbPramukhSource, kutumbPramukhLocked]);
+
+  const handleToggleKutumbPramukhSwitch = async () => {
+    const nextValue = !kutumbPramukhState;
+    setIsUpdatingKutumb(true);
+    setKutumbPramukhState(nextValue);
+    setKutumbSourceState(nextValue ? "MANUAL" : null);
+    setKutumbLockedState(nextValue);
+    try {
+      if (onToggleKutumbPramukh) {
+        await onToggleKutumbPramukh(voter.id, nextValue);
+      } else {
+        await apiFetch(`/voters/${voter.id}/kutumb-pramukh`, {
+          method: "PATCH",
+          body: JSON.stringify({ isKutumbPramukh: nextValue, lockOverride: nextValue }),
+        }).catch(() => null);
+      }
+      showToast(
+        "success",
+        nextValue ? "Marked as Kutumb Pramukh" : "Kutumb Pramukh Removed",
+        nextValue
+          ? "Manual override locked — future auto-imports will preserve your verification."
+          : "Manual override lock released.",
+      );
+    } finally {
+      setIsUpdatingKutumb(false);
+    }
+  };
+
+  const handleBulkApplyFamilySentiment = async () => {
+    const targetFamilyId = familyId || voter.houseNo || voter.id;
+    setIsApplyingFamilySentiment(true);
+    try {
+      if (onApplyFamilySentiment) {
+        await onApplyFamilySentiment(targetFamilyId, bulkFamilySentiment);
+      } else {
+        await apiFetch(`/households/${encodeURIComponent(targetFamilyId)}/sentiment`, {
+          method: "PATCH",
+          body: JSON.stringify({ classification: bulkFamilySentiment }),
+        }).catch(() => null);
+      }
+      setPoliticalLeaning(bulkFamilySentiment);
+      onVoterUpdated?.({ id: voter.id, politicalLeaning: bulkFamilySentiment });
+      showToast(
+        "success",
+        "Family Sentiment Updated",
+        `Applied ${bulkFamilySentiment.replace(/_/g, " ")} to household members.`,
+      );
+    } finally {
+      setIsApplyingFamilySentiment(false);
+    }
+  };
   const [localCommunityGroups, setLocalCommunityGroups] = useState<string[]>([]);
   const [residencyLabel, setResidencyLabel] = useState(
     voter.isDeceased
@@ -746,7 +858,7 @@ export function VoterProfileDetailView({
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold transition-all shadow-xs cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Back to Total Voters</span>
+            <span>{backLabel || (portalMode === "KARYAKARTA" ? "Back to Voters" : "Back to Total Voters")}</span>
           </button>
           <div className="hidden md:flex items-center gap-2 border-l border-slate-200 dark:border-slate-800 pl-3">
             <span className="text-sm font-extrabold text-slate-900 dark:text-white">
@@ -1005,6 +1117,185 @@ export function VoterProfileDetailView({
       </div>
 
       {/* ===================================================================== */}
+      {/* KUTUMB PRAMUKH SWITCH & LINKED FAMILY LIST (KARYAKARTA MODE)          */}
+      {/* ===================================================================== */}
+      {(portalMode === "KARYAKARTA" || isKutumbPramukh !== undefined || onToggleKutumbPramukh !== undefined) && (
+        <div className="bg-white dark:bg-slate-900 rounded-3xl border border-amber-200/90 dark:border-amber-900/50 p-5 sm:p-6 shadow-xs space-y-4">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-4">
+            <div className="flex items-start sm:items-center gap-3">
+              <div className="w-10 h-10 rounded-2xl bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                <Star className={`w-5 h-5 ${kutumbPramukhState ? "fill-amber-500 text-amber-500" : ""}`} />
+              </div>
+              <div className="space-y-1">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h3 className="font-black text-slate-900 dark:text-white text-sm sm:text-base">
+                    Kutumb Pramukh (Family Decision Maker)
+                  </h3>
+                  {kutumbPramukhState && (
+                    <span
+                      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+                        kutumbSourceState === "MANUAL"
+                          ? "bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800"
+                          : "bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800"
+                      }`}
+                    >
+                      {kutumbSourceState === "MANUAL" ? (
+                        <>
+                          <Lock className="w-3 h-3" />
+                          <span>Manual: Marked by Karyakarta</span>
+                        </>
+                      ) : (
+                        <span>
+                          Auto-tagged: Kutumb Pramukh ({Math.max(1, familyMembers?.length ?? 1)} Votes)
+                        </span>
+                      )}
+                    </span>
+                  )}
+                  {kutumbLockedState && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                      <Lock className="w-2.5 h-2.5" />
+                      <span>Override Locked</span>
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  House #{voter.houseNo || "N/A"} • Shared Booth #{boothNumber} •{" "}
+                  {kutumbLockedState
+                    ? "Protected from future automated roll re-tagging."
+                    : "Clustered automatically when 2+ voters share house number & surname."}
+                </p>
+              </div>
+            </div>
+
+            {/* Prominent Toggle Switch */}
+            <div className="flex items-center gap-3 shrink-0">
+              <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                Mark as Kutumb Pramukh
+              </span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={kutumbPramukhState}
+                disabled={isUpdatingKutumb}
+                onClick={handleToggleKutumbPramukhSwitch}
+                className={`relative inline-flex h-7 w-13 items-center rounded-full transition-colors cursor-pointer ${
+                  kutumbPramukhState
+                    ? "bg-amber-500"
+                    : "bg-slate-300 dark:bg-slate-700"
+                }`}
+              >
+                <span
+                  className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition-transform ${
+                    kutumbPramukhState ? "translate-x-7" : "translate-x-1"
+                  }`}
+                />
+              </button>
+            </div>
+          </div>
+
+          {/* Linked Family List & Bulk Family Sentiment */}
+          <div className="space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
+                <Users className="w-3.5 h-3.5 text-[#1D61E0]" />
+                <span>
+                  Linked Family Members ({familyMembers?.length ?? 1} in Household)
+                </span>
+              </span>
+
+              {familyMembers && familyMembers.length > 0 && (
+                <div className="flex items-center gap-2 flex-wrap">
+                  <select
+                    value={bulkFamilySentiment}
+                    onChange={(e) => setBulkFamilySentiment(e.target.value as any)}
+                    aria-label="Apply sentiment to whole family"
+                    className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200"
+                  >
+                    <option value="STRONG_SUPPORTER">Strong Supporter</option>
+                    <option value="LEANING_SUPPORTER">Leaning Supporter</option>
+                    <option value="NEUTRAL">Neutral / Undecided</option>
+                    <option value="LEANING_OPPOSITION">Leaning Opposition</option>
+                    <option value="STRONG_OPPOSITION">Strong Opposition</option>
+                  </select>
+                  <button
+                    type="button"
+                    disabled={isApplyingFamilySentiment}
+                    onClick={handleBulkApplyFamilySentiment}
+                    className="px-3 py-1.5 rounded-xl bg-[#1D61E0] hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition cursor-pointer disabled:opacity-60"
+                  >
+                    {isApplyingFamilySentiment
+                      ? "Applying..."
+                      : `Apply to Family (${familyMembers.length})`}
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {familyMembers && familyMembers.length > 0 ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                {familyMembers.map((member) => {
+                  const isCurrent = member.id === voter.id;
+                  const isHead = isCurrent ? kutumbPramukhState : member.familyHead;
+                  return (
+                    <button
+                      type="button"
+                      key={member.id}
+                      onClick={() => {
+                        if (!isCurrent) onSelectFamilyMember?.(member.id);
+                      }}
+                      className={`p-3 rounded-2xl border text-left transition flex items-center justify-between gap-2 ${
+                        isCurrent
+                          ? "border-blue-400 bg-blue-50/70 dark:bg-blue-950/30"
+                          : "border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 hover:border-blue-300 cursor-pointer"
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          {isHead && (
+                            <span
+                              title="Kutumb Pramukh"
+                              className="text-amber-500 text-sm leading-none shrink-0"
+                            >
+                              ★
+                            </span>
+                          )}
+                          <span className="font-bold text-xs text-slate-900 dark:text-white truncate">
+                            {member.name}
+                          </span>
+                          {isCurrent && (
+                            <span className="px-1.5 py-0.5 rounded bg-blue-600 text-white text-[9px] font-bold">
+                              Current
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                          {member.relation} • {member.age} Yrs • {member.gender}
+                        </div>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <span className="block text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300">
+                          {member.classification.replace(/_/g, " ")}
+                        </span>
+                        {!isCurrent && (
+                          <span className="text-[10px] font-semibold text-blue-600 dark:text-blue-400">
+                            Open →
+                          </span>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 text-xs text-slate-500">
+                Single household record detected for House #{voter.houseNo || "N/A"} in Booth #{boothNumber}.
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ===================================================================== */}
       {/* SECTION 1: VOTER OPERATIONS & QUICK ACTION HUB (12 Cards Grid)        */}
       {/* ===================================================================== */}
       <div id="sec-actions" className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 shadow-xs space-y-4">
@@ -1018,12 +1309,16 @@ export function VoterProfileDetailView({
                 Voter Operations &amp; Quick Action Hub
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                12 essential single-click administrative and field operations for this voter
+                {portalMode === "KARYAKARTA"
+                  ? "Essential single-click field cadence & family operations for this voter"
+                  : "12 essential single-click administrative and field operations for this voter"}
               </p>
             </div>
           </div>
           <span className="text-[11px] font-bold px-2.5 py-1 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-            Role: Authorized Admin
+            {portalMode === "KARYAKARTA"
+              ? `Role: Field Karyakarta (Booth #${boothNumber})`
+              : "Role: Authorized Admin"}
           </span>
         </div>
 
@@ -1083,17 +1378,19 @@ export function VoterProfileDetailView({
             <div className="text-[10px] text-slate-400 mt-0.5">Update roll info</div>
           </div>
 
-          {/* 2. Delete Record */}
-          <div
-            onClick={() => showToast("warning", "Archive Voter", "Voter archiving requires supervisor approval.")}
-            className="p-3.5 rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/30 dark:bg-rose-950/20 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition cursor-pointer text-center group"
-          >
-            <div className="w-9 h-9 mx-auto rounded-xl bg-rose-100 dark:bg-rose-950 text-rose-600 dark:text-rose-400 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
-              <Trash2 className="w-4 h-4" />
+          {/* 2. Delete Record (Candidate/Admin only — hidden in Karyakarta mode) */}
+          {portalMode !== "KARYAKARTA" && (
+            <div
+              onClick={() => showToast("warning", "Archive Voter", "Voter archiving requires supervisor approval.")}
+              className="p-3.5 rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/30 dark:bg-rose-950/20 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition cursor-pointer text-center group"
+            >
+              <div className="w-9 h-9 mx-auto rounded-xl bg-rose-100 dark:bg-rose-950 text-rose-600 dark:text-rose-400 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
+                <Trash2 className="w-4 h-4" />
+              </div>
+              <div className="font-bold text-xs text-rose-600 dark:text-rose-400">Delete Record</div>
+              <div className="text-[10px] text-rose-400 mt-0.5">Archive voter</div>
             </div>
-            <div className="font-bold text-xs text-rose-600 dark:text-rose-400">Delete Record</div>
-            <div className="text-[10px] text-rose-400 mt-0.5">Archive voter</div>
-          </div>
+          )}
 
           {/* 3. Call Voter */}
           <a
@@ -1121,7 +1418,7 @@ export function VoterProfileDetailView({
 
           {/* 5. Conduct Survey */}
           <div
-            onClick={() => setIsConductSurveyModalOpen(true)}
+            onClick={() => (onOpenExternalSurvey ? onOpenExternalSurvey() : setIsConductSurveyModalOpen(true))}
             className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-purple-400 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 transition cursor-pointer text-center group"
           >
             <div className="w-9 h-9 mx-auto rounded-xl bg-purple-100 dark:bg-purple-950 text-purple-600 dark:text-purple-400 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
@@ -1133,7 +1430,7 @@ export function VoterProfileDetailView({
 
           {/* 6. Create Ticket */}
           <div
-            onClick={() => setIsCreateTicketModalOpen(true)}
+            onClick={() => (onOpenExternalIssue ? onOpenExternalIssue() : setIsCreateTicketModalOpen(true))}
             className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-amber-400 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 transition cursor-pointer text-center group"
           >
             <div className="w-9 h-9 mx-auto rounded-xl bg-amber-100 dark:bg-amber-950 text-amber-600 dark:text-amber-400 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
@@ -1157,7 +1454,7 @@ export function VoterProfileDetailView({
 
           {/* 8. Print Voter Slip */}
           <div
-            onClick={() => setIsSlipPreviewOpen(true)}
+            onClick={() => (onOpenExternalSlip ? onOpenExternalSlip() : setIsSlipPreviewOpen(true))}
             className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-blue-400 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 transition cursor-pointer text-center group"
           >
             <div className="w-9 h-9 mx-auto rounded-xl bg-blue-100 dark:bg-blue-950 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
@@ -1836,7 +2133,7 @@ export function VoterProfileDetailView({
             </div>
             <div>
               <h3 className="font-black text-slate-900 dark:text-white text-base">
-                Family &amp; Household Linkage (3 Members)
+                Family &amp; Household Linkage ({familyMembers && familyMembers.length > 0 ? `${familyMembers.length} Members` : "3 Members"})
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 Mapped based on shared residential address, part sequence, and family head linkage
@@ -1844,55 +2141,77 @@ export function VoterProfileDetailView({
             </div>
           </div>
           <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-blue-50 dark:bg-blue-950 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
-            Head of Family: {voter.fullName}
+            Head of Family:{" "}
+            {familyMembers?.find((m) => m.familyHead)?.name || voter.fullName}
           </span>
         </div>
 
-        {/* 3 Family Member Cards (Reference Screenshot 9) */}
+        {/* Family Member Cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-          {[
-            {
-              name: "Ramesh Vasantrao Deshmukh",
-              role: "Husband",
-              epic: "MH34089212",
-              sr: 43,
-              age: 52,
-              gender: "Male",
-              booth: boothNumber,
-              leaning: "STRONG SUPPORTER",
-              color: "text-emerald-600",
-            },
-            {
-              name: "Aditya Ramesh Deshmukh",
-              role: "Son",
-              epic: "MH34089213",
-              sr: 44,
-              age: 21,
-              gender: "Male",
-              booth: boothNumber,
-              leaning: "LEANING SUPPORTER",
-              color: "text-blue-600",
-            },
-            {
-              name: "Shreya Ramesh Deshmukh",
-              role: "Daughter",
-              epic: "MH34089214",
-              sr: 45,
-              age: 19,
-              gender: "Female",
-              booth: boothNumber,
-              leaning: "NEUTRAL",
-              color: "text-slate-500",
-            },
-          ].map((mem) => (
+          {(familyMembers && familyMembers.length > 0
+            ? familyMembers.map((m) => ({
+                id: m.id,
+                name: m.name,
+                role: m.familyHead ? `${m.relation} (Kutumb Pramukh ★)` : m.relation,
+                epic: m.epicId,
+                sr: m.serialNumber ?? 1,
+                age: m.age,
+                gender: m.gender === "M" ? "Male" : m.gender === "F" ? "Female" : m.gender,
+                booth: m.boothNumber.replace(/^#/, ""),
+                leaning: m.classification.replace(/_/g, " "),
+                color: m.classification.includes("SUPPORTER")
+                  ? "text-emerald-600"
+                  : m.classification.includes("OPPOSITION")
+                    ? "text-rose-600"
+                    : "text-amber-600",
+              }))
+            : [
+                {
+                  id: undefined as string | undefined,
+                  name: "Ramesh Vasantrao Deshmukh",
+                  role: "Husband",
+                  epic: "MH34089212",
+                  sr: 43,
+                  age: 52,
+                  gender: "Male",
+                  booth: boothNumber,
+                  leaning: "STRONG SUPPORTER",
+                  color: "text-emerald-600",
+                },
+                {
+                  id: undefined as string | undefined,
+                  name: "Aditya Ramesh Deshmukh",
+                  role: "Son",
+                  epic: "MH34089213",
+                  sr: 44,
+                  age: 21,
+                  gender: "Male",
+                  booth: boothNumber,
+                  leaning: "LEANING SUPPORTER",
+                  color: "text-blue-600",
+                },
+                {
+                  id: undefined as string | undefined,
+                  name: "Shreya Ramesh Deshmukh",
+                  role: "Daughter",
+                  epic: "MH34089214",
+                  sr: 45,
+                  age: 19,
+                  gender: "Female",
+                  booth: boothNumber,
+                  leaning: "NEUTRAL",
+                  color: "text-slate-500",
+                },
+              ]
+          ).map((mem) => (
             <div
-              key={mem.name}
+              key={mem.epic + mem.name}
               className="p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-2 flex flex-col justify-between"
             >
               <div>
-                <div className="flex items-center justify-between">
-                  <span className="font-extrabold text-sm text-slate-900 dark:text-white">{mem.name}</span>
-                  <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-extrabold text-sm text-slate-900 dark:text-white truncate">{mem.name}</span>
+                  <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 shrink-0">
                     {mem.role}
                   </span>
                 </div>
@@ -1906,7 +2225,13 @@ export function VoterProfileDetailView({
               <div className="pt-2 border-t border-slate-200 dark:border-slate-700 flex items-center justify-between">
                 <span className={`font-black text-[11px] uppercase ${mem.color}`}>{mem.leaning}</span>
                 <button
-                  onClick={() => showToast("info", "Family Member", `Opening profile for ${mem.name}...`)}
+                  onClick={() => {
+                    if (mem.id && onSelectFamilyMember) {
+                      onSelectFamilyMember(mem.id);
+                    } else {
+                      showToast("info", "Family Member", `Opening profile for ${mem.name}...`);
+                    }
+                  }}
                   className="font-bold text-xs text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
                 >
                   Open Profile &gt;

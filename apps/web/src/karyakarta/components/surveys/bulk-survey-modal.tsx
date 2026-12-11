@@ -131,7 +131,7 @@ export function BulkSurveyModal({
               <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-2">
                 Assign Common Sentiment / Leaning
               </label>
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
                 <button
                   type="button"
                   onClick={() => setTargetClassification("UNCHANGED")}
@@ -145,51 +145,63 @@ export function BulkSurveyModal({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setTargetClassification("Supporter")}
+                  onClick={() => setTargetClassification("STRONG_SUPPORTER")}
                   className={`p-2.5 rounded-xl border text-center transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                    targetClassification === "Supporter"
-                      ? "border-2 border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40 font-bold text-emerald-900 dark:text-emerald-200"
+                    targetClassification === "STRONG_SUPPORTER"
+                      ? "border-2 border-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 font-bold text-emerald-900 dark:text-emerald-200"
                       : "border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-600"
                   }`}
                 >
                   <ThumbsUp className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>Supporter</span>
+                  <span>Strong Supporter</span>
                 </button>
                 <button
                   type="button"
-                  onClick={() => setTargetClassification("Doubtful")}
+                  onClick={() => setTargetClassification("LEANING_SUPPORTER")}
                   className={`p-2.5 rounded-xl border text-center transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                    targetClassification === "Doubtful"
+                    targetClassification === "LEANING_SUPPORTER"
+                      ? "border-2 border-teal-500 bg-teal-50 dark:bg-teal-950/40 font-bold text-teal-900 dark:text-teal-200"
+                      : "border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-600"
+                  }`}
+                >
+                  <ThumbsUp className="w-3.5 h-3.5 text-teal-600" />
+                  <span>Leaning Supporter</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTargetClassification("NEUTRAL")}
+                  className={`p-2.5 rounded-xl border text-center transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                    targetClassification === "NEUTRAL"
                       ? "border-2 border-amber-500 bg-amber-50 dark:bg-amber-950/40 font-bold text-amber-900 dark:text-amber-200"
                       : "border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-600"
                   }`}
                 >
-                  <HelpCircle className="w-3.5 h-3.5 text-amber-600" />
-                  <span>Doubtful</span>
+                  <Scale className="w-3.5 h-3.5 text-amber-600" />
+                  <span>Neutral / Undecided</span>
                 </button>
                 <button
                   type="button"
-                  onClick={() => setTargetClassification("Opponent")}
+                  onClick={() => setTargetClassification("LEANING_OPPOSITION")}
                   className={`p-2.5 rounded-xl border text-center transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                    targetClassification === "Opponent"
+                    targetClassification === "LEANING_OPPOSITION"
+                      ? "border-2 border-orange-500 bg-orange-50 dark:bg-orange-950/40 font-bold text-orange-900 dark:text-orange-200"
+                      : "border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-600"
+                  }`}
+                >
+                  <HelpCircle className="w-3.5 h-3.5 text-orange-600" />
+                  <span>Leaning Opposition</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTargetClassification("STRONG_OPPOSITION")}
+                  className={`p-2.5 rounded-xl border text-center transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                    targetClassification === "STRONG_OPPOSITION"
                       ? "border-2 border-rose-500 bg-rose-50 dark:bg-rose-950/40 font-bold text-rose-900 dark:text-rose-200"
                       : "border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-600"
                   }`}
                 >
                   <ThumbsDown className="w-3.5 h-3.5 text-rose-600" />
-                  <span>Opponent</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTargetClassification("Neutral")}
-                  className={`p-2.5 rounded-xl border text-center transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                    targetClassification === "Neutral"
-                      ? "border-2 border-slate-500 bg-slate-200 dark:bg-slate-700 font-bold text-slate-900 dark:text-white"
-                      : "border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-600"
-                  }`}
-                >
-                  <Scale className="w-3.5 h-3.5 text-slate-600" />
-                  <span>Neutral</span>
+                  <span>Strong Opposition</span>
                 </button>
               </div>
             </div>

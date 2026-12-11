@@ -162,9 +162,19 @@ export const createVoterProfileSchema = z.object({
 
   // Cadre Intelligence & Tagging
   classification: z
-    .enum(["Supporter", "Opponent", "Doubtful", "Neutral"])
+    .enum([
+      "STRONG_SUPPORTER",
+      "LEANING_SUPPORTER",
+      "NEUTRAL",
+      "LEANING_OPPOSITION",
+      "STRONG_OPPOSITION",
+      "Supporter",
+      "Opponent",
+      "Doubtful",
+      "Neutral",
+    ])
     .optional()
-    .default("Neutral"),
+    .default("NEUTRAL"),
   isImportant: z.boolean().optional().default(false),
   isFavourite: z.boolean().optional().default(false),
   isVisited: z.boolean().optional().default(false),
@@ -210,6 +220,11 @@ export const createIssueTicketSchema = z.object({
     .or(z.literal("")),
   voterBooth: z.string().optional().or(z.literal("")),
   category: z.enum([
+    "Water Supply & Drainage",
+    "Roads & Streetlights",
+    "Garbage & Sanitation",
+    "Ration Card & Govt. Schemes",
+    "Voter ID / Slip Corrections",
     "Water Supply",
     "Road Infrastructure",
     "Sanitation",

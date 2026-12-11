@@ -11,9 +11,15 @@ import {
   Lightbulb,
   ShieldCheck,
   RotateCcw,
+  Download,
+  ChevronDown,
+  FileText,
+  FileSpreadsheet,
+  Printer,
 } from "lucide-react";
 import { useKaryakartaAuth } from "../../../karyakarta/context/karyakarta-auth-context";
 import { useKaryakartaLanguage } from "../../../karyakarta/context/karyakarta-language-context";
+import { useToast } from "@/context/toast-context";
 import { MOCK_SCOPED_VOTERS } from "../../../karyakarta/data/mock-karyakarta-data";
 import { VoterRecord } from "../../../karyakarta/types/karyakarta.types";
 import { ResultantVoterList } from "../../../karyakarta/components/voters/resultant-voter-list";
@@ -21,6 +27,7 @@ import { CentralVoterProfile } from "../../../karyakarta/components/voters/centr
 import { IndividualSurveyModal } from "../../../karyakarta/components/surveys/individual-survey-modal";
 import { BulkSurveyModal } from "../../../karyakarta/components/surveys/bulk-survey-modal";
 import { VoterSlipPreviewModal } from "../../../karyakarta/components/slips/voter-slip-preview-modal";
+import { exportKaryakartaVotersReport } from "../../../karyakarta/utils/whatsapp-alerts";
 
 interface SamplePrompt {
   label: string;
@@ -84,6 +91,7 @@ const SAMPLE_PROMPTS: SamplePrompt[] = [
 export default function AiModePage() {
   const { user, assignedBooths } = useKaryakartaAuth();
   const { t } = useKaryakartaLanguage();
+  const { showToast } = useToast();
 
   // License simulation state (defaults to user.hasAiSeat)
   const [hasAiSeatOverride, setHasAiSeatOverride] = useState<boolean>(user?.hasAiSeat ?? true);
@@ -92,6 +100,10 @@ export default function AiModePage() {
   const [activeQuery, setActiveQuery] = useState("");
   const [isListening, setIsListening] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
+
+  // Selected rows & Export dropdown state
+  const [selectedRows, setSelectedRows] = useState<VoterRecord[]>([]);
+  const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
 
   // Modals
   const [activeProfileVoter, setActiveProfileVoter] = useState<VoterRecord | null>(null);
@@ -105,7 +117,10 @@ export default function AiModePage() {
   // Scoped base voters for this Karyakarta's booths
   const scopedBaseVoters = useMemo(() => {
     if (!assignedBooths || assignedBooths.length === 0) return votersList;
-    return votersList.filter((v) => assignedBooths.includes(v.boothNumber));
+    const normalized = new Set(assignedBooths.map((b) => String(b).replace(/^#/, "").trim()));
+    return votersList.filter((v) =>
+      normalized.has(String(v.boothNumber).replace(/^#/, "").trim())
+    );
   }, [assignedBooths, votersList]);
 
   // AI Matching Logic
@@ -136,9 +151,9 @@ export default function AiModePage() {
       if (booth102 && v.boothNumber !== "#102") return false;
       if (isSenior && v.age < 60) return false;
       if (isUnvisited && v.isVisited) return false;
-      if (isDoubtful && v.classification !== "Doubtful") return false;
-      if (isSupporter && v.classification !== "Supporter") return false;
-      if (isOpponent && v.classification !== "Opponent") return false;
+      if (isDoubtful && v.classification !== "NEUTRAL") return false;
+      if (isSupporter && v.classification !== "STRONG_SUPPORTER" && v.classification !== "LEANING_SUPPORTER") return false;
+      if (isOpponent && v.classification !== "STRONG_OPPOSITION" && v.classification !== "LEANING_OPPOSITION") return false;
       if (hasPhoneReq && !v.phone) return false;
       if (hasGrievance && !v.demand.toLowerCase().includes("water") && !v.demand.toLowerCase().includes("road") && !v.remarks.toLowerCase().includes("water")) return false;
       if (isLadkiBahin && !v.scheme.toLowerCase().includes("ladki")) return false;
@@ -202,6 +217,23 @@ export default function AiModePage() {
   const handleToggleImportant = (voterId: string) => {
     setVotersList((prev) =>
       prev.map((v) => (v.id === voterId ? { ...v, isImportant: !v.isImportant } : v))
+    );
+  };
+
+  const handleExport = (format: "CSV" | "EXCEL" | "PDF") => {
+    const exportTargets = selectedRows.length > 0 ? selectedRows : matchedVoters;
+    const filename = exportKaryakartaVotersReport(
+      exportTargets,
+      format,
+      `AI_Matched_Voters_${user?.id || "Karyakarta"}`,
+      activeQuery.trim() ? `Prompt: "${activeQuery.trim()}"` : "All Assigned Booths",
+      { allowCaste: false }
+    );
+    setIsExportMenuOpen(false);
+    showToast(
+      "success",
+      "Export Complete",
+      `Downloaded ${exportTargets.length} ${selectedRows.length > 0 ? "checked" : "matched"} voter(s) to ${filename}.`
     );
   };
 
@@ -426,13 +458,80 @@ export default function AiModePage() {
           {/* RESULTANT VOTER LIST (Reusable Core Table)                */}
           {/* ========================================================= */}
           <div className="space-y-2">
-            <div className="flex items-center justify-between px-1">
+            <div className="flex flex-wrap items-center justify-between gap-3 px-1">
               <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <span>Matched Electors Result</span>
                 <span className="text-xs font-mono font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950 px-2 py-0.5 rounded-full">
                   {matchedVoters.length} records
                 </span>
+                {selectedRows.length > 0 && (
+                  <span className="text-xs font-mono font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800">
+                    {selectedRows.length} checked
+                  </span>
+                )}
               </h3>
+
+              <div className="flex items-center gap-2 relative">
+                <button
+                  type="button"
+                  onClick={() => typeof window !== "undefined" && window.print()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 cursor-pointer"
+                >
+                  <Printer className="w-3.5 h-3.5 text-slate-500" />
+                  <span>Print List</span>
+                </button>
+
+                <div className="relative">
+                  <button
+                    type="button"
+                    disabled={matchedVoters.length === 0}
+                    onClick={() => setIsExportMenuOpen((prev) => !prev)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white text-xs font-bold shadow-sm cursor-pointer disabled:opacity-50"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>
+                      {selectedRows.length > 0
+                        ? `Export Checked (${selectedRows.length})`
+                        : "Export (CSV / PDF)"}
+                    </span>
+                    <ChevronDown className="w-3.5 h-3.5 opacity-80" />
+                  </button>
+
+                  {isExportMenuOpen && (
+                    <div className="absolute right-0 mt-1.5 w-56 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl z-30 py-1.5 text-xs">
+                      <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100 dark:border-slate-800 mb-1">
+                        {selectedRows.length > 0
+                          ? `Exporting ${selectedRows.length} checked row(s)`
+                          : `Exporting all ${matchedVoters.length} matched`}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleExport("CSV")}
+                        className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 cursor-pointer"
+                      >
+                        <FileText className="w-3.5 h-3.5 text-blue-600" />
+                        <span>CSV File (.csv)</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleExport("EXCEL")}
+                        className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 cursor-pointer"
+                      >
+                        <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
+                        <span>Excel Sheet (.xls)</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleExport("PDF")}
+                        className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 cursor-pointer"
+                      >
+                        <Download className="w-3.5 h-3.5 text-rose-600" />
+                        <span>Formatted PDF (.pdf)</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
             </div>
 
             <ResultantVoterList
@@ -443,6 +542,27 @@ export default function AiModePage() {
               onRaiseIssue={(v) => setActiveProfileVoter(v)}
               onToggleImportant={handleToggleImportant}
               onBulkSurvey={(selected) => setBulkSurveyVoters(selected)}
+              onSelectionChange={setSelectedRows}
+              extraBatchActions={() => (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => handleExport("CSV")}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white text-blue-900 font-bold hover:bg-blue-50 shadow-xs cursor-pointer transition-colors"
+                  >
+                    <FileText className="w-3.5 h-3.5 text-blue-600" />
+                    <span>Export CSV</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleExport("PDF")}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white text-slate-900 font-bold hover:bg-slate-100 shadow-xs cursor-pointer transition-colors"
+                  >
+                    <Download className="w-3.5 h-3.5 text-rose-600" />
+                    <span>Export PDF</span>
+                  </button>
+                </>
+              )}
               pageSizeDefault={10}
               showBatchActions={true}
             />

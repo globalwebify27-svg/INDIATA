@@ -48,6 +48,11 @@ export const EnvSchema = z.object({
     .default(
       "http://localhost:3000,http://localhost:3001,http://localhost:3002",
     ),
+  WHATSAPP_PROVIDER: z.enum(["META_CLOUD", "BSP", ""]).default(""),
+  WHATSAPP_API_URL: z.string().default("https://graph.facebook.com/v21.0"),
+  WHATSAPP_ACCESS_TOKEN: z.string().default(""),
+  WHATSAPP_PHONE_NUMBER_ID: z.string().default(""),
+  WHATSAPP_TEMPLATE_NAME: z.string().default("low_crowd_booth_alert"),
 });
 
 export type EnvConfig = z.infer<typeof EnvSchema>;

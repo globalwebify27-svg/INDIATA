@@ -250,10 +250,11 @@ export default function PhoneBookPage() {
               className="w-full px-3 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-medium focus:outline-hidden focus:ring-2 focus:ring-[#2087fe]"
             >
               <option value="ALL">All Leanings</option>
-              <option value="Supporter">Supporter</option>
-              <option value="Doubtful">Doubtful</option>
-              <option value="Opponent">Opponent</option>
-              <option value="Neutral">Neutral</option>
+              <option value="STRONG_SUPPORTER">Strong Supporter</option>
+              <option value="LEANING_SUPPORTER">Leaning Supporter</option>
+              <option value="NEUTRAL">Neutral / Undecided</option>
+              <option value="LEANING_OPPOSITION">Leaning Opposition</option>
+              <option value="STRONG_OPPOSITION">Strong Opposition</option>
             </select>
           </div>
         </div>
@@ -296,16 +297,18 @@ export default function PhoneBookPage() {
                   </span>
                   <span
                     className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                      voter.classification === "Supporter"
+                      voter.classification === "STRONG_SUPPORTER"
                         ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-400"
-                        : voter.classification === "Doubtful"
-                        ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-400"
-                        : voter.classification === "Opponent"
+                        : voter.classification === "LEANING_SUPPORTER"
+                        ? "bg-teal-100 text-teal-800 dark:bg-teal-950/60 dark:text-teal-400"
+                        : voter.classification === "LEANING_OPPOSITION"
+                        ? "bg-orange-100 text-orange-800 dark:bg-orange-950/60 dark:text-orange-400"
+                        : voter.classification === "STRONG_OPPOSITION"
                         ? "bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-400"
-                        : "bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-300"
+                        : "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-400"
                     }`}
                   >
-                    {voter.classification}
+                    {voter.classification.replace(/_/g, " ")}
                   </span>
                 </div>
 

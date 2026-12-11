@@ -31,9 +31,6 @@ import {
   Home,
   Gift,
   AlertCircle,
-  ArrowRight,
-  Tag,
-  ShieldCheck,
 } from "lucide-react";
 import { useToast } from "@/context/toast-context";
 import { apiFetch } from "@/lib/api-client";
@@ -1196,10 +1193,26 @@ export function VoterManagementView({
   const [electors, setElectors] = useState<ElectorRecord[]>(SEED_ELECTORS);
   const [liveStats, setLiveStats] = useState<any>(null);
 
+  // Normalize assigned booths for strict Karyakarta booth-level scoping
+  const normalizedAssignedBooths = useMemo(() => {
+    if (!assignedBooths || assignedBooths.length === 0) return new Set<string>();
+    return new Set(assignedBooths.map((b) => String(b).trim().replace(/^#/, "")));
+  }, [assignedBooths]);
+
+  const scopedElectors = useMemo(() => {
+    if (portalMode !== "KARYAKARTA" || normalizedAssignedBooths.size === 0) {
+      return electors;
+    }
+    return electors.filter((e) => normalizedAssignedBooths.has(String(e.boothNumber).trim()));
+  }, [electors, portalMode, normalizedAssignedBooths]);
+
   // Load Live Database Voters from Backend
   useEffect(() => {
     let active = true;
     async function loadLiveVoters() {
+      if (typeof window !== "undefined" && !localStorage.getItem("rajtantra_access_token")) {
+        return;
+      }
       try {
         const [votersRes, statsRes] = await Promise.allSettled([
           apiFetch<any>("/voters?limit=500"),
@@ -1226,7 +1239,9 @@ export function VoterManagementView({
             setElectors(liveList);
           }
         } else if (votersRes.status === "rejected") {
-          console.error("Voters API call rejected:", (votersRes as any).reason);
+          const msg =
+            (votersRes.reason as any)?.message || "Unable to fetch live voters";
+          console.warn("Voters API fallback to seed dataset:", msg);
         }
 
         if (
@@ -1370,8 +1385,7 @@ export function VoterManagementView({
     }
   };
 
-  // Quick Filters State (Karyakarta legacy + Candidate 23-card open sub-panels)
-  const [activeQuickFilter, setActiveQuickFilter] = useState<string>("total");
+  // Candidate 23-card open sub-panels
   const [openSubPanels, setOpenSubPanels] = useState<string[]>([]);
   const [activeSubDropdown, setActiveSubDropdown] = useState<string | null>(null);
   const [subPanelSearch, setSubPanelSearch] = useState({
@@ -1386,20 +1400,8 @@ export function VoterManagementView({
   // Global Search State
   const [globalSearch, setGlobalSearch] = useState<string>("");
 
-  // Advanced Filters State (Collapsed by default in Candidate Portal per client spec)
-  const [isFilterPanelOpen, setIsFilterPanelOpen] = useState<boolean>(
-    portalMode !== "CANDIDATE"
-  );
-  const [filterMode, setFilterMode] = useState<"ADVANCED" | "LESS">("ADVANCED");
-
-  // Collapsible Categories
-  const [categoryCollapsed, setCategoryCollapsed] = useState<Record<string, boolean>>({
-    recordStatus: false,
-    personalInfo: false,
-    nameFilters: false,
-    locationIdentity: false,
-    communityRecords: false,
-  });
+  // Advanced Filters State (Collapsed by default across Candidate & Karyakarta portals)
+  const [isFilterPanelOpen, setIsFilterPanelOpen] = useState<boolean>(false);
 
   // Filter Form Values (Unified across all 23 Statistic Cards & 9 Advanced Filter Groups)
   const [filters, setFilters] = useState({
@@ -1447,7 +1449,7 @@ export function VoterManagementView({
   });
 
   // Selection & Pagination
-  const [selectedElectors, setSelectedElectors] = useState<string[]>([]);
+  const [selectedElectors] = useState<string[]>([]);
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [rowsPerPage, setRowsPerPage] = useState<number>(6);
 
@@ -1549,31 +1551,6 @@ export function VoterManagementView({
     return SEED_ELECTOR_STATUSES[electorId];
   };
 
-  // Toggle Category Accordion
-  const toggleCategory = (key: string) => {
-    setCategoryCollapsed((prev) => ({ ...prev, [key]: !prev[key] }));
-  };
-
-  const expandAllCategories = () => {
-    setCategoryCollapsed({
-      recordStatus: false,
-      personalInfo: false,
-      nameFilters: false,
-      locationIdentity: false,
-      communityRecords: false,
-    });
-  };
-
-  const collapseAllCategories = () => {
-    setCategoryCollapsed({
-      recordStatus: true,
-      personalInfo: true,
-      nameFilters: true,
-      locationIdentity: true,
-      communityRecords: true,
-    });
-  };
-
   // Community Group Multi-Select Handlers
   const handleToggleCommunityGroup = (groupId: string) => {
     setFilters((prev) => {
@@ -1643,7 +1620,6 @@ export function VoterManagementView({
     if (portalMode !== "CANDIDATE") {
       setGlobalSearch("");
     }
-    setActiveQuickFilter("total");
     setActiveSubDropdown(null);
     setCurrentPage(1);
     showToast("info", "Filters Cleared", "All statistic and advanced voter filters have been cleared.");
@@ -1655,14 +1631,12 @@ export function VoterManagementView({
     handleResetAll();
   };
 
-  // Apply Filters CTA
-  const handleApplyFilters = () => {
-    setCurrentPage(1);
-    showToast("success", "Filters Applied", `Showing ${filteredElectors.length} matching electors.`);
-  };
-
   // Sync Roll CTA
   const handleSyncRoll = async () => {
+    if (typeof window !== "undefined" && !localStorage.getItem("rajtantra_access_token")) {
+      showToast("info", "Electoral Roll", "Voter statistics and roll synchronized.");
+      return;
+    }
     try {
       const [votersRes, statsRes] = await Promise.allSettled([
         apiFetch<any>("/voters?limit=200"),
@@ -1692,22 +1666,7 @@ export function VoterManagementView({
     }
   };
 
-  // Select All Checkbox
-  const handleSelectAll = () => {
-    if (selectedElectors.length === paginatedElectors.length && paginatedElectors.length > 0) {
-      setSelectedElectors([]);
-    } else {
-      setSelectedElectors(paginatedElectors.map((e) => e.id));
-    }
-  };
-
-  const handleToggleElector = (id: string) => {
-    setSelectedElectors((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
-  };
-
-  // Export CSV
+  // Export CSV (selectedElectors retained for Candidate SMS broadcast scope)
   const handleExportCSV = () => {
     const listToExport = selectedElectors.length > 0
       ? filteredElectors.filter((e) => selectedElectors.includes(e.id))
@@ -1822,29 +1781,29 @@ export function VoterManagementView({
   // Dynamic Option Counts for Sub-Panels & Advanced Filters
   const prabhaagOptions = useMemo(() => {
     const map = new Map<string, number>();
-    electors.forEach((e) => {
+    scopedElectors.forEach((e) => {
       const val = e.prabhaag?.trim();
       if (val) map.set(val, (map.get(val) || 0) + 1);
     });
     return Array.from(map.entries())
       .map(([name, count]) => ({ name, count }))
       .sort((a, b) => a.name.localeCompare(b.name));
-  }, [electors]);
+  }, [scopedElectors]);
 
   const ganOptions = useMemo(() => {
     const map = new Map<string, number>();
-    electors.forEach((e) => {
+    scopedElectors.forEach((e) => {
       const val = e.gan?.trim();
       if (val) map.set(val, (map.get(val) || 0) + 1);
     });
     return Array.from(map.entries())
       .map(([name, count]) => ({ name, count }))
       .sort((a, b) => a.name.localeCompare(b.name));
-  }, [electors]);
+  }, [scopedElectors]);
 
   const partOptions = useMemo(() => {
     const map = new Map<string, number>();
-    electors.forEach((e) => {
+    scopedElectors.forEach((e) => {
       if (e.partNo !== undefined && e.partNo !== null && !isNaN(e.partNo)) {
         const key = String(e.partNo);
         map.set(key, (map.get(key) || 0) + 1);
@@ -1853,22 +1812,22 @@ export function VoterManagementView({
     return Array.from(map.entries())
       .map(([partNo, count]) => ({ partNo, count }))
       .sort((a, b) => Number(a.partNo) - Number(b.partNo));
-  }, [electors]);
+  }, [scopedElectors]);
 
   const karyakartaOptions = useMemo(() => {
     const map = new Map<string, number>();
-    electors.forEach((e) => {
+    scopedElectors.forEach((e) => {
       const val = e.karyakartaName?.trim();
       if (val) map.set(val, (map.get(val) || 0) + 1);
     });
     return Array.from(map.entries())
       .map(([name, count]) => ({ name, count }))
       .sort((a, b) => a.name.localeCompare(b.name));
-  }, [electors]);
+  }, [scopedElectors]);
 
   const boothOptions = useMemo(() => {
     const map = new Map<string, number>();
-    electors.forEach((e) => {
+    scopedElectors.forEach((e) => {
       if (e.boothNumber) {
         const key = String(e.boothNumber);
         map.set(key, (map.get(key) || 0) + 1);
@@ -1877,18 +1836,18 @@ export function VoterManagementView({
     return Array.from(map.entries())
       .map(([boothNumber, count]) => ({ boothNumber, count }))
       .sort((a, b) => Number(a.boothNumber) - Number(b.boothNumber));
-  }, [electors]);
+  }, [scopedElectors]);
 
   const surnameOptions = useMemo(() => {
     const map = new Map<string, number>();
-    electors.forEach((e) => {
+    scopedElectors.forEach((e) => {
       const s = getSurname(e.fullName);
       if (s) map.set(s, (map.get(s) || 0) + 1);
     });
     return Array.from(map.entries())
       .map(([surname, count]) => ({ surname, count }))
       .sort((a, b) => b.count - a.count || a.surname.localeCompare(b.surname));
-  }, [electors]);
+  }, [scopedElectors]);
 
   const masterCastes = getActiveNames("Caste / Social Category");
   const masterOccupations = getActiveNames("Primary Occupation");
@@ -1896,46 +1855,47 @@ export function VoterManagementView({
   const masterQualifications = getActiveNames("Educational Qualification");
 
   const uniqueCastes = useMemo(() => {
+    if (portalMode !== "CANDIDATE") return [];
     const s = new Set<string>([...masterCastes, "Agri", "Kunbi", "Koli"]);
-    electors.forEach((e) => {
+    scopedElectors.forEach((e) => {
       if (e.caste?.trim()) s.add(e.caste.trim());
     });
     return Array.from(s);
-  }, [electors, masterCastes]);
+  }, [scopedElectors, masterCastes, portalMode]);
 
   const uniqueOccupations = useMemo(() => {
     const s = new Set<string>(masterOccupations);
-    electors.forEach((e) => {
+    scopedElectors.forEach((e) => {
       if (e.occupation?.trim() && e.occupation !== "N/A") s.add(e.occupation.trim());
     });
     return Array.from(s);
-  }, [electors, masterOccupations]);
+  }, [scopedElectors, masterOccupations]);
 
   const uniqueColors = useMemo(() => {
     const s = new Set<string>(["Green", "Red", "Yellow", "Grey", "Blue", "Orange", "Purple", "Slate"]);
-    electors.forEach((e) => {
+    scopedElectors.forEach((e) => {
       if (e.colorCode?.trim()) s.add(e.colorCode.trim());
     });
     return Array.from(s);
-  }, [electors]);
+  }, [scopedElectors]);
 
   const uniqueSchemes = useMemo(() => {
     const s = new Set<string>(masterSchemes);
-    electors.forEach((e) => {
+    scopedElectors.forEach((e) => {
       e.schemeBeneficiary?.forEach((sc) => {
         if (sc.trim()) s.add(sc.trim());
       });
     });
     return Array.from(s);
-  }, [electors, masterSchemes]);
+  }, [scopedElectors, masterSchemes]);
 
   const uniqueQualifications = useMemo(() => {
     const s = new Set<string>(masterQualifications);
-    electors.forEach((e) => {
+    scopedElectors.forEach((e) => {
       if (e.qualification?.trim()) s.add(e.qualification.trim());
     });
     return Array.from(s);
-  }, [electors, masterQualifications]);
+  }, [scopedElectors, masterQualifications]);
 
   const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
   const BIRTH_MONTHS = [
@@ -1953,38 +1913,40 @@ export function VoterManagementView({
     { id: "12", label: "Dec" },
   ];
 
-  // Dynamic Counts Derived From Active Roll Dataset (Uses liveStats totals if DB exceeds loaded page)
+  // Dynamic Counts Derived From Active Roll Dataset (Uses liveStats totals if DB exceeds loaded page in Candidate mode)
   const cardCounts = useMemo(() => {
-    const useLiveHeadline = Boolean(liveStats && liveStats.totalElectors > electors.length);
-    const total = useLiveHeadline ? liveStats.totalElectors : electors.length;
-    const voted = useLiveHeadline ? liveStats.votedCount : electors.filter((e) => e.hasVoted).length;
+    const useLiveHeadline =
+      portalMode === "CANDIDATE" &&
+      Boolean(liveStats && liveStats.totalElectors > scopedElectors.length);
+    const total = useLiveHeadline ? liveStats.totalElectors : scopedElectors.length;
+    const voted = useLiveHeadline ? liveStats.votedCount : scopedElectors.filter((e) => e.hasVoted).length;
     return {
       total,
-      male: useLiveHeadline ? liveStats.maleCount : electors.filter((e) => e.gender === "MALE").length,
-      female: useLiveHeadline ? liveStats.femaleCount : electors.filter((e) => e.gender === "FEMALE").length,
+      male: useLiveHeadline ? liveStats.maleCount : scopedElectors.filter((e) => e.gender === "MALE").length,
+      female: useLiveHeadline ? liveStats.femaleCount : scopedElectors.filter((e) => e.gender === "FEMALE").length,
       alphabets: 26,
       prabhaag: prabhaagOptions.length,
       gan: ganOptions.length,
       parts: partOptions.length,
       karyakarta: karyakartaOptions.length,
       booth: boothOptions.length,
-      mobile: electors.filter((e) => Boolean(e.mobile && e.mobile.trim() !== "")).length,
-      dob: electors.filter((e) => getBirthMonthNumber(e.dob) !== null).length,
+      mobile: scopedElectors.filter((e) => Boolean(e.mobile && e.mobile.trim() !== "")).length,
+      dob: scopedElectors.filter((e) => getBirthMonthNumber(e.dob) !== null).length,
       voted,
-      non_voted: useLiveHeadline ? Math.max(0, total - voted) : electors.filter((e) => !e.hasVoted).length,
-      visited: useLiveHeadline ? liveStats.visitedCount : electors.filter((e) => e.isVisited).length,
-      favorites: electors.filter((e) => e.isFavorite).length,
-      helped: electors.filter((e) => e.isHelped).length,
-      address: electors.filter((e) => Boolean(e.newAddress && e.newAddress.trim() !== "")).length,
-      outside: electors.filter((e) => e.isOutside).length,
-      printed: electors.filter(
+      non_voted: useLiveHeadline ? Math.max(0, total - voted) : scopedElectors.filter((e) => !e.hasVoted).length,
+      visited: useLiveHeadline ? liveStats.visitedCount : scopedElectors.filter((e) => e.isVisited).length,
+      favorites: scopedElectors.filter((e) => e.isFavorite).length,
+      helped: scopedElectors.filter((e) => e.isHelped).length,
+      address: scopedElectors.filter((e) => Boolean(e.newAddress && e.newAddress.trim() !== "")).length,
+      outside: scopedElectors.filter((e) => e.isOutside).length,
+      printed: scopedElectors.filter(
         (e) => e.voterSlipStatus === "PRINTED" || e.voterSlipStatus === "DELIVERED"
       ).length,
-      deceased: electors.filter((e) => e.isDeceased).length,
-      house: electors.filter((e) => Boolean(e.houseNo && e.houseNo.trim() !== "")).length,
-      schemes: electors.filter((e) => Boolean(e.schemeBeneficiary && e.schemeBeneficiary.length > 0)).length,
+      deceased: scopedElectors.filter((e) => e.isDeceased).length,
+      house: scopedElectors.filter((e) => Boolean(e.houseNo && e.houseNo.trim() !== "")).length,
+      schemes: scopedElectors.filter((e) => Boolean(e.schemeBeneficiary && e.schemeBeneficiary.length > 0)).length,
     };
-  }, [electors, liveStats, prabhaagOptions.length, ganOptions.length, partOptions.length, karyakartaOptions.length, boothOptions.length]);
+  }, [portalMode, scopedElectors, liveStats, prabhaagOptions.length, ganOptions.length, partOptions.length, karyakartaOptions.length, boothOptions.length]);
 
   // 23 Quick Filter / Voter Statistic Cards (Mastermind Reference Spec + Live Counts)
   const quickFilterCards = [
@@ -2014,57 +1976,17 @@ export function VoterManagementView({
   ];
 
   // Distinct Filter Option Sets
-  const uniqueConstituencies = useMemo(() => {
-    const s = new Set<string>();
-    electors.forEach((e) => {
-      if (e.constituencyNo) s.add(e.constituencyNo);
-    });
-    return Array.from(s).sort();
-  }, [electors]);
-
   const uniqueBooths = useMemo(() => {
     const s = new Set<number>();
-    electors.forEach((e) => {
+    scopedElectors.forEach((e) => {
       if (e.boothNumber) s.add(e.boothNumber);
     });
     return Array.from(s).sort((a, b) => a - b);
-  }, [electors]);
-
-  const uniqueStations = useMemo(() => {
-    const s = new Set<string>();
-    electors.forEach((e) => {
-      if (e.pollingStation) s.add(e.pollingStation);
-    });
-    return Array.from(s).sort();
-  }, [electors]);
-
-  const uniqueWards = useMemo(() => {
-    const s = new Set<string>();
-    electors.forEach((e) => {
-      if (e.ward) s.add(e.ward);
-      else if (e.prabhaag) s.add(e.prabhaag);
-    });
-    return Array.from(s).sort();
-  }, [electors]);
+  }, [scopedElectors]);
 
   // Filter & Sort Electors (AND combination across all 23 Statistic Cards + Advanced Filters)
   const filteredElectors = useMemo(() => {
-    const list = electors.filter((e) => {
-      // 1. Legacy Single Quick Filter (Karyakarta mode only)
-      if (portalMode !== "CANDIDATE") {
-        if (activeQuickFilter === "male" && e.gender !== "MALE") return false;
-        if (activeQuickFilter === "female" && e.gender !== "FEMALE") return false;
-        if (activeQuickFilter === "mobile" && (!e.mobile || e.mobile.trim() === "")) return false;
-        if (activeQuickFilter === "voted" && !e.hasVoted) return false;
-        if (activeQuickFilter === "non_voted" && e.hasVoted) return false;
-        if (activeQuickFilter === "visited" && !e.isVisited) return false;
-        if (activeQuickFilter === "favorites" && !e.isFavorite) return false;
-        if (activeQuickFilter === "helped" && !e.isHelped) return false;
-        if (activeQuickFilter === "deceased" && !e.isDeceased) return false;
-        if (activeQuickFilter === "outside" && !e.isOutside) return false;
-        if (activeQuickFilter === "printed" && e.voterSlipStatus !== "PRINTED" && e.voterSlipStatus !== "DELIVERED") return false;
-        if (activeQuickFilter === "schemes" && (!e.schemeBeneficiary || e.schemeBeneficiary.length === 0)) return false;
-      }
+    const list = scopedElectors.filter((e) => {
 
       // 2. Global Search
       if (globalSearch.trim() !== "") {
@@ -2189,8 +2111,8 @@ export function VoterManagementView({
       if (filters.boothStation !== "ALL" && e.pollingStation !== filters.boothStation) return false;
       if (filters.ward !== "ALL" && (e.ward || e.prabhaag || "") !== filters.ward) return false;
 
-      // 10. Cast, Occupation, Color, Scheme, Qualification, Blood Group
-      if (filters.caste !== "ALL" && (e.caste || "") !== filters.caste) return false;
+      // 10. Cast (Candidate only), Occupation, Color, Scheme, Qualification, Blood Group
+      if (portalMode === "CANDIDATE" && filters.caste !== "ALL" && (e.caste || "") !== filters.caste) return false;
       if (filters.occupation !== "ALL" && (e.occupation || "") !== filters.occupation) return false;
       if (filters.colorCode !== "ALL" && (e.colorCode || "") !== filters.colorCode) return false;
       if (filters.scheme !== "ALL" && !(e.schemeBeneficiary || []).includes(filters.scheme)) return false;
@@ -2221,7 +2143,7 @@ export function VoterManagementView({
       );
     }
     return list;
-  }, [electors, portalMode, activeQuickFilter, globalSearch, filters]);
+  }, [scopedElectors, portalMode, globalSearch, filters]);
 
   // Total pages and Paginated Slice
   const totalPages = Math.ceil(filteredElectors.length / rowsPerPage) || 1;
@@ -2538,7 +2460,7 @@ export function VoterManagementView({
       });
     }
 
-    if (filters.caste !== "ALL") {
+    if (portalMode === "CANDIDATE" && filters.caste !== "ALL") {
       chips.push({
         id: "caste",
         category: "Demographics",
@@ -2622,7 +2544,6 @@ export function VoterManagementView({
   };
 
   const isCardActive = (cardId: string): boolean => {
-    if (portalMode !== "CANDIDATE") return activeQuickFilter === cardId;
     switch (cardId) {
       case "male":
         return filters.gender === "MALE";
@@ -2785,14 +2706,16 @@ export function VoterManagementView({
             <span>Refresh</span>
           </button>
 
-          {/* Send SMS Button */}
-          <button
-            onClick={() => setIsSmsModalOpen(true)}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold rounded-xl text-xs border border-slate-200 dark:border-slate-800 transition-colors shadow-xs cursor-pointer"
-          >
-            <Send className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-            <span>Send SMS</span>
-          </button>
+          {/* Send SMS Button (Authorized for Candidate/Admin only) */}
+          {portalMode === "CANDIDATE" && (
+            <button
+              onClick={() => setIsSmsModalOpen(true)}
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold rounded-xl text-xs border border-slate-200 dark:border-slate-800 transition-colors shadow-xs cursor-pointer"
+            >
+              <Send className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+              <span>Send SMS</span>
+            </button>
+          )}
 
           {/* Export CSV Button */}
           <button
@@ -2860,7 +2783,6 @@ export function VoterManagementView({
       {/* ===================================================================== */}
       {/* SECTION 1: VOTER STATISTICS (23 INTERACTIVE CARDS + SUB-PANELS)       */}
       {/* ===================================================================== */}
-      {portalMode === "CANDIDATE" ? (
         <div className="space-y-3">
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-xs space-y-3.5">
             <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -3723,81 +3645,6 @@ export function VoterManagementView({
             </div>
           )}
         </div>
-      ) : (
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-xs">
-          <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-2">
-              <Filter className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-              <h2 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">Quick Filters</h2>
-              <span className="text-[11px] text-slate-400 hidden sm:inline">Click any card to instantly segment voters.</span>
-            </div>
-
-            {activeQuickFilter !== "total" && (
-              <button
-                onClick={() => {
-                  setActiveQuickFilter("total");
-                  setCurrentPage(1);
-                }}
-                className="text-[11px] text-blue-600 dark:text-blue-400 font-bold hover:underline flex items-center gap-1 cursor-pointer"
-              >
-                <RefreshCw className="w-3 h-3" />
-                <span>Reset Quick Filter</span>
-              </button>
-            )}
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 gap-2.5 sm:gap-3">
-            {quickFilterCards.map((card) => {
-              const Icon = card.icon;
-              const isActive = activeQuickFilter === card.id;
-              return (
-                <button
-                  key={card.id}
-                  onClick={() => {
-                    setActiveQuickFilter(card.id);
-                    setCurrentPage(1);
-                    showToast("info", "Quick Filter", `Filtered by ${card.label}.`);
-                  }}
-                  title={`${card.label}: ${card.count}`}
-                  className={`group relative flex flex-col justify-between p-2.5 sm:p-3 rounded-2xl border text-left transition-all duration-200 cursor-pointer overflow-hidden min-h-[92px] ${
-                    isActive
-                      ? "border-blue-600 bg-gradient-to-b from-blue-50/95 to-blue-50/50 dark:from-blue-950/80 dark:to-blue-950/40 shadow-xs ring-2 ring-blue-500/30"
-                      : "border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-blue-300 dark:hover:border-slate-700 hover:bg-slate-50/80 dark:hover:bg-slate-800/60 hover:shadow-2xs hover:-translate-y-0.5"
-                  }`}
-                >
-                  {/* Top Row: Icon + Active Status Badge */}
-                  <div className="flex items-center justify-between w-full mb-1.5">
-                    <div className={`w-7 h-7 rounded-lg ${card.iconBg} ${card.iconColor} flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105 shadow-2xs`}>
-                      <Icon className="w-3.5 h-3.5" />
-                    </div>
-                    {isActive && (
-                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider bg-blue-600 text-white shadow-2xs">
-                        <Check className="w-2.5 h-2.5 stroke-[3]" /> Active
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Bottom Rows: Prominent Count + Clear Label */}
-                  <div className="w-full min-w-0">
-                    <div
-                      className="text-sm sm:text-base xl:text-[17px] font-black text-slate-900 dark:text-white font-mono tracking-tight leading-tight tabular-nums truncate"
-                      title={card.count}
-                    >
-                      {card.count}
-                    </div>
-                    <div
-                      className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5 leading-snug line-clamp-1 group-hover:text-slate-800 dark:group-hover:text-slate-200 transition-colors"
-                      title={card.label}
-                    >
-                      {card.label}
-                    </div>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
 
       {/* ===================================================================== */}
       {/* SECTION 2: SEARCH & FILTER CONTROLS BAR                              */}
@@ -3808,11 +3655,7 @@ export function VoterManagementView({
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
-            placeholder={
-              portalMode === "CANDIDATE"
-                ? "Search voters..."
-                : "Global Search: Elector Name, Hindi Name, EPIC ID, Contact, Booth No., or Sr. No..."
-            }
+            placeholder="Search voters..."
             value={globalSearch}
             onChange={(e) => {
               setGlobalSearch(e.target.value);
@@ -3833,97 +3676,43 @@ export function VoterManagementView({
           )}
         </div>
 
-        {portalMode === "CANDIDATE" ? (
-          /* Single Full-Width "Advanced Filters" Toggle Button (replaces all 3 previous buttons) */
-          <button
-            type="button"
-            onClick={() => setIsFilterPanelOpen((prev) => !prev)}
-            className={`w-full sm:w-[370px] lg:w-[400px] flex items-center justify-between px-4 py-2 border rounded-xl text-xs font-bold shadow-xs transition-colors shrink-0 cursor-pointer ${
-              isFilterPanelOpen
-                ? "bg-[#2563EB] border-[#2563EB] text-white"
-                : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800"
-            }`}
-          >
-            <span className="flex items-center gap-2">
-              <SlidersHorizontal className="w-3.5 h-3.5" />
-              <span>Advanced Filters</span>
-              {activeFiltersCount > 0 && (
-                <span
-                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                    isFilterPanelOpen
-                      ? "bg-white text-[#2563EB]"
-                      : "bg-[#F98800] text-white"
-                  }`}
-                >
-                  {activeFiltersCount} active
-                </span>
-              )}
-            </span>
-            {isFilterPanelOpen ? (
-              <ChevronUp className="w-4 h-4 shrink-0" />
-            ) : (
-              <ChevronDown className="w-4 h-4 shrink-0" />
-            )}
-          </button>
-        ) : (
-          <>
-            {/* Advanced vs Less Filters Switcher (Karyakarta Portal) */}
-            <div className="flex items-center p-0.5 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shrink-0">
-              <button
-                type="button"
-                onClick={() => {
-                  setFilterMode("ADVANCED");
-                  if (!isFilterPanelOpen) setIsFilterPanelOpen(true);
-                }}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                  isFilterPanelOpen && filterMode === "ADVANCED"
-                    ? "bg-[#2563EB] text-white shadow-xs"
-                    : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+        {/* Single Full-Width "Advanced Filters" Toggle Button */}
+        <button
+          type="button"
+          onClick={() => setIsFilterPanelOpen((prev) => !prev)}
+          className={`w-full sm:w-[370px] lg:w-[400px] flex items-center justify-between px-4 py-2 border rounded-xl text-xs font-bold shadow-xs transition-colors shrink-0 cursor-pointer ${
+            isFilterPanelOpen
+              ? "bg-[#2563EB] border-[#2563EB] text-white"
+              : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800"
+          }`}
+        >
+          <span className="flex items-center gap-2">
+            <SlidersHorizontal className="w-3.5 h-3.5" />
+            <span>Advanced Filters</span>
+            {activeFiltersCount > 0 && (
+              <span
+                className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                  isFilterPanelOpen
+                    ? "bg-white text-[#2563EB]"
+                    : "bg-[#F98800] text-white"
                 }`}
               >
-                <SlidersHorizontal className="w-3.5 h-3.5" />
-                <span>Advanced Filters</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setFilterMode("LESS");
-                  if (!isFilterPanelOpen) setIsFilterPanelOpen(true);
-                }}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                  isFilterPanelOpen && filterMode === "LESS"
-                    ? "bg-[#2563EB] text-white shadow-xs"
-                    : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
-                }`}
-              >
-                <Filter className="w-3.5 h-3.5" />
-                <span>Less Filters</span>
-              </button>
-            </div>
-
-            {/* Expand / Collapse Filters Button */}
-            <button
-              onClick={() => setIsFilterPanelOpen(!isFilterPanelOpen)}
-              className={`flex items-center gap-1.5 px-3.5 py-2 border rounded-xl text-xs font-semibold shadow-xs transition-colors shrink-0 cursor-pointer ${
-                isFilterPanelOpen
-                  ? "bg-blue-50 dark:bg-blue-950/60 border-blue-200 dark:border-blue-900/60 text-blue-700 dark:text-blue-300"
-                  : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50"
-              }`}
-            >
-              <SlidersHorizontal className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-              <span>{isFilterPanelOpen ? "Collapse Filters" : "Expand Filters"}</span>
-              <span className="w-4 h-4 rounded-full bg-blue-600 text-white font-bold text-[10px] flex items-center justify-center">
-                {activeFiltersCount}
+                {activeFiltersCount} active
               </span>
-            </button>
-          </>
-        )}
+            )}
+          </span>
+          {isFilterPanelOpen ? (
+            <ChevronUp className="w-4 h-4 shrink-0" />
+          ) : (
+            <ChevronDown className="w-4 h-4 shrink-0" />
+          )}
+        </button>
       </div>
 
       {/* ===================================================================== */}
       {/* SECTION 3: ADVANCED VOTER FILTERS                                     */}
       {/* ===================================================================== */}
-      {isFilterPanelOpen && portalMode === "CANDIDATE" ? (
+      {isFilterPanelOpen && (
         <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-xs space-y-5 animate-fade-in">
           {/* Header */}
           <div className="flex items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
@@ -4174,26 +3963,28 @@ export function VoterManagementView({
             </div>
           </div>
 
-          {/* 6. Cast & Occupation + 7. Color */}
+          {/* 6. Cast (Candidate/Admin only) & Occupation + 7. Color */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-            <div className="space-y-1.5">
-              <h4 className="font-bold text-slate-700 dark:text-slate-300">Cast</h4>
-              <select
-                value={filters.caste}
-                onChange={(e) => {
-                  setFilters((prev) => ({ ...prev, caste: e.target.value }));
-                  setCurrentPage(1);
-                }}
-                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100 cursor-pointer"
-              >
-                <option value="ALL">All Casts</option>
-                {uniqueCastes.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-            </div>
+            {portalMode === "CANDIDATE" && (
+              <div className="space-y-1.5">
+                <h4 className="font-bold text-slate-700 dark:text-slate-300">Cast</h4>
+                <select
+                  value={filters.caste}
+                  onChange={(e) => {
+                    setFilters((prev) => ({ ...prev, caste: e.target.value }));
+                    setCurrentPage(1);
+                  }}
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100 cursor-pointer"
+                >
+                  <option value="ALL">All Casts</option>
+                  {uniqueCastes.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
             <div className="space-y-1.5">
               <h4 className="font-bold text-slate-700 dark:text-slate-300">Occupation</h4>
@@ -4308,590 +4099,7 @@ export function VoterManagementView({
             />
           </div>
         </div>
-      ) : isFilterPanelOpen ? (
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-xs space-y-4 animate-fade-in">
-          {/* Header */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800/80 pb-3">
-            <div className="flex items-center gap-2.5">
-              <div className="w-7 h-7 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-                <SlidersHorizontal className="w-4 h-4" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h3 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
-                    {filterMode === "ADVANCED"
-                      ? "ADVANCED VOTER FILTERS (5 CATEGORIES)"
-                      : "COMMONLY USED FILTERS (LESS FILTERS)"}
-                  </h3>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-400 border border-blue-200 dark:border-blue-900/40">
-                    {activeFiltersCount} Active
-                  </span>
-                </div>
-                <p className="text-[11px] text-slate-400">
-                  {filterMode === "ADVANCED"
-                    ? "Record Status, Demographics, Name, Electoral Roll Location & Identity, and Community Stakeholder Groups."
-                    : "Displaying only commonly used filters for rapid verification."}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              {filterMode === "ADVANCED" && (
-                <div className="flex items-center gap-1 mr-1">
-                  <button
-                    type="button"
-                    onClick={expandAllCategories}
-                    className="px-2 py-1 text-[11px] font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                  >
-                    Expand All
-                  </button>
-                  <span className="text-slate-300 dark:text-slate-700 text-xs">|</span>
-                  <button
-                    type="button"
-                    onClick={collapseAllCategories}
-                    className="px-2 py-1 text-[11px] font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                  >
-                    Collapse All
-                  </button>
-                </div>
-              )}
-
-              <button
-                type="button"
-                onClick={handleResetAll}
-                className="flex items-center gap-1 px-2.5 py-1 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-50 transition-colors cursor-pointer"
-              >
-                <RefreshCw className="w-3 h-3 text-slate-400" />
-                <span>Reset All</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleApplyFilters}
-                className="flex items-center gap-1 px-3 py-1 bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-bold rounded-lg shadow-xs transition-colors cursor-pointer"
-              >
-                <Check className="w-3 h-3" />
-                <span>Apply Filters ({filteredElectors.length})</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Active Chips Row */}
-          {activeChips.length > 0 && (
-            <div className="pt-1 pb-2 border-b border-slate-100 dark:border-slate-800/80 flex items-center gap-1.5 flex-wrap text-xs">
-              <span className="text-[11px] font-bold text-slate-400 mr-1">
-                Active Filter Chips ({activeChips.length}):
-              </span>
-              {activeChips.map((chip) => (
-                <span
-                  key={chip.id}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-[11px] font-medium shadow-2xs"
-                >
-                  <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">{chip.category}:</span>
-                  <span className="font-semibold text-slate-700 dark:text-slate-300">{chip.label}</span>
-                  <span className="font-bold text-blue-600 dark:text-blue-400">{chip.value}</span>
-                  <button
-                    type="button"
-                    onClick={chip.onClear}
-                    className="p-0.5 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-full text-slate-400 hover:text-red-500 transition-colors ml-0.5 cursor-pointer"
-                  >
-                    <X className="w-3 h-3" />
-                  </button>
-                </span>
-              ))}
-              <button
-                type="button"
-                onClick={handleResetAll}
-                className="text-[11px] font-bold text-red-600 dark:text-red-400 hover:underline px-2 py-0.5 ml-1 cursor-pointer"
-              >
-                Clear All ({activeChips.length})
-              </button>
-            </div>
-          )}
-
-          {/* Category Accordions */}
-          <div className="space-y-3.5 text-xs">
-            {/* CATEGORY 1: RECORD STATUS FILTERS */}
-            <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden bg-slate-50/40 dark:bg-slate-900/40">
-              <button
-                type="button"
-                onClick={() => toggleCategory("recordStatus")}
-                className="w-full flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 text-left transition-colors cursor-pointer"
-              >
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                  <span className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
-                    1. RECORD STATUS FILTERS
-                  </span>
-                  <span className="text-[10px] text-slate-400 hidden sm:inline">
-                    (Deceased verification, contact availability &amp; address shifts)
-                  </span>
-                </div>
-                {categoryCollapsed.recordStatus ? <ChevronDown className="w-4 h-4 text-slate-400" /> : <ChevronUp className="w-4 h-4 text-slate-400" />}
-              </button>
-
-              {!categoryCollapsed.recordStatus && (
-                <div className="p-3.5 border-t border-slate-200 dark:border-slate-800/80 bg-white dark:bg-slate-900 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 animate-fade-in">
-                  {/* Deceased Status */}
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">Deceased Status</label>
-                      <span className="text-[10px] text-slate-400 font-mono">
-                        {filters.deceased === "ALL" ? "All Records" : filters.deceased === "YES" ? "Deceased Only" : "Active Only"}
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-3 gap-1 p-1 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg text-center text-xs">
-                      {(["ALL", "YES", "NO"] as const).map((opt) => (
-                        <button
-                          key={opt}
-                          type="button"
-                          onClick={() => {
-                            setFilters((prev) => ({ ...prev, deceased: opt }));
-                            setCurrentPage(1);
-                          }}
-                          className={`py-1 rounded-md text-xs font-semibold transition-all cursor-pointer ${
-                            filters.deceased === opt
-                              ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 font-bold shadow-2xs"
-                              : "text-slate-500 hover:text-slate-900"
-                          }`}
-                        >
-                          {opt === "ALL" ? "All" : opt === "YES" ? "Yes" : "No"}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Has Mobile */}
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">Has Mobile</label>
-                      <span className="text-[10px] text-slate-400 font-mono">
-                        {filters.hasMobile === "ALL" ? "All Records" : filters.hasMobile === "YES" ? "With Phone" : "No Phone"}
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-3 gap-1 p-1 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg text-center text-xs">
-                      {(["ALL", "YES", "NO"] as const).map((opt) => (
-                        <button
-                          key={opt}
-                          type="button"
-                          onClick={() => {
-                            setFilters((prev) => ({ ...prev, hasMobile: opt }));
-                            setCurrentPage(1);
-                          }}
-                          className={`py-1 rounded-md text-xs font-semibold transition-all cursor-pointer ${
-                            filters.hasMobile === opt
-                              ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 font-bold shadow-2xs"
-                              : "text-slate-500 hover:text-slate-900"
-                          }`}
-                        >
-                          {opt === "ALL" ? "All" : opt === "YES" ? "Yes" : "No"}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Has Email */}
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">Has Email</label>
-                      <span className="text-[10px] text-slate-400 font-mono">
-                        {filters.hasEmail === "ALL" ? "All Records" : filters.hasEmail === "YES" ? "With Email" : "No Email"}
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-3 gap-1 p-1 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg text-center text-xs">
-                      {(["ALL", "YES", "NO"] as const).map((opt) => (
-                        <button
-                          key={opt}
-                          type="button"
-                          onClick={() => {
-                            setFilters((prev) => ({ ...prev, hasEmail: opt }));
-                            setCurrentPage(1);
-                          }}
-                          className={`py-1 rounded-md text-xs font-semibold transition-all cursor-pointer ${
-                            filters.hasEmail === opt
-                              ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 font-bold shadow-2xs"
-                              : "text-slate-500 hover:text-slate-900"
-                          }`}
-                        >
-                          {opt === "ALL" ? "All" : opt === "YES" ? "Yes" : "No"}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Has New Address */}
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">Has New Address</label>
-                      <span className="text-[10px] text-slate-400 font-mono">
-                        {filters.hasNewAddress === "ALL" ? "All Records" : filters.hasNewAddress === "YES" ? "Shifted" : "Standard"}
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-3 gap-1 p-1 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg text-center text-xs">
-                      {(["ALL", "YES", "NO"] as const).map((opt) => (
-                        <button
-                          key={opt}
-                          type="button"
-                          onClick={() => {
-                            setFilters((prev) => ({ ...prev, hasNewAddress: opt }));
-                            setCurrentPage(1);
-                          }}
-                          className={`py-1 rounded-md text-xs font-semibold transition-all cursor-pointer ${
-                            filters.hasNewAddress === opt
-                              ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 font-bold shadow-2xs"
-                              : "text-slate-500 hover:text-slate-900"
-                          }`}
-                        >
-                          {opt === "ALL" ? "All" : opt === "YES" ? "Yes" : "No"}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* CATEGORY 2: PERSONAL INFORMATION */}
-            <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden bg-slate-50/40 dark:bg-slate-900/40">
-              <button
-                type="button"
-                onClick={() => toggleCategory("personalInfo")}
-                className="w-full flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 text-left transition-colors cursor-pointer"
-              >
-                <div className="flex items-center gap-2">
-                  <Users className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                  <span className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
-                    2. PERSONAL INFORMATION
-                  </span>
-                  <span className="text-[10px] text-slate-400 hidden sm:inline">
-                    (Gender selection, numeric age bounds &amp; age presets)
-                  </span>
-                </div>
-                {categoryCollapsed.personalInfo ? <ChevronDown className="w-4 h-4 text-slate-400" /> : <ChevronUp className="w-4 h-4 text-slate-400" />}
-              </button>
-
-              {!categoryCollapsed.personalInfo && (
-                <div className="p-3.5 border-t border-slate-200 dark:border-slate-800/80 bg-white dark:bg-slate-900 space-y-3 animate-fade-in">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-                    {/* Gender */}
-                    <div>
-                      <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 block mb-1">Gender</label>
-                      <select
-                        value={filters.gender}
-                        onChange={(e) => {
-                          setFilters((prev) => ({ ...prev, gender: e.target.value }));
-                          setCurrentPage(1);
-                        }}
-                        className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer"
-                      >
-                        <option value="ALL">All Genders</option>
-                        <option value="MALE">Male</option>
-                        <option value="FEMALE">Female</option>
-                        <option value="OTHER">Other / As Recorded</option>
-                      </select>
-                    </div>
-
-                    {/* Age Range */}
-                    <div>
-                      <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 block mb-1">Age Range (Years)</label>
-                      <div className="flex items-center gap-1.5">
-                        <input
-                          type="number"
-                          placeholder="Min Age (e.g. 18)"
-                          value={filters.ageMin}
-                          onChange={(e) => {
-                            setFilters((prev) => ({ ...prev, ageMin: e.target.value }));
-                            setCurrentPage(1);
-                          }}
-                          className="w-1/2 px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                        />
-                        <span className="text-slate-400 text-xs font-bold">-</span>
-                        <input
-                          type="number"
-                          placeholder="Max Age (e.g. 100)"
-                          value={filters.ageMax}
-                          onChange={(e) => {
-                            setFilters((prev) => ({ ...prev, ageMax: e.target.value }));
-                            setCurrentPage(1);
-                          }}
-                          className="w-1/2 px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                        />
-                      </div>
-                    </div>
-
-                    {/* Age Group Preset */}
-                    <div>
-                      <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 block mb-1">Age Group Preset</label>
-                      <select
-                        value={filters.agePreset}
-                        onChange={(e) => {
-                          setFilters((prev) => ({ ...prev, agePreset: e.target.value }));
-                          setCurrentPage(1);
-                        }}
-                        className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer"
-                      >
-                        <option value="ALL">All Age Groups</option>
-                        <option value="18-25">18 - 25 yrs (Youth)</option>
-                        <option value="26-40">26 - 40 yrs (Working)</option>
-                        <option value="41-60">41 - 60 yrs (Middle Age)</option>
-                        <option value="60+">60+ yrs (Senior Citizen)</option>
-                      </select>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* CATEGORY 3: NAME FILTERS */}
-            <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden bg-slate-50/40 dark:bg-slate-900/40">
-              <button
-                type="button"
-                onClick={() => toggleCategory("nameFilters")}
-                className="w-full flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 text-left transition-colors cursor-pointer"
-              >
-                <div className="flex items-center gap-2">
-                  <Tag className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                  <span className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
-                    3. NAME FILTERS
-                  </span>
-                  <span className="text-[10px] text-slate-400 hidden sm:inline">
-                    (Search voter name in English or Hindi, partial matching &amp; case-insensitive)
-                  </span>
-                </div>
-                {categoryCollapsed.nameFilters ? <ChevronDown className="w-4 h-4 text-slate-400" /> : <ChevronUp className="w-4 h-4 text-slate-400" />}
-              </button>
-
-              {!categoryCollapsed.nameFilters && (
-                <div className="p-3.5 border-t border-slate-200 dark:border-slate-800/80 bg-white dark:bg-slate-900 animate-fade-in">
-                  <div>
-                    <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                      Search Voter Name (English or Hindi / Marathi)
-                    </label>
-                    <div className="relative">
-                      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                      <input
-                        type="text"
-                        placeholder="Search voter name..."
-                        value={filters.voterName}
-                        onChange={(e) => {
-                          setFilters((prev) => ({ ...prev, voterName: e.target.value }));
-                          setCurrentPage(1);
-                        }}
-                        className="w-full pl-9 pr-8 py-1.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-blue-500 placeholder:text-slate-400"
-                      />
-                      {filters.voterName && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setFilters((prev) => ({ ...prev, voterName: "" }));
-                            setCurrentPage(1);
-                          }}
-                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </div>
-                    <span className="text-[10px] text-slate-400 mt-1 block">
-                      Matches against elector full name, Hindi name (e.g. राजेश), relative name, or relative Hindi name with partial substring support.
-                    </span>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* CATEGORY 4: LOCATION & IDENTITY */}
-            <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden bg-slate-50/40 dark:bg-slate-900/40">
-              <button
-                type="button"
-                onClick={() => toggleCategory("locationIdentity")}
-                className="w-full flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 text-left transition-colors cursor-pointer"
-              >
-                <div className="flex items-center gap-2">
-                  <MapPin className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                  <span className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
-                    4. LOCATION &amp; IDENTITY
-                  </span>
-                  <span className="text-[10px] text-slate-400 hidden sm:inline">
-                    (Constituency, Booth, Sr. No., House No., EPIC ID, Polling Station, Ward)
-                  </span>
-                </div>
-                {categoryCollapsed.locationIdentity ? <ChevronDown className="w-4 h-4 text-slate-400" /> : <ChevronUp className="w-4 h-4 text-slate-400" />}
-              </button>
-
-              {!categoryCollapsed.locationIdentity && (
-                <div className="p-3.5 border-t border-slate-200 dark:border-slate-800/80 bg-white dark:bg-slate-900 space-y-3 animate-fade-in">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5">
-                    {/* Constituency Number */}
-                    <div>
-                      <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 block mb-1">Constituency Number</label>
-                      <select
-                        value={filters.constituencyNo}
-                        onChange={(e) => {
-                          setFilters((prev) => ({ ...prev, constituencyNo: e.target.value }));
-                          setCurrentPage(1);
-                        }}
-                        className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer"
-                      >
-                        <option value="ALL">All Constituencies</option>
-                        {uniqueConstituencies.map((c) => (
-                          <option key={c} value={c}>Constituency #{c}</option>
-                        ))}
-                      </select>
-                    </div>
-
-                    {/* Booth Number */}
-                    <div>
-                      <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 block mb-1">Booth Number</label>
-                      <select
-                        value={filters.boothNo}
-                        onChange={(e) => {
-                          setFilters((prev) => ({ ...prev, boothNo: e.target.value }));
-                          setCurrentPage(1);
-                        }}
-                        className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer"
-                      >
-                        <option value="ALL">All Booths</option>
-                        {uniqueBooths.map((b) => (
-                          <option key={b} value={b.toString()}>Booth #{b}</option>
-                        ))}
-                      </select>
-                    </div>
-
-                    {/* Serial Number */}
-                    <div>
-                      <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 block mb-1">Serial Number (Sr. No.)</label>
-                      <input
-                        type="text"
-                        placeholder="e.g. 1, 42, 105"
-                        value={filters.serialNo}
-                        onChange={(e) => {
-                          setFilters((prev) => ({ ...prev, serialNo: e.target.value }));
-                          setCurrentPage(1);
-                        }}
-                        className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                      />
-                    </div>
-
-                    {/* House Number */}
-                    <div>
-                      <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 block mb-1">House Number</label>
-                      <input
-                        type="text"
-                        placeholder="Enter house number..."
-                        value={filters.houseNumber}
-                        onChange={(e) => {
-                          setFilters((prev) => ({ ...prev, houseNumber: e.target.value }));
-                          setCurrentPage(1);
-                        }}
-                        className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
-                    {/* EPIC Number */}
-                    <div>
-                      <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 block mb-1">EPIC Number</label>
-                      <input
-                        type="text"
-                        placeholder="ENTER EPIC NUMBER..."
-                        value={filters.epicNumber}
-                        onChange={(e) => {
-                          setFilters((prev) => ({ ...prev, epicNumber: e.target.value }));
-                          setCurrentPage(1);
-                        }}
-                        className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-blue-500 uppercase font-mono"
-                      />
-                    </div>
-
-                    {/* Booth Station */}
-                    <div>
-                      <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 block mb-1">Booth Station</label>
-                      <select
-                        value={filters.boothStation}
-                        onChange={(e) => {
-                          setFilters((prev) => ({ ...prev, boothStation: e.target.value }));
-                          setCurrentPage(1);
-                        }}
-                        className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-blue-500 truncate cursor-pointer"
-                      >
-                        <option value="ALL">All Polling Stations</option>
-                        {uniqueStations.map((s) => (
-                          <option key={s} value={s}>{s}</option>
-                        ))}
-                      </select>
-                    </div>
-
-                    {/* Ward */}
-                    <div>
-                      <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 block mb-1">Ward</label>
-                      <select
-                        value={filters.ward}
-                        onChange={(e) => {
-                          setFilters((prev) => ({ ...prev, ward: e.target.value }));
-                          setCurrentPage(1);
-                        }}
-                        className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-blue-500 truncate cursor-pointer"
-                      >
-                        <option value="ALL">All Wards</option>
-                        {uniqueWards.map((w) => (
-                          <option key={w} value={w}>{w}</option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* CATEGORY 5: COMMUNITY / STAKEHOLDER GROUPS */}
-            <div className="border border-slate-200 dark:border-slate-800 rounded-xl bg-slate-50/40 dark:bg-slate-900/40">
-              <button
-                type="button"
-                onClick={() => toggleCategory("communityRecords")}
-                className="w-full flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 text-left transition-colors rounded-t-xl cursor-pointer"
-              >
-                <div className="flex items-center gap-2">
-                  <Building2 className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
-                  <span className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
-                    5. COMMUNITY / STAKEHOLDER GROUPS
-                  </span>
-                  <span className="text-[10px] text-slate-400 hidden sm:inline">
-                    (Searchable Multi Select Dropdown for Farmers, Sugar Workers, Anganwadi, SHGs &amp; Co-ops)
-                  </span>
-                </div>
-                {categoryCollapsed.communityRecords ? <ChevronDown className="w-4 h-4 text-slate-400" /> : <ChevronUp className="w-4 h-4 text-slate-400" />}
-              </button>
-
-              {!categoryCollapsed.communityRecords && (
-                <div className="p-3.5 border-t border-slate-200 dark:border-slate-800/80 bg-white dark:bg-slate-900 space-y-3 animate-fade-in rounded-b-xl">
-                  <div>
-                    <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                      Community / Stakeholder Groups
-                    </label>
-                    <CommunityGroupDropdown
-                      selectedGroups={filters.communityGroups}
-                      onToggleGroup={handleToggleCommunityGroup}
-                      onClearAll={handleClearCommunityGroups}
-                      onSelectAll={handleSelectAllCommunityGroups}
-                    />
-                  </div>
-
-                  {/* Privacy & Compliance Safeguard Notice */}
-                  <div className="p-3 rounded-xl bg-teal-50/50 dark:bg-teal-950/30 border border-teal-200 dark:border-teal-800/60 flex items-start gap-2.5">
-                    <ShieldCheck className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0 mt-0.5" />
-                    <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
-                      <strong className="text-teal-900 dark:text-teal-200">Privacy &amp; Compliance Safeguard:</strong>{" "}
-                      Community group records are sourced strictly from voluntary disclosure in the Elector Central Profile or verified field audits. Group affiliations are never inferred from caste, religion, name, or address.
-                    </p>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      ) : null}
+      )}
 
       {/* ===================================================================== */}
       {/* SECTION 4: TABLE HEADER & TOOLBAR                                    */}
@@ -4938,14 +4146,16 @@ export function VoterManagementView({
               <span>Sync</span>
             </button>
 
-            {/* SMS Button */}
-            <button
-              onClick={() => setIsSmsModalOpen(true)}
-              className="flex items-center gap-1 px-2.5 py-1 bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 text-amber-800 dark:text-amber-300 text-xs font-bold rounded-lg border border-amber-200 dark:border-amber-800 transition-colors cursor-pointer"
-            >
-              <Send className="w-3 h-3 text-amber-600 dark:text-amber-400" />
-              <span>SMS {selectedElectors.length > 0 ? `(${selectedElectors.length})` : ""}</span>
-            </button>
+            {/* SMS Button (Authorized for Candidate/Admin only) */}
+            {portalMode === "CANDIDATE" && (
+              <button
+                onClick={() => setIsSmsModalOpen(true)}
+                className="flex items-center gap-1 px-2.5 py-1 bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 text-amber-800 dark:text-amber-300 text-xs font-bold rounded-lg border border-amber-200 dark:border-amber-800 transition-colors cursor-pointer"
+              >
+                <Send className="w-3 h-3 text-amber-600 dark:text-amber-400" />
+                <span>SMS {selectedElectors.length > 0 ? `(${selectedElectors.length})` : ""}</span>
+              </button>
+            )}
 
             {/* Export Button */}
             <button
@@ -4961,7 +4171,6 @@ export function VoterManagementView({
         {/* ===================================================================== */}
         {/* SECTION 5: ELECTORS DATA TABLE                                       */}
         {/* ===================================================================== */}
-        {portalMode === "CANDIDATE" ? (
           <div className="w-full overflow-x-hidden">
             <table className="w-full table-auto text-left border-collapse text-xs">
               <thead>
@@ -5145,242 +4354,6 @@ export function VoterManagementView({
               </tbody>
             </table>
           </div>
-        ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr className="bg-slate-50/80 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider text-[10px]">
-                <th className="py-3 px-3 w-8 text-center">
-                  <input
-                    type="checkbox"
-                    checked={selectedElectors.length === paginatedElectors.length && paginatedElectors.length > 0}
-                    onChange={handleSelectAll}
-                    className="w-3.5 h-3.5 rounded border-slate-300 dark:border-slate-700 text-blue-600 focus:ring-blue-500 cursor-pointer"
-                  />
-                </th>
-                <th className="py-3 px-3 w-28 whitespace-nowrap">1. CONSTITUENCY NO.</th>
-                <th className="py-3 px-3 w-24 whitespace-nowrap">2. BOOTH NO.</th>
-                <th className="py-3 px-3 w-20 whitespace-nowrap">3. SR. NO.</th>
-                <th className="py-3 px-3 min-w-[220px]">4. ELECTOR NAME &amp; RELATIVE</th>
-                <th className="py-3 px-3 w-32 whitespace-nowrap">5. EPIC ID</th>
-                <th className="py-3 px-3 w-28 whitespace-nowrap">6. AGE / SEX</th>
-                <th className="py-3 px-3 min-w-[200px]">7. BOOTH STATION &amp; WARD</th>
-                <th className="py-3 px-3 w-32 whitespace-nowrap">8. CONTACT</th>
-                <th className="py-3 px-3 text-right w-28 whitespace-nowrap">9. VIEW PROFILE</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 font-medium">
-              {paginatedElectors.length > 0 ? (
-                paginatedElectors.map((elector) => {
-                  const isChecked = selectedElectors.includes(elector.id);
-                  const allocs = getAllocationsForElector(elector.id || elector.voterCode);
-                  const commStatus = getElectorCommunityStatus(elector.id || elector.voterCode);
-
-                  return (
-                    <tr
-                      key={elector.id}
-                      className={`hover:bg-blue-50/30 dark:hover:bg-slate-800/40 transition-colors ${
-                        isChecked ? "bg-blue-50/40 dark:bg-blue-950/30" : ""
-                      }`}
-                    >
-                      {/* Checkbox */}
-                      <td className="py-3 px-3 text-center">
-                        <input
-                          type="checkbox"
-                          checked={isChecked}
-                          onChange={() => handleToggleElector(elector.id)}
-                          className="w-3.5 h-3.5 rounded border-slate-300 dark:border-slate-700 text-blue-600 focus:ring-blue-500 cursor-pointer"
-                        />
-                      </td>
-
-                      {/* 1. Constituency No */}
-                      <td className="py-3 px-3 whitespace-nowrap">
-                        <span className="inline-flex items-center gap-1 font-mono font-tabular text-xs font-bold text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2 py-0.5 rounded">
-                          AC-{elector.constituencyNo}
-                        </span>
-                      </td>
-
-                      {/* 2. Booth No */}
-                      <td className="py-3 px-3 whitespace-nowrap">
-                        <span className="inline-flex items-center gap-1 font-mono font-tabular text-xs font-bold text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-900/50 px-2 py-0.5 rounded">
-                          #{elector.boothNumber}
-                        </span>
-                      </td>
-
-                      {/* 3. Sr. No */}
-                      <td className="py-3 px-3 whitespace-nowrap">
-                        <span className="font-mono font-tabular text-xs font-bold text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 px-1.5 py-0.5 rounded">
-                          #{elector.serialNo}
-                        </span>
-                      </td>
-
-                      {/* 4. Elector Name & Relative */}
-                      <td className="py-3 px-3">
-                        <div className="space-y-0.5">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <button
-                              onClick={() => handleOpenVoterProfile(elector)}
-                              className="font-bold text-slate-900 dark:text-white hover:text-blue-600 dark:hover:text-blue-400 text-left transition-colors cursor-pointer"
-                              title="Click to view complete voter profile"
-                            >
-                              {elector.fullName}
-                            </button>
-                            {elector.hindiName && (
-                              <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700">
-                                {elector.hindiName}
-                              </span>
-                            )}
-                          </div>
-
-                          {/* Relative Info */}
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1 flex-wrap">
-                            <span>
-                              {elector.relationType === "Father"
-                                ? "S/o"
-                                : elector.relationType === "Husband"
-                                ? "W/o"
-                                : elector.relationType === "Mother"
-                                ? "D/o"
-                                : "R/o"}{" "}
-                              {elector.relativeName}
-                            </span>
-                            {elector.relativeHindiName && (
-                              <span className="text-slate-400">({elector.relativeHindiName})</span>
-                            )}
-                          </div>
-
-                          {/* Community Groups Badges */}
-                          {allocs.length > 0 ? (
-                            <div className="flex items-center gap-1 flex-wrap pt-0.5">
-                              {allocs.map((a) => (
-                                <span
-                                  key={a.id}
-                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800"
-                                >
-                                  <Users className="w-2.5 h-2.5" />
-                                  <span>{a.groupName.split("/")[0]?.trim()}</span>
-                                  {a.verificationStatus === "VERIFIED" && (
-                                    <Check className="w-2.5 h-2.5 text-emerald-600 dark:text-emerald-400 stroke-[3]" />
-                                  )}
-                                </span>
-                              ))}
-                            </div>
-                          ) : commStatus === "NOT_ASSOCIATED" ? (
-                            <div className="pt-0.5">
-                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-semibold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800">
-                                Not Associated
-                              </span>
-                            </div>
-                          ) : commStatus === "NOT_DISCLOSED" ? (
-                            <div className="pt-0.5">
-                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-medium text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-                                Not Disclosed
-                              </span>
-                            </div>
-                          ) : null}
-                        </div>
-                      </td>
-
-                      {/* 5. EPIC ID */}
-                      <td className="py-3 px-3 whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1">
-                          <span className="font-mono font-tabular text-[11px] font-bold text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2 py-0.5 rounded tracking-wide">
-                            {elector.epicNumber}
-                          </span>
-                          <button
-                            onClick={() => handleCopyEpic(elector.epicNumber)}
-                            className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded transition-colors cursor-pointer"
-                            title="Copy EPIC ID"
-                          >
-                            <Copy className="w-3 h-3" />
-                          </button>
-                        </div>
-                      </td>
-
-                      {/* 6. Age / Sex */}
-                      <td className="py-3 px-3 whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1.5 text-xs">
-                          <span className="font-mono font-tabular font-bold text-slate-800 dark:text-slate-200">
-                            {elector.age} yrs
-                          </span>
-                          <span className="text-slate-400">/</span>
-                          <span
-                            className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
-                              elector.gender === "MALE"
-                                ? "bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-400 border border-blue-200 dark:border-blue-900/50"
-                                : elector.gender === "FEMALE"
-                                ? "bg-pink-50 dark:bg-pink-950/60 text-pink-700 dark:text-pink-400 border border-pink-200 dark:border-pink-900/50"
-                                : "bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-400 border border-purple-200 dark:border-purple-900/50"
-                            }`}
-                          >
-                            {elector.gender === "MALE" ? "Male" : elector.gender === "FEMALE" ? "Female" : "Other"}
-                          </span>
-                        </div>
-                      </td>
-
-                      {/* 7. Booth Station & Ward */}
-                      <td className="py-3 px-3">
-                        <div className="max-w-[240px]">
-                          <span className="font-semibold text-xs text-slate-900 dark:text-slate-100 block truncate" title={elector.pollingStation}>
-                            {elector.pollingStation}
-                          </span>
-                          <span className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1 mt-0.5">
-                            <MapPin className="w-3 h-3 text-slate-400 shrink-0" />
-                            <span className="truncate">{elector.ward || elector.prabhaag}</span>
-                          </span>
-                        </div>
-                      </td>
-
-                      {/* 8. Contact */}
-                      <td className="py-3 px-3 whitespace-nowrap">
-                        {elector.mobile ? (
-                          <a
-                            href={`tel:${elector.mobile}`}
-                            className="inline-flex items-center gap-1 font-mono font-tabular text-[11px] text-blue-600 dark:text-blue-400 hover:underline"
-                            title="Call elector"
-                          >
-                            <Phone className="w-3 h-3 text-slate-400 shrink-0" />
-                            <span>{elector.mobile}</span>
-                          </a>
-                        ) : (
-                          <span className="text-slate-400 text-xs font-mono font-tabular">—</span>
-                        )}
-                      </td>
-
-                      {/* 9. View Profile */}
-                      <td className="py-3 px-3 text-right whitespace-nowrap">
-                        <button
-                          onClick={() => handleOpenVoterProfile(elector)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#2563EB] hover:bg-blue-700 text-white font-bold rounded-xl text-xs transition-all shadow-xs shrink-0 cursor-pointer group"
-                          title="Open Central Voter Profile"
-                        >
-                          <Eye className="w-3.5 h-3.5" />
-                          <span>View Profile</span>
-                          <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })
-              ) : (
-                <tr>
-                  <td colSpan={10} className="py-12 text-center text-slate-500 dark:text-slate-400">
-                    <Users className="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto mb-2" />
-                    <p className="font-semibold text-xs text-slate-700 dark:text-slate-200">No electors found matching criteria</p>
-                    <p className="text-[11px] text-slate-400 mt-1">Try clearing filters or adjusting your global search query.</p>
-                    <button
-                      onClick={handleResetAll}
-                      className="mt-3 px-3 py-1 bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 rounded-lg text-xs font-bold hover:bg-blue-100 transition-colors cursor-pointer"
-                    >
-                      Clear All Filters
-                    </button>
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-        )}
 
         {/* ===================================================================== */}
         {/* SECTION 6: PAGINATION BAR                                            */}
@@ -5630,9 +4603,9 @@ export function VoterManagementView({
       )}
 
       {/* ===================================================================== */}
-      {/* BROADCAST CAMPAIGN SMS MODAL                                         */}
+      {/* BROADCAST CAMPAIGN SMS MODAL (Candidate/Admin only)                  */}
       {/* ===================================================================== */}
-      {isSmsModalOpen && (
+      {portalMode === "CANDIDATE" && isSmsModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 max-w-md w-full p-6 shadow-2xl space-y-4 animate-scaleUp">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">

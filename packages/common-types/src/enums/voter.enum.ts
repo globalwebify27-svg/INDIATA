@@ -1,9 +1,33 @@
 export enum VoterClassification {
-  SUPPORTER = "SUPPORTER",
-  OPPONENT = "OPPONENT",
-  DOUBTFUL = "DOUBTFUL",
+  STRONG_SUPPORTER = "STRONG_SUPPORTER",
+  LEANING_SUPPORTER = "LEANING_SUPPORTER",
   NEUTRAL = "NEUTRAL",
-  UNDECIDED = "UNDECIDED",
+  LEANING_OPPOSITION = "LEANING_OPPOSITION",
+  STRONG_OPPOSITION = "STRONG_OPPOSITION",
+}
+
+export enum KutumbPramukhSource {
+  AUTO = "AUTO",
+  MANUAL = "MANUAL",
+}
+
+export enum LowCrowdAlertFlowType {
+  ONE_ON_ONE = "ONE_ON_ONE",
+  BULK_API = "BULK_API",
+}
+
+export enum LowCrowdAlertStatus {
+  PENDING = "PENDING",
+  SENT = "SENT",
+  DELIVERED = "DELIVERED",
+  FAILED = "FAILED",
+  SKIPPED_NO_MOBILE = "SKIPPED_NO_MOBILE",
+  REDIRECTED_WA_ME = "REDIRECTED_WA_ME",
+}
+
+export enum PhoneBookSource {
+  MOBILE_SYNC = "MOBILE_SYNC",
+  MANUAL_ADD = "MANUAL_ADD",
 }
 
 export enum VoterStatus {

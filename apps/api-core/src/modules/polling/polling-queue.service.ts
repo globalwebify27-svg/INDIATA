@@ -113,7 +113,9 @@ export class PollingQueueService {
         boothNumber: booth.boothNumber,
         isVoted: false,
         isDeceased: false,
-        classification: VoterClassification.SUPPORTER,
+        classification: {
+          in: [VoterClassification.STRONG_SUPPORTER, VoterClassification.LEANING_SUPPORTER],
+        },
       };
 
       if (dto.targetSegment === "SENIOR_CITIZENS") {

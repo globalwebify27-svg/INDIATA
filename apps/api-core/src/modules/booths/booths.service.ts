@@ -414,11 +414,11 @@ export class BoothsService {
     });
 
     const classificationBreakdown: Record<string, number> = {
-      SUPPORTER: 0,
-      OPPONENT: 0,
-      DOUBTFUL: 0,
+      STRONG_SUPPORTER: 0,
+      LEANING_SUPPORTER: 0,
       NEUTRAL: 0,
-      UNDECIDED: 0,
+      LEANING_OPPOSITION: 0,
+      STRONG_OPPOSITION: 0,
     };
 
     let totalRecordedVoters = 0;
@@ -427,9 +427,13 @@ export class BoothsService {
       totalRecordedVoters += item._count.id;
     }
 
+    const supportersTotal =
+      (classificationBreakdown.STRONG_SUPPORTER ?? 0) +
+      (classificationBreakdown.LEANING_SUPPORTER ?? 0);
+
     const supporterRatio =
       totalRecordedVoters > 0
-        ? Math.round(((classificationBreakdown.SUPPORTER ?? 0) / totalRecordedVoters) * 100)
+        ? Math.round((supportersTotal / totalRecordedVoters) * 100)
         : undefined;
 
     const scoring = calculateBoothScore({

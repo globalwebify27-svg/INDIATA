@@ -141,7 +141,7 @@ describe("SlipAnalyticsService", () => {
       const res = await service.dispatchFilteredSlips(tenantId, "cand-01", {
         channel: SlipChannel.SMS_DIGITAL,
         demographicSegment: "SENIOR_CITIZENS",
-        classification: VoterClassification.SUPPORTER,
+        classification: VoterClassification.STRONG_SUPPORTER,
         limit: 200,
       });
 

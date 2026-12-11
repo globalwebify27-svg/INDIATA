@@ -13,10 +13,6 @@ import {
   Loader2,
   Sparkles,
   ShieldAlert,
-  ThumbsUp,
-  ThumbsDown,
-  HelpCircle,
-  Scale,
   Star,
   Check,
 } from "lucide-react";
@@ -93,7 +89,7 @@ export function CreateVoterProfileModal({
   const [familyMembersCount, setFamilyMembersCount] = useState<string>("1");
 
   // 5. Cadre Intelligence & Tagging
-  const [classification, setClassification] = useState<VoterClassification>("Neutral");
+  const [classification, setClassification] = useState<VoterClassification>("NEUTRAL");
   const [isImportant, setIsImportant] = useState(false);
   const [isFavourite, setIsFavourite] = useState(false);
   const [isVisited, setIsVisited] = useState(false);
@@ -814,35 +810,36 @@ export function CreateVoterProfileModal({
                 <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                   Political Sentiment / Classification <span className="text-slate-400 font-normal">(Optional)</span>
                 </label>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                   {(
                     [
-                      { id: "Supporter", label: "Supporter (अनुकूल)", icon: ThumbsUp, color: "emerald" },
-                      { id: "Doubtful", label: "Doubtful (साशंक)", icon: HelpCircle, color: "amber" },
-                      { id: "Opponent", label: "Opponent (विरोधी)", icon: ThumbsDown, color: "rose" },
-                      { id: "Neutral", label: "Neutral (तटस्थ)", icon: Scale, color: "slate" },
+                      { id: "STRONG_SUPPORTER", label: "Strong Supporter" },
+                      { id: "LEANING_SUPPORTER", label: "Leaning Supporter" },
+                      { id: "NEUTRAL", label: "Neutral / Undecided" },
+                      { id: "LEANING_OPPOSITION", label: "Leaning Opposition" },
+                      { id: "STRONG_OPPOSITION", label: "Strong Opposition" },
                     ] as const
                   ).map((item) => {
                     const active = classification === item.id;
-                    const Icon = item.icon;
                     return (
                       <button
                         type="button"
                         key={item.id}
                         onClick={() => setClassification(item.id)}
-                        className={`p-2.5 rounded-xl border font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                        className={`p-2 rounded-xl border text-[11px] font-bold flex items-center justify-center text-center transition-all cursor-pointer ${
                           active
-                            ? item.id === "Supporter"
+                            ? item.id === "STRONG_SUPPORTER"
                               ? "bg-emerald-600 text-white border-emerald-600 shadow-sm"
-                              : item.id === "Doubtful"
-                              ? "bg-amber-600 text-white border-amber-600 shadow-sm"
-                              : item.id === "Opponent"
+                              : item.id === "LEANING_SUPPORTER"
+                              ? "bg-teal-600 text-white border-teal-600 shadow-sm"
+                              : item.id === "LEANING_OPPOSITION"
+                              ? "bg-orange-600 text-white border-orange-600 shadow-sm"
+                              : item.id === "STRONG_OPPOSITION"
                               ? "bg-rose-600 text-white border-rose-600 shadow-sm"
-                              : "bg-slate-700 text-white border-slate-700 shadow-sm"
+                              : "bg-amber-500 text-white border-amber-500 shadow-sm"
                             : "border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
                         }`}
                       >
-                        <Icon className="w-3.5 h-3.5" />
                         <span>{item.label}</span>
                       </button>
                     );

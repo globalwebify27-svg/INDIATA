@@ -9,7 +9,14 @@ import {
   X,
   Eye,
 } from "lucide-react";
-import { IssueTicket, TicketPriority, TicketStatus, VoterRecord } from "../../types/karyakarta.types";
+import {
+  IssueTicket,
+  STANDARD_ISSUE_CATEGORIES,
+  TicketPriority,
+  TicketStatus,
+  VoterRecord,
+  normalizeIssueCategory,
+} from "../../types/karyakarta.types";
 import { centralVoterStore } from "@/lib/voters/central-voter-store";
 import { CentralVoterProfile } from "../voters/central-voter-profile";
 
@@ -17,12 +24,16 @@ interface IssueTicketTableProps {
   tickets: IssueTicket[];
   onOpenCreateModal: () => void;
   onUpdateTicketStatus?: (ticketId: string, newStatus: TicketStatus, note?: string) => void;
+  selectedCategory?: string;
+  onCategoryChange?: (category: string) => void;
 }
 
 export function IssueTicketTable({
   tickets,
   onOpenCreateModal,
   onUpdateTicketStatus,
+  selectedCategory = "ALL",
+  onCategoryChange,
 }: IssueTicketTableProps) {
   const [activeTab, setActiveTab] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
@@ -34,6 +45,11 @@ export function IssueTicketTable({
     if (activeTab === "OPEN" && (t.status === "RESOLVED" || t.status === "CLOSED")) return false;
     if (activeTab === "RESOLVED" && t.status !== "RESOLVED" && t.status !== "CLOSED") return false;
     if (activeTab === "URGENT" && t.priority !== "URGENT") return false;
+
+    if (selectedCategory && selectedCategory !== "ALL") {
+      const normalizedRowCat = normalizeIssueCategory(t.category);
+      if (normalizedRowCat !== selectedCategory && t.category !== selectedCategory) return false;
+    }
 
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase().trim();
@@ -145,7 +161,22 @@ export function IssueTicketTable({
           ))}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          {onCategoryChange && (
+            <select
+              value={selectedCategory}
+              onChange={(e) => onCategoryChange(e.target.value)}
+              aria-label="Filter by issue category"
+              className="p-2 text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:ring-2 focus:ring-[#2087FE] focus:outline-none"
+            >
+              <option value="ALL">All Categories</option>
+              {STANDARD_ISSUE_CATEGORIES.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat}
+                </option>
+              ))}
+            </select>
+          )}
           <input
             type="text"
             value={searchQuery}

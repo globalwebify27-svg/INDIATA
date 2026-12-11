@@ -12,11 +12,25 @@ import {
   Vote,
   RotateCcw,
   Check,
+  MessageSquare,
+  AlertCircle,
+  X,
 } from "lucide-react";
 import { useKaryakartaAuth } from "@/karyakarta/context/karyakarta-auth-context";
 import { useToast } from "@/context/toast-context";
 import { MOCK_SCOPED_VOTERS } from "@/karyakarta/data/mock-karyakarta-data";
 import { VoterRecord } from "@/karyakarta/types/karyakarta.types";
+import {
+  dispatchLowCrowdAlert,
+  normalizeIndianMobile10,
+  LowCrowdAlertResult,
+} from "@/karyakarta/utils/whatsapp-alerts";
+
+type RowAlertStatus =
+  | { state: "SENT"; detail: string }
+  | { state: "REDIRECTED"; detail: string }
+  | { state: "SKIPPED_NO_MOBILE"; detail: string }
+  | { state: "FAILED"; detail: string };
 
 export default function KaryakartaLivePollingPage() {
   const { user, assignedBooths } = useKaryakartaAuth();
@@ -32,10 +46,20 @@ export default function KaryakartaLivePollingPage() {
   const [correctStatusVoter, setCorrectStatusVoter] = useState<VoterRecord | null>(null);
   const [correctionReason, setCorrectionReason] = useState("");
 
+  // Low Crowd Alert (2-Flow WhatsApp Dispatch) state
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [rowAlertStatuses, setRowAlertStatuses] = useState<Record<string, RowAlertStatus>>({});
+  const [bulkAlertModalVoters, setBulkAlertModalVoters] = useState<VoterRecord[]>([]);
+  const [isSendingAlert, setIsSendingAlert] = useState(false);
+  const [lastAlertResult, setLastAlertResult] = useState<LowCrowdAlertResult | null>(null);
+
   // Base electors scoped to karyakarta assigned booths
   const scopedVoters = useMemo(() => {
     if (!assignedBooths || assignedBooths.length === 0) return voters;
-    return voters.filter((v) => assignedBooths.includes(v.boothNumber));
+    const normalized = new Set(assignedBooths.map((b) => String(b).replace(/^#/, "").trim()));
+    return voters.filter((v) =>
+      normalized.has(String(v.boothNumber).replace(/^#/, "").trim())
+    );
   }, [voters, assignedBooths]);
 
   // Aggregate Turnout Metrics
@@ -56,7 +80,13 @@ export default function KaryakartaLivePollingPage() {
   const displayQueue = useMemo(() => {
     return scopedVoters.filter((v) => {
       const isElectorVoted = Boolean(v.hasVoted ?? v.isVoted);
-      if (selectedBoothFilter !== "all" && v.boothNumber !== selectedBoothFilter) return false;
+      if (
+        selectedBoothFilter !== "all" &&
+        String(v.boothNumber).replace(/^#/, "").trim() !==
+          String(selectedBoothFilter).replace(/^#/, "").trim()
+      ) {
+        return false;
+      }
       if (turnoutFilter === "voted" && !isElectorVoted) return false;
       if (turnoutFilter === "unvoted" && isElectorVoted) return false;
 
@@ -130,6 +160,130 @@ export default function KaryakartaLivePollingPage() {
     );
     setCorrectStatusVoter(null);
     setCorrectionReason("");
+  };
+
+  // Selection helpers for Low Crowd Alert
+  const selectedVotersList = useMemo(
+    () => displayQueue.filter((v) => selectedIds.has(v.id)),
+    [displayQueue, selectedIds]
+  );
+
+  const isAllVisibleSelected =
+    displayQueue.length > 0 && displayQueue.every((v) => selectedIds.has(v.id));
+
+  const toggleSelectAllVisible = () => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (isAllVisibleSelected) {
+        displayQueue.forEach((v) => next.delete(v.id));
+      } else {
+        displayQueue.forEach((v) => next.add(v.id));
+      }
+      return next;
+    });
+  };
+
+  const toggleSelectRow = (voterId: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(voterId)) next.delete(voterId);
+      else next.add(voterId);
+      return next;
+    });
+  };
+
+  const handleSelectAllUnvoted = () => {
+    const unvoted = displayQueue.filter((v) => !Boolean(v.hasVoted ?? v.isVoted));
+    setSelectedIds(new Set(unvoted.map((v) => v.id)));
+  };
+
+  const applyAlertOutcomeToRows = (result: LowCrowdAlertResult) => {
+    setRowAlertStatuses((prev) => {
+      const next = { ...prev };
+      for (const skippedId of result.skippedVoterIds) {
+        next[skippedId] = { state: "SKIPPED_NO_MOBILE", detail: "Skipped: No Mobile" };
+      }
+      for (const okId of result.eligibleVoterIds) {
+        if (result.flowType === "ONE_ON_ONE" && result.status === "REDIRECTED") {
+          next[okId] = { state: "REDIRECTED", detail: "Redirected (wa.me)" };
+        } else if (result.confirmed && result.sentCount > 0) {
+          next[okId] = { state: "SENT", detail: "Sent ✓" };
+        } else {
+          next[okId] = {
+            state: "FAILED",
+            detail: "Failed (API unconfigured)",
+          };
+        }
+      }
+      return next;
+    });
+  };
+
+  // Flow A (single row or 1 checked) vs Flow B (>=2 checked -> confirm modal)
+  const handleSendLowCrowdAlert = async (targets: VoterRecord[]) => {
+    if (targets.length === 0) {
+      showToast("info", "Select Voters", "Check at least 1 voter or click a row Send Alert button.");
+      return;
+    }
+
+    // Flow A: Single voter -> direct wa.me/91... redirect (no Business API confirmation)
+    if (targets.length === 1) {
+      setIsSendingAlert(true);
+      const res = await dispatchLowCrowdAlert(targets, "ONE_ON_ONE");
+      setIsSendingAlert(false);
+      setLastAlertResult(res);
+      applyAlertOutcomeToRows(res);
+
+      if (res.skippedMissingMobile > 0) {
+        showToast(
+          "warning",
+          "Skipped Missing Mobile",
+          "1 voter skipped due to missing mobile number."
+        );
+      } else {
+        showToast(
+          "success",
+          "WhatsApp Redirect Opened",
+          `Opened direct WhatsApp chat for ${targets[0]!.name} ("Booth ${targets[0]!.boothNumber.replace(/^#/, "")} crowd is low, come and vote!").`
+        );
+      }
+      return;
+    }
+
+    // Flow B: Multiple voters (>= 2) -> confirmation modal before calling Bulk Business API
+    setBulkAlertModalVoters(targets);
+  };
+
+  const handleConfirmBulkLowCrowdAlert = async () => {
+    if (bulkAlertModalVoters.length === 0) return;
+    setIsSendingAlert(true);
+    const res = await dispatchLowCrowdAlert(bulkAlertModalVoters, "BULK_API");
+    setIsSendingAlert(false);
+    setBulkAlertModalVoters([]);
+    setLastAlertResult(res);
+    applyAlertOutcomeToRows(res);
+
+    if (res.confirmed && res.sentCount > 0) {
+      showToast(
+        "success",
+        "Bulk Low Crowd Alerts Sent",
+        `Confirmed delivery to ${res.sentCount} voter(s).${
+          res.skippedMissingMobile > 0
+            ? ` ${res.skippedMissingMobile} voters skipped due to missing mobile number.`
+            : ""
+        }`
+      );
+    } else {
+      showToast(
+        "error",
+        "Bulk WhatsApp Delivery Not Confirmed",
+        `${res.errors[0] || "Provider credentials not configured."}${
+          res.skippedMissingMobile > 0
+            ? ` (${res.skippedMissingMobile} voters skipped due to missing mobile number.)`
+            : ""
+        }`
+      );
+    }
   };
 
   return (
@@ -288,8 +442,8 @@ export default function KaryakartaLivePollingPage() {
           </div>
         </div>
 
-        {/* Search controls */}
-        <div className="flex flex-col sm:flex-row items-center gap-3">
+        {/* Search & Bulk Low Crowd Alert controls */}
+        <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-3">
           <div className="relative flex-1 w-full">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
@@ -310,95 +464,273 @@ export default function KaryakartaLivePollingPage() {
               <option value="all">All Assigned Booths</option>
               {assignedBooths.map((b) => (
                 <option key={b} value={b}>
-                  Booth #{b}
+                  Booth #{String(b).replace(/^#/, "")}
                 </option>
               ))}
             </select>
           )}
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleSelectAllUnvoted}
+              className="px-3 py-2 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 text-xs font-bold hover:bg-amber-100 cursor-pointer"
+            >
+              Select All Unvoted
+            </button>
+            <button
+              type="button"
+              disabled={selectedVotersList.length === 0 || isSendingAlert}
+              onClick={() => handleSendLowCrowdAlert(selectedVotersList)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
+            >
+              <MessageSquare className="w-3.5 h-3.5" />
+              <span>
+                Send Low Crowd Alert{" "}
+                {selectedVotersList.length > 0
+                  ? selectedVotersList.length === 1
+                    ? "(1-on-1)"
+                    : `(${selectedVotersList.length} via Bulk API)`
+                  : ""}
+              </span>
+            </button>
+          </div>
         </div>
+
+        {/* Missing Mobile Safeguard / Provider Delivery Feedback Banner */}
+        {lastAlertResult && (
+          <div
+            className={`p-3 rounded-xl border text-xs flex items-start justify-between gap-3 ${
+              lastAlertResult.confirmed || lastAlertResult.status === "REDIRECTED"
+                ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200"
+                : "bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200"
+            }`}
+          >
+            <div className="flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <div className="space-y-0.5">
+                <div className="font-bold">
+                  {lastAlertResult.status === "REDIRECTED"
+                    ? "1-on-1 WhatsApp Alert Opened (wa.me Redirect)"
+                    : lastAlertResult.confirmed
+                    ? `Low Crowd Alert Sent ✓ (${lastAlertResult.sentCount}/${lastAlertResult.eligibleCount})`
+                    : "WhatsApp Business API Delivery Not Confirmed"}
+                </div>
+                {lastAlertResult.errors.map((e, i) => (
+                  <div key={i} className="text-[11px]">
+                    {e}
+                  </div>
+                ))}
+                {lastAlertResult.skippedMissingMobile > 0 && (
+                  <div className="text-[11px] font-bold">
+                    {lastAlertResult.skippedMissingMobile} voters skipped due to missing mobile number
+                  </div>
+                )}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setLastAlertResult(null)}
+              className="text-slate-400 hover:text-slate-700 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        )}
 
         {/* Elector Queue Table */}
         <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 dark:bg-slate-800/80 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
               <tr>
+                <th className="py-3 px-3 w-10 text-center">
+                  <input
+                    type="checkbox"
+                    checked={isAllVisibleSelected}
+                    onChange={toggleSelectAllVisible}
+                    className="w-3.5 h-3.5 rounded border-slate-300 text-blue-600 cursor-pointer"
+                    title="Select all visible voters"
+                  />
+                </th>
                 <th className="py-3 px-3.5">EPIC / ID</th>
                 <th className="py-3 px-3.5">Voter Name</th>
                 <th className="py-3 px-3.5">Demographics</th>
                 <th className="py-3 px-3.5">Booth #</th>
                 <th className="py-3 px-3.5">Turnout Status</th>
-                <th className="py-3 px-3.5 text-right">Action</th>
+                <th className="py-3 px-3.5">Alert Status</th>
+                <th className="py-3 px-3.5 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {displayQueue.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-8 text-center text-slate-400">
+                  <td colSpan={8} className="py-8 text-center text-slate-400">
                     No voters found matching your search or filters.
                   </td>
                 </tr>
               ) : (
-                displayQueue.map((v) => (
-                  <tr key={v.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition-colors">
-                    <td className="py-3 px-3.5">
-                      <span className="font-mono font-bold text-slate-900 dark:text-slate-100">{v.epicId}</span>
-                      <div className="text-[10px] text-slate-400">Sr. #{v.serialNumber}</div>
-                    </td>
-                    <td className="py-3 px-3.5">
-                      <div className="font-bold text-slate-900 dark:text-white">{v.name}</div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400 font-devanagari">{v.marathiName}</div>
-                    </td>
-                    <td className="py-3 px-3.5">
-                      <span className="inline-flex items-center gap-1 font-semibold text-slate-700 dark:text-slate-300">
-                        {v.gender === "M" ? "Male" : v.gender === "F" ? "Female" : "Other"} • {v.age} yrs
-                      </span>
-                      {v.phone && <div className="text-[10px] text-slate-400 font-mono">{v.phone}</div>}
-                    </td>
-                    <td className="py-3 px-3.5">
-                      <span className="font-bold text-blue-600 dark:text-blue-400">Booth #{v.boothNumber}</span>
-                    </td>
-                    <td className="py-3 px-3.5">
-                      {Boolean(v.hasVoted ?? v.isVoted) ? (
-                        <div>
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300">
-                            <Check className="w-3 h-3" /> Voted
-                          </span>
-                          <div className="text-[10px] text-slate-400 mt-0.5">{v.votedAt || "Today"}</div>
-                        </div>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-300">
-                          <Clock className="w-3 h-3" /> Unvoted
+                displayQueue.map((v) => {
+                  const hasValidMobile = Boolean(normalizeIndianMobile10(v.phone));
+                  const alertStatus = rowAlertStatuses[v.id];
+                  const isVoted = Boolean(v.hasVoted ?? v.isVoted);
+                  return (
+                    <tr
+                      key={v.id}
+                      className={`hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition-colors ${
+                        selectedIds.has(v.id) ? "bg-blue-50/40 dark:bg-blue-950/20" : ""
+                      }`}
+                    >
+                      <td className="py-3 px-3 text-center">
+                        <input
+                          type="checkbox"
+                          checked={selectedIds.has(v.id)}
+                          onChange={() => toggleSelectRow(v.id)}
+                          className="w-3.5 h-3.5 rounded border-slate-300 text-blue-600 cursor-pointer"
+                        />
+                      </td>
+                      <td className="py-3 px-3.5">
+                        <span className="font-mono font-bold text-slate-900 dark:text-slate-100">{v.epicId}</span>
+                        <div className="text-[10px] text-slate-400">Sr. #{v.serialNumber}</div>
+                      </td>
+                      <td className="py-3 px-3.5">
+                        <div className="font-bold text-slate-900 dark:text-white">{v.name}</div>
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400 font-devanagari">{v.marathiName}</div>
+                      </td>
+                      <td className="py-3 px-3.5">
+                        <span className="inline-flex items-center gap-1 font-semibold text-slate-700 dark:text-slate-300">
+                          {v.gender === "M" ? "Male" : v.gender === "F" ? "Female" : "Other"} • {v.age} yrs
                         </span>
-                      )}
-                    </td>
-                    <td className="py-3 px-3.5 text-right">
-                      {Boolean(v.hasVoted ?? v.isVoted) ? (
-                        <button
-                          type="button"
-                          onClick={() => setCorrectStatusVoter(v)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs font-semibold cursor-pointer"
-                        >
-                          <RotateCcw className="w-3 h-3 text-slate-400" />
-                          <span>Correct</span>
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => setConfirmVoteVoter(v)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs transition-colors cursor-pointer"
-                        >
-                          <Vote className="w-3.5 h-3.5" />
-                          <span>Mark as Voted</span>
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))
+                        {v.phone ? (
+                          <div className="text-[10px] text-slate-500 font-mono">{v.phone}</div>
+                        ) : (
+                          <div className="text-[10px] text-amber-600 font-semibold">No Mobile</div>
+                        )}
+                      </td>
+                      <td className="py-3 px-3.5">
+                        <span className="font-bold text-blue-600 dark:text-blue-400">Booth #{String(v.boothNumber).replace(/^#/, "")}</span>
+                      </td>
+                      <td className="py-3 px-3.5">
+                        {isVoted ? (
+                          <div>
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300">
+                              <Check className="w-3 h-3" /> Voted
+                            </span>
+                            <div className="text-[10px] text-slate-400 mt-0.5">{v.votedAt || "Today"}</div>
+                          </div>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-300">
+                            <Clock className="w-3 h-3" /> Unvoted
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-3 px-3.5">
+                        {alertStatus ? (
+                          <span
+                            className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                              alertStatus.state === "SENT" || alertStatus.state === "REDIRECTED"
+                                ? "bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800"
+                                : alertStatus.state === "SKIPPED_NO_MOBILE"
+                                ? "bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800"
+                                : "bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800"
+                            }`}
+                          >
+                            {alertStatus.detail}
+                          </span>
+                        ) : (
+                          <span className="text-[10px] text-slate-400">—</span>
+                        )}
+                      </td>
+                      <td className="py-3 px-3.5 text-right">
+                        <div className="inline-flex items-center gap-1.5 justify-end">
+                          <button
+                            type="button"
+                            disabled={!hasValidMobile || isSendingAlert}
+                            onClick={() => handleSendLowCrowdAlert([v])}
+                            title={
+                              hasValidMobile
+                                ? "Send 1-on-1 Low Crowd Alert via WhatsApp"
+                                : "Skipped: Missing valid 10-digit mobile number"
+                            }
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-green-600 hover:bg-green-700 text-white text-[11px] font-bold shadow-xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                          >
+                            <MessageSquare className="w-3 h-3" />
+                            <span>Send Alert</span>
+                          </button>
+
+                          {isVoted ? (
+                            <button
+                              type="button"
+                              onClick={() => setCorrectStatusVoter(v)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs font-semibold cursor-pointer"
+                            >
+                              <RotateCcw className="w-3 h-3 text-slate-400" />
+                              <span>Correct</span>
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmVoteVoter(v)}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs transition-colors cursor-pointer"
+                            >
+                              <Vote className="w-3.5 h-3.5" />
+                              <span>Mark as Voted</span>
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
         </div>
       </div>
+
+      {/* ===================================================================== */}
+      {/* FLOW B: BULK LOW CROWD ALERT CONFIRMATION MODAL (>= 2 VOTERS)          */}
+      {/* ===================================================================== */}
+      {bulkAlertModalVoters.length > 0 && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-fade-in">
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xl space-y-4">
+            <div className="w-12 h-12 rounded-2xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 flex items-center justify-center">
+              <MessageSquare className="w-6 h-6" />
+            </div>
+
+            <div className="space-y-1">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                Send Bulk Low Crowd Alert
+              </h3>
+              <p className="text-xs text-slate-500">
+                Send Low Crowd Alert via WhatsApp to{" "}
+                <strong>{bulkAlertModalVoters.length}</strong> selected voters?
+              </p>
+            </div>
+
+            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-[11px] font-mono text-slate-700 dark:text-slate-300">
+              Template: &quot;Booth &#123;&#123;booth_no&#125;&#125; crowd is low, come and vote!&quot;
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => setBulkAlertModalVoters([])}
+                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isSendingAlert}
+                onClick={handleConfirmBulkLowCrowdAlert}
+                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs cursor-pointer disabled:opacity-60"
+              >
+                {isSendingAlert ? "Sending..." : "Confirm & Send"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ===================================================================== */}
       {/* CONFIRMATION DIALOG MODAL ("Mark as Voted")                           */}

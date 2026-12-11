@@ -21,6 +21,7 @@ import { KnowledgeCenterModule } from "./modules/knowledge-center/knowledge-cent
 import { BriefingsModule } from "./modules/briefings/briefings.module";
 import { ComplianceModule } from "./modules/compliance/compliance.module";
 import { PrOfficeModule } from "./modules/pr-office/pr-office.module";
+import { PhoneBookModule } from "./modules/phone-book/phone-book.module";
 import { JwtAuthGuard } from "./common/guards/jwt-auth.guard";
 import { RolesGuard } from "./common/guards/roles.guard";
 import { TransformInterceptor } from "./common/interceptors/transform.interceptor";
@@ -51,6 +52,7 @@ import { RequestIdMiddleware } from "./common/middleware/request-id.middleware";
     BriefingsModule,
     ComplianceModule,
     PrOfficeModule,
+    PhoneBookModule,
   ],
   providers: [
     // Deny-by-default global JWT authentication guard
