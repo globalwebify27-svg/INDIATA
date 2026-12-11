@@ -29,6 +29,7 @@ describe("PhoneBookService", () => {
     phoneBookSyncLog: {
       create: jest.Mock;
       findFirst: jest.Mock;
+      findMany: jest.Mock;
     };
   };
 
@@ -71,6 +72,7 @@ describe("PhoneBookService", () => {
       phoneBookSyncLog: {
         create: jest.fn(),
         findFirst: jest.fn(),
+        findMany: jest.fn(),
       },
     };
 
@@ -285,6 +287,28 @@ describe("PhoneBookService", () => {
       );
       expect((csv as any).data).toContain("Synced From / Owner");
       expect((csv as any).data).toContain("Karyakarta A (KARYAKARTA)");
+    });
+  });
+
+  describe("getSyncLogs RBAC", () => {
+    it("scopes sync logs to user.id for KARYAKARTA and allows org-wide for CANDIDATE_ADMIN", async () => {
+      prisma.phoneBookSyncLog.findMany.mockResolvedValue([]);
+
+      await service.getSyncLogs(orgId, karyakartaUser, 10);
+      expect(prisma.phoneBookSyncLog.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ organizationId: orgId, ownerUserId: "k-1" }),
+          take: 10,
+        }),
+      );
+
+      await service.getSyncLogs(orgId, candidateUser, 25);
+      expect(prisma.phoneBookSyncLog.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { organizationId: orgId },
+          take: 25,
+        }),
+      );
     });
   });
 });

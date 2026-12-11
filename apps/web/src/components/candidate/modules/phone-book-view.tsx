@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect, useCallback } from "react";
 import {
   BookUser,
   Users,
@@ -23,8 +23,18 @@ import {
   Trash2,
   Edit3,
   Upload,
+  ChevronDown,
+  FileText,
+  FileSpreadsheet,
+  Layers,
+  UserPlus,
 } from "lucide-react";
 import { useToast } from "@/context/toast-context";
+import { apiFetch } from "@/lib/api-client";
+import {
+  exportPhoneBookRows,
+  normalizePhoneLast10Digits,
+} from "@/lib/phone-book-export";
 import { SEED_ELECTORS, ElectorRecord } from "./voter-management-view";
 
 // ============================================================================
@@ -109,6 +119,15 @@ export const SEED_CAMPAIGN_TEAM: CampaignTeamMember[] = [
   },
 ];
 
+export interface ContactOwnerAttribution {
+  ownerId: string;
+  ownerName: string;
+  ownerRole: string;
+  ownerBooths?: string | null;
+  savedAsName?: string;
+  source?: string;
+}
+
 export interface UnifiedContact {
   id: string;
   name: string;
@@ -126,6 +145,14 @@ export interface UnifiedContact {
   syncStatus: "SYNCED" | "PENDING" | "MODIFIED";
   avatarColor: string;
   hasVoted?: boolean;
+  ownerId?: string;
+  ownerName?: string;
+  ownerRole?: string;
+  ownerBooths?: string | null;
+  matchStatus?: "MATCHED" | "UNMAPPED";
+  sourceOrigin?: "MOBILE_SYNC" | "MANUAL_ADD";
+  duplicateCount?: number;
+  duplicateOwners?: ContactOwnerAttribution[];
 }
 
 export interface ContactGroup {
@@ -152,26 +179,66 @@ export interface SyncLogRecord {
   details: string;
 }
 
-// Convert SEED_ELECTORS and SEED_CAMPAIGN_TEAM into initial unified list
+// Convert SEED_ELECTORS and SEED_CAMPAIGN_TEAM into initial unified list with cross-portal owner attribution
 export const INITIAL_UNIFIED_CONTACTS: UnifiedContact[] = [
-  ...SEED_ELECTORS.map((v, i) => ({
-    id: v.id,
-    name: v.fullName,
-    hindiName: v.hindiName,
-    phone: v.mobile || `+91 98220 ${10000 + i * 111}`,
-    email: `${v.fullName.toLowerCase().replace(/[^a-z]/g, "")}@example.com`,
-    type: "VOTER" as const,
-    roleOrDesignation: `Verified Elector (Booth #${v.boothNumber})`,
-    boothNumber: v.boothNumber,
-    serialNo: v.serialNo,
-    epicNumber: v.epicNumber,
-    prabhaag: v.ward || v.prabhaag,
-    politicalLeaning: v.politicalLeaning,
-    groups: i < 3 ? ["grp-01"] : i < 6 ? ["grp-02"] : ["grp-03"],
-    syncStatus: (i % 2 === 0 ? "SYNCED" : "PENDING") as "SYNCED" | "PENDING",
-    avatarColor: "from-blue-600 to-indigo-700",
-    hasVoted: v.hasVoted,
-  })),
+  ...SEED_ELECTORS.map((v, i) => {
+    const ownerCycle = [
+      { id: "usr-01", name: "Adv. Vikram Patil (Candidate Phone)", role: "CANDIDATE_ADMIN", booths: null },
+      { id: "usr-04", name: "Karyakarta: Pooja Jadhav - Booth #101", role: "KARYAKARTA", booths: "101" },
+      { id: "usr-05", name: "Karyakarta: Ganesh Patil - Booth #102", role: "KARYAKARTA", booths: "102" },
+    ];
+    const owner = ownerCycle[i % ownerCycle.length]!;
+    return {
+      id: v.id,
+      name: v.fullName,
+      hindiName: v.hindiName,
+      phone: v.mobile || `+91 98220 ${10000 + i * 111}`,
+      email: `${v.fullName.toLowerCase().replace(/[^a-z]/g, "")}@example.com`,
+      type: "VOTER" as const,
+      roleOrDesignation: `Verified Elector (Booth #${v.boothNumber})`,
+      boothNumber: v.boothNumber,
+      serialNo: v.serialNo,
+      epicNumber: v.epicNumber,
+      prabhaag: v.ward || v.prabhaag,
+      politicalLeaning: v.politicalLeaning,
+      groups: i < 3 ? ["grp-01"] : i < 6 ? ["grp-02"] : ["grp-03"],
+      syncStatus: (i % 2 === 0 ? "SYNCED" : "PENDING") as "SYNCED" | "PENDING",
+      avatarColor: "from-blue-600 to-indigo-700",
+      hasVoted: v.hasVoted,
+      ownerId: owner.id,
+      ownerName: owner.name,
+      ownerRole: owner.role,
+      ownerBooths: owner.booths,
+      matchStatus: "MATCHED" as const,
+      sourceOrigin: "MOBILE_SYNC" as const,
+    };
+  }),
+  // Cross-portal duplicate mobile example (synced by both Candidate Phone & Karyakarta Pooja Jadhav)
+  ...(SEED_ELECTORS[0]
+    ? [
+        {
+          id: "dup-cross-1",
+          name: `${SEED_ELECTORS[0].fullName} (Mobile Contact)`,
+          hindiName: SEED_ELECTORS[0].hindiName,
+          phone: SEED_ELECTORS[0].mobile || "+91 98221 44001",
+          type: "VOTER" as const,
+          roleOrDesignation: "Booth #101 Citizen Contact",
+          boothNumber: SEED_ELECTORS[0].boothNumber,
+          epicNumber: SEED_ELECTORS[0].epicNumber,
+          prabhaag: SEED_ELECTORS[0].ward || SEED_ELECTORS[0].prabhaag,
+          politicalLeaning: SEED_ELECTORS[0].politicalLeaning,
+          groups: ["grp-01"],
+          syncStatus: "SYNCED" as const,
+          avatarColor: "from-blue-600 to-indigo-700",
+          ownerId: "usr-04",
+          ownerName: "Karyakarta: Pooja Jadhav - Booth #101",
+          ownerRole: "KARYAKARTA",
+          ownerBooths: "101",
+          matchStatus: "MATCHED" as const,
+          sourceOrigin: "MOBILE_SYNC" as const,
+        },
+      ]
+    : []),
   ...SEED_CAMPAIGN_TEAM.map((m, i) => ({
     id: m.id,
     name: m.name,
@@ -184,6 +251,12 @@ export const INITIAL_UNIFIED_CONTACTS: UnifiedContact[] = [
     groups: i % 2 === 0 ? ["grp-01", "grp-04"] : ["grp-02"],
     syncStatus: "SYNCED" as const,
     avatarColor: "from-teal-600 to-emerald-700",
+    ownerId: "usr-01",
+    ownerName: "Adv. Vikram Patil (Candidate Phone)",
+    ownerRole: "CANDIDATE_ADMIN",
+    ownerBooths: null,
+    matchStatus: "UNMAPPED" as const,
+    sourceOrigin: "MANUAL_ADD" as const,
   })),
 ];
 
@@ -465,6 +538,126 @@ export function PhoneBookView() {
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [contactTypeFilter, setContactTypeFilter] = useState<"ALL" | "VOTER" | "CAMPAIGN_TEAM">("ALL");
   const [selectedGroupFilter, setSelectedGroupFilter] = useState<string>("ALL");
+  const [ownerFilter, setOwnerFilter] = useState<string>("ALL");
+  const [groupDuplicates, setGroupDuplicates] = useState<boolean>(false);
+  const [apiOwners, setApiOwners] = useState<
+    Array<{ id: string; name: string; role: string; assignedBooths?: string | null; contactsCount: number }>
+  >([]);
+
+  // Export & Manual Add Contact State
+  const [isHeaderExportOpen, setIsHeaderExportOpen] = useState<boolean>(false);
+  const [isBarExportOpen, setIsBarExportOpen] = useState<boolean>(false);
+  const [isAddContactOpen, setIsAddContactOpen] = useState<boolean>(false);
+  const [isSavingContact, setIsSavingContact] = useState<boolean>(false);
+  const [manualName, setManualName] = useState<string>("");
+  const [manualPhone, setManualPhone] = useState<string>("");
+  const [manualEpicId, setManualEpicId] = useState<string>("");
+  const [manualBooth, setManualBooth] = useState<string>("101");
+
+  // Hydrate unified cross-portal contacts & sync logs when authenticated
+  const loadCrossPortalPhoneBook = useCallback(async () => {
+    if (typeof window !== "undefined" && !localStorage.getItem("rajtantra_access_token")) {
+      return;
+    }
+    try {
+      const [pbRes, logRes] = await Promise.allSettled([
+        apiFetch<any>("/phone-book?limit=500"),
+        apiFetch<any>("/phone-book/sync-logs?limit=25"),
+      ]);
+
+      if (pbRes.status === "fulfilled" && pbRes.value) {
+        const data = pbRes.value?.data ?? pbRes.value;
+        if (Array.isArray(data?.contacts) && data.contacts.length > 0) {
+          const liveContacts: UnifiedContact[] = data.contacts.map((c: any) => ({
+            id: c.id,
+            name: c.name,
+            hindiName: c.linkedVoter?.marathiName || undefined,
+            phone: c.phone,
+            type: c.linkedVoterId ? "VOTER" : c.ownerRole === "CANDIDATE_ADMIN" ? "CAMPAIGN_TEAM" : "VOTER",
+            roleOrDesignation: c.linkedVoter
+              ? `Matched Elector (${c.boothNumber ? `Booth #${String(c.boothNumber).replace(/^#/, "")}` : "Constituency"})`
+              : c.source === "MANUAL_ADD"
+              ? "Manual Contact"
+              : "Mobile Synced Contact",
+            boothNumber: c.boothNumber ? Number(String(c.boothNumber).replace(/\D/g, "")) || undefined : undefined,
+            serialNo: c.linkedVoter?.serialNumber || undefined,
+            epicNumber: c.linkedEpicId || c.linkedVoter?.epicId || undefined,
+            politicalLeaning: c.linkedVoter?.classification || undefined,
+            groups: [],
+            syncStatus: "SYNCED",
+            avatarColor: "from-blue-600 to-indigo-700",
+            ownerId: c.ownerUserId,
+            ownerName:
+              c.owner?.role === "CANDIDATE_ADMIN"
+                ? `${c.owner?.name || c.ownerName} (Candidate Phone)`
+                : c.ownerBooths || c.owner?.assignedBooths
+                ? `Karyakarta: ${c.owner?.name || c.ownerName} - Booth #${(c.ownerBooths || c.owner?.assignedBooths).replace(/^#/, "")}`
+                : c.owner?.name || c.ownerName || "Team Member",
+            ownerRole: c.owner?.role || c.ownerRole,
+            ownerBooths: c.ownerBooths || c.owner?.assignedBooths || null,
+            matchStatus: c.linkedVoterId || c.matchStatus === "MATCHED" ? "MATCHED" : "UNMAPPED",
+            sourceOrigin: c.source === "MANUAL_ADD" ? "MANUAL_ADD" : "MOBILE_SYNC",
+          }));
+          setContacts(liveContacts);
+        }
+        if (Array.isArray(data?.owners)) {
+          setApiOwners(data.owners);
+        }
+      }
+
+      if (logRes.status === "fulfilled" && logRes.value) {
+        const ldata = logRes.value?.data ?? logRes.value;
+        if (Array.isArray(ldata?.logs) && ldata.logs.length > 0) {
+          setSyncLogs(
+            ldata.logs.map((l: any) => ({
+              id: l.id,
+              timestamp: new Date(l.syncedAt).toLocaleString("en-IN"),
+              targetDevice: `${l.deviceType} Mobile App`,
+              deviceType: l.deviceType === "IOS" ? "IOS" : "ANDROID",
+              totalProcessed: l.totalReceived,
+              successfulCount: (l.insertedCount || 0) + (l.updatedCount || 0),
+              duplicateCount: 0,
+              failedCount: 0,
+              operator: l.ownerName || "Team Member",
+              status: "SUCCESS",
+              details: `Synced ${l.insertedCount} new, ${l.updatedCount} updated (${l.matchedVoterCount} voter roll matched).`,
+            })),
+          );
+        }
+      }
+    } catch {
+      // Keep staging dataset cleanly if offline
+    }
+  }, []);
+
+  useEffect(() => {
+    loadCrossPortalPhoneBook();
+  }, [loadCrossPortalPhoneBook]);
+
+  // Available Synced From / Owner options
+  const ownerOptions = useMemo(() => {
+    if (apiOwners.length > 0) {
+      return apiOwners.map((o) => ({
+        id: o.id,
+        label:
+          o.role === "CANDIDATE_ADMIN"
+            ? `${o.name} (Candidate Phone) (${o.contactsCount})`
+            : `Karyakarta: ${o.name}${o.assignedBooths ? ` - Booth #${o.assignedBooths.replace(/^#/, "")}` : ""} (${o.contactsCount})`,
+      }));
+    }
+    const map = new Map<string, { label: string; count: number }>();
+    contacts.forEach((c) => {
+      const id = c.ownerId || "usr-01";
+      const label = c.ownerName || "Candidate Phone";
+      const cur = map.get(id);
+      if (cur) cur.count += 1;
+      else map.set(id, { label, count: 1 });
+    });
+    return Array.from(map.entries()).map(([id, v]) => ({
+      id,
+      label: `${v.label} (${v.count})`,
+    }));
+  }, [apiOwners, contacts]);
 
   // Bulk Selection State
   const [selectedContactIds, setSelectedContactIds] = useState<string[]>([]);
@@ -494,9 +687,12 @@ export function PhoneBookView() {
   const [exportScope, setExportScope] = useState<"ALL" | "VOTER" | "CAMPAIGN_TEAM" | string>("ALL");
   const [exportFormat, setExportFormat] = useState<"VCF" | "CSV">("VCF");
 
-  // Filtered Contacts Logic
+  // Filtered Contacts Logic (supports Synced From / Owner filter + Duplicate-Number Grouping)
   const filteredContacts = useMemo(() => {
-    return contacts.filter((c) => {
+    const matched = contacts.filter((c) => {
+      // Owner Attribution Filter
+      if (ownerFilter !== "ALL" && (c.ownerId || "usr-01") !== ownerFilter) return false;
+
       // Type Filter
       if (contactTypeFilter === "VOTER" && c.type !== "VOTER") return false;
       if (contactTypeFilter === "CAMPAIGN_TEAM" && c.type !== "CAMPAIGN_TEAM") return false;
@@ -509,15 +705,61 @@ export function PhoneBookView() {
         const q = searchQuery.toLowerCase().trim();
         const matchName = c.name.toLowerCase().includes(q);
         const matchHindi = c.hindiName?.toLowerCase().includes(q);
-        const matchPhone = c.phone.replace(/\D/g, "").includes(q.replace(/\D/g, ""));
+        const matchPhone =
+          c.phone.replace(/\D/g, "").includes(q.replace(/\D/g, "")) &&
+          q.replace(/\D/g, "").length > 0;
+        const matchPhoneRaw = c.phone.toLowerCase().includes(q);
         const matchRole = c.roleOrDesignation.toLowerCase().includes(q);
         const matchEpic = c.epicNumber?.toLowerCase().includes(q);
         const matchBooth = c.boothNumber?.toString().includes(q);
-        return matchName || matchHindi || matchPhone || matchRole || matchEpic || matchBooth;
+        const matchOwner = c.ownerName?.toLowerCase().includes(q);
+        return (
+          matchName ||
+          matchHindi ||
+          matchPhone ||
+          matchPhoneRaw ||
+          matchRole ||
+          matchEpic ||
+          matchBooth ||
+          matchOwner
+        );
       }
       return true;
     });
-  }, [contacts, contactTypeFilter, selectedGroupFilter, searchQuery]);
+
+    if (!groupDuplicates) return matched;
+
+    const grouped = new Map<string, UnifiedContact>();
+    for (const c of matched) {
+      const key = normalizePhoneLast10Digits(c.phone) || c.id;
+      const ownerEntry: ContactOwnerAttribution = {
+        ownerId: c.ownerId || "usr-01",
+        ownerName: c.ownerName || "Candidate Phone",
+        ownerRole: c.ownerRole || "CANDIDATE_ADMIN",
+        ownerBooths: c.ownerBooths,
+        savedAsName: c.name,
+        source: c.sourceOrigin || "MOBILE_SYNC",
+      };
+      const existing = grouped.get(key);
+      if (!existing) {
+        grouped.set(key, {
+          ...c,
+          duplicateCount: 1,
+          duplicateOwners: [ownerEntry],
+        });
+      } else {
+        existing.duplicateCount = (existing.duplicateCount || 1) + 1;
+        existing.duplicateOwners = [...(existing.duplicateOwners || []), ownerEntry];
+        if (!existing.epicNumber && c.epicNumber) {
+          existing.epicNumber = c.epicNumber;
+          existing.boothNumber = c.boothNumber;
+          existing.politicalLeaning = c.politicalLeaning;
+          existing.matchStatus = c.matchStatus;
+        }
+      }
+    }
+    return Array.from(grouped.values());
+  }, [contacts, ownerFilter, contactTypeFilter, selectedGroupFilter, searchQuery, groupDuplicates]);
 
   // Bulk Selection Handlers
   const isAllSelected = filteredContacts.length > 0 && filteredContacts.every((c) => selectedContactIds.includes(c.id));
@@ -714,27 +956,137 @@ export function PhoneBookView() {
     showToast("success", "vCard Generated", "Downloaded .vcf address book file ready for mobile import.");
   };
 
-  // Download CSV
+  // Download CSV (Combined with Synced From / Owner metadata)
   const handleDownloadCSV = (listToDownload = contacts) => {
-    const headers = ["Name", "Phone", "Type", "Role/Designation", "Booth", "EPIC Number", "Ward/Prabhaag"];
-    const rows = listToDownload.map((c) => [
-      `"${c.name}"`,
-      `"${c.phone}"`,
-      `"${c.type}"`,
-      `"${c.roleOrDesignation}"`,
-      c.boothNumber || "",
-      `"${c.epicNumber || ""}"`,
-      `"${c.prabhaag || ""}"`,
-    ]);
-    const csvContent = "data:text/csv;charset=utf-8," + [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `INDATA_Contacts_${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    showToast("success", "CSV Exported", `Exported ${listToDownload.length} contacts to CSV.`);
+    const filename = exportPhoneBookRows(
+      listToDownload.map((c) => ({
+        name: c.name,
+        phone: c.phone,
+        boothNumber: c.boothNumber,
+        linkedEpicId: c.epicNumber,
+        matchStatus: c.epicNumber ? `Matched: EPIC ${c.epicNumber}` : c.matchStatus || "UNMAPPED",
+        politicalLeaning: c.politicalLeaning || c.roleOrDesignation,
+        source: c.sourceOrigin || "MOBILE_SYNC",
+        ownerLabel:
+          c.duplicateOwners && c.duplicateOwners.length > 1
+            ? c.duplicateOwners.map((o) => o.ownerName).join("; ")
+            : c.ownerName || "Candidate Phone",
+      })),
+      "CSV",
+      {
+        reportTitle: "Constituency_Master_Phone_Book",
+        filterSummary: `Owner: ${ownerFilter === "ALL" ? "All Owners" : ownerFilter} | Grouped: ${groupDuplicates ? "Yes" : "No"}`,
+        includeOwnerColumn: true,
+      },
+    );
+    showToast("success", "CSV Exported", `Exported ${listToDownload.length} contacts to ${filename}.`);
+  };
+
+  const handleCombinedExport = (
+    format: "CSV" | "EXCEL" | "VCF",
+    scope: "ALL" | "FILTERED",
+  ) => {
+    const list = scope === "ALL" ? contacts : filteredContacts;
+    const filename = exportPhoneBookRows(
+      list.map((c) => ({
+        name: c.name,
+        phone: c.phone,
+        boothNumber: c.boothNumber,
+        linkedEpicId: c.epicNumber,
+        matchStatus: c.epicNumber ? `Matched: EPIC ${c.epicNumber}` : c.matchStatus || "UNMAPPED",
+        politicalLeaning: c.politicalLeaning || c.roleOrDesignation,
+        source: c.sourceOrigin || "MOBILE_SYNC",
+        ownerLabel:
+          c.duplicateOwners && c.duplicateOwners.length > 1
+            ? c.duplicateOwners.map((o) => o.ownerName).join("; ")
+            : c.ownerName || "Candidate Phone",
+      })),
+      format,
+      {
+        reportTitle: "Constituency_Master_Phone_Book",
+        filterSummary:
+          scope === "ALL"
+            ? "Combined Constituency Directory (Candidate + All Karyakartas)"
+            : `Filtered (${list.length}) • Owner: ${ownerFilter} • Duplicate Grouping: ${groupDuplicates ? "ON" : "OFF"}`,
+        includeOwnerColumn: true,
+      },
+    );
+    setIsHeaderExportOpen(false);
+    setIsBarExportOpen(false);
+    showToast("success", "Export Downloaded", `Exported ${list.length} contacts to ${filename}.`);
+  };
+
+  const handleAddManualContact = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const norm10 = normalizePhoneLast10Digits(manualPhone);
+    if (!manualName.trim() || norm10.length < 7) {
+      showToast("error", "Invalid Contact", "Please enter a valid contact name and mobile number.");
+      return;
+    }
+
+    setIsSavingContact(true);
+    const hasToken =
+      typeof window !== "undefined" && Boolean(localStorage.getItem("rajtantra_access_token"));
+    if (hasToken) {
+      try {
+        await apiFetch("/phone-book", {
+          method: "POST",
+          body: JSON.stringify({
+            name: manualName.trim(),
+            phone: manualPhone.trim(),
+            linkedEpicId: manualEpicId.trim() || undefined,
+            boothNumber: manualBooth.trim() || undefined,
+          }),
+        });
+        await loadCrossPortalPhoneBook();
+        showToast("success", "Contact Added", `"${manualName.trim()}" saved to Constituency Phone Book.`);
+        setIsSavingContact(false);
+        setIsAddContactOpen(false);
+        setManualName("");
+        setManualPhone("");
+        setManualEpicId("");
+        return;
+      } catch (err: any) {
+        showToast("error", "Save Failed", err?.message || "Could not save contact.");
+        setIsSavingContact(false);
+        return;
+      }
+    }
+
+    const electorMatch = SEED_ELECTORS.find(
+      (v) =>
+        (manualEpicId.trim() && v.epicNumber.toLowerCase() === manualEpicId.trim().toLowerCase()) ||
+        normalizePhoneLast10Digits(v.mobile) === norm10,
+    );
+    const newContact: UnifiedContact = {
+      id: `cand-manual-${Date.now()}`,
+      name: manualName.trim(),
+      hindiName: electorMatch?.hindiName,
+      phone: manualPhone.trim(),
+      type: electorMatch ? "VOTER" : "CAMPAIGN_TEAM",
+      roleOrDesignation: electorMatch
+        ? `Matched Elector (Booth #${electorMatch.boothNumber})`
+        : "Manual Constituency Contact",
+      boothNumber: electorMatch?.boothNumber || (Number(manualBooth) || 101),
+      epicNumber: electorMatch?.epicNumber || manualEpicId.trim() || undefined,
+      politicalLeaning: electorMatch?.politicalLeaning,
+      groups: [],
+      syncStatus: "SYNCED",
+      avatarColor: "from-blue-600 to-indigo-700",
+      ownerId: "usr-01",
+      ownerName: "Adv. Vikram Patil (Candidate Phone)",
+      ownerRole: "CANDIDATE_ADMIN",
+      matchStatus: electorMatch ? "MATCHED" : "UNMAPPED",
+      sourceOrigin: "MANUAL_ADD",
+    };
+
+    setContacts((prev) => [newContact, ...prev]);
+    showToast("success", "Contact Added", `"${newContact.name}" added to Candidate Phone Book.`);
+    setIsSavingContact(false);
+    setIsAddContactOpen(false);
+    setManualName("");
+    setManualPhone("");
+    setManualEpicId("");
   };
 
   // Simulate file import
@@ -806,8 +1158,63 @@ export function PhoneBookView() {
           </p>
         </div>
 
-        {/* 5 Segmented Sub-Sections Tab Switcher */}
-        <div className="flex items-center flex-wrap gap-1 bg-slate-100 dark:bg-slate-800 p-1.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300">
+        {/* Top Header Actions (+ Add Contact & Export) + 5 Segmented Sub-Sections */}
+        <div className="flex flex-col items-stretch lg:items-end gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setIsAddContactOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100 cursor-pointer shadow-xs"
+            >
+              <Plus className="w-3.5 h-3.5 text-blue-600" />
+              <span>+ Add Contact</span>
+            </button>
+
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setIsHeaderExportOpen((p) => !p)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer shadow-xs"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Export (CSV / Excel / VCF)</span>
+                <ChevronDown className="w-3.5 h-3.5" />
+              </button>
+              {isHeaderExportOpen && (
+                <div className="absolute right-0 mt-1.5 w-56 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl z-40 py-1.5 text-xs">
+                  <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100 dark:border-slate-800 mb-1">
+                    Combined Constituency Export ({contacts.length})
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleCombinedExport("CSV", "ALL")}
+                    className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 cursor-pointer"
+                  >
+                    <FileText className="w-3.5 h-3.5 text-blue-600" />
+                    <span>Combined CSV (.csv)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleCombinedExport("EXCEL", "ALL")}
+                    className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 cursor-pointer"
+                  >
+                    <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>Combined Excel (.xls)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleCombinedExport("VCF", "ALL")}
+                    className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5 text-purple-600" />
+                    <span>Combined vCard (.vcf)</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="flex items-center flex-wrap gap-1 bg-slate-100 dark:bg-slate-800 p-1.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300">
           <button
             type="button"
             onClick={() => setActiveTab("ALL_CONTACTS")}
@@ -872,6 +1279,7 @@ export function PhoneBookView() {
             <Download className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
             <span>Import / Export</span>
           </button>
+          </div>
         </div>
       </div>
 
@@ -903,8 +1311,36 @@ export function PhoneBookView() {
                 )}
               </div>
 
-              {/* Group Filter Dropdown */}
-              <div className="flex items-center gap-2">
+              {/* Owner Attribution Filter, Duplicate Grouping & Group Filter */}
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value={ownerFilter}
+                  onChange={(e) => setOwnerFilter(e.target.value)}
+                  className="px-3 py-2 bg-slate-50 dark:bg-[#1E293B] border border-slate-200 dark:border-[#29364A] rounded-xl text-xs font-semibold text-slate-700 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer max-w-[230px]"
+                  title="Filter by Synced From / Owner"
+                >
+                  <option value="ALL">Synced From: All Owners ({contacts.length})</option>
+                  {ownerOptions.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+
+                <button
+                  type="button"
+                  onClick={() => setGroupDuplicates((prev) => !prev)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer shrink-0 ${
+                    groupDuplicates
+                      ? "bg-amber-500 text-white border-amber-500 shadow-xs"
+                      : "bg-slate-50 dark:bg-[#1E293B] text-slate-700 dark:text-white border-slate-200 dark:border-[#29364A]"
+                  }`}
+                  title="Group duplicate mobile numbers across Candidate and Karyakartas"
+                >
+                  <Layers className="w-3.5 h-3.5" />
+                  <span>{groupDuplicates ? "Duplicates Grouped" : "Group Duplicates"}</span>
+                </button>
+
                 <select
                   value={selectedGroupFilter}
                   onChange={(e) => setSelectedGroupFilter(e.target.value)}
@@ -917,6 +1353,44 @@ export function PhoneBookView() {
                     </option>
                   ))}
                 </select>
+
+                <div className="relative">
+                  <button
+                    type="button"
+                    disabled={filteredContacts.length === 0}
+                    onClick={() => setIsBarExportOpen((p) => !p)}
+                    className="px-3 py-2 bg-slate-900 dark:bg-slate-700 hover:bg-slate-800 text-white font-bold rounded-xl text-xs flex items-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-50"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Export ({filteredContacts.length})</span>
+                    <ChevronDown className="w-3 h-3" />
+                  </button>
+                  {isBarExportOpen && (
+                    <div className="absolute right-0 mt-1.5 w-48 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl z-40 py-1 text-xs">
+                      <button
+                        type="button"
+                        onClick={() => handleCombinedExport("CSV", "FILTERED")}
+                        className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                      >
+                        Filtered CSV (.csv)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleCombinedExport("EXCEL", "FILTERED")}
+                        className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                      >
+                        Filtered Excel (.xls)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleCombinedExport("VCF", "FILTERED")}
+                        className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                      >
+                        Filtered vCard (.vcf)
+                      </button>
+                    </div>
+                  )}
+                </div>
 
                 <button
                   type="button"
@@ -1088,6 +1562,25 @@ export function PhoneBookView() {
                         <span className="text-slate-700 dark:text-slate-300 font-medium truncate max-w-[170px]">
                           {contact.prabhaag || `Booth #${contact.boothNumber}`}
                         </span>
+                      </div>
+                      <div className="pt-1 border-t border-slate-200/70 dark:border-slate-700/60 flex items-start justify-between gap-2">
+                        <span className="text-slate-400 shrink-0">Synced From / Owner:</span>
+                        <div className="text-right min-w-0">
+                          {contact.duplicateOwners && contact.duplicateOwners.length > 1 ? (
+                            <div className="space-y-1">
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 text-[10px] font-bold">
+                                x{contact.duplicateCount} Duplicate Sources
+                              </span>
+                              <div className="text-[10px] text-slate-600 dark:text-slate-300 font-semibold leading-tight">
+                                {contact.duplicateOwners.map((o) => o.ownerName).join(" • ")}
+                              </div>
+                            </div>
+                          ) : (
+                            <span className="text-[11px] font-bold text-indigo-700 dark:text-indigo-300 truncate block max-w-[180px]" title={contact.ownerName || "Candidate Phone"}>
+                              {contact.ownerName || "Candidate Phone"}
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </div>
 
@@ -2040,6 +2533,102 @@ export function PhoneBookView() {
                 Allow Access
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* ===================================================================== */}
+      {/* + ADD MANUAL CONTACT MODAL                                            */}
+      {/* ===================================================================== */}
+      {isAddContactOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+              <div className="flex items-center gap-2">
+                <UserPlus className="w-5 h-5 text-blue-600" />
+                <h3 className="font-extrabold text-slate-900 dark:text-white text-base">
+                  Add Contact to Constituency Phone Book
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsAddContactOpen(false)}
+                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleAddManualContact} className="space-y-3 text-xs">
+              <div>
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                  Contact Name <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Ramesh Kulkarni"
+                  value={manualName}
+                  onChange={(e) => setManualName(e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white"
+                />
+              </div>
+              <div>
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                  Mobile Number <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="tel"
+                  required
+                  placeholder="+91 98220 11223"
+                  value={manualPhone}
+                  onChange={(e) => setManualPhone(e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl font-mono text-slate-900 dark:text-white"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                    Linked EPIC ID
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="WXE4829102"
+                    value={manualEpicId}
+                    onChange={(e) => setManualEpicId(e.target.value)}
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl font-mono uppercase text-slate-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                    Booth No.
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="101"
+                    value={manualBooth}
+                    onChange={(e) => setManualBooth(e.target.value)}
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl font-mono text-slate-900 dark:text-white"
+                  />
+                </div>
+              </div>
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setIsAddContactOpen(false)}
+                  className="px-4 py-2 text-slate-600 dark:text-slate-400 font-semibold cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSavingContact}
+                  className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl cursor-pointer shadow-xs disabled:opacity-60"
+                >
+                  {isSavingContact ? "Saving..." : "Save Contact"}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

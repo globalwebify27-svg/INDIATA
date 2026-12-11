@@ -91,6 +91,21 @@ export class PhoneBookController {
     return exported;
   }
 
+  @Get("sync-logs")
+  @HttpCode(HttpStatus.OK)
+  @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN, UserRole.KARYAKARTA)
+  async getSyncLogs(
+    @TenantId() tenantId: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Query("limit") limit?: string,
+  ) {
+    return this.phoneBookService.getSyncLogs(
+      tenantId,
+      user,
+      limit ? Number(limit) : 25,
+    );
+  }
+
   @Get()
   @HttpCode(HttpStatus.OK)
   @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN, UserRole.KARYAKARTA)

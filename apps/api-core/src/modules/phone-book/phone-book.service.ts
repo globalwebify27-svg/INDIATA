@@ -326,10 +326,17 @@ export class PhoneBookService {
   ) {
     const scopedOwnerId = this.resolveScopedOwnerFilter(user, query.ownerUserId);
 
+    const cleanBooth = query.boothNumber?.trim().replace(/^Booth\s*#?/i, "").replace(/^#/, "");
     const where: Prisma.PhoneBookContactWhereInput = {
       organizationId,
       ...(scopedOwnerId ? { ownerUserId: scopedOwnerId } : {}),
-      ...(query.boothNumber ? { boothNumber: query.boothNumber } : {}),
+      ...(cleanBooth
+        ? {
+            boothNumber: {
+              in: [cleanBooth, `#${cleanBooth}`, `Booth ${cleanBooth}`, `Booth #${cleanBooth}`],
+            },
+          }
+        : {}),
     };
 
     if (query.phoneStatus === "MATCHED") {
@@ -405,7 +412,7 @@ export class PhoneBookService {
       ownerIds.length > 0
         ? await this.prisma.user.findMany({
             where: { id: { in: ownerIds } },
-            select: { id: true, name: true, role: true },
+            select: { id: true, name: true, role: true, assignedBooths: true },
           })
         : [];
     const ownerUserMap = new Map(ownerUsers.map((u) => [u.id, u]));
@@ -415,6 +422,7 @@ export class PhoneBookService {
         id: agg.ownerUserId,
         name: u?.name || "Team Member",
         role: u?.role || UserRole.KARYAKARTA,
+        assignedBooths: u?.assignedBooths || null,
         contactsCount: agg._count._all,
       };
     });
@@ -603,5 +611,22 @@ export class PhoneBookService {
       contacts,
       totalExported: contacts.length,
     };
+  }
+
+  async getSyncLogs(
+    organizationId: string,
+    user: AuthenticatedUser,
+    limit = 25,
+  ) {
+    const scopedOwnerId = user.role === UserRole.KARYAKARTA ? user.id : undefined;
+    const logs = await this.prisma.phoneBookSyncLog.findMany({
+      where: {
+        organizationId,
+        ...(scopedOwnerId ? { ownerUserId: scopedOwnerId } : {}),
+      },
+      orderBy: { syncedAt: "desc" },
+      take: Math.min(Math.max(limit, 1), 100),
+    });
+    return { logs };
   }
 }
