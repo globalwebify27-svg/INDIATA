@@ -24,6 +24,11 @@ import '../features/filters/screens/filters_management_screen.dart';
 import '../features/feedback/screens/live_feedback_screen.dart';
 import '../features/karyakartas/screens/karyakarta_list_screen.dart';
 import '../features/karyakartas/screens/add_karyakarta_sheet.dart';
+import '../features/micro_briefings/models/booth_briefing_model.dart';
+import '../features/micro_briefings/screens/geo_briefing_center_screen.dart';
+import '../features/micro_briefings/services/geo_briefing_service.dart';
+import '../features/micro_briefings/widgets/geo_push_banner.dart';
+import '../features/micro_briefings/widgets/micro_briefing_sheet.dart';
 
 class MainNavigationScaffold extends StatefulWidget {
   final CandidateColors c;
@@ -47,6 +52,55 @@ class _MainNavigationScaffoldState extends State<MainNavigationScaffold> {
   // Slot 3 (Center Anchor): Home Dashboard (Index 2)
   int _currentTab = 2;
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+  final GeoBriefingService _geoService = GeoBriefingService();
+
+  @override
+  void initState() {
+    super.initState();
+    _geoService.addListener(_onGeoUpdate);
+  }
+
+  @override
+  void dispose() {
+    _geoService.removeListener(_onGeoUpdate);
+    super.dispose();
+  }
+
+  void _onGeoUpdate() {
+    if (mounted) setState(() {});
+  }
+
+  void _openMicroBriefingSheet(GeoBriefingTriggerEvent event) {
+    _geoService.dismissNotification();
+    MicroBriefingSheet.show(
+      context,
+      event: event,
+      activeRadiusMeters: _geoService.effectiveRadiusForBooth(event.booth),
+      candidateDisplayName: "Anand Shinde",
+      c: widget.c,
+      onContactKaryakarta: () {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: const Color(0xFF2E6CC4),
+            content: Text(
+              "Dialing ${event.booth.localKaryakartaName} (${event.booth.localKaryakartaPhone})...",
+            ),
+          ),
+        );
+      },
+      onViewUnvotedVoters: () {
+        Navigator.pop(context);
+        _navigateToTab(0);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              "Showing Booth #${event.booth.boothNumber} (${event.booth.unvotedVotersCount} Unvoted) in Voter Directory.",
+            ),
+          ),
+        );
+      },
+    );
+  }
 
   void _navigateToTab(int index) {
     setState(() {
@@ -251,6 +305,30 @@ class _MainNavigationScaffoldState extends State<MainNavigationScaffold> {
       return;
     }
 
+    if (moduleKey == "micro_briefings" ||
+        moduleKey == "Micro-Issue Briefing" ||
+        moduleKey == "geo_briefings") {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => GeoBriefingCenterScreen(
+            c: widget.c,
+            isDark: widget.isDark,
+            candidateDisplayName: "Anand Shinde",
+            onOpenBoothUnvotedVoters: (boothNo) {
+              _navigateToTab(0);
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text("Showing Booth #$boothNo unvoted voters in Directory."),
+                ),
+              );
+            },
+          ),
+        ),
+      );
+      return;
+    }
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -349,40 +427,59 @@ class _MainNavigationScaffoldState extends State<MainNavigationScaffold> {
         onOpenModule: _handleOpenModule,
         onLogout: widget.onLogout,
       ),
-      body: IndexedStack(
-        index: _currentTab,
+      body: Stack(
         children: [
-          // Slot 1: Voter Directory (Index 0)
-          VotersScreen(
-            c: c,
-            isDark: widget.isDark,
-            onOpenVoterDossier: _handleOpenVoterDossier,
+          IndexedStack(
+            index: _currentTab,
+            children: [
+              // Slot 1: Voter Directory (Index 0)
+              VotersScreen(
+                c: c,
+                isDark: widget.isDark,
+                onOpenVoterDossier: _handleOpenVoterDossier,
+              ),
+              // Slot 2: Field Tracking (Index 1)
+              FieldOperationsScreen(
+                c: c,
+                isDark: widget.isDark,
+              ),
+              // Slot 3 (Center Anchor): Home Dashboard (Index 2)
+              DashboardScreen(
+                c: c,
+                isDark: widget.isDark,
+                onNavigateTab: _navigateToTab,
+                onOpenModule: _handleOpenModule,
+              ),
+              // Slot 4: Broadcasts (Index 3)
+              CampaignsScreen(
+                c: c,
+                isDark: widget.isDark,
+              ),
+              // Slot 5: Office / Profile (Index 4)
+              MoreMenuScreen(
+                c: c,
+                isDark: widget.isDark,
+                onToggleTheme: widget.onToggleTheme,
+                onOpenModule: _handleOpenModule,
+                onLogout: widget.onLogout,
+              ),
+            ],
           ),
-          // Slot 2: Field Tracking (Index 1)
-          FieldOperationsScreen(
-            c: c,
-            isDark: widget.isDark,
-          ),
-          // Slot 3 (Center Anchor): Home Dashboard (Index 2)
-          DashboardScreen(
-            c: c,
-            isDark: widget.isDark,
-            onNavigateTab: _navigateToTab,
-            onOpenModule: _handleOpenModule,
-          ),
-          // Slot 4: Broadcasts (Index 3)
-          CampaignsScreen(
-            c: c,
-            isDark: widget.isDark,
-          ),
-          // Slot 5: Office / Profile (Index 4)
-          MoreMenuScreen(
-            c: c,
-            isDark: widget.isDark,
-            onToggleTheme: widget.onToggleTheme,
-            onOpenModule: _handleOpenModule,
-            onLogout: widget.onLogout,
-          ),
+          if (_geoService.activeNotification != null)
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: SafeArea(
+                bottom: false,
+                child: GeoPushBanner(
+                  event: _geoService.activeNotification!,
+                  c: c,
+                  onTap: () => _openMicroBriefingSheet(_geoService.activeNotification!),
+                  onDismiss: _geoService.dismissNotification,
+                ),
+              ),
+            ),
         ],
       ),
       bottomNavigationBar: Container(

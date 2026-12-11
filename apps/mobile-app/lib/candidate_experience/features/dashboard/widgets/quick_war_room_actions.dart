@@ -5,6 +5,7 @@ class QuickWarRoomActions extends StatelessWidget {
   final CandidateColors c;
   final VoidCallback onOpenBroadcast;
   final VoidCallback onOpenFieldMap;
+  final VoidCallback? onOpenMicroBriefing;
   final VoidCallback onOpenIssues;
   final VoidCallback onOpenAiMode;
   final VoidCallback onExportReport;
@@ -14,6 +15,7 @@ class QuickWarRoomActions extends StatelessWidget {
     required this.c,
     required this.onOpenBroadcast,
     required this.onOpenFieldMap,
+    this.onOpenMicroBriefing,
     required this.onOpenIssues,
     required this.onOpenAiMode,
     required this.onExportReport,
@@ -61,6 +63,13 @@ class QuickWarRoomActions extends StatelessWidget {
                 accent: const Color(0xFF10B981),
                 onTap: onOpenFieldMap,
               ),
+              if (onOpenMicroBriefing != null)
+                _commandButton(
+                  icon: Icons.radar_rounded,
+                  label: "Geo Micro-Briefing",
+                  accent: const Color(0xFF2563EB),
+                  onTap: onOpenMicroBriefing!,
+                ),
               _commandButton(
                 icon: Icons.smart_toy_rounded,
                 label: "AI Strategy Copilot",

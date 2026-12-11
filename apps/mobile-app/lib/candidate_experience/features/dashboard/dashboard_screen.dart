@@ -218,6 +218,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             c: c,
             onOpenBroadcast: () => widget.onNavigateTab(3), // Slot 4: Broadcasts
             onOpenFieldMap: () => widget.onNavigateTab(1),   // Slot 2: Field Tracking
+            onOpenMicroBriefing: () => widget.onOpenModule("micro_briefings"),
             onOpenIssues: () => widget.onOpenModule("Office & Grievances"),
             onOpenAiMode: () => widget.onOpenModule("AI Strategic Copilot"),
             onExportReport: _exportBriefingReport,

@@ -176,6 +176,16 @@ class _CandidateDrawerState extends State<CandidateDrawer> {
                     },
                   ),
                   _navItem(
+                    icon: Icons.radar_rounded,
+                    label: "Micro-Issue Briefing",
+                    iconColor: const Color(0xFF3B82F6),
+                    pulseDot: true,
+                    onTap: () {
+                      Navigator.pop(context);
+                      widget.onOpenModule("micro_briefings");
+                    },
+                  ),
+                  _navItem(
                     icon: Icons.chat_bubble_rounded,
                     label: "Live Feedback",
                     iconColor: const Color(0xFF22D3EE),
