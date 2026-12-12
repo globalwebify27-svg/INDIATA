@@ -268,12 +268,12 @@ class _UpdateRequestsScreenState extends State<UpdateRequestsScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF4F46E5).withOpacity(0.12),
+                  color: c.primary.withOpacity(0.12),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
                   req.fieldLabel.toUpperCase(),
-                  style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: Color(0xFF6366F1)),
+                  style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: c.primary),
                 ),
               ),
               const SizedBox(width: 6),

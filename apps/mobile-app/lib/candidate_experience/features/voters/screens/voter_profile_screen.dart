@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../../../shared/design_system/portal_tokens.dart';
+import '../../../../shared/voter_core/voter_widgets.dart';
 import '../../../core/theme/candidate_theme.dart';
 import '../models/voter_model.dart';
 import '../widgets/voter_slip_dialog.dart';
@@ -224,32 +226,184 @@ class _VoterProfileScreenState extends State<VoterProfileScreen> {
     });
     widget.onVoterUpdated?.call(_voter);
 
-    String name;
-    Color col;
-    switch (newSentiment) {
-      case VoterSentiment.favorable:
-        name = "Confirmed Supporter (🟢)";
-        col = const Color(0xFF10B981);
-        break;
-      case VoterSentiment.swing:
-        name = "Swing / Persuadable (🟡)";
-        col = const Color(0xFFF59E0B);
-        break;
-      case VoterSentiment.opposition:
-        name = "Opposition Lean (🔴)";
-        col = const Color(0xFFEF4444);
-        break;
-      case VoterSentiment.unclassified:
-        name = "Unclassified (⚪)";
-        col = const Color(0xFF94A3B8);
-        break;
-    }
-
+    final st = PortalSentimentTokens.forCode(newSentiment.code, isDark: widget.c.isDark);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        backgroundColor: col,
-        content: Text("Voter stance updated: $name"),
+        backgroundColor: st.fg,
+        content: Text("Voter stance updated: ${st.label}"),
         duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  void _toggleKutumbPramukh(bool nextVal) {
+    setState(() {
+      _voter = _voter.copyWith(
+        isHeadOfFamily: nextVal,
+        kutumbPramukhSource: "MANUAL",
+        kutumbPramukhLocked: true,
+      );
+    });
+    widget.onVoterUpdated?.call(_voter);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor: widget.c.primary,
+        content: Text(
+          nextVal
+              ? "✓ Designated as Kutumb Pramukh (MANUAL lock enabled)."
+              : "Kutumb Pramukh status removed (MANUAL override saved).",
+        ),
+      ),
+    );
+  }
+
+  void _toggleKutumbLock() {
+    final nextLocked = !_voter.kutumbPramukhLocked;
+    setState(() {
+      _voter = _voter.copyWith(kutumbPramukhLocked: nextLocked);
+    });
+    widget.onVoterUpdated?.call(_voter);
+  }
+
+  void _applySentimentToFamily() {
+    final updatedMembers = _voter.familyMembers
+        .map((fm) => fm.copyWith(sentiment: _voter.sentiment))
+        .toList();
+    setState(() {
+      _voter = _voter.copyWith(familyMembers: updatedMembers);
+    });
+    widget.onVoterUpdated?.call(_voter);
+    final st = PortalSentimentTokens.forCode(_voter.sentiment.code, isDark: widget.c.isDark);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor: st.fg,
+        content: Text("Applied \"${st.label}\" across all ${updatedMembers.length} linked family members."),
+      ),
+    );
+  }
+
+  void _openEditVoterProfileModal(CandidateColors c) {
+    final nameCtrl = TextEditingController(text: _voter.name);
+    final nameMrCtrl = TextEditingController(text: _voter.nameMr);
+    final mobileCtrl = TextEditingController(text: _voter.mobile);
+    final ageCtrl = TextEditingController(text: "${_voter.age}");
+    final commCtrl = TextEditingController(text: _voter.communityGroup);
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: c.cardBg,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.only(
+          left: 20,
+          right: 20,
+          top: 20,
+          bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text("Edit Voter Profile", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: c.textPrimary)),
+            const SizedBox(height: 12),
+            TextField(controller: nameCtrl, style: TextStyle(color: c.textPrimary), decoration: InputDecoration(labelText: "Full Name", border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)))),
+            const SizedBox(height: 10),
+            TextField(controller: nameMrCtrl, style: TextStyle(color: c.textPrimary), decoration: InputDecoration(labelText: "Marathi Name", border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)))),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(child: TextField(controller: mobileCtrl, keyboardType: TextInputType.phone, style: TextStyle(color: c.textPrimary), decoration: InputDecoration(labelText: "Mobile", border: OutlineInputBorder(borderRadius: BorderRadius.circular(10))))),
+                const SizedBox(width: 10),
+                Expanded(child: TextField(controller: ageCtrl, keyboardType: TextInputType.number, style: TextStyle(color: c.textPrimary), decoration: InputDecoration(labelText: "Age", border: OutlineInputBorder(borderRadius: BorderRadius.circular(10))))),
+              ],
+            ),
+            const SizedBox(height: 10),
+            TextField(controller: commCtrl, style: TextStyle(color: c.textPrimary), decoration: InputDecoration(labelText: "Community / Caste", border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)))),
+            const SizedBox(height: 16),
+            ElevatedButton(
+              onPressed: () {
+                setState(() {
+                  _voter = _voter.copyWith(
+                    name: nameCtrl.text.trim().isEmpty ? _voter.name : nameCtrl.text.trim(),
+                    nameMr: nameMrCtrl.text.trim().isEmpty ? _voter.nameMr : nameMrCtrl.text.trim(),
+                    mobile: mobileCtrl.text.trim(),
+                    whatsapp: mobileCtrl.text.trim(),
+                    age: int.tryParse(ageCtrl.text.trim()) ?? _voter.age,
+                    communityGroup: commCtrl.text.trim(),
+                  );
+                });
+                widget.onVoterUpdated?.call(_voter);
+                Navigator.pop(ctx);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(backgroundColor: c.green, content: const Text("Voter profile updated.")),
+                );
+              },
+              style: ElevatedButton.styleFrom(backgroundColor: c.primary, foregroundColor: Colors.white),
+              child: const Text("Save Profile Changes", style: TextStyle(fontWeight: FontWeight.bold)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _openConductSurveyModal(CandidateColors c) {
+    final notesCtrl = TextEditingController(text: _voter.surveyorNotes ?? "");
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: c.cardBg,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.only(
+          left: 20,
+          right: 20,
+          top: 20,
+          bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text("Conduct Doorstep Survey", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: c.textPrimary)),
+            const SizedBox(height: 10),
+            TextField(
+              controller: notesCtrl,
+              maxLines: 3,
+              style: TextStyle(color: c.textPrimary),
+              decoration: InputDecoration(
+                labelText: "Household Survey Feedback",
+                hintText: "Record local demands, scheme feedback, or voter priorities...",
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+            ),
+            const SizedBox(height: 14),
+            ElevatedButton.icon(
+              onPressed: () {
+                setState(() {
+                  _voter = _voter.copyWith(
+                    isSurveyed: true,
+                    surveyDate: "Today",
+                    surveyorNotes: notesCtrl.text.trim(),
+                  );
+                });
+                widget.onVoterUpdated?.call(_voter);
+                Navigator.pop(ctx);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(backgroundColor: c.green, content: const Text("✓ Doorstep survey saved & geotagged.")),
+                );
+              },
+              icon: const Icon(Icons.fact_check_rounded, size: 18),
+              label: const Text("Submit Survey Entry", style: TextStyle(fontWeight: FontWeight.bold)),
+              style: ElevatedButton.styleFrom(backgroundColor: c.green, foregroundColor: Colors.white),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -288,7 +442,7 @@ class _VoterProfileScreenState extends State<VoterProfileScreen> {
                 const SnackBar(content: Text("Strategy notes saved successfully.")),
               );
             },
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4F46E5)),
+            style: ElevatedButton.styleFrom(backgroundColor: widget.c.primary),
             child: const Text("Save Notes", style: TextStyle(color: Colors.white)),
           ),
         ],
@@ -314,9 +468,15 @@ class _VoterProfileScreenState extends State<VoterProfileScreen> {
             ),
             ElevatedButton(
               onPressed: () {
-                final nowTime = "Today, 11:45 AM";
+                const nowTime = "Today, 11:45 AM";
+                final trail = List<Map<String, String>>.from(_voter.votingAuditTrail)
+                  ..add({
+                    "action": "MARKED_VOTED",
+                    "timestamp": nowTime,
+                    "actor": "Adv. Vikram Patil (Candidate)",
+                  });
                 setState(() {
-                  _voter = _voter.copyWith(hasVoted: true, votedAt: nowTime);
+                  _voter = _voter.copyWith(hasVoted: true, votedAt: nowTime, votingAuditTrail: trail);
                 });
                 widget.onVoterUpdated?.call(_voter);
                 Navigator.pop(ctx);
@@ -350,8 +510,14 @@ class _VoterProfileScreenState extends State<VoterProfileScreen> {
             ),
             ElevatedButton(
               onPressed: () {
+                final trail = List<Map<String, String>>.from(_voter.votingAuditTrail)
+                  ..add({
+                    "action": "REVERTED_NOT_VOTED",
+                    "timestamp": "Just now",
+                    "actor": "Adv. Vikram Patil (Candidate)",
+                  });
                 setState(() {
-                  _voter = _voter.copyWith(hasVoted: false, votedAt: null);
+                  _voter = _voter.copyWith(hasVoted: false, votedAt: null, votingAuditTrail: trail);
                 });
                 widget.onVoterUpdated?.call(_voter);
                 Navigator.pop(ctx);
@@ -376,21 +542,8 @@ class _VoterProfileScreenState extends State<VoterProfileScreen> {
     final c = widget.c;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    Color sentimentColor;
-    switch (_voter.sentiment) {
-      case VoterSentiment.favorable:
-        sentimentColor = const Color(0xFF10B981);
-        break;
-      case VoterSentiment.swing:
-        sentimentColor = const Color(0xFFF59E0B);
-        break;
-      case VoterSentiment.opposition:
-        sentimentColor = const Color(0xFFEF4444);
-        break;
-      case VoterSentiment.unclassified:
-        sentimentColor = const Color(0xFF94A3B8);
-        break;
-    }
+    final st = PortalSentimentTokens.forCode(_voter.sentiment.code, isDark: isDark);
+    final Color sentimentColor = st.fg;
 
     return Scaffold(
       backgroundColor: c.scaffoldBg,
@@ -407,7 +560,17 @@ class _VoterProfileScreenState extends State<VoterProfileScreen> {
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.confirmation_number_outlined, color: Color(0xFF4F46E5)),
+            icon: Icon(Icons.edit_outlined, color: c.primary),
+            tooltip: "Edit Voter Profile",
+            onPressed: () => _openEditVoterProfileModal(c),
+          ),
+          IconButton(
+            icon: Icon(Icons.fact_check_outlined, color: c.green),
+            tooltip: "Conduct Survey",
+            onPressed: () => _openConductSurveyModal(c),
+          ),
+          IconButton(
+            icon: Icon(Icons.confirmation_number_outlined, color: c.primary),
             tooltip: "Voter Slip",
             onPressed: () => VoterSlipDialog.show(context, _voter, c),
           ),
@@ -531,7 +694,7 @@ class _VoterProfileScreenState extends State<VoterProfileScreen> {
               c: c,
               content: Column(
                 children: [
-                  _infoRow("Current Sentiment Stance", _voter.sentiment == VoterSentiment.favorable ? "Supporter (अनुकूल)" : (_voter.sentiment == VoterSentiment.swing ? "Swing / Persuadable (डळमळीत)" : "Opposition (प्रतिकूल)"), c, isBold: true),
+                  _infoRow("Current Sentiment Stance", _voter.sentiment.label, c, isBold: true),
                   _infoRow("Voting Likelihood", "${_voter.votingLikelihoodPct}% (High Probability)", c),
                   _infoRow("Historical Pattern", _voter.historicalTrend, c),
                 ],
@@ -540,22 +703,32 @@ class _VoterProfileScreenState extends State<VoterProfileScreen> {
 
             _buildSectionTile(
               sectionNum: "07",
-              title: "Family Tree & Household Hierarchy",
+              title: "Kutumb Pramukh & Household Hierarchy",
               icon: Icons.family_restroom_rounded,
               c: c,
-              content: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text("Household ID: ${_voter.familyId}", style: TextStyle(fontSize: 11, fontFamily: 'monospace', color: c.textMuted)),
-                      Text("${_voter.familyMembers.length} Registered Voters", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: const Color(0xFF6366F1))),
-                    ],
-                  ),
-                  const Divider(height: 16),
-                  ..._voter.familyMembers.map((fm) => _buildFamilyMemberRow(fm, c)),
-                ],
+              content: KutumbPramukhSection(
+                tokens: PortalTokens.candidate(isDark),
+                familyId: _voter.familyId,
+                currentSentimentCode: _voter.sentiment.code,
+                isKutumbPramukh: _voter.isHeadOfFamily,
+                kutumbPramukhSource: _voter.kutumbPramukhSource,
+                kutumbPramukhLocked: _voter.kutumbPramukhLocked,
+                members: _voter.familyMembers
+                    .map(
+                      (fm) => SharedFamilyMemberSummary(
+                        id: fm.id,
+                        name: fm.name,
+                        relation: fm.relation,
+                        age: fm.age,
+                        epic: fm.epic,
+                        sentimentCode: fm.sentiment.code,
+                        isKutumbPramukh: fm.isHead,
+                      ),
+                    )
+                    .toList(),
+                onToggleKutumbPramukh: _toggleKutumbPramukh,
+                onToggleManualLock: _toggleKutumbLock,
+                onApplyFamilySentiment: _applySentimentToFamily,
               ),
             ),
 
@@ -657,13 +830,13 @@ class _VoterProfileScreenState extends State<VoterProfileScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text(
+                      Text(
                         "REAL-TIME FIELD NOTES",
                         style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.bold,
                           letterSpacing: 1.1,
-                          color: Color(0xFF6256D9),
+                          color: c.primary,
                         ),
                       ),
                       Text(
@@ -1088,7 +1261,7 @@ class _VoterProfileScreenState extends State<VoterProfileScreen> {
               child: _quickActionButton(
                 icon: Icons.confirmation_number_outlined,
                 label: "Voter Slip",
-                color: const Color(0xFF4F46E5),
+                color: c.primary,
                 onTap: () => VoterSlipDialog.show(context, _voter, c),
               ),
             ),
@@ -1157,86 +1330,11 @@ class _VoterProfileScreenState extends State<VoterProfileScreen> {
   }
 
   Widget _buildSentimentToggleBar(CandidateColors c) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: c.cardBg,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: c.cardBorder),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                "POLITICAL SENTIMENT CLASSIFICATION",
-                style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 1.0, color: c.textMuted),
-              ),
-              const Icon(Icons.touch_app_rounded, size: 14, color: Color(0xFF6366F1)),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: _sentimentChoiceChip(
-                  label: "Supporter",
-                  sentiment: VoterSentiment.favorable,
-                  color: const Color(0xFF10B981),
-                ),
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: _sentimentChoiceChip(
-                  label: "Swing",
-                  sentiment: VoterSentiment.swing,
-                  color: const Color(0xFFF59E0B),
-                ),
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: _sentimentChoiceChip(
-                  label: "Opposition",
-                  sentiment: VoterSentiment.opposition,
-                  color: const Color(0xFFEF4444),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _sentimentChoiceChip({
-    required String label,
-    required VoterSentiment sentiment,
-    required Color color,
-  }) {
-    final isSelected = _voter.sentiment == sentiment;
-    return InkWell(
-      onTap: () => _updateSentiment(sentiment),
-      borderRadius: BorderRadius.circular(8),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        decoration: BoxDecoration(
-          color: isSelected ? color : color.withOpacity(0.08),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: color, width: isSelected ? 1.8 : 1),
-        ),
-        child: Center(
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.bold,
-              color: isSelected ? Colors.white : color,
-            ),
-          ),
-        ),
-      ),
+    return SentimentPickerCard(
+      currentCode: _voter.sentiment.code,
+      tokens: PortalTokens.candidate(c.isDark),
+      helperText: "Select Web-standard 5-point inclination classification:",
+      onSelect: (code) => _updateSentiment(VoterSentimentX.fromCode(code)),
     );
   }
 
@@ -1268,10 +1366,10 @@ class _VoterProfileScreenState extends State<VoterProfileScreen> {
           leading: Container(
             padding: const EdgeInsets.all(6),
             decoration: BoxDecoration(
-              color: const Color(0xFF4F46E5).withOpacity(0.1),
+              color: c.primary.withOpacity(0.1),
               borderRadius: BorderRadius.circular(6),
             ),
-            child: Icon(icon, size: 18, color: const Color(0xFF6366F1)),
+            child: Icon(icon, size: 18, color: c.primary),
           ),
           title: Text(
             "$sectionNum. $title",
@@ -1310,56 +1408,6 @@ class _VoterProfileScreenState extends State<VoterProfileScreen> {
     );
   }
 
-  Widget _buildFamilyMemberRow(FamilyMember fm, CandidateColors c) {
-    Color col;
-    switch (fm.sentiment) {
-      case VoterSentiment.favorable:
-        col = const Color(0xFF10B981);
-        break;
-      case VoterSentiment.swing:
-        col = const Color(0xFFF59E0B);
-        break;
-      case VoterSentiment.opposition:
-        col = const Color(0xFFEF4444);
-        break;
-      case VoterSentiment.unclassified:
-        col = const Color(0xFF94A3B8);
-        break;
-    }
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
-        children: [
-          Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(shape: BoxShape.circle, color: col),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(fm.name, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: c.textPrimary)),
-                Text("${fm.relation} • ${fm.age} Yrs • EPIC: ${fm.epic}", style: TextStyle(fontSize: 10, color: c.textMuted)),
-              ],
-            ),
-          ),
-          if (fm.isHead)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: const Color(0xFF4F46E5).withOpacity(0.12),
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: const Text("Head", style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Color(0xFF6366F1))),
-            ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildWelfareSchemeCard(WelfareSchemeItem ws, CandidateColors c) {
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 4),
@@ -1379,7 +1427,7 @@ class _VoterProfileScreenState extends State<VoterProfileScreen> {
               children: [
                 Text(ws.schemeName, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: c.textPrimary)),
                 Text(ws.schemeNameMr, style: TextStyle(fontSize: 11, color: c.textSecondary)),
-                Text(ws.benefitDetails, style: TextStyle(fontSize: 10, color: const Color(0xFF10B981))),
+                Text(ws.benefitDetails, style: const TextStyle(fontSize: 10, color: Color(0xFF10B981))),
               ],
             ),
           ),

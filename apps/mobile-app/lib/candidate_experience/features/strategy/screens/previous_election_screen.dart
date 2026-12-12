@@ -110,7 +110,7 @@ class _PreviousElectionScreenState extends State<PreviousElectionScreen> {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: widget.isDark ? const Color(0xFF141417) : const Color(0xFFF8FAFC),
+                color: widget.c.surfaceElevated,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: widget.c.cardBorder),
               ),
@@ -150,7 +150,7 @@ class _PreviousElectionScreenState extends State<PreviousElectionScreen> {
             icon: const Icon(Icons.call_rounded, size: 16),
             label: const Text("Inquire with Sales"),
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF6256D9),
+              backgroundColor: widget.c.primary,
               foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
             ),
@@ -243,18 +243,18 @@ class _PreviousElectionScreenState extends State<PreviousElectionScreen> {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF6256D9).withOpacity(0.12),
+                  color: c.primary.withOpacity(0.12),
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: const Color(0xFF6256D9).withOpacity(0.3)),
+                  border: Border.all(color: c.primary.withOpacity(0.3)),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.shield_rounded, size: 12, color: Color(0xFF6256D9)),
+                    Icon(Icons.shield_rounded, size: 12, color: c.primary),
                     const SizedBox(width: 4),
                     Text(
                       "Tier $_activeTier",
-                      style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF6256D9)),
+                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: c.primary),
                     ),
                   ],
                 ),
@@ -300,9 +300,9 @@ class _PreviousElectionScreenState extends State<PreviousElectionScreen> {
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 8),
           decoration: BoxDecoration(
-            color: isSelected ? const Color(0xFF6256D9) : c.scaffoldBg,
+            color: isSelected ? c.primary : c.scaffoldBg,
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: isSelected ? const Color(0xFF6256D9) : c.cardBorder),
+            border: Border.all(color: isSelected ? c.primary : c.cardBorder),
           ),
           child: Center(
             child: Text(
@@ -345,7 +345,7 @@ class _PreviousElectionScreenState extends State<PreviousElectionScreen> {
           margin: const EdgeInsets.only(bottom: 12),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
-            color: widget.isDark ? const Color(0xFF141417) : const Color(0xFFF8FAFC),
+            color: widget.c.surfaceElevated,
             borderRadius: BorderRadius.circular(10),
             border: Border.all(color: c.cardBorder),
           ),
@@ -354,7 +354,7 @@ class _PreviousElectionScreenState extends State<PreviousElectionScreen> {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.history_edu_rounded, size: 14, color: Color(0xFF6256D9)),
+                  Icon(Icons.history_edu_rounded, size: 14, color: c.primary),
                   const SizedBox(width: 6),
                   Text(
                     "ARCHIVE DEPTH: $_tierName",
@@ -364,9 +364,9 @@ class _PreviousElectionScreenState extends State<PreviousElectionScreen> {
               ),
               InkWell(
                 onTap: _cycleActiveTier,
-                child: const Text(
+                child: Text(
                   "Change Tier ↗",
-                  style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: Color(0xFF6256D9)),
+                  style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: c.primary),
                 ),
               ),
             ],
@@ -398,12 +398,12 @@ class _PreviousElectionScreenState extends State<PreviousElectionScreen> {
                   padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
                   decoration: BoxDecoration(
                     color: isCurrent
-                        ? const Color(0xFF6256D9).withOpacity(0.14)
-                        : (isUnlocked ? c.cardBg : (widget.isDark ? const Color(0xFF141417) : const Color(0xFFF1F5F9))),
+                        ? c.primary.withOpacity(0.14)
+                        : (isUnlocked ? c.cardBg : c.surfaceElevated),
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(
                       color: isCurrent
-                          ? const Color(0xFF6256D9)
+                          ? c.primary
                           : (isUnlocked ? c.cardBorder : c.cardBorder.withOpacity(0.5)),
                       width: isCurrent ? 1.8 : 1,
                     ),
@@ -420,7 +420,7 @@ class _PreviousElectionScreenState extends State<PreviousElectionScreen> {
                               fontSize: 14,
                               fontWeight: FontWeight.w900,
                               color: isCurrent
-                                  ? const Color(0xFF6256D9)
+                                  ? c.primary
                                   : (isUnlocked ? c.textPrimary : c.textMuted),
                             ),
                           ),
@@ -443,7 +443,7 @@ class _PreviousElectionScreenState extends State<PreviousElectionScreen> {
                           fontSize: 8.5,
                           fontWeight: FontWeight.w600,
                           color: isCurrent
-                              ? const Color(0xFF6256D9)
+                              ? c.primary
                               : (isUnlocked ? c.textSecondary : Colors.amber.shade700),
                         ),
                       ),
@@ -474,12 +474,12 @@ class _PreviousElectionScreenState extends State<PreviousElectionScreen> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF6256D9).withOpacity(0.12),
+                      color: c.primary.withOpacity(0.12),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
                       current.type.toUpperCase(),
-                      style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: Color(0xFF6256D9)),
+                      style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: c.primary),
                     ),
                   ),
                   Text(
@@ -625,9 +625,9 @@ class _PreviousElectionScreenState extends State<PreviousElectionScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        color: isAccent ? const Color(0xFF6256D9).withOpacity(0.1) : c.scaffoldBg,
+        color: isAccent ? c.primary.withOpacity(0.1) : c.scaffoldBg,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: isAccent ? const Color(0xFF6256D9).withOpacity(0.3) : c.cardBorder),
+        border: Border.all(color: isAccent ? c.primary.withOpacity(0.3) : c.cardBorder),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -639,7 +639,7 @@ class _PreviousElectionScreenState extends State<PreviousElectionScreen> {
             style: TextStyle(
               fontSize: 12.5,
               fontWeight: FontWeight.bold,
-              color: isAccent ? const Color(0xFF6256D9) : c.textPrimary,
+              color: isAccent ? c.primary : c.textPrimary,
             ),
           ),
         ],
@@ -759,8 +759,8 @@ class _PreviousElectionScreenState extends State<PreviousElectionScreen> {
                   children: [
                     CircleAvatar(
                       radius: 17,
-                      backgroundColor: const Color(0xFF6256D9).withOpacity(0.12),
-                      child: Icon(pb.icon, color: const Color(0xFF6256D9), size: 18),
+                      backgroundColor: c.primary.withOpacity(0.12),
+                      child: Icon(pb.icon, color: c.primary, size: 18),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
@@ -770,12 +770,12 @@ class _PreviousElectionScreenState extends State<PreviousElectionScreen> {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF6256D9).withOpacity(0.1),
+                              color: c.primary.withOpacity(0.1),
                               borderRadius: BorderRadius.circular(4),
                             ),
                             child: Text(
                               pb.category.toUpperCase(),
-                              style: const TextStyle(fontSize: 8.5, fontWeight: FontWeight.w800, color: Color(0xFF6256D9)),
+                              style: TextStyle(fontSize: 8.5, fontWeight: FontWeight.w800, color: c.primary),
                             ),
                           ),
                           const SizedBox(height: 2),
@@ -877,9 +877,9 @@ class _PreviousElectionScreenState extends State<PreviousElectionScreen> {
                   constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.82),
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: isUser ? const Color(0xFF6256D9) : c.cardBg,
+                    color: isUser ? c.primary : c.cardBg,
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: isUser ? const Color(0xFF6256D9) : c.cardBorder),
+                    border: Border.all(color: isUser ? c.primary : c.cardBorder),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -938,7 +938,7 @@ class _PreviousElectionScreenState extends State<PreviousElectionScreen> {
               const SizedBox(width: 8),
               IconButton.filled(
                 icon: const Icon(Icons.send_rounded, size: 16),
-                style: IconButton.styleFrom(backgroundColor: const Color(0xFF6256D9)),
+                style: IconButton.styleFrom(backgroundColor: c.primary),
                 onPressed: () => _handleAskBot(_botQueryController.text),
               ),
             ],

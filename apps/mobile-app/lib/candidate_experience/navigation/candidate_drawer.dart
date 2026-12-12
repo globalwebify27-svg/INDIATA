@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import '../core/theme/candidate_theme.dart';
-import '../core/constants/app_constants.dart';
 import '../features/auth/services/auth_service.dart';
 
 class CandidateDrawer extends StatefulWidget {
@@ -35,14 +34,13 @@ class _CandidateDrawerState extends State<CandidateDrawer> {
     final user = CandidateAuthService().currentUser ?? CandidateAuthService.demoActive;
     final initials = user.name.split(" ").map((w) => w.isNotEmpty ? w[0] : "").take(2).join();
 
-    const slate950 = Color(0xFF020617);
+    const sidebarObsidian = Color(0xFF080D16);
     const slate900 = Color(0xFF0F172A);
-    const slate800 = Color(0xFF1E293B);
+    const slate800 = Color(0xFF29364A);
     const slate400 = Color(0xFF94A3B8);
-    const slate300 = Color(0xFFCBD5E1);
 
     return Drawer(
-      backgroundColor: slate950,
+      backgroundColor: sidebarObsidian,
       child: SafeArea(
         child: Column(
           children: [
@@ -51,8 +49,8 @@ class _CandidateDrawerState extends State<CandidateDrawer> {
               height: 64,
               padding: const EdgeInsets.symmetric(horizontal: 16),
               decoration: const BoxDecoration(
-                color: slate950,
-                border: Border(bottom: BorderSide(color: slate900, width: 1.2)),
+                color: sidebarObsidian,
+                border: Border(bottom: BorderSide(color: slate800, width: 1.0)),
               ),
               child: Row(
                 children: [
@@ -95,7 +93,7 @@ class _CandidateDrawerState extends State<CandidateDrawer> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             const Text(
-                              "INDATA",
+                              "INDIATA",
                               style: TextStyle(
                                 color: Colors.white,
                                 fontWeight: FontWeight.w900,
@@ -177,6 +175,25 @@ class _CandidateDrawerState extends State<CandidateDrawer> {
                   ),
                   _navItem(
                     icon: Icons.radar_rounded,
+                    label: "Live Polling",
+                    iconColor: const Color(0xFF10B981),
+                    pulseDot: true,
+                    onTap: () {
+                      Navigator.pop(context);
+                      widget.onOpenModule("live_polling");
+                    },
+                  ),
+                  _navItem(
+                    icon: Icons.notifications_active_rounded,
+                    label: "Live Queue & Alerts",
+                    iconColor: const Color(0xFF34D399),
+                    onTap: () {
+                      Navigator.pop(context);
+                      widget.onOpenModule("live_queue");
+                    },
+                  ),
+                  _navItem(
+                    icon: Icons.radar_rounded,
                     label: "Micro-Issue Briefing",
                     iconColor: const Color(0xFF3B82F6),
                     pulseDot: true,
@@ -218,6 +235,24 @@ class _CandidateDrawerState extends State<CandidateDrawer> {
                     onTap: () {
                       Navigator.pop(context);
                       widget.onNavigateTab(0);
+                    },
+                  ),
+                  _navItem(
+                    icon: Icons.home_work_rounded,
+                    label: "Households & Influencers",
+                    iconColor: const Color(0xFF818CF8),
+                    onTap: () {
+                      Navigator.pop(context);
+                      widget.onOpenModule("households");
+                    },
+                  ),
+                  _navItem(
+                    icon: Icons.report_gmailerrorred_rounded,
+                    label: "Claims & Objections (Harkat)",
+                    iconColor: const Color(0xFFFBBF24),
+                    onTap: () {
+                      Navigator.pop(context);
+                      widget.onOpenModule("harkat");
                     },
                   ),
                   _navItem(
@@ -271,6 +306,42 @@ class _CandidateDrawerState extends State<CandidateDrawer> {
                     onTap: () {
                       Navigator.pop(context);
                       widget.onNavigateTab(3);
+                    },
+                  ),
+                  _navItem(
+                    icon: Icons.print_rounded,
+                    label: "Slip Distribution Analytics",
+                    iconColor: const Color(0xFF22D3EE),
+                    onTap: () {
+                      Navigator.pop(context);
+                      widget.onOpenModule("slip_analytics");
+                    },
+                  ),
+                  _navItem(
+                    icon: Icons.menu_book_rounded,
+                    label: "Knowledge Center & Forms",
+                    iconColor: const Color(0xFF818CF8),
+                    onTap: () {
+                      Navigator.pop(context);
+                      widget.onOpenModule("knowledge_center");
+                    },
+                  ),
+                  _navItem(
+                    icon: Icons.verified_user_rounded,
+                    label: "ECI Expense & DPDP",
+                    iconColor: const Color(0xFF34D399),
+                    onTap: () {
+                      Navigator.pop(context);
+                      widget.onOpenModule("compliance");
+                    },
+                  ),
+                  _navItem(
+                    icon: Icons.account_balance_rounded,
+                    label: "PR Office CRM",
+                    iconColor: const Color(0xFF38BDF8),
+                    onTap: () {
+                      Navigator.pop(context);
+                      widget.onOpenModule("pr_office");
                     },
                   ),
                   _navItem(
@@ -445,8 +516,8 @@ class _CandidateDrawerState extends State<CandidateDrawer> {
     Color? badgeBg,
     Color? badgeText,
   }) {
-    const activeBg = Color(0xFF132347);
-    const activeBorder = Color(0x663B82F6);
+    const activeBg = Color(0xFF1D61E0);
+    const activeBorder = Color(0xFF2563EB);
     const slate300 = Color(0xFFCBD5E1);
 
     return Container(
@@ -458,6 +529,15 @@ class _CandidateDrawerState extends State<CandidateDrawer> {
           color: isActive ? activeBorder : Colors.transparent,
           width: 1,
         ),
+        boxShadow: isActive
+            ? [
+                BoxShadow(
+                  color: const Color(0xFF1D61E0).withOpacity(0.25),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ]
+            : null,
       ),
       child: Material(
         color: Colors.transparent,
@@ -481,7 +561,7 @@ class _CandidateDrawerState extends State<CandidateDrawer> {
                 Icon(
                   icon,
                   size: 18,
-                  color: isActive ? const Color(0xFF60A5FA) : (iconColor ?? slate300),
+                  color: isActive ? Colors.white : (iconColor ?? slate300),
                 ),
                 const SizedBox(width: 10),
                 Expanded(

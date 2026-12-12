@@ -31,9 +31,13 @@ class _VotersScreenState extends State<VotersScreen> {
 
   final List<String> _quickFilterList = [
     "All",
-    "Confirmed Supporters (🟢)",
-    "Swing / Doubtful (🟡)",
-    "Opponent Core (🔴)",
+    "Strong Supporter",
+    "Leaning Supporter",
+    "Neutral",
+    "Leaning Opposition",
+    "Strong Opposition",
+    "Voted On Poll Day",
+    "Not Voted",
     "Youth (<30)",
     "Middle Aged (30-59)",
     "Senior Citizens (60+)",
@@ -84,11 +88,15 @@ class _VotersScreenState extends State<VotersScreen> {
         }
       }
 
-      // 2. 22 Quick Filters
+      // 2. Quick Filters (5-Point Sentiment + Polling Turnout + Demographics)
       if (_activeQuickFilter != "All") {
-        if (_activeQuickFilter.startsWith("Confirmed Supporters") && v.sentiment != VoterSentiment.favorable) return false;
-        if (_activeQuickFilter.startsWith("Swing / Doubtful") && v.sentiment != VoterSentiment.swing) return false;
-        if (_activeQuickFilter.startsWith("Opponent Core") && v.sentiment != VoterSentiment.opposition) return false;
+        if (_activeQuickFilter == "Strong Supporter" && v.sentiment != VoterSentiment.strongSupporter) return false;
+        if (_activeQuickFilter == "Leaning Supporter" && v.sentiment != VoterSentiment.leaningSupporter) return false;
+        if (_activeQuickFilter == "Neutral" && v.sentiment != VoterSentiment.neutral) return false;
+        if (_activeQuickFilter == "Leaning Opposition" && v.sentiment != VoterSentiment.leaningOpposition) return false;
+        if (_activeQuickFilter == "Strong Opposition" && v.sentiment != VoterSentiment.strongOpposition) return false;
+        if (_activeQuickFilter == "Voted On Poll Day" && !v.hasVoted) return false;
+        if (_activeQuickFilter == "Not Voted" && v.hasVoted) return false;
         if (_activeQuickFilter.startsWith("Youth") && v.age >= 30) return false;
         if (_activeQuickFilter.startsWith("Middle Aged") && (v.age < 30 || v.age >= 60)) return false;
         if (_activeQuickFilter.startsWith("Senior Citizens") && v.age < 60) return false;
@@ -111,12 +119,9 @@ class _VotersScreenState extends State<VotersScreen> {
 
       // 3. Advanced Sheet Filter (Multi-Select Accordions Support)
       if (!_filterState.isDefault) {
-        // Sentiment multi-select
+        // Sentiment multi-select (Web 5-point labels)
         if (_filterState.sentiments.isNotEmpty) {
-          final voterStance = v.sentiment == VoterSentiment.favorable
-              ? "Supporter"
-              : (v.sentiment == VoterSentiment.swing ? "Swing Voter" : "Opposition");
-          if (!_filterState.sentiments.contains(voterStance)) return false;
+          if (!_filterState.sentiments.contains(v.sentiment.label)) return false;
         }
 
         // Community multi-select
@@ -182,8 +187,200 @@ class _VotersScreenState extends State<VotersScreen> {
               if (idx != -1) {
                 _allVoters[idx] = updated;
               }
+              final mockIdx = VotersMockData.voters.indexWhere((x) => x.id == updated.id);
+              if (mockIdx != -1) {
+                VotersMockData.voters[mockIdx] = updated;
+              }
             });
           },
+        ),
+      ),
+    );
+  }
+
+  void _openAddVoterSheet() {
+    final nameCtrl = TextEditingController();
+    final nameMrCtrl = TextEditingController();
+    final epicCtrl = TextEditingController();
+    final phoneCtrl = TextEditingController();
+    final boothCtrl = TextEditingController(text: "42");
+    final ageCtrl = TextEditingController(text: "32");
+    final c = widget.c;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: c.cardBg,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.only(
+          left: 20,
+          right: 20,
+          top: 20,
+          bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.person_add_alt_1_rounded, color: c.primary, size: 22),
+                      const SizedBox(width: 8),
+                      Text(
+                        "Add New Elector",
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: c.textPrimary),
+                      ),
+                    ],
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close_rounded),
+                    onPressed: () => Navigator.pop(ctx),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: nameCtrl,
+                style: TextStyle(color: c.textPrimary, fontSize: 13),
+                decoration: InputDecoration(
+                  labelText: "Full Name (English) *",
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: nameMrCtrl,
+                style: TextStyle(color: c.textPrimary, fontSize: 13),
+                decoration: InputDecoration(
+                  labelText: "Marathi Name (मराठी नाव)",
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    flex: 2,
+                    child: TextField(
+                      controller: epicCtrl,
+                      style: TextStyle(color: c.textPrimary, fontSize: 13),
+                      decoration: InputDecoration(
+                        labelText: "EPIC ID *",
+                        hintText: "MH/04/042/00999",
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      controller: boothCtrl,
+                      keyboardType: TextInputType.number,
+                      style: TextStyle(color: c.textPrimary, fontSize: 13),
+                      decoration: InputDecoration(
+                        labelText: "Booth #",
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    flex: 2,
+                    child: TextField(
+                      controller: phoneCtrl,
+                      keyboardType: TextInputType.phone,
+                      style: TextStyle(color: c.textPrimary, fontSize: 13),
+                      decoration: InputDecoration(
+                        labelText: "Mobile Number *",
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      controller: ageCtrl,
+                      keyboardType: TextInputType.number,
+                      style: TextStyle(color: c.textPrimary, fontSize: 13),
+                      decoration: InputDecoration(
+                        labelText: "Age",
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              ElevatedButton.icon(
+                onPressed: () {
+                  if (nameCtrl.text.trim().isEmpty ||
+                      epicCtrl.text.trim().isEmpty ||
+                      phoneCtrl.text.trim().isEmpty) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        backgroundColor: Colors.red,
+                        content: Text("Name, EPIC ID, and Mobile Number are required."),
+                      ),
+                    );
+                    return;
+                  }
+                  final created = VoterModel(
+                    id: "VOT-NEW-${DateTime.now().millisecondsSinceEpoch % 10000}",
+                    epic: epicCtrl.text.trim(),
+                    serialNumber: "${_allVoters.length + 1}",
+                    boothNumber: int.tryParse(boothCtrl.text.trim()) ?? 42,
+                    name: nameCtrl.text.trim(),
+                    nameMr: nameMrCtrl.text.trim().isEmpty ? nameCtrl.text.trim() : nameMrCtrl.text.trim(),
+                    age: int.tryParse(ageCtrl.text.trim()) ?? 32,
+                    gender: VoterGender.male,
+                    guardianName: "Self",
+                    mobile: phoneCtrl.text.trim(),
+                    whatsapp: phoneCtrl.text.trim(),
+                    houseNumber: "NEW-01",
+                    buildingOrChawl: "Constituency Roll Entry",
+                    street: "Kasba Peth",
+                    area: "Kasba Peth",
+                    landmark: "Main Road",
+                    communityGroup: "General",
+                    subCaste: "General",
+                    sentiment: VoterSentiment.neutral,
+                    familyId: "FAM-NEW-${DateTime.now().millisecondsSinceEpoch % 1000}",
+                    isSurveyed: false,
+                  );
+                  setState(() {
+                    _allVoters.insert(0, created);
+                    VotersMockData.voters.insert(0, created);
+                  });
+                  Navigator.pop(ctx);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      backgroundColor: c.green,
+                      content: Text("Added ${created.name} (${created.epic}) to Voters Directory."),
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.check_circle_outline_rounded, size: 18),
+                label: const Text("Save New Elector", style: TextStyle(fontWeight: FontWeight.bold)),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: c.primary,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 13),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -217,7 +414,7 @@ class _VotersScreenState extends State<VotersScreen> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(label, style: TextStyle(fontSize: 13, fontWeight: isSel ? FontWeight.bold : FontWeight.normal, color: widget.c.textPrimary)),
-          if (isSel) const Icon(Icons.check_rounded, size: 18, color: Color(0xFF4F46E5)),
+          if (isSel) Icon(Icons.check_rounded, size: 18, color: widget.c.primary),
         ],
       ),
     );
@@ -245,7 +442,7 @@ class _VotersScreenState extends State<VotersScreen> {
                       decoration: InputDecoration(
                         hintText: "Search Name, मराठी नाव, EPIC, House...",
                         hintStyle: TextStyle(fontSize: 12, color: c.textMuted),
-                        prefixIcon: const Icon(Icons.search_rounded, size: 20, color: Color(0xFF6366F1)),
+                        prefixIcon: Icon(Icons.search_rounded, size: 20, color: c.primary),
                         suffixIcon: _searchController.text.isNotEmpty
                             ? IconButton(
                                 icon: const Icon(Icons.clear_rounded, size: 18),
@@ -272,6 +469,21 @@ class _VotersScreenState extends State<VotersScreen> {
                   ),
                   const SizedBox(width: 8),
 
+                  // + Add Voter Button (Matching Web Total Voters "+ Add Elector")
+                  InkWell(
+                    onTap: _openAddVoterSheet,
+                    borderRadius: BorderRadius.circular(10),
+                    child: Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: c.primary,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Icon(Icons.person_add_alt_1_rounded, size: 20, color: Colors.white),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+
                   // Filter Trigger Button
                   InkWell(
                     onTap: () {
@@ -283,7 +495,7 @@ class _VotersScreenState extends State<VotersScreen> {
                     child: Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: !_filterState.isDefault ? const Color(0xFF4F46E5) : c.cardBg,
+                        color: !_filterState.isDefault ? c.primary : c.cardBg,
                         borderRadius: BorderRadius.circular(10),
                         border: Border.all(color: c.cardBorder),
                       ),
@@ -325,14 +537,14 @@ class _VotersScreenState extends State<VotersScreen> {
                       child: ChoiceChip(
                         label: Text(filter),
                         selected: isSel,
-                        selectedColor: const Color(0xFF4F46E5),
+                        selectedColor: c.primary,
                         backgroundColor: c.cardBg,
                         labelStyle: TextStyle(
                           fontSize: 11,
                           fontWeight: isSel ? FontWeight.bold : FontWeight.w500,
                           color: isSel ? Colors.white : c.textSecondary,
                         ),
-                        side: BorderSide(color: isSel ? const Color(0xFF4F46E5) : c.cardBorder),
+                        side: BorderSide(color: isSel ? c.primary : c.cardBorder),
                         onSelected: (val) {
                           if (val) setState(() => _activeQuickFilter = filter);
                         },
@@ -358,7 +570,7 @@ class _VotersScreenState extends State<VotersScreen> {
               ),
               Text(
                 "Sort: $_sortBy",
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: const Color(0xFF6366F1)),
+                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: c.primary),
               ),
             ],
           ),
@@ -404,7 +616,7 @@ class _VotersScreenState extends State<VotersScreen> {
                             _filterState.reset();
                           });
                         },
-                        style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4F46E5)),
+                        style: ElevatedButton.styleFrom(backgroundColor: c.primary),
                         child: const Text("Reset All Filters", style: TextStyle(color: Colors.white, fontSize: 12)),
                       ),
                     ],

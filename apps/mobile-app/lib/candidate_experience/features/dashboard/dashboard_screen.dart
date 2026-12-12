@@ -78,10 +78,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: const Color(0xFF4F46E5).withOpacity(0.12),
+                color: widget.c.primary.withOpacity(0.12),
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: const Icon(Icons.analytics_rounded, color: Color(0xFF4F46E5), size: 20),
+              child: Icon(Icons.analytics_rounded, color: widget.c.primary, size: 20),
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -106,7 +106,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             const SizedBox(height: 4),
             Text(
               val,
-              style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: const Color(0xFF4F46E5)),
+              style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: widget.c.primary),
             ),
             const SizedBox(height: 12),
             Container(
@@ -132,7 +132,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               Navigator.pop(ctx);
               widget.onOpenModule("Reports & Analytics");
             },
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4F46E5)),
+            style: ElevatedButton.styleFrom(backgroundColor: widget.c.primary),
             child: const Text("View In Reports", style: TextStyle(color: Colors.white, fontSize: 12)),
           ),
         ],
@@ -251,7 +251,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.dashboard_customize_rounded, size: 18, color: Color(0xFF4F46E5)),
+                    Icon(Icons.dashboard_customize_rounded, size: 18, color: c.primary),
                     const SizedBox(width: 8),
                     Text(
                       "ALL 22 TELEMETRY METRICS",
@@ -285,7 +285,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           BoothReadinessSection(
             c: c,
             onSelectBooth: (booth) {
-              widget.onNavigateTab(2); // Jump to Field Operations
+              widget.onNavigateTab(1); // Jump to Field Operations
             },
           ),
           const SizedBox(height: 32),
@@ -372,7 +372,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             children: [
               CircleAvatar(
                 radius: 22,
-                backgroundColor: const Color(0xFF4F46E5),
+                backgroundColor: c.primary,
                 child: Text(
                   user.name.split(" ").map((w) => w[0]).take(2).join(),
                   style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white, fontSize: 14),

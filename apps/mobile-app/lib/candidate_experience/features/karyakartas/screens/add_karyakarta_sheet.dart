@@ -109,7 +109,7 @@ class _AddKaryakartaSheetState extends State<AddKaryakartaSheet> {
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.person_add_alt_1_rounded, color: Color(0xFF4F46E5), size: 24),
+                    Icon(Icons.person_add_alt_1_rounded, color: c.primary, size: 24),
                     const SizedBox(width: 8),
                     Text(
                       "Add Field Karyakarta",
@@ -220,7 +220,7 @@ class _AddKaryakartaSheetState extends State<AddKaryakartaSheet> {
               contentPadding: EdgeInsets.zero,
               dense: true,
               value: _sendInviteWhatsApp,
-              activeColor: const Color(0xFF4F46E5),
+              activeColor: c.primary,
               title: const Text("Dispatch WhatsApp App Invite Link", style: TextStyle(fontSize: 12)),
               subtitle: const Text("Sends download link and OTP instructions to worker phone", style: TextStyle(fontSize: 10)),
               onChanged: (v) => setState(() => _sendInviteWhatsApp = v ?? true),
@@ -233,7 +233,7 @@ class _AddKaryakartaSheetState extends State<AddKaryakartaSheet> {
               child: ElevatedButton(
                 onPressed: _handleSubmit,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF4F46E5),
+                  backgroundColor: c.primary,
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),

@@ -106,7 +106,7 @@ class _FieldOperationsScreenState extends State<FieldOperationsScreen> {
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 8),
           decoration: BoxDecoration(
-            color: isSelected ? const Color(0xFF4F46E5) : Colors.transparent,
+            color: isSelected ? c.primary : Colors.transparent,
             borderRadius: BorderRadius.circular(8),
           ),
           child: Text(

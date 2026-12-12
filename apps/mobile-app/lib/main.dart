@@ -1,19 +1,18 @@
 import 'package:flutter/material.dart';
-import 'candidate_experience/app/candidate_app.dart';
 import 'candidate_experience/core/theme/candidate_theme.dart';
-import 'candidate_experience/features/auth/services/auth_service.dart';
 import 'candidate_experience/features/auth/screens/login_screen.dart';
 import 'candidate_experience/navigation/main_navigation_scaffold.dart';
 import 'karyakarta_experience/karyakarta_experience.dart';
+import 'shared/design_system/portal_tokens.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const RajtantraUnifiedApp());
 }
 
-/// The Single Unified Mobile Application for Rajtantra.
-/// Integrates both the exact Candidate Admin UI (Vibrant Violet #6256D9 / Charcoal #09090B)
-/// and the exact Karyakarta UI (Royal Electric Blue #2087FE / Obsidian Navy #010627).
+/// The Single Unified Mobile Application for INDIATA (Rajtantra).
+/// Integrates both Candidate Web-matched UI (Electric Blue #2087FE / #1D61E0 + Slate #F8FAFC / #101827)
+/// and Karyakarta Web-matched UI (Royal Electric Blue #2087FE + Slate #F8FAFC / #101827 + Obsidian Sidebar #020617).
 class RajtantraUnifiedApp extends StatefulWidget {
   const RajtantraUnifiedApp({super.key});
 
@@ -86,42 +85,8 @@ class _RajtantraUnifiedAppState extends State<RajtantraUnifiedApp> {
         title: 'INDIATA - Karyakarta Field Worker',
         debugShowCheckedModeBanner: false,
         themeMode: _themeMode,
-        theme: ThemeData(
-          useMaterial3: true,
-          brightness: Brightness.light,
-          scaffoldBackgroundColor: const Color(0xFFF8FAFC),
-          cardColor: Colors.white,
-          dividerColor: const Color(0xFFE2E8F0),
-          colorScheme: const ColorScheme.light(
-            primary: Color(0xFF2087FE),
-            secondary: Color(0xFF059669),
-            surface: Colors.white,
-            onSurface: Color(0xFF0F172A),
-          ),
-          appBarTheme: const AppBarTheme(
-            backgroundColor: Colors.white,
-            foregroundColor: Color(0xFF0F172A),
-            elevation: 0,
-          ),
-        ),
-        darkTheme: ThemeData(
-          useMaterial3: true,
-          brightness: Brightness.dark,
-          scaffoldBackgroundColor: const Color(0xFF010627),
-          cardColor: const Color(0xFF0B1527),
-          dividerColor: const Color(0xFF1E293B),
-          colorScheme: const ColorScheme.dark(
-            primary: Color(0xFF2087FE),
-            secondary: Color(0xFF12CF94),
-            surface: Color(0xFF0B1527),
-            onSurface: Colors.white,
-          ),
-          appBarTheme: const AppBarTheme(
-            backgroundColor: Color(0xFF0B1527),
-            foregroundColor: Colors.white,
-            elevation: 0,
-          ),
-        ),
+        theme: PortalTokens.karyakarta(false).toMaterialTheme(),
+        darkTheme: PortalTokens.karyakarta(true).toMaterialTheme(),
         home: _karyakartaActivated
             ? KaryakartaExperienceWrapper(
                 themeMode: _themeMode,
@@ -243,11 +208,11 @@ class UnifiedPortalGateway extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bgColor = isDark ? const Color(0xFF09090B) : const Color(0xFFF8FAFC);
-    final cardBg = isDark ? const Color(0xFF141417) : Colors.white;
-    final borderColor = isDark ? const Color(0xFF272732) : const Color(0xFFE2E8F0);
-    final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
-    final textSecondary = isDark ? const Color(0xFFA1A1AA) : const Color(0xFF64748B);
+    final bgColor = isDark ? const Color(0xFF101827) : const Color(0xFFF8FAFC);
+    final cardBg = isDark ? const Color(0xFF151E2D) : Colors.white;
+    final borderColor = isDark ? const Color(0xFF29364A) : const Color(0xFFE2E8F0);
+    final textPrimary = isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
+    final textSecondary = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
 
     return Scaffold(
       backgroundColor: bgColor,
@@ -354,8 +319,8 @@ class UnifiedPortalGateway extends StatelessWidget {
               _buildWorkspaceCard(
                 title: 'Candidate Admin',
                 tag: 'WAR ROOM COMMAND CENTER',
-                tagColor: const Color(0xFFA855F7),
-                accentColor: const Color(0xFF6256D9),
+                tagColor: const Color(0xFF0891B2),
+                accentColor: const Color(0xFF2087FE),
                 icon: Icons.dashboard_customize_rounded,
                 description:
                     'War Room Dashboard, Constituency Voters, Turnout Analytics, Karyakarta Fleet, AI Strategy Copilot, and Reports.',

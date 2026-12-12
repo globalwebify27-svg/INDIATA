@@ -106,7 +106,7 @@ class _BoothReadinessSectionState extends State<BoothReadinessSection> {
       child: ChoiceChip(
         label: Text(label),
         selected: isSel,
-        selectedColor: accentColor ?? const Color(0xFF4F46E5),
+        selectedColor: accentColor ?? c.primary,
         backgroundColor: c.cardBg,
         labelStyle: TextStyle(
           fontSize: 11,
@@ -114,7 +114,7 @@ class _BoothReadinessSectionState extends State<BoothReadinessSection> {
           color: isSel ? Colors.white : c.textSecondary,
         ),
         side: BorderSide(
-          color: isSel ? (accentColor ?? const Color(0xFF4F46E5)) : c.cardBorder,
+          color: isSel ? (accentColor ?? c.primary) : c.cardBorder,
         ),
         onSelected: (val) {
           if (val) setState(() => _statusFilter = index);
@@ -161,16 +161,16 @@ class _BoothReadinessSectionState extends State<BoothReadinessSection> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF4F46E5).withOpacity(0.12),
+                    color: c.primary.withOpacity(0.12),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: const Color(0xFF6366F1).withOpacity(0.4)),
+                    border: Border.all(color: c.primary.withOpacity(0.4)),
                   ),
                   child: Text(
                     "BOOTH #${b.boothNumber}",
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w900,
-                      color: Color(0xFF6366F1),
+                      color: c.primary,
                     ),
                   ),
                 ),
@@ -291,10 +291,10 @@ class _BoothReadinessSectionState extends State<BoothReadinessSection> {
                   child: Container(
                     padding: const EdgeInsets.all(6),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF4F46E5).withOpacity(0.12),
+                      color: c.primary.withOpacity(0.12),
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(Icons.call_rounded, size: 14, color: Color(0xFF4F46E5)),
+                    child: Icon(Icons.call_rounded, size: 14, color: c.primary),
                   ),
                 ),
               ],

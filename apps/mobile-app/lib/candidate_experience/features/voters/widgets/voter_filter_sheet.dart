@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import '../../../core/theme/candidate_theme.dart';
-import '../models/voter_model.dart';
 
 class VoterFilterState {
   Set<String> sentiments;
@@ -154,10 +153,10 @@ class _VoterFilterSheetState extends State<VoterFilterSheet> {
                   Container(
                     padding: const EdgeInsets.all(7),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF6256D9).withOpacity(0.12),
+                      color: c.primary.withOpacity(0.12),
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(Icons.tune_rounded, color: Color(0xFF6256D9), size: 20),
+                    child: Icon(Icons.tune_rounded, color: c.primary, size: 20),
                   ),
                   const SizedBox(width: 10),
                   Column(
@@ -229,12 +228,18 @@ class _VoterFilterSheetState extends State<VoterFilterSheet> {
                   },
                 ),
 
-                // Accordion 3: Voting Stance / Inclination Multi-Select
+                // Accordion 3: Voting Stance / Inclination Multi-Select (Web 5-Point Standard)
                 _buildMultiSelectAccordion(
-                  title: "VOTING STANCE / INCLINATION",
-                  subtitle: _state.sentiments.isEmpty ? "All Stances" : "${_state.sentiments.length} Selected",
+                  title: "POLITICAL SENTIMENT (5-POINT)",
+                  subtitle: _state.sentiments.isEmpty ? "All 5 Sentiments" : "${_state.sentiments.length} Selected",
                   icon: Icons.thumbs_up_down_rounded,
-                  options: ["Supporter", "Swing Voter", "Opposition"],
+                  options: [
+                    "Strong Supporter",
+                    "Leaning Supporter",
+                    "Neutral",
+                    "Leaning Opposition",
+                    "Strong Opposition",
+                  ],
                   selectedItems: _state.sentiments,
                   onToggle: (item) {
                     setState(() {
@@ -276,7 +281,7 @@ class _VoterFilterSheetState extends State<VoterFilterSheet> {
                       border: Border.all(color: widget.c.cardBorder),
                     ),
                     child: ExpansionTile(
-                      leading: const Icon(Icons.star_rounded, color: Color(0xFF6256D9), size: 20),
+                      leading: Icon(Icons.star_rounded, color: widget.c.primary, size: 20),
                       title: Text(
                         "SPECIAL TACTICAL TAGS",
                         style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 0.8, color: widget.c.textPrimary),
@@ -296,7 +301,7 @@ class _VoterFilterSheetState extends State<VoterFilterSheet> {
                                 title: const Text("Key Opinion Leaders (Influencers)", style: TextStyle(fontSize: 12)),
                                 subtitle: const Text("Society / mandal decision makers", style: TextStyle(fontSize: 9.5)),
                                 value: _state.onlyInfluencers,
-                                activeColor: const Color(0xFF6256D9),
+                                activeColor: widget.c.primary,
                                 onChanged: (v) => setState(() => _state.onlyInfluencers = v),
                               ),
                               SwitchListTile(
@@ -305,7 +310,7 @@ class _VoterFilterSheetState extends State<VoterFilterSheet> {
                                 title: const Text("Head of Family Only", style: TextStyle(fontSize: 12)),
                                 subtitle: const Text("Primary household voter", style: TextStyle(fontSize: 9.5)),
                                 value: _state.onlyFamilyHeads,
-                                activeColor: const Color(0xFF6256D9),
+                                activeColor: widget.c.primary,
                                 onChanged: (v) => setState(() => _state.onlyFamilyHeads = v),
                               ),
                               SwitchListTile(
@@ -314,7 +319,7 @@ class _VoterFilterSheetState extends State<VoterFilterSheet> {
                                 title: const Text("Welfare Beneficiaries (Ladki Bahin, PM Awas)", style: TextStyle(fontSize: 12)),
                                 subtitle: const Text("Enrolled in state or central welfare DBT", style: TextStyle(fontSize: 9.5)),
                                 value: _state.onlyWelfareBeneficiaries,
-                                activeColor: const Color(0xFF6256D9),
+                                activeColor: widget.c.primary,
                                 onChanged: (v) => setState(() => _state.onlyWelfareBeneficiaries = v),
                               ),
                             ],
@@ -340,7 +345,7 @@ class _VoterFilterSheetState extends State<VoterFilterSheet> {
               icon: const Icon(Icons.check_rounded, size: 18),
               label: Text("Apply Filters ($_activeCount Active)", style: const TextStyle(fontWeight: FontWeight.bold)),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF6256D9),
+                backgroundColor: widget.c.primary,
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               ),
@@ -368,11 +373,11 @@ class _VoterFilterSheetState extends State<VoterFilterSheet> {
           color: c.scaffoldBg,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: selectedItems.isNotEmpty ? const Color(0xFF6256D9).withOpacity(0.5) : c.cardBorder,
+            color: selectedItems.isNotEmpty ? c.primary.withOpacity(0.5) : c.cardBorder,
           ),
         ),
         child: ExpansionTile(
-          leading: Icon(icon, color: selectedItems.isNotEmpty ? const Color(0xFF6256D9) : c.textSecondary, size: 20),
+          leading: Icon(icon, color: selectedItems.isNotEmpty ? c.primary : c.textSecondary, size: 20),
           title: Text(
             title,
             style: TextStyle(
@@ -387,7 +392,7 @@ class _VoterFilterSheetState extends State<VoterFilterSheet> {
             style: TextStyle(
               fontSize: 9.5,
               fontWeight: selectedItems.isNotEmpty ? FontWeight.bold : FontWeight.normal,
-              color: selectedItems.isNotEmpty ? const Color(0xFF6256D9) : c.textSecondary,
+              color: selectedItems.isNotEmpty ? c.primary : c.textSecondary,
             ),
           ),
           children: [
@@ -401,16 +406,16 @@ class _VoterFilterSheetState extends State<VoterFilterSheet> {
                   return FilterChip(
                     label: Text(opt),
                     selected: isSel,
-                    selectedColor: const Color(0xFF6256D9).withOpacity(0.18),
+                    selectedColor: c.primary.withOpacity(0.18),
                     backgroundColor: c.cardBg,
-                    checkmarkColor: const Color(0xFF6256D9),
+                    checkmarkColor: c.primary,
                     labelStyle: TextStyle(
                       fontSize: 10.5,
                       fontWeight: isSel ? FontWeight.bold : FontWeight.w500,
-                      color: isSel ? const Color(0xFF6256D9) : c.textPrimary,
+                      color: isSel ? c.primary : c.textPrimary,
                     ),
                     side: BorderSide(
-                      color: isSel ? const Color(0xFF6256D9) : c.cardBorder,
+                      color: isSel ? c.primary : c.cardBorder,
                     ),
                     onSelected: (_) => onToggle(opt),
                   );

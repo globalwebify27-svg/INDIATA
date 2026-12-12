@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../shared/api/repositories/portal_repositories.dart';
 import '../../../core/theme/candidate_theme.dart';
 import '../../../core/constants/app_constants.dart';
 import '../models/karyakarta_app_config_model.dart';
@@ -517,6 +518,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           child: const Text("Save Profile Changes", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
         ),
 
+        const SizedBox(height: 16),
+        _buildLiveApiReadinessCard(c),
+
         const SizedBox(height: 20),
       ],
     );
@@ -651,6 +655,94 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: const Text("Revoke", style: TextStyle(color: Colors.red, fontSize: 10.5)),
           ),
       ],
+    );
+  }
+
+  Widget _buildLiveApiReadinessCard(CandidateColors c) {
+    final registry = PortalRepositoryRegistry();
+    final cfg = registry.apiClient.config;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: c.cardBg,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: c.borderColor),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                "LIVE API REPOSITORY READINESS",
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w900,
+                  color: c.textSecondary,
+                  letterSpacing: 0.7,
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(
+                  color: (cfg.liveApiEnabled ? c.green : c.amber).withOpacity(0.14),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  cfg.liveApiEnabled ? "LIVE SYNC ON" : "DEMO / OFFLINE",
+                  style: TextStyle(
+                    fontSize: 9,
+                    fontWeight: FontWeight.bold,
+                    color: cfg.liveApiEnabled ? c.green : c.amber,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            "Endpoint: ${cfg.baseUrl}",
+            style: TextStyle(fontSize: 11, fontFamily: 'monospace', color: c.textPrimary),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    setState(() => cfg.liveApiEnabled = !cfg.liveApiEnabled);
+                  },
+                  icon: Icon(Icons.swap_horiz_rounded, size: 15, color: c.primary),
+                  label: Text(
+                    cfg.liveApiEnabled ? "Use Demo Fallback" : "Enable Live Sync",
+                    style: TextStyle(fontSize: 11, color: c.primary),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton(
+                onPressed: () async {
+                  final ok = await registry.auth.checkHealth();
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      backgroundColor: ok ? c.green : c.amber,
+                      content: Text(
+                        ok
+                            ? "Backend /health reachable at ${cfg.baseUrl}"
+                            : "Backend unreachable (${cfg.baseUrl}); offline demo cache active.",
+                      ),
+                    ),
+                  );
+                },
+                style: ElevatedButton.styleFrom(backgroundColor: c.primary),
+                child: const Text("Test /health", style: TextStyle(fontSize: 11, color: Colors.white)),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

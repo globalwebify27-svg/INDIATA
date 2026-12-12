@@ -92,7 +92,7 @@ class _BloDirectoryScreenState extends State<BloDirectoryScreen> {
                 const SnackBar(content: Text("Liaison note saved successfully.")),
               );
             },
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF6256D9)),
+            style: ElevatedButton.styleFrom(backgroundColor: widget.c.primary),
             child: const Text("Save Note", style: TextStyle(color: Colors.white)),
           ),
         ],
@@ -133,22 +133,22 @@ class _BloDirectoryScreenState extends State<BloDirectoryScreen> {
                   margin: const EdgeInsets.only(bottom: 10),
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF6256D9).withOpacity(0.12),
+                    color: c.primary.withOpacity(0.12),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: const Color(0xFF6256D9).withOpacity(0.3)),
+                    border: Border.all(color: c.primary.withOpacity(0.3)),
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.verified_user_rounded, size: 14, color: Color(0xFF6256D9)),
+                      Icon(Icons.verified_user_rounded, size: 14, color: c.primary),
                       const SizedBox(width: 6),
-                      const Expanded(
+                      Expanded(
                         child: Text(
                           "CONSTITUENCY SCOPE: 215 - KASBA PETH (BOOTHS 1-215)",
                           style: TextStyle(
                             fontSize: 9,
                             fontWeight: FontWeight.w900,
                             letterSpacing: 0.6,
-                            color: Color(0xFF6256D9),
+                            color: c.primary,
                           ),
                         ),
                       ),
@@ -173,7 +173,7 @@ class _BloDirectoryScreenState extends State<BloDirectoryScreen> {
                   decoration: InputDecoration(
                     hintText: "Search BLO Name, Booth #, Phone...",
                     hintStyle: TextStyle(fontSize: 12, color: c.textMuted),
-                    prefixIcon: const Icon(Icons.search_rounded, size: 20, color: Color(0xFF6256D9)),
+                    prefixIcon: Icon(Icons.search_rounded, size: 20, color: c.primary),
                     suffixIcon: _searchController.text.isNotEmpty
                         ? IconButton(
                             icon: const Icon(Icons.clear_rounded, size: 18),
@@ -284,19 +284,19 @@ class _BloDirectoryScreenState extends State<BloDirectoryScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF4F46E5).withOpacity(0.12),
+                  color: c.primary.withOpacity(0.12),
                   borderRadius: BorderRadius.circular(6),
                 ),
-                child: const Text(
+                child: Text(
                   "ECI GOVT BLO",
-                  style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: Color(0xFF6366F1)),
+                  style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: c.primary),
                 ),
               ),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
                   blo.boothRange,
-                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: c.textPrimary),
                 ),
               ),
             ],
@@ -344,7 +344,7 @@ class _BloDirectoryScreenState extends State<BloDirectoryScreen> {
                 _revisionMini("Form 6", "${blo.form6ApprovedCount} / ${blo.form6NewVotersCount}", const Color(0xFF10B981)),
                 _revisionMini("Form 7", "${blo.form7DeletionsCount} Deletions", const Color(0xFFEF4444)),
                 _revisionMini("Form 8", "${blo.form8CorrectionsCount} Updates", const Color(0xFFF59E0B)),
-                _revisionMini("Electorate", "${blo.totalVotersInCharge}", const Color(0xFF6366F1)),
+                _revisionMini("Electorate", "${blo.totalVotersInCharge}", c.primary),
               ],
             ),
           ),
@@ -430,7 +430,7 @@ class _BloDirectoryScreenState extends State<BloDirectoryScreen> {
                 onPressed: () => _editLiaisonNote(blo),
                 icon: const Icon(Icons.edit_note_rounded, size: 16),
                 label: const Text("Liaison Note", style: TextStyle(fontSize: 10.5)),
-                style: TextButton.styleFrom(foregroundColor: const Color(0xFF4F46E5)),
+                style: TextButton.styleFrom(foregroundColor: c.primary),
               ),
             ],
           ),

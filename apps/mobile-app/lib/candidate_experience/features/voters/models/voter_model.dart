@@ -1,8 +1,64 @@
 enum VoterSentiment {
-  favorable, // Supporter (Green)
-  swing,      // Neutral / Persuadable (Amber)
-  opposition, // Opponent (Rose)
-  unclassified,
+  strongSupporter, // STRONG_SUPPORTER (Emerald)
+  leaningSupporter, // LEANING_SUPPORTER (Teal)
+  neutral, // NEUTRAL (Amber)
+  leaningOpposition, // LEANING_OPPOSITION (Orange)
+  strongOpposition, // STRONG_OPPOSITION (Rose)
+}
+
+extension VoterSentimentX on VoterSentiment {
+  String get code {
+    switch (this) {
+      case VoterSentiment.strongSupporter:
+        return 'STRONG_SUPPORTER';
+      case VoterSentiment.leaningSupporter:
+        return 'LEANING_SUPPORTER';
+      case VoterSentiment.neutral:
+        return 'NEUTRAL';
+      case VoterSentiment.leaningOpposition:
+        return 'LEANING_OPPOSITION';
+      case VoterSentiment.strongOpposition:
+        return 'STRONG_OPPOSITION';
+    }
+  }
+
+  String get label {
+    switch (this) {
+      case VoterSentiment.strongSupporter:
+        return 'Strong Supporter';
+      case VoterSentiment.leaningSupporter:
+        return 'Leaning Supporter';
+      case VoterSentiment.neutral:
+        return 'Neutral';
+      case VoterSentiment.leaningOpposition:
+        return 'Leaning Opposition';
+      case VoterSentiment.strongOpposition:
+        return 'Strong Opposition';
+    }
+  }
+
+  static VoterSentiment fromCode(String raw) {
+    switch (raw.trim().toUpperCase()) {
+      case 'STRONG_SUPPORTER':
+      case 'SUPPORTER':
+      case 'FAVORABLE':
+        return VoterSentiment.strongSupporter;
+      case 'LEANING_SUPPORTER':
+        return VoterSentiment.leaningSupporter;
+      case 'LEANING_OPPOSITION':
+        return VoterSentiment.leaningOpposition;
+      case 'STRONG_OPPOSITION':
+      case 'OPPONENT':
+      case 'OPPOSITION':
+        return VoterSentiment.strongOpposition;
+      case 'NEUTRAL':
+      case 'DOUBTFUL':
+      case 'UNDECIDED':
+      case 'SWING':
+      default:
+        return VoterSentiment.neutral;
+    }
+  }
 }
 
 enum VoterGender {
@@ -33,6 +89,23 @@ class FamilyMember {
     this.isHead = false,
     required this.epic,
   });
+
+  FamilyMember copyWith({
+    VoterSentiment? sentiment,
+    bool? isHead,
+  }) {
+    return FamilyMember(
+      id: id,
+      name: name,
+      nameMr: nameMr,
+      relation: relation,
+      age: age,
+      gender: gender,
+      sentiment: sentiment ?? this.sentiment,
+      isHead: isHead ?? this.isHead,
+      epic: epic,
+    );
+  }
 }
 
 class WelfareSchemeItem {
@@ -124,9 +197,11 @@ class VoterModel {
   final int votingLikelihoodPct;
   final bool isKeyInfluencer;
 
-  // 7. Family Hierarchy
+  // 7. Family Hierarchy & Kutumb Pramukh
   final String familyId;
   final bool isHeadOfFamily;
+  final String kutumbPramukhSource; // AUTO | MANUAL
+  final bool kutumbPramukhLocked;
   final List<FamilyMember> familyMembers;
 
   // 8. Doorstep Survey History
@@ -156,12 +231,14 @@ class VoterModel {
   final String strategyNotes;
   final List<String> tags;
 
-  // 14. Polling Day Turnout (LPIANE)
+  // 14. Polling Day Turnout & Audit Trail
   final bool hasVoted;
   final String? votedAt;
+  final List<Map<String, String>> votingAuditTrail;
 
   // Convenience getters for profile & UI
   bool get isStarVoter => isKeyInfluencer;
+  bool get isKutumbPramukh => isHeadOfFamily;
   String get address => "$houseNumber, $buildingOrChawl, $street, $area";
   String get caste => communityGroup.isNotEmpty ? communityGroup : subCaste;
   String get occupation => "Business / Retail";
@@ -200,6 +277,8 @@ class VoterModel {
     this.isKeyInfluencer = false,
     required this.familyId,
     this.isHeadOfFamily = false,
+    this.kutumbPramukhSource = "AUTO",
+    this.kutumbPramukhLocked = false,
     this.familyMembers = const [],
     required this.isSurveyed,
     this.surveyDate,
@@ -218,16 +297,31 @@ class VoterModel {
     this.tags = const [],
     this.hasVoted = false,
     this.votedAt,
+    this.votingAuditTrail = const [],
   });
 
   VoterModel copyWith({
+    String? name,
+    String? nameMr,
+    int? age,
+    String? mobile,
+    String? whatsapp,
+    String? communityGroup,
     VoterSentiment? sentiment,
+    bool? isHeadOfFamily,
+    String? kutumbPramukhSource,
+    bool? kutumbPramukhLocked,
+    List<FamilyMember>? familyMembers,
+    bool? isSurveyed,
+    String? surveyDate,
+    String? surveyorNotes,
     bool? isSlipDistributed,
     String? slipDistributedAt,
     String? strategyNotes,
     List<String>? tags,
     bool? hasVoted,
     String? votedAt,
+    List<Map<String, String>>? votingAuditTrail,
   }) {
     return VoterModel(
       id: id,
@@ -235,15 +329,15 @@ class VoterModel {
       serialNumber: serialNumber,
       boothNumber: boothNumber,
       constituency: constituency,
-      name: name,
-      nameMr: nameMr,
-      age: age,
+      name: name ?? this.name,
+      nameMr: nameMr ?? this.nameMr,
+      age: age ?? this.age,
       gender: gender,
       dob: dob,
       guardianName: guardianName,
       guardianRelation: guardianRelation,
-      mobile: mobile,
-      whatsapp: whatsapp,
+      mobile: mobile ?? this.mobile,
+      whatsapp: whatsapp ?? this.whatsapp,
       alternatePhone: alternatePhone,
       email: email,
       isPhoneVerified: isPhoneVerified,
@@ -253,7 +347,7 @@ class VoterModel {
       area: area,
       landmark: landmark,
       pincode: pincode,
-      communityGroup: communityGroup,
+      communityGroup: communityGroup ?? this.communityGroup,
       subCaste: subCaste,
       primaryLanguage: primaryLanguage,
       sentiment: sentiment ?? this.sentiment,
@@ -261,14 +355,16 @@ class VoterModel {
       votingLikelihoodPct: votingLikelihoodPct,
       isKeyInfluencer: isKeyInfluencer,
       familyId: familyId,
-      isHeadOfFamily: isHeadOfFamily,
-      familyMembers: familyMembers,
-      isSurveyed: isSurveyed,
-      surveyDate: surveyDate,
+      isHeadOfFamily: isHeadOfFamily ?? this.isHeadOfFamily,
+      kutumbPramukhSource: kutumbPramukhSource ?? this.kutumbPramukhSource,
+      kutumbPramukhLocked: kutumbPramukhLocked ?? this.kutumbPramukhLocked,
+      familyMembers: familyMembers ?? this.familyMembers,
+      isSurveyed: isSurveyed ?? this.isSurveyed,
+      surveyDate: surveyDate ?? this.surveyDate,
       surveyorKaryakarta: surveyorKaryakarta,
       surveyorContact: surveyorContact,
       surveyGpsCoordinates: surveyGpsCoordinates,
-      surveyorNotes: surveyorNotes,
+      surveyorNotes: surveyorNotes ?? this.surveyorNotes,
       welfareSchemes: welfareSchemes,
       grievances: grievances,
       outreachHistory: outreachHistory,
@@ -280,6 +376,7 @@ class VoterModel {
       tags: tags ?? this.tags,
       hasVoted: hasVoted ?? this.hasVoted,
       votedAt: votedAt ?? this.votedAt,
+      votingAuditTrail: votingAuditTrail ?? this.votingAuditTrail,
     );
   }
 }

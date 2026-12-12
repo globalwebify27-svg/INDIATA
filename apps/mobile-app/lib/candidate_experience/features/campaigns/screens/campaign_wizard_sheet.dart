@@ -138,7 +138,7 @@ class _CampaignWizardSheetState extends State<CampaignWizardSheet> {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.campaign_rounded, color: Color(0xFF4F46E5), size: 24),
+                  Icon(Icons.campaign_rounded, color: c.primary, size: 24),
                   const SizedBox(width: 8),
                   Text(
                     "7-Step Campaign Wizard",
@@ -165,7 +165,7 @@ class _CampaignWizardSheetState extends State<CampaignWizardSheet> {
                   margin: const EdgeInsets.symmetric(horizontal: 2),
                   height: 4,
                   decoration: BoxDecoration(
-                    color: isDone || isCurrent ? const Color(0xFF4F46E5) : c.cardBorder,
+                    color: isDone || isCurrent ? c.primary : c.cardBorder,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -175,11 +175,11 @@ class _CampaignWizardSheetState extends State<CampaignWizardSheet> {
           const SizedBox(height: 6),
           Text(
             "STEP $_currentStep OF 7: ${_getStepTitle(_currentStep)}",
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 10,
               fontWeight: FontWeight.w900,
               letterSpacing: 1.1,
-              color: Color(0xFF6366F1),
+              color: c.primary,
             ),
           ),
           const Divider(height: 20),
@@ -213,7 +213,7 @@ class _CampaignWizardSheetState extends State<CampaignWizardSheet> {
                 child: ElevatedButton(
                   onPressed: _nextStep,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF4F46E5),
+                    backgroundColor: c.primary,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -345,9 +345,9 @@ class _CampaignWizardSheetState extends State<CampaignWizardSheet> {
         child: Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: isSel ? const Color(0xFF4F46E5).withOpacity(0.1) : c.cardBg,
+            color: isSel ? c.primary.withOpacity(0.1) : c.cardBg,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: isSel ? const Color(0xFF4F46E5) : c.cardBorder, width: isSel ? 2 : 1),
+            border: Border.all(color: isSel ? c.primary : c.cardBorder, width: isSel ? 2 : 1),
           ),
           child: Row(
             children: [
@@ -360,7 +360,7 @@ class _CampaignWizardSheetState extends State<CampaignWizardSheet> {
                   ],
                 ),
               ),
-              if (isSel) const Icon(Icons.check_circle_rounded, color: Color(0xFF4F46E5), size: 20),
+              if (isSel) Icon(Icons.check_circle_rounded, color: c.primary, size: 20),
             ],
           ),
         ),
@@ -397,9 +397,9 @@ class _CampaignWizardSheetState extends State<CampaignWizardSheet> {
         child: Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: isSel ? const Color(0xFF4F46E5).withOpacity(0.1) : c.cardBg,
+            color: isSel ? c.primary.withOpacity(0.1) : c.cardBg,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: isSel ? const Color(0xFF4F46E5) : c.cardBorder, width: isSel ? 2 : 1),
+            border: Border.all(color: isSel ? c.primary : c.cardBorder, width: isSel ? 2 : 1),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -415,7 +415,7 @@ class _CampaignWizardSheetState extends State<CampaignWizardSheet> {
               ),
               Text(
                 "${(count / 1000).toStringAsFixed(1)}k",
-                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: Color(0xFF4F46E5)),
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: c.primary),
               ),
             ],
           ),
@@ -473,7 +473,7 @@ class _CampaignWizardSheetState extends State<CampaignWizardSheet> {
   Widget _tagChip(String tag) {
     return ActionChip(
       label: Text(tag, style: const TextStyle(fontSize: 10, fontFamily: 'monospace')),
-      backgroundColor: const Color(0xFF4F46E5).withOpacity(0.12),
+      backgroundColor: CandidateColors.primaryLight.withOpacity(0.12),
       onPressed: () {
         _messageController.text += " $tag ";
       },
@@ -616,7 +616,7 @@ class _CampaignWizardSheetState extends State<CampaignWizardSheet> {
           subtitle: const Text("Queues message batch directly to carrier cluster", style: TextStyle(fontSize: 11)),
           value: true,
           groupValue: _sendImmediately,
-          activeColor: const Color(0xFF4F46E5),
+          activeColor: c.primary,
           onChanged: (v) => setState(() => _sendImmediately = v ?? true),
         ),
         RadioListTile<bool>(
@@ -624,7 +624,7 @@ class _CampaignWizardSheetState extends State<CampaignWizardSheet> {
           subtitle: const Text("Optimal morning engagement window", style: TextStyle(fontSize: 11)),
           value: false,
           groupValue: _sendImmediately,
-          activeColor: const Color(0xFF4F46E5),
+          activeColor: c.primary,
           onChanged: (v) => setState(() => _sendImmediately = v ?? false),
         ),
         const SizedBox(height: 16),

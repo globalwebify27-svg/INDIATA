@@ -4,8 +4,16 @@ import '../core/components/candidate_app_bar.dart';
 import 'candidate_drawer.dart';
 import '../features/dashboard/dashboard_screen.dart';
 import '../features/voters/voters_screen.dart';
+import '../features/voters/models/voter_model.dart';
 import '../features/voters/screens/voter_profile_screen.dart';
 import '../features/voters/data/voters_mock_data.dart';
+import '../../shared/design_system/portal_tokens.dart';
+import '../../shared/portal_modules/live_polling_module.dart';
+import '../../shared/portal_modules/live_queue_module.dart';
+import '../../shared/portal_modules/harkat_objections_module.dart';
+import '../../shared/portal_modules/households_influencers_module.dart';
+import '../../shared/portal_modules/slip_analytics_module.dart';
+import '../../shared/portal_modules/knowledge_compliance_pr_modules.dart';
 import '../features/field_operations/field_operations_screen.dart';
 import '../features/campaigns/campaigns_screen.dart';
 import '../features/more/more_menu_screen.dart';
@@ -220,10 +228,10 @@ class _MainNavigationScaffoldState extends State<MainNavigationScaffold> {
               if (actionKey == "VIEW_SWING_BOOTHS" ||
                   actionKey == "OPEN_VOTERS" ||
                   actionKey == "VIEW_BENEFICIARIES") {
-                _navigateToTab(1);
+                _navigateToTab(0);
               } else if (actionKey == "OPEN_FIELD_MAP" ||
                   actionKey == "DEPLOY_WORKERS") {
-                _navigateToTab(2);
+                _navigateToTab(1);
               } else if (actionKey == "LAUNCH_CAMPAIGN" ||
                   actionKey == "BROADCAST_LADKI_BAHIN") {
                 _navigateToTab(3);
@@ -299,6 +307,141 @@ class _MainNavigationScaffoldState extends State<MainNavigationScaffold> {
             c: widget.c,
             isDark: widget.isDark,
             onNavigateTab: _navigateToTab,
+          ),
+        ),
+      );
+      return;
+    }
+
+    if (moduleKey == "live_polling" || moduleKey == "Live Polling") {
+      final targets = VotersMockData.voters
+          .map(
+            (v) => SharedPollingVoterTarget(
+              id: v.id,
+              name: v.name,
+              boothNumber: '${v.boothNumber}',
+              phone: v.mobile,
+              hasVoted: v.hasVoted,
+              classificationCode: v.sentiment.code,
+            ),
+          )
+          .toList();
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => LivePollingModuleScreen(
+            tokens: PortalTokens.candidate(widget.isDark),
+            isCandidateMode: true,
+            voters: targets,
+          ),
+        ),
+      );
+      return;
+    }
+
+    if (moduleKey == "live_queue" || moduleKey == "Live Queue & Alerts") {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => LiveQueueModuleScreen(
+            tokens: PortalTokens.candidate(widget.isDark),
+            isCandidateMode: true,
+          ),
+        ),
+      );
+      return;
+    }
+
+    if (moduleKey == "households" || moduleKey == "Households & Influencers") {
+      final households = VotersMockData.voters
+          .where((v) => v.isHeadOfFamily)
+          .map(
+            (v) => SharedHouseholdCardData(
+              familyId: v.familyId,
+              boothNumber: '${v.boothNumber}',
+              houseNo: v.houseNumber,
+              headName: v.name,
+              membersCount: v.familyMembers.isEmpty ? 1 : v.familyMembers.length,
+              supportersCount: v.familyMembers
+                  .where((m) => m.sentiment == VoterSentiment.strongSupporter ||
+                      m.sentiment == VoterSentiment.leaningSupporter)
+                  .length,
+              dominantSentimentCode: v.sentiment.code,
+            ),
+          )
+          .toList();
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => HouseholdsInfluencersModuleScreen(
+            tokens: PortalTokens.candidate(widget.isDark),
+            isCandidateMode: true,
+            households: households,
+          ),
+        ),
+      );
+      return;
+    }
+
+    if (moduleKey == "harkat" || moduleKey == "Claims & Objections (Harkat)") {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => HarkatObjectionsModuleScreen(
+            tokens: PortalTokens.candidate(widget.isDark),
+            isCandidateMode: true,
+          ),
+        ),
+      );
+      return;
+    }
+
+    if (moduleKey == "slip_analytics" || moduleKey == "Slip Distribution Analytics") {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => SlipAnalyticsModuleScreen(
+            tokens: PortalTokens.candidate(widget.isDark),
+            isCandidateMode: true,
+          ),
+        ),
+      );
+      return;
+    }
+
+    if (moduleKey == "knowledge_center" || moduleKey == "Knowledge Center & Forms") {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => KnowledgeCenterModuleScreen(
+            tokens: PortalTokens.candidate(widget.isDark),
+            isCandidateMode: true,
+          ),
+        ),
+      );
+      return;
+    }
+
+    if (moduleKey == "compliance" || moduleKey == "ECI Expense & DPDP") {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ComplianceGuardrailModuleScreen(
+            tokens: PortalTokens.candidate(widget.isDark),
+            isCandidateMode: true,
+          ),
+        ),
+      );
+      return;
+    }
+
+    if (moduleKey == "pr_office" || moduleKey == "PR Office CRM") {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => PrOfficeCrmModuleScreen(
+            tokens: PortalTokens.candidate(widget.isDark),
+            isCandidateMode: true,
           ),
         ),
       );
@@ -564,7 +707,6 @@ class _MainNavigationScaffoldState extends State<MainNavigationScaffold> {
     required CandidateColors c,
   }) {
     final isSelected = _currentTab == index;
-    final isDark = widget.isDark;
 
     if (isCenter) {
       return Expanded(
@@ -576,26 +718,24 @@ class _MainNavigationScaffoldState extends State<MainNavigationScaffold> {
             padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 4),
             decoration: BoxDecoration(
               gradient: isSelected
-                  ? LinearGradient(
-                      colors: isDark
-                          ? const [Color(0xFF6256D9), Color(0xFFA855F7)]
-                          : const [Color(0xFF4F46E5), Color(0xFF7C3AED)],
+                  ? const LinearGradient(
+                      colors: [Color(0xFF2563EB), Color(0xFF1D61E0)],
                     )
                   : null,
               color: isSelected
                   ? null
-                  : (isDark ? const Color(0xFF202026) : const Color(0xFFEDE9FE)),
+                  : c.softBlue,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
                 color: isSelected
                     ? c.primary
-                    : (isDark ? const Color(0xFF272732) : const Color(0xFFE5E1F8)),
+                    : c.borderColor,
                 width: 1.2,
               ),
               boxShadow: isSelected
                   ? [
                       BoxShadow(
-                        color: const Color(0xFF6256D9).withOpacity(0.35),
+                        color: c.primary.withOpacity(0.3),
                         blurRadius: 8,
                         offset: const Offset(0, 2),
                       ),
@@ -610,7 +750,7 @@ class _MainNavigationScaffoldState extends State<MainNavigationScaffold> {
                   size: 21,
                   color: isSelected
                       ? Colors.white
-                      : (isDark ? const Color(0xFFA855F7) : const Color(0xFF6256D9)),
+                      : c.primary,
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -621,7 +761,7 @@ class _MainNavigationScaffoldState extends State<MainNavigationScaffold> {
                     fontWeight: FontWeight.w900,
                     color: isSelected
                         ? Colors.white
-                        : (isDark ? const Color(0xFFA855F7) : const Color(0xFF6256D9)),
+                        : c.primary,
                   ),
                 ),
               ],
@@ -640,14 +780,12 @@ class _MainNavigationScaffoldState extends State<MainNavigationScaffold> {
           padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
           decoration: BoxDecoration(
             color: isSelected
-                ? (isDark ? const Color(0xFF272732) : const Color(0xFFEDE9FE))
+                ? c.softBlue
                 : Colors.transparent,
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
               color: isSelected
-                  ? (isDark
-                      ? const Color(0xFFA855F7).withOpacity(0.5)
-                      : const Color(0xFF6256D9).withOpacity(0.35))
+                  ? c.primary.withOpacity(0.45)
                   : Colors.transparent,
               width: 1,
             ),

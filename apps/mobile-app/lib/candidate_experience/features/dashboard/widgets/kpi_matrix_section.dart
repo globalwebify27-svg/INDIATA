@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import '../../../core/theme/candidate_theme.dart';
-import '../../../core/components/kpi_card.dart';
 import '../models/telemetry_kpi.dart';
 
 class KPIMatrixSection extends StatefulWidget {
@@ -74,7 +73,7 @@ class _KPIMatrixSectionState extends State<KPIMatrixSection> {
       // 20-22: Outreach & Projection
       _item("WhatsApp Sent", _fmt(k.whatsappBroadcasts), Icons.chat_rounded, const Color(0xFF22C55E), "94.2% delivery rate", "Outreach"),
       _item("AI Voice Calls", _fmt(k.aiVoiceCalls), Icons.record_voice_over_rounded, const Color(0xFF6366F1), "Avg duration: 42s", "Outreach"),
-      _item("Projected Turnout", "${k.projectedTurnoutPct}%", Icons.trending_up_rounded, const Color(0xFF4F46E5), "Target: 70.0%", "Outreach"),
+      _item("Projected Turnout", "${k.projectedTurnoutPct}%", Icons.trending_up_rounded, c.primary, "Target: 70.0%", "Outreach"),
     ];
 
     if (_selectedCategoryIndex == 0) {
@@ -102,7 +101,7 @@ class _KPIMatrixSectionState extends State<KPIMatrixSection> {
                 child: ChoiceChip(
                   label: Text(_categories[idx]),
                   selected: isSel,
-                  selectedColor: const Color(0xFF4F46E5),
+                  selectedColor: c.primary,
                   backgroundColor: c.cardBg,
                   labelStyle: TextStyle(
                     fontSize: 11,
@@ -110,7 +109,7 @@ class _KPIMatrixSectionState extends State<KPIMatrixSection> {
                     color: isSel ? Colors.white : c.textSecondary,
                   ),
                   side: BorderSide(
-                    color: isSel ? const Color(0xFF4F46E5) : c.cardBorder,
+                    color: isSel ? c.primary : c.cardBorder,
                   ),
                   onSelected: (val) {
                     if (val) setState(() => _selectedCategoryIndex = idx);

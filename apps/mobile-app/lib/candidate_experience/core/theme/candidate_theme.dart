@@ -1,88 +1,71 @@
 import 'package:flutter/material.dart';
+import '../../../shared/design_system/portal_tokens.dart';
 
 class CandidateColors {
   final bool isDark;
-  const CandidateColors(this.isDark);
+  final PortalTokens _tokens;
 
-  // Brand Palettes - Vibrant Violet & Neon AI Accents
+  CandidateColors(this.isDark) : _tokens = PortalTokens.candidate(isDark);
+
+  // Candidate Web Portal Master Palette (`apps/web/src/app/globals.css`)
+  static const Color primaryLight = Color(0xFF2087FE);
+  static const Color primaryDark = Color(0xFF1D61E0);
+  static const Color primaryHover = Color(0xFF2563EB);
+  static const Color secondaryLight = Color(0xFF12CF94);
+  static const Color secondaryDark = Color(0xFF10B981);
+  static const Color warningLight = Color(0xFFFC7C36);
+  static const Color warningDark = Color(0xFFF59E0B);
+
+  // Obsidian Sidebar Tokens (`apps/web/src/components/layout/sidebar.tsx`)
+  static const Color sidebarBg = Color(0xFF080D16);
+  static const Color sidebarBorder = Color(0xFF29364A);
+  static const Color sidebarActive = Color(0xFF1D61E0);
+
+  // Reserved AI / Directive Accent Tokens (`apps/web/src/components/layout/header.tsx`)
   static const Color brandViolet = Color(0xFF6256D9);
   static const Color violetDeep = Color(0xFF4F46E5);
   static const Color violetNeon = Color(0xFFA855F7);
   static const Color violetLight = Color(0xFF7C3AED);
-  static const Color charcoalDark = Color(0xFF09090B);
-  static const Color charcoalSurface = Color(0xFF141417);
-  static const Color charcoalElevated = Color(0xFF202026);
 
-  // Backward compatibility aliases
-  static const Color navyDark = Color(0xFF141417);
-  static const Color navyDeep = Color(0xFF202026);
-  static const Color indigoAccent = Color(0xFF6256D9);
-  static const Color royalBlue = Color(0xFF6256D9);
+  // Backward compatibility aliases mapped to Candidate Web Slate Surfaces
+  static const Color navyDark = Color(0xFF101827);
+  static const Color navyDeep = Color(0xFF151E2D);
+  static const Color charcoalDark = Color(0xFF101827);
+  static const Color charcoalSurface = Color(0xFF151E2D);
+  static const Color charcoalElevated = Color(0xFF1B2638);
+  static const Color indigoAccent = Color(0xFF1D61E0);
+  static const Color royalBlue = Color(0xFF2087FE);
 
-  // Adaptive Surfaces
-  Color get scaffoldBg => isDark ? const Color(0xFF09090B) : const Color(0xFFF6F5FF);
-  Color get cardBg => isDark ? const Color(0xFF141417) : Colors.white;
-  Color get surfaceElevated => isDark ? const Color(0xFF202026) : const Color(0xFFEDE9FE);
-  Color get borderColor => isDark ? const Color(0xFF272732) : const Color(0xFFE5E1F8);
-  Color get cardBorder => borderColor;
-  Color get appBarBg => isDark ? const Color(0xFF141417) : Colors.white;
-  
+  // Adaptive Web-Matched Surfaces
+  Color get scaffoldBg => _tokens.scaffoldBg;
+  Color get cardBg => _tokens.cardBg;
+  Color get surfaceElevated => _tokens.surfaceElevated;
+  Color get softBlue => _tokens.softBlue;
+  Color get borderColor => _tokens.border;
+  Color get cardBorder => _tokens.border;
+  Color get appBarBg => _tokens.appBarBg;
+
   // Typography
-  Color get textPrimary => isDark ? const Color(0xFFF4F4F5) : const Color(0xFF18181B);
-  Color get textSecondary => isDark ? const Color(0xFFA1A1AA) : const Color(0xFF52525B);
-  Color get textMuted => isDark ? const Color(0xFF71717A) : const Color(0xFF8B8BA3);
+  Color get textPrimary => _tokens.textPrimary;
+  Color get textSecondary => _tokens.textSecondary;
+  Color get textMuted => _tokens.textMuted;
 
-  // Status Colors
-  Color get primary => isDark ? violetNeon : brandViolet;
-  Color get indigo => isDark ? violetNeon : brandViolet;
-  Color get accentIndigo => isDark ? violetLight : violetDeep;
-  Color get green => isDark ? const Color(0xFF10B981) : const Color(0xFF059669);
-  Color get amber => isDark ? const Color(0xFFF59E0B) : const Color(0xFFD97706);
-  Color get red => isDark ? const Color(0xFFEF4444) : const Color(0xFFDC2626);
-  Color get cyan => isDark ? const Color(0xFF06B6D4) : const Color(0xFF0891B2);
-  Color get purple => isDark ? const Color(0xFFC084FC) : const Color(0xFF9333EA);
+  // Brand & Status Colors
+  Color get primary => _tokens.primary;
+  Color get indigo => _tokens.primary;
+  Color get accentIndigo => _tokens.primaryHover;
+  Color get aiAccent => _tokens.aiAccent;
+  Color get green => _tokens.secondary;
+  Color get amber => _tokens.warning;
+  Color get red => _tokens.danger;
+  Color get cyan => _tokens.cyan;
+  Color get purple => _tokens.purple;
 }
 
 class CandidateTheme {
-  static ThemeData buildDarkTheme() {
-    return ThemeData(
-      useMaterial3: true,
-      brightness: Brightness.dark,
-      scaffoldBackgroundColor: const Color(0xFF09090B),
-      cardColor: const Color(0xFF141417),
-      dividerColor: const Color(0xFF272732),
-      colorScheme: const ColorScheme.dark(
-        primary: CandidateColors.violetNeon,
-        secondary: CandidateColors.violetLight,
-        surface: Color(0xFF141417),
-        onSurface: Color(0xFFF4F4F5),
-      ),
-      appBarTheme: const AppBarTheme(
-        backgroundColor: Color(0xFF141417),
-        foregroundColor: Color(0xFFF4F4F5),
-        elevation: 0,
-      ),
-    );
-  }
+  static ThemeData buildDarkTheme() =>
+      PortalTokens.candidate(true).toMaterialTheme();
 
-  static ThemeData buildLightTheme() {
-    return ThemeData(
-      useMaterial3: true,
-      brightness: Brightness.light,
-      scaffoldBackgroundColor: const Color(0xFFF6F5FF),
-      cardColor: Colors.white,
-      dividerColor: const Color(0xFFE5E1F8),
-      colorScheme: const ColorScheme.light(
-        primary: CandidateColors.brandViolet,
-        secondary: CandidateColors.violetLight,
-        surface: Colors.white,
-        onSurface: Color(0xFF18181B),
-      ),
-      appBarTheme: const AppBarTheme(
-        backgroundColor: Colors.white,
-        foregroundColor: Color(0xFF18181B),
-        elevation: 0,
-      ),
-    );
-  }
+  static ThemeData buildLightTheme() =>
+      PortalTokens.candidate(false).toMaterialTheme();
 }

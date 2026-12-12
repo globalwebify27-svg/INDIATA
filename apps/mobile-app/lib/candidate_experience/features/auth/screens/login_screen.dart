@@ -198,7 +198,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w500,
-                  color: const Color(0xFF6366F1),
+                  color: c.primary,
                 ),
               ),
               const SizedBox(height: 28),
@@ -220,7 +220,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 keyboardType: TextInputType.phone,
                 decoration: InputDecoration(
                   hintText: "Enter 10-digit mobile number",
-                  prefixIcon: const Icon(Icons.phone_android_rounded, color: Color(0xFF6366F1)),
+                  prefixIcon: Icon(Icons.phone_android_rounded, color: c.primary),
                   filled: true,
                   fillColor: c.cardBg,
                   contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -234,7 +234,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: Color(0xFF4F46E5), width: 2),
+                    borderSide: BorderSide(color: c.primary, width: 2),
                   ),
                 ),
               ),
@@ -257,7 +257,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 style: TextStyle(color: c.textPrimary, fontWeight: FontWeight.w600),
                 decoration: InputDecoration(
                   hintText: "Enter your secure passcode",
-                  prefixIcon: const Icon(Icons.lock_outline_rounded, color: Color(0xFF6366F1)),
+                  prefixIcon: Icon(Icons.lock_outline_rounded, color: c.primary),
                   suffixIcon: IconButton(
                     icon: Icon(
                       _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
@@ -278,7 +278,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: Color(0xFF4F46E5), width: 2),
+                    borderSide: BorderSide(color: c.primary, width: 2),
                   ),
                 ),
               ),
@@ -295,7 +295,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         height: 24,
                         child: Checkbox(
                           value: _rememberMe,
-                          activeColor: const Color(0xFF4F46E5),
+                          activeColor: c.primary,
                           onChanged: (v) => setState(() => _rememberMe = v ?? true),
                         ),
                       ),
@@ -314,9 +314,9 @@ class _LoginScreenState extends State<LoginScreen> {
                       );
                     },
                     style: TextButton.styleFrom(padding: EdgeInsets.zero),
-                    child: const Text(
+                    child: Text(
                       "Forgot Passcode?",
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF6366F1)),
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: c.primary),
                     ),
                   ),
                 ],
@@ -330,7 +330,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: ElevatedButton(
                   onPressed: _isLoading ? null : _handleLogin,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF4F46E5),
+                    backgroundColor: c.primary,
                     foregroundColor: Colors.white,
                     elevation: 3,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),

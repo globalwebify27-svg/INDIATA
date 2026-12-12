@@ -84,7 +84,7 @@ class _CampaignDetailScreenState extends State<CampaignDetailScreen> {
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.download_rounded, color: Color(0xFF4F46E5)),
+            icon: Icon(Icons.download_rounded, color: c.primary),
             tooltip: "Export Delivery CSV",
             onPressed: () {
               ScaffoldMessenger.of(context).showSnackBar(
@@ -172,7 +172,7 @@ class _CampaignDetailScreenState extends State<CampaignDetailScreen> {
               ),
               child: Column(
                 children: [
-                  _telemetryRow("Total Targeted", "${_campaign.targetCount}", 1.0, const Color(0xFF6366F1), c),
+                  _telemetryRow("Total Targeted", "${_campaign.targetCount}", 1.0, c.primary, c),
                   const SizedBox(height: 12),
                   _telemetryRow("Dispatched to Gateway", "${_campaign.dispatchedCount} (${_campaign.progressPct.toStringAsFixed(1)}%)", _campaign.targetCount > 0 ? _campaign.dispatchedCount / _campaign.targetCount : 0, channelColor, c),
                   const SizedBox(height: 12),
@@ -212,12 +212,12 @@ class _CampaignDetailScreenState extends State<CampaignDetailScreen> {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF4F46E5).withOpacity(0.12),
+                            color: c.primary.withOpacity(0.12),
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
                             "MEDIA: ${_campaign.attachmentType!.toUpperCase()}",
-                            style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: Color(0xFF6366F1)),
+                            style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: c.primary),
                           ),
                         ),
                     ],

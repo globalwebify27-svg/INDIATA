@@ -67,11 +67,11 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             height: 72,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: const Color(0xFF4F46E5).withOpacity(0.12),
-              border: Border.all(color: const Color(0xFF6366F1)),
+              color: c.primary.withOpacity(0.12),
+              border: Border.all(color: c.primary),
             ),
-            child: const Center(
-              child: Icon(Icons.lock_reset_rounded, size: 38, color: Color(0xFF4F46E5)),
+            child: Center(
+              child: Icon(Icons.lock_reset_rounded, size: 38, color: c.primary),
             ),
           ),
         ),
@@ -105,7 +105,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           style: TextStyle(color: c.textPrimary),
           decoration: InputDecoration(
             hintText: "e.g. 9876543210 or MH-215-CAND",
-            prefixIcon: const Icon(Icons.badge_outlined, color: Color(0xFF6366F1)),
+            prefixIcon: Icon(Icons.badge_outlined, color: c.primary),
             filled: true,
             fillColor: c.cardBg,
             border: OutlineInputBorder(
@@ -125,7 +125,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           child: ElevatedButton(
             onPressed: _handleReset,
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF4F46E5),
+              backgroundColor: c.primary,
               foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
@@ -159,7 +159,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           child: ElevatedButton(
             onPressed: () => Navigator.pop(context),
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF4F46E5),
+              backgroundColor: c.primary,
               foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),

@@ -116,7 +116,7 @@ class TurnoutForecastCard extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 9,
                         fontWeight: isLast ? FontWeight.bold : FontWeight.w500,
-                        color: isLast ? const Color(0xFF4F46E5) : c.textSecondary,
+                        color: isLast ? c.primary : c.textSecondary,
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -125,7 +125,7 @@ class TurnoutForecastCard extends StatelessWidget {
                       height: barHeight,
                       decoration: BoxDecoration(
                         color: isLast
-                            ? const Color(0xFF4F46E5)
+                            ? c.primary
                             : (p.actualTurnoutPct >= p.targetTurnoutPct
                                 ? const Color(0xFF10B981)
                                 : const Color(0xFFF59E0B)),

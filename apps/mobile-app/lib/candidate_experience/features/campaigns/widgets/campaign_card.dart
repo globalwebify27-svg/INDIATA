@@ -240,8 +240,8 @@ class CampaignCard extends StatelessWidget {
                     ],
                     Row(
                       children: [
-                        Text("Analytics", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: const Color(0xFF4F46E5))),
-                        const Icon(Icons.chevron_right_rounded, size: 16, color: Color(0xFF4F46E5)),
+                        Text("Analytics", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: c.primary)),
+                        Icon(Icons.chevron_right_rounded, size: 16, color: c.primary),
                       ],
                     ),
                   ],

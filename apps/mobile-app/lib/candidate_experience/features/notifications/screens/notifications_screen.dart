@@ -541,7 +541,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       decoration: BoxDecoration(
         color: item.isRead
             ? c.cardBg
-            : (widget.isDark ? const Color(0xFF141417) : const Color(0xFFF5F3FF)),
+            : c.surfaceElevated,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
           color: item.isRead ? c.cardBorder : const Color(0xFF6256D9).withOpacity(0.5),

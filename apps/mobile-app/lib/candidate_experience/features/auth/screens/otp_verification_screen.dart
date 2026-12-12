@@ -125,14 +125,14 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                 height: 72,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: const Color(0xFF4F46E5).withOpacity(0.12),
-                  border: Border.all(color: const Color(0xFF6366F1), width: 1.5),
+                  color: c.primary.withOpacity(0.12),
+                  border: Border.all(color: c.primary, width: 1.5),
                 ),
-                child: const Center(
+                child: Center(
                   child: Icon(
                     Icons.security_rounded,
                     size: 38,
-                    color: Color(0xFF4F46E5),
+                    color: c.primary,
                   ),
                 ),
               ),
@@ -192,7 +192,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: Color(0xFF4F46E5), width: 2),
+                          borderSide: BorderSide(color: c.primary, width: 2),
                         ),
                       ),
                       onChanged: (val) {
@@ -227,7 +227,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                   },
                   icon: const Icon(Icons.refresh_rounded, size: 16),
                   label: const Text("Resend Code Now"),
-                  style: TextButton.styleFrom(foregroundColor: const Color(0xFF4F46E5)),
+                  style: TextButton.styleFrom(foregroundColor: c.primary),
                 ),
               const SizedBox(height: 28),
 
@@ -238,7 +238,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                 child: ElevatedButton(
                   onPressed: _isSubmitting ? null : _submitOtp,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF4F46E5),
+                    backgroundColor: c.primary,
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),

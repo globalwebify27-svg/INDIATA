@@ -129,9 +129,9 @@ class LiveFieldMapPreviewCard extends StatelessWidget {
                       ),
 
                       // Location Pins
-                      _mapMarker(left: 45, top: 25, label: "Booth #101", color: const Color(0xFF6256D9)),
+                      _mapMarker(left: 45, top: 25, label: "Booth #101", color: c.primary),
                       _mapMarker(left: 140, top: 40, label: "Mahesh (GPS)", color: const Color(0xFF10B981), isPulsing: true),
-                      _mapMarker(left: 230, top: 30, label: "Booth #104", color: const Color(0xFF6256D9)),
+                      _mapMarker(left: 230, top: 30, label: "Booth #104", color: c.primary),
                       _mapMarker(left: 100, top: 85, label: "Issue: Water", color: const Color(0xFFEF4444)),
                       _mapMarker(left: 200, top: 80, label: "Suresh (GPS)", color: const Color(0xFF10B981), isPulsing: true),
 
@@ -206,7 +206,7 @@ class LiveFieldMapPreviewCard extends StatelessWidget {
                       children: [
                         _legendDot(const Color(0xFF10B981), "Karyakartas"),
                         const SizedBox(width: 10),
-                        _legendDot(const Color(0xFF6256D9), "Booths"),
+                        _legendDot(c.primary, "Booths"),
                         const SizedBox(width: 10),
                         _legendDot(const Color(0xFFEF4444), "Grievances"),
                       ],

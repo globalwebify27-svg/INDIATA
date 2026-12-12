@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import '../../../../shared/api/repositories/portal_repositories.dart';
 import '../models/candidate_user.dart';
 
 class CandidateAuthService extends ChangeNotifier {
@@ -82,6 +83,29 @@ class CandidateAuthService extends ChangeNotifier {
     _isLoading = true;
     notifyListeners();
 
+    final repo = PortalRepositoryRegistry();
+    if (repo.apiClient.config.liveApiEnabled) {
+      try {
+        final res = await repo.auth.login(
+          identifier: mobileOrEmail.trim(),
+          password: password,
+        );
+        final u = res['user'];
+        if (u is Map<String, dynamic>) {
+          _currentUser = demoActive.copyWith(
+            mobile: u['phone']?.toString() ?? mobileOrEmail,
+            email: u['email']?.toString() ?? demoActive.email,
+            lastLoginAt: DateTime.now(),
+          );
+          _isLoading = false;
+          notifyListeners();
+          return true;
+        }
+      } catch (_) {
+        // Fall back to deterministic demo accounts if backend is offline.
+      }
+    }
+
     await Future.delayed(const Duration(milliseconds: 600));
 
     // Match demo accounts or assign active by default
@@ -156,6 +180,7 @@ class CandidateAuthService extends ChangeNotifier {
   }
 
   void logout() {
+    PortalRepositoryRegistry().auth.logout();
     _currentUser = null;
     _pendingMobileForOtp = null;
     notifyListeners();

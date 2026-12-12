@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import '../core/theme/candidate_theme.dart';
 import '../core/constants/app_constants.dart';
 import '../features/auth/services/auth_service.dart';
-import '../features/auth/models/candidate_user.dart';
 import '../features/auth/screens/splash_screen.dart';
 import '../features/auth/screens/login_screen.dart';
 import '../features/auth/screens/status_gate_screen.dart';
@@ -16,7 +15,7 @@ class CandidateApp extends StatefulWidget {
 }
 
 class _CandidateAppState extends State<CandidateApp> {
-  ThemeMode _themeMode = ThemeMode.dark; // Executive Dark Mode by default
+  ThemeMode _themeMode = ThemeMode.light; // Matches Candidate Web Portal light default
   bool _isSplashShowing = true;
   final CandidateAuthService _authService = CandidateAuthService();
 
@@ -48,7 +47,7 @@ class _CandidateAppState extends State<CandidateApp> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: _themeMode == ThemeMode.dark ? const Color(0xFF0B1527) : Colors.white,
+        backgroundColor: _themeMode == ThemeMode.dark ? const Color(0xFF151E2D) : Colors.white,
         title: const Text("Sign Out of War Room"),
         content: const Text("Are you sure you want to sign out of the Candidate War Room?"),
         actions: [

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../core/theme/candidate_theme.dart';
 import '../../../core/constants/app_constants.dart';
-import '../services/auth_service.dart';
 
 class SplashScreen extends StatefulWidget {
   final VoidCallback onInitialized;
@@ -102,14 +101,14 @@ class _SplashScreenState extends State<SplashScreen>
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                           colors: [
-                            Color(0xFF6366F1), // Indigo
-                            Color(0xFF4338CA), // Deep Indigo
-                            Color(0xFF0F172A), // Navy
+                            Color(0xFF2087FE),
+                            Color(0xFF1D61E0),
+                            Color(0xFF0F172A),
                           ],
                         ),
                         boxShadow: [
                           BoxShadow(
-                            color: const Color(0xFF4F46E5).withOpacity(0.4),
+                            color: c.primary.withOpacity(0.4),
                             blurRadius: 28,
                             spreadRadius: 4,
                             offset: const Offset(0, 10),
@@ -146,19 +145,19 @@ class _SplashScreenState extends State<SplashScreen>
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF4F46E5).withOpacity(0.18),
+                        color: c.primary.withOpacity(0.14),
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(
-                          color: const Color(0xFF6366F1).withOpacity(0.4),
+                          color: c.primary.withOpacity(0.4),
                         ),
                       ),
-                      child: const Text(
+                      child: Text(
                         "CANDIDATE COMMAND CONSOLE",
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w800,
                           letterSpacing: 1.4,
-                          color: Color(0xFF818CF8),
+                          color: c.primary,
                         ),
                       ),
                     ),

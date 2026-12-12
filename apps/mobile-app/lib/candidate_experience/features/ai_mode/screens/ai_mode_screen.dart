@@ -183,7 +183,7 @@ class _AiModeScreenState extends State<AiModeScreen> {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: widget.isDark ? const Color(0xFF141417) : const Color(0xFFF8FAFC),
+                color: widget.c.surfaceElevated,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: widget.c.cardBorder),
               ),
@@ -251,7 +251,6 @@ class _AiModeScreenState extends State<AiModeScreen> {
   @override
   Widget build(BuildContext context) {
     final c = widget.c;
-    final isDark = widget.isDark;
 
     return Scaffold(
       backgroundColor: c.scaffoldBg,
@@ -461,7 +460,7 @@ class _AiModeScreenState extends State<AiModeScreen> {
                 child: BackdropFilter(
                   filter: ImageFilter.blur(sigmaX: 7.0, sigmaY: 7.0),
                   child: Container(
-                    color: (isDark ? const Color(0xFF09090B) : Colors.white).withOpacity(0.82),
+                    color: c.scaffoldBg.withOpacity(0.85),
                     padding: const EdgeInsets.all(24),
                     child: Center(
                       child: SingleChildScrollView(
@@ -555,7 +554,7 @@ class _AiModeScreenState extends State<AiModeScreen> {
                               Container(
                                 padding: const EdgeInsets.all(12),
                                 decoration: BoxDecoration(
-                                  color: isDark ? const Color(0xFF141417) : const Color(0xFFF8FAFC),
+                                  color: c.surfaceElevated,
                                   borderRadius: BorderRadius.circular(12),
                                   border: Border.all(color: c.cardBorder),
                                 ),

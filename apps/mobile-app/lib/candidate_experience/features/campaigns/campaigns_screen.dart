@@ -205,7 +205,7 @@ class _CampaignsScreenState extends State<CampaignsScreen> {
                 style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
               ),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF6256D9),
+                backgroundColor: c.primary,
                 elevation: 2,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
@@ -224,14 +224,14 @@ class _CampaignsScreenState extends State<CampaignsScreen> {
                   child: ChoiceChip(
                     label: Text(_statusTabs[idx]),
                     selected: isSel,
-                    selectedColor: const Color(0xFF4F46E5),
+                    selectedColor: c.primary,
                     backgroundColor: c.cardBg,
                     labelStyle: TextStyle(
                       fontSize: 11,
                       fontWeight: isSel ? FontWeight.bold : FontWeight.w500,
                       color: isSel ? Colors.white : c.textSecondary,
                     ),
-                    side: BorderSide(color: isSel ? const Color(0xFF4F46E5) : c.cardBorder),
+                    side: BorderSide(color: isSel ? c.primary : c.cardBorder),
                     onSelected: (val) {
                       if (val) setState(() => _selectedStatusIndex = idx);
                     },
@@ -253,14 +253,14 @@ class _CampaignsScreenState extends State<CampaignsScreen> {
                   child: FilterChip(
                     label: Text(ch),
                     selected: isSel,
-                    selectedColor: const Color(0xFF4F46E5).withOpacity(0.15),
+                    selectedColor: c.primary.withOpacity(0.15),
                     backgroundColor: c.scaffoldBg,
                     labelStyle: TextStyle(
                       fontSize: 10.5,
                       fontWeight: isSel ? FontWeight.bold : FontWeight.w500,
-                      color: isSel ? const Color(0xFF4F46E5) : c.textSecondary,
+                      color: isSel ? c.primary : c.textSecondary,
                     ),
-                    side: BorderSide(color: isSel ? const Color(0xFF4F46E5) : c.cardBorder),
+                    side: BorderSide(color: isSel ? c.primary : c.cardBorder),
                     onSelected: (val) {
                       setState(() => _selectedChannelFilter = ch);
                     },

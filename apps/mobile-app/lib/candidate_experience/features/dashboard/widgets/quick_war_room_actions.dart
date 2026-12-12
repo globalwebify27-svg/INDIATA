@@ -30,7 +30,7 @@ class QuickWarRoomActions extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Row(
             children: [
-              const Icon(Icons.bolt_rounded, size: 18, color: Color(0xFFA855F7)),
+              Icon(Icons.bolt_rounded, size: 18, color: c.primary),
               const SizedBox(width: 8),
               Text(
                 "WAR ROOM QUICK COMMANDS",
@@ -54,7 +54,7 @@ class QuickWarRoomActions extends StatelessWidget {
               _commandButton(
                 icon: Icons.campaign_rounded,
                 label: "Broadcast Alert",
-                accent: const Color(0xFF6256D9),
+                accent: c.primary,
                 onTap: onOpenBroadcast,
               ),
               _commandButton(
@@ -73,7 +73,7 @@ class QuickWarRoomActions extends StatelessWidget {
               _commandButton(
                 icon: Icons.smart_toy_rounded,
                 label: "AI Strategy Copilot",
-                accent: const Color(0xFFA855F7),
+                accent: c.aiAccent,
                 onTap: onOpenAiMode,
               ),
               _commandButton(

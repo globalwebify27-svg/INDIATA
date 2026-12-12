@@ -56,7 +56,7 @@ class _StatusGateScreenState extends State<StatusGateScreen> {
       builder: (ctx) => AlertDialog(
         title: const Row(
           children: [
-            Icon(Icons.headset_mic_rounded, color: Color(0xFF4F46E5)),
+            Icon(Icons.headset_mic_rounded, color: CandidateColors.primaryLight),
             SizedBox(width: 8),
             Text("Rajtantra Support Desk"),
           ],
@@ -292,7 +292,7 @@ class _StatusGateScreenState extends State<StatusGateScreen> {
                         : const Icon(Icons.sync_rounded),
                     label: Text(_isChecking ? "Checking Status..." : "Check Approval Status"),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF4F46E5),
+                      backgroundColor: CandidateColors.primaryLight,
                       foregroundColor: Colors.white,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     ),

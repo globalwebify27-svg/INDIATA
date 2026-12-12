@@ -49,7 +49,7 @@ class KaryakartaDetailScreen extends StatelessWidget {
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.edit_outlined, color: Color(0xFF4F46E5)),
+            icon: Icon(Icons.edit_outlined, color: c.primary),
             tooltip: "Reassign Worker",
             onPressed: () {
               ScaffoldMessenger.of(context).showSnackBar(
@@ -78,7 +78,7 @@ class KaryakartaDetailScreen extends StatelessWidget {
                     children: [
                       CircleAvatar(
                         radius: 28,
-                        backgroundColor: const Color(0xFF4F46E5),
+                        backgroundColor: c.primary,
                         child: Text(
                           karyakarta.name.split(" ").map((w) => w[0]).take(2).join(),
                           style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white),
@@ -100,7 +100,7 @@ class KaryakartaDetailScreen extends StatelessWidget {
                             const SizedBox(height: 4),
                             Text(
                               "${karyakarta.roleLabel} • Prabhaag #${karyakarta.assignedPrabhaag}",
-                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF6366F1)),
+                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: c.primary),
                             ),
                           ],
                         ),
@@ -132,12 +132,12 @@ class KaryakartaDetailScreen extends StatelessWidget {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF4F46E5).withOpacity(0.12),
+                          color: c.primary.withOpacity(0.12),
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
                           "ALLOCATED: BOOTH #${karyakarta.assignedBooth}",
-                          style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF6366F1)),
+                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: c.primary),
                         ),
                       ),
                     ],
@@ -202,7 +202,7 @@ class KaryakartaDetailScreen extends StatelessWidget {
               mainAxisSpacing: 10,
               children: [
                 _metricTile("Doorstep Surveys", "${karyakarta.completedSurveys}", "${karyakarta.surveyProgressPct.toStringAsFixed(1)}% of ${karyakarta.targetSurveys} target", Icons.fact_check_rounded, const Color(0xFF10B981), c),
-                _metricTile("Today's Velocity", "+${karyakarta.todaySurveys}", "Surveys completed today", Icons.speed_rounded, const Color(0xFF4F46E5), c),
+                _metricTile("Today's Velocity", "+${karyakarta.todaySurveys}", "Surveys completed today", Icons.speed_rounded, c.primary, c),
                 _metricTile("Voter Slips", "${karyakarta.distributedSlips}", "${karyakarta.slipProgressPct.toStringAsFixed(1)}% delivered", Icons.confirmation_number_outlined, const Color(0xFF06B6D4), c),
                 _metricTile("Rank In Ward", "#3 Rank", "Top 5% velocity in Kasba", Icons.emoji_events_outlined, const Color(0xFFF59E0B), c),
               ],

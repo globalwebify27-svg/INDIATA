@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../../../shared/design_system/portal_tokens.dart';
+import '../../../../shared/voter_core/voter_widgets.dart';
 import '../../../core/theme/candidate_theme.dart';
 import '../models/voter_model.dart';
 import 'voter_slip_dialog.dart';
@@ -19,27 +21,8 @@ class VoterCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Color sentimentColor;
-    String sentimentText;
-
-    switch (voter.sentiment) {
-      case VoterSentiment.favorable:
-        sentimentColor = const Color(0xFF10B981);
-        sentimentText = "Supporter";
-        break;
-      case VoterSentiment.swing:
-        sentimentColor = const Color(0xFFF59E0B);
-        sentimentText = "Swing Voter";
-        break;
-      case VoterSentiment.opposition:
-        sentimentColor = const Color(0xFFEF4444);
-        sentimentText = "Opposition";
-        break;
-      case VoterSentiment.unclassified:
-        sentimentColor = const Color(0xFF94A3B8);
-        sentimentText = "Unclassified";
-        break;
-    }
+    final st = PortalSentimentTokens.forCode(voter.sentiment.code, isDark: c.isDark);
+    final sentimentColor = st.fg;
 
     return InkWell(
       onTap: onTap,
@@ -61,50 +44,41 @@ class VoterCard extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF4F46E5).withOpacity(0.12),
+                    color: c.primary.withOpacity(0.12),
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
                     "B#${voter.boothNumber} • S#${voter.serialNumber}",
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.bold,
-                      color: Color(0xFF6366F1),
+                      color: c.primary,
                     ),
                   ),
                 ),
                 const SizedBox(width: 6),
 
-                // Sentiment Pill
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: sentimentColor.withOpacity(0.12),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 6,
-                        height: 6,
-                        decoration: BoxDecoration(
-                          color: sentimentColor,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 5),
-                      Text(
-                        sentimentText,
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                          color: sentimentColor,
-                        ),
-                      ),
-                    ],
-                  ),
+                // Standardized 5-Point Sentiment Pill
+                SentimentBadge(
+                  classificationCode: voter.sentiment.code,
+                  isDark: c.isDark,
+                  compact: true,
                 ),
+                if (voter.isKutumbPramukh) ...[
+                  const SizedBox(width: 5),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF59E0B).withOpacity(0.14),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: const Color(0xFFF59E0B).withOpacity(0.45)),
+                    ),
+                    child: const Text(
+                      "KUTUMB HEAD",
+                      style: TextStyle(fontSize: 8.5, fontWeight: FontWeight.w900, color: Color(0xFFD97706)),
+                    ),
+                  ),
+                ],
                 const Spacer(),
 
                 // Influencer Star
@@ -232,7 +206,7 @@ class VoterCard extends StatelessWidget {
                 // Quick Slip
                 _actionIconButton(
                   icon: Icons.confirmation_number_outlined,
-                  color: const Color(0xFF4F46E5),
+                  color: c.primary,
                   label: "Voter Slip",
                   onTap: () => VoterSlipDialog.show(context, voter, c),
                 ),
@@ -246,10 +220,10 @@ class VoterCard extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.bold,
-                        color: const Color(0xFF6366F1),
+                        color: c.primary,
                       ),
                     ),
-                    const Icon(Icons.chevron_right_rounded, size: 16, color: Color(0xFF6366F1)),
+                    Icon(Icons.chevron_right_rounded, size: 16, color: c.primary),
                   ],
                 ),
               ],
@@ -265,8 +239,8 @@ class VoterCard extends StatelessWidget {
     Color text = c.textSecondary;
 
     if (isAccent) {
-      bg = const Color(0xFF4F46E5).withOpacity(0.1);
-      text = const Color(0xFF6366F1);
+      bg = c.primary.withOpacity(0.1);
+      text = c.primary;
     } else if (isGreen) {
       bg = const Color(0xFF10B981).withOpacity(0.1);
       text = const Color(0xFF10B981);

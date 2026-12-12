@@ -3,26 +3,42 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import '../shared/design_system/portal_tokens.dart';
+import '../shared/voter_core/voter_widgets.dart';
+import '../shared/api/repositories/portal_repositories.dart';
+import '../shared/portal_modules/live_polling_module.dart';
+import '../shared/portal_modules/live_queue_module.dart';
+import '../shared/portal_modules/harkat_objections_module.dart';
+import '../shared/portal_modules/households_influencers_module.dart';
+import '../shared/portal_modules/slip_analytics_module.dart';
+import '../shared/portal_modules/knowledge_compliance_pr_modules.dart';
+import '../shared/portal_modules/phone_book_module.dart';
 
 // ==============================================================================
-// THEME COLOR HELPER (SUPPORTS BOTH OBSIDIAN DARK & CRISP DAYLIGHT LIGHT MODES)
+// THEME COLOR HELPER (SYNCED TO KARYAKARTA WEB PORTAL LIGHT & DARK TOKENS)
 // ==============================================================================
 class AppThemeColors {
   final bool isDark;
-  const AppThemeColors(this.isDark);
+  final PortalTokens _tokens;
 
-  Color get scaffoldBg => isDark ? const Color(0xFF010627) : const Color(0xFFF8FAFC);
-  Color get cardBg => isDark ? const Color(0xFF0B1527) : Colors.white;
-  Color get surfaceBg => isDark ? const Color(0xFF020817) : const Color(0xFFF1F5F9);
-  Color get borderColor => isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0);
-  Color get textPrimary => isDark ? Colors.white : const Color(0xFF0F172A);
-  Color get textSecondary => isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
-  Color get primary => const Color(0xFF2087FE); // Candidate Electric Royal Blue
-  Color get green => isDark ? const Color(0xFF10B981) : const Color(0xFF059669);
-  Color get amber => isDark ? const Color(0xFFF59E0B) : const Color(0xFFD97706);
-  Color get red => isDark ? const Color(0xFFEF4444) : const Color(0xFFDC2626);
-  Color get purple => isDark ? const Color(0xFFA855F7) : const Color(0xFF9333EA);
-  Color get cyan => isDark ? const Color(0xFF06B6D4) : const Color(0xFF0891B2);
+  AppThemeColors(this.isDark) : _tokens = PortalTokens.karyakarta(isDark);
+
+  Color get scaffoldBg => _tokens.scaffoldBg;
+  Color get cardBg => _tokens.cardBg;
+  Color get surfaceBg => _tokens.surfaceElevated;
+  Color get softBlue => _tokens.softBlue;
+  Color get borderColor => _tokens.border;
+  Color get textPrimary => _tokens.textPrimary;
+  Color get textSecondary => _tokens.textSecondary;
+  Color get primary => _tokens.primary;
+  Color get green => _tokens.secondary;
+  Color get amber => _tokens.warning;
+  Color get red => _tokens.danger;
+  Color get purple => _tokens.purple;
+  Color get cyan => _tokens.cyan;
+  Color get sidebarBg => _tokens.sidebarBg;
+  Color get sidebarHeaderBg => _tokens.sidebarHeaderBg;
+  Color get sidebarBorder => _tokens.sidebarBorder;
 }
 
 // ==============================================================================
@@ -56,42 +72,8 @@ class _IndiataKaryakartaAppState extends State<IndiataKaryakartaApp> {
       title: 'INDIATA Karyakarta',
       debugShowCheckedModeBanner: false,
       themeMode: _themeMode,
-      theme: ThemeData(
-        useMaterial3: true,
-        brightness: Brightness.light,
-        scaffoldBackgroundColor: const Color(0xFFF8FAFC),
-        cardColor: Colors.white,
-        dividerColor: const Color(0xFFE2E8F0),
-        colorScheme: const ColorScheme.light(
-          primary: Color(0xFF2087FE),
-          secondary: Color(0xFF059669),
-          surface: Colors.white,
-          onSurface: Color(0xFF0F172A),
-        ),
-        appBarTheme: const AppBarTheme(
-          backgroundColor: Colors.white,
-          foregroundColor: Color(0xFF0F172A),
-          elevation: 0,
-        ),
-      ),
-      darkTheme: ThemeData(
-        useMaterial3: true,
-        brightness: Brightness.dark,
-        scaffoldBackgroundColor: const Color(0xFF010627),
-        cardColor: const Color(0xFF0B1527),
-        dividerColor: const Color(0xFF1E293B),
-        colorScheme: const ColorScheme.dark(
-          primary: Color(0xFF2087FE),
-          secondary: Color(0xFF12CF94),
-          surface: Color(0xFF0B1527),
-          onSurface: Colors.white,
-        ),
-        appBarTheme: const AppBarTheme(
-          backgroundColor: Color(0xFF0B1527),
-          foregroundColor: Colors.white,
-          elevation: 0,
-        ),
-      ),
+      theme: PortalTokens.karyakarta(false).toMaterialTheme(),
+      darkTheme: PortalTokens.karyakarta(true).toMaterialTheme(),
       home: MainMobileScaffold(
         themeMode: _themeMode,
         onToggleTheme: _toggleTheme,
@@ -116,9 +98,13 @@ class VoterItem {
   final String phone;
   final String serialNo;
   final String communityGroup;
-  String classification; // Supporter, Doubtful, Opponent, Neutral
+  String classification; // STRONG_SUPPORTER, LEANING_SUPPORTER, NEUTRAL, LEANING_OPPOSITION, STRONG_OPPOSITION
   bool isVisited;
   bool isImportant;
+  final String familyId;
+  bool isKutumbPramukh;
+  String kutumbPramukhSource; // AUTO, MANUAL
+  bool kutumbPramukhLocked;
   final String caste;
   final String scheme;
   String surveyFeedback;
@@ -140,9 +126,13 @@ class VoterItem {
     required this.phone,
     this.serialNo = "101",
     this.communityGroup = "Village Community",
-    this.classification = "Neutral",
+    this.classification = "NEUTRAL",
     this.isVisited = false,
     this.isImportant = false,
+    this.familyId = "",
+    this.isKutumbPramukh = false,
+    this.kutumbPramukhSource = "AUTO",
+    this.kutumbPramukhLocked = false,
     this.caste = "Maratha",
     this.scheme = "Ladki Bahin Yojana",
     this.surveyFeedback = "",
@@ -158,9 +148,9 @@ class IssueItem {
   final String id;
   final String title;
   final String citizenName;
-  final String category;
-  final String priority; // High, Medium, Low
-  String status; // Open, In Progress, Resolved
+  final String category; // 5 standardized categories
+  final String priority; // URGENT, HIGH, MEDIUM, LOW
+  String status; // NEW, IN_PROGRESS, RESOLVED
   final String boothNo;
   final String date;
   final bool audioRecorded;
@@ -777,9 +767,12 @@ class _MainMobileScaffoldState extends State<MainMobileScaffold> {
         boothNo: "101",
         serialNo: "101",
         phone: "+91 98221 11221",
-        classification: "Neutral",
+        classification: "STRONG_SUPPORTER",
         isVisited: true,
         isImportant: true,
+        familyId: "FAM-101-142-PATIL",
+        isKutumbPramukh: true,
+        kutumbPramukhSource: "AUTO",
         caste: "Maratha",
         scheme: "PM Awas Yojana",
         communityGroup: "Local Organisations",
@@ -795,8 +788,9 @@ class _MainMobileScaffoldState extends State<MainMobileScaffold> {
         boothNo: "101",
         serialNo: "102",
         phone: "+91 98221 11222",
-        classification: "Neutral",
+        classification: "LEANING_SUPPORTER",
         isVisited: true,
+        familyId: "FAM-101-142-PATIL",
         caste: "Maratha",
         scheme: "Ladki Bahin Yojana",
         communityGroup: "Self-Help Groups",
@@ -812,8 +806,9 @@ class _MainMobileScaffoldState extends State<MainMobileScaffold> {
         boothNo: "101",
         serialNo: "103",
         phone: "+91 98221 11223",
-        classification: "Neutral",
+        classification: "NEUTRAL",
         isVisited: false,
+        familyId: "FAM-101-142-PATIL",
         caste: "Maratha",
         scheme: "Youth Skill Voucher",
         communityGroup: "Village Community",
@@ -829,9 +824,13 @@ class _MainMobileScaffoldState extends State<MainMobileScaffold> {
         boothNo: "101",
         serialNo: "104",
         phone: "+91 98221 11224",
-        classification: "Neutral",
+        classification: "STRONG_SUPPORTER",
         isVisited: true,
         isImportant: true,
+        familyId: "FAM-101-145-KULKARNI",
+        isKutumbPramukh: true,
+        kutumbPramukhSource: "MANUAL",
+        kutumbPramukhLocked: true,
         caste: "Brahmin",
         scheme: "Sanjay Gandhi Niradhar",
         communityGroup: "Village Community",
@@ -847,8 +846,11 @@ class _MainMobileScaffoldState extends State<MainMobileScaffold> {
         boothNo: "102",
         serialNo: "105",
         phone: "+91 98221 11225",
-        classification: "Neutral",
+        classification: "LEANING_OPPOSITION",
         isVisited: false,
+        familyId: "FAM-102-88B-SHINDE",
+        isKutumbPramukh: true,
+        kutumbPramukhSource: "AUTO",
         caste: "Maratha",
         scheme: "Ladki Bahin Yojana",
         communityGroup: "Self-Help Groups",
@@ -864,8 +866,11 @@ class _MainMobileScaffoldState extends State<MainMobileScaffold> {
         boothNo: "102",
         serialNo: "106",
         phone: "+91 98221 11226",
-        classification: "Neutral",
+        classification: "LEANING_SUPPORTER",
         isVisited: true,
+        familyId: "FAM-102-90-DESHMUKH",
+        isKutumbPramukh: true,
+        kutumbPramukhSource: "AUTO",
         caste: "Maratha",
         scheme: "Kisan Samman",
         communityGroup: "Local Organisations",
@@ -881,8 +886,9 @@ class _MainMobileScaffoldState extends State<MainMobileScaffold> {
         boothNo: "102",
         serialNo: "107",
         phone: "+91 98221 11227",
-        classification: "Neutral",
+        classification: "STRONG_OPPOSITION",
         isVisited: true,
+        familyId: "FAM-102-90-DESHMUKH",
         caste: "Maratha",
         scheme: "None",
         communityGroup: "Self-Help Groups",
@@ -898,8 +904,9 @@ class _MainMobileScaffoldState extends State<MainMobileScaffold> {
         boothNo: "103",
         serialNo: "108",
         phone: "+91 98221 11228",
-        classification: "Neutral",
+        classification: "NEUTRAL",
         isVisited: true,
+        familyId: "FAM-103-12A-SHAIKH",
         caste: "Muslim",
         scheme: "PMAY",
         communityGroup: "Local Organisations",
@@ -911,9 +918,9 @@ class _MainMobileScaffoldState extends State<MainMobileScaffold> {
         id: "ISS-01",
         title: "Low Water Pressure in Lane 4",
         citizenName: "Rajesh V. Patil",
-        category: "Water Supply",
-        priority: "High",
-        status: "Open",
+        category: "Water Supply & Drainage",
+        priority: "HIGH",
+        status: "NEW",
         boothNo: "101",
         date: "09 Feb 2026",
         audioRecorded: true,
@@ -922,9 +929,9 @@ class _MainMobileScaffoldState extends State<MainMobileScaffold> {
         id: "ISS-02",
         title: "Road Potholes near Community Hall",
         citizenName: "Pooja S. Shinde",
-        category: "Road Infrastructure",
-        priority: "Medium",
-        status: "Open",
+        category: "Roads & Streetlights",
+        priority: "MEDIUM",
+        status: "IN_PROGRESS",
         boothNo: "102",
         date: "08 Feb 2026",
       ),
@@ -932,9 +939,9 @@ class _MainMobileScaffoldState extends State<MainMobileScaffold> {
         id: "ISS-03",
         title: "Street Light Fault at Shaniwar Chowk",
         citizenName: "Ganesh Kulkarni",
-        category: "Electricity",
-        priority: "Low",
-        status: "Resolved",
+        category: "Roads & Streetlights",
+        priority: "LOW",
+        status: "RESOLVED",
         boothNo: "101",
         date: "05 Feb 2026",
       ),
@@ -1052,26 +1059,37 @@ class _MainMobileScaffoldState extends State<MainMobileScaffold> {
   List<VoterItem> get filteredVoters {
     var list = _voters;
 
-    // Filter by KPI
-    if (_activeKpiFilter == "supporters") {
-      list = list.where((v) => v.classification == "Supporter").toList();
-    } else if (_activeKpiFilter == "doubtful") {
-      list = list.where((v) => v.classification == "Doubtful").toList();
-    } else if (_activeKpiFilter == "opponents") {
-      list = list.where((v) => v.classification == "Opponent").toList();
-    } else if (_activeKpiFilter == "neutral") {
-      list = list.where((v) => v.classification == "Neutral").toList();
+    // Filter by KPI (5-point classifications + non-caste RBAC operational slices)
+    if (_activeKpiFilter == "strong_supporters" || _activeKpiFilter == "supporters") {
+      list = list.where((v) => PortalSentimentTokens.normalizeCode(v.classification) == "STRONG_SUPPORTER").toList();
+    } else if (_activeKpiFilter == "leaning_supporters") {
+      list = list.where((v) => PortalSentimentTokens.normalizeCode(v.classification) == "LEANING_SUPPORTER").toList();
+    } else if (_activeKpiFilter == "leaning_opposition") {
+      list = list.where((v) => PortalSentimentTokens.normalizeCode(v.classification) == "LEANING_OPPOSITION").toList();
+    } else if (_activeKpiFilter == "strong_opposition" || _activeKpiFilter == "opponents") {
+      list = list.where((v) => PortalSentimentTokens.normalizeCode(v.classification) == "STRONG_OPPOSITION").toList();
+    } else if (_activeKpiFilter == "neutral" || _activeKpiFilter == "doubtful") {
+      list = list.where((v) => PortalSentimentTokens.normalizeCode(v.classification) == "NEUTRAL").toList();
     } else if (_activeKpiFilter == "visited") {
       list = list.where((v) => v.isVisited).toList();
     } else if (_activeKpiFilter == "unvisited") {
       list = list.where((v) => !v.isVisited).toList();
     } else if (_activeKpiFilter == "important") {
       list = list.where((v) => v.isImportant).toList();
+    } else if (_activeKpiFilter == "kutumb") {
+      list = list.where((v) => v.isKutumbPramukh).toList();
     } else if (_activeKpiFilter == "mobile_has") {
       list = list.where((v) => v.phone.isNotEmpty).toList();
-    } else if (_activeKpiFilter.startsWith("caste_")) {
-      final c = _activeKpiFilter.replaceFirst("caste_", "").toLowerCase();
-      list = list.where((v) => v.caste.toLowerCase().contains(c)).toList();
+    } else if (_activeKpiFilter == "mobile_missing") {
+      list = list.where((v) => v.phone.isEmpty).toList();
+    } else if (_activeKpiFilter == "youth") {
+      list = list.where((v) => v.age < 30).toList();
+    } else if (_activeKpiFilter == "women") {
+      list = list.where((v) => v.gender == "F").toList();
+    } else if (_activeKpiFilter == "senior") {
+      list = list.where((v) => v.age >= 60).toList();
+    } else if (_activeKpiFilter == "voted") {
+      list = list.where((v) => v.hasVoted).toList();
     } else if (_activeKpiFilter.startsWith("comm_")) {
       final g = _activeKpiFilter.replaceFirst("comm_", "");
       list = list.where((v) => v.communityGroup == g).toList();
@@ -1082,7 +1100,8 @@ class _MainMobileScaffoldState extends State<MainMobileScaffold> {
       list = list.where((v) => v.boothNo == _filterBooth).toList();
     }
     if (_filterSentiment != "All") {
-      list = list.where((v) => v.classification == _filterSentiment).toList();
+      final targetCode = PortalSentimentTokens.normalizeCode(_filterSentiment);
+      list = list.where((v) => PortalSentimentTokens.normalizeCode(v.classification) == targetCode).toList();
     }
     if (_filterGender != "All") {
       list = list.where((v) => v.gender == _filterGender).toList();
@@ -1115,6 +1134,117 @@ class _MainMobileScaffoldState extends State<MainMobileScaffold> {
     }
 
     return list;
+  }
+
+  String _tr(String en, String mr, String hi) {
+    if (_language == "MR") return mr;
+    if (_language == "HI") return hi;
+    return en;
+  }
+
+  void _openNotificationsDrawer(AppThemeColors c, bool isDark) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: c.cardBg,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 22),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  "Notifications Center",
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                    color: c.textPrimary,
+                  ),
+                ),
+                TextButton(
+                  onPressed: () {
+                    setState(() {
+                      final now = DateTime.now().toIso8601String();
+                      for (final n in _candidateNotifications) {
+                        n.seenAt ??= now;
+                        if (n.status == "PENDING" || n.status == "DELIVERED") {
+                          n.status = "SEEN";
+                        }
+                      }
+                    });
+                    Navigator.pop(ctx);
+                  },
+                  child: Text("Mark All Read", style: TextStyle(fontSize: 11, color: c.primary)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            ..._candidateNotifications.take(3).map(
+                  (n) => Container(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: c.surfaceBg,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: n.seenAt == null ? c.primary : c.borderColor,
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                n.title,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                  color: c.textPrimary,
+                                ),
+                              ),
+                            ),
+                            if (n.seenAt == null)
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                                decoration: BoxDecoration(
+                                  color: c.amber.withOpacity(0.18),
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                                child: Text("UNREAD", style: TextStyle(fontSize: 8, fontWeight: FontWeight.w900, color: c.amber)),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 2),
+                        Text(n.message, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10.5, color: c.textSecondary)),
+                      ],
+                    ),
+                  ),
+                ),
+            const SizedBox(height: 6),
+            ElevatedButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                _navigateTo("notifications");
+              },
+              style: ElevatedButton.styleFrom(backgroundColor: c.primary),
+              child: const Text(
+                "View All Notifications",
+                style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   void _navigateTo(String viewName) {
@@ -1167,7 +1297,11 @@ class _MainMobileScaffoldState extends State<MainMobileScaffold> {
       // ========================================================================
       appBar: AppBar(
         elevation: 0,
-        backgroundColor: c.cardBg,
+        backgroundColor: _tokensBg(c, isDark),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Container(height: 1, color: c.borderColor),
+        ),
         leading: Builder(
           builder: (ctx) => IconButton(
             icon: Icon(Icons.menu_rounded, color: c.textPrimary),
@@ -1178,26 +1312,40 @@ class _MainMobileScaffoldState extends State<MainMobileScaffold> {
         title: Row(
           children: [
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              width: 28,
+              height: 28,
               decoration: BoxDecoration(
-                color: c.primary.withOpacity(0.15),
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF2563EB), Color(0xFF4F46E5), Color(0xFF9333EA)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: c.primary.withOpacity(0.35)),
               ),
-              child: Text(
-                "INDIATA",
+              alignment: Alignment.center,
+              child: const Text(
+                "IN",
                 style: TextStyle(
-                  color: c.primary,
+                  color: Colors.white,
                   fontWeight: FontWeight.w900,
                   fontSize: 11,
-                  letterSpacing: 1.1,
                 ),
               ),
             ),
             const SizedBox(width: 8),
-            Text(
-              "Karyakarta",
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: c.textPrimary),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  "INDIATA",
+                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900, color: c.textPrimary, height: 1.05),
+                ),
+                Text(
+                  _tr("Field Cadre", "क्षेत्रीय कार्यकर्ता", "फील्ड कार्यकर्ता"),
+                  style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, color: c.primary, height: 1.1),
+                ),
+              ],
             ),
           ],
         ),
@@ -1213,8 +1361,8 @@ class _MainMobileScaffoldState extends State<MainMobileScaffold> {
                 children: [
                   IconButton(
                     icon: Icon(Icons.notifications_rounded, color: c.textPrimary, size: 21),
-                    tooltip: "Candidate Orders & System Updates",
-                    onPressed: () => _navigateTo("notifications"),
+                    tooltip: "Candidate Orders & Notifications Drawer",
+                    onPressed: () => _openNotificationsDrawer(c, isDark),
                   ),
                   if (unreadCount > 0)
                     Positioned(
@@ -1256,9 +1404,13 @@ class _MainMobileScaffoldState extends State<MainMobileScaffold> {
           GestureDetector(
             onTap: () {
               setState(() {
-                if (_language == "MR") _language = "EN";
-                else if (_language == "EN") _language = "HI";
-                else _language = "MR";
+                if (_language == "MR") {
+                  _language = "EN";
+                } else if (_language == "EN") {
+                  _language = "HI";
+                } else {
+                  _language = "MR";
+                }
               });
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
@@ -1381,54 +1533,103 @@ class _MainMobileScaffoldState extends State<MainMobileScaffold> {
     );
   }
 
+  Color _tokensBg(AppThemeColors c, bool isDark) =>
+      isDark ? const Color(0xFF0F172A) : Colors.white;
+
   // ==============================================================================
-  // NAVIGATION DRAWER (EXACT COMPLETE WEB PORTAL SIDEBAR REPLICATION)
+  // NAVIGATION DRAWER (EXACT COMPLETE WEB PORTAL SIDEBAR REPLICATION: bg-slate-950)
   // ==============================================================================
   Widget _buildPortalDrawer(AppThemeColors c, bool isDark) {
     return Drawer(
-      backgroundColor: c.cardBg,
+      backgroundColor: c.sidebarBg,
       child: SafeArea(
         child: ListView(
           padding: EdgeInsets.zero,
           children: [
-            // Drawer Cadre Profile Header
+            // Drawer Brand & Cadre Profile Header (Matches KaryakartaSidebar)
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF020817) : const Color(0xFFF1F5F9),
-                border: Border(bottom: BorderSide(color: c.borderColor)),
+                color: c.sidebarBg,
+                border: Border(bottom: BorderSide(color: c.sidebarBorder)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
-                      CircleAvatar(
-                        radius: 20,
-                        backgroundColor: c.primary,
-                        child: const Text("SM", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                      Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFF2563EB), Color(0xFF4F46E5), Color(0xFF9333EA)],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        alignment: Alignment.center,
+                        child: const Text("IN", style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13)),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
+                      const SizedBox(width: 10),
+                      const Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              "Sachin D. Mane",
-                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: c.textPrimary),
+                            Row(
+                              children: [
+                                Text("INDIATA", style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14)),
+                                SizedBox(width: 5),
+                                CircleAvatar(radius: 3, backgroundColor: Color(0xFF22D3EE)),
+                              ],
                             ),
                             Text(
-                              "Verified Karyakarta (KAR-2026-001)",
-                              style: TextStyle(fontSize: 10, color: c.green, fontWeight: FontWeight.w600),
-                            ),
-                            Text(
-                              "Candidate: Anand Shinde",
-                              style: TextStyle(fontSize: 10, color: c.textSecondary),
+                              "FIELD CADRE PORTAL",
+                              style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: Color(0xFF38BDF8)),
                             ),
                           ],
                         ),
                       ),
                     ],
+                  ),
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: c.sidebarHeaderBg,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: c.sidebarBorder),
+                    ),
+                    child: Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 18,
+                          backgroundColor: c.primary,
+                          child: const Text("SM", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12)),
+                        ),
+                        const SizedBox(width: 10),
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                "Sachin D. Mane",
+                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.white),
+                              ),
+                              Text(
+                                "Verified Karyakarta (KAR-2026-001)",
+                                style: TextStyle(fontSize: 9.5, color: Color(0xFF10B981), fontWeight: FontWeight.w600),
+                              ),
+                              Text(
+                                "Candidate: Anand Shinde",
+                                style: TextStyle(fontSize: 9.5, color: Color(0xFF94A3B8)),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 10),
                   Wrap(
@@ -1437,10 +1638,10 @@ class _MainMobileScaffoldState extends State<MainMobileScaffold> {
                       return Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
-                          color: c.primary.withOpacity(0.12),
-                          borderRadius: BorderRadius.circular(4),
+                          color: c.primary.withOpacity(0.18),
+                          borderRadius: BorderRadius.circular(6),
                         ),
-                        child: Text(b, style: TextStyle(fontSize: 9, color: c.primary, fontWeight: FontWeight.bold)),
+                        child: Text(b, style: const TextStyle(fontSize: 9, color: Color(0xFF60A5FA), fontWeight: FontWeight.bold)),
                       );
                     }).toList(),
                   ),
@@ -1448,15 +1649,27 @@ class _MainMobileScaffoldState extends State<MainMobileScaffold> {
               ),
             ),
 
-            // SECTION 1: FIELD OPERATIONS
+            // SECTION 1: FIELD OPERATIONS (EXACT KARYAKARTA WEB PARITY)
             _drawerSectionHeader("FIELD OPERATIONS", c),
-            _drawerItem(Icons.dashboard_rounded, "Performance Dashboard", "dashboard", c),
-            _drawerItem(Icons.search_rounded, "Search Voter & Dossier", "voters", c),
-            _drawerItem(Icons.tune_rounded, "Advanced Filter", "advancedFilter", c),
-            _drawerItem(Icons.report_problem_rounded, "Voter Issues & Tickets", "issues", c, badge: "${_issues.where((i) => i.status == 'Open').length} Open", badgeColor: c.red),
+            _drawerItem(Icons.dashboard_rounded, _tr("Dashboard", "डॅशबोर्ड", "डैशबोर्ड"), "dashboard", c),
+            _drawerItem(Icons.radio_button_checked_rounded, "Live Polling", "livePolling", c, badge: "LIVE", badgeColor: c.green),
+            _drawerItem(Icons.notifications_active_rounded, "Live Queue Status", "liveQueue", c),
+            _drawerItem(Icons.radar_rounded, "Ward Briefings", "briefings", c),
+            _drawerItem(Icons.search_rounded, _tr("Search Voter", "मतदार शोध", "मतदाता खोजें"), "voters", c),
+            _drawerItem(Icons.home_work_rounded, "Households & Influencers", "households", c),
+            _drawerItem(Icons.report_gmailerrorred_rounded, "Harkat Objections", "harkat", c),
+            _drawerItem(Icons.tune_rounded, _tr("Advanced Filter", "प्रगत फिल्टर", "एडवांस फ़िल्टर"), "advancedFilter", c),
+            _drawerItem(
+              Icons.report_problem_rounded,
+              _tr("Voter Issues", "नागरिक तक्रारी", "नागरिक शिकायतें"),
+              "issues",
+              c,
+              badge: "${_issues.where((i) => i.status.toUpperCase() != 'RESOLVED').length} Open",
+              badgeColor: c.red,
+            ),
             if (_isAiEnabled)
               _drawerItem(Icons.auto_awesome_rounded, "AI Field Assistant", "copilot", c, badge: "AI", badgeColor: c.purple),
-            _drawerItem(Icons.call_rounded, "Phone Book Directory", "phoneBook", c),
+            _drawerItem(Icons.call_rounded, _tr("Phone Book", "संपर्क यादी", "फ़ोन बुक"), "phoneBook", c),
             _drawerItem(Icons.location_city_rounded, "Booth & BLO Directory", "boothInfo", c),
             _drawerItem(Icons.assessment_rounded, "Reports & Exports", "reports", c),
 
@@ -1471,8 +1684,41 @@ class _MainMobileScaffoldState extends State<MainMobileScaffold> {
               badgeColor: c.amber,
             ),
             _drawerItem(Icons.receipt_long_rounded, "Slip History", "slipHistory", c),
-            _drawerItem(Icons.history_rounded, "Activity Audit History", "activityHistory", c),
-            _drawerItem(Icons.manage_accounts_rounded, "Profile & Device Settings", "profile", c),
+            _drawerItem(Icons.bar_chart_rounded, "Slip Analytics", "slipAnalytics", c),
+            _drawerItem(Icons.menu_book_rounded, "Knowledge Center & Forms", "knowledgeCenter", c),
+            _drawerItem(Icons.verified_user_rounded, "ECI Expense & DPDP", "compliance", c),
+            _drawerItem(Icons.account_balance_rounded, "PR Office & Schemes", "prOffice", c),
+            _drawerItem(Icons.history_rounded, "Activity History", "activityHistory", c),
+            _drawerItem(Icons.manage_accounts_rounded, "Profile & Settings", "profile", c),
+
+            // LANGUAGE SELECTOR PILLS (EN | MR | HI)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Row(
+                children: [
+                  const Text("Language:", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF94A3B8))),
+                  const SizedBox(width: 8),
+                  ...["EN", "MR", "HI"].map((lang) {
+                    final sel = _language == lang;
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: InkWell(
+                        onTap: () => setState(() => _language = lang),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: sel ? c.primary : const Color(0xFF0F172A),
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(color: sel ? c.primary : const Color(0xFF1E293B)),
+                          ),
+                          child: Text(lang, style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: sel ? Colors.white : const Color(0xFF94A3B8))),
+                        ),
+                      ),
+                    );
+                  }),
+                ],
+              ),
+            ),
 
             const Divider(),
 
@@ -1483,8 +1729,8 @@ class _MainMobileScaffoldState extends State<MainMobileScaffold> {
             ListTile(
               dense: true,
               leading: Icon(isDark ? Icons.light_mode : Icons.dark_mode, size: 20, color: c.amber),
-              title: Text("Theme Mode", style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: c.textPrimary)),
-              trailing: Text(isDark ? "Dark (Obsidian)" : "Light (Daylight)", style: TextStyle(fontSize: 10, color: c.primary, fontWeight: FontWeight.bold)),
+              title: const Text("Theme Mode", style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white)),
+              trailing: Text(isDark ? "Dark (Web Slate)" : "Light (Daylight)", style: const TextStyle(fontSize: 10, color: Color(0xFF60A5FA), fontWeight: FontWeight.bold)),
               onTap: () {
                 Navigator.pop(context);
                 widget.onToggleTheme();
@@ -1497,7 +1743,7 @@ class _MainMobileScaffoldState extends State<MainMobileScaffold> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text("QA Access Switcher:", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: c.textSecondary)),
+                  const Text("QA Access Switcher:", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF94A3B8))),
                   const SizedBox(height: 6),
                   Row(
                     children: [
@@ -1536,44 +1782,50 @@ class _MainMobileScaffoldState extends State<MainMobileScaffold> {
       padding: const EdgeInsets.only(left: 16, top: 12, bottom: 4),
       child: Text(
         title,
-        style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: c.textSecondary, letterSpacing: 1.2),
+        style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: Color(0xFF64748B), letterSpacing: 1.1),
       ),
     );
   }
 
   Widget _drawerItem(IconData icon, String title, String viewName, AppThemeColors c, {String? badge, Color? badgeColor}) {
     final isSelected = _currentView == viewName;
-    return ListTile(
-      dense: true,
-      selected: isSelected,
-      selectedTileColor: c.primary.withOpacity(0.12),
-      leading: Icon(icon, size: 19, color: isSelected ? c.primary : c.textSecondary),
-      title: Text(
-        title,
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-          color: isSelected ? c.primary : c.textPrimary,
-        ),
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 1.5),
+      decoration: BoxDecoration(
+        color: isSelected ? const Color(0xFF2087FE) : Colors.transparent,
+        borderRadius: BorderRadius.circular(12),
       ),
-      trailing: badge != null
-          ? Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: (badgeColor ?? c.primary).withOpacity(0.18),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: badgeColor ?? c.primary, width: 0.8),
-              ),
-              child: Text(
-                badge,
-                style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: badgeColor ?? c.primary),
-              ),
-            )
-          : null,
-      onTap: () {
-        Navigator.pop(context);
-        _navigateTo(viewName);
-      },
+      child: ListTile(
+        dense: true,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        leading: Icon(icon, size: 18, color: isSelected ? Colors.white : const Color(0xFF94A3B8)),
+        title: Text(
+          title,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+            color: isSelected ? Colors.white : const Color(0xFFCBD5E1),
+          ),
+        ),
+        trailing: badge != null
+            ? Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: isSelected ? Colors.white.withOpacity(0.2) : (badgeColor ?? c.primary).withOpacity(0.18),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: isSelected ? Colors.white.withOpacity(0.45) : (badgeColor ?? c.primary), width: 0.8),
+                ),
+                child: Text(
+                  badge,
+                  style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: isSelected ? Colors.white : (badgeColor ?? c.primary)),
+                ),
+              )
+            : null,
+        onTap: () {
+          Navigator.pop(context);
+          _navigateTo(viewName);
+        },
+      ),
     );
   }
 
@@ -1588,13 +1840,13 @@ class _MainMobileScaffoldState extends State<MainMobileScaffold> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         decoration: BoxDecoration(
-          color: isSelected ? color.withOpacity(0.2) : c.surfaceBg,
+          color: isSelected ? color.withOpacity(0.22) : const Color(0xFF0F172A),
           borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: isSelected ? color : c.borderColor),
+          border: Border.all(color: isSelected ? color : const Color(0xFF1E293B)),
         ),
         child: Text(
           label,
-          style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: isSelected ? color : c.textSecondary),
+          style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: isSelected ? color : const Color(0xFF94A3B8)),
         ),
       ),
     );
@@ -1610,6 +1862,8 @@ class _MainMobileScaffoldState extends State<MainMobileScaffold> {
           c: c,
           isDark: isDark,
           voters: _voters,
+          issues: _issues,
+          slipHistory: _slipHistory,
           onKpiTap: (filter) {
             setState(() {
               _activeKpiFilter = filter;
@@ -1816,7 +2070,14 @@ class _MainMobileScaffoldState extends State<MainMobileScaffold> {
             setState(() {
               final idx = _issues.indexWhere((i) => i.id == id);
               if (idx != -1) {
-                _issues[idx].status = _issues[idx].status == "Open" ? "Resolved" : "Open";
+                final cur = _issues[idx].status.toUpperCase();
+                if (cur == "NEW" || cur == "OPEN") {
+                  _issues[idx].status = "IN_PROGRESS";
+                } else if (cur == "IN_PROGRESS") {
+                  _issues[idx].status = "RESOLVED";
+                } else {
+                  _issues[idx].status = "NEW";
+                }
               }
             });
           },
@@ -1847,6 +2108,124 @@ class _MainMobileScaffoldState extends State<MainMobileScaffold> {
           },
         );
 
+      case "livePolling":
+        return LivePollingModuleScreen(
+          tokens: PortalTokens.karyakarta(isDark),
+          isCandidateMode: false,
+          wrapInScaffold: false,
+          voters: _voters
+              .map(
+                (v) => SharedPollingVoterTarget(
+                  id: v.id,
+                  name: v.name,
+                  boothNumber: v.boothNo,
+                  phone: v.phone,
+                  hasVoted: v.hasVoted,
+                  classificationCode: v.classification,
+                ),
+              )
+              .toList(),
+          onAuditEvent: (summary) {
+            setState(() {
+              _activities.insert(
+                0,
+                ActivityItem(
+                  title: "Low Crowd Alert Dispatch",
+                  target: "Assigned Booths",
+                  timestamp: "Just Now",
+                  status: "SUCCESS",
+                  details: summary,
+                  icon: Icons.campaign_rounded,
+                ),
+              );
+            });
+          },
+        );
+
+      case "liveQueue":
+      case "briefings":
+        return LiveQueueModuleScreen(
+          tokens: PortalTokens.karyakarta(isDark),
+          isCandidateMode: false,
+          wrapInScaffold: false,
+        );
+
+      case "households":
+        final grouped = <String, List<VoterItem>>{};
+        for (final v in _voters) {
+          final key = v.familyId.isNotEmpty
+              ? v.familyId
+              : "FAM-${v.boothNo}-${v.houseNo}";
+          grouped.putIfAbsent(key, () => []).add(v);
+        }
+        final cards = grouped.entries.map((entry) {
+          final members = entry.value;
+          final head = members.firstWhere(
+            (m) => m.isKutumbPramukh,
+            orElse: () => members.first,
+          );
+          final sup = members
+              .where((m) {
+                final cCode =
+                    PortalSentimentTokens.normalizeCode(m.classification);
+                return cCode == "STRONG_SUPPORTER" ||
+                    cCode == "LEANING_SUPPORTER";
+              })
+              .length;
+          return SharedHouseholdCardData(
+            familyId: entry.key,
+            boothNumber: head.boothNo,
+            houseNo: head.houseNo,
+            headName: head.name,
+            membersCount: members.length,
+            supportersCount: sup,
+            dominantSentimentCode: head.classification,
+          );
+        }).toList();
+        return HouseholdsInfluencersModuleScreen(
+          tokens: PortalTokens.karyakarta(isDark),
+          isCandidateMode: false,
+          wrapInScaffold: false,
+          households: cards,
+        );
+
+      case "harkat":
+        return HarkatObjectionsModuleScreen(
+          tokens: PortalTokens.karyakarta(isDark),
+          isCandidateMode: false,
+          wrapInScaffold: false,
+        );
+
+      case "slipAnalytics":
+        return SlipAnalyticsModuleScreen(
+          tokens: PortalTokens.karyakarta(isDark),
+          isCandidateMode: false,
+          wrapInScaffold: false,
+          totalVotersCount: _voters.length * 410,
+          slipsDispatchedCount: _slipHistory.length + 2450,
+        );
+
+      case "knowledgeCenter":
+        return KnowledgeCenterModuleScreen(
+          tokens: PortalTokens.karyakarta(isDark),
+          isCandidateMode: false,
+          wrapInScaffold: false,
+        );
+
+      case "compliance":
+        return ComplianceGuardrailModuleScreen(
+          tokens: PortalTokens.karyakarta(isDark),
+          isCandidateMode: false,
+          wrapInScaffold: false,
+        );
+
+      case "prOffice":
+        return PrOfficeCrmModuleScreen(
+          tokens: PortalTokens.karyakarta(isDark),
+          isCandidateMode: false,
+          wrapInScaffold: false,
+        );
+
       case "activityHistory":
         return ActivityHistoryScreen(c: c, isDark: isDark, activities: _activities);
 
@@ -1875,6 +2254,8 @@ class DashboardScreen extends StatefulWidget {
   final AppThemeColors c;
   final bool isDark;
   final List<VoterItem> voters;
+  final List<IssueItem> issues;
+  final List<SlipHistoryItem> slipHistory;
   final Function(String) onKpiTap;
   final Function(String) onQuickActionTap;
 
@@ -1883,6 +2264,8 @@ class DashboardScreen extends StatefulWidget {
     required this.c,
     required this.isDark,
     required this.voters,
+    required this.issues,
+    required this.slipHistory,
     required this.onKpiTap,
     required this.onQuickActionTap,
   });
@@ -1907,16 +2290,29 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final c = widget.c;
     final isDark = widget.isDark;
     final voters = widget.voters;
+    final issues = widget.issues;
+    final slips = widget.slipHistory;
     final onKpiTap = widget.onKpiTap;
     final onQuickActionTap = widget.onQuickActionTap;
 
-    final supporters = voters.where((v) => v.classification == "Supporter").length;
-    final doubtful = voters.where((v) => v.classification == "Doubtful").length;
-    final opponents = voters.where((v) => v.classification == "Opponent").length;
-    final neutral = voters.where((v) => v.classification == "Neutral").length;
+    final strongSupporters = voters.where((v) => PortalSentimentTokens.normalizeCode(v.classification) == "STRONG_SUPPORTER").length;
+    final leaningSupporters = voters.where((v) => PortalSentimentTokens.normalizeCode(v.classification) == "LEANING_SUPPORTER").length;
+    final neutral = voters.where((v) => PortalSentimentTokens.normalizeCode(v.classification) == "NEUTRAL").length;
+    final leaningOpposition = voters.where((v) => PortalSentimentTokens.normalizeCode(v.classification) == "LEANING_OPPOSITION").length;
+    final strongOpposition = voters.where((v) => PortalSentimentTokens.normalizeCode(v.classification) == "STRONG_OPPOSITION").length;
     final visited = voters.where((v) => v.isVisited).length;
     final unvisited = voters.where((v) => !v.isVisited).length;
+    final importantCount = voters.where((v) => v.isImportant).length;
+    final kutumbCount = voters.where((v) => v.isKutumbPramukh).length;
     final mobileHas = voters.where((v) => v.phone.isNotEmpty).length;
+    final openIssuesCount = issues.where((i) => i.status.toUpperCase() != "RESOLVED").length;
+    final resolvedIssuesCount = issues.where((i) => i.status.toUpperCase() == "RESOLVED").length;
+
+    final strongSupTok = PortalSentimentTokens.forCode("STRONG_SUPPORTER", isDark: isDark);
+    final leaningSupTok = PortalSentimentTokens.forCode("LEANING_SUPPORTER", isDark: isDark);
+    final neutralTok = PortalSentimentTokens.forCode("NEUTRAL", isDark: isDark);
+    final leaningOppTok = PortalSentimentTokens.forCode("LEANING_OPPOSITION", isDark: isDark);
+    final strongOppTok = PortalSentimentTokens.forCode("STRONG_OPPOSITION", isDark: isDark);
 
     return ListView(
       padding: const EdgeInsets.all(14),
@@ -2055,15 +2451,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 children: [
                   _quickTile(Icons.person_search_rounded, "Search\nVoter", c.primary, () => onQuickActionTap("voters")),
                   _quickTile(Icons.tune_rounded, "Advanced\nSearch", c.cyan, () => onQuickActionTap("advancedFilter")),
-                  _quickTile(Icons.assignment_turned_in_rounded, "Doorstep\nSurvey", c.green, () => onQuickActionTap("surveys")),
-                  _quickTile(Icons.how_to_vote_rounded, "Mark\nTurnout", Colors.purple, () => onQuickActionTap("voters")),
-                  _quickTile(Icons.report_problem_rounded, "Issues &\nTickets (2)", c.red, () => onQuickActionTap("issues")),
+                  _quickTile(Icons.radio_button_checked_rounded, "Live\nPolling", c.green, () => onQuickActionTap("livePolling")),
+                  _quickTile(Icons.notifications_active_rounded, "Queue\nAlerts", Colors.purple, () => onQuickActionTap("liveQueue")),
+                  _quickTile(Icons.report_problem_rounded, "Issues &\nTickets (${issues.where((i) => i.status.toUpperCase() != 'RESOLVED').length})", c.red, () => onQuickActionTap("issues")),
                   _quickTile(Icons.call_rounded, "Phone\nBook", c.cyan, () => onQuickActionTap("phoneBook")),
                   _quickTile(Icons.location_city_rounded, "Booth &\nBLO Info", c.amber, () => onQuickActionTap("boothInfo")),
                   _quickTile(Icons.assessment_rounded, "Reports &\nExports", c.purple, () => onQuickActionTap("reports")),
                 ],
               ),
-              // PAGE 2: Slips, Audits, Family Network & Utilities (2 rows of 4)
+              // PAGE 2: Households, Harkat, Slips, Compliance & Copilot (2 rows of 4)
               GridView.count(
                 crossAxisCount: 4,
                 physics: const NeverScrollableScrollPhysics(),
@@ -2071,13 +2467,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 crossAxisSpacing: 8,
                 childAspectRatio: 0.95,
                 children: [
-                  _quickTile(Icons.print_rounded, "Print\nVoter Slip", c.primary, () => onQuickActionTap("slipHistory")),
-                  _quickTile(Icons.share_rounded, "WhatsApp\nSlip", c.green, () => onQuickActionTap("voters")),
-                  _quickTile(Icons.person_add_alt_1_rounded, "Register\nVoter", Colors.teal, () => onQuickActionTap("voters")),
-                  _quickTile(Icons.account_tree_rounded, "Family\nTree", Colors.indigo, () => onQuickActionTap("voters")),
-                  _quickTile(Icons.receipt_long_rounded, "Slip\nHistory", c.green, () => onQuickActionTap("slipHistory")),
-                  _quickTile(Icons.history_rounded, "Activity\nAudit", c.textPrimary, () => onQuickActionTap("activityHistory")),
-                  _quickTile(Icons.auto_awesome_rounded, "AI Field\nCopilot", Colors.amber, () => onQuickActionTap("aiMode")),
+                  _quickTile(Icons.home_work_rounded, "Kutumb\nHouseholds", const Color(0xFFD97706), () => onQuickActionTap("households")),
+                  _quickTile(Icons.report_gmailerrorred_rounded, "Harkat\nObjections", c.red, () => onQuickActionTap("harkat")),
+                  _quickTile(Icons.bar_chart_rounded, "Slip\nAnalytics", c.primary, () => onQuickActionTap("slipAnalytics")),
+                  _quickTile(Icons.menu_book_rounded, "Knowledge\n& Forms", Colors.indigo, () => onQuickActionTap("knowledgeCenter")),
+                  _quickTile(Icons.verified_user_rounded, "ECI &\nDPDP", c.green, () => onQuickActionTap("compliance")),
+                  _quickTile(Icons.account_balance_rounded, "PR Office\nSchemes", Colors.teal, () => onQuickActionTap("prOffice")),
+                  _quickTile(Icons.auto_awesome_rounded, "AI Field\nCopilot", Colors.amber, () => onQuickActionTap("copilot")),
                   _quickTile(Icons.manage_accounts_rounded, "Profile &\nSettings", c.primary, () => onQuickActionTap("profile")),
                 ],
               ),
@@ -2087,16 +2483,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
         const SizedBox(height: 16),
 
-        // SECTION: CULTURAL & COMMUNITY DEMOGRAPHIC CLUSTERS (INTERACTIVE)
+        // SECTION: DEMOGRAPHIC & OPERATIONAL CLUSTERS (NON-CASTE RBAC COMPLIANT)
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              "CULTURAL & COMMUNITY CLUSTERS",
+              "DEMOGRAPHIC & FIELD CLUSTERS",
               style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: c.textSecondary, letterSpacing: 1),
             ),
             Text(
-              "Click to Target",
+              "Tap to Filter",
               style: TextStyle(fontSize: 9, color: c.primary, fontWeight: FontWeight.bold),
             ),
           ],
@@ -2107,19 +2503,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
           child: ListView(
             scrollDirection: Axis.horizontal,
             children: [
-              _communityChip("मराठा (Maratha)", c.primary, () => onKpiTap("caste_maratha")),
+              _communityChip("Kutumb Heads", const Color(0xFFD97706), () => onKpiTap("kutumb")),
               const SizedBox(width: 6),
-              _communityChip("ब्राह्मण (Brahmin)", Colors.indigo, () => onKpiTap("caste_brahmin")),
+              _communityChip("Youth Voters (<30)", c.primary, () => onKpiTap("youth")),
               const SizedBox(width: 6),
-              _communityChip("इतर मागास (OBC)", c.cyan, () => onKpiTap("caste_obc")),
+              _communityChip("Women Electors", Colors.pink, () => onKpiTap("women")),
               const SizedBox(width: 6),
-              _communityChip("अल्पसंख्याक (Minority)", c.green, () => onKpiTap("caste_muslim")),
+              _communityChip("Senior Citizens (60+)", Colors.indigo, () => onKpiTap("senior")),
               const SizedBox(width: 6),
-              _communityChip("महिला बचत गट (SHG)", Colors.pink, () => onKpiTap("comm_Self-Help Groups")),
+              _communityChip("महिला बचत गट (SHG)", c.green, () => onKpiTap("comm_Self-Help Groups")),
               const SizedBox(width: 6),
               _communityChip("व्यापारी मंडळ (Traders)", c.amber, () => onKpiTap("comm_Local Organisations")),
               const SizedBox(width: 6),
-              _communityChip("तरुण मंडळ (Youth)", c.purple, () => onKpiTap("comm_Village Community")),
+              _communityChip("तरुण मंडळ (Youth Org)", c.purple, () => onKpiTap("comm_Village Community")),
             ],
           ),
         ),
@@ -2144,14 +2540,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
             _kpiCard("Assigned Voters", "${voters.length}", "3 Polling Booths", c.primary, () => onKpiTap("all")),
             _kpiCard("Total Visited", "$visited", "${((visited / (voters.isEmpty ? 1 : voters.length)) * 100).toInt()}% Doorstep", c.green, () => onKpiTap("visited")),
             _kpiCard("Not Visited", "$unvisited", "Target pending", c.amber, () => onKpiTap("unvisited")),
-            _kpiCard("Surveys Done", "$visited", "100% data captured", c.purple, () => onKpiTap("visited")),
-            _kpiCard("Important Contacts", "2", "Key influencers", Colors.amber, () => onKpiTap("important")),
-            _kpiCard("Mobile Available", "$mobileHas", "SMS reachable", c.cyan, () => onKpiTap("mobile_has")),
-            _kpiCard("Supporters (Green)", "$supporters", "Strong vote cadre", c.green, () => onKpiTap("supporters")),
-            _kpiCard("Doubtful / Swing", "$doubtful", "Follow-up required", c.amber, () => onKpiTap("doubtful")),
-            _kpiCard("Opponents (Red)", "$opponents", "Leanings recorded", c.red, () => onKpiTap("opponents")),
-            _kpiCard("Neutral (Slate)", "$neutral", "Persuasion target", Colors.blueGrey, () => onKpiTap("neutral")),
-            _kpiCard("Open Grievances", "2", "Action in booths", Colors.orange, () => onQuickActionTap("issues")),
+            _kpiCard("Surveys Done", "$visited", "GPS verified tags", c.purple, () => onKpiTap("visited")),
+            _kpiCard("Important Contacts", "$importantCount", "Key influencers", Colors.amber, () => onKpiTap("important")),
+            _kpiCard("Mobile Available", "$mobileHas", "WhatsApp & SMS ready", c.cyan, () => onKpiTap("mobile_has")),
+            _kpiCard("Strong Supporter", "$strongSupporters", "Confirmed vote base", strongSupTok.fg, () => onKpiTap("strong_supporters")),
+            _kpiCard("Leaning Supporter", "$leaningSupporters", "Warm conversion cadre", leaningSupTok.fg, () => onKpiTap("leaning_supporters")),
+            _kpiCard("Neutral", "$neutral", "Persuasion priority", neutralTok.fg, () => onKpiTap("neutral")),
+            _kpiCard("Leaning Opposition", "$leaningOpposition", "Targeted outreach", leaningOppTok.fg, () => onKpiTap("leaning_opposition")),
+            _kpiCard("Strong Opposition", "$strongOpposition", "Opposing lean recorded", strongOppTok.fg, () => onKpiTap("strong_opposition")),
+            _kpiCard("Kutumb Pramukh", "$kutumbCount", "Household heads mapped", const Color(0xFFD97706), () => onKpiTap("kutumb")),
+            _kpiCard("Open Grievances", "$openIssuesCount", "Action in booths", Colors.orange, () => onQuickActionTap("issues")),
+            _kpiCard("Resolved Issues", "$resolvedIssuesCount", "Citizen closed tickets", c.green, () => onQuickActionTap("issues")),
+            _kpiCard("Slips Dispatched", "${slips.length}", "Thermal & WhatsApp", c.primary, () => onQuickActionTap("slipHistory")),
           ],
         ),
       ],
@@ -2375,20 +2775,31 @@ class _AdvancedFilterScreenState extends State<AdvancedFilterScreen> {
         ),
 
         const SizedBox(height: 16),
-        _filterSectionTitle("Voter Classification Sentiment (Default Neutral)", c),
+        _filterSectionTitle("5-Point Voter Classification (Web Standard)", c),
         Wrap(
           spacing: 8,
           runSpacing: 6,
-          children: ["All", "Supporter", "Doubtful", "Opponent", "Neutral"].map((s) {
-            final sel = _sentiment == s;
-            Color chipColor = c.primary;
-            if (s == "Supporter") chipColor = c.green;
-            if (s == "Doubtful") chipColor = c.amber;
-            if (s == "Opponent") chipColor = Colors.redAccent;
-            if (s == "Neutral") chipColor = Colors.blueGrey;
+          children: [
+            "All",
+            "STRONG_SUPPORTER",
+            "LEANING_SUPPORTER",
+            "NEUTRAL",
+            "LEANING_OPPOSITION",
+            "STRONG_OPPOSITION",
+          ].map((s) {
+            final sel = _sentiment == s ||
+                (s != "All" &&
+                    _sentiment != "All" &&
+                    PortalSentimentTokens.normalizeCode(_sentiment) == s);
+            final label = s == "All"
+                ? "All"
+                : PortalSentimentTokens.forCode(s, isDark: widget.isDark).label;
+            final chipColor = s == "All"
+                ? c.primary
+                : PortalSentimentTokens.forCode(s, isDark: widget.isDark).fg;
 
             return ChoiceChip(
-              label: Text(s),
+              label: Text(label),
               selected: sel,
               onSelected: (val) => setState(() => _sentiment = s),
               selectedColor: chipColor,
@@ -2586,12 +2997,21 @@ class VoterIssuesScreen extends StatefulWidget {
 class _VoterIssuesScreenState extends State<VoterIssuesScreen> {
   String _filter = "All";
 
+  String _normalizedStatus(String raw) {
+    final s = raw.trim().toUpperCase();
+    if (s == "RESOLVED" || s == "CLOSED") return "RESOLVED";
+    if (s == "IN_PROGRESS" || s == "IN PROGRESS") return "IN_PROGRESS";
+    return "NEW";
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = widget.c;
     final list = widget.issues.where((i) {
-      if (_filter == "Open") return i.status == "Open";
-      if (_filter == "Resolved") return i.status == "Resolved";
+      final st = _normalizedStatus(i.status);
+      if (_filter == "NEW") return st == "NEW";
+      if (_filter == "IN_PROGRESS") return st == "IN_PROGRESS";
+      if (_filter == "RESOLVED") return st == "RESOLVED";
       return true;
     }).toList();
 
@@ -2603,27 +3023,41 @@ class _VoterIssuesScreenState extends State<VoterIssuesScreen> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Wrap(
-                spacing: 6,
-                children: ["All", "Open", "Resolved"].map((f) {
-                  final sel = _filter == f;
-                  return InkWell(
-                    onTap: () => setState(() => _filter = f),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: sel ? c.primary : c.cardBg,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: sel ? c.primary : c.borderColor),
-                      ),
-                      child: Text(
-                        f,
-                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: sel ? Colors.white : c.textPrimary),
-                      ),
-                    ),
-                  );
-                }).toList(),
+              Expanded(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      {"key": "All", "label": "All"},
+                      {"key": "NEW", "label": "New"},
+                      {"key": "IN_PROGRESS", "label": "In Progress"},
+                      {"key": "RESOLVED", "label": "Resolved"},
+                    ].map((f) {
+                      final key = f["key"]!;
+                      final sel = _filter == key;
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: InkWell(
+                          onTap: () => setState(() => _filter = key),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                            decoration: BoxDecoration(
+                              color: sel ? c.primary : c.cardBg,
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: sel ? c.primary : c.borderColor),
+                            ),
+                            child: Text(
+                              f["label"]!,
+                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: sel ? Colors.white : c.textPrimary),
+                            ),
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
               ),
+              const SizedBox(width: 8),
               ElevatedButton.icon(
                 onPressed: () => _showAddIssueDialog(context),
                 icon: const Icon(Icons.add, size: 16, color: Colors.white),
@@ -2641,7 +3075,12 @@ class _VoterIssuesScreenState extends State<VoterIssuesScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 12),
             itemBuilder: (ctx, idx) {
               final item = list[idx];
-              final isOpen = item.status == "Open";
+              final st = _normalizedStatus(item.status);
+              final isResolved = st == "RESOLVED";
+              final statusColor = st == "RESOLVED"
+                  ? c.green
+                  : (st == "IN_PROGRESS" ? c.amber : c.red);
+              final statusLabel = st == "IN_PROGRESS" ? "IN PROGRESS" : st;
 
               return Container(
                 margin: const EdgeInsets.only(bottom: 10),
@@ -2668,13 +3107,13 @@ class _VoterIssuesScreenState extends State<VoterIssuesScreen> {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
-                            color: isOpen ? c.red.withOpacity(0.15) : c.green.withOpacity(0.15),
+                            color: statusColor.withOpacity(0.15),
                             borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: isOpen ? c.red : c.green),
+                            border: Border.all(color: statusColor),
                           ),
                           child: Text(
-                            item.status.toUpperCase(),
-                            style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: isOpen ? c.red : c.green),
+                            statusLabel,
+                            style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: statusColor),
                           ),
                         ),
                       ],
@@ -2708,8 +3147,14 @@ class _VoterIssuesScreenState extends State<VoterIssuesScreen> {
                         TextButton(
                           onPressed: () => widget.onStatusToggle(item.id),
                           child: Text(
-                            isOpen ? "Mark as Resolved" : "Re-open Ticket",
-                            style: TextStyle(fontSize: 11, color: isOpen ? c.green : c.amber, fontWeight: FontWeight.bold),
+                            st == "NEW"
+                                ? "Start Progress"
+                                : (st == "IN_PROGRESS" ? "Mark as Resolved" : "Re-open Ticket"),
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: isResolved ? c.amber : c.green,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                         ),
                       ],
@@ -2727,7 +3172,7 @@ class _VoterIssuesScreenState extends State<VoterIssuesScreen> {
   void _showAddIssueDialog(BuildContext context) {
     final titleCtrl = TextEditingController();
     final citizenCtrl = TextEditingController(text: "Rajesh V. Patil");
-    String cat = "Water Supply";
+    String cat = PortalIssueStandards.categories.first;
     bool voiceRecorded = false;
 
     showModalBottomSheet(
@@ -2770,15 +3215,10 @@ class _VoterIssuesScreenState extends State<VoterIssuesScreen> {
                     ),
                   ),
                   const SizedBox(height: 10),
-                  DropdownButtonFormField<String>(
+                  StandardizedIssueCategoryField(
                     value: cat,
-                    dropdownColor: widget.c.cardBg,
-                    style: TextStyle(color: widget.c.textPrimary, fontSize: 13),
-                    decoration: InputDecoration(labelText: "Category", border: OutlineInputBorder(borderRadius: BorderRadius.circular(10))),
-                    items: ["Water Supply", "Road Infrastructure", "Electricity", "Sanitation", "Pension / Scheme"].map((c) {
-                      return DropdownMenuItem(value: c, child: Text(c));
-                    }).toList(),
-                    onChanged: (val) => setModalState(() => cat = val!),
+                    tokens: PortalTokens.karyakarta(widget.isDark),
+                    onChanged: (val) => setModalState(() => cat = val),
                   ),
                   const SizedBox(height: 12),
                   // Voice recording simulation
@@ -2816,8 +3256,8 @@ class _VoterIssuesScreenState extends State<VoterIssuesScreen> {
                             title: titleCtrl.text,
                             citizenName: citizenCtrl.text,
                             category: cat,
-                            priority: "High",
-                            status: "Open",
+                            priority: "HIGH",
+                            status: "NEW",
                             boothNo: "101",
                             date: "Just Now",
                             audioRecorded: voiceRecorded,
@@ -2851,81 +3291,55 @@ class PhoneBookScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final phoneVoters = voters.where((v) => v.phone.isNotEmpty).toList();
+    final voterContacts = voters
+        .where((v) => v.phone.isNotEmpty)
+        .map(
+          (v) => SharedPhoneBookContact(
+            id: v.id,
+            name: '${v.name} (${v.marathiName})',
+            phone: v.phone,
+            subtitle: 'H.No ${v.houseNo} • EPIC ${v.epicId}',
+            category: 'Voter Directory',
+            ownerRole: 'KARYAKARTA',
+            syncedFrom: 'Voter Roll',
+            isMappedToVoter: true,
+            boothNumber: v.boothNo,
+          ),
+        )
+        .toList();
 
-    return Column(
-      children: [
-        Container(
-          padding: const EdgeInsets.all(12),
-          color: c.surfaceBg,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text("Directory: ${phoneVoters.length} Verified Mobile Contacts", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: c.textPrimary)),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(color: c.green.withOpacity(0.15), borderRadius: BorderRadius.circular(6)),
-                child: Text("Direct WhatsApp Enabled", style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: c.green)),
-              ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: ListView.builder(
-            itemCount: phoneVoters.length,
-            padding: const EdgeInsets.all(12),
-            itemBuilder: (ctx, idx) {
-              final v = phoneVoters[idx];
-              return Container(
-                margin: const EdgeInsets.only(bottom: 8),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: c.cardBg,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: c.borderColor),
-                ),
-                child: Row(
-                  children: [
-                    CircleAvatar(
-                      radius: 18,
-                      backgroundColor: c.primary.withOpacity(0.15),
-                      child: Text(v.name[0], style: TextStyle(color: c.primary, fontWeight: FontWeight.bold)),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(v.name, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5, color: c.textPrimary)),
-                          Text("${v.marathiName} • ${v.phone}", style: TextStyle(fontSize: 10.5, color: c.textSecondary)),
-                          Text("H.No ${v.houseNo} • Booth #${v.boothNo}", style: TextStyle(fontSize: 9.5, color: c.textSecondary)),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      icon: Icon(Icons.call, color: c.green, size: 20),
-                      tooltip: "Call Voter",
-                      onPressed: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text("Calling ${v.name} (${v.phone})...")),
-                        );
-                      },
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.share, color: Color(0xFF25D366), size: 20),
-                      tooltip: "Send WhatsApp Chit",
-                      onPressed: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text("WhatsApp voter chit sent to ${v.phone}!")),
-                        );
-                      },
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
-        ),
+    const candidateSynced = [
+      SharedPhoneBookContact(
+        id: 'CAND-SYNC-01',
+        name: 'Mahesh Deshmukh (War Room Coord)',
+        phone: '+91 98220 11223',
+        subtitle: 'Booth President Coordinator',
+        category: 'Core Strategy',
+        ownerRole: 'CANDIDATE',
+        syncedFrom: 'Candidate Directory',
+        isMappedToVoter: false,
+        boothNumber: '101',
+      ),
+      SharedPhoneBookContact(
+        id: 'CAND-SYNC-02',
+        name: 'Adv. Rohidas Kadam (Legal Desk)',
+        phone: '+91 98220 66554',
+        subtitle: 'ECI RO & Objections Liaison',
+        category: 'Legal & Admin',
+        ownerRole: 'CANDIDATE',
+        syncedFrom: 'Candidate Directory',
+        isMappedToVoter: false,
+        boothNumber: '101',
+      ),
+    ];
+
+    return SharedPhoneBookView(
+      tokens: PortalTokens.karyakarta(isDark),
+      isCandidateMode: false,
+      wrapInScaffold: false,
+      initialContacts: [
+        ...voterContacts,
+        ...candidateSynced,
       ],
     );
   }
@@ -3039,9 +3453,11 @@ class _ReportsScreenState extends State<ReportsScreen> {
     "Newly Added Female Voters",
     "Youth Electors (<30)",
     "Senior Citizens (60+)",
-    "Confirmed Supporters (🟢)",
-    "Swing / Doubtful Voters (🟡)",
+    "Strong Supporters (🟢)",
+    "Leaning Supporters (🟢)",
+    "Neutral / Persuasion Target (🟡)",
     "Opposition Lean (🔴)",
+    "Kutumb Pramukh Heads",
     "Open Voter Issues & Tickets",
     "Daily Cadre Activity Audit",
   ];
@@ -3056,12 +3472,19 @@ class _ReportsScreenState extends State<ReportsScreen> {
         return widget.voters.where((v) => v.age < 30).toList();
       case "Senior Citizens (60+)":
         return widget.voters.where((v) => v.age >= 60).toList();
-      case "Confirmed Supporters (🟢)":
-        return widget.voters.where((v) => v.classification == "Supporter").toList();
-      case "Swing / Doubtful Voters (🟡)":
-        return widget.voters.where((v) => v.classification == "Doubtful").toList();
+      case "Strong Supporters (🟢)":
+        return widget.voters.where((v) => PortalSentimentTokens.normalizeCode(v.classification) == "STRONG_SUPPORTER").toList();
+      case "Leaning Supporters (🟢)":
+        return widget.voters.where((v) => PortalSentimentTokens.normalizeCode(v.classification) == "LEANING_SUPPORTER").toList();
+      case "Neutral / Persuasion Target (🟡)":
+        return widget.voters.where((v) => PortalSentimentTokens.normalizeCode(v.classification) == "NEUTRAL").toList();
       case "Opposition Lean (🔴)":
-        return widget.voters.where((v) => v.classification == "Opponent").toList();
+        return widget.voters.where((v) {
+          final code = PortalSentimentTokens.normalizeCode(v.classification);
+          return code == "LEANING_OPPOSITION" || code == "STRONG_OPPOSITION";
+        }).toList();
+      case "Kutumb Pramukh Heads":
+        return widget.voters.where((v) => v.isKutumbPramukh).toList();
       default:
         return widget.voters;
     }
@@ -3675,7 +4098,7 @@ class ProfileSettingsScreen extends StatelessWidget {
         ),
 
         const SizedBox(height: 16),
-        _sectionTitle("APPLICATION & HARDWARE BINDING", c),
+        _sectionTitle("LIVE API REPOSITORY & SYNC", c),
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
@@ -3684,7 +4107,14 @@ class ProfileSettingsScreen extends StatelessWidget {
             border: Border.all(color: c.borderColor),
           ),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              _infoRow("API Endpoint", PortalRepositoryRegistry().apiClient.config.baseUrl, c),
+              _infoRow(
+                "Sync Mode",
+                PortalRepositoryRegistry().apiClient.config.liveApiEnabled ? "Live REST (/api/v1)" : "Offline Seed Fallback",
+                c,
+              ),
               _infoRow("Device Hardware UUID", "HW-X889-PUNE-2026", c),
               _infoRow("Local SQLite Cache", "1,240 records (4.2 MB)", c),
               _infoRow("Active Theme Mode", isDark ? "Dark (Obsidian)" : "Light (Daylight)", c),
@@ -3722,13 +4152,22 @@ class ProfileSettingsScreen extends StatelessWidget {
 
         const SizedBox(height: 12),
         ElevatedButton.icon(
-          onPressed: () {
+          onPressed: () async {
+            final ok = await PortalRepositoryRegistry().auth.checkHealth();
+            if (!context.mounted) return;
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(backgroundColor: Colors.green, content: Text("SQLite cache synced with Candidate War Room!")),
+              SnackBar(
+                backgroundColor: ok ? Colors.green : c.amber,
+                content: Text(
+                  ok
+                      ? "Connected! Synced local records with ${PortalRepositoryRegistry().apiClient.config.baseUrl}."
+                      : "Server offline — SQLite cache active (${PortalRepositoryRegistry().apiClient.config.baseUrl}).",
+                ),
+              ),
             );
           },
           icon: const Icon(Icons.sync, color: Colors.white),
-          label: const Text("Force Cloud Synchronization", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+          label: const Text("Test API & Synchronize", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
           style: ElevatedButton.styleFrom(
             backgroundColor: c.primary,
             padding: const EdgeInsets.symmetric(vertical: 14),
@@ -4044,10 +4483,6 @@ class _VoterSearchScreenState extends State<VoterSearchScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                   itemBuilder: (context, idx) {
                     final v = displayList[idx];
-                    Color pillColor = Colors.grey;
-                    if (v.classification == "Supporter") pillColor = c.green;
-                    if (v.classification == "Doubtful") pillColor = c.amber;
-                    if (v.classification == "Opponent") pillColor = c.red;
 
                     return Container(
                       margin: const EdgeInsets.only(bottom: 8),
@@ -4090,22 +4525,31 @@ class _VoterSearchScreenState extends State<VoterSearchScreen> {
                                             style: TextStyle(color: c.primary, fontSize: 9, fontWeight: FontWeight.bold),
                                           ),
                                         ),
+                                        if (v.isKutumbPramukh) ...[
+                                          const SizedBox(width: 4),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFFF59E0B).withOpacity(0.15),
+                                              borderRadius: BorderRadius.circular(6),
+                                              border: Border.all(color: const Color(0xFFF59E0B).withOpacity(0.5)),
+                                            ),
+                                            child: const Text(
+                                              "KUTUMB HEAD",
+                                              style: TextStyle(fontSize: 8, fontWeight: FontWeight.w900, color: Color(0xFFD97706)),
+                                            ),
+                                          ),
+                                        ],
                                       ],
                                     ),
                                   ),
                                   Row(
                                     children: [
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                        decoration: BoxDecoration(
-                                          color: pillColor.withOpacity(0.18),
-                                          borderRadius: BorderRadius.circular(6),
-                                          border: Border.all(color: pillColor),
-                                        ),
-                                        child: Text(
-                                          v.classification,
-                                          style: TextStyle(color: pillColor, fontSize: 8.5, fontWeight: FontWeight.bold),
-                                        ),
+                                      SentimentBadge(
+                                        classificationCode: v.classification,
+                                        isDark: widget.isDark,
+                                        fontSize: 8.5,
+                                        compact: true,
                                       ),
                                       const SizedBox(width: 4),
                                       PopupMenuButton<String>(
@@ -4292,26 +4736,125 @@ class _CentralVoterDossierScreenState extends State<CentralVoterDossierScreen> {
     super.dispose();
   }
 
-  void _updateStance(String stance) {
+  String _surnameOf(String fullName) {
+    final parts = fullName.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    return parts.isEmpty ? "" : parts.last.toLowerCase();
+  }
+
+  bool _isSameFamily(VoterItem a, VoterItem b) {
+    if (a.id == b.id) return false;
+    if (a.familyId.isNotEmpty && b.familyId.isNotEmpty) {
+      return a.familyId == b.familyId;
+    }
+    return a.boothNo == b.boothNo &&
+        a.houseNo.trim().toLowerCase() == b.houseNo.trim().toLowerCase() &&
+        _surnameOf(a.name).isNotEmpty &&
+        _surnameOf(a.name) == _surnameOf(b.name);
+  }
+
+  void _updateStance(String stanceCode) {
+    final normalized = PortalSentimentTokens.normalizeCode(stanceCode);
     setState(() {
-      _voter.classification = stance;
+      _voter.classification = normalized;
     });
     widget.onVoterUpdated(_voter);
+    final label = PortalSentimentTokens.forCode(normalized, isDark: widget.isDark).label;
     widget.onAddActivity?.call(
       ActivityItem(
         title: "Voter Stance Updated",
         target: "${_voter.name} (${_voter.epicId})",
         timestamp: "Just Now",
         status: "SUCCESS",
-        details: "Stance classified as $stance",
+        details: "Stance classified as $label ($normalized)",
         icon: Icons.how_to_vote_rounded,
       ),
     );
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         backgroundColor: widget.c.primary,
-        content: Text("Stance updated: $stance (Saved to master record)"),
+        content: Text("Stance updated: $label (Saved to master record)"),
         duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  void _toggleKutumbPramukh(bool makeHead) {
+    final family = widget.allVoters.where((v) => _isSameFamily(_voter, v)).toList();
+    setState(() {
+      if (makeHead) {
+        for (final member in family) {
+          if (member.isKutumbPramukh) {
+            member.isKutumbPramukh = false;
+            member.kutumbPramukhSource = "MANUAL";
+            member.kutumbPramukhLocked = false;
+            widget.onVoterUpdated(member);
+          }
+        }
+        _voter.isKutumbPramukh = true;
+        _voter.kutumbPramukhSource = "MANUAL";
+        _voter.kutumbPramukhLocked = true;
+      } else {
+        _voter.isKutumbPramukh = false;
+        _voter.kutumbPramukhSource = "MANUAL";
+        _voter.kutumbPramukhLocked = false;
+      }
+    });
+    widget.onVoterUpdated(_voter);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor: makeHead ? const Color(0xFFD97706) : widget.c.primary,
+        content: Text(
+          makeHead
+              ? "Marked ${_voter.name} as Manual Kutumb Pramukh (Lock enabled)."
+              : "Removed manual Kutumb Pramukh designation.",
+        ),
+      ),
+    );
+  }
+
+  void _toggleKutumbLock() {
+    setState(() {
+      _voter.kutumbPramukhLocked = !_voter.kutumbPramukhLocked;
+      if (_voter.kutumbPramukhLocked) {
+        _voter.kutumbPramukhSource = "MANUAL";
+      }
+    });
+    widget.onVoterUpdated(_voter);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor: widget.c.primary,
+        content: Text(
+          _voter.kutumbPramukhLocked
+              ? "Manual Kutumb Pramukh override locked against auto-reassignment."
+              : "Kutumb Pramukh auto-identification lock released.",
+        ),
+      ),
+    );
+  }
+
+  void _applyFamilySentiment(List<VoterItem> family) {
+    final normalized = PortalSentimentTokens.normalizeCode(_voter.classification);
+    final label = PortalSentimentTokens.forCode(normalized, isDark: widget.isDark).label;
+    setState(() {
+      for (final member in family) {
+        member.classification = normalized;
+        widget.onVoterUpdated(member);
+      }
+    });
+    widget.onAddActivity?.call(
+      ActivityItem(
+        title: "Household Sentiment Synced",
+        target: "${_voter.name} (+${family.length} family)",
+        timestamp: "Just Now",
+        status: "SUCCESS",
+        details: "Applied $label across Household #${_voter.houseNo}.",
+        icon: Icons.groups_rounded,
+      ),
+    );
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor: widget.c.green,
+        content: Text("Applied \"$label\" across ${family.length + 1} household members."),
       ),
     );
   }
@@ -4609,14 +5152,25 @@ class _CentralVoterDossierScreenState extends State<CentralVoterDossierScreen> {
   @override
   Widget build(BuildContext context) {
     final c = widget.c;
-    final family = widget.allVoters.where((v) => v.houseNo == _voter.houseNo && v.id != _voter.id).toList();
+    final tokens = PortalTokens.karyakarta(widget.isDark);
+    final family = widget.allVoters.where((v) => _isSameFamily(_voter, v)).toList();
     final voterSlips = widget.slipHistory.where((s) => s.epicId == _voter.epicId || s.voterName == _voter.name).toList();
     final voterIssues = widget.issues.where((i) => i.citizenName.toLowerCase().contains(_voter.name.toLowerCase())).toList();
 
-    Color stanceColor = Colors.grey;
-    if (_voter.classification == "Supporter") stanceColor = c.green;
-    if (_voter.classification == "Doubtful") stanceColor = c.amber;
-    if (_voter.classification == "Opponent") stanceColor = c.red;
+    final familyIdLabel = _voter.familyId.isNotEmpty
+        ? _voter.familyId
+        : "FAM-B${_voter.boothNo}-H${_voter.houseNo}";
+    final schemeOptions = <String>[
+      "Ladki Bahin Yojana",
+      "PM Awas Yojana",
+      "Ayushman Bharat Health Card",
+      "Kisan Samman Nidhi",
+      "Senior Citizen Pension",
+      "None / General Electorate",
+    ];
+    if (!schemeOptions.contains(_selectedScheme)) {
+      schemeOptions.insert(0, _selectedScheme);
+    }
 
     return Scaffold(
       backgroundColor: c.scaffoldBg,
@@ -4692,30 +5246,22 @@ class _CentralVoterDossierScreenState extends State<CentralVoterDossierScreen> {
                         ],
                       ),
                     ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: stanceColor.withOpacity(0.15),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: stanceColor.withOpacity(0.5)),
-                      ),
-                      child: Text(
-                        _voter.classification,
-                        style: TextStyle(color: stanceColor, fontSize: 11, fontWeight: FontWeight.bold),
-                      ),
+                    SentimentBadge(
+                      classificationCode: _voter.classification,
+                      isDark: widget.isDark,
+                      fontSize: 10.5,
                     ),
                   ],
                 ),
                 const SizedBox(height: 12),
-                Row(
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
                   children: [
                     _vitalTag("${_voter.gender} • ${_voter.age} Yrs", c),
-                    const SizedBox(width: 6),
                     _vitalTag("Booth #${_voter.boothNo}", c),
-                    const SizedBox(width: 6),
                     _vitalTag("H.No #${_voter.houseNo}", c),
-                    const SizedBox(width: 6),
-                    _vitalTag(_voter.caste, c),
+                    if (_voter.isKutumbPramukh) _vitalTag("Kutumb Pramukh", c),
                   ],
                 ),
                 const Divider(height: 20),
@@ -4826,36 +5372,13 @@ class _CentralVoterDossierScreenState extends State<CentralVoterDossierScreen> {
 
           const SizedBox(height: 16),
 
-          // 3. POLITICAL STANCE / INCLINATION CLASSIFICATION
-          _sectionHeader("POLITICAL STANCE & VOTER INCLINATION", c),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: c.cardBg,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: c.borderColor),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  "Tap to update voter stance against master electoral database:",
-                  style: TextStyle(fontSize: 11, color: c.textSecondary),
-                ),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    _stanceChip("Supporter", c.green, () => _updateStance("Supporter")),
-                    _stanceChip("Doubtful", c.amber, () => _updateStance("Doubtful")),
-                    _stanceChip("Opponent", c.red, () => _updateStance("Opponent")),
-                    _stanceChip("Neutral", Colors.grey, () => _updateStance("Neutral")),
-                    _stanceChip("Undecided", c.purple, () => _updateStance("Undecided")),
-                  ],
-                ),
-              ],
-            ),
+          // 3. POLITICAL STANCE / 5-POINT CLASSIFICATION
+          _sectionHeader("POLITICAL STANCE & 5-POINT CLASSIFICATION", c),
+          SentimentPickerCard(
+            currentCode: _voter.classification,
+            tokens: tokens,
+            helperText: "Tap to update 5-point voter stance against master electoral database:",
+            onSelect: _updateStance,
           ),
 
           const SizedBox(height: 16),
@@ -4900,14 +5423,7 @@ class _CentralVoterDossierScreenState extends State<CentralVoterDossierScreen> {
                 const SizedBox(height: 6),
                 DropdownButtonFormField<String>(
                   value: _selectedScheme,
-                  items: [
-                    "Ladki Bahin Yojana",
-                    "PM Awas Yojana",
-                    "Ayushman Bharat Health Card",
-                    "Kisan Samman Nidhi",
-                    "Senior Citizen Pension",
-                    "None / General Electorate",
-                  ].map((s) => DropdownMenuItem(value: s, child: Text(s, style: const TextStyle(fontSize: 12)))).toList(),
+                  items: schemeOptions.map((s) => DropdownMenuItem(value: s, child: Text(s, style: const TextStyle(fontSize: 12)))).toList(),
                   onChanged: (val) {
                     if (val != null) setState(() => _selectedScheme = val);
                   },
@@ -4958,49 +5474,31 @@ class _CentralVoterDossierScreenState extends State<CentralVoterDossierScreen> {
 
           const SizedBox(height: 16),
 
-          // 5. HOUSEHOLD & FAMILY TREE SECTION
-          _sectionHeader("FAMILY TREE & HOUSEHOLD (HOUSE #${_voter.houseNo})", c),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: c.cardBg,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: c.borderColor),
-            ),
-            child: family.isNotEmpty
-                ? Column(
-                    children: family.map((m) {
-                      Color fStance = Colors.grey;
-                      if (m.classification == "Supporter") fStance = c.green;
-                      if (m.classification == "Doubtful") fStance = c.amber;
-                      if (m.classification == "Opponent") fStance = c.red;
-
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 6),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(m.name, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: c.textPrimary)),
-                                Text("${m.marathiName} • ${m.gender}, ${m.age} Yrs", style: TextStyle(fontSize: 10, color: c.textSecondary)),
-                              ],
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: fStance.withOpacity(0.15),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Text(m.classification, style: TextStyle(color: fStance, fontSize: 9, fontWeight: FontWeight.bold)),
-                            ),
-                          ],
-                        ),
-                      );
-                    }).toList(),
-                  )
-                : Text("Single voter registered at this address.", style: TextStyle(color: c.textSecondary, fontSize: 11)),
+          // 5. KUTUMB PRAMUKH & HOUSEHOLD FAMILY TREE SECTION
+          _sectionHeader("KUTUMB PRAMUKH & HOUSEHOLD (HOUSE #${_voter.houseNo})", c),
+          KutumbPramukhSection(
+            tokens: tokens,
+            familyId: familyIdLabel,
+            currentSentimentCode: _voter.classification,
+            isKutumbPramukh: _voter.isKutumbPramukh,
+            kutumbPramukhSource: _voter.kutumbPramukhSource,
+            kutumbPramukhLocked: _voter.kutumbPramukhLocked,
+            members: family
+                .map(
+                  (m) => SharedFamilyMemberSummary(
+                    id: m.id,
+                    name: "${m.name} (${m.marathiName})",
+                    relation: "House #${m.houseNo} • Booth #${m.boothNo}",
+                    age: m.age,
+                    epic: m.epicId,
+                    sentimentCode: m.classification,
+                    isKutumbPramukh: m.isKutumbPramukh,
+                  ),
+                )
+                .toList(),
+            onToggleKutumbPramukh: _toggleKutumbPramukh,
+            onToggleManualLock: _toggleKutumbLock,
+            onApplyFamilySentiment: family.isEmpty ? null : () => _applyFamilySentiment(family),
           ),
 
           const SizedBox(height: 16),
@@ -5112,45 +5610,60 @@ class _CentralVoterDossierScreenState extends State<CentralVoterDossierScreen> {
                 OutlinedButton.icon(
                   onPressed: () {
                     final titCtrl = TextEditingController();
+                    String selectedCategory = PortalIssueStandards.categories.first;
                     showDialog(
                       context: context,
-                      builder: (ctx) => AlertDialog(
-                        backgroundColor: c.cardBg,
-                        title: Text("Log Field Grievance", style: TextStyle(color: c.textPrimary, fontSize: 14, fontWeight: FontWeight.bold)),
-                        content: TextField(
-                          controller: titCtrl,
-                          decoration: InputDecoration(
-                            hintText: "Issue description (e.g. water pipeline leakage, ration card renewal)...",
-                            hintStyle: TextStyle(fontSize: 11, color: c.textSecondary),
+                      builder: (ctx) => StatefulBuilder(
+                        builder: (dialogCtx, setDialogState) => AlertDialog(
+                          backgroundColor: c.cardBg,
+                          title: Text("Log Field Grievance", style: TextStyle(color: c.textPrimary, fontSize: 14, fontWeight: FontWeight.bold)),
+                          content: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              TextField(
+                                controller: titCtrl,
+                                style: TextStyle(color: c.textPrimary, fontSize: 12),
+                                decoration: InputDecoration(
+                                  hintText: "Issue description (e.g. water pipeline leakage, ration card renewal)...",
+                                  hintStyle: TextStyle(fontSize: 11, color: c.textSecondary),
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              StandardizedIssueCategoryField(
+                                value: selectedCategory,
+                                tokens: tokens,
+                                onChanged: (val) => setDialogState(() => selectedCategory = val),
+                              ),
+                            ],
                           ),
+                          actions: [
+                            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text("Cancel")),
+                            ElevatedButton(
+                              onPressed: () {
+                                if (titCtrl.text.trim().isNotEmpty) {
+                                  widget.onAddIssue?.call(
+                                    IssueItem(
+                                      id: "iss-${DateTime.now().millisecondsSinceEpoch}",
+                                      title: titCtrl.text.trim(),
+                                      citizenName: _voter.name,
+                                      category: selectedCategory,
+                                      priority: "MEDIUM",
+                                      status: "NEW",
+                                      boothNo: _voter.boothNo,
+                                      date: "Today",
+                                    ),
+                                  );
+                                  Navigator.pop(ctx);
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(backgroundColor: Colors.green, content: Text("Grievance ticket logged & synced!")),
+                                  );
+                                }
+                              },
+                              style: ElevatedButton.styleFrom(backgroundColor: c.primary),
+                              child: const Text("Submit Ticket", style: TextStyle(color: Colors.white)),
+                            ),
+                          ],
                         ),
-                        actions: [
-                          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text("Cancel")),
-                          ElevatedButton(
-                            onPressed: () {
-                              if (titCtrl.text.trim().isNotEmpty) {
-                                widget.onAddIssue?.call(
-                                  IssueItem(
-                                    id: "iss-${DateTime.now().millisecondsSinceEpoch}",
-                                    title: titCtrl.text.trim(),
-                                    citizenName: _voter.name,
-                                    category: "Civic / Municipal",
-                                    priority: "Medium",
-                                    status: "Open",
-                                    boothNo: _voter.boothNo,
-                                    date: "Today",
-                                  ),
-                                );
-                                Navigator.pop(ctx);
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(backgroundColor: Colors.green, content: Text("Grievance ticket logged & synced!")),
-                                );
-                              }
-                            },
-                            style: ElevatedButton.styleFrom(backgroundColor: c.primary),
-                            child: const Text("Submit Ticket", style: TextStyle(color: Colors.white)),
-                          ),
-                        ],
                       ),
                     );
                   },
@@ -5304,30 +5817,6 @@ class _CentralVoterDossierScreenState extends State<CentralVoterDossierScreen> {
     );
   }
 
-  Widget _stanceChip(String label, Color color, VoidCallback onTap) {
-    final isSel = _voter.classification == label;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(
-          color: isSel ? color : color.withOpacity(0.12),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: color),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 10,
-            fontWeight: FontWeight.bold,
-            color: isSel ? Colors.white : color,
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _actionSquare(String label, IconData icon, Color color, VoidCallback onTap, AppThemeColors c) {
     return Expanded(
       child: InkWell(
@@ -5456,7 +5945,7 @@ class DoorstepSurveyScreen extends StatelessWidget {
                 ),
                 ElevatedButton(
                   onPressed: () {
-                    onSurveyComplete(v.id, "Supporter");
+                    onSurveyComplete(v.id, "STRONG_SUPPORTER");
                   },
                   style: ElevatedButton.styleFrom(backgroundColor: c.primary),
                   child: const Text("Record Stance", style: TextStyle(color: Colors.white, fontSize: 11)),
@@ -5652,9 +6141,12 @@ class _IndicAiCopilotScreenState extends State<IndicAiCopilotScreen> {
     List<VoterItem> results = [];
     String summary = "";
 
-    if (q.contains("संशयित") || q.contains("swing") || q.contains("doubtful")) {
-      results = widget.voters.where((v) => v.classification == "Doubtful").toList();
-      summary = "संशयित (Doubtful / Swing) मतदार: ${results.length} मतदार आढळले. यांना विशेष भेट देण्याची आवश्यकता आहे.";
+    if (q.contains("संशयित") || q.contains("swing") || q.contains("doubtful") || q.contains("leaning")) {
+      results = widget.voters.where((v) {
+        final code = PortalSentimentTokens.normalizeCode(v.classification);
+        return code == "LEANING_SUPPORTER" || code == "LEANING_OPPOSITION" || code == "NEUTRAL";
+      }).toList();
+      summary = "परिवर्तनशील / तटस्थ (Leaning & Neutral) मतदार: ${results.length} मतदार आढळले. यांना विशेष भेट देण्याची आवश्यकता आहे.";
     } else if (q.contains("लाडकी बहीण") || q.contains("ladki") || q.contains("bahin")) {
       results = widget.voters.where((v) => v.scheme.toLowerCase().contains("ladki") || v.scheme.toLowerCase().contains("bahin")).toList();
       summary = "लाडकी बहीण योजना लाभार्थी: ${results.length} महिला मतदार आढळल्या.";
@@ -5671,7 +6163,7 @@ class _IndicAiCopilotScreenState extends State<IndicAiCopilotScreen> {
       results = widget.voters.where((v) => v.phone.isEmpty).toList();
       summary = "मोबाईल नंबर नसलेले मतदार: ${results.length} मतदार आढळले.";
     } else if (q.contains("neutral") || q.contains("तटस्थ")) {
-      results = widget.voters.where((v) => v.classification == "Neutral").toList();
+      results = widget.voters.where((v) => PortalSentimentTokens.normalizeCode(v.classification) == "NEUTRAL").toList();
       summary = "तटस्थ (Neutral) मतदार: ${results.length} मतदार आढळले. मतपरिवर्तनासाठी प्राधान्य द्या.";
     } else if (q.contains("slip") || q.contains("thermal") || q.contains("पावती")) {
       results = widget.voters.where((v) => v.isVisited).toList();
@@ -5681,7 +6173,6 @@ class _IndicAiCopilotScreenState extends State<IndicAiCopilotScreen> {
         v.name.toLowerCase().contains(q) ||
         v.marathiName.contains(query) ||
         v.epicId.toLowerCase().contains(q) ||
-        v.caste.toLowerCase().contains(q) ||
         v.communityGroup.toLowerCase().contains(q)
       ).toList();
       summary = results.isNotEmpty
@@ -5891,11 +6382,8 @@ class _IndicAiCopilotScreenState extends State<IndicAiCopilotScreen> {
 
           // Matching voters list
           ..._matchingResults.map((voter) {
-            Color sentimentColor = c.textSecondary;
-            if (voter.classification == "Supporter") sentimentColor = c.green;
-            if (voter.classification == "Doubtful") sentimentColor = c.amber;
-            if (voter.classification == "Opponent") sentimentColor = Colors.redAccent;
-            if (voter.classification == "Neutral") sentimentColor = Colors.blueGrey;
+            final sentimentToken = PortalSentimentTokens.forCode(voter.classification, isDark: widget.isDark);
+            final sentimentColor = sentimentToken.fg;
 
             return Container(
               margin: const EdgeInsets.only(bottom: 8),
@@ -5922,15 +6410,19 @@ class _IndicAiCopilotScreenState extends State<IndicAiCopilotScreen> {
                       children: [
                         Row(
                           children: [
-                            Text(voter.marathiName, style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: c.textPrimary)),
-                            const SizedBox(width: 6),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-                              decoration: BoxDecoration(
-                                color: sentimentColor.withOpacity(0.12),
-                                borderRadius: BorderRadius.circular(6),
+                            Flexible(
+                              child: Text(
+                                voter.marathiName,
+                                style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: c.textPrimary),
+                                overflow: TextOverflow.ellipsis,
                               ),
-                              child: Text(voter.classification, style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: sentimentColor)),
+                            ),
+                            const SizedBox(width: 6),
+                            SentimentBadge(
+                              classificationCode: voter.classification,
+                              isDark: widget.isDark,
+                              fontSize: 9,
+                              compact: true,
                             ),
                           ],
                         ),

@@ -193,11 +193,11 @@ class _InteractiveMapCanvasState extends State<InteractiveMapCanvas>
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                     decoration: BoxDecoration(
                       color: _isLayerPanelExpanded
-                          ? const Color(0xFF6256D9)
-                          : (isDark ? const Color(0xFF0F172A) : Colors.white).withOpacity(0.92),
+                          ? c.primary
+                          : (isDark ? c.cardBg : Colors.white).withOpacity(0.92),
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
-                        color: _isLayerPanelExpanded ? const Color(0xFF6256D9) : c.cardBorder,
+                        color: _isLayerPanelExpanded ? c.primary : c.cardBorder,
                       ),
                       boxShadow: [
                         BoxShadow(color: Colors.black.withOpacity(0.15), blurRadius: 6),
@@ -209,7 +209,7 @@ class _InteractiveMapCanvasState extends State<InteractiveMapCanvas>
                         Icon(
                           Icons.layers_rounded,
                           size: 15,
-                          color: _isLayerPanelExpanded ? Colors.white : const Color(0xFF6256D9),
+                          color: _isLayerPanelExpanded ? Colors.white : c.primary,
                         ),
                         const SizedBox(width: 6),
                         Text(
@@ -327,7 +327,7 @@ class _InteractiveMapCanvasState extends State<InteractiveMapCanvas>
                     Icons.my_location_rounded,
                     _resetMap,
                     c,
-                    accent: const Color(0xFF6256D9),
+                    accent: c.primary,
                   ),
                 ],
               ),
@@ -418,7 +418,7 @@ class _InteractiveMapCanvasState extends State<InteractiveMapCanvas>
                       // Layer 5: Polling Booths
                       _layerSwitchRow(
                         icon: Icons.how_to_vote_rounded,
-                        color: const Color(0xFF6256D9),
+                        color: c.primary,
                         label: "Polling Booth Stations",
                         value: _showBooths,
                         onChanged: (v) => setState(() => _showBooths = v),
@@ -640,7 +640,7 @@ class _InteractiveMapCanvasState extends State<InteractiveMapCanvas>
         return Container(
           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
           decoration: BoxDecoration(
-            color: const Color(0xFF6256D9).withOpacity(0.9),
+            color: CandidateColors.primaryLight.withOpacity(0.9),
             borderRadius: BorderRadius.circular(10),
             border: Border.all(color: Colors.white, width: 1.4),
           ),

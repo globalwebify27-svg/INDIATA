@@ -68,7 +68,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
       ],
       isCurrent: true,
       isPopular: true,
-      accentColor: Color(0xFF6256D9),
+      accentColor: Color(0xFF2087FE),
       icon: Icons.auto_awesome_rounded,
     ),
     const SubscriptionTier(
@@ -246,10 +246,10 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: const Color(0xFF6256D9).withOpacity(0.12),
+                color: widget.c.primary.withOpacity(0.12),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.support_agent_rounded, color: Color(0xFF6256D9), size: 22),
+              child: Icon(Icons.support_agent_rounded, color: widget.c.primary, size: 22),
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -277,7 +277,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
               width: double.infinity,
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: widget.isDark ? const Color(0xFF141417) : const Color(0xFFF8FAFC),
+                color: widget.c.surfaceElevated,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: widget.c.cardBorder),
               ),
@@ -298,10 +298,10 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
                   const SizedBox(height: 10),
                   Row(
                     children: [
-                      const CircleAvatar(
+                      CircleAvatar(
                         radius: 16,
-                        backgroundColor: Color(0xFF6256D9),
-                        child: Text("SP", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white)),
+                        backgroundColor: widget.c.primary,
+                        child: const Text("SP", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white)),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
@@ -366,7 +366,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
             icon: const Icon(Icons.call_rounded, size: 16),
             label: const Text("Call Sales Team"),
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF6256D9),
+              backgroundColor: widget.c.primary,
               foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
             ),
@@ -427,7 +427,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: widget.isDark ? const Color(0xFF141417) : const Color(0xFFF8FAFC),
+                color: widget.c.surfaceElevated,
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(color: widget.c.cardBorder),
               ),
@@ -468,7 +468,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
                       Clipboard.setData(ClipboardData(text: item.storeUrl));
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
-                          backgroundColor: const Color(0xFF6256D9),
+                          backgroundColor: widget.c.primary,
                           content: Text("Opening Indiata Store (${item.storeUrl}). Link copied to clipboard."),
                         ),
                       );
@@ -476,7 +476,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
                     icon: const Icon(Icons.open_in_new_rounded, size: 16),
                     label: const Text("Order via Store"),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF6256D9),
+                      backgroundColor: widget.c.primary,
                       foregroundColor: Colors.white,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                       padding: const EdgeInsets.symmetric(vertical: 12),
@@ -890,7 +890,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.shopping_bag_rounded, size: 14, color: Color(0xFF6256D9)),
+                    Icon(Icons.shopping_bag_rounded, size: 14, color: c.primary),
                     const SizedBox(width: 6),
                     Text(
                       "EXTRA HARDWARE & CAMPAIGN MERCHANDISE",
@@ -924,7 +924,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                       decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF141417) : const Color(0xFFF1F5F9),
+                        color: c.surfaceElevated,
                         borderRadius: BorderRadius.circular(10),
                         border: Border.all(color: c.cardBorder),
                       ),

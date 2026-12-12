@@ -81,10 +81,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
                       Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF6256D9).withOpacity(0.12),
+                          color: widget.c.primary.withOpacity(0.12),
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(Icons.file_download_rounded, color: Color(0xFF6256D9), size: 20),
+                        child: Icon(Icons.file_download_rounded, color: widget.c.primary, size: 20),
                       ),
                       const SizedBox(width: 10),
                       Column(
@@ -139,7 +139,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: widget.isDark ? const Color(0xFF141417) : const Color(0xFFF8FAFC),
+                  color: widget.c.surfaceElevated,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: widget.c.cardBorder),
                 ),
@@ -195,7 +195,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                     Navigator.pop(ctx);
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
-                        backgroundColor: const Color(0xFF6256D9),
+                        backgroundColor: widget.c.primary,
                         content: Row(
                           children: [
                             const Icon(Icons.check_circle_rounded, color: Colors.white, size: 16),
@@ -214,7 +214,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   icon: const Icon(Icons.download_rounded, size: 18),
                   label: Text("Download $selectedFormat Dataset", style: const TextStyle(fontWeight: FontWeight.bold)),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF6256D9),
+                    backgroundColor: widget.c.primary,
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
@@ -235,9 +235,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF6256D9) : widget.c.scaffoldBg,
+          color: isSelected ? widget.c.primary : widget.c.scaffoldBg,
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: isSelected ? const Color(0xFF6256D9) : widget.c.cardBorder),
+          border: Border.all(color: isSelected ? widget.c.primary : widget.c.cardBorder),
         ),
         child: Text(
           title,
@@ -311,7 +311,6 @@ class _ReportsScreenState extends State<ReportsScreen> {
   @override
   Widget build(BuildContext context) {
     final c = widget.c;
-    final isDark = widget.isDark;
     final reports = _filteredReports;
 
     return Scaffold(
@@ -339,14 +338,14 @@ class _ReportsScreenState extends State<ReportsScreen> {
         actions: [
           IconButton(
             tooltip: "Export Filtered Dataset",
-            icon: const Icon(Icons.file_download_rounded, color: Color(0xFF6256D9), size: 22),
+            icon: Icon(Icons.file_download_rounded, color: c.primary, size: 22),
             onPressed: _openExportDatasetModal,
           ),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _openExportDatasetModal,
-        backgroundColor: const Color(0xFF6256D9),
+        backgroundColor: c.primary,
         icon: const Icon(Icons.file_download_rounded, color: Colors.white, size: 18),
         label: const Text("Export Dataset", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
       ),
@@ -434,9 +433,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF6256D9) : c.cardBg,
+          color: isSelected ? c.primary : c.cardBg,
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: isSelected ? const Color(0xFF6256D9) : c.cardBorder),
+          border: Border.all(color: isSelected ? c.primary : c.cardBorder),
         ),
         child: Text(
           label,

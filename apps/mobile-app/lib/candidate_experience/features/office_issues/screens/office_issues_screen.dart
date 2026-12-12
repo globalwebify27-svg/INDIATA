@@ -118,10 +118,10 @@ class _OfficeIssuesScreenState extends State<OfficeIssuesScreen> {
                       Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF6256D9).withOpacity(0.12),
+                          color: widget.c.primary.withOpacity(0.12),
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(Icons.person_add_rounded, color: Color(0xFF6256D9), size: 20),
+                        child: Icon(Icons.person_add_rounded, color: widget.c.primary, size: 20),
                       ),
                       const SizedBox(width: 10),
                       Column(
@@ -304,7 +304,7 @@ class _OfficeIssuesScreenState extends State<OfficeIssuesScreen> {
                       landmark: "Ward Office Vicinity",
                       communityGroup: casteCtrl.text.trim(),
                       subCaste: "General",
-                      sentiment: VoterSentiment.favorable,
+                      sentiment: VoterSentiment.strongSupporter,
                       isKeyInfluencer: false,
                       familyId: "FAM-NEW",
                       isHeadOfFamily: false,
@@ -342,7 +342,7 @@ class _OfficeIssuesScreenState extends State<OfficeIssuesScreen> {
                   icon: const Icon(Icons.check_circle_outline_rounded, size: 18),
                   label: const Text("Complete Onboarding & Log Issue", style: TextStyle(fontWeight: FontWeight.bold)),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF6256D9),
+                    backgroundColor: widget.c.primary,
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
@@ -409,14 +409,14 @@ class _OfficeIssuesScreenState extends State<OfficeIssuesScreen> {
         actions: [
           IconButton(
             tooltip: "Log New Grievance",
-            icon: const Icon(Icons.add_task_rounded, color: Color(0xFF6256D9), size: 22),
+            icon: Icon(Icons.add_task_rounded, color: c.primary, size: 22),
             onPressed: () => _openAddGrievanceSheet(),
           ),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _openAddGrievanceSheet(),
-        backgroundColor: const Color(0xFF6256D9),
+        backgroundColor: c.primary,
         icon: const Icon(Icons.add_rounded, color: Colors.white),
         label: const Text("Log Issue", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
       ),
@@ -503,9 +503,9 @@ class _OfficeIssuesScreenState extends State<OfficeIssuesScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 8),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF6256D9) : c.scaffoldBg,
+          color: isSelected ? c.primary : c.scaffoldBg,
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: isSelected ? const Color(0xFF6256D9) : c.cardBorder),
+          border: Border.all(color: isSelected ? c.primary : c.cardBorder),
         ),
         child: Center(
           child: Text(
@@ -541,7 +541,7 @@ class _OfficeIssuesScreenState extends State<OfficeIssuesScreen> {
                 decoration: InputDecoration(
                   hintText: "Search registered voter by Name, EPIC, or Mobile...",
                   hintStyle: TextStyle(fontSize: 11.5, color: c.textMuted),
-                  prefixIcon: const Icon(Icons.person_search_rounded, size: 18, color: Color(0xFF6256D9)),
+                  prefixIcon: Icon(Icons.person_search_rounded, size: 18, color: c.primary),
                   suffixIcon: _searchQuery.isNotEmpty
                       ? IconButton(
                           icon: const Icon(Icons.clear_rounded, size: 16),
@@ -570,9 +570,9 @@ class _OfficeIssuesScreenState extends State<OfficeIssuesScreen> {
                       ),
                       InkWell(
                         onTap: () => _openNewVoterOnboardingDialog(_searchQuery),
-                        child: const Text(
+                        child: Text(
                           "+ Add New Voter",
-                          style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: Color(0xFF6256D9)),
+                          style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: c.primary),
                         ),
                       ),
                     ],
@@ -582,16 +582,16 @@ class _OfficeIssuesScreenState extends State<OfficeIssuesScreen> {
                         margin: const EdgeInsets.only(bottom: 6),
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: widget.isDark ? const Color(0xFF141417) : const Color(0xFFF8FAFC),
+                          color: c.surfaceElevated,
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: const Color(0xFF6256D9).withOpacity(0.3)),
+                          border: Border.all(color: c.primary.withOpacity(0.3)),
                         ),
                         child: Row(
                           children: [
                             CircleAvatar(
                               radius: 14,
-                              backgroundColor: const Color(0xFF6256D9).withOpacity(0.12),
-                              child: const Icon(Icons.person_rounded, size: 15, color: Color(0xFF6256D9)),
+                              backgroundColor: c.primary.withOpacity(0.12),
+                              child: Icon(Icons.person_rounded, size: 15, color: c.primary),
                             ),
                             const SizedBox(width: 8),
                             Expanded(
@@ -619,7 +619,7 @@ class _OfficeIssuesScreenState extends State<OfficeIssuesScreen> {
                               icon: const Icon(Icons.edit_note_rounded, size: 14),
                               label: const Text("Log Issue", style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF6256D9),
+                                backgroundColor: c.primary,
                                 foregroundColor: Colors.white,
                                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                                 minimumSize: Size.zero,
@@ -635,7 +635,7 @@ class _OfficeIssuesScreenState extends State<OfficeIssuesScreen> {
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: widget.isDark ? const Color(0xFF141417) : const Color(0xFFFEF2F2),
+                      color: widget.isDark ? c.surfaceElevated : const Color(0xFFFEF2F2),
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(color: Colors.red.withOpacity(0.3)),
                     ),
@@ -727,9 +727,9 @@ class _OfficeIssuesScreenState extends State<OfficeIssuesScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF6256D9) : c.cardBg,
+          color: isSelected ? c.primary : c.cardBg,
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: isSelected ? const Color(0xFF6256D9) : c.cardBorder),
+          border: Border.all(color: isSelected ? c.primary : c.cardBorder),
         ),
         child: Text(
           label,
@@ -781,12 +781,12 @@ class _OfficeIssuesScreenState extends State<OfficeIssuesScreen> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF6256D9).withOpacity(0.12),
+                          color: c.primary.withOpacity(0.12),
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
                           ticket.id,
-                          style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: Color(0xFF6256D9)),
+                          style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: c.primary),
                         ),
                       ),
                       const SizedBox(width: 6),
@@ -823,8 +823,8 @@ class _OfficeIssuesScreenState extends State<OfficeIssuesScreen> {
                 children: [
                   CircleAvatar(
                     radius: 14,
-                    backgroundColor: const Color(0xFF6256D9).withOpacity(0.1),
-                    child: Icon(ticket.categoryIcon, size: 15, color: const Color(0xFF6256D9)),
+                    backgroundColor: c.primary.withOpacity(0.1),
+                    child: Icon(ticket.categoryIcon, size: 15, color: c.primary),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -903,12 +903,12 @@ class _OfficeIssuesScreenState extends State<OfficeIssuesScreen> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF6256D9).withOpacity(0.12),
+                          color: c.primary.withOpacity(0.12),
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
                           visitor.id,
-                          style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: Color(0xFF6256D9)),
+                          style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: c.primary),
                         ),
                       ),
                       const SizedBox(width: 8),

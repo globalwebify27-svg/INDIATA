@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import '../../../core/theme/candidate_theme.dart';
-import '../../../core/constants/app_constants.dart';
 import '../models/voter_model.dart';
 
 class VoterSlipDialog extends StatelessWidget {
@@ -148,16 +147,16 @@ class VoterSlipDialog extends StatelessWidget {
                     onPressed: () {
                       Navigator.pop(context);
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          backgroundColor: Color(0xFF4F46E5),
-                          content: Text("Printing 58mm Thermal Voter Slip..."),
+                        SnackBar(
+                          backgroundColor: c.primary,
+                          content: const Text("Printing 58mm Thermal Voter Slip..."),
                         ),
                       );
                     },
                     icon: const Icon(Icons.print_rounded, size: 16, color: Colors.white),
                     label: const Text("Print Slip", style: TextStyle(fontSize: 11, color: Colors.white)),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF4F46E5),
+                      backgroundColor: c.primary,
                       padding: const EdgeInsets.symmetric(vertical: 10),
                     ),
                   ),

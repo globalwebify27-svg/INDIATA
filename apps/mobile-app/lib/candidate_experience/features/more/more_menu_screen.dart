@@ -67,7 +67,7 @@ class MoreMenuScreen extends StatelessWidget {
 
         // SECTION 1: STRATEGIC INTELLIGENCE & AI
         SectionHeader(c: c, title: "Strategic Intelligence & AI"),
-        _menuTile(Icons.auto_awesome_rounded, "Global AI Mode (Agentic Copilot)", "Natural language candidate assistant & SQL query generator", c.indigo, () => onOpenModule("ai_mode"), badge: "AI ACTIVE"),
+        _menuTile(Icons.auto_awesome_rounded, "Global AI Mode (Agentic Copilot)", "Natural language candidate assistant & SQL query generator", c.aiAccent, () => onOpenModule("ai_mode"), badge: "AI ACTIVE"),
         _menuTile(Icons.history_edu_rounded, "Previous Election & Strategy", "Lok Sabha & Vidhan Sabha trends, swing analysis, strategy bot", c.amber, () => onOpenModule("previous_election")),
         _menuTile(Icons.assessment_rounded, "Reports & Analytics", "14 Mobile analytical reports, export queue, PDF summaries", c.green, () => onOpenModule("reports")),
 
@@ -75,17 +75,25 @@ class MoreMenuScreen extends StatelessWidget {
 
         // SECTION 2: CONSTITUENCY & GROUND MANAGEMENT
         SectionHeader(c: c, title: "Constituency & Operations"),
-        _menuTile(Icons.pending_actions_rounded, "Field Update Requests", "Review ground data edits submitted by Karyakartas", c.amber, () => onOpenModule("update_requests"), badge: "4 PENDING"),
-        _menuTile(Icons.perm_contact_calendar_rounded, "Candidate Phone Book", "Executive speed-dial directory for key leads and core committee", c.green, () => onOpenModule("phone_book")),
-        _menuTile(Icons.receipt_long_rounded, "Office & Issues (Citizen Tickets)", "Visitor log, grievance tracker (NEW -> CLOSED lifecycle)", c.red, () => onOpenModule("office_issues"), badge: "18 OPEN"),
+        _menuTile(Icons.radio_button_checked_rounded, "Live Polling & Low Crowd Alert", "Poll-day turnout desk & 2-flow WhatsApp alert dispatcher", c.green, () => onOpenModule("live_polling"), badge: "LIVE"),
+        _menuTile(Icons.notifications_active_rounded, "Live Queue & Alerts", "Booth queue lengths & instant supporter mobilization", c.cyan, () => onOpenModule("live_queue")),
+        _menuTile(Icons.home_work_rounded, "Households & Influencers", "Kutumb Pramukh groups & community influencer reach", c.primary, () => onOpenModule("households")),
+        _menuTile(Icons.report_gmailerrorred_rounded, "Claims & Objections (Harkat)", "Form-7/Form-8 duplicate, shifted & correction flags", c.amber, () => onOpenModule("harkat")),
+        _menuTile(Icons.pending_actions_rounded, "Field Update Requests", "Review ground data edits submitted by Karyakartas", c.amber, () => onOpenModule("update_requests"), badge: "3 PENDING"),
+        _menuTile(Icons.perm_contact_calendar_rounded, "Candidate Phone Book", "Executive & synced field directory with CSV/VCF export", c.green, () => onOpenModule("phone_book")),
+        _menuTile(Icons.receipt_long_rounded, "Office & Issues (Citizen Tickets)", "Visitor log, grievance tracker (NEW -> CLOSED lifecycle)", c.red, () => onOpenModule("office_issues"), badge: "2 OPEN"),
         _menuTile(Icons.contacts_rounded, "BLO Information Directory", "Booth Level Officers registry, contacts, and polling stations", c.primary, () => onOpenModule("blo")),
         _menuTile(Icons.notifications_active_rounded, "Notifications Stream (4 Channels)", "System, Engagement, Strategic Intelligence & Directives", c.purple, () => onOpenModule("notifications"), badge: "4 NEW"),
         _menuTile(Icons.tune_rounded, "Master Filters Management", "Configure demographic, caste, scheme, and household filters", c.cyan, () => onOpenModule("filters")),
 
         const SizedBox(height: 10),
 
-        // SECTION 3: SYSTEM, LEDGER & SETTINGS
-        SectionHeader(c: c, title: "System, Ledger & Subscriptions"),
+        // SECTION 3: CAMPAIGN, COMPLIANCE & LEDGER
+        SectionHeader(c: c, title: "Compliance, Slips & Subscriptions"),
+        _menuTile(Icons.print_rounded, "Slip Distribution Analytics", "Thermal vs WhatsApp slip coverage & cadence metrics", c.cyan, () => onOpenModule("slip_analytics")),
+        _menuTile(Icons.menu_book_rounded, "Knowledge Center & Forms", "Official ECI Form 7/8 guides & MCC playbooks", c.primary, () => onOpenModule("knowledge_center")),
+        _menuTile(Icons.verified_user_rounded, "ECI Expense & DPDP Compliance", "Election expenditure ceiling tracker & privacy controls", c.green, () => onOpenModule("compliance")),
+        _menuTile(Icons.account_balance_rounded, "PR Office CRM & Schemes", "Gov scheme eligibility funnel & citizen welfare tracking", c.primary, () => onOpenModule("pr_office")),
         _menuTile(Icons.history_rounded, "User Activities & Security Audit", "Immutable event ledger of all candidate and cadre operations", c.textSecondary, () => onOpenModule("audit_log")),
         _menuTile(Icons.workspace_premium_rounded, "Subscription & Commercial Plans", "Election module plans, AI seats, active licenses", c.amber, () => onOpenModule("subscriptions")),
         _menuTile(Icons.settings_suggest_rounded, "Profile, Party & App Settings", "Branding, Karyakarta App Appearance customizer", c.primary, () => onOpenModule("settings")),
@@ -103,7 +111,7 @@ class MoreMenuScreen extends StatelessWidget {
           child: ListTile(
             leading: Icon(isDark ? Icons.light_mode : Icons.dark_mode, color: c.amber),
             title: Text("Display Theme Mode", style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: c.textPrimary)),
-            subtitle: Text(isDark ? "Obsidian Navy (Night / Indoor)" : "Daylight Crisp Slate (Outdoor Sunlight)", style: TextStyle(fontSize: 10, color: c.textSecondary)),
+            subtitle: Text(isDark ? "Web Slate Dark (Night / Indoor)" : "Daylight Crisp Slate (Outdoor Sunlight)", style: TextStyle(fontSize: 10, color: c.textSecondary)),
             trailing: Text(isDark ? "Dark 🌙" : "Light ☀️", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: c.primary)),
             onTap: onToggleTheme,
           ),

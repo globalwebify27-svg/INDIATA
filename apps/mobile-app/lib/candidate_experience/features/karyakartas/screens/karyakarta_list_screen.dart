@@ -195,7 +195,7 @@ class _KaryakartaListScreenState extends State<KaryakartaListScreen> {
             });
           });
         },
-        backgroundColor: const Color(0xFF4F46E5),
+        backgroundColor: c.primary,
         icon: const Icon(Icons.add_rounded, color: Colors.white),
         label: const Text("Add Worker", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
       ),
@@ -211,7 +211,7 @@ class _KaryakartaListScreenState extends State<KaryakartaListScreen> {
       child: ChoiceChip(
         label: Text(label),
         selected: isSel,
-        selectedColor: accentColor ?? const Color(0xFF4F46E5),
+        selectedColor: accentColor ?? c.primary,
         backgroundColor: c.cardBg,
         labelStyle: TextStyle(
           fontSize: 11,
@@ -219,7 +219,7 @@ class _KaryakartaListScreenState extends State<KaryakartaListScreen> {
           color: isSel ? Colors.white : c.textSecondary,
         ),
         side: BorderSide(
-          color: isSel ? (accentColor ?? const Color(0xFF4F46E5)) : c.cardBorder,
+          color: isSel ? (accentColor ?? c.primary) : c.cardBorder,
         ),
         onSelected: (val) {
           if (val) setState(() => _statusFilter = idx);
@@ -266,12 +266,12 @@ class _KaryakartaListScreenState extends State<KaryakartaListScreen> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF4F46E5).withOpacity(0.12),
+                    color: c.primary.withOpacity(0.12),
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
                     "BOOTH #${w.assignedBooth}",
-                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF6366F1)),
+                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: c.primary),
                   ),
                 ),
                 const SizedBox(width: 6),
