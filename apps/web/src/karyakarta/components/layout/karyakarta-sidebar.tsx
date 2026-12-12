@@ -19,13 +19,8 @@ import {
   X,
   Languages,
   Radio,
-  Home,
   FileWarning,
-  BarChart3,
-  BookOpen,
-  BellRing,
   ShieldCheck,
-  Landmark,
 } from "lucide-react";
 import { useKaryakartaAuth } from "../../context/karyakarta-auth-context";
 import { useKaryakartaLanguage } from "../../context/karyakarta-language-context";
@@ -46,17 +41,23 @@ export function KaryakartaSidebar({
   const { user, logout, setMockAccount } = useKaryakartaAuth();
   const { language, setLanguage, t } = useKaryakartaLanguage();
 
+  const extraPerms = user?.extraPermissions || [];
+  const hasHarkatAccess = extraPerms.includes("HARKAT_OBJECTIONS");
+  const hasAiAccess = Boolean(user?.hasAiSeat) || extraPerms.includes("AI_MODE");
+  const hasExpenseAccess = extraPerms.includes("EXPENSE_MANAGEMENT");
+
   const mainNavItems = [
     { href: "/karyakarta/dashboard", label: t("nav.dashboard", "Dashboard"), icon: LayoutDashboard },
     { href: "/karyakarta/live-polling", label: "Live Polling", icon: Radio, badge: "LIVE" },
-    { href: "/karyakarta/live-queue", label: "Live Queue Status", icon: BellRing },
-    { href: "/karyakarta/briefings", label: "Ward Briefings", icon: Sparkles },
     { href: "/karyakarta/search-voter", label: t("nav.search_voter", "Search Voter"), icon: Search },
-    { href: "/karyakarta/households", label: "Households & Influencers", icon: Home },
-    { href: "/karyakarta/harkat", label: "Harkat Objections", icon: FileWarning },
+    ...(hasHarkatAccess
+      ? [{ href: "/karyakarta/harkat", label: "Harkat Objections", icon: FileWarning }]
+      : []),
     { href: "/karyakarta/advanced-search", label: t("nav.advanced_search", "Advanced Filter"), icon: Filter },
     { href: "/karyakarta/issues", label: t("nav.issues", "Voter Issues"), icon: AlertCircle, badge: "2 Open" },
-    { href: "/karyakarta/ai-mode", label: t("nav.ai_mode", "AI Field Assistant"), icon: Sparkles, badge: "AI" },
+    ...(hasAiAccess
+      ? [{ href: "/karyakarta/ai-mode", label: t("nav.ai_mode", "AI Field Assistant"), icon: Sparkles, badge: "AI" }]
+      : []),
     { href: "/karyakarta/phone-book", label: t("nav.phone_book", "Phone Book"), icon: Phone },
     { href: "/karyakarta/booth-info", label: t("nav.booth_info", "Booth & BLO Directory"), icon: MapPin },
     { href: "/karyakarta/reports", label: t("nav.reports", "Reports & Exports"), icon: FileText },
@@ -64,10 +65,9 @@ export function KaryakartaSidebar({
 
   const secondaryNavItems = [
     { href: "/karyakarta/slip-history", label: t("nav.slip_history", "Slip History"), icon: Printer },
-    { href: "/karyakarta/slip-analytics", label: "Slip Analytics", icon: BarChart3 },
-    { href: "/karyakarta/knowledge-center", label: "Knowledge Center & Forms", icon: BookOpen },
-    { href: "/karyakarta/compliance", label: "ECI Expense & DPDP", icon: ShieldCheck },
-    { href: "/karyakarta/pr-office", label: "PR Office & Schemes", icon: Landmark },
+    ...(hasExpenseAccess
+      ? [{ href: "/karyakarta/compliance", label: "ECI Expense & DPDP", icon: ShieldCheck }]
+      : []),
     { href: "/karyakarta/activity-history", label: t("nav.activity_history", "Activity History"), icon: History },
     { href: "/karyakarta/profile", label: t("nav.profile", "Profile & Settings"), icon: UserCheck },
   ];

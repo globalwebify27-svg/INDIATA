@@ -36,6 +36,7 @@ export default function CentralLoginPage() {
   const [password, setPassword] = useState("Indiata@2026");
   const [karyakartaKey, setKaryakartaKey] = useState("KAS101");
   const [karyakartaPhone, setKaryakartaPhone] = useState("+919876543213");
+  const [karyakartaKeyType, setKaryakartaKeyType] = useState<"UNIQUE" | "REACTIVATION">("UNIQUE");
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -250,6 +251,7 @@ export default function CentralLoginPage() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             activationKey: cleanKey,
+            keyType: karyakartaKeyType,
             phone: cleanPhone || undefined,
             deviceUuid: "web-client-" + (typeof window !== "undefined" ? window.navigator.userAgent.substring(0, 32) : "device"),
           }),
@@ -283,6 +285,10 @@ export default function CentralLoginPage() {
               assignedArea: `Booth #${formattedBooths.join(", #")} Jurisdiction`,
               status: "ACTIVE",
               hasAiSeat: authData.user.hasAiSeat ?? false,
+              hasAiMode: authData.user.hasAiMode ?? false,
+              extraPermissions: Array.isArray(authData.user.extraPermissions)
+                ? authData.user.extraPermissions
+                : [],
               deviceUuid: "web-client",
               createdAt: "Active",
             };
@@ -499,13 +505,45 @@ export default function CentralLoginPage() {
           <form className="space-y-2.5" onSubmit={handleSubmit}>
             {activePortal === "karyakarta" ? (
               <>
-                {/* Karyakarta Field 1: Activation Key */}
+                {/* Key Mode Toggle: Unique Key vs Reactivation Key */}
+                <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-xl border border-slate-200 text-[11px] font-bold">
+                  <button
+                    type="button"
+                    onClick={() => setKaryakartaKeyType("UNIQUE")}
+                    className={`py-1.5 rounded-lg transition-all cursor-pointer ${
+                      karyakartaKeyType === "UNIQUE"
+                        ? "bg-white text-emerald-700 shadow-xs"
+                        : "text-slate-500 hover:text-slate-700"
+                    }`}
+                  >
+                    Unique Key Login
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setKaryakartaKeyType("REACTIVATION");
+                      if (karyakartaKey === "KAS101") setKaryakartaKey("");
+                    }}
+                    className={`py-1.5 rounded-lg transition-all cursor-pointer ${
+                      karyakartaKeyType === "REACTIVATION"
+                        ? "bg-white text-amber-700 shadow-xs"
+                        : "text-slate-500 hover:text-slate-700"
+                    }`}
+                  >
+                    Reactivation Key
+                  </button>
+                </div>
+
+                {/* Karyakarta Field 1: Activation / Reactivation Key */}
                 <div>
                   <label
                     htmlFor="karyakartaKeyInput"
                     className="block text-slate-700 text-[10px] font-bold uppercase tracking-wider mb-1"
                   >
-                    6-CHARACTER ACTIVATION KEY <span className="text-rose-500">*</span>
+                    {karyakartaKeyType === "REACTIVATION"
+                      ? "CANDIDATE REACTIVATION KEY"
+                      : "CANDIDATE UNIQUE KEY"}{" "}
+                    <span className="text-rose-500">*</span>
                   </label>
                   <div className="relative rounded-lg shadow-sm">
                     <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
@@ -519,12 +557,14 @@ export default function CentralLoginPage() {
                       maxLength={12}
                       value={karyakartaKey}
                       onChange={(e) => setKaryakartaKey(e.target.value.toUpperCase())}
-                      placeholder="e.g. KAS101"
+                      placeholder={karyakartaKeyType === "REACTIVATION" ? "e.g. 790286" : "e.g. KAS101"}
                       className="block w-full pl-9 pr-3 py-1.5 sm:py-2 text-xs text-slate-900 bg-slate-50/80 border border-slate-200 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 font-mono font-bold tracking-widest uppercase transition-colors"
                     />
                   </div>
                   <p className="text-[10px] text-slate-400 mt-0.5">
-                    6-character key issued by candidate war room for booth volunteer access.
+                    {karyakartaKeyType === "REACTIVATION"
+                      ? "Enter your candidate's shared Reactivation Key with your mobile number to re-bind this device."
+                      : "Shared Candidate Unique Key paired with your registered mobile number."}
                   </p>
                 </div>
 

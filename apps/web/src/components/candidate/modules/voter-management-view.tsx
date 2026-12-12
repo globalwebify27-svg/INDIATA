@@ -37,6 +37,7 @@ import { apiFetch } from "@/lib/api-client";
 import { useMasterFilterOptions } from "@/lib/master-options";
 import { appendCandidateAuditEvent } from "@/lib/audit-sync";
 import { VoterProfileDetailView as ContinuousVoterProfileView } from "./voter-profile-detail-view";
+import { HouseholdInfluencersView } from "./household-influencers-view";
 
 // ============================================================================
 // DATA MODELS & TAXONOMY
@@ -86,8 +87,13 @@ export interface ElectorRecord {
   occupation?: string;
   qualification?: string;
   bloodGroup?: string;
+  hasPhoto?: boolean;
   photoUrl?: string;
   coverImage?: string;
+  familyId?: string;
+  familyHead?: boolean;
+  kutumbPramukhSource?: "AUTO" | "MANUAL" | null;
+  kutumbPramukhLocked?: boolean;
   alternatePhone?: string;
   employmentStatus?: string;
   incomeTier?: string;
@@ -1147,8 +1153,13 @@ function mapDbVoterToElector(db: any): ElectorRecord {
     occupation: db.occupation || "N/A",
     qualification: db.qualification || "Graduate",
     bloodGroup: db.bloodGroup || undefined,
+    hasPhoto: Boolean(db.hasPhoto || db.photoUrl),
     photoUrl: db.photoUrl || undefined,
     coverImage: db.coverImage || undefined,
+    familyId: db.familyId || undefined,
+    familyHead: Boolean(db.familyHead),
+    kutumbPramukhSource: db.kutumbPramukhSource || null,
+    kutumbPramukhLocked: Boolean(db.kutumbPramukhLocked),
     alternatePhone: db.alternatePhone || undefined,
     employmentStatus: db.employmentStatus || undefined,
     incomeTier: db.incomeTier || undefined,
@@ -1440,6 +1451,7 @@ export function VoterManagementView({
     printed: false,
     hasHouseNo: false,
     hasScheme: false,
+    householdOnly: false,
     caste: "ALL",
     occupation: "ALL",
     colorCode: "ALL",
@@ -1452,6 +1464,9 @@ export function VoterManagementView({
   const [selectedElectors] = useState<string[]>([]);
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [rowsPerPage, setRowsPerPage] = useState<number>(6);
+
+  // Household & Influence inline panel (via Voter Statistics shortcut)
+  const [showHouseholdPanel, setShowHouseholdPanel] = useState<boolean>(false);
 
   // Modals
   const [isAddVoterOpen, setIsAddVoterOpen] = useState<boolean>(false);
@@ -1610,6 +1625,7 @@ export function VoterManagementView({
       printed: false,
       hasHouseNo: false,
       hasScheme: false,
+      householdOnly: false,
       caste: "ALL",
       occupation: "ALL",
       colorCode: "ALL",
@@ -1945,6 +1961,9 @@ export function VoterManagementView({
       deceased: scopedElectors.filter((e) => e.isDeceased).length,
       house: scopedElectors.filter((e) => Boolean(e.houseNo && e.houseNo.trim() !== "")).length,
       schemes: scopedElectors.filter((e) => Boolean(e.schemeBeneficiary && e.schemeBeneficiary.length > 0)).length,
+      household_influence: scopedElectors.filter(
+        (e) => Boolean(e.familyHead || e.isInfluencer || e.familyId)
+      ).length,
     };
   }, [portalMode, scopedElectors, liveStats, prabhaagOptions.length, ganOptions.length, partOptions.length, karyakartaOptions.length, boothOptions.length]);
 
@@ -1973,6 +1992,7 @@ export function VoterManagementView({
     { id: "deceased", label: "Deceased", subtitle: "Deceased voters", count: cardCounts.deceased.toLocaleString("en-IN"), icon: AlertCircle, badgeBg: "bg-gray-500", iconBg: "bg-slate-100 dark:bg-slate-800", iconColor: "text-slate-600 dark:text-slate-400", kind: "DIRECT" as const },
     { id: "house", label: "House No", subtitle: "Voters with house numbers", count: cardCounts.house.toLocaleString("en-IN"), icon: Hash, badgeBg: "bg-yellow-600", iconBg: "bg-amber-50 dark:bg-amber-950/50", iconColor: "text-amber-600 dark:text-amber-400", kind: "DIRECT" as const },
     { id: "schemes", label: "Schemes", subtitle: "Filter by government schemes", count: cardCounts.schemes.toLocaleString("en-IN"), icon: Gift, badgeBg: "bg-green-600", iconBg: "bg-blue-50 dark:bg-blue-950/50", iconColor: "text-blue-600 dark:text-blue-400", kind: "DIRECT" as const },
+    { id: "household_influence", label: "Household & Influence", subtitle: "Family clusters, heads & influencers", count: cardCounts.household_influence.toLocaleString("en-IN"), icon: Home, badgeBg: "bg-indigo-600", iconBg: "bg-indigo-50 dark:bg-indigo-950/50", iconColor: "text-indigo-600 dark:text-indigo-400", kind: "DIRECT" as const },
   ];
 
   // Distinct Filter Option Sets
@@ -2042,6 +2062,7 @@ export function VoterManagementView({
       if (filters.printed && e.voterSlipStatus !== "PRINTED" && e.voterSlipStatus !== "DELIVERED") return false;
       if (filters.hasHouseNo && (!e.houseNo || e.houseNo.trim() === "")) return false;
       if (filters.hasScheme && (!e.schemeBeneficiary || e.schemeBeneficiary.length === 0)) return false;
+      if (filters.householdOnly && !e.familyHead && !e.isInfluencer && !e.familyId) return false;
 
       // 4. Alphabet / Surname Sub-Filters
       if (filters.nameAlphabet && filters.nameAlphabet !== "ALL") {
@@ -2589,6 +2610,8 @@ export function VoterManagementView({
         return filters.hasHouseNo;
       case "schemes":
         return filters.hasScheme;
+      case "household_influence":
+        return filters.householdOnly || showHouseholdPanel;
       default:
         return false;
     }
@@ -2633,6 +2656,10 @@ export function VoterManagementView({
           return { ...prev, hasHouseNo: !prev.hasHouseNo };
         case "schemes":
           return { ...prev, hasScheme: !prev.hasScheme };
+        case "household_influence": {
+          setShowHouseholdPanel((open) => !open);
+          return { ...prev, householdOnly: !prev.householdOnly };
+        }
         default:
           return prev;
       }
@@ -2641,10 +2668,84 @@ export function VoterManagementView({
 
   // Render continuous profile if an elector is selected
   if (selectedVoter) {
+    const selSurname = getSurname(selectedVoter.fullName).toLowerCase();
+    const selAddr = (selectedVoter.address || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+    const selHouse = (selectedVoter.houseNo || "").trim().toLowerCase();
+    const derivedFamilyMembers = electors
+      .filter((m) => {
+        if (m.id === selectedVoter.id) return true;
+        if (selectedVoter.familyId && m.familyId === selectedVoter.familyId) return true;
+        if (selHouse && m.houseNo?.trim().toLowerCase() === selHouse && m.boothNumber === selectedVoter.boothNumber) {
+          return true;
+        }
+        const mAddr = (m.address || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+        if (selAddr.length >= 6 && mAddr === selAddr) return true;
+        if (selSurname && selSurname.length >= 2 && getSurname(m.fullName).toLowerCase() === selSurname && m.boothNumber === selectedVoter.boothNumber) {
+          return true;
+        }
+        return false;
+      })
+      .slice(0, 15)
+      .map((m) => ({
+        id: m.id,
+        name: m.fullName,
+        marathiName: m.hindiName,
+        epicId: m.epicNumber,
+        serialNumber: m.serialNo,
+        age: m.age,
+        gender: m.gender,
+        relation: m.relationType,
+        phone: m.mobile || null,
+        boothNumber: String(m.boothNumber),
+        familyHead: Boolean(m.familyHead),
+        kutumbPramukhSource: m.kutumbPramukhSource ?? null,
+        kutumbPramukhLocked: Boolean(m.kutumbPramukhLocked),
+        classification: m.politicalLeaning,
+      }));
+
     return (
       <ContinuousVoterProfileView
         voter={selectedVoter}
         portalMode={portalMode}
+        familyId={selectedVoter.familyId}
+        isKutumbPramukh={Boolean(selectedVoter.familyHead)}
+        kutumbPramukhSource={selectedVoter.kutumbPramukhSource}
+        kutumbPramukhLocked={Boolean(selectedVoter.kutumbPramukhLocked)}
+        familyMembers={derivedFamilyMembers}
+        onToggleKutumbPramukh={async (vId, nextVal) => {
+          try {
+            await apiFetch(`/households/${vId}/head`, {
+              method: "PATCH",
+              body: JSON.stringify({ isKutumbPramukh: nextVal, lockOverride: nextVal }),
+            });
+          } catch {
+            // Keep optimistic state if offline
+          }
+          setElectors((prev) =>
+            prev.map((row) =>
+              row.id === vId
+                ? {
+                    ...row,
+                    familyHead: nextVal,
+                    kutumbPramukhSource: nextVal ? "MANUAL" : null,
+                    kutumbPramukhLocked: nextVal,
+                  }
+                : nextVal && selectedVoter.familyId && row.familyId === selectedVoter.familyId
+                ? { ...row, familyHead: false }
+                : row
+            )
+          );
+          setSelectedVoter((prev) =>
+            prev && prev.id === vId
+              ? {
+                  ...prev,
+                  familyHead: nextVal,
+                  kutumbPramukhSource: nextVal ? "MANUAL" : null,
+                  kutumbPramukhLocked: nextVal,
+                }
+              : prev
+          );
+        }}
         onBack={() => {
           setSelectedVoter(null);
           if (typeof window !== "undefined") {
@@ -2883,6 +2984,34 @@ export function VoterManagementView({
               })}
             </div>
           </div>
+
+          {/* Expandable Household & Influence Panel (opened via Voter Statistics shortcut) */}
+          {showHouseholdPanel && (
+            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-indigo-200 dark:border-indigo-900/60 p-4 shadow-xs space-y-3 animate-fade-in">
+              <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
+                <div>
+                  <h3 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
+                    <Home className="w-4 h-4 text-indigo-600" />
+                    Household &amp; Influence View
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    Grouped automatically by matching address, house number, or surname.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowHouseholdPanel(false);
+                    setFilters((prev) => ({ ...prev, householdOnly: false }));
+                  }}
+                  className="px-3 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-600 dark:text-slate-300 cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+              <HouseholdInfluencersView portalMode={portalMode} />
+            </div>
+          )}
 
           {/* Expandable Sub-Panels for Interactive Cards */}
           {/* 1. Alphabets Sub-Panel */}
@@ -4175,6 +4304,7 @@ export function VoterManagementView({
             <table className="w-full table-auto text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-50/80 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider text-[10px]">
+                  <th className="py-3 px-2">Photo</th>
                   <th className="py-3 px-2.5">ID</th>
                   <th className="py-3 px-2.5">Voter Name</th>
                   <th className="py-3 px-2">Age</th>
@@ -4182,7 +4312,6 @@ export function VoterManagementView({
                   <th className="py-3 px-2.5">EPIC</th>
                   <th className="py-3 px-2.5">Mobile</th>
                   <th className="py-3 px-2">Booth No</th>
-                  <th className="py-3 px-2.5">Karyakarta</th>
                   <th className="py-3 px-2.5 text-right">Actions</th>
                 </tr>
               </thead>
@@ -4197,6 +4326,29 @@ export function VoterManagementView({
                         key={elector.id}
                         className="hover:bg-blue-50/30 dark:hover:bg-slate-800/40 transition-colors"
                       >
+                        {/* Photo (from DB photoUrl / hasPhoto) */}
+                        <td className="py-2.5 px-2">
+                          {elector.photoUrl ? (
+                            <img
+                              src={elector.photoUrl}
+                              alt={elector.fullName}
+                              className="w-8 h-8 rounded-full object-cover border border-slate-200 dark:border-slate-700"
+                            />
+                          ) : (
+                            <div
+                              className="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-[10px] font-bold text-slate-600 dark:text-slate-300"
+                              title={elector.hasPhoto ? "Photo on Roll" : "No photo uploaded"}
+                            >
+                              {elector.fullName
+                                .split(" ")
+                                .map((n) => n[0])
+                                .slice(0, 2)
+                                .join("")
+                                .toUpperCase()}
+                            </div>
+                          )}
+                        </td>
+
                         {/* ID */}
                         <td className="py-2.5 px-2.5 font-mono text-[11px] font-bold text-slate-700 dark:text-slate-300">
                           {elector.voterCode || elector.id}
@@ -4312,11 +4464,6 @@ export function VoterManagementView({
                           <span className="inline-flex items-center font-mono text-[11px] font-bold text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-900/50 px-1.5 py-0.5 rounded">
                             #{elector.boothNumber}
                           </span>
-                        </td>
-
-                        {/* Karyakarta */}
-                        <td className="py-2.5 px-2.5 text-[11px] text-slate-700 dark:text-slate-300">
-                          {elector.karyakartaName || "-"}
                         </td>
 
                         {/* Actions */}

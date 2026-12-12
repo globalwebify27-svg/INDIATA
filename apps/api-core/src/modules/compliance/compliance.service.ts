@@ -17,6 +17,7 @@ import {
   UpdateExpenseEntryStatusDto,
   UpsertExpenseConfigDto,
 } from "@rajtantra/common-types";
+import { assertKaryakartaExtraPermission } from "../../common/utils/karyakarta-scope.util";
 
 export type ExpenseThresholdLevel =
   | "NORMAL"
@@ -84,7 +85,14 @@ export class ComplianceService {
     };
   }
 
-  async getComplianceOverview(organizationId: string) {
+  async getComplianceOverview(organizationId: string, user?: AuthenticatedUser) {
+    await assertKaryakartaExtraPermission(
+      this.prisma,
+      user,
+      "EXPENSE_MANAGEMENT",
+      "ECI Expense Tracker access is not enabled for your account. Contact your Candidate Admin.",
+    );
+
     const [org, config, entries, dpdpSetting, dpdpRequests, complianceAudits] =
       await Promise.all([
         this.prisma.organization.findUnique({
@@ -323,6 +331,13 @@ export class ComplianceService {
     user: AuthenticatedUser,
     dto: CreateExpenseEntryDto,
   ) {
+    await assertKaryakartaExtraPermission(
+      this.prisma,
+      user,
+      "EXPENSE_MANAGEMENT",
+      "ECI Expense Tracker access is not enabled for your account. Contact your Candidate Admin.",
+    );
+
     const parsedDate = new Date(dto.expenseDate);
     if (Number.isNaN(parsedDate.getTime())) {
       throw new BadRequestException("Invalid expenseDate provided.");

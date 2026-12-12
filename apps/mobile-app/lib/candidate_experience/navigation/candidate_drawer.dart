@@ -184,25 +184,6 @@ class _CandidateDrawerState extends State<CandidateDrawer> {
                     },
                   ),
                   _navItem(
-                    icon: Icons.notifications_active_rounded,
-                    label: "Live Queue & Alerts",
-                    iconColor: const Color(0xFF34D399),
-                    onTap: () {
-                      Navigator.pop(context);
-                      widget.onOpenModule("live_queue");
-                    },
-                  ),
-                  _navItem(
-                    icon: Icons.radar_rounded,
-                    label: "Micro-Issue Briefing",
-                    iconColor: const Color(0xFF3B82F6),
-                    pulseDot: true,
-                    onTap: () {
-                      Navigator.pop(context);
-                      widget.onOpenModule("micro_briefings");
-                    },
-                  ),
-                  _navItem(
                     icon: Icons.chat_bubble_rounded,
                     label: "Live Feedback",
                     iconColor: const Color(0xFF22D3EE),
@@ -235,15 +216,6 @@ class _CandidateDrawerState extends State<CandidateDrawer> {
                     onTap: () {
                       Navigator.pop(context);
                       widget.onNavigateTab(0);
-                    },
-                  ),
-                  _navItem(
-                    icon: Icons.home_work_rounded,
-                    label: "Households & Influencers",
-                    iconColor: const Color(0xFF818CF8),
-                    onTap: () {
-                      Navigator.pop(context);
-                      widget.onOpenModule("households");
                     },
                   ),
                   _navItem(
@@ -333,15 +305,6 @@ class _CandidateDrawerState extends State<CandidateDrawer> {
                     onTap: () {
                       Navigator.pop(context);
                       widget.onOpenModule("compliance");
-                    },
-                  ),
-                  _navItem(
-                    icon: Icons.account_balance_rounded,
-                    label: "PR Office CRM",
-                    iconColor: const Color(0xFF38BDF8),
-                    onTap: () {
-                      Navigator.pop(context);
-                      widget.onOpenModule("pr_office");
                     },
                   ),
                   _navItem(
@@ -690,13 +653,9 @@ class _CandidateDrawerState extends State<CandidateDrawer> {
             ),
             child: Column(
               children: [
-                _subMenuItem("User Dashboard", () {
+                _subMenuItem("User Management", () {
                   Navigator.pop(context);
-                  widget.onOpenModule("user_dashboard");
-                }),
-                _subMenuItem("All Users", () {
-                  Navigator.pop(context);
-                  widget.onOpenModule("all_users");
+                  widget.onOpenModule("users");
                 }),
                 _subMenuItem("+ Add User", () {
                   Navigator.pop(context);

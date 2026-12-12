@@ -23,6 +23,98 @@ class _KaryakartaListScreenState extends State<KaryakartaListScreen> {
   final TextEditingController _searchController = TextEditingController();
   List<KaryakartaModel> _workers = [];
   int _statusFilter = 0; // 0=All, 1=OnDuty, 2=OffDuty, 3=InactiveAlerts
+  String _uniqueKey = "KAS101";
+  String _reactivationKey = "790286";
+
+  void _openKeysDialog(CandidateColors c) {
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (dCtx, setDialogState) => AlertDialog(
+          backgroundColor: c.cardBg,
+          title: Row(
+            children: [
+              const Icon(Icons.key_rounded, color: Color(0xFFF59E0B), size: 20),
+              const SizedBox(width: 8),
+              Text("Keys", style: TextStyle(fontWeight: FontWeight.w900, color: c.textPrimary)),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                "Shared login keys for all Karyakartas under this Candidate.",
+                style: TextStyle(fontSize: 11, color: c.textSecondary),
+              ),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: c.scaffoldBg,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: c.cardBorder),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text("UNIQUE KEY", style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: c.textMuted)),
+                        GestureDetector(
+                          onTap: () => setDialogState(() {
+                            _uniqueKey = "KAS${100 + (DateTime.now().millisecond % 899)}";
+                          }),
+                          child: Text("Regenerate", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: c.primary)),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(_uniqueKey, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, fontFamily: 'monospace', letterSpacing: 2, color: c.textPrimary)),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: c.scaffoldBg,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: c.cardBorder),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text("REACTIVATION KEY", style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: c.textMuted)),
+                        GestureDetector(
+                          onTap: () => setDialogState(() {
+                            _reactivationKey = "${100000 + (DateTime.now().millisecondsSinceEpoch % 899999)}";
+                          }),
+                          child: Text("Regenerate", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: c.primary)),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(_reactivationKey, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, fontFamily: 'monospace', letterSpacing: 2, color: c.textPrimary)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text("Close", style: TextStyle(fontWeight: FontWeight.bold)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   @override
   void initState() {
@@ -151,12 +243,18 @@ class _KaryakartaListScreenState extends State<KaryakartaListScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  "Workforce: ${results.length} of 184 Total Field Surveyors",
+                  "Workforce: ${results.length} Active Users",
                   style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: c.textMuted),
                 ),
-                Text(
-                  "Active SLA: 99.4%",
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: const Color(0xFF10B981)),
+                OutlinedButton.icon(
+                  onPressed: () => _openKeysDialog(c),
+                  icon: const Icon(Icons.key_rounded, size: 14, color: Color(0xFFD97706)),
+                  label: Text("Keys ($_uniqueKey)", style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFFD97706))),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    side: const BorderSide(color: Color(0xFFFCD34D)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  ),
                 ),
               ],
             ),

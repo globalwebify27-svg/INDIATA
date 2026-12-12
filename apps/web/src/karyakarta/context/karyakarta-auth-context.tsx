@@ -84,6 +84,10 @@ export function KaryakartaAuthProvider({ children }: { children: ReactNode }) {
             assignedArea: prev?.assignedArea || `Booth #${formattedBooths.join(", #")} Jurisdiction`,
             status: "ACTIVE",
             hasAiSeat: userData.hasAiSeat ?? false,
+            hasAiMode: userData.hasAiMode ?? prev?.hasAiMode ?? false,
+            extraPermissions: Array.isArray(userData.extraPermissions)
+              ? userData.extraPermissions
+              : prev?.extraPermissions || [],
             deviceUuid: prev?.deviceUuid || "web-client",
             createdAt: prev?.createdAt || "Active",
           };

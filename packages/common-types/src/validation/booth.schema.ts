@@ -61,7 +61,8 @@ export const CreateKaryakartaDtoSchema = z.object({
   email: z.string().trim().email().optional().or(z.literal("")),
   status: z.enum(["ACTIVE", "INACTIVE"]).default("ACTIVE"),
   assignedBooths: z.array(z.string()).default([]),
-  activationKey: z.string().max(6).optional(),
+  activationKey: z.string().trim().max(12).optional(),
+  reactivationKey: z.string().trim().max(12).optional(),
   prabhaag: z.string().trim().max(120).optional(),
   voterSerialRange: z.string().trim().max(100).optional(),
   serialFrom: z.coerce.number().int().positive().optional(),
@@ -72,6 +73,14 @@ export type CreateKaryakartaDto = z.infer<typeof CreateKaryakartaDtoSchema>;
 
 export const UpdateKaryakartaDtoSchema = CreateKaryakartaDtoSchema.partial();
 export type UpdateKaryakartaDto = z.infer<typeof UpdateKaryakartaDtoSchema>;
+
+export const RotateKaryakartaKeysDtoSchema = z.object({
+  regenerateUniqueKey: z.boolean().optional().default(false),
+  regenerateReactivationKey: z.boolean().optional().default(true),
+});
+export type RotateKaryakartaKeysDto = z.infer<
+  typeof RotateKaryakartaKeysDtoSchema
+>;
 
 export const UpdateBloOfficerDtoSchema = z.object({
   bloName: z.string().trim().max(100).optional(),

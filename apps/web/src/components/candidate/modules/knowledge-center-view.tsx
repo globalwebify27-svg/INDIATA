@@ -48,7 +48,7 @@ const CATEGORIES: Record<string, string> = {
 export function KnowledgeCenterView({
   portalMode = "CANDIDATE",
 }: {
-  portalMode?: "CANDIDATE" | "KARYAKARTA";
+  portalMode?: "CANDIDATE" | "KARYAKARTA" | "SUPER_ADMIN";
 }) {
   const { showToast } = useToast();
   const [resources, setResources] = useState<KnowledgeResourceItem[]>([]);

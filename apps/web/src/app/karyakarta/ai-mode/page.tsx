@@ -93,8 +93,17 @@ export default function AiModePage() {
   const { t } = useKaryakartaLanguage();
   const { showToast } = useToast();
 
-  // License simulation state (defaults to user.hasAiSeat)
-  const [hasAiSeatOverride, setHasAiSeatOverride] = useState<boolean>(user?.hasAiSeat ?? true);
+  // AI permission check (Candidate-assigned AI seat or AI_MODE extra permission)
+  const hasAiPermission = Boolean(
+    user?.hasAiSeat || (user?.extraPermissions || []).includes("AI_MODE")
+  );
+  const [hasAiSeatOverride, setHasAiSeatOverride] = useState<boolean>(hasAiPermission);
+
+  React.useEffect(() => {
+    setHasAiSeatOverride(
+      Boolean(user?.hasAiSeat || (user?.extraPermissions || []).includes("AI_MODE"))
+    );
+  }, [user?.hasAiSeat, user?.extraPermissions]);
 
   const [promptInput, setPromptInput] = useState("");
   const [activeQuery, setActiveQuery] = useState("");

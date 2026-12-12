@@ -350,6 +350,8 @@ model Organization {
   constituencyName      String                 @db.VarChar(150)
   electionType          String                 @db.VarChar(50)
   pollingDate           DateTime?              @db.Date
+  karyakartaUniqueKey       String?            @unique @db.VarChar(12)
+  karyakartaReactivationKey String?            @unique @db.VarChar(12)
   
   distributorId         String?                @db.VarChar(36)
   distributor           Distributor?           @relation(fields: [distributorId], references: [id], onDelete: SetNull)
@@ -489,7 +491,7 @@ model User {
   
   distributorProfile    Distributor?           @relation("DistributorUser")
   hasAiSeat             Boolean                @default(false)
-  activationKey         String?                @unique @db.VarChar(6)
+  activationKey         String?                @db.VarChar(12)
   reactivationKey       String?                @db.VarChar(12)
   deviceUuid            String?                @db.VarChar(128)
   twoFactorSecret       String?                @db.VarChar(128)
@@ -538,6 +540,8 @@ model User {
   updatedAt             DateTime               @updatedAt
 
   @@index([organizationId, role])
+  @@index([organizationId, activationKey])
+  @@index([organizationId, reactivationKey])
   @@index([phone])
   @@map("users")
 }

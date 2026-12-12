@@ -779,7 +779,25 @@ export class SurveysService {
         orderBy: { createdAt: "desc" },
         include: {
           voter: {
-            select: { id: true, name: true, epicId: true, boothNumber: true, phone: true },
+            select: {
+              id: true,
+              name: true,
+              marathiName: true,
+              epicId: true,
+              boothNumber: true,
+              phone: true,
+              email: true,
+              address: true,
+              houseNo: true,
+              age: true,
+              gender: true,
+              dob: true,
+              classification: true,
+              scheme: true,
+              isDeceased: true,
+              isOutside: true,
+              isKeyInfluencer: true,
+            },
           },
           karyakarta: {
             select: { id: true, name: true, phone: true },

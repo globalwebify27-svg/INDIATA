@@ -11,8 +11,10 @@ export interface JwtPayload {
   role: UserRole;
   organizationId: string | null;
   hasAiSeat: boolean;
+  hasAiMode?: boolean;
   distributorId?: string;
   permissions?: string[];
+  extraPermissions?: string[];
   iat?: number;
   exp?: number;
 }
@@ -28,8 +30,10 @@ export interface AuthenticatedUser {
   role: UserRole;
   organizationId: string | null;
   hasAiSeat: boolean;
+  hasAiMode?: boolean;
   distributorId?: string;
   permissions?: string[];
+  extraPermissions?: string[];
 }
 
 /**

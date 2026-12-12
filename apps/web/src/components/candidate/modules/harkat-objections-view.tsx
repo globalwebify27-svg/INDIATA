@@ -89,6 +89,10 @@ export function HarkatObjectionsView({
 
   // Flag modal
   const [showFlagModal, setShowFlagModal] = useState(false);
+  const [selectedVoterId, setSelectedVoterId] = useState<string | null>(null);
+  const [voterSearchQuery, setVoterSearchQuery] = useState("");
+  const [voterSearchResults, setVoterSearchResults] = useState<any[]>([]);
+  const [isSearchingVoters, setIsSearchingVoters] = useState(false);
   const [voterName, setVoterName] = useState("");
   const [epicId, setEpicId] = useState("");
   const [boothNumber, setBoothNumber] = useState("");
@@ -97,6 +101,29 @@ export function HarkatObjectionsView({
   const [objectionType, setObjectionType] = useState("DUPLICATE_DUBAR");
   const [reason, setReason] = useState("");
   const [proofUrl, setProofUrl] = useState("");
+
+  useEffect(() => {
+    if (!showFlagModal) return;
+    const q = voterSearchQuery.trim();
+    if (q.length < 2) {
+      setVoterSearchResults([]);
+      return;
+    }
+    const timer = setTimeout(async () => {
+      setIsSearchingVoters(true);
+      try {
+        const res = await apiFetch<any>(`/voters?search=${encodeURIComponent(q)}&limit=8`);
+        const raw = res as any;
+        const list = raw?.data?.voters ?? raw?.voters ?? (Array.isArray(raw?.data) ? raw.data : []);
+        setVoterSearchResults(Array.isArray(list) ? list : []);
+      } catch {
+        setVoterSearchResults([]);
+      } finally {
+        setIsSearchingVoters(false);
+      }
+    }, 280);
+    return () => clearTimeout(timer);
+  }, [voterSearchQuery, showFlagModal]);
 
   // Dossier preview modal
   const [dossier, setDossier] = useState<CompiledDossier | null>(null);
@@ -142,6 +169,7 @@ export function HarkatObjectionsView({
       await apiFetch("/harkat/objections", {
         method: "POST",
         body: JSON.stringify({
+          ...(selectedVoterId ? { voterId: selectedVoterId } : {}),
           voterName: voterName.trim(),
           epicId: epicId.trim() || null,
           boothNumber: boothNumber.trim() || null,
@@ -154,6 +182,9 @@ export function HarkatObjectionsView({
       });
       showToast("success", "Harkat Flag Submitted", "Objection added to ECI verification queue.");
       setShowFlagModal(false);
+      setSelectedVoterId(null);
+      setVoterSearchQuery("");
+      setVoterSearchResults([]);
       setVoterName("");
       setEpicId("");
       setBoothNumber("");
@@ -509,6 +540,68 @@ export function HarkatObjectionsView({
               <button type="button" onClick={() => setShowFlagModal(false)}>
                 <X className="w-4 h-4 text-slate-400" />
               </button>
+            </div>
+            {/* Search & Select Voter from Candidate DB */}
+            <div className="space-y-1.5">
+              <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                Search &amp; Select Voter from Your Voter Database
+              </label>
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={voterSearchQuery}
+                  onChange={(e) => setVoterSearchQuery(e.target.value)}
+                  placeholder="Type voter name, EPIC ID, or mobile to auto-fill..."
+                  className="w-full pl-8 pr-3 py-2 text-xs rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/40 dark:bg-slate-800 text-slate-900 dark:text-white"
+                />
+              </div>
+              {isSearchingVoters && (
+                <p className="text-[11px] text-slate-400">Searching voter roll...</p>
+              )}
+              {selectedVoterId && (
+                <div className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-[11px] text-emerald-700 dark:text-emerald-300 font-semibold">
+                  <span>Linked to DB Voter: {voterName} ({epicId || "No EPIC"})</span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedVoterId(null)}
+                    className="text-rose-500 font-bold hover:underline"
+                  >
+                    Unlink
+                  </button>
+                </div>
+              )}
+              {voterSearchResults.length > 0 && (
+                <div className="max-h-36 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700 divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-950">
+                  {voterSearchResults.map((v) => (
+                    <button
+                      key={v.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedVoterId(v.id);
+                        setVoterName(v.name || "");
+                        setEpicId(v.epicId || "");
+                        setBoothNumber(v.boothNumber ? String(v.boothNumber) : "");
+                        setPartNo(v.partNo ? String(v.partNo) : v.boothNumber ? String(v.boothNumber) : "");
+                        setSlnoInPart(v.serialNumber ? String(v.serialNumber) : "");
+                        setVoterSearchResults([]);
+                        setVoterSearchQuery("");
+                      }}
+                      className="w-full text-left px-3 py-2 hover:bg-indigo-50 dark:hover:bg-slate-800 text-xs flex items-center justify-between gap-2 cursor-pointer"
+                    >
+                      <div>
+                        <span className="font-bold text-slate-900 dark:text-white block">
+                          {v.name}
+                        </span>
+                        <span className="text-[10px] text-slate-500 font-mono">
+                          EPIC: {v.epicId || "N/A"} • Booth #{v.boothNumber || "-"} • Sr {v.serialNumber || "-"}
+                        </span>
+                      </div>
+                      <span className="text-[10px] font-bold text-indigo-600 shrink-0">Select</span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <input

@@ -30,6 +30,8 @@ import {
   CreateKaryakartaDtoSchema,
   UpdateKaryakartaDto,
   UpdateKaryakartaDtoSchema,
+  RotateKaryakartaKeysDto,
+  RotateKaryakartaKeysDtoSchema,
   UpdateBloOfficerDto,
   UpdateBloOfficerDtoSchema,
 } from "@rajtantra/common-types";
@@ -76,6 +78,27 @@ export class BoothsController {
     @Body(new ZodValidationPipe(CreateKaryakartaDtoSchema)) dto: CreateKaryakartaDto
   ) {
     return this.boothsService.createKaryakarta(tenantId, dto);
+  }
+
+  @Get("workforce/keys")
+  @HttpCode(HttpStatus.OK)
+  @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN)
+  async getWorkforceKeys(@TenantId() tenantId: string) {
+    return this.boothsService.getWorkforceKeys(tenantId);
+  }
+
+  /**
+   * Rotate or customize the shared Candidate Unique Key / Reactivation Key.
+   */
+  @Post("workforce/keys/rotate")
+  @HttpCode(HttpStatus.OK)
+  @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN)
+  async rotateWorkforceKeys(
+    @TenantId() tenantId: string,
+    @Body(new ZodValidationPipe(RotateKaryakartaKeysDtoSchema))
+    dto: RotateKaryakartaKeysDto
+  ) {
+    return this.boothsService.rotateWorkforceKeys(tenantId, dto);
   }
 
   /**

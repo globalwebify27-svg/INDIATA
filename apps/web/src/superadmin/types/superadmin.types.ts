@@ -181,7 +181,8 @@ export type NavKey =
   | "settings"
   | "profile"
   | "components"
-  | "live-polling";
+  | "live-polling"
+  | "knowledge-center";
 
 // ============================================================================
 // Live Polling Intelligence & Automated Notification Engine (LPIANE) Types

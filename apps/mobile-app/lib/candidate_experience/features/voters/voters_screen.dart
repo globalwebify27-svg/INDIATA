@@ -5,6 +5,8 @@ import 'data/voters_mock_data.dart';
 import 'widgets/voter_card.dart';
 import 'widgets/voter_filter_sheet.dart';
 import 'screens/voter_profile_screen.dart';
+import '../../../shared/design_system/portal_tokens.dart';
+import '../../../shared/portal_modules/households_influencers_module.dart';
 
 class VotersScreen extends StatefulWidget {
   final CandidateColors c;
@@ -47,6 +49,7 @@ class _VotersScreenState extends State<VotersScreen> {
     "Survey Completed",
     "Key Influencers",
     "Head of Family",
+    "Household & Influence",
     "Booth #42",
     "Booth #104",
     "Booth #78",
@@ -546,6 +549,37 @@ class _VotersScreenState extends State<VotersScreen> {
                         ),
                         side: BorderSide(color: isSel ? c.primary : c.cardBorder),
                         onSelected: (val) {
+                          if (filter == "Household & Influence") {
+                            final households = VotersMockData.voters
+                                .where((v) => v.isHeadOfFamily)
+                                .map(
+                                  (v) => SharedHouseholdCardData(
+                                    familyId: v.familyId,
+                                    boothNumber: '${v.boothNumber}',
+                                    houseNo: v.houseNumber,
+                                    headName: v.name,
+                                    membersCount: v.familyMembers.isEmpty ? 1 : v.familyMembers.length,
+                                    supportersCount: v.familyMembers
+                                        .where((m) =>
+                                            m.sentiment == VoterSentiment.strongSupporter ||
+                                            m.sentiment == VoterSentiment.leaningSupporter)
+                                        .length,
+                                    dominantSentimentCode: v.sentiment.code,
+                                  ),
+                                )
+                                .toList();
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => HouseholdsInfluencersModuleScreen(
+                                  tokens: PortalTokens.candidate(widget.isDark),
+                                  isCandidateMode: true,
+                                  households: households,
+                                ),
+                              ),
+                            );
+                            return;
+                          }
                           if (val) setState(() => _activeQuickFilter = filter);
                         },
                       ),

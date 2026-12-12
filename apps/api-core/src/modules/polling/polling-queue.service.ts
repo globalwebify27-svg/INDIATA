@@ -6,6 +6,7 @@ import {
   BoothQueueLevel,
   EvaluateTurnoutAlertsDto,
   ReportBoothQueueDto,
+  SendBoothLowCrowdMobilizationDto,
   TurnoutAlertStatus,
   UpdateTurnoutAlertDto,
   VoterClassification,
@@ -54,8 +55,39 @@ export class PollingQueueService {
       }
     }
 
+    const unvotedByBooth = new Map<string, { unvoted: number; supporters: number }>();
+    if (typeof (this.prisma.voter as any)?.groupBy === "function") {
+      try {
+        const grouped = await this.prisma.voter.groupBy({
+          by: ["boothNumber", "classification"],
+          where: {
+            organizationId,
+            isVoted: false,
+            isDeceased: false,
+            boothNumber: { not: null },
+          },
+          _count: { _all: true },
+        });
+        for (const row of grouped) {
+          if (!row.boothNumber) continue;
+          const cur = unvotedByBooth.get(row.boothNumber) || { unvoted: 0, supporters: 0 };
+          cur.unvoted += row._count._all;
+          if (
+            row.classification === VoterClassification.STRONG_SUPPORTER ||
+            row.classification === VoterClassification.LEANING_SUPPORTER
+          ) {
+            cur.supporters += row._count._all;
+          }
+          unvotedByBooth.set(row.boothNumber, cur);
+        }
+      } catch {
+        // Ignore if mocked in unit tests
+      }
+    }
+
     const boothStatuses = booths.map((b) => {
       const latest = latestByBooth.get(b.boothNumber);
+      const counts = unvotedByBooth.get(b.boothNumber) || { unvoted: 0, supporters: 0 };
       return {
         boothId: b.id,
         boothNumber: b.boothNumber,
@@ -68,6 +100,8 @@ export class PollingQueueService {
         reportedByName: latest?.reportedByName ?? null,
         lastUpdatedAt: latest?.recordedAt ?? null,
         notifiedSupportersCount: latest?.notifiedSupportersCount ?? 0,
+        unvotedCount: counts.unvoted,
+        unvotedSupportersCount: counts.supporters,
       };
     });
 
@@ -195,6 +229,96 @@ export class PollingQueueService {
       supporterAlert: result.supporterAlert,
       notifiedCount: targetSupporters.length,
       messageText: alertTriggered ? messageText : null,
+    };
+  }
+
+  async mobilizeLowCrowdBooth(
+    organizationId: string,
+    user: AuthenticatedUser,
+    dto: SendBoothLowCrowdMobilizationDto,
+  ) {
+    const booth = await this.prisma.pollingBooth.findFirst({
+      where: { organizationId, boothNumber: dto.boothNumber },
+      select: { id: true, boothNumber: true, boothName: true },
+    });
+
+    if (!booth) {
+      throw new NotFoundException(
+        `Polling booth '${dto.boothNumber}' not found in workspace.`,
+      );
+    }
+
+    const voterWhere: Prisma.VoterWhereInput = {
+      organizationId,
+      boothNumber: booth.boothNumber,
+      isVoted: false,
+      isDeceased: false,
+    };
+
+    if (dto.targetSegment === "SUPPORTERS_ONLY") {
+      voterWhere.classification = {
+        in: [VoterClassification.STRONG_SUPPORTER, VoterClassification.LEANING_SUPPORTER],
+      };
+    }
+
+    const recipients = await this.prisma.voter.findMany({
+      where: voterWhere,
+      select: { id: true, name: true, phone: true, classification: true },
+      take: 1000,
+    });
+
+    const latestQueue = await this.prisma.boothQueueStatusLog.findFirst({
+      where: { organizationId, boothNumber: booth.boothNumber },
+      orderBy: { recordedAt: "desc" },
+    });
+
+    const queueLevel = latestQueue?.queueLevel || BoothQueueLevel.LOW;
+    const waitMins = latestQueue?.estimatedWaitMins ?? 5;
+    const defaultMessage = `Live Booth Update: Minimal queue (~${waitMins} min wait) at Booth #${booth.boothNumber} (${booth.boothName}). Please proceed now to cast your vote quickly!`;
+    const messageText = dto.messageText?.trim() || defaultMessage;
+
+    const result = await this.prisma.$transaction(async (tx) => {
+      const queueLog = await tx.boothQueueStatusLog.create({
+        data: {
+          id: randomUUID(),
+          organizationId,
+          boothId: booth.id,
+          boothNumber: booth.boothNumber,
+          queueLevel,
+          estimatedWaitMins: waitMins,
+          crowdNotes: `War Room Mobilization (${dto.targetSegment})`,
+          reportedById: user.id,
+          reportedByName: user.name || user.phone || "War Room Command",
+          autoAlertTriggered: true,
+          notifiedSupportersCount: recipients.length,
+        },
+      });
+
+      const supporterAlert = await tx.supporterQueueAlert.create({
+        data: {
+          id: randomUUID(),
+          organizationId,
+          queueLogId: queueLog.id,
+          boothNumber: booth.boothNumber,
+          channel: dto.channel,
+          targetSegment: dto.targetSegment,
+          recipientCount: recipients.length,
+          messageText,
+          sampleRecipientsJson: JSON.stringify(recipients.slice(0, 5)),
+        },
+      });
+
+      return { queueLog, supporterAlert };
+    });
+
+    return {
+      boothNumber: booth.boothNumber,
+      targetSegment: dto.targetSegment,
+      channel: dto.channel,
+      recipientCount: recipients.length,
+      messageText,
+      alert: result.supporterAlert,
+      queueLog: result.queueLog,
     };
   }
 

@@ -7,10 +7,8 @@ import '../shared/design_system/portal_tokens.dart';
 import '../shared/voter_core/voter_widgets.dart';
 import '../shared/api/repositories/portal_repositories.dart';
 import '../shared/portal_modules/live_polling_module.dart';
-import '../shared/portal_modules/live_queue_module.dart';
 import '../shared/portal_modules/harkat_objections_module.dart';
 import '../shared/portal_modules/households_influencers_module.dart';
-import '../shared/portal_modules/slip_analytics_module.dart';
 import '../shared/portal_modules/knowledge_compliance_pr_modules.dart';
 import '../shared/portal_modules/phone_book_module.dart';
 
@@ -95,7 +93,7 @@ class VoterItem {
   final String gender;
   final String houseNo;
   final String boothNo;
-  final String phone;
+  String phone;
   final String serialNo;
   final String communityGroup;
   String classification; // STRONG_SUPPORTER, LEANING_SUPPORTER, NEUTRAL, LEANING_OPPOSITION, STRONG_OPPOSITION
@@ -298,6 +296,8 @@ class _MainMobileScaffoldState extends State<MainMobileScaffold> {
   String _currentView = "dashboard";
   int _currentTab = 0; // 0=Dashboard, 1=Voters, 2=Slips, 3=Copilot
   bool _isAiEnabled = true; // Admin Gated per Karyakarta
+  bool _hasExpenseAccess = false; // Candidate-granted EXPENSE_MANAGEMENT permission
+  bool _hasHarkatAccess = false; // Candidate-granted HARKAT_OBJECTIONS permission
 
   // Hardware Activation & Testing States
   bool _isActivated = true;
@@ -1653,11 +1653,9 @@ class _MainMobileScaffoldState extends State<MainMobileScaffold> {
             _drawerSectionHeader("FIELD OPERATIONS", c),
             _drawerItem(Icons.dashboard_rounded, _tr("Dashboard", "डॅशबोर्ड", "डैशबोर्ड"), "dashboard", c),
             _drawerItem(Icons.radio_button_checked_rounded, "Live Polling", "livePolling", c, badge: "LIVE", badgeColor: c.green),
-            _drawerItem(Icons.notifications_active_rounded, "Live Queue Status", "liveQueue", c),
-            _drawerItem(Icons.radar_rounded, "Ward Briefings", "briefings", c),
             _drawerItem(Icons.search_rounded, _tr("Search Voter", "मतदार शोध", "मतदाता खोजें"), "voters", c),
-            _drawerItem(Icons.home_work_rounded, "Households & Influencers", "households", c),
-            _drawerItem(Icons.report_gmailerrorred_rounded, "Harkat Objections", "harkat", c),
+            if (_hasHarkatAccess)
+              _drawerItem(Icons.report_gmailerrorred_rounded, "Harkat Objections", "harkat", c),
             _drawerItem(Icons.tune_rounded, _tr("Advanced Filter", "प्रगत फिल्टर", "एडवांस फ़िल्टर"), "advancedFilter", c),
             _drawerItem(
               Icons.report_problem_rounded,
@@ -1684,10 +1682,8 @@ class _MainMobileScaffoldState extends State<MainMobileScaffold> {
               badgeColor: c.amber,
             ),
             _drawerItem(Icons.receipt_long_rounded, "Slip History", "slipHistory", c),
-            _drawerItem(Icons.bar_chart_rounded, "Slip Analytics", "slipAnalytics", c),
-            _drawerItem(Icons.menu_book_rounded, "Knowledge Center & Forms", "knowledgeCenter", c),
-            _drawerItem(Icons.verified_user_rounded, "ECI Expense & DPDP", "compliance", c),
-            _drawerItem(Icons.account_balance_rounded, "PR Office & Schemes", "prOffice", c),
+            if (_hasExpenseAccess)
+              _drawerItem(Icons.verified_user_rounded, "ECI Expense & DPDP", "compliance", c),
             _drawerItem(Icons.history_rounded, "Activity History", "activityHistory", c),
             _drawerItem(Icons.manage_accounts_rounded, "Profile & Settings", "profile", c),
 
@@ -1864,6 +1860,9 @@ class _MainMobileScaffoldState extends State<MainMobileScaffold> {
           voters: _voters,
           issues: _issues,
           slipHistory: _slipHistory,
+          hasAiAccess: _isAiEnabled,
+          hasExpenseAccess: _hasExpenseAccess,
+          hasHarkatAccess: _hasHarkatAccess,
           onKpiTap: (filter) {
             setState(() {
               _activeKpiFilter = filter;
@@ -2143,84 +2142,57 @@ class _MainMobileScaffoldState extends State<MainMobileScaffold> {
         );
 
       case "liveQueue":
-      case "briefings":
-        return LiveQueueModuleScreen(
+        return LivePollingModuleScreen(
           tokens: PortalTokens.karyakarta(isDark),
           isCandidateMode: false,
           wrapInScaffold: false,
-        );
-
-      case "households":
-        final grouped = <String, List<VoterItem>>{};
-        for (final v in _voters) {
-          final key = v.familyId.isNotEmpty
-              ? v.familyId
-              : "FAM-${v.boothNo}-${v.houseNo}";
-          grouped.putIfAbsent(key, () => []).add(v);
-        }
-        final cards = grouped.entries.map((entry) {
-          final members = entry.value;
-          final head = members.firstWhere(
-            (m) => m.isKutumbPramukh,
-            orElse: () => members.first,
-          );
-          final sup = members
-              .where((m) {
-                final cCode =
-                    PortalSentimentTokens.normalizeCode(m.classification);
-                return cCode == "STRONG_SUPPORTER" ||
-                    cCode == "LEANING_SUPPORTER";
-              })
-              .length;
-          return SharedHouseholdCardData(
-            familyId: entry.key,
-            boothNumber: head.boothNo,
-            houseNo: head.houseNo,
-            headName: head.name,
-            membersCount: members.length,
-            supportersCount: sup,
-            dominantSentimentCode: head.classification,
-          );
-        }).toList();
-        return HouseholdsInfluencersModuleScreen(
-          tokens: PortalTokens.karyakarta(isDark),
-          isCandidateMode: false,
-          wrapInScaffold: false,
-          households: cards,
+          voters: _voters
+              .map(
+                (v) => SharedPollingVoterTarget(
+                  id: v.id,
+                  name: v.name,
+                  boothNumber: v.boothNo,
+                  phone: v.phone,
+                  hasVoted: v.hasVoted,
+                  classificationCode: v.classification,
+                ),
+              )
+              .toList(),
         );
 
       case "harkat":
+        if (!_hasHarkatAccess) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                "Harkat Objections access is not enabled for your Karyakarta profile.",
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: c.textSecondary),
+              ),
+            ),
+          );
+        }
         return HarkatObjectionsModuleScreen(
           tokens: PortalTokens.karyakarta(isDark),
           isCandidateMode: false,
           wrapInScaffold: false,
         );
 
-      case "slipAnalytics":
-        return SlipAnalyticsModuleScreen(
-          tokens: PortalTokens.karyakarta(isDark),
-          isCandidateMode: false,
-          wrapInScaffold: false,
-          totalVotersCount: _voters.length * 410,
-          slipsDispatchedCount: _slipHistory.length + 2450,
-        );
-
-      case "knowledgeCenter":
-        return KnowledgeCenterModuleScreen(
-          tokens: PortalTokens.karyakarta(isDark),
-          isCandidateMode: false,
-          wrapInScaffold: false,
-        );
-
       case "compliance":
+        if (!_hasExpenseAccess) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                "ECI Expense Tracker access is not enabled for your Karyakarta profile.",
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: c.textSecondary),
+              ),
+            ),
+          );
+        }
         return ComplianceGuardrailModuleScreen(
-          tokens: PortalTokens.karyakarta(isDark),
-          isCandidateMode: false,
-          wrapInScaffold: false,
-        );
-
-      case "prOffice":
-        return PrOfficeCrmModuleScreen(
           tokens: PortalTokens.karyakarta(isDark),
           isCandidateMode: false,
           wrapInScaffold: false,
@@ -2256,6 +2228,9 @@ class DashboardScreen extends StatefulWidget {
   final List<VoterItem> voters;
   final List<IssueItem> issues;
   final List<SlipHistoryItem> slipHistory;
+  final bool hasAiAccess;
+  final bool hasExpenseAccess;
+  final bool hasHarkatAccess;
   final Function(String) onKpiTap;
   final Function(String) onQuickActionTap;
 
@@ -2266,6 +2241,9 @@ class DashboardScreen extends StatefulWidget {
     required this.voters,
     required this.issues,
     required this.slipHistory,
+    this.hasAiAccess = true,
+    this.hasExpenseAccess = false,
+    this.hasHarkatAccess = false,
     required this.onKpiTap,
     required this.onQuickActionTap,
   });
@@ -2441,7 +2419,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             controller: _quickController,
             onPageChanged: (page) => setState(() => _quickPage = page),
             children: [
-              // PAGE 1: Core Field Intelligence & Essential Operations (2 rows of 4)
+              // PAGE 1: Core Field Intelligence & Essential Operations
               GridView.count(
                 crossAxisCount: 4,
                 physics: const NeverScrollableScrollPhysics(),
@@ -2452,14 +2430,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   _quickTile(Icons.person_search_rounded, "Search\nVoter", c.primary, () => onQuickActionTap("voters")),
                   _quickTile(Icons.tune_rounded, "Advanced\nSearch", c.cyan, () => onQuickActionTap("advancedFilter")),
                   _quickTile(Icons.radio_button_checked_rounded, "Live\nPolling", c.green, () => onQuickActionTap("livePolling")),
-                  _quickTile(Icons.notifications_active_rounded, "Queue\nAlerts", Colors.purple, () => onQuickActionTap("liveQueue")),
                   _quickTile(Icons.report_problem_rounded, "Issues &\nTickets (${issues.where((i) => i.status.toUpperCase() != 'RESOLVED').length})", c.red, () => onQuickActionTap("issues")),
                   _quickTile(Icons.call_rounded, "Phone\nBook", c.cyan, () => onQuickActionTap("phoneBook")),
                   _quickTile(Icons.location_city_rounded, "Booth &\nBLO Info", c.amber, () => onQuickActionTap("boothInfo")),
                   _quickTile(Icons.assessment_rounded, "Reports &\nExports", c.purple, () => onQuickActionTap("reports")),
+                  _quickTile(Icons.receipt_long_rounded, "Slip\nHistory", c.primary, () => onQuickActionTap("slipHistory")),
                 ],
               ),
-              // PAGE 2: Households, Harkat, Slips, Compliance & Copilot (2 rows of 4)
+              // PAGE 2: Access-Controlled & Profile Actions
               GridView.count(
                 crossAxisCount: 4,
                 physics: const NeverScrollableScrollPhysics(),
@@ -2467,13 +2445,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 crossAxisSpacing: 8,
                 childAspectRatio: 0.95,
                 children: [
-                  _quickTile(Icons.home_work_rounded, "Kutumb\nHouseholds", const Color(0xFFD97706), () => onQuickActionTap("households")),
-                  _quickTile(Icons.report_gmailerrorred_rounded, "Harkat\nObjections", c.red, () => onQuickActionTap("harkat")),
-                  _quickTile(Icons.bar_chart_rounded, "Slip\nAnalytics", c.primary, () => onQuickActionTap("slipAnalytics")),
-                  _quickTile(Icons.menu_book_rounded, "Knowledge\n& Forms", Colors.indigo, () => onQuickActionTap("knowledgeCenter")),
-                  _quickTile(Icons.verified_user_rounded, "ECI &\nDPDP", c.green, () => onQuickActionTap("compliance")),
-                  _quickTile(Icons.account_balance_rounded, "PR Office\nSchemes", Colors.teal, () => onQuickActionTap("prOffice")),
-                  _quickTile(Icons.auto_awesome_rounded, "AI Field\nCopilot", Colors.amber, () => onQuickActionTap("copilot")),
+                  if (widget.hasHarkatAccess)
+                    _quickTile(Icons.report_gmailerrorred_rounded, "Harkat\nObjections", c.red, () => onQuickActionTap("harkat")),
+                  if (widget.hasExpenseAccess)
+                    _quickTile(Icons.verified_user_rounded, "ECI &\nDPDP", c.green, () => onQuickActionTap("compliance")),
+                  if (widget.hasAiAccess)
+                    _quickTile(Icons.auto_awesome_rounded, "AI Field\nCopilot", Colors.amber, () => onQuickActionTap("copilot")),
+                  _quickTile(Icons.history_rounded, "Activity\nHistory", c.cyan, () => onQuickActionTap("activityHistory")),
                   _quickTile(Icons.manage_accounts_rounded, "Profile &\nSettings", c.primary, () => onQuickActionTap("profile")),
                 ],
               ),
@@ -4462,14 +4440,72 @@ class _VoterSearchScreenState extends State<VoterSearchScreen> {
                 "Showing ${displayList.length} of ${widget.voters.length} Allocated Electors",
                 style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11.5, color: c.textPrimary),
               ),
-              if (widget.activeFilter != "all")
-                InkWell(
-                  onTap: widget.onResetFilter,
-                  child: Text(
-                    "Reset (${widget.activeFilter})",
-                    style: TextStyle(color: c.primary, fontSize: 11, fontWeight: FontWeight.bold),
+              Row(
+                children: [
+                  InkWell(
+                    onTap: () {
+                      final grouped = <String, List<VoterItem>>{};
+                      for (final v in widget.voters) {
+                        final key = v.familyId.isNotEmpty ? v.familyId : "FAM-${v.boothNo}-${v.houseNo}";
+                        grouped.putIfAbsent(key, () => []).add(v);
+                      }
+                      final cards = grouped.entries.map((entry) {
+                        final members = entry.value;
+                        final head = members.firstWhere((m) => m.isKutumbPramukh, orElse: () => members.first);
+                        final sup = members.where((m) {
+                          final cCode = PortalSentimentTokens.normalizeCode(m.classification);
+                          return cCode == "STRONG_SUPPORTER" || cCode == "LEANING_SUPPORTER";
+                        }).length;
+                        return SharedHouseholdCardData(
+                          familyId: entry.key,
+                          boothNumber: head.boothNo,
+                          houseNo: head.houseNo,
+                          headName: head.name,
+                          membersCount: members.length,
+                          supportersCount: sup,
+                          dominantSentimentCode: head.classification,
+                        );
+                      }).toList();
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => HouseholdsInfluencersModuleScreen(
+                            tokens: PortalTokens.karyakarta(widget.isDark),
+                            isCandidateMode: false,
+                            households: cards,
+                          ),
+                        ),
+                      );
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF4F46E5).withOpacity(0.12),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: const Color(0xFF4F46E5).withOpacity(0.4)),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.home_work_rounded, size: 12, color: Color(0xFF4F46E5)),
+                          SizedBox(width: 4),
+                          Text("Household & Influence", style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF4F46E5))),
+                        ],
+                      ),
+                    ),
                   ),
-                ),
+                  if (widget.activeFilter != "all") ...[
+                    const SizedBox(width: 8),
+                    InkWell(
+                      onTap: widget.onResetFilter,
+                      child: Text(
+                        "Reset (${widget.activeFilter})",
+                        style: TextStyle(color: c.primary, fontSize: 11, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ],
           ),
         ),
@@ -4506,6 +4542,15 @@ class _VoterSearchScreenState extends State<VoterSearchScreen> {
                                   Expanded(
                                     child: Row(
                                       children: [
+                                        CircleAvatar(
+                                          radius: 13,
+                                          backgroundColor: c.primary.withOpacity(0.14),
+                                          child: Text(
+                                            v.name.isNotEmpty ? v.name[0].toUpperCase() : "V",
+                                            style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: c.primary),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 7),
                                         Flexible(
                                           child: Text(
                                             v.name,
@@ -5366,7 +5411,74 @@ class _CentralVoterDossierScreenState extends State<CentralVoterDossierScreen> {
               const SizedBox(width: 8),
               _actionSquare("Thermal Print", Icons.print_rounded, const Color(0xFF6366F1), () => _dispatchSlip("Thermal Printed (58mm)"), c),
               const SizedBox(width: 8),
-              _actionSquare("Location", Icons.directions_rounded, Colors.orange, _showAddressModal, c),
+              _actionSquare("Voice AI", Icons.mic_rounded, Colors.deepPurple, () {
+                final transcriptCtrl = TextEditingController(
+                  text: "Mobile 98221 44001, strong supporter, water supply issue in lane, availing PM Awas Yojana",
+                );
+                showModalBottomSheet(
+                  context: context,
+                  isScrollControlled: true,
+                  backgroundColor: c.cardBg,
+                  shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
+                  builder: (ctx) => Padding(
+                    padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.of(ctx).viewInsets.bottom + 20),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(Icons.mic_rounded, color: Colors.deepPurple),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text("Voice Auto-Fill (Marathi / Hindi / English)", style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w900, color: c.textPrimary)),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        TextField(
+                          controller: transcriptCtrl,
+                          maxLines: 3,
+                          style: TextStyle(fontSize: 12, color: c.textPrimary),
+                          decoration: const InputDecoration(labelText: "Voice Transcript (Testing-Friendly)", border: OutlineInputBorder()),
+                        ),
+                        const SizedBox(height: 12),
+                        ElevatedButton.icon(
+                          onPressed: () {
+                            final t = transcriptCtrl.text.trim();
+                            final l = t.toLowerCase();
+                            final pm = RegExp(r'[6-9](?:[\s-]?\d){9}').firstMatch(t);
+                            final p = pm?.group(0)?.replaceAll(RegExp(r'\D'), '');
+                            String nextCls = _voter.classification;
+                            if (l.contains("strong supporter") || l.contains("kattar")) {
+                              nextCls = "STRONG_SUPPORTER";
+                            } else if (l.contains("opponent") || l.contains("virodhi")) {
+                              nextCls = "STRONG_OPPOSITION";
+                            }
+                            setState(() {
+                              _voter.classification = nextCls;
+                              _surveyNotesController.text = t;
+                              _voter.surveyFeedback = t;
+                              _voter.isVisited = true;
+                              if (p != null && p.length == 10) {
+                                _voter.phone = p;
+                              }
+                            });
+                            widget.onVoterUpdated(_voter);
+                            Navigator.pop(ctx);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(backgroundColor: Color(0xFF10B981), content: Text("✓ Voice Auto-Fill applied to profile!")),
+                            );
+                          },
+                          icon: const Icon(Icons.auto_awesome_rounded, color: Colors.white, size: 16),
+                          label: const Text("Apply & Save to Profile", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                          style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF10B981), padding: const EdgeInsets.symmetric(vertical: 12)),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }, c),
             ],
           ),
 
@@ -6487,8 +6599,9 @@ class ActivationScreen extends StatefulWidget {
 }
 
 class _ActivationScreenState extends State<ActivationScreen> {
-  final _keyController = TextEditingController(text: "K9X2B7");
-  final _phoneController = TextEditingController(text: "9822100001");
+  String _keyType = "UNIQUE"; // UNIQUE | REACTIVATION
+  final _keyController = TextEditingController(text: "KAS101");
+  final _phoneController = TextEditingController(text: "+919876543213");
 
   @override
   void dispose() {
@@ -6586,7 +6699,44 @@ class _ActivationScreenState extends State<ActivationScreen> {
                 style: TextStyle(fontSize: 12, color: c.textSecondary),
               ),
               const SizedBox(height: 32),
-              Text("6-Character Activation Key", style: TextStyle(fontSize: 12, color: c.textSecondary)),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => setState(() {
+                        _keyType = "UNIQUE";
+                        if (_keyController.text.isEmpty) _keyController.text = "KAS101";
+                      }),
+                      style: OutlinedButton.styleFrom(
+                        backgroundColor: _keyType == "UNIQUE" ? c.primary.withOpacity(0.12) : null,
+                        side: BorderSide(color: _keyType == "UNIQUE" ? c.primary : c.borderColor),
+                      ),
+                      child: Text("Unique Key", style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: _keyType == "UNIQUE" ? c.primary : c.textSecondary)),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => setState(() {
+                        _keyType = "REACTIVATION";
+                        if (_keyController.text == "KAS101") _keyController.text = "790286";
+                      }),
+                      style: OutlinedButton.styleFrom(
+                        backgroundColor: _keyType == "REACTIVATION" ? c.amber.withOpacity(0.14) : null,
+                        side: BorderSide(color: _keyType == "REACTIVATION" ? c.amber : c.borderColor),
+                      ),
+                      child: Text("Reactivation Key", style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: _keyType == "REACTIVATION" ? c.amber : c.textSecondary)),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Text(
+                _keyType == "REACTIVATION"
+                    ? "Candidate Reactivation Key (Device Re-bind)"
+                    : "Candidate Shared Unique Key",
+                style: TextStyle(fontSize: 12, color: c.textSecondary),
+              ),
               const SizedBox(height: 6),
               TextField(
                 controller: _keyController,

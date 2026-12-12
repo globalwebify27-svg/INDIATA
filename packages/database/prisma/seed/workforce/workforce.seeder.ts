@@ -38,6 +38,26 @@ export async function seedWorkforce(
       where: { slug: "kothrud-2026" },
     });
 
+    // Ensure seeded organizations have candidate-level Karyakarta Unique & Reactivation Keys
+    if (kasbaOrg && (!kasbaOrg.karyakartaUniqueKey || !kasbaOrg.karyakartaReactivationKey)) {
+      await prisma.organization.update({
+        where: { id: kasbaOrg.id },
+        data: {
+          karyakartaUniqueKey: kasbaOrg.karyakartaUniqueKey || "KAS101",
+          karyakartaReactivationKey: kasbaOrg.karyakartaReactivationKey || "790286",
+        },
+      });
+    }
+    if (kothrudOrg && (!kothrudOrg.karyakartaUniqueKey || !kothrudOrg.karyakartaReactivationKey)) {
+      await prisma.organization.update({
+        where: { id: kothrudOrg.id },
+        data: {
+          karyakartaUniqueKey: kothrudOrg.karyakartaUniqueKey || "KOT201",
+          karyakartaReactivationKey: kothrudOrg.karyakartaReactivationKey || "845192",
+        },
+      });
+    }
+
     // -------------------------------------------------------------
     // Helper to assign UserRole and PortalAssignment safely
     // -------------------------------------------------------------
@@ -197,7 +217,7 @@ export async function seedWorkforce(
         name: "Suresh Patil (Booth Karyakarta)",
         phone: "+919876543213",
         activationKey: "KAS101",
-        reactivationKey: "REACT_KAS101",
+        reactivationKey: "790286",
         assignedBooths: "101,102",
         orgId: kasbaOrg ? kasbaOrg.id : null,
       },
@@ -205,8 +225,8 @@ export async function seedWorkforce(
         id: SYSTEM_USER_IDS.KARYAKARTA_2,
         name: "Ganesh Shinde (Booth Karyakarta)",
         phone: "+919876543214",
-        activationKey: "KAS103",
-        reactivationKey: "REACT_KAS103",
+        activationKey: "KAS101",
+        reactivationKey: "790286",
         assignedBooths: "103,104",
         orgId: kasbaOrg ? kasbaOrg.id : null,
       },
@@ -214,8 +234,8 @@ export async function seedWorkforce(
         id: SYSTEM_USER_IDS.KARYAKARTA_3,
         name: "Pooja More (Mahila Aghadi Volunteer)",
         phone: "+919876543215",
-        activationKey: "KAS105",
-        reactivationKey: "REACT_KAS105",
+        activationKey: "KAS101",
+        reactivationKey: "790286",
         assignedBooths: "105,106",
         orgId: kasbaOrg ? kasbaOrg.id : null,
       },

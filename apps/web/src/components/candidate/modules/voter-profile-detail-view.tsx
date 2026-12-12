@@ -18,7 +18,9 @@ import {
   Check,
   Zap,
   Edit3,
-  Trash2,
+  Mic,
+  Sparkles,
+  Loader2,
   ClipboardCheck,
   AlertCircle,
   FileText,
@@ -158,9 +160,9 @@ export function VoterProfileDetailView({
     "STRONG_SUPPORTER" | "LEANING_SUPPORTER" | "NEUTRAL" | "LEANING_OPPOSITION" | "STRONG_OPPOSITION"
   >(voter.politicalLeaning || "NEUTRAL");
 
-  // Kutumb Pramukh state (Karyakarta Mode)
+  // Kutumb Pramukh state (Candidate & Karyakarta)
   const [kutumbPramukhState, setKutumbPramukhState] = useState<boolean>(
-    Boolean(isKutumbPramukh ?? voter.isHelped),
+    Boolean(isKutumbPramukh ?? voter.familyHead),
   );
   const [kutumbSourceState, setKutumbSourceState] = useState<"AUTO" | "MANUAL" | null>(
     kutumbPramukhSource ?? null,
@@ -195,6 +197,163 @@ export function VoterProfileDetailView({
   const [isConductSurveyModalOpen, setIsConductSurveyModalOpen] = useState(false);
   const [isSlipPreviewOpen, setIsSlipPreviewOpen] = useState(false);
 
+  // Voice Auto-Fill Assistant State (Testing-friendly + future GEMINI_API_KEY ready)
+  const [isVoiceModalOpen, setIsVoiceModalOpen] = useState(false);
+  const [isVoiceLockedModalOpen, setIsVoiceLockedModalOpen] = useState(false);
+  const [voiceLockReason, setVoiceLockReason] = useState("");
+  const [voiceTranscript, setVoiceTranscript] = useState(
+    "Mobile 98221 44001, strong supporter, water supply issue in lane, availing PM Awas Yojana"
+  );
+  const [isVoiceListening, setIsVoiceListening] = useState(false);
+  const [isVoiceParsing, setIsVoiceParsing] = useState(false);
+  const [isVoiceApplying, setIsVoiceApplying] = useState(false);
+  const [voiceParsed, setVoiceParsed] = useState<Record<string, any> | null>(null);
+  const [voiceDetectedTags, setVoiceDetectedTags] = useState<
+    Array<{ label: string; value: string; field: string }>
+  >([]);
+
+  const handleOpenVoiceAutoFill = async () => {
+    try {
+      const res = await apiFetch<any>("/voice-sync/eligibility");
+      const elig = res?.data ?? res;
+      if (elig && elig.enabled === false) {
+        setVoiceLockReason(
+          elig.reason ||
+            "Voice Auto-Fill requires an active Candidate AI Mode subscription and Karyakarta AI permission."
+        );
+        setIsVoiceLockedModalOpen(true);
+        return;
+      }
+    } catch (err: any) {
+      const msg = err instanceof Error ? err.message : "";
+      if (msg.toLowerCase().includes("ai") || msg.toLowerCase().includes("forbidden")) {
+        setVoiceLockReason(msg);
+        setIsVoiceLockedModalOpen(true);
+        return;
+      }
+    }
+    setIsVoiceModalOpen(true);
+    handleParseVoiceTranscript(voiceTranscript);
+  };
+
+  const handleParseVoiceTranscript = async (textOverride?: string) => {
+    const text = (textOverride ?? voiceTranscript).trim();
+    if (text.length < 2) return;
+    setIsVoiceParsing(true);
+    try {
+      const res = await apiFetch<any>("/voice-sync/parse", {
+        method: "POST",
+        body: JSON.stringify({
+          voterId: voter.id,
+          transcript: text,
+          languageHint: "auto",
+        }),
+      });
+      const payload = res?.data ?? res;
+      if (payload?.parsed) {
+        setVoiceParsed(payload.parsed);
+        setVoiceDetectedTags(payload.detectedTags || []);
+        return;
+      }
+    } catch (err: any) {
+      const msg = err instanceof Error ? err.message : "";
+      if (msg.toLowerCase().includes("subscription") || msg.toLowerCase().includes("permission")) {
+        setIsVoiceModalOpen(false);
+        setVoiceLockReason(msg);
+        setIsVoiceLockedModalOpen(true);
+        return;
+      }
+    } finally {
+      setIsVoiceParsing(false);
+    }
+  };
+
+  const handleStartBrowserMic = () => {
+    if (typeof window === "undefined") return;
+    const SpeechRec =
+      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRec) {
+      setIsVoiceListening((prev) => !prev);
+      showToast(
+        "info",
+        "Voice Simulation Mode",
+        "Browser SpeechRecognition unavailable — edit the dictation box and click Parse."
+      );
+      return;
+    }
+    const recognition = new SpeechRec();
+    recognition.lang = "mr-IN";
+    recognition.interimResults = true;
+    recognition.maxAlternatives = 1;
+    setIsVoiceListening(true);
+    recognition.onresult = (event: any) => {
+      const transcriptText = Array.from(event.results)
+        .map((r: any) => r[0]?.transcript || "")
+        .join(" ");
+      if (transcriptText) {
+        setVoiceTranscript(transcriptText);
+      }
+    };
+    recognition.onerror = () => setIsVoiceListening(false);
+    recognition.onend = () => {
+      setIsVoiceListening(false);
+      handleParseVoiceTranscript();
+    };
+    recognition.start();
+  };
+
+  const handleApplyVoiceAutoFill = async () => {
+    if (!voiceParsed) return;
+    setIsVoiceApplying(true);
+    try {
+      const res = await apiFetch<any>("/voice-sync/apply", {
+        method: "POST",
+        body: JSON.stringify({
+          voterId: voter.id,
+          transcript: voiceTranscript.trim(),
+          ...voiceParsed,
+        }),
+      });
+      const applied = res?.data;
+      if (voiceParsed.classification) {
+        setPoliticalLeaning(voiceParsed.classification);
+      }
+      if (voiceParsed.familyHead !== undefined) {
+        setKutumbPramukhState(Boolean(voiceParsed.familyHead));
+      }
+      if (voiceParsed.scheme && !welfareSchemes.includes(voiceParsed.scheme)) {
+        setWelfareSchemes((prev) => [voiceParsed.scheme, ...prev]);
+      }
+      if (voiceParsed.employmentStatus) {
+        setEmploymentStatus(voiceParsed.employmentStatus);
+      }
+      onVoterUpdated?.({
+        id: voter.id,
+        ...(voiceParsed.phone ? { mobile: voiceParsed.phone } : {}),
+        ...(voiceParsed.classification ? { politicalLeaning: voiceParsed.classification } : {}),
+        ...(voiceParsed.familyHead !== undefined ? { familyHead: voiceParsed.familyHead } : {}),
+        ...(voiceParsed.houseNo ? { houseNo: voiceParsed.houseNo } : {}),
+        ...(voiceParsed.occupation ? { occupation: voiceParsed.occupation } : {}),
+      });
+      showToast(
+        "success",
+        "Voice Auto-Fill Applied",
+        applied?.ticketCreated
+          ? "Saved profile fields and logged an Office & Issues ticket automatically."
+          : "Voter profile updated from Voice Auto-Fill."
+      );
+      setIsVoiceModalOpen(false);
+    } catch (err) {
+      showToast(
+        "error",
+        "Apply Failed",
+        err instanceof Error ? err.message : "Could not save voice updates"
+      );
+    } finally {
+      setIsVoiceApplying(false);
+    }
+  };
+
   // Local reactive profile attributes updated via modals
   const [photoUrlState, setPhotoUrlState] = useState(voter.photoUrl || "");
   const [coverImageState, setCoverImageState] = useState(voter.coverImage || "");
@@ -225,7 +384,7 @@ export function VoterProfileDetailView({
     setEmploymentStatus(voter.employmentStatus || "Self-Employed / Business Owner");
     setIncomeTier(voter.incomeTier || "Middle Income Tier (MIG)");
     setPoliticalLeaning(voter.politicalLeaning || "NEUTRAL");
-    setKutumbPramukhState(Boolean(isKutumbPramukh));
+    setKutumbPramukhState(Boolean(isKutumbPramukh ?? voter.familyHead));
     setKutumbSourceState(kutumbPramukhSource ?? null);
     setKutumbLockedState(Boolean(kutumbPramukhLocked));
     setWelfareSchemes(
@@ -238,7 +397,7 @@ export function VoterProfileDetailView({
             "PM Mudra Loan Scheme",
           ]
     );
-  }, [voter.id, voter.politicalLeaning, isKutumbPramukh, kutumbPramukhSource, kutumbPramukhLocked]);
+  }, [voter.id, voter.politicalLeaning, voter.familyHead, isKutumbPramukh, kutumbPramukhSource, kutumbPramukhLocked]);
 
   const handleToggleKutumbPramukhSwitch = async () => {
     const nextValue = !kutumbPramukhState;
@@ -250,17 +409,18 @@ export function VoterProfileDetailView({
       if (onToggleKutumbPramukh) {
         await onToggleKutumbPramukh(voter.id, nextValue);
       } else {
-        await apiFetch(`/voters/${voter.id}/kutumb-pramukh`, {
+        await apiFetch(`/households/${voter.id}/head`, {
           method: "PATCH",
           body: JSON.stringify({ isKutumbPramukh: nextValue, lockOverride: nextValue }),
         }).catch(() => null);
       }
+      onVoterUpdated?.({ id: voter.id, familyHead: nextValue });
       showToast(
         "success",
-        nextValue ? "Marked as Kutumb Pramukh" : "Kutumb Pramukh Removed",
+        nextValue ? "Marked as Household Head" : "Household Head Removed",
         nextValue
-          ? "Manual override locked — future auto-imports will preserve your verification."
-          : "Manual override lock released.",
+          ? "Voter marked as Household Head (Kutumb Pramukh) & locked."
+          : "Household Head assignment released.",
       );
     } finally {
       setIsUpdatingKutumb(false);
@@ -1117,10 +1277,9 @@ export function VoterProfileDetailView({
       </div>
 
       {/* ===================================================================== */}
-      {/* KUTUMB PRAMUKH SWITCH & LINKED FAMILY LIST (KARYAKARTA MODE)          */}
+      {/* HOUSEHOLD HEAD CHECKBOX & LINKED FAMILY LIST                          */}
       {/* ===================================================================== */}
-      {(portalMode === "KARYAKARTA" || isKutumbPramukh !== undefined || onToggleKutumbPramukh !== undefined) && (
-        <div className="bg-white dark:bg-slate-900 rounded-3xl border border-amber-200/90 dark:border-amber-900/50 p-5 sm:p-6 shadow-xs space-y-4">
+      <div className="bg-white dark:bg-slate-900 rounded-3xl border border-amber-200/90 dark:border-amber-900/50 p-5 sm:p-6 shadow-xs space-y-4">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-4">
             <div className="flex items-start sm:items-center gap-3">
               <div className="w-10 h-10 rounded-2xl bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
@@ -1167,30 +1326,19 @@ export function VoterProfileDetailView({
               </div>
             </div>
 
-            {/* Prominent Toggle Switch */}
-            <div className="flex items-center gap-3 shrink-0">
-              <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
-                Mark as Kutumb Pramukh
-              </span>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={kutumbPramukhState}
+            {/* Explicit Household Head Checkbox */}
+            <label className="flex items-center gap-2.5 px-3.5 py-2 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30 shrink-0 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={kutumbPramukhState}
                 disabled={isUpdatingKutumb}
-                onClick={handleToggleKutumbPramukhSwitch}
-                className={`relative inline-flex h-7 w-13 items-center rounded-full transition-colors cursor-pointer ${
-                  kutumbPramukhState
-                    ? "bg-amber-500"
-                    : "bg-slate-300 dark:bg-slate-700"
-                }`}
-              >
-                <span
-                  className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition-transform ${
-                    kutumbPramukhState ? "translate-x-7" : "translate-x-1"
-                  }`}
-                />
-              </button>
-            </div>
+                onChange={handleToggleKutumbPramukhSwitch}
+                className="w-4 h-4 rounded text-amber-600 focus:ring-amber-500 cursor-pointer"
+              />
+              <span className="text-xs font-extrabold text-slate-800 dark:text-slate-100">
+                Household Head (Kutumb Pramukh)
+              </span>
+            </label>
           </div>
 
           {/* Linked Family List & Bulk Family Sentiment */}
@@ -1293,7 +1441,6 @@ export function VoterProfileDetailView({
             )}
           </div>
         </div>
-      )}
 
       {/* ===================================================================== */}
       {/* SECTION 1: VOTER OPERATIONS & QUICK ACTION HUB (12 Cards Grid)        */}
@@ -1378,19 +1525,22 @@ export function VoterProfileDetailView({
             <div className="text-[10px] text-slate-400 mt-0.5">Update roll info</div>
           </div>
 
-          {/* 2. Delete Record (Candidate/Admin only — hidden in Karyakarta mode) */}
-          {portalMode !== "KARYAKARTA" && (
-            <div
-              onClick={() => showToast("warning", "Archive Voter", "Voter archiving requires supervisor approval.")}
-              className="p-3.5 rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/30 dark:bg-rose-950/20 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition cursor-pointer text-center group"
-            >
-              <div className="w-9 h-9 mx-auto rounded-xl bg-rose-100 dark:bg-rose-950 text-rose-600 dark:text-rose-400 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
-                <Trash2 className="w-4 h-4" />
-              </div>
-              <div className="font-bold text-xs text-rose-600 dark:text-rose-400">Delete Record</div>
-              <div className="text-[10px] text-rose-400 mt-0.5">Archive voter</div>
+          {/* 2. Voice Auto-Fill Button (Marathi / Hindi / English AI Extraction) */}
+          <div
+            onClick={handleOpenVoiceAutoFill}
+            className="relative p-3.5 rounded-2xl border-2 border-purple-400/80 dark:border-purple-600 bg-gradient-to-br from-purple-50 via-white to-indigo-50/60 dark:from-purple-950/30 dark:via-slate-900 dark:to-indigo-950/30 hover:border-purple-500 hover:shadow-md transition cursor-pointer text-center group"
+          >
+            <span className="absolute top-2 right-2 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-black bg-purple-100 dark:bg-purple-900/70 text-purple-700 dark:text-purple-200 border border-purple-200 dark:border-purple-700">
+              <Sparkles className="w-2.5 h-2.5" /> AI
+            </span>
+            <div className="w-9 h-9 mx-auto rounded-xl bg-gradient-to-br from-indigo-600 to-purple-600 text-white flex items-center justify-center mb-2 shadow-sm group-hover:scale-105 transition-transform">
+              <Mic className="w-4 h-4" />
             </div>
-          )}
+            <div className="font-bold text-xs text-slate-900 dark:text-white">Voice Auto-Fill</div>
+            <div className="text-[10px] text-purple-700 dark:text-purple-300 font-semibold mt-0.5">
+              Speak in Marathi / Hindi / English
+            </div>
+          </div>
 
           {/* 3. Call Voter */}
           <a
@@ -2928,6 +3078,172 @@ export function VoterProfileDetailView({
         }}
         onSendWhatsApp={handleSlipWhatsAppSend}
       />
+
+      {/* VOICE AUTO-FILL ASSISTANT MODAL */}
+      {isVoiceModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-3xl w-full max-w-xl p-5 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-xl bg-purple-100 dark:bg-purple-950 text-purple-600 flex items-center justify-center">
+                  <Mic className="w-4 h-4" />
+                </div>
+                <h3 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
+                  Voice Auto-Fill Assistant
+                </h3>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
+                  <Sparkles className="w-3 h-3" /> Auto-Detect: Marathi / Hindi / English
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setIsVoiceModalOpen(false)}
+                  className="text-slate-400 hover:text-slate-600 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Waveform + Mic Control Bar */}
+            <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex items-center gap-3">
+              <button
+                type="button"
+                onClick={handleStartBrowserMic}
+                className={`w-10 h-10 rounded-full flex items-center justify-center text-white shrink-0 shadow-md transition-all cursor-pointer ${
+                  isVoiceListening
+                    ? "bg-rose-600 animate-pulse"
+                    : "bg-gradient-to-br from-indigo-600 to-purple-600 hover:scale-105"
+                }`}
+                title="Start / Stop Voice Dictation"
+              >
+                <Mic className="w-4 h-4" />
+              </button>
+              <div className="flex-1 flex items-center gap-1 h-8 overflow-hidden">
+                {[14, 24, 10, 28, 18, 26, 12, 30, 16, 22, 14, 26, 20, 12, 24, 18, 28, 14, 22, 16].map(
+                  (h, i) => (
+                    <span
+                      key={i}
+                      className={`w-1 rounded-full transition-all ${
+                        isVoiceListening ? "bg-purple-600 animate-pulse" : "bg-indigo-400/80"
+                      }`}
+                      style={{ height: `${h}px` }}
+                    />
+                  )
+                )}
+              </div>
+              <span className="text-[10px] font-bold text-slate-500 shrink-0">
+                {isVoiceListening ? "Listening..." : "Ready"}
+              </span>
+            </div>
+
+            {/* Transcript / Test Dictation Box */}
+            <div className="space-y-1.5 text-xs">
+              <div className="flex items-center justify-between">
+                <label className="font-bold text-slate-600 dark:text-slate-300">
+                  Voice Transcript (editable for testing without API key)
+                </label>
+                <button
+                  type="button"
+                  onClick={() => handleParseVoiceTranscript()}
+                  disabled={isVoiceParsing}
+                  className="text-[11px] font-bold text-indigo-600 hover:underline cursor-pointer"
+                >
+                  {isVoiceParsing ? "Parsing..." : "Re-Parse Transcript"}
+                </button>
+              </div>
+              <textarea
+                rows={3}
+                value={voiceTranscript}
+                onChange={(e) => setVoiceTranscript(e.target.value)}
+                placeholder="Speak or paste Marathi / Hindi / English field note..."
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white"
+              />
+            </div>
+
+            {/* AI Detected Entity Preview Chips */}
+            <div className="space-y-1.5">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                AI Detected Profile Updates
+              </span>
+              {voiceDetectedTags.length > 0 ? (
+                <div className="flex flex-wrap gap-1.5">
+                  {voiceDetectedTags.map((tag, idx) => (
+                    <span
+                      key={idx}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800"
+                    >
+                      <Check className="w-3 h-3" />
+                      {tag.label}: {tag.value}
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-[11px] text-slate-400">
+                  Click &quot;Re-Parse Transcript&quot; to extract mobile, sentiment, scheme, or civic issue tags.
+                </p>
+              )}
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => setIsVoiceModalOpen(false)}
+                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isVoiceApplying || !voiceParsed}
+                onClick={handleApplyVoiceAutoFill}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold cursor-pointer shadow-sm"
+              >
+                {isVoiceApplying ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                )}
+                <span>Apply &amp; Save to Profile</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* AI SUBSCRIPTION / PERMISSION LOCK MODAL */}
+      {isVoiceLockedModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl w-full max-w-md p-5 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                <Lock className="w-4 h-4 text-amber-500" />
+                AI Mode Subscription Required
+              </h3>
+              <button
+                type="button"
+                onClick={() => setIsVoiceLockedModalOpen(false)}
+                className="text-slate-400 hover:text-slate-600"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+              {voiceLockReason}
+            </p>
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => setIsVoiceLockedModalOpen(false)}
+                className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold cursor-pointer"
+              >
+                Understood
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

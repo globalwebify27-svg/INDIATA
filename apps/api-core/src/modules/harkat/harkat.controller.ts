@@ -39,8 +39,11 @@ export class HarkatController {
   @Get("stats")
   @HttpCode(HttpStatus.OK)
   @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN, UserRole.KARYAKARTA)
-  async getStats(@TenantId() tenantId: string) {
-    return this.harkatService.getStats(tenantId);
+  async getStats(
+    @TenantId() tenantId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.harkatService.getStats(tenantId, user);
   }
 
   @Get("objections")

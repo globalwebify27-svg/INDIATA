@@ -364,7 +364,7 @@ class _UpdateRequestsScreenState extends State<UpdateRequestsScreen> {
           ),
           const SizedBox(height: 10),
 
-          // Karyakarta Note
+          // Karyakarta Note + Request Notes Comparison Trigger
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -375,6 +375,44 @@ class _UpdateRequestsScreenState extends State<UpdateRequestsScreen> {
                   "\"${req.reason}\" — Submitted by ${req.karyakartaName}",
                   style: TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: c.textSecondary),
                 ),
+              ),
+              TextButton.icon(
+                onPressed: () {
+                  showModalBottomSheet(
+                    context: context,
+                    backgroundColor: c.cardBg,
+                    shape: const RoundedRectangleBorder(
+                      borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+                    ),
+                    builder: (_) => Padding(
+                      padding: const EdgeInsets.all(18),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text("Request Notes & Field Diff", style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: c.textPrimary)),
+                          const SizedBox(height: 4),
+                          Text("${req.voterName} • Proposed Field: ${req.fieldLabel}", style: TextStyle(fontSize: 11.5, color: c.textSecondary)),
+                          const Divider(height: 18),
+                          Text("PREVIOUS VOTER DATA", style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: const Color(0xFFEF4444))),
+                          const SizedBox(height: 3),
+                          Text(req.oldValue, style: TextStyle(fontSize: 12.5, color: c.textPrimary)),
+                          const SizedBox(height: 10),
+                          Text("PROPOSED UPDATED DATA", style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: const Color(0xFF10B981))),
+                          const SizedBox(height: 3),
+                          Text(req.newValue, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: Color(0xFF10B981))),
+                          const SizedBox(height: 10),
+                          Text("KARYAKARTA REMARKS", style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: c.textMuted)),
+                          const SizedBox(height: 3),
+                          Text("\"${req.reason}\"", style: TextStyle(fontSize: 12, fontStyle: FontStyle.italic, color: c.textSecondary)),
+                          const SizedBox(height: 14),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.visibility_outlined, size: 14),
+                label: const Text("Open Notes", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
               ),
             ],
           ),

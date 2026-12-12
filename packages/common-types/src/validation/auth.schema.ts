@@ -45,12 +45,15 @@ export type MobileActivationDto = z.infer<typeof MobileActivationDtoSchema>;
 export const KaryakartaActivationDtoSchema = z.object({
   activationKey: z
     .string()
-    .min(4, "Activation key must be at least 4 characters")
-    .max(12, "Activation key cannot exceed 12 characters"),
+    .trim()
+    .min(4, "Access key must be at least 4 characters")
+    .max(12, "Access key cannot exceed 12 characters"),
+  keyType: z.enum(["AUTO", "UNIQUE", "REACTIVATION"]).optional().default("AUTO"),
   phone: z
     .string()
+    .trim()
     .min(10, "Phone number must be at least 10 digits")
-    .max(15, "Phone number cannot exceed 15 digits")
+    .max(20, "Phone number cannot exceed 20 characters")
     .optional(),
   deviceUuid: z
     .string()

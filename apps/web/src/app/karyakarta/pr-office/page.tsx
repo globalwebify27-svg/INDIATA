@@ -1,7 +1,12 @@
 "use client";
 
-import { PrOfficeCrmView } from "@/components/candidate/modules/pr-office-crm-view";
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 
-export default function KaryakartaPrOfficePage() {
-  return <PrOfficeCrmView portalMode="KARYAKARTA" />;
+export default function KaryakartaPrOfficeRedirectPage() {
+  const router = useRouter();
+  useEffect(() => {
+    router.replace("/karyakarta/issues");
+  }, [router]);
+  return null;
 }

@@ -18,41 +18,27 @@ import { ReportsAnalyticsView } from "@/components/candidate/modules/reports-ana
 import { PortalSettingsView } from "@/components/candidate/modules/portal-settings-view";
 import { LiveFeedbackView } from "@/components/candidate/modules/live-feedback-view";
 import { LivePollingView } from "@/components/candidate/modules/live-polling-view";
-import { HouseholdInfluencersView } from "@/components/candidate/modules/household-influencers-view";
 import { HarkatObjectionsView } from "@/components/candidate/modules/harkat-objections-view";
 import { SlipAnalyticsView } from "@/components/candidate/modules/slip-analytics-view";
 import { KnowledgeCenterView } from "@/components/candidate/modules/knowledge-center-view";
-import { LiveQueueAlertsView } from "@/components/candidate/modules/live-queue-alerts-view";
-import { MicroIssueBriefingsView } from "@/components/candidate/modules/micro-issue-briefings-view";
 import { ComplianceGuardrailView } from "@/components/candidate/modules/compliance-guardrail-view";
-import { PrOfficeCrmView } from "@/components/candidate/modules/pr-office-crm-view";
 
 export default function CandidateDynamicModulePage() {
   const pathname = usePathname();
-
-  // Phase 6: Post-Election Constituency PR Office CRM
-  if (pathname.includes("/pr-office") || pathname.includes("/schemes-crm")) {
-    return <PrOfficeCrmView portalMode="CANDIDATE" />;
-  }
 
   // Phase 4: ECI Expense Tracker & DPDP Privacy Guardrail
   if (pathname.includes("/compliance") || pathname.includes("/expenses")) {
     return <ComplianceGuardrailView portalMode="CANDIDATE" />;
   }
 
-  // Phase 3: Election Day Live Queue Status & Predictive Alerts
-  if (pathname.includes("/live-queue")) {
-    return <LiveQueueAlertsView portalMode="CANDIDATE" />;
-  }
-
-  // Phase 3: Micro-Issue Geo-Briefing Cards
-  if (pathname.includes("/briefings")) {
-    return <MicroIssueBriefingsView portalMode="CANDIDATE" />;
-  }
-
-  // Live Polling Intelligence & Automated Notification Engine (LPIANE)
-  if (pathname.includes("/live-polling") || pathname.includes("/polling")) {
+  // Election Day Live Polling (includes embedded Queue Status & Alerts)
+  if (pathname.includes("/live-queue") || pathname.includes("/live-polling") || pathname.includes("/polling")) {
     return <LivePollingView />;
+  }
+
+  // Live Field Map (includes embedded Micro-Issue Briefings)
+  if (pathname.includes("/briefings") || pathname.includes("/field-map") || pathname.includes("/live-map")) {
+    return <LiveFieldMapView />;
   }
 
   // Module 04: Master Classification & Taxonomy
@@ -75,14 +61,9 @@ export default function CandidateDynamicModulePage() {
     return <PreviousElectionStrategyView />;
   }
 
-  // Module 07 & 08: Total Voters & Central Voter Profile
-  if (pathname.includes("/voters")) {
+  // Module 07 & 08: Total Voters & Central Voter Profile (includes Household & Influence shortcut)
+  if (pathname.includes("/voters") || pathname.includes("/households") || pathname.includes("/influencers")) {
     return <VoterManagementView />;
-  }
-
-  // Phase 1: Household Graph & Local Influencer Mapping
-  if (pathname.includes("/households") || pathname.includes("/influencers")) {
-    return <HouseholdInfluencersView portalMode="CANDIDATE" />;
   }
 
   // Phase 1: Voter Roll Claims & Objections (Harkat)

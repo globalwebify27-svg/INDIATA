@@ -20,6 +20,7 @@ import {
   X,
   Activity,
   Radio,
+  BookOpen,
 } from "lucide-react";
 import { NavKey } from "../../types/superadmin.types";
 
@@ -155,6 +156,11 @@ export function Sidebar({
       key: "ai-dashboard",
       label: "AI Governance",
       icon: <Bot className="w-5 h-5 flex-shrink-0" />,
+    },
+    {
+      key: "knowledge-center",
+      label: "Knowledge Center",
+      icon: <BookOpen className="w-5 h-5 flex-shrink-0" />,
     },
     {
       key: "subscriptions",

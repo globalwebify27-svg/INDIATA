@@ -35,6 +35,13 @@ class _AddKaryakartaSheetState extends State<AddKaryakartaSheet> {
   final _boothController = TextEditingController(text: "101");
   KaryakartaRole _selectedRole = KaryakartaRole.fieldSurveyor;
   bool _sendInviteWhatsApp = true;
+  final Set<String> _extraPermissions = {};
+  static const Map<String, String> _permissionLabels = {
+    'EXPENSE_MANAGEMENT': 'ECI Expense Tracker & DPDP',
+    'HARKAT_OBJECTIONS': 'Claims & Objections (Harkat)',
+    'AI_MODE': 'AI Field Assistant & Voice Fill',
+    'CAMPAIGN_BROADCAST': 'Campaign Control & Broadcast',
+  };
 
   @override
   void dispose() {
@@ -225,7 +232,26 @@ class _AddKaryakartaSheetState extends State<AddKaryakartaSheet> {
               subtitle: const Text("Sends download link and OTP instructions to worker phone", style: TextStyle(fontSize: 10)),
               onChanged: (v) => setState(() => _sendInviteWhatsApp = v ?? true),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 8),
+            _buildFieldLabel("EXTRA PERMISSIONS (CANDIDATE CONTROLLED)", c),
+            ..._permissionLabels.entries.map((entry) {
+              final checked = _extraPermissions.contains(entry.key);
+              return CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                value: checked,
+                activeColor: c.primary,
+                title: Text(entry.value, style: TextStyle(fontSize: 12, color: c.textPrimary)),
+                onChanged: (val) => setState(() {
+                  if (val == true) {
+                    _extraPermissions.add(entry.key);
+                  } else {
+                    _extraPermissions.remove(entry.key);
+                  }
+                }),
+              );
+            }),
+            const SizedBox(height: 12),
 
             SizedBox(
               width: double.infinity,

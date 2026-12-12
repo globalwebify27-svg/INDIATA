@@ -17,6 +17,10 @@ import {
   UpdateHarkatObjectionDto,
   UserRole,
 } from "@rajtantra/common-types";
+import {
+  assertKaryakartaExtraPermission,
+  parseWorkforceScope,
+} from "../../common/utils/karyakarta-scope.util";
 import { Prisma } from "@prisma/client";
 
 @Injectable()
@@ -39,7 +43,15 @@ export class HarkatService {
     return `HRK-${year}-${rand}`;
   }
 
-  async getStats(organizationId: string) {
+  async getStats(organizationId: string, user?: AuthenticatedUser) {
+    if (user) {
+      await assertKaryakartaExtraPermission(
+        this.prisma,
+        user,
+        "HARKAT_OBJECTIONS",
+        "Harkat Objections access is not enabled for your Karyakarta account.",
+      );
+    }
     const [totalObjections, byType, byForm, byStatus] = await Promise.all([
       this.prisma.voterObjection.count({ where: { organizationId } }),
       this.prisma.voterObjection.groupBy({
@@ -72,6 +84,13 @@ export class HarkatService {
     organizationId: string,
     query: QueryHarkatObjectionsDto,
   ) {
+    await assertKaryakartaExtraPermission(
+      this.prisma,
+      user,
+      "HARKAT_OBJECTIONS",
+      "Harkat Objections access is not enabled for your Karyakarta account.",
+    );
+
     const where: Prisma.VoterObjectionWhereInput = {
       organizationId,
       ...(query.objectionType ? { objectionType: query.objectionType } : {}),
@@ -96,10 +115,7 @@ export class HarkatService {
         where: { id: user.id },
         select: { assignedBooths: true },
       });
-      const booths = (dbUser?.assignedBooths || "")
-        .split(",")
-        .map((b) => b.trim())
-        .filter(Boolean);
+      const booths = parseWorkforceScope(dbUser?.assignedBooths).booths;
       if (booths.length > 0 && !query.boothNumber) {
         where.boothNumber = { in: booths };
       }
@@ -135,6 +151,13 @@ export class HarkatService {
     user: AuthenticatedUser,
     dto: CreateHarkatObjectionDto,
   ) {
+    await assertKaryakartaExtraPermission(
+      this.prisma,
+      user,
+      "HARKAT_OBJECTIONS",
+      "Harkat Objections access is not enabled for your Karyakarta account.",
+    );
+
     if (dto.voterId) {
       const voter = await this.prisma.voter.findFirst({
         where: { id: dto.voterId, organizationId },

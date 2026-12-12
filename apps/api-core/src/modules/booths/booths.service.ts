@@ -15,6 +15,7 @@ import {
   UpdateBoothDto,
   CreateKaryakartaDto,
   UpdateKaryakartaDto,
+  RotateKaryakartaKeysDto,
   UpdateBloOfficerDto,
 } from "@rajtantra/common-types";
 
@@ -602,7 +603,110 @@ export class BoothsService {
   // ===========================================================================
   // 7. KARYAKARTA WORKFORCE OPERATIONS
   // ===========================================================================
+  private generateCandidateUniqueKey(seedText?: string | null): string {
+    const clean = (seedText || "USR").replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+    const prefix = (clean.slice(0, 3) || "USR").padEnd(3, "X");
+    return `${prefix}${Math.floor(100 + Math.random() * 900)}`;
+  }
+
+  private generateCandidateReactivationKey(): string {
+    return String(Math.floor(100000 + Math.random() * 900000));
+  }
+
+  async ensureOrganizationKaryakartaKeys(tenantId: string): Promise<{
+    uniqueKey: string;
+    reactivationKey: string;
+    constituencyName?: string | null;
+  }> {
+    const org =
+      typeof (this.prisma as any).organization?.findUnique === "function"
+        ? await (this.prisma as any).organization.findUnique({
+            where: { id: tenantId },
+            select: {
+              id: true,
+              code: true,
+              name: true,
+              constituencyName: true,
+              karyakartaUniqueKey: true,
+              karyakartaReactivationKey: true,
+            },
+          })
+        : null;
+
+    if (!org) {
+      return {
+        uniqueKey: this.generateCandidateUniqueKey("KAS"),
+        reactivationKey: this.generateCandidateReactivationKey(),
+      };
+    }
+
+    let uniqueKey = org.karyakartaUniqueKey as string | null;
+    let reactivationKey = org.karyakartaReactivationKey as string | null;
+
+    if (!uniqueKey || !reactivationKey) {
+      uniqueKey =
+        uniqueKey ||
+        this.generateCandidateUniqueKey(org.code || org.constituencyName || org.name);
+      reactivationKey = reactivationKey || this.generateCandidateReactivationKey();
+
+      await (this.prisma as any).organization.update({
+        where: { id: tenantId },
+        data: {
+          karyakartaUniqueKey: uniqueKey,
+          karyakartaReactivationKey: reactivationKey,
+        },
+      });
+    }
+
+    return {
+      uniqueKey,
+      reactivationKey,
+      constituencyName: org.constituencyName,
+    };
+  }
+
+  async getWorkforceKeys(tenantId: string) {
+    return this.ensureOrganizationKaryakartaKeys(tenantId);
+  }
+
+  async rotateWorkforceKeys(tenantId: string, dto: RotateKaryakartaKeysDto) {
+    const current = await this.ensureOrganizationKaryakartaKeys(tenantId);
+    const nextUnique = dto.regenerateUniqueKey
+      ? this.generateCandidateUniqueKey(current.uniqueKey.slice(0, 3))
+      : current.uniqueKey;
+    const nextReactivation = dto.regenerateReactivationKey
+      ? this.generateCandidateReactivationKey()
+      : current.reactivationKey;
+
+    if (typeof (this.prisma as any).organization?.update === "function") {
+      await (this.prisma as any).organization.update({
+        where: { id: tenantId },
+        data: {
+          karyakartaUniqueKey: nextUnique,
+          karyakartaReactivationKey: nextReactivation,
+        },
+      });
+    }
+
+    await this.prisma.user.updateMany({
+      where: { organizationId: tenantId, role: "KARYAKARTA" },
+      data: {
+        activationKey: nextUnique,
+        reactivationKey: nextReactivation,
+      },
+    });
+
+    this.logger.log(`Rotated candidate Karyakarta keys for tenant ${tenantId}`);
+    return {
+      uniqueKey: nextUnique,
+      reactivationKey: nextReactivation,
+      constituencyName: current.constituencyName,
+    };
+  }
+
   async getWorkforce(tenantId: string, query?: { search?: string; boothNumber?: string }) {
+    const orgKeys = await this.ensureOrganizationKaryakartaKeys(tenantId);
+
     const where: any = {
       organizationId: tenantId,
       role: "KARYAKARTA",
@@ -638,8 +742,8 @@ export class BoothsService {
         phone: k.phone,
         email: k.email,
         status: k.status,
-        activationKey: k.activationKey,
-        reactivationKey: k.reactivationKey,
+        activationKey: orgKeys.uniqueKey || k.activationKey,
+        reactivationKey: orgKeys.reactivationKey || k.reactivationKey,
         assignedBooths: scope.booths,
         prabhaag: scope.prabhaag,
         voterSerialRange: scope.voterSerialRange,
@@ -671,9 +775,10 @@ export class BoothsService {
       );
     }
 
-    // Generate activation key if not supplied e.g. "KAS" + 3 random digits
-    const activationKey =
-      dto.activationKey || `KAS${Math.floor(100 + Math.random() * 900)}`;
+    // All Karyakartas under the same Candidate share the Candidate's Unique Key & Reactivation Key
+    const orgKeys = await this.ensureOrganizationKaryakartaKeys(tenantId);
+    const activationKey = dto.activationKey?.trim().toUpperCase() || orgKeys.uniqueKey;
+    const reactivationKey = orgKeys.reactivationKey;
 
     const assignedBoothsString = this.serializeAssignedBooths(dto.assignedBooths, {
       prabhaag: dto.prabhaag,
@@ -692,6 +797,7 @@ export class BoothsService {
         status: dto.status || "ACTIVE",
         organizationId: tenantId,
         activationKey,
+        reactivationKey,
         assignedBooths: assignedBoothsString,
       },
     });

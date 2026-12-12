@@ -166,8 +166,6 @@ export class HouseholdsService {
   async autoGroupHouseholds(organizationId: string, dto: AutoGroupHouseholdsDto) {
     const where: Prisma.VoterWhereInput = {
       organizationId,
-      houseNo: { not: null },
-      NOT: { houseNo: "" },
       ...(dto.boothNumber ? { boothNumber: dto.boothNumber } : {}),
     };
 
@@ -179,6 +177,9 @@ export class HouseholdsService {
         lastName: true,
         relativeName: true,
         houseNo: true,
+        address: true,
+        buildingChawl: true,
+        street: true,
         boothNumber: true,
         age: true,
         gender: true,
@@ -194,16 +195,48 @@ export class HouseholdsService {
       take: 10000, // Bounded batch per invocation for 22L-30L safety
     });
 
-    const groups = new Map<string, typeof voters>();
+    const normalizeAddressToken = (addr?: string | null): string =>
+      (addr || "")
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z0-9]/g, "");
+
+    const groups = new Map<
+      string,
+      { members: typeof voters; labelHouse: string; booth: string; surname: string; groupKey: string }
+    >();
+
     for (const v of voters) {
       const houseToken = this.normalizeHouseToken(v.houseNo);
-      if (!houseToken) continue;
+      const composedAddress =
+        v.address || [v.buildingChawl, v.street].filter(Boolean).join(" ");
+      const addressToken = normalizeAddressToken(composedAddress);
       const surname = this.extractSurname(v);
       const booth = (v.boothNumber || "0").trim();
-      const key = `${booth}__${houseToken}__${surname}`;
-      const list = groups.get(key) || [];
-      list.push(v);
-      groups.set(key, list);
+
+      let key: string | null = null;
+      let labelHouse = v.houseNo || "";
+      if (houseToken) {
+        key = `${booth}__H_${houseToken}__${surname}`;
+        labelHouse = v.houseNo || houseToken;
+      } else if (addressToken.length >= 4) {
+        key = `${booth}__A_${addressToken.slice(0, 18)}__${surname}`;
+        labelHouse = composedAddress.slice(0, 40) || addressToken.slice(0, 12);
+      } else if (surname && surname !== "FAMILY") {
+        key = `${booth}__S_${surname}`;
+        labelHouse = "Surname Match";
+      }
+      if (!key) continue;
+
+      const bucket = groups.get(key) || {
+        members: [],
+        labelHouse,
+        booth,
+        surname,
+        groupKey: houseToken || addressToken.slice(0, 12) || surname.slice(0, 12),
+      };
+      bucket.members.push(v);
+      groups.set(key, bucket);
     }
 
     let familiesFormed = 0;
@@ -220,11 +253,14 @@ export class HouseholdsService {
       kutumbPramukhLocked: boolean;
     }> = [];
 
-    for (const [key, members] of groups.entries()) {
+    for (const [key, bucket] of groups.entries()) {
+      const members = bucket.members;
       const firstMember = members[0];
       if (!firstMember) continue;
-      const [booth = "0", houseToken = "H", surname = "FAMILY"] = key.split("__");
-      const familyId = `FAM-${booth}-${houseToken.slice(0, 12)}-${surname.slice(0, 10)}`;
+      // Only group surname-only clusters when multiple voters share the surname
+      if (key.includes("__S_") && members.length < 2) continue;
+
+      const familyId = `FAM-${bucket.booth}-${bucket.groupKey.slice(0, 12)}-${bucket.surname.slice(0, 10)}`.slice(0, 50);
 
       const { headVoter, isManuallyLocked } = this.pickAutoKutumbPramukh(members);
       const qualifiesKutumbPramukh = members.length >= 2;
@@ -237,9 +273,9 @@ export class HouseholdsService {
       if (previewFamilies.length < 25) {
         previewFamilies.push({
           familyId,
-          boothNumber: booth,
-          houseNo: firstMember.houseNo || houseToken,
-          surname,
+          boothNumber: bucket.booth,
+          houseNo: bucket.labelHouse || bucket.groupKey,
+          surname: bucket.surname,
           membersCount: members.length,
           headVoterName: headVoter.name,
           kutumbPramukhSource: isManuallyLocked

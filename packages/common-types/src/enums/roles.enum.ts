@@ -18,3 +18,19 @@ export enum UserStatus {
   PENDING_APPROVAL = "PENDING_APPROVAL",
   BLOCKED = "BLOCKED",
 }
+
+/**
+ * Granular feature permissions granted by a Candidate Admin to a Karyakarta.
+ */
+export const KARYAKARTA_EXTRA_PERMISSIONS = [
+  "CAMPAIGN_BROADCAST",
+  "ANALYTICAL_REPORTS",
+  "PREVIOUS_ELECTION",
+  "LIVE_FIELD_MAP",
+  "AI_MODE",
+  "EXPENSE_MANAGEMENT",
+  "HARKAT_OBJECTIONS",
+] as const;
+
+export type KaryakartaExtraPermission =
+  (typeof KARYAKARTA_EXTRA_PERMISSIONS)[number];

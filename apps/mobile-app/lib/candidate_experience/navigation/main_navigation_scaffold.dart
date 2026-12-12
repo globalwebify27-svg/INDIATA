@@ -9,7 +9,6 @@ import '../features/voters/screens/voter_profile_screen.dart';
 import '../features/voters/data/voters_mock_data.dart';
 import '../../shared/design_system/portal_tokens.dart';
 import '../../shared/portal_modules/live_polling_module.dart';
-import '../../shared/portal_modules/live_queue_module.dart';
 import '../../shared/portal_modules/harkat_objections_module.dart';
 import '../../shared/portal_modules/households_influencers_module.dart';
 import '../../shared/portal_modules/slip_analytics_module.dart';
@@ -33,7 +32,6 @@ import '../features/feedback/screens/live_feedback_screen.dart';
 import '../features/karyakartas/screens/karyakarta_list_screen.dart';
 import '../features/karyakartas/screens/add_karyakarta_sheet.dart';
 import '../features/micro_briefings/models/booth_briefing_model.dart';
-import '../features/micro_briefings/screens/geo_briefing_center_screen.dart';
 import '../features/micro_briefings/services/geo_briefing_service.dart';
 import '../features/micro_briefings/widgets/geo_push_banner.dart';
 import '../features/micro_briefings/widgets/micro_briefing_sheet.dart';
@@ -340,15 +338,7 @@ class _MainNavigationScaffoldState extends State<MainNavigationScaffold> {
     }
 
     if (moduleKey == "live_queue" || moduleKey == "Live Queue & Alerts") {
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => LiveQueueModuleScreen(
-            tokens: PortalTokens.candidate(widget.isDark),
-            isCandidateMode: true,
-          ),
-        ),
-      );
+      _handleOpenModule("live_polling");
       return;
     }
 
@@ -390,6 +380,13 @@ class _MainNavigationScaffoldState extends State<MainNavigationScaffold> {
           builder: (_) => HarkatObjectionsModuleScreen(
             tokens: PortalTokens.candidate(widget.isDark),
             isCandidateMode: true,
+            candidateVoters: VotersMockData.voters
+                .map((v) => {
+                      'name': v.name,
+                      'epic': v.epic,
+                      'booth': '${v.boothNumber}',
+                    })
+                .toList(),
           ),
         ),
       );
@@ -435,38 +432,13 @@ class _MainNavigationScaffoldState extends State<MainNavigationScaffold> {
       return;
     }
 
-    if (moduleKey == "pr_office" || moduleKey == "PR Office CRM") {
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => PrOfficeCrmModuleScreen(
-            tokens: PortalTokens.candidate(widget.isDark),
-            isCandidateMode: true,
-          ),
-        ),
-      );
-      return;
-    }
-
     if (moduleKey == "micro_briefings" ||
         moduleKey == "Micro-Issue Briefing" ||
         moduleKey == "geo_briefings") {
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => GeoBriefingCenterScreen(
-            c: widget.c,
-            isDark: widget.isDark,
-            candidateDisplayName: "Anand Shinde",
-            onOpenBoothUnvotedVoters: (boothNo) {
-              _navigateToTab(0);
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text("Showing Booth #$boothNo unvoted voters in Directory."),
-                ),
-              );
-            },
-          ),
+      _navigateToTab(1);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Micro-Issue Briefings are embedded below Live Field Map."),
         ),
       );
       return;

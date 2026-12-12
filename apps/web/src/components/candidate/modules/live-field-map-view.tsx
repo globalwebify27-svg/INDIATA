@@ -13,6 +13,7 @@ import {
   ChevronDown,
 } from "lucide-react";
 import { useToast } from "@/context/toast-context";
+import { MicroIssueBriefingsView } from "./micro-issue-briefings-view";
 
 // ============================================================================
 // DATA MODELS & PRE-SEEDED CONSTITUENCY TELEMETRY DATA
@@ -1295,6 +1296,11 @@ export function LiveFieldMapView() {
             )}
           </div>
         )}
+      </div>
+
+      {/* Micro-Issue Briefings (Moved directly under Live Field Map) */}
+      <div className="pt-2">
+        <MicroIssueBriefingsView portalMode="CANDIDATE" />
       </div>
     </div>
   );

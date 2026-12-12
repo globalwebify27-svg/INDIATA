@@ -29,12 +29,14 @@ class HarkatObjectionsModuleScreen extends StatefulWidget {
   final PortalTokens tokens;
   final bool isCandidateMode;
   final bool wrapInScaffold;
+  final List<Map<String, String>> candidateVoters;
 
   const HarkatObjectionsModuleScreen({
     super.key,
     required this.tokens,
     required this.isCandidateMode,
     this.wrapInScaffold = true,
+    this.candidateVoters = const [],
   });
 
   @override
@@ -93,11 +95,22 @@ class _HarkatObjectionsModuleScreenState
 
   void _openFlagObjectionModal() {
     final t = widget.tokens;
+    final dbSearchCtrl = TextEditingController();
     final nameCtrl = TextEditingController();
     final epicCtrl = TextEditingController();
     final boothCtrl = TextEditingController(text: '101');
     final reasonCtrl = TextEditingController();
     var objType = 'DUPLICATE_DUBAR';
+    var dbQuery = '';
+
+    final sourceVoters = widget.candidateVoters.isNotEmpty
+        ? widget.candidateVoters
+        : [
+            {'name': 'Rajesh Vithal Patil', 'epic': 'MH/12/215/000101', 'booth': '101'},
+            {'name': 'Sunita Ramesh Kulkarni', 'epic': 'MH/12/215/000102', 'booth': '101'},
+            {'name': 'Vikramaditya Deshmukh', 'epic': 'MH/12/215/000103', 'booth': '102'},
+            {'name': 'Sneha Anant Joshi', 'epic': 'MH/12/215/000104', 'booth': '103'},
+          ];
 
     showModalBottomSheet(
       context: context,
@@ -108,26 +121,87 @@ class _HarkatObjectionsModuleScreenState
             BorderRadius.vertical(top: Radius.circular(PortalRadius.modal)),
       ),
       builder: (ctx) => StatefulBuilder(
-        builder: (modalCtx, setModalState) => Padding(
-          padding: EdgeInsets.fromLTRB(
-            16,
-            16,
-            16,
-            MediaQuery.of(context).viewInsets.bottom + 20,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Flag ECI Claim / Objection (Harkat)',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold,
-                  color: t.textPrimary,
-                ),
+        builder: (modalCtx, setModalState) {
+          final matches = dbQuery.trim().length < 2
+              ? const <Map<String, String>>[]
+              : sourceVoters
+                  .where((v) =>
+                      (v['name'] ?? '').toLowerCase().contains(dbQuery.toLowerCase()) ||
+                      (v['epic'] ?? '').toLowerCase().contains(dbQuery.toLowerCase()))
+                  .take(5)
+                  .toList();
+          return SingleChildScrollView(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                16,
+                16,
+                16,
+                MediaQuery.of(context).viewInsets.bottom + 20,
               ),
-              const SizedBox(height: 12),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Flag ECI Claim / Objection (Harkat)',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                      color: t.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: dbSearchCtrl,
+                    onChanged: (v) => setModalState(() => dbQuery = v),
+                    style: TextStyle(color: t.textPrimary, fontSize: 12.5),
+                    decoration: const InputDecoration(
+                      labelText: 'Search & Select Voter from Database',
+                      hintText: 'Type voter name or EPIC ID...',
+                      prefixIcon: Icon(Icons.person_search_rounded, size: 18),
+                    ),
+                  ),
+                  if (matches.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Container(
+                      decoration: BoxDecoration(
+                        color: t.surfaceElevated,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: t.border),
+                      ),
+                      child: Column(
+                        children: matches
+                            .map(
+                              (v) => ListTile(
+                                dense: true,
+                                title: Text(v['name'] ?? '',
+                                    style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.bold,
+                                        color: t.textPrimary)),
+                                subtitle: Text(
+                                    'EPIC: ${v['epic']} • Booth #${v['booth']}',
+                                    style: TextStyle(
+                                        fontSize: 10, color: t.textSecondary)),
+                                trailing: Text('Select',
+                                    style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold,
+                                        color: t.primary)),
+                                onTap: () => setModalState(() {
+                                  nameCtrl.text = v['name'] ?? '';
+                                  epicCtrl.text = v['epic'] ?? '';
+                                  boothCtrl.text = v['booth'] ?? '101';
+                                  dbSearchCtrl.clear();
+                                  dbQuery = '';
+                                }),
+                              ),
+                            )
+                            .toList(),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 10),
               TextField(
                 controller: nameCtrl,
                 style: TextStyle(color: t.textPrimary, fontSize: 13),
@@ -222,6 +296,8 @@ class _HarkatObjectionsModuleScreenState
             ],
           ),
         ),
+      );
+        },
       ),
     );
   }

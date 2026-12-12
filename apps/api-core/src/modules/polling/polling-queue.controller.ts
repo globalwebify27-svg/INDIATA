@@ -21,6 +21,8 @@ import {
   EvaluateTurnoutAlertsDtoSchema,
   ReportBoothQueueDto,
   ReportBoothQueueDtoSchema,
+  SendBoothLowCrowdMobilizationDto,
+  SendBoothLowCrowdMobilizationDtoSchema,
   UpdateTurnoutAlertDto,
   UpdateTurnoutAlertDtoSchema,
   UserRole,
@@ -47,6 +49,18 @@ export class PollingQueueController {
     @Body(new ZodValidationPipe(ReportBoothQueueDtoSchema)) dto: ReportBoothQueueDto,
   ) {
     return this.pollingQueueService.reportBoothQueue(tenantId, user, dto);
+  }
+
+  @Post("queue-status/mobilize")
+  @HttpCode(HttpStatus.CREATED)
+  @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN)
+  async mobilizeLowCrowdBooth(
+    @TenantId() tenantId: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body(new ZodValidationPipe(SendBoothLowCrowdMobilizationDtoSchema))
+    dto: SendBoothLowCrowdMobilizationDto,
+  ) {
+    return this.pollingQueueService.mobilizeLowCrowdBooth(tenantId, user, dto);
   }
 
   @Post("turnout-alerts/evaluate")

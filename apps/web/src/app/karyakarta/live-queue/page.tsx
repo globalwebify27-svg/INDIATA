@@ -1,7 +1,12 @@
 "use client";
 
-import { LiveQueueAlertsView } from "@/components/candidate/modules/live-queue-alerts-view";
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 
-export default function KaryakartaLiveQueuePage() {
-  return <LiveQueueAlertsView portalMode="KARYAKARTA" />;
+export default function KaryakartaLiveQueueRedirectPage() {
+  const router = useRouter();
+  useEffect(() => {
+    router.replace("/karyakarta/live-polling");
+  }, [router]);
+  return null;
 }

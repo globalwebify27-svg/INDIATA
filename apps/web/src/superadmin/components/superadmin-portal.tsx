@@ -16,6 +16,7 @@ import { SubscriptionsView } from "@/superadmin/components/subscriptions/subscri
 import { SecurityAuditView } from "@/superadmin/components/audit/security-audit-view";
 import { PlatformSettingsView } from "@/superadmin/components/settings/platform-settings-view";
 import { LivePollingManagementView } from "@/superadmin/components/polling/live-polling-management";
+import { KnowledgeCenterView } from "@/components/candidate/modules/knowledge-center-view";
 import { superAdminApi } from "@/superadmin/services/superadmin-api";
 import { useToast } from "@/context/toast-context";
 import {
@@ -54,9 +55,11 @@ export const NAV_KEY_TO_ROUTE: Record<NavKey, string> = {
   profile: "/super-admin/settings",
   components: "/super-admin",
   "live-polling": "/super-admin/live-polling",
+  "knowledge-center": "/super-admin/knowledge-center",
 };
 
 export function getNavKeyFromPathname(pathname: string): NavKey {
+  if (pathname.includes("/knowledge-center")) return "knowledge-center";
   if (pathname.includes("/live-polling") || pathname.includes("/polling")) return "live-polling";
   if (pathname.includes("/organizations")) return "organizations";
   if (pathname.includes("/candidates/new") || pathname.includes("/onboard")) return "add-candidate";
@@ -294,6 +297,11 @@ export function SuperAdminPortal() {
       {/* 12. Live Polling Management & Scheduling Engine (LPIANE) */}
       {activeNav === "live-polling" && (
         <LivePollingManagementView />
+      )}
+
+      {/* 13. Knowledge Center & Official ECI Forms */}
+      {activeNav === "knowledge-center" && (
+        <KnowledgeCenterView portalMode="SUPER_ADMIN" />
       )}
     </AppShell>
   );

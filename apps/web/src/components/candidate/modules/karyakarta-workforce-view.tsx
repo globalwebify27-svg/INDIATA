@@ -42,6 +42,8 @@ export const EXTRA_KARYAKARTA_PERMISSIONS = [
   { id: "PREVIOUS_ELECTION", label: "Previous Election & Strategy" },
   { id: "LIVE_FIELD_MAP", label: "Live Field Map" },
   { id: "AI_MODE", label: "AI Mode" },
+  { id: "EXPENSE_MANAGEMENT", label: "ECI Expense Tracker & DPDP" },
+  { id: "HARKAT_OBJECTIONS", label: "Claims & Objections (Harkat)" },
 ];
 
 function parseSerialBounds(rangeStr?: string): { serialFrom?: number; serialTo?: number } {
@@ -630,7 +632,7 @@ export function KaryakartaWorkforceView({ initialSubView }: KaryakartaWorkforceV
   useEffect(() => {
     if (pathname.includes("/users/dashboard")) setSubView("dashboard");
     else if (pathname.includes("/users/add")) setSubView("users-add");
-    else if (pathname.includes("/users/all")) setSubView("users-all");
+    else if (pathname.includes("/users/all")) setSubView("dashboard");
     else if (pathname.includes("/members") || pathname.includes("/karyakartas")) setSubView("members");
     else if (pathname.includes("/requests") || pathname.includes("/update-requests")) setSubView("update-requests");
     else if (pathname.endsWith("/users") || pathname.endsWith("/users/")) setSubView("dashboard");
@@ -640,12 +642,40 @@ export function KaryakartaWorkforceView({ initialSubView }: KaryakartaWorkforceV
   const [users, setUsers] = useState<PortalUser[]>(SEED_PORTAL_USERS);
   const [karyakartas, setKaryakartas] = useState<KaryakartaCadre[]>(SEED_KARYAKARTAS);
   const [updateRequests, setUpdateRequests] = useState<VoterUpdateRequest[]>(SEED_UPDATE_REQUESTS);
+  const [orgKeys, setOrgKeys] = useState<{
+    uniqueKey: string;
+    reactivationKey: string;
+  }>({
+    uniqueKey: "KAS101",
+    reactivationKey: "790286",
+  });
+  const [isKeysModalOpen, setIsKeysModalOpen] = useState(false);
+  const [isRotatingKeys, setIsRotatingKeys] = useState(false);
+  const { showToast } = useToast();
 
-  // Sync live karyakartas from backend API
+  // Sync live karyakartas, shared keys & update requests from backend API
   const loadLiveWorkforce = useCallback(async () => {
     try {
-      const res = await apiFetch<any>("/booths/workforce");
-      const list = (res as any)?.data ?? res;
+      const [workforceRes, keysRes, correctionsRes] = await Promise.allSettled([
+        apiFetch<any>("/booths/workforce"),
+        apiFetch<any>("/booths/workforce/keys"),
+        apiFetch<any>("/surveys/corrections?limit=50"),
+      ]);
+
+      if (keysRes.status === "fulfilled" && keysRes.value) {
+        const kd = keysRes.value?.data ?? keysRes.value;
+        if (kd?.uniqueKey || kd?.reactivationKey) {
+          setOrgKeys({
+            uniqueKey: kd.uniqueKey || "KAS101",
+            reactivationKey: kd.reactivationKey || "790286",
+          });
+        }
+      }
+
+      const list =
+        workforceRes.status === "fulfilled"
+          ? (workforceRes.value?.data ?? workforceRes.value)
+          : null;
       if (Array.isArray(list) && list.length > 0) {
         const mappedCadre: KaryakartaCadre[] = list.map((item: any, idx: number) => ({
           id: item.id || `k-cadre-${idx}`,
@@ -686,10 +716,125 @@ export function KaryakartaWorkforceView({ initialSubView }: KaryakartaWorkforceV
           return [...livePortalUsers, ...retained];
         });
       }
+
+      if (correctionsRes.status === "fulfilled" && correctionsRes.value) {
+        const cPayload = correctionsRes.value?.data ?? correctionsRes.value;
+        const cList = cPayload?.corrections;
+        if (Array.isArray(cList) && cList.length > 0) {
+          const FIELD_LABELS: Record<string, string> = {
+            name: "Voter Name",
+            marathiName: "Marathi Name",
+            phone: "Mobile Number",
+            email: "Email",
+            address: "Residential Address",
+            houseNo: "House No",
+            age: "Age",
+            dob: "DOB",
+            classification: "Voter Sentiment",
+            scheme: "Government Scheme",
+            isDeceased: "Deceased Status",
+            isOutside: "Outstation / Relocated",
+            isKeyInfluencer: "Influencer Marker",
+          };
+          const mappedReqs: VoterUpdateRequest[] = cList.map((c: any) => {
+            let parsedProposed: Record<string, any> = {};
+            try {
+              parsedProposed = c.proposedDataJson ? JSON.parse(c.proposedDataJson) : {};
+            } catch {
+              parsedProposed = {};
+            }
+            const diffs: UpdatedFieldDiff[] = Object.entries(parsedProposed).map(([k, val]) => {
+              const oldRaw = c.voter?.[k];
+              return {
+                field: k,
+                label: FIELD_LABELS[k] || k,
+                oldValue:
+                  oldRaw === undefined || oldRaw === null || oldRaw === ""
+                    ? "Not recorded"
+                    : typeof oldRaw === "boolean"
+                    ? oldRaw
+                      ? "Yes"
+                      : "No"
+                    : String(oldRaw),
+                newValue:
+                  typeof val === "boolean" ? (val ? "Yes" : "No") : String(val ?? ""),
+                isNew: oldRaw === undefined || oldRaw === null || oldRaw === "",
+              };
+            });
+            const statusMap: Record<string, VoterUpdateRequest["status"]> = {
+              PENDING_WAR_ROOM: "PENDING",
+              APPROVED_AND_COMMITTED: "APPROVED",
+              REJECTED: "REJECTED",
+            };
+            return {
+              id: c.id,
+              voterId: c.voterId,
+              voterName: c.voter?.name || "Voter",
+              epicNumber: c.voter?.epicId || "N/A",
+              boothNumber: Number(c.voter?.boothNumber) || 101,
+              locality: c.voter?.address || `Booth #${c.voter?.boothNumber || 101}`,
+              karyakartaId: c.karyakartaId,
+              karyakartaName: c.karyakarta?.name || "Karyakarta",
+              karyakartaPhone: c.karyakarta?.phone || "—",
+              field: diffs[0]?.label || "Voter Update",
+              currentValue: diffs[0]?.oldValue || "N/A",
+              proposedValue: diffs[0]?.newValue || "Updated Value",
+              updatedFields: diffs,
+              reason: c.reason || "Field verification update",
+              requestedAt: c.createdAt
+                ? new Date(c.createdAt).toLocaleString("en-IN")
+                : "Recently",
+              status: statusMap[c.status] || "PENDING",
+              rejectionReason: c.reviewComment || undefined,
+            };
+          });
+          setUpdateRequests(mappedReqs);
+        }
+      }
     } catch {
       // Fallback gracefully
     }
   }, []);
+
+  const handleRotateOrgKey = async (target: "UNIQUE" | "REACTIVATION") => {
+    setIsRotatingKeys(true);
+    try {
+      const res = await apiFetch<any>("/booths/workforce/keys/rotate", {
+        method: "POST",
+        body: JSON.stringify({
+          regenerateUniqueKey: target === "UNIQUE",
+          regenerateReactivationKey: target === "REACTIVATION",
+        }),
+      });
+      const kd = res?.data ?? res;
+      if (kd?.uniqueKey || kd?.reactivationKey) {
+        setOrgKeys({
+          uniqueKey: kd.uniqueKey || orgKeys.uniqueKey,
+          reactivationKey: kd.reactivationKey || orgKeys.reactivationKey,
+        });
+        setUsers((prev) =>
+          prev.map((u) =>
+            u.role === "KARYAKARTA"
+              ? { ...u, activationKey: kd.uniqueKey || u.activationKey }
+              : u
+          )
+        );
+        showToast(
+          "success",
+          target === "UNIQUE" ? "Unique Key Regenerated" : "Reactivation Key Regenerated",
+          `Updated candidate ${target === "UNIQUE" ? "Unique Key" : "Reactivation Key"} for all Karyakartas.`
+        );
+      }
+    } catch (err) {
+      showToast(
+        "error",
+        "Key Update Failed",
+        err instanceof Error ? err.message : "Could not rotate keys"
+      );
+    } finally {
+      setIsRotatingKeys(false);
+    }
+  };
 
   useEffect(() => {
     loadLiveWorkforce();
@@ -700,21 +845,129 @@ export function KaryakartaWorkforceView({ initialSubView }: KaryakartaWorkforceV
 
   return (
     <div className="space-y-6 animate-fade-in">
-      {subView === "dashboard" && (
-        <UsersDashboardView
-          users={users}
-          karyakartas={karyakartas}
-          updateRequests={updateRequests}
-          onNavigate={(target) => setSubView(target)}
-        />
+      {(subView === "dashboard" || subView === "users-all") && (
+        <div className="space-y-6">
+          <UsersDashboardView
+            users={users}
+            karyakartas={karyakartas}
+            updateRequests={updateRequests}
+            uniqueKey={orgKeys.uniqueKey}
+            onOpenKeys={() => setIsKeysModalOpen(true)}
+            onNavigate={(target) => setSubView(target)}
+          />
+          <AllUsersView
+            users={users}
+            setUsers={setUsers}
+            onNavigateToAdd={() => setSubView("users-add")}
+            embedded
+          />
+        </div>
       )}
 
-      {subView === "users-all" && (
-        <AllUsersView
-          users={users}
-          setUsers={setUsers}
-          onNavigateToAdd={() => setSubView("users-add")}
-        />
+      {/* Keys Modal (Unique Key + Reactivation Key shared per Candidate) */}
+      {isKeysModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in">
+          <div className="bg-white dark:bg-[#151E2D] rounded-3xl border border-slate-200 dark:border-[#29364A] shadow-2xl max-w-md w-full overflow-hidden">
+            <div className="px-6 py-4 border-b border-slate-100 dark:border-[#29364A] flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-amber-100 dark:bg-amber-950/70 text-amber-600 flex items-center justify-center">
+                  <Key className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-base font-black text-slate-900 dark:text-white">Keys</h3>
+                  <p className="text-[11px] text-slate-500">
+                    Shared access credentials for this Candidate&apos;s Karyakartas
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsKeysModalOpen(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-4 text-xs">
+              {/* Unique Key */}
+              <div className="p-4 rounded-2xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-slate-500 uppercase tracking-wider text-[10px]">
+                    Unique Key (Shared by Candidate Team)
+                  </span>
+                  <button
+                    type="button"
+                    disabled={isRotatingKeys}
+                    onClick={() => handleRotateOrgKey("UNIQUE")}
+                    className="text-[11px] font-bold text-indigo-600 hover:underline disabled:opacity-50 cursor-pointer"
+                  >
+                    Regenerate
+                  </button>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-2xl font-black tracking-widest text-slate-900 dark:text-white select-all">
+                    {orgKeys.uniqueKey}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard.writeText(orgKeys.uniqueKey);
+                      showToast("success", "Unique Key Copied", `${orgKeys.uniqueKey} copied to clipboard.`);
+                    }}
+                    className="p-2 rounded-xl bg-white dark:bg-[#151E2D] border border-slate-200 dark:border-[#29364A] text-slate-600 hover:text-blue-600 cursor-pointer"
+                    title="Copy Unique Key"
+                  >
+                    <Copy className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Reactivation Key */}
+              <div className="p-4 rounded-2xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-slate-500 uppercase tracking-wider text-[10px]">
+                    Reactivation Key (Device Switch / Re-login)
+                  </span>
+                  <button
+                    type="button"
+                    disabled={isRotatingKeys}
+                    onClick={() => handleRotateOrgKey("REACTIVATION")}
+                    className="text-[11px] font-bold text-indigo-600 hover:underline disabled:opacity-50 cursor-pointer"
+                  >
+                    Regenerate
+                  </button>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-2xl font-black tracking-widest text-slate-900 dark:text-white select-all">
+                    {orgKeys.reactivationKey}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard.writeText(orgKeys.reactivationKey);
+                      showToast("success", "Reactivation Key Copied", `${orgKeys.reactivationKey} copied to clipboard.`);
+                    }}
+                    className="p-2 rounded-xl bg-white dark:bg-[#151E2D] border border-slate-200 dark:border-[#29364A] text-slate-600 hover:text-blue-600 cursor-pointer"
+                    title="Copy Reactivation Key"
+                  >
+                    <Copy className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="px-6 py-4 border-t border-slate-100 dark:border-[#29364A] flex justify-end">
+              <button
+                type="button"
+                onClick={() => setIsKeysModalOpen(false)}
+                className="px-5 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {subView === "users-add" && (
@@ -757,6 +1010,8 @@ interface UsersDashboardViewProps {
   users: PortalUser[];
   karyakartas: KaryakartaCadre[];
   updateRequests: VoterUpdateRequest[];
+  uniqueKey?: string;
+  onOpenKeys?: () => void;
   onNavigate: (view: WorkforceSubView) => void;
 }
 
@@ -764,6 +1019,8 @@ function UsersDashboardView({
   users,
   karyakartas,
   updateRequests,
+  uniqueKey,
+  onOpenKeys,
   onNavigate,
 }: UsersDashboardViewProps) {
   const pendingRequestsCount = updateRequests.filter((r) => r.status === "PENDING").length;
@@ -771,32 +1028,47 @@ function UsersDashboardView({
   const onlineCadreCount = karyakartas.filter((k) => k.isOnline).length;
 
   return (
-    <div className="space-y-6 pb-12 animate-fade-in">
+    <div className="space-y-6 animate-fade-in">
       {/* Header Banner */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white dark:bg-[#151E2D] p-5 rounded-2xl border border-slate-200 dark:border-[#29364A] shadow-xs">
         <div>
           <div className="flex items-center gap-2">
             <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-              Workforce Intelligence
+              Karyakarta User Management
             </span>
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-50 text-teal-700 border border-teal-200">
-              Grassroots Cadre
-            </span>
+            {uniqueKey && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 font-mono">
+                <Key className="w-3 h-3" /> Key: {uniqueKey}
+              </span>
+            )}
           </div>
-          <h1 className="text-xl md:text-2xl font-extrabold text-slate-900 mt-1">
-            Users &amp; Karyakarta Command
+          <h1 className="text-xl md:text-2xl font-extrabold text-slate-900 dark:text-white mt-1">
+            Users &amp; Karyakarta Management
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Operational oversight across election war room staff, prabhaag coordinators, and field karyakartas.
+            Unified command center for Karyakarta metrics, shared login keys, booth boundaries, and account permissions.
           </p>
         </div>
-        <button
-          onClick={() => onNavigate("users-add")}
-          className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs transition-colors shadow-xs"
-        >
-          <UserPlus className="w-4 h-4" />
-          <span>+ Add New User</span>
-        </button>
+        <div className="flex items-center gap-2.5 flex-wrap">
+          {onOpenKeys && (
+            <button
+              type="button"
+              onClick={onOpenKeys}
+              className="flex items-center gap-1.5 px-4 py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 font-bold rounded-xl text-xs transition-colors shadow-xs cursor-pointer"
+            >
+              <Key className="w-4 h-4 text-amber-600" />
+              <span>Keys</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => onNavigate("users-add")}
+            className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs transition-colors shadow-xs cursor-pointer"
+          >
+            <UserPlus className="w-4 h-4" />
+            <span>+ Add Users</span>
+          </button>
+        </div>
       </div>
 
       {/* 4 KPI Cards */}
@@ -924,9 +1196,10 @@ interface AllUsersViewProps {
   users: PortalUser[];
   setUsers: React.Dispatch<React.SetStateAction<PortalUser[]>>;
   onNavigateToAdd: () => void;
+  embedded?: boolean;
 }
 
-function AllUsersView({ users, setUsers, onNavigateToAdd }: AllUsersViewProps) {
+function AllUsersView({ users, setUsers, onNavigateToAdd, embedded = false }: AllUsersViewProps) {
   const { showToast } = useToast();
   const [searchTerm, setSearchTerm] = useState("");
   const [keyFilter, setKeyFilter] = useState("ALL");
@@ -1041,80 +1314,84 @@ function AllUsersView({ users, setUsers, onNavigateToAdd }: AllUsersViewProps) {
 
   return (
     <div className="space-y-6 pb-12 animate-fade-in">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white dark:bg-[#151E2D] p-5 rounded-2xl border border-slate-200 dark:border-[#29364A] shadow-xs">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-bold text-slate-500 dark:text-[#94A3B8] uppercase tracking-wider">
-              Karyakarta User Directory
-            </span>
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-              <Key className="w-3 h-3" /> Key-Verified Field Force
-            </span>
+      {/* Header (omitted when unified inside Karyakarta User Management) */}
+      {!embedded && (
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white dark:bg-[#151E2D] p-5 rounded-2xl border border-slate-200 dark:border-[#29364A] shadow-xs">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-bold text-slate-500 dark:text-[#94A3B8] uppercase tracking-wider">
+                Karyakarta User Directory
+              </span>
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                <Key className="w-3 h-3" /> Key-Verified Field Force
+              </span>
+            </div>
+            <h1 className="text-xl md:text-2xl font-extrabold text-slate-900 dark:text-[#F8FAFC] mt-1">
+              All Karyakarta Users
+            </h1>
+            <p className="text-xs text-slate-500 dark:text-[#94A3B8] mt-0.5">
+              Every directory user is a Karyakarta scoped to assigned Prabhaag, Polling Booths &amp; Voter Serial Number Range.
+            </p>
           </div>
-          <h1 className="text-xl md:text-2xl font-extrabold text-slate-900 dark:text-[#F8FAFC] mt-1">
-            All Karyakarta Users
-          </h1>
-          <p className="text-xs text-slate-500 dark:text-[#94A3B8] mt-0.5">
-            Every directory user is a Karyakarta scoped to assigned Prabhaag, Polling Booths &amp; Voter Serial Number Range.
-          </p>
+          <button
+            onClick={onNavigateToAdd}
+            className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs transition-colors shadow-xs cursor-pointer"
+          >
+            <UserPlus className="w-4 h-4" />
+            <span>+ Add New User</span>
+          </button>
         </div>
-        <button
-          onClick={onNavigateToAdd}
-          className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs transition-colors shadow-xs cursor-pointer"
-        >
-          <UserPlus className="w-4 h-4" />
-          <span>+ Add New User</span>
-        </button>
-      </div>
+      )}
 
       {/* Combined Summary Stats Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="bg-white dark:bg-[#151E2D] p-3.5 rounded-2xl border border-slate-200 dark:border-[#29364A] text-xs">
-          <span className="text-slate-400 dark:text-[#94A3B8] font-bold uppercase text-[10px] block">
-            Total Karyakartas
-          </span>
-          <span className="text-xl font-black text-slate-900 dark:text-[#F8FAFC] mt-0.5 block">
-            {stats.total}
-          </span>
-          <span className="text-[10px] text-blue-600 dark:text-blue-400 font-semibold">
-            Field Cadre Directory
-          </span>
+      {!embedded && (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="bg-white dark:bg-[#151E2D] p-3.5 rounded-2xl border border-slate-200 dark:border-[#29364A] text-xs">
+            <span className="text-slate-400 dark:text-[#94A3B8] font-bold uppercase text-[10px] block">
+              Total Karyakartas
+            </span>
+            <span className="text-xl font-black text-slate-900 dark:text-[#F8FAFC] mt-0.5 block">
+              {stats.total}
+            </span>
+            <span className="text-[10px] text-blue-600 dark:text-blue-400 font-semibold">
+              Field Cadre Directory
+            </span>
+          </div>
+          <div className="bg-white dark:bg-[#151E2D] p-3.5 rounded-2xl border border-slate-200 dark:border-[#29364A] text-xs">
+            <span className="text-slate-400 dark:text-[#94A3B8] font-bold uppercase text-[10px] block">
+              Active Sessions Allowed
+            </span>
+            <span className="text-xl font-black text-emerald-600 dark:text-emerald-400 mt-0.5 block">
+              {stats.active}
+            </span>
+            <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold">
+              Verified Portal Access
+            </span>
+          </div>
+          <div className="bg-white dark:bg-[#151E2D] p-3.5 rounded-2xl border border-slate-200 dark:border-[#29364A] text-xs">
+            <span className="text-slate-400 dark:text-[#94A3B8] font-bold uppercase text-[10px] block">
+              Inactive / Revoked
+            </span>
+            <span className="text-xl font-black text-rose-600 dark:text-rose-400 mt-0.5 block">
+              {stats.inactive}
+            </span>
+            <span className="text-[10px] text-rose-500 font-semibold">
+              Login Blocked Immediately
+            </span>
+          </div>
+          <div className="bg-white dark:bg-[#151E2D] p-3.5 rounded-2xl border border-slate-200 dark:border-[#29364A] text-xs">
+            <span className="text-slate-400 dark:text-[#94A3B8] font-bold uppercase text-[10px] block">
+              Activation Keys
+            </span>
+            <span className="text-xl font-black text-amber-600 dark:text-amber-400 mt-0.5 block">
+              {stats.withKeys}
+            </span>
+            <span className="text-[10px] text-amber-600 dark:text-amber-400 font-semibold">
+              Shared Candidate Keys Active
+            </span>
+          </div>
         </div>
-        <div className="bg-white dark:bg-[#151E2D] p-3.5 rounded-2xl border border-slate-200 dark:border-[#29364A] text-xs">
-          <span className="text-slate-400 dark:text-[#94A3B8] font-bold uppercase text-[10px] block">
-            Active Sessions Allowed
-          </span>
-          <span className="text-xl font-black text-emerald-600 dark:text-emerald-400 mt-0.5 block">
-            {stats.active}
-          </span>
-          <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold">
-            Verified Portal Access
-          </span>
-        </div>
-        <div className="bg-white dark:bg-[#151E2D] p-3.5 rounded-2xl border border-slate-200 dark:border-[#29364A] text-xs">
-          <span className="text-slate-400 dark:text-[#94A3B8] font-bold uppercase text-[10px] block">
-            Inactive / Revoked
-          </span>
-          <span className="text-xl font-black text-rose-600 dark:text-rose-400 mt-0.5 block">
-            {stats.inactive}
-          </span>
-          <span className="text-[10px] text-rose-500 font-semibold">
-            Login Blocked Immediately
-          </span>
-        </div>
-        <div className="bg-white dark:bg-[#151E2D] p-3.5 rounded-2xl border border-slate-200 dark:border-[#29364A] text-xs">
-          <span className="text-slate-400 dark:text-[#94A3B8] font-bold uppercase text-[10px] block">
-            Activation Keys
-          </span>
-          <span className="text-xl font-black text-amber-600 dark:text-amber-400 mt-0.5 block">
-            {stats.withKeys}
-          </span>
-          <span className="text-[10px] text-amber-600 dark:text-amber-400 font-semibold">
-            KAS Mobile Keys Active
-          </span>
-        </div>
-      </div>
+      )}
 
       {/* Search & Key Filter Bar (All Roles removed & replaced with Key badge filter) */}
       <div className="bg-white dark:bg-[#151E2D] p-4 rounded-2xl border border-slate-200 dark:border-[#29364A] shadow-xs flex flex-col sm:flex-row gap-3 items-center">
@@ -2883,10 +3160,10 @@ function UpdateRequestsView({
                   <th className="py-3 px-3">Voter Name &amp; EPIC</th>
                   <th className="py-3 px-3">Booth</th>
                   <th className="py-3 px-3">Field Worker</th>
-                  <th className="py-3 px-3">Proposed Field Changes</th>
+                  <th className="py-3 px-3">Proposed Field</th>
                   <th className="py-3 px-3">Requested At</th>
                   <th className="py-3 px-3">Status</th>
-                  <th className="py-3 px-3 text-right">Actions</th>
+                  <th className="py-3 px-3 text-right">Request Notes / Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 font-medium">
@@ -3036,10 +3313,10 @@ function UpdateRequestsView({
 
                             <button
                               onClick={() => setReviewDrawerReq(req)}
-                              className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 transition"
+                              className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 transition cursor-pointer"
                             >
                               <Eye className="w-3 h-3" />
-                              Review
+                              Request Notes
                             </button>
                           </div>
                         </td>

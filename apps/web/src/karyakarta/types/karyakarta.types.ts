@@ -17,6 +17,8 @@ export interface KaryakartaUser {
   serialNumberRange?: string;
   status: KaryakartaStatus;
   hasAiSeat: boolean;
+  hasAiMode?: boolean;
+  extraPermissions?: string[];
   deviceUuid: string;
   createdAt: string;
   rejectionReason?: string;

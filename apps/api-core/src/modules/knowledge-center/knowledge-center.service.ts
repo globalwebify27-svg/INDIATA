@@ -13,13 +13,19 @@ import { Prisma } from "@prisma/client";
 export class KnowledgeCenterService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async listResources(organizationId: string, query: QueryKnowledgeResourcesDto) {
+  async listResources(
+    organizationId: string | undefined | null,
+    query: QueryKnowledgeResourcesDto,
+  ) {
     const andConditions: Prisma.KnowledgeResourceWhereInput[] = [
       { isActive: true },
-      {
-        OR: [{ organizationId: null }, { organizationId }],
-      },
     ];
+
+    if (organizationId) {
+      andConditions.push({
+        OR: [{ organizationId: null }, { organizationId }],
+      });
+    }
 
     if (query.category) {
       andConditions.push({ category: query.category });
@@ -74,12 +80,17 @@ export class KnowledgeCenterService {
     };
   }
 
-  async getResourceById(organizationId: string, id: string) {
+  async getResourceById(
+    organizationId: string | undefined | null,
+    id: string,
+  ) {
     const resource = await this.prisma.knowledgeResource.findFirst({
       where: {
         id,
         isActive: true,
-        OR: [{ organizationId: null }, { organizationId }],
+        ...(organizationId
+          ? { OR: [{ organizationId: null }, { organizationId }] }
+          : {}),
       },
     });
     if (!resource) {

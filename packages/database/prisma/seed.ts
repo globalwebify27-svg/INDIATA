@@ -309,6 +309,8 @@ async function main() {
       electionType: "VIDHAN_SABHA",
       pollingDate: new Date("2026-11-20"),
       distributorId: distributor.id,
+      karyakartaUniqueKey: "KAS101",
+      karyakartaReactivationKey: "790286",
     },
   });
 
@@ -391,7 +393,7 @@ async function main() {
       organizationId: organization.id,
       hasAiSeat: false,
       activationKey: "KAS101",
-      reactivationKey: "REACT_KAS101",
+      reactivationKey: "790286",
       assignedBooths: "101,102",
     },
   });

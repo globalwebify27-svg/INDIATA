@@ -8,6 +8,7 @@ import {
   UserRole,
 } from "@rajtantra/common-types";
 import { PrismaService } from "../../../prisma/prisma.service";
+import { parseWorkforceScope } from "../../../common/utils/karyakarta-scope.util";
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
@@ -23,6 +24,11 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     const user = await this.prisma.user.findUnique({
       where: { id: payload.sub },
       include: {
+        organization: {
+          select: {
+            hasAiMode: true,
+          },
+        },
         userRoles: {
           include: {
             role: {
@@ -50,6 +56,8 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         ur.role.permissions.map((rp) => rp.permission.code),
       ) || [];
 
+    const scope = parseWorkforceScope(user.assignedBooths);
+
     return {
       id: user.id,
       email: user.email,
@@ -58,8 +66,10 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       role: user.role as unknown as UserRole,
       organizationId: user.organizationId,
       hasAiSeat: user.hasAiSeat,
+      hasAiMode: user.organization?.hasAiMode ?? false,
       distributorId: payload.distributorId,
       permissions,
+      extraPermissions: scope.extraPermissions,
     };
   }
 }

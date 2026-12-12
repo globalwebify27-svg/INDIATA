@@ -24,6 +24,7 @@ import {
   PortalAccessInfo,
   KaryakartaActivationDto,
 } from "@rajtantra/common-types";
+import { parseWorkforceScope } from "../../common/utils/karyakarta-scope.util";
 import { AuthNotificationService } from "./auth-notification.service";
 
 export type { LoginResult };
@@ -419,6 +420,9 @@ export class AuthService {
       throw new UnauthorizedException("Invalid identifier or password");
     }
 
+    const scope = parseWorkforceScope(user.assignedBooths);
+    const hasAiMode = Boolean((user.organization as any)?.hasAiMode);
+
     // Generate tokens
     const tokens = await this.generateTokens({
       sub: user.id,
@@ -427,6 +431,8 @@ export class AuthService {
       role: user.role as UserRole,
       organizationId: user.organizationId,
       hasAiSeat: user.hasAiSeat,
+      hasAiMode,
+      extraPermissions: scope.extraPermissions,
       distributorId: user.distributorProfile?.id,
     });
 
@@ -458,6 +464,8 @@ export class AuthService {
       role: user.role as UserRole,
       organizationId: user.organizationId,
       hasAiSeat: user.hasAiSeat,
+      hasAiMode,
+      extraPermissions: scope.extraPermissions,
       distributorId: user.distributorProfile?.id,
     };
 
@@ -487,19 +495,119 @@ export class AuthService {
     }
   > {
     const key = dto.activationKey.trim().toUpperCase();
+    const keyType = dto.keyType ?? "AUTO";
+    const rawPhone = dto.phone?.trim() || "";
+    const phoneDigits = rawPhone.replace(/\D/g, "");
+    const phoneLast10 = phoneDigits.length >= 10 ? phoneDigits.slice(-10) : phoneDigits;
 
-    const user = await this.prisma.user.findFirst({
-      where: {
-        OR: [{ activationKey: key }, { reactivationKey: key }],
-      },
-      include: {
-        organization: true,
-      },
-    });
+    const matchesPhone = (candidatePhone?: string | null): boolean => {
+      if (!rawPhone) return true;
+      if (!candidatePhone) return false;
+      const candDigits = candidatePhone.replace(/\D/g, "");
+      const candLast10 = candDigits.length >= 10 ? candDigits.slice(-10) : candDigits;
+      return (
+        candidatePhone === rawPhone ||
+        candidatePhone.endsWith(rawPhone) ||
+        (phoneLast10.length >= 6 && candLast10 === phoneLast10)
+      );
+    };
+
+    let user: any = null;
+    let isReactivationMatch = false;
+
+    const matchedOrg =
+      typeof (this.prisma as any).organization?.findFirst === "function"
+        ? await (this.prisma as any).organization.findFirst({
+            where: {
+              OR: [{ karyakartaUniqueKey: key }, { karyakartaReactivationKey: key }],
+            },
+          })
+        : null;
+
+    if (matchedOrg) {
+      const matchesOrgUnique =
+        matchedOrg.karyakartaUniqueKey?.toUpperCase() === key;
+      const matchesOrgReactivation =
+        matchedOrg.karyakartaReactivationKey?.toUpperCase() === key;
+
+      if (keyType === "UNIQUE" && !matchesOrgUnique) {
+        throw new UnauthorizedException(
+          "This key is a Reactivation Key. Please switch to Reactivation Key login or enter the Candidate Unique Key.",
+        );
+      }
+      if (keyType === "REACTIVATION" && !matchesOrgReactivation) {
+        throw new UnauthorizedException(
+          "Invalid Reactivation Key for this candidate. Please contact your war room administrator.",
+        );
+      }
+      if (!rawPhone) {
+        throw new BadRequestException(
+          "Registered mobile number is required along with the Candidate Unique / Reactivation Key.",
+        );
+      }
+
+      isReactivationMatch = matchesOrgReactivation && !matchesOrgUnique
+        ? true
+        : keyType === "REACTIVATION";
+
+      const candidates =
+        typeof (this.prisma.user as any).findMany === "function"
+          ? await (this.prisma.user as any).findMany({
+              where: {
+                organizationId: matchedOrg.id,
+                role: UserRole.KARYAKARTA,
+              },
+              include: { organization: true },
+            })
+          : [];
+      user = candidates.find((c: any) => matchesPhone(c.phone)) || null;
+
+      if (!user) {
+        throw new UnauthorizedException(
+          "No Karyakarta profile found for this candidate with the provided mobile number and key.",
+        );
+      }
+    } else {
+      if (rawPhone && typeof (this.prisma.user as any).findMany === "function") {
+        const legacyMatches = await (this.prisma.user as any).findMany({
+          where: {
+            OR: [{ activationKey: key }, { reactivationKey: key }],
+          },
+          include: { organization: true },
+        });
+        user = legacyMatches.find((u: any) => matchesPhone(u.phone)) || null;
+      } else {
+        user = await this.prisma.user.findFirst({
+          where: {
+            OR: [{ activationKey: key }, { reactivationKey: key }],
+          },
+          include: {
+            organization: true,
+          },
+        });
+      }
+
+      if (user) {
+        const userUnique = user.activationKey?.toUpperCase() === key;
+        const userReact = user.reactivationKey?.toUpperCase() === key;
+        isReactivationMatch =
+          keyType === "REACTIVATION" ? userReact : userReact && !userUnique;
+        if (keyType === "UNIQUE" && !userUnique) {
+          throw new UnauthorizedException(
+            "Invalid Unique Key. Please enter the correct Candidate Unique Key.",
+          );
+        }
+        if (keyType === "REACTIVATION" && !userReact) {
+          throw new UnauthorizedException(
+            "Invalid Reactivation Key. Please contact your candidate war room.",
+          );
+        }
+      }
+    }
 
     if (!user) {
       throw new UnauthorizedException(
-        "Invalid activation key. Please contact your candidate war room to receive your 6-character access key.",
+        "Invalid activation key or mobile number. Please contact your candidate war room to confirm your candidate Unique Key.",
       );
     }
 
@@ -510,19 +618,22 @@ export class AuthService {
     }
 
     // Optional phone number validation if provided
-    if (dto.phone && user.phone && user.phone !== dto.phone && !user.phone.endsWith(dto.phone)) {
+    if (dto.phone && user.phone && !matchesPhone(user.phone)) {
       throw new UnauthorizedException(
         "Phone number does not match registered cadre record.",
       );
     }
 
-    // Bind device UUID if provided and not yet bound
-    if (dto.deviceUuid && !user.deviceUuid) {
+    // Bind device UUID if not yet bound, or re-bind on valid Reactivation Key login
+    if (dto.deviceUuid && (!user.deviceUuid || isReactivationMatch)) {
       await this.prisma.user.update({
         where: { id: user.id },
         data: { deviceUuid: dto.deviceUuid },
       });
     }
+
+    const scope = parseWorkforceScope(user.assignedBooths);
+    const hasAiMode = Boolean(user.organization?.hasAiMode);
 
     // Generate tokens
     const tokens = await this.generateTokens({
@@ -532,6 +643,8 @@ export class AuthService {
       role: user.role as UserRole,
       organizationId: user.organizationId,
       hasAiSeat: user.hasAiSeat,
+      hasAiMode,
+      extraPermissions: scope.extraPermissions,
     });
 
     // Save refresh token record
@@ -562,6 +675,8 @@ export class AuthService {
       role: user.role as UserRole,
       organizationId: user.organizationId,
       hasAiSeat: user.hasAiSeat,
+      hasAiMode,
+      extraPermissions: scope.extraPermissions,
     };
 
     const portals = this.resolveAuthorizedPortals(
@@ -571,19 +686,7 @@ export class AuthService {
     );
     const primaryPortal = portals.find((p) => p.isDefault) || portals[0];
 
-    let assignedBooths: string[] = [];
-    if (user.assignedBooths) {
-      try {
-        const parsed = JSON.parse(user.assignedBooths);
-        if (Array.isArray(parsed)) {
-          assignedBooths = parsed.map(String).filter(Boolean);
-        } else if (parsed && typeof parsed === "object" && Array.isArray(parsed.booths)) {
-          assignedBooths = parsed.booths.map(String).filter(Boolean);
-        }
-      } catch {
-        assignedBooths = user.assignedBooths.split(",").map((b) => b.trim()).filter(Boolean);
-      }
-    }
+    const assignedBooths = scope.booths;
 
     return {
       user: authenticatedUser,
@@ -741,7 +844,9 @@ export class AuthService {
 
   async getMe(
     userId: string,
-  ): Promise<AuthenticatedUser & { organizationName?: string }> {
+  ): Promise<
+    AuthenticatedUser & { organizationName?: string; assignedBooths?: string[] }
+  > {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       include: { organization: true },
@@ -751,6 +856,8 @@ export class AuthService {
       throw new UnauthorizedException("User not found");
     }
 
+    const scope = parseWorkforceScope(user.assignedBooths);
+
     return {
       id: user.id,
       email: user.email,
@@ -759,6 +866,9 @@ export class AuthService {
       role: user.role as UserRole,
       organizationId: user.organizationId,
       hasAiSeat: user.hasAiSeat,
+      hasAiMode: Boolean(user.organization?.hasAiMode),
+      extraPermissions: scope.extraPermissions,
+      assignedBooths: scope.booths,
       organizationName: user.organization?.name,
     };
   }

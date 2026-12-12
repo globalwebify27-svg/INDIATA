@@ -55,6 +55,15 @@ interface BoothTurnoutRecord {
   grade: "A" | "B" | "C" | "D";
 }
 
+interface BoothQueueMeta {
+  queueLevel: "NO_QUEUE" | "LOW" | "MODERATE" | "HIGH";
+  estimatedWaitMins: number;
+  unvotedCount: number;
+  unvotedSupportersCount: number;
+  notifiedSupportersCount: number;
+  reportedByName?: string | null;
+}
+
 interface HistoricalElection {
   id: string;
   title: string;
@@ -318,16 +327,49 @@ export function LivePollingView() {
   const [checkpoints, setCheckpoints] = useState<TimeCheckpoint[]>(TIME_CHECKPOINTS);
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
 
+  // Embedded Live Queue Status & Mobilization State
+  const [queueMap, setQueueMap] = useState<Record<string, BoothQueueMeta>>({});
+  const [showLowCrowdOnly, setShowLowCrowdOnly] = useState<boolean>(false);
+  const [mobilizeBooth, setMobilizeBooth] = useState<{
+    boothNumber: string;
+    boothName: string;
+    unvotedCount: number;
+    unvotedSupportersCount: number;
+    waitMins: number;
+  } | null>(null);
+  const [mobilizeSegment, setMobilizeSegment] = useState<"ALL_UNVOTED" | "SUPPORTERS_ONLY">("ALL_UNVOTED");
+  const [mobilizeChannel, setMobilizeChannel] = useState<"WHATSAPP" | "SMS">("WHATSAPP");
+  const [mobilizeMessage, setMobilizeMessage] = useState<string>("");
+  const [isSendingMobilization, setIsSendingMobilization] = useState<boolean>(false);
+
   // Sync Telemetry from backend if available
   useEffect(() => {
     let isMounted = true;
     async function loadTelemetry() {
       try {
-        const [telRes, boothsRes, workforceRes] = await Promise.allSettled([
+        const [telRes, boothsRes, workforceRes, queueRes] = await Promise.allSettled([
           apiFetch<any>("/polling/live"),
           apiFetch<any>("/polling/booths"),
           apiFetch<any>("/booths/workforce"),
+          apiFetch<any>("/polling/queue-status"),
         ]);
+
+        if (queueRes.status === "fulfilled" && isMounted) {
+          const qData = queueRes.value?.data ?? queueRes.value;
+          const statuses = Array.isArray(qData?.boothStatuses) ? qData.boothStatuses : [];
+          const nextMap: Record<string, BoothQueueMeta> = {};
+          statuses.forEach((s: any) => {
+            nextMap[String(s.boothNumber)] = {
+              queueLevel: s.queueLevel || "LOW",
+              estimatedWaitMins: Number(s.estimatedWaitMins ?? 5),
+              unvotedCount: Number(s.unvotedCount ?? 0),
+              unvotedSupportersCount: Number(s.unvotedSupportersCount ?? 0),
+              notifiedSupportersCount: Number(s.notifiedSupportersCount ?? 0),
+              reportedByName: s.reportedByName ?? null,
+            };
+          });
+          setQueueMap(nextMap);
+        }
 
         if (workforceRes.status === "fulfilled" && isMounted) {
           const wList = workforceRes.value?.data ?? workforceRes.value;
@@ -412,10 +454,100 @@ export function LivePollingView() {
       }
 
       const matchBlo = bloFilter === "ALL" || booth.bloName === bloFilter;
+      const qMeta = queueMap[String(booth.boothNumber)];
+      const qLevel = qMeta?.queueLevel || (booth.liveTurnoutPct < 60 ? "LOW" : "MODERATE");
+      const matchLowCrowd =
+        !showLowCrowdOnly || qLevel === "NO_QUEUE" || qLevel === "LOW";
 
-      return matchSearch && matchTurnout && matchBlo;
+      return matchSearch && matchTurnout && matchBlo && matchLowCrowd;
     });
-  }, [booths, searchQuery, turnoutRangeFilter, bloFilter]);
+  }, [booths, searchQuery, turnoutRangeFilter, bloFilter, showLowCrowdOnly, queueMap]);
+
+  const lowCrowdSummary = useMemo(() => {
+    let count = 0;
+    let totalUnvoted = 0;
+    booths.forEach((b) => {
+      const qMeta = queueMap[String(b.boothNumber)];
+      const qLevel = qMeta?.queueLevel || (b.liveTurnoutPct < 60 ? "LOW" : "MODERATE");
+      if (qLevel === "NO_QUEUE" || qLevel === "LOW") {
+        count += 1;
+        totalUnvoted += qMeta?.unvotedCount || b.remainingVoters;
+      }
+    });
+    return { count, totalUnvoted };
+  }, [booths, queueMap]);
+
+  const openMobilizeModal = (booth: BoothTurnoutRecord) => {
+    const qMeta = queueMap[String(booth.boothNumber)];
+    const waitMins = qMeta?.estimatedWaitMins ?? 5;
+    const unvotedCount = qMeta?.unvotedCount || booth.remainingVoters;
+    const unvotedSupportersCount =
+      qMeta?.unvotedSupportersCount || Math.round(booth.remainingVoters * 0.45);
+    setMobilizeBooth({
+      boothNumber: String(booth.boothNumber),
+      boothName: booth.name,
+      unvotedCount,
+      unvotedSupportersCount,
+      waitMins,
+    });
+    setMobilizeSegment("ALL_UNVOTED");
+    setMobilizeChannel("WHATSAPP");
+    setMobilizeMessage(
+      `Live Booth Update: Zero/minimal queue (~${waitMins} min wait) at Booth #${booth.boothNumber} (${booth.name}). Cast your vote hassle-free right now!`
+    );
+  };
+
+  const handleSendMobilizationAlert = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!mobilizeBooth) return;
+    setIsSendingMobilization(true);
+    try {
+      const res = await apiFetch<any>("/polling/queue-status/mobilize", {
+        method: "POST",
+        body: JSON.stringify({
+          boothNumber: mobilizeBooth.boothNumber,
+          channel: mobilizeChannel,
+          targetSegment: mobilizeSegment,
+          messageText: mobilizeMessage.trim(),
+        }),
+      });
+      const count =
+        res?.data?.recipientCount ??
+        (mobilizeSegment === "SUPPORTERS_ONLY"
+          ? mobilizeBooth.unvotedSupportersCount
+          : mobilizeBooth.unvotedCount);
+      setQueueMap((prev) => {
+        const cur = prev[mobilizeBooth.boothNumber] || {
+          queueLevel: "LOW" as const,
+          estimatedWaitMins: mobilizeBooth.waitMins,
+          unvotedCount: mobilizeBooth.unvotedCount,
+          unvotedSupportersCount: mobilizeBooth.unvotedSupportersCount,
+          notifiedSupportersCount: 0,
+        };
+        return {
+          ...prev,
+          [mobilizeBooth.boothNumber]: {
+            ...cur,
+            notifiedSupportersCount: cur.notifiedSupportersCount + count,
+          },
+        };
+      });
+      showToast(
+        "success",
+        "Low-Crowd Mobilization Alert Dispatched",
+        `Triggered ${mobilizeChannel} push to ${count} unvoted electors for Booth #${mobilizeBooth.boothNumber}.`
+      );
+      setMobilizeBooth(null);
+    } catch (err) {
+      showToast(
+        "error",
+        "Alert Dispatch Failed",
+        err instanceof Error ? err.message : "Could not send mobilization alert"
+      );
+    } finally {
+      setIsSendingMobilization(false);
+    }
+  };
 
   // Aggregate Key Metrics (calculated dynamically from current booth records)
   const totalRegistered = useMemo(() => booths.reduce((acc, b) => acc + b.totalVoters, 0), [booths]);
@@ -972,9 +1104,33 @@ export function LivePollingView() {
           </div>
 
           {/* ================================================================= */}
-          {/* POLLING STATION TURNOUT INTELLIGENCE TABLE (10 Columns Embedded)  */}
+          {/* POLLING STATION TURNOUT INTELLIGENCE + EMBEDDED LIVE QUEUE TABLE  */}
           {/* ================================================================= */}
           <div className="p-5 rounded-2xl bg-white dark:bg-[#151E2D] border border-slate-200 dark:border-[#29364A] shadow-xs space-y-4">
+            {/* Top Low-Crowd Alert Strip */}
+            <div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start sm:items-center gap-2.5 text-xs">
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse mt-1 sm:mt-0 shrink-0" />
+                <div>
+                  <span className="font-extrabold text-emerald-900 dark:text-emerald-200">
+                    Election Day Live Queue Monitor: {lowCrowdSummary.count} Booth(s) with No/Low Crowd
+                  </span>
+                  <span className="text-emerald-700 dark:text-emerald-300/90 block sm:inline sm:ml-2">
+                    ({lowCrowdSummary.totalUnvoted.toLocaleString()} unvoted electors ready to mobilize)
+                  </span>
+                </div>
+              </div>
+              <label className="inline-flex items-center gap-2 text-xs font-bold text-emerald-900 dark:text-emerald-200 cursor-pointer shrink-0 select-none">
+                <input
+                  type="checkbox"
+                  checked={showLowCrowdOnly}
+                  onChange={(e) => setShowLowCrowdOnly(e.target.checked)}
+                  className="rounded text-emerald-600 focus:ring-emerald-500 w-4 h-4"
+                />
+                <span>Show Low Crowd Booths Only</span>
+              </label>
+            </div>
+
             {/* Table Section Header */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
@@ -1066,6 +1222,8 @@ export function LivePollingView() {
                     <th className="py-3 px-3.5 whitespace-nowrap">VOTES CAST</th>
                     <th className="py-3 px-3.5 whitespace-nowrap">REMAINING</th>
                     <th className="py-3 px-3.5 whitespace-nowrap text-right">LIVE TURNOUT</th>
+                    <th className="py-3 px-3.5 whitespace-nowrap">QUEUE STATUS</th>
+                    <th className="py-3 px-3.5 whitespace-nowrap text-right">ACTION</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200 dark:divide-[#29364A]">
@@ -1073,6 +1231,10 @@ export function LivePollingView() {
                     const isSlipHigh = booth.slipDeliveryPct >= 80;
                     const isTurnoutHigh = booth.liveTurnoutPct >= 60;
                     const isTurnoutMid = booth.liveTurnoutPct >= 45 && booth.liveTurnoutPct < 60;
+                    const qMeta = queueMap[String(booth.boothNumber)];
+                    const qLevel = qMeta?.queueLevel || (booth.liveTurnoutPct < 60 ? "LOW" : "MODERATE");
+                    const waitMins = qMeta?.estimatedWaitMins ?? (qLevel === "LOW" ? 5 : 14);
+                    const unvotedCount = qMeta?.unvotedCount || booth.remainingVoters;
 
                     return (
                       <tr
@@ -1162,6 +1324,40 @@ export function LivePollingView() {
                           >
                             {booth.liveTurnoutPct}%
                           </span>
+                        </td>
+
+                        {/* 11. Embedded Live Queue Status */}
+                        <td className="py-3.5 px-3.5 whitespace-nowrap">
+                          <div className="space-y-0.5">
+                            <span
+                              className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${
+                                qLevel === "NO_QUEUE" || qLevel === "LOW"
+                                  ? "bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-700/60"
+                                  : qLevel === "MODERATE"
+                                  ? "bg-amber-50 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-700/60"
+                                  : "bg-rose-50 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-700/60"
+                              }`}
+                            >
+                              {qLevel.replace("_", " ")} (~{waitMins}m)
+                            </span>
+                            {qMeta?.notifiedSupportersCount ? (
+                              <span className="block text-[10px] text-slate-400">
+                                {qMeta.notifiedSupportersCount} alerted
+                              </span>
+                            ) : null}
+                          </div>
+                        </td>
+
+                        {/* 12. Low Crowd Mobilization Action */}
+                        <td className="py-3.5 px-3.5 text-right whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => openMobilizeModal(booth)}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs transition-colors cursor-pointer"
+                          >
+                            <Bell className="w-3 h-3" />
+                            <span>Send Low Crowd Alert ({unvotedCount})</span>
+                          </button>
                         </td>
                       </tr>
                     );
@@ -1633,6 +1829,98 @@ export function LivePollingView() {
               </div>
             </div>
           )}
+        </div>
+      )}
+
+      {/* EMBEDDED BULK LOW-CROWD MOBILIZATION MODAL */}
+      {mobilizeBooth && (
+        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
+          <form
+            onSubmit={handleSendMobilizationAlert}
+            className="bg-white dark:bg-[#151E2D] border border-slate-200 dark:border-[#29364A] rounded-2xl w-full max-w-lg p-5 space-y-4 shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-[#29364A] pb-3">
+              <div>
+                <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
+                  Send Low Crowd Mobilization Alert — Booth #{mobilizeBooth.boothNumber}
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-[#94A3B8]">
+                  {mobilizeBooth.boothName} • Est. wait ~{mobilizeBooth.waitMins} mins
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobilizeBooth(null)}
+                className="text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div>
+                <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
+                  Target Audience
+                </label>
+                <select
+                  value={mobilizeSegment}
+                  onChange={(e) => setMobilizeSegment(e.target.value as any)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] font-semibold"
+                >
+                  <option value="ALL_UNVOTED">
+                    All Unvoted Voters ({mobilizeBooth.unvotedCount})
+                  </option>
+                  <option value="SUPPORTERS_ONLY">
+                    Supporters Only ({mobilizeBooth.unvotedSupportersCount})
+                  </option>
+                </select>
+              </div>
+              <div>
+                <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
+                  Dispatch Channel
+                </label>
+                <select
+                  value={mobilizeChannel}
+                  onChange={(e) => setMobilizeChannel(e.target.value as any)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] font-semibold"
+                >
+                  <option value="WHATSAPP">WhatsApp Broadcast</option>
+                  <option value="SMS">SMS Alert Gateway</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="text-xs">
+              <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
+                Customizable Alert Message
+              </label>
+              <textarea
+                required
+                rows={3}
+                value={mobilizeMessage}
+                onChange={(e) => setMobilizeMessage(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A]"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setMobilizeBooth(null)}
+                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-[#29364A] text-xs font-bold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isSendingMobilization}
+                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5"
+              >
+                <Bell className="w-3.5 h-3.5" />
+                <span>{isSendingMobilization ? "Dispatching..." : "Confirm & Dispatch Alert"}</span>
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>

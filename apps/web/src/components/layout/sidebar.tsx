@@ -23,14 +23,10 @@ import {
   ChevronLeft,
   X,
   Radio,
-  Home,
   FileWarning,
   Printer,
   BookOpen,
-  BellRing,
-  Sparkles,
   ShieldCheck,
-  Landmark,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useAuth } from "@/context/auth-context";
@@ -82,20 +78,6 @@ export const NAV_GROUPS: NavGroupConfig[] = [
         pulseDot: true,
       },
       {
-        key: "live-queue",
-        label: "Live Queue & Alerts",
-        href: "/candidate/live-queue",
-        icon: BellRing,
-        iconColor: "text-emerald-400",
-      },
-      {
-        key: "briefings",
-        label: "Micro-Issue Briefings",
-        href: "/candidate/briefings",
-        icon: Sparkles,
-        iconColor: "text-cyan-400",
-      },
-      {
         key: "field-map",
         label: "Live Field Map",
         href: "/candidate/field-map",
@@ -123,13 +105,6 @@ export const NAV_GROUPS: NavGroupConfig[] = [
         href: "/candidate/voters",
         icon: CheckSquare,
         iconColor: "text-cyan-400",
-      },
-      {
-        key: "households",
-        label: "Households & Influencers",
-        href: "/candidate/households",
-        icon: Home,
-        iconColor: "text-indigo-400",
       },
       {
         key: "harkat",
@@ -203,13 +178,6 @@ export const NAV_GROUPS: NavGroupConfig[] = [
         href: "/candidate/compliance",
         icon: ShieldCheck,
         iconColor: "text-emerald-400",
-      },
-      {
-        key: "pr-office",
-        label: "PR Office CRM",
-        href: "/candidate/pr-office",
-        icon: Landmark,
-        iconColor: "text-cyan-400",
       },
       {
         key: "subscriptions",
@@ -473,26 +441,17 @@ export function Sidebar({
                         {usersExpanded && (
                           <div className="pl-6 pr-2 py-1.5 space-y-1.5 border-l border-slate-700/60 ml-5 my-1.5">
                             <Link
-                              href="/candidate/users/dashboard"
+                              href="/candidate/users"
                               onClick={onCloseMobile}
                               className={`w-full block py-1.5 px-3 rounded-xl text-xs transition-all ${
-                                pathname === "/candidate/users/dashboard" || pathname === "/candidate/users"
+                                pathname === "/candidate/users/dashboard" ||
+                                pathname === "/candidate/users/all" ||
+                                pathname === "/candidate/users"
                                   ? "border-2 border-white text-white font-bold bg-slate-900/80 shadow-xs"
                                   : "text-slate-400 hover:text-white hover:bg-slate-800/40 font-medium"
                               }`}
                             >
-                              User Dashboard
-                            </Link>
-                            <Link
-                              href="/candidate/users/all"
-                              onClick={onCloseMobile}
-                              className={`w-full block py-1.5 px-3 rounded-xl text-xs transition-all ${
-                                pathname === "/candidate/users/all"
-                                  ? "border-2 border-white text-white font-bold bg-slate-900/80 shadow-xs"
-                                  : "text-slate-400 hover:text-white hover:bg-slate-800/40 font-medium"
-                              }`}
-                            >
-                              All Users
+                              User Management
                             </Link>
                             <Link
                               href="/candidate/users/add"

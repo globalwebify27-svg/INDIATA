@@ -205,6 +205,8 @@ class _BoothTurnoutItem {
   final int slipDeliveryPct;
   final double projectedPct;
   final String grade;
+  final String queueLevel;
+  final int waitMins;
 
   const _BoothTurnoutItem({
     required this.boothNumber,
@@ -214,6 +216,8 @@ class _BoothTurnoutItem {
     required this.slipDeliveryPct,
     required this.projectedPct,
     required this.grade,
+    this.queueLevel = 'LOW',
+    this.waitMins = 5,
   });
 
   int get remaining => totalVoters - votesCast;
@@ -244,6 +248,7 @@ class LivePollingModuleScreen extends StatefulWidget {
 class _LivePollingModuleScreenState extends State<LivePollingModuleScreen> {
   String _selectedBooth = 'ALL';
   String _search = '';
+  bool _showLowCrowdOnly = false;
   LowCrowdAlertResult? _lastAlertResult;
 
   final List<_BoothTurnoutItem> _booths = const [
@@ -255,6 +260,8 @@ class _LivePollingModuleScreenState extends State<LivePollingModuleScreen> {
       slipDeliveryPct: 92,
       projectedPct: 74.0,
       grade: 'A',
+      queueLevel: 'NO_QUEUE',
+      waitMins: 2,
     ),
     _BoothTurnoutItem(
       boothNumber: '102',
@@ -264,6 +271,8 @@ class _LivePollingModuleScreenState extends State<LivePollingModuleScreen> {
       slipDeliveryPct: 88,
       projectedPct: 71.5,
       grade: 'A',
+      queueLevel: 'LOW',
+      waitMins: 6,
     ),
     _BoothTurnoutItem(
       boothNumber: '103',
@@ -273,6 +282,8 @@ class _LivePollingModuleScreenState extends State<LivePollingModuleScreen> {
       slipDeliveryPct: 79,
       projectedPct: 64.0,
       grade: 'B',
+      queueLevel: 'MODERATE',
+      waitMins: 16,
     ),
   ];
 
@@ -689,6 +700,41 @@ class _LivePollingModuleScreenState extends State<LivePollingModuleScreen> {
           ),
         ),
         const SizedBox(height: 8),
+        // Embedded Low-Crowd Queue Strip & Toggle
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: t.secondary.withOpacity(0.10),
+            borderRadius: BorderRadius.circular(PortalRadius.control),
+            border: Border.all(color: t.secondary.withOpacity(0.35)),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.sensors_rounded, size: 16, color: t.secondary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Live Queue: ${_booths.where((b) => b.queueLevel == "NO_QUEUE" || b.queueLevel == "LOW").length} Low-Crowd Booth(s)',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.bold,
+                    color: t.textPrimary,
+                  ),
+                ),
+              ),
+              Text(
+                'Low Crowd Only',
+                style: TextStyle(fontSize: 10.5, color: t.textSecondary),
+              ),
+              Switch(
+                value: _showLowCrowdOnly,
+                activeColor: t.secondary,
+                onChanged: (v) => setState(() => _showLowCrowdOnly = v),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
         Wrap(
           spacing: 6,
           children: ['ALL', '101', '102', '103'].map((b) {
@@ -707,7 +753,12 @@ class _LivePollingModuleScreenState extends State<LivePollingModuleScreen> {
           }).toList(),
         ),
         const SizedBox(height: 10),
-        ...filteredBooths.map(
+        ...filteredBooths
+            .where((b) =>
+                !_showLowCrowdOnly ||
+                b.queueLevel == 'NO_QUEUE' ||
+                b.queueLevel == 'LOW')
+            .map(
           (b) => Container(
             margin: const EdgeInsets.only(bottom: 10),
             padding: const EdgeInsets.all(14),
@@ -748,13 +799,39 @@ class _LivePollingModuleScreenState extends State<LivePollingModuleScreen> {
                         ),
                       ),
                     ),
-                    Text(
-                      'Grade ${b.grade}',
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w800,
-                        color: b.grade == 'A' ? t.secondary : t.warning,
-                      ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: (b.queueLevel == 'NO_QUEUE' || b.queueLevel == 'LOW'
+                                    ? t.secondary
+                                    : t.warning)
+                                .withOpacity(0.14),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            '${b.queueLevel.replaceAll("_", " ")} (~${b.waitMins}m)',
+                            style: TextStyle(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w800,
+                              color: b.queueLevel == 'NO_QUEUE' || b.queueLevel == 'LOW'
+                                  ? t.secondary
+                                  : t.warning,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Grade ${b.grade}',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: b.grade == 'A' ? t.secondary : t.warning,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),

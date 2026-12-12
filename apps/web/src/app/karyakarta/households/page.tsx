@@ -1,7 +1,12 @@
 "use client";
 
-import { HouseholdInfluencersView } from "@/components/candidate/modules/household-influencers-view";
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 
-export default function KaryakartaHouseholdsPage() {
-  return <HouseholdInfluencersView portalMode="KARYAKARTA" />;
+export default function KaryakartaHouseholdsRedirectPage() {
+  const router = useRouter();
+  useEffect(() => {
+    router.replace("/karyakarta/search-voter");
+  }, [router]);
+  return null;
 }

@@ -138,7 +138,41 @@ class _FieldOperationsScreenState extends State<FieldOperationsScreen> {
             );
           },
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
+
+        // 1B. Micro-Issue Geo-Briefings (Moved directly under Live Field Map)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: SectionHeader(
+            c: c,
+            title: "Micro-Issue Briefings",
+            subtitle: "Booth & ward issue talking points below live map",
+          ),
+        ),
+        const SizedBox(height: 8),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Column(
+            children: const [
+              _EmbeddedMicroBriefingCard(
+                boothTag: "Ward 18 • Booth #101",
+                title: "Morning Water Pressure & Lane Pipeline Repair",
+                summary:
+                    "PMC booster valve replacement scheduled; reassure senior citizen societies near Kasba Ganpati Road.",
+                votersImpacted: "412 Voters",
+              ),
+              SizedBox(height: 8),
+              _EmbeddedMicroBriefingCard(
+                boothTag: "Ward 18 • Booth #103",
+                title: "PM Awas & Ladki Bahin Documentation Camp",
+                summary:
+                    "Karyakarta helpdesk camp at Samaj Mandir for pending KYC & ration card linking.",
+                votersImpacted: "285 Beneficiaries",
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
 
         // 2. Real-Time Telemetry Feed Header
         Padding(
@@ -237,6 +271,75 @@ class _FieldOperationsScreenState extends State<FieldOperationsScreen> {
         ),
         const SizedBox(height: 24),
       ],
+    );
+  }
+}
+
+class _EmbeddedMicroBriefingCard extends StatelessWidget {
+  final String boothTag;
+  final String title;
+  final String summary;
+  final String votersImpacted;
+
+  const _EmbeddedMicroBriefingCard({
+    required this.boothTag,
+    required this.title,
+    required this.summary,
+    required this.votersImpacted,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.indigo.withOpacity(0.25)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(
+                  color: Colors.indigo.withOpacity(0.12),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  boothTag,
+                  style: const TextStyle(
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w800,
+                    color: Colors.indigo,
+                  ),
+                ),
+              ),
+              Text(
+                votersImpacted,
+                style: const TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.teal,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            title,
+            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            summary,
+            style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+          ),
+        ],
+      ),
     );
   }
 }

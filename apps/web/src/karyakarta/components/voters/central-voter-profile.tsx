@@ -220,7 +220,7 @@ export function CentralVoterProfile({
 
   const handleToggleKutumbPramukh = async (voterId: string, nextValue: boolean) => {
     try {
-      await apiFetch(`/voters/${voterId}/kutumb-pramukh`, {
+      await apiFetch(`/households/${voterId}/head`, {
         method: "PATCH",
         body: JSON.stringify({ isKutumbPramukh: nextValue, lockOverride: nextValue }),
       });

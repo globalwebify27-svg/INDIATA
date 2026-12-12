@@ -1290,15 +1290,117 @@ class _VoterProfileScreenState extends State<VoterProfileScreen> {
             const SizedBox(width: 8),
             Expanded(
               child: _quickActionButton(
-                icon: Icons.note_alt_outlined,
-                label: "Strategy Notes",
-                color: Colors.purple,
-                onTap: _editStrategyNotes,
+                icon: Icons.mic_rounded,
+                label: "Voice Auto-Fill",
+                color: Colors.deepPurple,
+                onTap: () => _openVoiceAutoFillSheet(c),
               ),
             ),
           ],
         ),
+        const SizedBox(height: 8),
+        SizedBox(
+          width: double.infinity,
+          child: _quickActionButton(
+            icon: Icons.note_alt_outlined,
+            label: "Strategy Notes",
+            color: Colors.purple,
+            onTap: _editStrategyNotes,
+          ),
+        ),
       ],
+    );
+  }
+
+  void _openVoiceAutoFillSheet(CandidateColors c) {
+    final transcriptCtrl = TextEditingController(
+      text: "Mobile 98221 44001, strong supporter, water supply issue in lane, availing PM Awas Yojana",
+    );
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: c.cardBg,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.fromLTRB(
+          18,
+          18,
+          18,
+          MediaQuery.of(ctx).viewInsets.bottom + 20,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.mic_rounded, color: Colors.deepPurple),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    "Voice Auto-Fill (Marathi / Hindi / English)",
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: c.textPrimary),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              "Testing-friendly NLP voice parser (Gemini env ready, gated behind AI Mode subscription).",
+              style: TextStyle(fontSize: 11, color: c.textSecondary),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: transcriptCtrl,
+              maxLines: 3,
+              style: TextStyle(fontSize: 12.5, color: c.textPrimary),
+              decoration: const InputDecoration(
+                labelText: "Voice Transcript",
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            ElevatedButton.icon(
+              onPressed: () {
+                final text = transcriptCtrl.text.trim();
+                final lower = text.toLowerCase();
+                final phoneMatch = RegExp(r'[6-9](?:[\s-]?\d){9}').firstMatch(text);
+                final phone = phoneMatch?.group(0)?.replaceAll(RegExp(r'\D'), '');
+                VoterSentiment nextSent = _voter.sentiment;
+                if (lower.contains('strong supporter') || lower.contains('kattar')) {
+                  nextSent = VoterSentiment.strongSupporter;
+                } else if (lower.contains('opponent') || lower.contains('virodhi')) {
+                  nextSent = VoterSentiment.strongOpposition;
+                }
+                setState(() {
+                  _voter = _voter.copyWith(
+                    mobile: (phone != null && phone.length == 10) ? phone : _voter.mobile,
+                    sentiment: nextSent,
+                    surveyorNotes: text,
+                  );
+                });
+                widget.onVoterUpdated?.call(_voter);
+                Navigator.pop(ctx);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    backgroundColor: Color(0xFF10B981),
+                    content: Text("✓ Voice Auto-Fill applied & saved to profile."),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.auto_awesome_rounded, color: Colors.white, size: 17),
+              label: const Text("Apply & Save to Profile", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF10B981),
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 

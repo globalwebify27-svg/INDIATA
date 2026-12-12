@@ -289,7 +289,7 @@ class KutumbPramukhSection extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Designate as Kutumb Pramukh (Family Head)',
+                            'Mark as Household Head (Kutumb Pramukh)',
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
@@ -299,18 +299,18 @@ class KutumbPramukhSection extends StatelessWidget {
                           Text(
                             isKutumbPramukh
                                 ? 'Primary household influencer & contact lead'
-                                : 'Toggle ON to manually override household head',
+                                : 'Check to manually designate as Household Head',
                             style: TextStyle(fontSize: 10, color: tokens.textSecondary),
                           ),
                         ],
                       ),
                     ),
-                    Switch(
+                    Checkbox(
                       value: isKutumbPramukh,
                       activeColor: tokens.primary,
                       onChanged: kutumbPramukhLocked && onToggleManualLock == null
                           ? null
-                          : onToggleKutumbPramukh,
+                          : (val) => onToggleKutumbPramukh(val ?? false),
                     ),
                   ],
                 ),

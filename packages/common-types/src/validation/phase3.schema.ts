@@ -46,3 +46,15 @@ export const GeoCheckBriefingDtoSchema = z.object({
   forceTrigger: z.boolean().default(false),
 });
 export type GeoCheckBriefingDto = z.infer<typeof GeoCheckBriefingDtoSchema>;
+
+export const SendBoothLowCrowdMobilizationDtoSchema = z.object({
+  boothNumber: z.string().trim().min(1).max(50),
+  targetSegment: z
+    .enum(["ALL_UNVOTED", "SUPPORTERS_ONLY"])
+    .default("ALL_UNVOTED"),
+  messageText: z.string().trim().min(5).max(1000),
+  channel: z.nativeEnum(QueueAlertChannel).default(QueueAlertChannel.WHATSAPP),
+});
+export type SendBoothLowCrowdMobilizationDto = z.infer<
+  typeof SendBoothLowCrowdMobilizationDtoSchema
+>;
