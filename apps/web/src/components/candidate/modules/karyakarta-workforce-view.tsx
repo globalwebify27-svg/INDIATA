@@ -709,12 +709,7 @@ export function KaryakartaWorkforceView({ initialSubView }: KaryakartaWorkforceV
           activationKey: item.activationKey,
         }));
 
-        setUsers((prev) => {
-          const liveIds = new Set(livePortalUsers.map((u) => u.id));
-          const livePhones = new Set(livePortalUsers.map((u) => u.phone));
-          const retained = prev.filter((u) => !liveIds.has(u.id) && !livePhones.has(u.phone));
-          return [...livePortalUsers, ...retained];
-        });
+        setUsers(livePortalUsers);
       }
 
       if (correctionsRes.status === "fulfilled" && correctionsRes.value) {

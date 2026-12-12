@@ -492,6 +492,8 @@ export class AuthService {
     LoginResult & {
       assignedBooths: string[];
       constituencyName?: string;
+      isReactivationSync?: boolean;
+      syncedAt?: string;
     }
   > {
     const key = dto.activationKey.trim().toUpperCase();
@@ -695,6 +697,8 @@ export class AuthService {
       primaryPortal,
       assignedBooths,
       constituencyName: user.organization?.constituencyName,
+      isReactivationSync: isReactivationMatch,
+      syncedAt: isReactivationMatch ? new Date().toISOString() : undefined,
     };
   }
 

@@ -6733,7 +6733,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
               const SizedBox(height: 14),
               Text(
                 _keyType == "REACTIVATION"
-                    ? "Candidate Reactivation Key (Device Re-bind)"
+                    ? "Candidate Reactivation Key (Next-Day Data Sync)"
                     : "Candidate Shared Unique Key",
                 style: TextStyle(fontSize: 12, color: c.textSecondary),
               ),

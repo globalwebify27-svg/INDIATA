@@ -296,7 +296,22 @@ export default function CentralLoginPage() {
             localStorage.setItem("rajtantra_user", JSON.stringify(authData.user));
           }
 
-          showToast("success", "Karyakarta Activated", `Welcome ${authData.user?.name || "Volunteer"}! Assigned booths: ${authData.assignedBooths?.join(", ") || "101, 102"}`);
+          const isReactivationSync =
+            karyakartaKeyType === "REACTIVATION" || Boolean(authData.isReactivationSync);
+          if (isReactivationSync) {
+            localStorage.removeItem("karyakarta_cached_voters");
+            localStorage.removeItem("karyakarta_offline_queue");
+            localStorage.removeItem("karyakarta_stale_cache");
+            localStorage.setItem("karyakarta_last_sync", authData.syncedAt || new Date().toISOString());
+            localStorage.setItem("karyakarta_force_refresh", "1");
+            showToast(
+              "success",
+              "Reactivation Sync Complete",
+              `Cleared stale cache and synced recent field data for ${authData.user?.name || "Volunteer"}.`,
+            );
+          } else {
+            showToast("success", "Karyakarta Activated", `Welcome ${authData.user?.name || "Volunteer"}! Assigned booths: ${authData.assignedBooths?.join(", ") || "101, 102"}`);
+          }
           window.location.replace("/karyakarta/dashboard");
           return;
         }

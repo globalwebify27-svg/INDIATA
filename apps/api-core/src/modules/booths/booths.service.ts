@@ -624,7 +624,7 @@ export class BoothsService {
             where: { id: tenantId },
             select: {
               id: true,
-              code: true,
+              slug: true,
               name: true,
               constituencyName: true,
               karyakartaUniqueKey: true,
@@ -646,7 +646,7 @@ export class BoothsService {
     if (!uniqueKey || !reactivationKey) {
       uniqueKey =
         uniqueKey ||
-        this.generateCandidateUniqueKey(org.code || org.constituencyName || org.name);
+        this.generateCandidateUniqueKey(org.slug || org.constituencyName || org.name);
       reactivationKey = reactivationKey || this.generateCandidateReactivationKey();
 
       await (this.prisma as any).organization.update({
