@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, Suspense } from "react";
+import { useSearchParams, useRouter } from "next/navigation";
 import {
   Search,
   Plus,
@@ -17,14 +18,47 @@ import {
   type SubscriptionRequestRecord,
 } from "@/lib/subscription-requests";
 
-export default function GeneratedEnquiriesPage() {
+const VALID_ENQUIRY_STATUS_FILTERS = [
+  "ALL",
+  "APPROVED_FULFILLED",
+  "PENDING_GROUP",
+  "Pending",
+  "Under Review",
+  "Approved",
+  "Completed",
+  "Rejected",
+] as const;
+
+function resolveInitialEnquiryFilter(searchParams: ReturnType<typeof useSearchParams>): string {
+  const statusGroup = searchParams.get("statusGroup")?.toUpperCase();
+  if (statusGroup === "APPROVED_FULFILLED") return "APPROVED_FULFILLED";
+  if (statusGroup === "PENDING") return "PENDING_GROUP";
+
+  const statusParam = searchParams.get("status");
+  if (statusParam && VALID_ENQUIRY_STATUS_FILTERS.includes(statusParam as any)) {
+    return statusParam;
+  }
+  return "ALL";
+}
+
+function GeneratedEnquiriesContent() {
   const { distributor } = useDistributorAuth();
+  const searchParams = useSearchParams();
+  const router = useRouter();
+
   const [activeTab, setActiveTab] = useState<"ENQUIRIES" | "REFERRED_SUBSCRIPTIONS">("ENQUIRIES");
   const [referredRequests, setReferredRequests] = useState<SubscriptionRequestRecord[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
-  const [enquiryStatusFilter, setEnquiryStatusFilter] = useState("ALL");
+  const [enquiryStatusFilter, setEnquiryStatusFilter] = useState<string>(() =>
+    resolveInitialEnquiryFilter(searchParams)
+  );
   const [paymentStatusFilter, setPaymentStatusFilter] = useState("ALL");
   const [fulfilmentStatusFilter, setFulfilmentStatusFilter] = useState("ALL");
+
+  useEffect(() => {
+    setEnquiryStatusFilter(resolveInitialEnquiryFilter(searchParams));
+    setActiveTab("ENQUIRIES");
+  }, [searchParams]);
 
   const [selectedEnquiry, setSelectedEnquiry] = useState<any | null>(null);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -58,7 +92,12 @@ export default function GeneratedEnquiriesPage() {
       enq.constituency.toLowerCase().includes(searchTerm.toLowerCase());
 
     const matchesEnquiry =
-      enquiryStatusFilter === "ALL" || enq.enquiryStatus === enquiryStatusFilter;
+      enquiryStatusFilter === "ALL" ||
+      (enquiryStatusFilter === "APPROVED_FULFILLED"
+        ? enq.enquiryStatus === "Approved" || enq.enquiryStatus === "Completed"
+        : enquiryStatusFilter === "PENDING_GROUP"
+        ? enq.enquiryStatus === "Pending" || enq.enquiryStatus === "Under Review"
+        : enq.enquiryStatus === enquiryStatusFilter);
     const matchesPayment =
       paymentStatusFilter === "ALL" || enq.paymentStatus === paymentStatusFilter;
     const matchesFulfilment =
@@ -66,6 +105,22 @@ export default function GeneratedEnquiriesPage() {
 
     return matchesSearch && matchesEnquiry && matchesPayment && matchesFulfilment;
   });
+
+  const hasActiveFilters =
+    searchTerm.trim() !== "" ||
+    enquiryStatusFilter !== "ALL" ||
+    paymentStatusFilter !== "ALL" ||
+    fulfilmentStatusFilter !== "ALL";
+
+  const handleClearFilters = () => {
+    setSearchTerm("");
+    setEnquiryStatusFilter("ALL");
+    setPaymentStatusFilter("ALL");
+    setFulfilmentStatusFilter("ALL");
+    if (searchParams.toString()) {
+      router.replace("/distributor/enquiries");
+    }
+  };
 
   const handleCreateEnquiry = (e: React.FormEvent) => {
     e.preventDefault();
@@ -235,12 +290,24 @@ export default function GeneratedEnquiriesPage() {
               className="px-3 py-2 text-xs font-medium rounded-xl border border-slate-200 dark:border-[#29364A] bg-white dark:bg-[#0B101A] text-slate-700 dark:text-[#F8FAFC]"
             >
               <option value="ALL">All Enquiry Statuses</option>
+              <option value="APPROVED_FULFILLED">Approved &amp; Fulfilled (Approved / Completed)</option>
+              <option value="PENDING_GROUP">Pending &amp; Under Review</option>
               <option value="Pending">Pending</option>
               <option value="Under Review">Under Review</option>
               <option value="Approved">Approved</option>
               <option value="Completed">Completed</option>
               <option value="Rejected">Rejected</option>
             </select>
+
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={handleClearFilters}
+                className="px-3 py-2 text-xs font-bold text-blue-600 dark:text-[#38BDF8] hover:underline cursor-pointer"
+              >
+                Reset
+              </button>
+            )}
 
             <select
               value={paymentStatusFilter}
@@ -313,7 +380,23 @@ export default function GeneratedEnquiriesPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-white/[0.18]">
-                {filteredEnquiries.map((enq: ScopedEnquiry) => (
+                {filteredEnquiries.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="px-5 py-10 text-center text-xs text-slate-500 dark:text-[#94A3B8]">
+                      No enquiries match the selected filters.{" "}
+                      {hasActiveFilters && (
+                        <button
+                          type="button"
+                          onClick={handleClearFilters}
+                          className="font-bold text-blue-600 dark:text-[#38BDF8] hover:underline ml-1 cursor-pointer"
+                        >
+                          Reset Filters
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ) : (
+                  filteredEnquiries.map((enq: ScopedEnquiry) => (
                   <tr
                     key={enq.id}
                     className="border-b border-slate-100 dark:border-white/[0.18] hover:bg-slate-50/60 dark:hover:bg-[#202D40] transition"
@@ -391,7 +474,8 @@ export default function GeneratedEnquiriesPage() {
                       </button>
                     </td>
                   </tr>
-                ))}
+                ))
+                )}
               </tbody>
             </table>
           </div>
@@ -584,5 +668,13 @@ export default function GeneratedEnquiriesPage() {
         )}
       </div>
     </DistributorLayout>
+  );
+}
+
+export default function GeneratedEnquiriesPage() {
+  return (
+    <Suspense fallback={<div className="p-6 text-xs text-slate-500">Loading enquiries...</div>}>
+      <GeneratedEnquiriesContent />
+    </Suspense>
   );
 }

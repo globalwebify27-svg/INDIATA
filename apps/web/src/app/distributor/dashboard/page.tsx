@@ -38,18 +38,20 @@ export default function DistributorDashboardPage() {
 
   const kpis = [
     {
-      title: "Total Assigned",
+      title: "Total Candidates",
       value: totalCandidates,
-      subtitle: "Candidates in territory",
+      subtitle: "All onboarded candidates",
       icon: Users,
       color: "blue",
+      href: "/distributor/candidates",
     },
     {
-      title: "Active Campaigns",
+      title: "Active Candidates",
       value: activeCandidates,
       subtitle: "Live in War Room",
       icon: CheckCircle2,
       color: "emerald",
+      href: "/distributor/candidates?status=ACTIVE",
     },
     {
       title: "Demo Accounts",
@@ -57,6 +59,7 @@ export default function DistributorDashboardPage() {
       subtitle: "Trial licenses",
       icon: Clock,
       color: "amber",
+      href: "/distributor/candidates?accountType=DEMO",
     },
     {
       title: "Pending Approvals",
@@ -64,6 +67,7 @@ export default function DistributorDashboardPage() {
       subtitle: "Awaiting Super Admin",
       icon: AlertCircle,
       color: "purple",
+      href: "/distributor/candidates?status=PENDING_APPROVAL",
     },
     {
       title: "Expired Accounts",
@@ -71,6 +75,7 @@ export default function DistributorDashboardPage() {
       subtitle: "Requires renewal",
       icon: Clock,
       color: "rose",
+      href: "/distributor/candidates?status=EXPIRED",
     },
     {
       title: "Total Enquiries",
@@ -78,13 +83,15 @@ export default function DistributorDashboardPage() {
       subtitle: "Add-ons & services",
       icon: FileQuestion,
       color: "indigo",
+      href: "/distributor/enquiries",
     },
     {
-      title: "Converted Enquiries",
+      title: "Approved & Fulfilled Enquiries",
       value: convertedEnquiries,
       subtitle: "Approved & fulfilled",
       icon: TrendingUp,
       color: "teal",
+      href: "/distributor/enquiries?statusGroup=APPROVED_FULFILLED",
     },
     {
       title: "Pending Enquiries",
@@ -92,6 +99,7 @@ export default function DistributorDashboardPage() {
       subtitle: "Awaiting processing",
       icon: AlertCircle,
       color: "orange",
+      href: "/distributor/enquiries?statusGroup=PENDING",
     },
   ];
 
@@ -119,7 +127,7 @@ export default function DistributorDashboardPage() {
   return (
     <DistributorLayout
       title="Distributor Operations Center"
-      subtitle={`Territory: ${distributor?.territory || "Pune Metro"} | Franchise ID: ${distributor?.distributorCode || "DIS-101"}`}
+      subtitle={`Franchise ID: ${distributor?.distributorCode || "DIS-101"}`}
     >
       <div className="space-y-6">
         {/* Franchise Welcome & Action Banner */}
@@ -137,7 +145,7 @@ export default function DistributorDashboardPage() {
               Welcome, {distributor?.name || "Maharashtra Western Agency"}
             </h2>
             <p className="text-xs text-slate-300 mt-1 max-w-xl">
-              You are managing candidates and service enquiries exclusively inside your assigned territorial boundary ({distributor?.territory || "Pune Metro"}).
+              You are managing candidates and service enquiries across any area without territorial restrictions.
             </p>
           </div>
 
@@ -166,12 +174,13 @@ export default function DistributorDashboardPage() {
             const colorClass = getColorClasses(kpi.color);
 
             return (
-              <div
+              <Link
                 key={idx}
-                className="p-4 rounded-xl bg-white dark:bg-[#151E2D] border border-slate-200 dark:border-[#29364A] shadow-premium-xs hover:border-slate-300 dark:hover:border-[#3E4F68] transition"
+                href={kpi.href}
+                className="block p-4 rounded-xl bg-white dark:bg-[#151E2D] border border-slate-200 dark:border-[#29364A] shadow-premium-xs hover:border-blue-400/70 dark:hover:border-[#2087FE]/70 hover:shadow-premium-sm transition cursor-pointer group"
               >
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-semibold text-slate-600 dark:text-[#94A3B8]">
+                  <span className="text-xs font-semibold text-slate-600 dark:text-[#94A3B8] group-hover:text-slate-900 dark:group-hover:text-white transition-colors">
                     {kpi.title}
                   </span>
                   <div className={`w-8 h-8 rounded-lg flex items-center justify-center border ${colorClass}`}>
@@ -181,10 +190,11 @@ export default function DistributorDashboardPage() {
                 <div className="text-2xl font-extrabold text-slate-900 dark:text-[#F8FAFC]">
                   {kpi.value}
                 </div>
-                <div className="text-[11px] text-slate-600 dark:text-[#94A3B8] mt-0.5">
-                  {kpi.subtitle}
+                <div className="text-[11px] text-slate-600 dark:text-[#94A3B8] mt-0.5 flex items-center justify-between">
+                  <span>{kpi.subtitle}</span>
+                  <ArrowRight className="w-3 h-3 opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 text-blue-600 dark:text-[#2087FE] transition-all" />
                 </div>
-              </div>
+              </Link>
             );
           })}
         </div>
@@ -194,10 +204,10 @@ export default function DistributorDashboardPage() {
           <div className="p-5 border-b border-slate-200 dark:border-[#29364A] flex items-center justify-between">
             <div>
               <h3 className="font-bold text-sm text-slate-900 dark:text-[#F8FAFC]">
-                Assigned Franchise Candidates
+                Onboarded Candidates
               </h3>
               <p className="text-xs text-slate-600 dark:text-[#94A3B8] mt-0.5">
-                Scoped strictly to distributor {distributor?.distributorCode || "DIS-101"} ({candidates.length} total)
+                Candidates onboarded under distributor {distributor?.distributorCode || "DIS-101"} ({candidates.length} total)
               </p>
             </div>
             <Link

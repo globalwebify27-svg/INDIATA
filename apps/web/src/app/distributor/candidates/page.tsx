@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
+import { useSearchParams, useRouter } from "next/navigation";
 import {
   Search,
   UserPlus,
@@ -14,26 +15,47 @@ import {
   MapPin,
   Phone,
   Mail,
-  Image as ImageIcon,
 } from "lucide-react";
 import { DistributorLayout } from "../../../distributor/components/distributor-layout";
 import { candidateStore, CandidateProfile } from "../../../distributor/data/candidate-store";
-import { EditCandidateModal, EditCandidateTabKey } from "../../../distributor/components/edit-candidate-modal";
+import { EditCandidateModal } from "../../../distributor/components/edit-candidate-modal";
 import { Badge } from "@rajtantra/ui/feedback";
 
-export default function CandidatesDirectoryPage() {
+const VALID_STATUS_FILTERS = ["ALL", "ACTIVE", "PENDING_APPROVAL", "EXPIRED", "SUSPENDED"] as const;
+const VALID_ACCOUNT_TYPES = ["ALL", "SALE", "DEMO"] as const;
+
+function CandidatesDirectoryContent() {
+  const searchParams = useSearchParams();
+  const router = useRouter();
+
+  const initialStatusParam = searchParams.get("status")?.toUpperCase() || "ALL";
+  const initialAccountTypeParam = searchParams.get("accountType")?.toUpperCase() || "ALL";
+
   const [candidates, setCandidates] = useState<CandidateProfile[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
-  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [statusFilter, setStatusFilter] = useState<string>(
+    VALID_STATUS_FILTERS.includes(initialStatusParam as any) ? initialStatusParam : "ALL"
+  );
+  const [accountTypeFilter, setAccountTypeFilter] = useState<string>(
+    VALID_ACCOUNT_TYPES.includes(initialAccountTypeParam as any) ? initialAccountTypeParam : "ALL"
+  );
   const [partyFilter, setPartyFilter] = useState("ALL");
   const [electionFilter, setElectionFilter] = useState("ALL");
   const [viewMode, setViewMode] = useState<"table" | "grid">("table");
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 6;
 
-  // Selected candidate and tab for Quick Edit Modal
+  // Keep filters synced when URL query params change (e.g., navigating from Dashboard KPI cards)
+  useEffect(() => {
+    const statusParam = searchParams.get("status")?.toUpperCase() || "ALL";
+    const accountTypeParam = searchParams.get("accountType")?.toUpperCase() || "ALL";
+    setStatusFilter(VALID_STATUS_FILTERS.includes(statusParam as any) ? statusParam : "ALL");
+    setAccountTypeFilter(VALID_ACCOUNT_TYPES.includes(accountTypeParam as any) ? accountTypeParam : "ALL");
+    setCurrentPage(1);
+  }, [searchParams]);
+
+  // Selected candidate for Quick Edit Modal
   const [editingCandidate, setEditingCandidate] = useState<CandidateProfile | null>(null);
-  const [editModalTab, setEditModalTab] = useState<EditCandidateTabKey>("personal");
 
   // Subscribe to central candidate store for instant reactivity
   useEffect(() => {
@@ -61,13 +83,34 @@ export default function CandidatesDirectoryPage() {
 
     const matchesStatus =
       statusFilter === "ALL" || cand.status === statusFilter;
+    const matchesAccountType =
+      accountTypeFilter === "ALL" || cand.accountType.toUpperCase() === accountTypeFilter;
     const matchesParty =
       partyFilter === "ALL" || cand.partyAcronym === partyFilter;
     const matchesElection =
       electionFilter === "ALL" || cand.electionType === electionFilter;
 
-    return matchesSearch && matchesStatus && matchesParty && matchesElection;
+    return matchesSearch && matchesStatus && matchesAccountType && matchesParty && matchesElection;
   });
+
+  const hasActiveFilters =
+    searchTerm.trim() !== "" ||
+    statusFilter !== "ALL" ||
+    accountTypeFilter !== "ALL" ||
+    partyFilter !== "ALL" ||
+    electionFilter !== "ALL";
+
+  const handleClearFilters = () => {
+    setSearchTerm("");
+    setStatusFilter("ALL");
+    setAccountTypeFilter("ALL");
+    setPartyFilter("ALL");
+    setElectionFilter("ALL");
+    setCurrentPage(1);
+    if (searchParams.toString()) {
+      router.replace("/distributor/candidates");
+    }
+  };
 
   // Pagination calculation
   const totalItems = filteredCandidates.length;
@@ -116,6 +159,20 @@ export default function CandidatesDirectoryPage() {
               <option value="PENDING_APPROVAL">Pending Approval</option>
               <option value="EXPIRED">Expired</option>
               <option value="SUSPENDED">Suspended</option>
+            </select>
+
+            {/* Account Type Filter */}
+            <select
+              value={accountTypeFilter}
+              onChange={(e) => {
+                setAccountTypeFilter(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="px-3 py-2 text-xs font-medium rounded-xl border border-slate-200 dark:border-[#29364A] bg-white dark:bg-[#0B101A] text-slate-700 dark:text-[#F8FAFC] focus:outline-none focus:ring-2 focus:ring-[#1D61E0]/20 cursor-pointer"
+            >
+              <option value="ALL">All Account Types</option>
+              <option value="SALE">Sale Accounts</option>
+              <option value="DEMO">Demo Accounts</option>
             </select>
 
             {/* Party Filter */}
@@ -191,10 +248,21 @@ export default function CandidatesDirectoryPage() {
         </div>
 
         {/* Candidate Count and Filter Indicators */}
-        <div className="flex items-center justify-between text-xs text-slate-500 dark:text-[#94A3B8] px-1">
-          <div>
-            Showing <span className="font-bold text-slate-900 dark:text-[#F8FAFC]">{filteredCandidates.length}</span> of{" "}
-            <span className="font-bold text-slate-900 dark:text-[#F8FAFC]">{candidates.length}</span> assigned candidates
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-[#94A3B8] px-1">
+          <div className="flex items-center gap-3">
+            <span>
+              Showing <span className="font-bold text-slate-900 dark:text-[#F8FAFC]">{filteredCandidates.length}</span> of{" "}
+              <span className="font-bold text-slate-900 dark:text-[#F8FAFC]">{candidates.length}</span> assigned candidates
+            </span>
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={handleClearFilters}
+                className="text-[11px] font-bold text-blue-600 dark:text-[#2087FE] hover:underline cursor-pointer"
+              >
+                Reset Filters
+              </button>
+            )}
           </div>
           <div className="flex items-center gap-3">
             <span className="flex items-center gap-1">
@@ -224,7 +292,23 @@ export default function CandidatesDirectoryPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-transparent">
-                  {paginatedCandidates.map((cand) => (
+                  {paginatedCandidates.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="px-5 py-10 text-center text-xs text-slate-500 dark:text-[#94A3B8]">
+                        No candidates match the selected filters.{" "}
+                        {hasActiveFilters && (
+                          <button
+                            type="button"
+                            onClick={handleClearFilters}
+                            className="font-bold text-blue-600 dark:text-[#2087FE] hover:underline ml-1 cursor-pointer"
+                          >
+                            Reset Filters
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ) : (
+                    paginatedCandidates.map((cand) => (
                     <tr
                       key={cand.id}
                       className="hover:bg-slate-50/60 dark:hover:bg-[#202D40] transition-colors border-b border-slate-100 dark:border-white/[0.18] group"
@@ -333,7 +417,6 @@ export default function CandidatesDirectoryPage() {
                             type="button"
                             onClick={() => {
                               setEditingCandidate(cand);
-                              setEditModalTab("personal");
                             }}
                             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold text-slate-700 dark:text-[#F8FAFC] hover:bg-slate-100 dark:hover:bg-[#243247] border border-slate-200 dark:border-[#3E4F68] transition cursor-pointer"
                             title="Edit Candidate Information"
@@ -342,21 +425,7 @@ export default function CandidatesDirectoryPage() {
                             <span>Edit</span>
                           </button>
 
-                          {/* Quick Image Manager & Preview */}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingCandidate(cand);
-                              setEditModalTab("images");
-                            }}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold text-purple-700 dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-950/60 border border-purple-200 dark:border-purple-800 transition cursor-pointer"
-                            title="Upload Candidate Images & Live App Preview"
-                          >
-                            <ImageIcon className="w-3 h-3 text-purple-600 dark:text-purple-400" />
-                            <span>Images</span>
-                          </button>
-
-                          {/* View Profile & Images */}
+                          {/* View Profile */}
                           <Link
                             href={`/distributor/candidates/${cand.id}`}
                             className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 dark:bg-[#1D61E0] dark:hover:bg-[#2563EB] transition shadow-sm"
@@ -367,7 +436,8 @@ export default function CandidatesDirectoryPage() {
                         </div>
                       </td>
                     </tr>
-                  ))}
+                  ))
+                  )}
                 </tbody>
               </table>
             </div>
@@ -401,6 +471,20 @@ export default function CandidatesDirectoryPage() {
           </div>
         ) : (
           /* View Mode: Grid Cards */
+          paginatedCandidates.length === 0 ? (
+            <div className="bg-white dark:bg-[#151E2D] rounded-3xl border border-slate-200 dark:border-[#29364A] p-10 text-center text-xs text-slate-500 dark:text-[#94A3B8]">
+              No candidates match the selected filters.{" "}
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={handleClearFilters}
+                  className="font-bold text-blue-600 dark:text-[#2087FE] hover:underline ml-1 cursor-pointer"
+                >
+                  Reset Filters
+                </button>
+              )}
+            </div>
+          ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             {paginatedCandidates.map((cand) => (
               <div
@@ -502,25 +586,11 @@ export default function CandidatesDirectoryPage() {
                       type="button"
                       onClick={() => {
                         setEditingCandidate(cand);
-                        setEditModalTab("personal");
                       }}
                       className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold text-slate-700 dark:text-[#F8FAFC] hover:bg-slate-100 dark:hover:bg-[#243247] border border-slate-200 dark:border-[#3E4F68] transition cursor-pointer"
                     >
                       <Edit className="w-3.5 h-3.5 text-blue-600 dark:text-[#2087FE]" />
                       <span>Edit</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditingCandidate(cand);
-                        setEditModalTab("images");
-                      }}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold text-purple-700 dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-950/60 border border-purple-200 dark:border-purple-800 transition cursor-pointer"
-                      title="Upload Candidate Images & Live App Preview"
-                    >
-                      <ImageIcon className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
-                      <span>Images</span>
                     </button>
                   </div>
 
@@ -535,6 +605,7 @@ export default function CandidatesDirectoryPage() {
               </div>
             ))}
           </div>
+          )
         )}
       </div>
 
@@ -543,7 +614,7 @@ export default function CandidatesDirectoryPage() {
         <EditCandidateModal
           isOpen={!!editingCandidate}
           candidate={editingCandidate}
-          initialTab={editModalTab}
+          initialTab="personal"
           onClose={() => setEditingCandidate(null)}
           onSaved={() => {
             setEditingCandidate(null);
@@ -551,5 +622,13 @@ export default function CandidatesDirectoryPage() {
         />
       )}
     </DistributorLayout>
+  );
+}
+
+export default function CandidatesDirectoryPage() {
+  return (
+    <Suspense fallback={<div className="p-6 text-xs text-slate-500">Loading candidates directory...</div>}>
+      <CandidatesDirectoryContent />
+    </Suspense>
   );
 }

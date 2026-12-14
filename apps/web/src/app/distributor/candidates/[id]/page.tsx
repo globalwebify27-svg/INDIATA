@@ -20,9 +20,16 @@ import {
   Database,
   Calendar,
   CheckCircle2,
+  Lock,
+  Check,
 } from "lucide-react";
 import { DistributorLayout } from "../../../../distributor/components/distributor-layout";
-import { candidateStore, CandidateProfile } from "../../../../distributor/data/candidate-store";
+import {
+  candidateStore,
+  CandidateProfile,
+  CandidateAccessPermissions,
+  DEFAULT_CANDIDATE_ACCESS_PERMISSIONS,
+} from "../../../../distributor/data/candidate-store";
 import { mockScopedEnquiries, ScopedEnquiry } from "../../../../distributor/data/mock-distributor-data";
 import { EditCandidateModal } from "../../../../distributor/components/edit-candidate-modal";
 import { CandidateImageManager } from "../../../../distributor/components/candidate-image-manager";
@@ -35,19 +42,29 @@ export default function CandidateControlPanelPage() {
 
   const [candidate, setCandidate] = useState<CandidateProfile | null>(null);
   const [activeTab, setActiveTab] = useState<
-    "profile" | "images" | "app_preview" | "users" | "geography" | "subscription" | "enquiries"
+    "profile" | "images" | "app_preview" | "users" | "geography" | "subscription" | "enquiries" | "access_control"
   >("profile");
 
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [accessPermissions, setAccessPermissions] = useState<CandidateAccessPermissions>(
+    DEFAULT_CANDIDATE_ACCESS_PERMISSIONS
+  );
+  const [permissionsSaved, setPermissionsSaved] = useState(false);
 
   // Subscribe to central candidate store for instant reactivity
   useEffect(() => {
     const cand = candidateStore.getCandidateById(candidateId) || candidateStore.getAllCandidates()[0] || null;
     setCandidate(cand);
+    if (cand) {
+      setAccessPermissions(cand.accessControl ?? DEFAULT_CANDIDATE_ACCESS_PERMISSIONS);
+    }
 
     const unsubscribe = candidateStore.subscribe(() => {
       const updated = candidateStore.getCandidateById(candidateId);
-      if (updated) setCandidate(updated);
+      if (updated) {
+        setCandidate(updated);
+        setAccessPermissions(updated.accessControl ?? DEFAULT_CANDIDATE_ACCESS_PERMISSIONS);
+      }
     });
     return unsubscribe;
   }, [candidateId]);
@@ -241,6 +258,11 @@ export default function CandidateControlPanelPage() {
               id: "enquiries",
               label: `Enquiries (${candidateEnquiries.length})`,
               icon: FileQuestion,
+            },
+            {
+              id: "access_control",
+              label: "Access Control",
+              icon: Lock,
             },
           ].map((tab) => {
             const Icon = tab.icon;
@@ -764,6 +786,135 @@ export default function CandidateControlPanelPage() {
                 ))}
               </div>
             )}
+          </div>
+        )}
+
+        {/* TAB 8: ACCESS CONTROL */}
+        {activeTab === "access_control" && (
+          <div className="bg-white dark:bg-[#151E2D] rounded-3xl p-6 border border-slate-200 dark:border-[#29364A] shadow-premium-xs space-y-5 text-xs">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-[#29364A]">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900 dark:text-[#F8FAFC] flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-[#1D61E0]" />
+                  <span>Candidate &amp; Staff Access Control</span>
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-[#94A3B8] mt-0.5">
+                  Toggle module permissions for {candidate.name}&apos;s candidate admin and war room staff accounts
+                </p>
+              </div>
+              <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold bg-blue-50 dark:bg-blue-950/50 text-[#1D61E0] dark:text-[#38BDF8] border border-blue-200 dark:border-blue-900 self-start sm:self-auto">
+                {Object.values(accessPermissions).filter(Boolean).length} of 6 Permissions Enabled
+              </span>
+            </div>
+
+            {permissionsSaved && (
+              <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-800 dark:text-emerald-300 flex items-center gap-2">
+                <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span className="font-bold">Access permissions saved and applied for {candidate.name}!</span>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {(
+                [
+                  {
+                    key: "editProfileInfo",
+                    label: "Edit Profile & Info",
+                    description: "Allow updating candidate personal details, contact info, and campaign slogan",
+                  },
+                  {
+                    key: "manageImagesBanners",
+                    label: "Manage Images & Banners",
+                    description: "Allow uploading and modifying profile photos, cover banners, symbols, and icons",
+                  },
+                  {
+                    key: "liveAppSlipPreview",
+                    label: "Live App & Slip Preview",
+                    description: "Allow previewing mobile app branding, digital voter slips, and WhatsApp templates",
+                  },
+                  {
+                    key: "warRoomStaffManagement",
+                    label: "War Room Staff Management",
+                    description: "Allow adding, removing, and managing campaign staff and booth coordinator seats",
+                  },
+                  {
+                    key: "electionGeographySettings",
+                    label: "Election & Geography Settings",
+                    description: "Allow modifying constituency boundaries, booth ranges, and partition rules",
+                  },
+                  {
+                    key: "aiModeSubscriptionControls",
+                    label: "AI Mode & Subscription Controls",
+                    description: "Allow managing AI module toggles, plan upgrades, and add-on service controls",
+                  },
+                ] as { key: keyof CandidateAccessPermissions; label: string; description: string }[]
+              ).map((perm) => {
+                const enabled = accessPermissions[perm.key];
+                return (
+                  <label
+                    key={perm.key}
+                    className={`flex items-start gap-3 p-4 rounded-2xl border transition cursor-pointer ${
+                      enabled
+                        ? "bg-blue-50/50 dark:bg-blue-950/20 border-blue-200 dark:border-blue-900/70"
+                        : "bg-slate-50/70 dark:bg-[#0B101A] border-slate-200 dark:border-[#29364A] hover:border-slate-300 dark:hover:border-[#3E4F68]"
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={enabled}
+                      onChange={(e) => {
+                        setPermissionsSaved(false);
+                        setAccessPermissions((prev) => ({
+                          ...prev,
+                          [perm.key]: e.target.checked,
+                        }));
+                      }}
+                      className="mt-0.5 w-4 h-4 rounded border-slate-300 text-[#1D61E0] focus:ring-[#1D61E0] cursor-pointer shrink-0"
+                    />
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-slate-900 dark:text-[#F8FAFC]">
+                          {perm.label}
+                        </span>
+                        <span
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
+                            enabled
+                              ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
+                              : "bg-slate-200/80 text-slate-600 dark:bg-[#1B2638] dark:text-[#94A3B8]"
+                          }`}
+                        >
+                          {enabled ? "Allowed" : "Restricted"}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-500 dark:text-[#94A3B8] mt-1">
+                        {perm.description}
+                      </p>
+                    </div>
+                  </label>
+                );
+              })}
+            </div>
+
+            <div className="pt-3 border-t border-slate-100 dark:border-[#29364A] flex flex-wrap items-center justify-between gap-3">
+              <span className="text-[11px] text-slate-500 dark:text-[#94A3B8]">
+                Changes apply to candidate ID <strong className="font-mono text-slate-700 dark:text-slate-200">{candidate.id}</strong> upon saving.
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  const updated = candidateStore.updateCandidateAccessControl(candidate.id, accessPermissions);
+                  if (updated) {
+                    setCandidate(updated);
+                    setPermissionsSaved(true);
+                    setTimeout(() => setPermissionsSaved(false), 3000);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-[#1D61E0] hover:bg-blue-600 dark:hover:bg-[#2563EB] shadow-premium-xs transition cursor-pointer active:scale-[0.98]"
+              >
+                <Check className="w-4 h-4" />
+                <span>Save Permissions</span>
+              </button>
+            </div>
           </div>
         )}
       </div>

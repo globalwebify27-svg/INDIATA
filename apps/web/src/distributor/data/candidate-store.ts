@@ -20,6 +20,24 @@ export interface CandidateImageAssets {
   appIconUrl: string;
 }
 
+export interface CandidateAccessPermissions {
+  editProfileInfo: boolean;
+  manageImagesBanners: boolean;
+  liveAppSlipPreview: boolean;
+  warRoomStaffManagement: boolean;
+  electionGeographySettings: boolean;
+  aiModeSubscriptionControls: boolean;
+}
+
+export const DEFAULT_CANDIDATE_ACCESS_PERMISSIONS: CandidateAccessPermissions = {
+  editProfileInfo: true,
+  manageImagesBanners: true,
+  liveAppSlipPreview: true,
+  warRoomStaffManagement: false,
+  electionGeographySettings: false,
+  aiModeSubscriptionControls: false,
+};
+
 export interface CandidateProfile {
   id: string;
   name: string;
@@ -88,6 +106,7 @@ export interface CandidateProfile {
   };
   dataPartitioning?: ElectionDataPartitioning;
   images: CandidateImageAssets;
+  accessControl?: CandidateAccessPermissions;
 }
 
 // Inline High-Fidelity SVG Generators to ensure 100% offline self-contained demo
@@ -727,6 +746,23 @@ class CandidateStore {
         ...existing.images,
         ...newImages,
       },
+    };
+
+    this.candidates.set(id, updated);
+    this.persist();
+    return updated;
+  }
+
+  public updateCandidateAccessControl(
+    id: string,
+    accessControl: CandidateAccessPermissions
+  ): CandidateProfile | null {
+    const existing = this.candidates.get(id);
+    if (!existing) return null;
+
+    const updated: CandidateProfile = {
+      ...existing,
+      accessControl: { ...accessControl },
     };
 
     this.candidates.set(id, updated);
