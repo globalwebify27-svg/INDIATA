@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../shared/api/repositories/portal_repositories.dart';
 import '../../core/theme/candidate_theme.dart';
 import '../../core/components/status_pill.dart';
 import '../../core/components/section_header.dart';
@@ -27,6 +28,9 @@ class _CampaignsScreenState extends State<CampaignsScreen> {
   List<CampaignModel> _campaigns = [];
   int _selectedStatusIndex = 0; // 0=All, 1=Live, 2=Scheduled, 3=Completed, 4=Paused
   String _selectedChannelFilter = "All Channels";
+  int _whatsappBalance = 45200;
+  int _smsBalance = 120000;
+  int _voiceBalance = 12400;
 
   final List<String> _statusTabs = ["All (5)", "Live (2)", "Scheduled (1)", "Completed (1)", "Paused (1)"];
   final List<String> _channelFilters = ["All Channels", "WhatsApp", "Bulk SMS", "AI Voice"];
@@ -35,6 +39,67 @@ class _CampaignsScreenState extends State<CampaignsScreen> {
   void initState() {
     super.initState();
     _campaigns = List.from(CampaignMockData.campaigns);
+    _loadLiveCampaignsAndCredits();
+  }
+
+  Future<void> _loadLiveCampaignsAndCredits() async {
+    final repo = PortalRepositoryRegistry.instance.dashboardCampaigns;
+    try {
+      final cRes = await repo.fetchCampaigns();
+      final raw = cRes.data;
+      final list = raw is List
+          ? raw
+          : (raw is Map && raw['campaigns'] is List ? raw['campaigns'] as List : []);
+      if (mounted && list.isNotEmpty) {
+        setState(() {
+          _campaigns = list.whereType<Map>().map((item) {
+            final chStr = (item['channel'] ?? 'WHATSAPP').toString().toUpperCase();
+            final ch = chStr.contains('SMS')
+                ? CampaignChannel.sms
+                : (chStr.contains('VOICE')
+                    ? CampaignChannel.aiVoice
+                    : CampaignChannel.whatsapp);
+            final stStr = (item['status'] ?? 'LIVE').toString().toUpperCase();
+            final st = stStr.contains('PAUS')
+                ? CampaignStatus.paused
+                : (stStr.contains('SCHED')
+                    ? CampaignStatus.scheduled
+                    : (stStr.contains('COMPLET')
+                        ? CampaignStatus.completed
+                        : CampaignStatus.liveDispatching));
+            return CampaignModel(
+              id: (item['id'] ?? '').toString(),
+              title: (item['title'] ?? item['name'] ?? 'Campaign').toString(),
+              titleMr: (item['titleMr'] ?? item['title'] ?? 'मोहीम').toString(),
+              channel: ch,
+              category: CampaignCategory.manifestoVision,
+              status: st,
+              targetAudience: (item['targetAudience'] ?? 'Constituency').toString(),
+              targetCount: int.tryParse('${item['targetCount'] ?? 1000}') ?? 1000,
+              dispatchedCount: int.tryParse('${item['dispatchedCount'] ?? 0}') ?? 0,
+              deliveredCount: int.tryParse('${item['deliveredCount'] ?? 0}') ?? 0,
+              readCount: int.tryParse('${item['readCount'] ?? 0}') ?? 0,
+              failedCount: int.tryParse('${item['failedCount'] ?? 0}') ?? 0,
+              messageContent: (item['messageContent'] ?? item['message'] ?? '').toString(),
+              createdDate: (item['createdAt'] ?? 'Today').toString(),
+              scheduledDate: (item['scheduledAt'] ?? 'Immediate').toString(),
+            );
+          }).toList();
+        });
+      }
+    } catch (_) {}
+
+    try {
+      final credRes = await repo.fetchCredits();
+      if (credRes.data is Map && mounted) {
+        final d = Map<String, dynamic>.from(credRes.data as Map);
+        setState(() {
+          _whatsappBalance = int.tryParse('${d['whatsapp'] ?? _whatsappBalance}') ?? _whatsappBalance;
+          _smsBalance = int.tryParse('${d['sms'] ?? _smsBalance}') ?? _smsBalance;
+          _voiceBalance = int.tryParse('${d['voice'] ?? _voiceBalance}') ?? _voiceBalance;
+        });
+      }
+    } catch (_) {}
   }
 
   List<CampaignModel> get _filteredCampaigns {
@@ -70,13 +135,21 @@ class _CampaignsScreenState extends State<CampaignsScreen> {
     );
   }
 
-  void _togglePause(CampaignModel camp) {
+  Future<void> _togglePause(CampaignModel camp) async {
+    final newStatus = camp.status == CampaignStatus.liveDispatching
+        ? CampaignStatus.paused
+        : CampaignStatus.liveDispatching;
+    try {
+      await PortalRepositoryRegistry.instance.dashboardCampaigns
+          .updateCampaignStatus(
+        camp.id,
+        newStatus == CampaignStatus.paused ? 'PAUSED' : 'LIVE',
+      );
+    } catch (_) {}
+    if (!mounted) return;
     setState(() {
       final idx = _campaigns.indexWhere((x) => x.id == camp.id);
       if (idx != -1) {
-        final newStatus = camp.status == CampaignStatus.liveDispatching
-            ? CampaignStatus.paused
-            : CampaignStatus.liveDispatching;
         _campaigns[idx] = camp.copyWith(status: newStatus);
       }
     });
@@ -125,9 +198,9 @@ class _CampaignsScreenState extends State<CampaignsScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    _channelBalance("WhatsApp API", "45,200", "Remaining", const Color(0xFF22C55E)),
-                    _channelBalance("Bulk SMS", "1,20,000", "Remaining", const Color(0xFF3B82F6)),
-                    _channelBalance("AI Voice Calls", "12,400", "Mins Remaining", const Color(0xFF8B5CF6)),
+                    _channelBalance("WhatsApp API", "$_whatsappBalance", "Remaining", const Color(0xFF22C55E)),
+                    _channelBalance("Bulk SMS", "$_smsBalance", "Remaining", const Color(0xFF3B82F6)),
+                    _channelBalance("AI Voice Calls", "$_voiceBalance", "Mins Remaining", const Color(0xFF8B5CF6)),
                   ],
                 ),
               ],

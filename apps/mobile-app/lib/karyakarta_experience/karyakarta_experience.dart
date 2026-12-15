@@ -1,16 +1,17 @@
 import 'dart:async';
-import 'dart:convert';
-import 'dart:io';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import '../shared/design_system/portal_tokens.dart';
 import '../shared/voter_core/voter_widgets.dart';
 import '../shared/api/repositories/portal_repositories.dart';
+import '../shared/auth/unified_session_controller.dart';
 import '../shared/portal_modules/live_polling_module.dart';
 import '../shared/portal_modules/harkat_objections_module.dart';
 import '../shared/portal_modules/households_influencers_module.dart';
 import '../shared/portal_modules/knowledge_compliance_pr_modules.dart';
 import '../shared/portal_modules/phone_book_module.dart';
+import '../shared/sync/offline_sync_queue.dart';
+import 'features/surveys/survey_modals.dart';
+import 'features/voters/voter_modals.dart';
 
 // ==============================================================================
 // THEME COLOR HELPER (SYNCED TO KARYAKARTA WEB PORTAL LIGHT & DARK TOKENS)
@@ -295,9 +296,9 @@ class _MainMobileScaffoldState extends State<MainMobileScaffold> {
   // Navigation & View Routing State
   String _currentView = "dashboard";
   int _currentTab = 0; // 0=Dashboard, 1=Voters, 2=Slips, 3=Copilot
-  bool _isAiEnabled = true; // Admin Gated per Karyakarta
-  bool _hasExpenseAccess = false; // Candidate-granted EXPENSE_MANAGEMENT permission
-  bool _hasHarkatAccess = false; // Candidate-granted HARKAT_OBJECTIONS permission
+  bool _isAiEnabled = true; // Hydrated from session (hasAiSeat || AI_MODE)
+  bool _hasExpenseAccess = false; // Hydrated from EXPENSE_MANAGEMENT permission
+  bool _hasHarkatAccess = false; // Hydrated from HARKAT_OBJECTIONS permission
 
   // Hardware Activation & Testing States
   bool _isActivated = true;
@@ -316,8 +317,6 @@ class _MainMobileScaffoldState extends State<MainMobileScaffold> {
   late List<SystemUpdateNoticeItem> _systemNotices;
   Timer? _notificationPollTimer;
   String? _openPopupReceiptId;
-  String? _apiBaseUrl;
-  String? _authToken;
 
   // Advanced Filters State
   String _filterBooth = "All";
@@ -330,15 +329,135 @@ class _MainMobileScaffoldState extends State<MainMobileScaffold> {
   String _filterScheme = "All";
   String _filterSerial = "";
 
+  String get _cadreName {
+    final s = UnifiedSessionController.instance.session;
+    return (s != null && s.name.isNotEmpty) ? s.name : "Sachin D. Mane";
+  }
+
+  String get _cadreId {
+    final s = UnifiedSessionController.instance.session;
+    return (s != null && s.id.isNotEmpty) ? s.id : "KAR-2026-001";
+  }
+
+  String get _cadreConstituency {
+    final s = UnifiedSessionController.instance.session;
+    return (s != null && s.constituencyName.isNotEmpty)
+        ? s.constituencyName
+        : "215 - Kasba Peth Assembly";
+  }
+
+  List<String> get _cadreBoothTags {
+    final s = UnifiedSessionController.instance.session;
+    if (s != null && s.assignedBooths.isNotEmpty) {
+      return s.assignedBooths.map((b) => "Booth #$b").toList();
+    }
+    return const ["Booth #101", "Booth #102", "Booth #103"];
+  }
+
+  String get _cadreInitials {
+    final parts = _cadreName.trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
+    if (parts.length >= 2) {
+      return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
+    }
+    return _cadreName.isNotEmpty ? _cadreName[0].toUpperCase() : "KR";
+  }
+
+  void _syncPermissionsFromSession() {
+    final s = UnifiedSessionController.instance.session;
+    if (s == null) return;
+    _hasExpenseAccess = s.hasExpenseAccess;
+    _hasHarkatAccess = s.hasHarkatAccess;
+    _isAiEnabled = s.hasAiAccess || s.extraPermissions.isEmpty;
+    _isActivated = s.isActive;
+  }
+
   @override
   void initState() {
     super.initState();
+    _syncPermissionsFromSession();
+    UnifiedSessionController.instance.addListener(_onSessionUpdated);
     _initMockData();
     _initNotifications();
+    OfflineSyncQueue.instance.load().then((_) {
+      if (_isOnline && PortalRepositoryRegistry.instance.client.hasSession) {
+        OfflineSyncQueue.instance.flushQueue();
+      }
+    });
+    _syncLiveKaryakartaData();
+  }
+
+  Future<void> _syncLiveKaryakartaData() async {
+    final repos = PortalRepositoryRegistry.instance;
+    if (!_isOnline || !repos.client.hasSession) return;
+    try {
+      final vRes = await repos.voters.fetchVoters(page: 1, limit: 100);
+      final raw = vRes.data;
+      final list = raw is List
+          ? raw
+          : (raw is Map && raw['items'] is List
+              ? raw['items'] as List
+              : (raw is Map && raw['voters'] is List
+                  ? raw['voters'] as List
+                  : []));
+      if (mounted && list.isNotEmpty) {
+        setState(() {
+          _voters = list.whereType<Map>().map((rawItem) {
+            final m = Map<String, dynamic>.from(rawItem);
+            return VoterItem(
+              id: (m['id'] ?? '').toString(),
+              name: (m['name'] ?? 'Voter').toString(),
+              marathiName: (m['marathiName'] ?? m['name'] ?? '').toString(),
+              epicId: (m['epicId'] ?? m['epic'] ?? '').toString(),
+              age: int.tryParse('${m['age'] ?? 32}') ?? 32,
+              gender: (m['gender'] ?? 'M').toString().startsWith('F') ? 'F' : 'M',
+              houseNo: (m['houseNo'] ?? m['houseNumber'] ?? '—').toString(),
+              boothNo: (m['boothNumber'] ?? '101').toString(),
+              phone: (m['phone'] ?? m['mobile'] ?? '').toString(),
+              serialNo: (m['serialNumber'] ?? m['serialNo'] ?? '1').toString(),
+              communityGroup: (m['caste'] ?? 'Community').toString(),
+              classification: PortalSentimentTokens.normalizeCode(
+                (m['classification'] ?? 'NEUTRAL').toString(),
+              ),
+              isVisited: m['isVisited'] == true,
+              isImportant: m['isImportant'] == true,
+              familyId: (m['familyId'] ?? '').toString(),
+              isKutumbPramukh: m['isKutumbPramukh'] == true,
+              hasVoted: m['hasVoted'] == true,
+            );
+          }).toList();
+        });
+      }
+    } catch (_) {}
+
+    try {
+      final bRes = await repos.workforce.fetchBooths();
+      final raw = bRes.data;
+      final list = raw is List ? raw : (raw is Map && raw['items'] is List ? raw['items'] as List : []);
+      if (mounted && list.isNotEmpty) {
+        setState(() {
+          _booths = list.whereType<Map>().map((m) {
+            return BoothItem(
+              boothNo: (m['boothNumber'] ?? m['number'] ?? '101').toString(),
+              name: (m['name'] ?? 'Polling Station').toString(),
+              totalVoters: int.tryParse('${m['totalVoters'] ?? 0}') ?? 0,
+              bloName: (m['bloName'] ?? 'BLO Officer').toString(),
+              bloPhone: (m['bloPhone'] ?? '').toString(),
+              address: (m['address'] ?? '').toString(),
+            );
+          }).toList();
+        });
+      }
+    } catch (_) {}
+  }
+
+  void _onSessionUpdated() {
+    if (!mounted) return;
+    setState(_syncPermissionsFromSession);
   }
 
   @override
   void dispose() {
+    UnifiedSessionController.instance.removeListener(_onSessionUpdated);
     _notificationPollTimer?.cancel();
     super.dispose();
   }
@@ -402,59 +521,47 @@ class _MainMobileScaffoldState extends State<MainMobileScaffold> {
   }
 
   Future<void> _syncNotificationsFromApi() async {
-    if (kIsWeb || !_isOnline || !_isActivated || _apiBaseUrl == null || _authToken == null) {
+    final client = PortalRepositoryRegistry.instance.client;
+    if (!_isOnline || !_isActivated || !client.hasSession) {
       return;
     }
     try {
-      final client = HttpClient();
-      final req = await client.getUrl(Uri.parse("$_apiBaseUrl/karyakarta-notifications/my-inbox"));
-      req.headers.set("Authorization", "Bearer $_authToken");
-      final res = await req.close();
-      if (res.statusCode == 200) {
-        final body = await res.transform(utf8.decoder).join();
-        final decoded = jsonDecode(body) as Map<String, dynamic>;
-        final data = decoded["data"] as Map<String, dynamic>?;
-        final list = (data?["items"] as List?) ?? [];
-        if (mounted) {
-          setState(() {
-            _candidateNotifications = list.map((raw) {
-              final m = raw as Map<String, dynamic>;
-              return KaryakartaNotificationItem(
-                receiptId: (m["receiptId"] ?? "").toString(),
-                notificationId: (m["notificationId"] ?? "").toString(),
-                category: (m["category"] ?? "CANDIDATE_ORDER").toString(),
-                title: (m["title"] ?? "").toString(),
-                message: (m["message"] ?? "").toString(),
-                senderName: (m["senderName"] ?? "Candidate").toString(),
-                senderPhotoUrl: m["senderPhotoUrl"]?.toString(),
-                screenShortcut: (m["screenShortcut"] ?? "NONE").toString(),
-                requireAcknowledgment: m["requireAcknowledgment"] == true,
-                sentAt: (m["sentAt"] ?? "").toString(),
-                status: (m["status"] ?? "DELIVERED").toString(),
-                seenAt: m["seenAt"]?.toString(),
-                acknowledgedAt: m["acknowledgedAt"]?.toString(),
-              );
-            }).toList();
-          });
-          _maybeShowForegroundPopup();
-        }
+      final res = await client.get('/karyakarta-notifications/my-inbox');
+      final data = res.data is Map ? Map<String, dynamic>.from(res.data as Map) : null;
+      final list = (data?["items"] as List?) ?? [];
+      if (mounted) {
+        setState(() {
+          _candidateNotifications = list.map((raw) {
+            final m = Map<String, dynamic>.from(raw as Map);
+            return KaryakartaNotificationItem(
+              receiptId: (m["receiptId"] ?? "").toString(),
+              notificationId: (m["notificationId"] ?? "").toString(),
+              category: (m["category"] ?? "CANDIDATE_ORDER").toString(),
+              title: (m["title"] ?? "").toString(),
+              message: (m["message"] ?? "").toString(),
+              senderName: (m["senderName"] ?? "Candidate").toString(),
+              senderPhotoUrl: m["senderPhotoUrl"]?.toString(),
+              screenShortcut: (m["screenShortcut"] ?? "NONE").toString(),
+              requireAcknowledgment: m["requireAcknowledgment"] == true,
+              sentAt: (m["sentAt"] ?? "").toString(),
+              status: (m["status"] ?? "DELIVERED").toString(),
+              seenAt: m["seenAt"]?.toString(),
+              acknowledgedAt: m["acknowledgedAt"]?.toString(),
+            );
+          }).toList();
+        });
+        _maybeShowForegroundPopup();
       }
-      client.close();
     } catch (_) {
       // Keep cached/local notifications when backend isn't attached
     }
   }
 
   Future<void> _updateReceiptRemote(String receiptId, String action) async {
-    if (kIsWeb || !_isOnline || _apiBaseUrl == null || _authToken == null) return;
+    final client = PortalRepositoryRegistry.instance.client;
+    if (!_isOnline || !client.hasSession) return;
     try {
-      final client = HttpClient();
-      final req = await client.patchUrl(
-        Uri.parse("$_apiBaseUrl/karyakarta-notifications/receipts/$receiptId/$action"),
-      );
-      req.headers.set("Authorization", "Bearer $_authToken");
-      await req.close();
-      client.close();
+      await client.patch('/karyakarta-notifications/receipts/$receiptId/$action');
     } catch (_) {}
   }
 
@@ -1606,24 +1713,24 @@ class _MainMobileScaffoldState extends State<MainMobileScaffold> {
                         CircleAvatar(
                           radius: 18,
                           backgroundColor: c.primary,
-                          child: const Text("SM", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12)),
+                          child: Text(_cadreInitials, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12)),
                         ),
                         const SizedBox(width: 10),
-                        const Expanded(
+                        Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                "Sachin D. Mane",
-                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.white),
+                                _cadreName,
+                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.white),
                               ),
                               Text(
-                                "Verified Karyakarta (KAR-2026-001)",
-                                style: TextStyle(fontSize: 9.5, color: Color(0xFF10B981), fontWeight: FontWeight.w600),
+                                "Verified Karyakarta ($_cadreId)",
+                                style: const TextStyle(fontSize: 9.5, color: Color(0xFF10B981), fontWeight: FontWeight.w600),
                               ),
                               Text(
-                                "Candidate: Anand Shinde",
-                                style: TextStyle(fontSize: 9.5, color: Color(0xFF94A3B8)),
+                                _cadreConstituency,
+                                style: const TextStyle(fontSize: 9.5, color: Color(0xFF94A3B8)),
                               ),
                             ],
                           ),
@@ -1634,7 +1741,7 @@ class _MainMobileScaffoldState extends State<MainMobileScaffold> {
                   const SizedBox(height: 10),
                   Wrap(
                     spacing: 4,
-                    children: ["Booth #101", "Booth #102", "Booth #103"].map((b) {
+                    children: _cadreBoothTags.map((b) {
                       return Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
@@ -1863,6 +1970,9 @@ class _MainMobileScaffoldState extends State<MainMobileScaffold> {
           hasAiAccess: _isAiEnabled,
           hasExpenseAccess: _hasExpenseAccess,
           hasHarkatAccess: _hasHarkatAccess,
+          cadreName: _cadreName,
+          cadreConstituency: _cadreConstituency,
+          cadreBoothTags: _cadreBoothTags,
           onKpiTap: (filter) {
             setState(() {
               _activeKpiFilter = filter;
@@ -1887,6 +1997,9 @@ class _MainMobileScaffoldState extends State<MainMobileScaffold> {
               final idx = _voters.indexWhere((v) => v.id == updated.id);
               if (idx != -1) _voters[idx] = updated;
             });
+          },
+          onVoterCreated: (created) {
+            setState(() => _voters.insert(0, created));
           },
           onOpenAdvancedFilter: () => _navigateTo("advancedFilter"),
           onAddActivity: (act) {
@@ -2207,10 +2320,18 @@ class _MainMobileScaffoldState extends State<MainMobileScaffold> {
           isDark: isDark,
           qaState: _qaState,
           isAiEnabled: _isAiEnabled,
+          cadreName: _cadreName,
+          cadreId: _cadreId,
+          cadreInitials: _cadreInitials,
+          cadreConstituency: _cadreConstituency,
+          cadreBoothTags: _cadreBoothTags,
           onToggleAi: () => setState(() => _isAiEnabled = !_isAiEnabled),
           onToggleTheme: widget.onToggleTheme,
           onQaStateChanged: (s) => setState(() => _qaState = s),
-          onLogout: () => setState(() => _isActivated = false),
+          onLogout: () {
+            setState(() => _isActivated = false);
+            widget.onSignOut?.call();
+          },
         );
 
       default:
@@ -2231,6 +2352,9 @@ class DashboardScreen extends StatefulWidget {
   final bool hasAiAccess;
   final bool hasExpenseAccess;
   final bool hasHarkatAccess;
+  final String cadreName;
+  final String cadreConstituency;
+  final List<String> cadreBoothTags;
   final Function(String) onKpiTap;
   final Function(String) onQuickActionTap;
 
@@ -2244,6 +2368,9 @@ class DashboardScreen extends StatefulWidget {
     this.hasAiAccess = true,
     this.hasExpenseAccess = false,
     this.hasHarkatAccess = false,
+    this.cadreName = "Sachin D. Mane",
+    this.cadreConstituency = "215 - Kasba Peth Assembly",
+    this.cadreBoothTags = const ["Booth #101", "Booth #102", "Booth #103"],
     required this.onKpiTap,
     required this.onQuickActionTap,
   });
@@ -2333,17 +2460,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
               const SizedBox(height: 8),
               Text(
-                "Welcome back, Sachin D. Mane",
+                "Welcome back, ${widget.cadreName}",
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: c.textPrimary),
               ),
               Text(
-                "Constituency: 215 - Kasba Peth Assembly • Shaniwar Peth",
+                "Constituency: ${widget.cadreConstituency}",
                 style: TextStyle(fontSize: 11, color: c.textSecondary),
               ),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 6,
-                children: ["Booth #101", "Booth #102", "Booth #103"].map((b) {
+                children: widget.cadreBoothTags.map((b) {
                   return Container(
                     padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                     decoration: BoxDecoration(
@@ -3984,6 +4111,11 @@ class ProfileSettingsScreen extends StatelessWidget {
   final bool isDark;
   final String qaState;
   final bool isAiEnabled;
+  final String cadreName;
+  final String cadreId;
+  final String cadreInitials;
+  final String cadreConstituency;
+  final List<String> cadreBoothTags;
   final VoidCallback onToggleAi;
   final VoidCallback onToggleTheme;
   final Function(String) onQaStateChanged;
@@ -3995,6 +4127,11 @@ class ProfileSettingsScreen extends StatelessWidget {
     required this.isDark,
     required this.qaState,
     required this.isAiEnabled,
+    this.cadreName = "Sachin D. Mane",
+    this.cadreId = "KAR-2026-001",
+    this.cadreInitials = "SM",
+    this.cadreConstituency = "215 - Kasba Peth Assembly",
+    this.cadreBoothTags = const ["Booth #101", "Booth #102", "Booth #103"],
     required this.onToggleAi,
     required this.onToggleTheme,
     required this.onQaStateChanged,
@@ -4019,14 +4156,14 @@ class ProfileSettingsScreen extends StatelessWidget {
               CircleAvatar(
                 radius: 28,
                 backgroundColor: c.primary,
-                child: const Text("SM", style: TextStyle(fontSize: 18, color: Colors.white, fontWeight: FontWeight.bold)),
+                child: Text(cadreInitials, style: const TextStyle(fontSize: 18, color: Colors.white, fontWeight: FontWeight.bold)),
               ),
               const SizedBox(height: 10),
-              Text("Sachin D. Mane", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: c.textPrimary)),
-              Text("Cadre ID: KAR-2026-001 • Verified", style: TextStyle(fontSize: 11, color: c.green, fontWeight: FontWeight.bold)),
+              Text(cadreName, style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: c.textPrimary)),
+              Text("Cadre ID: $cadreId • Verified", style: TextStyle(fontSize: 11, color: c.green, fontWeight: FontWeight.bold)),
               const SizedBox(height: 4),
-              Text("Constituency: 215 - Kasba Peth Assembly", style: TextStyle(fontSize: 11, color: c.textSecondary)),
-              Text("Allocated: Booth #101, #102, #103", style: TextStyle(fontSize: 11, color: c.textSecondary)),
+              Text("Constituency: $cadreConstituency", style: TextStyle(fontSize: 11, color: c.textSecondary)),
+              Text("Allocated: ${cadreBoothTags.join(', ')}", style: TextStyle(fontSize: 11, color: c.textSecondary)),
             ],
           ),
         ),
@@ -4132,14 +4269,16 @@ class ProfileSettingsScreen extends StatelessWidget {
         ElevatedButton.icon(
           onPressed: () async {
             final ok = await PortalRepositoryRegistry().auth.checkHealth();
+            final flushed = ok ? await OfflineSyncQueue.instance.flushQueue() : 0;
             if (!context.mounted) return;
+            final pending = OfflineSyncQueue.instance.pendingCount;
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
                 backgroundColor: ok ? Colors.green : c.amber,
                 content: Text(
                   ok
-                      ? "Connected! Synced local records with ${PortalRepositoryRegistry().apiClient.config.baseUrl}."
-                      : "Server offline — SQLite cache active (${PortalRepositoryRegistry().apiClient.config.baseUrl}).",
+                      ? "Connected! Flushed $flushed queued updates ($pending remaining) with ${PortalRepositoryRegistry().apiClient.config.baseUrl}."
+                      : "Server offline — $pending offline updates queued for auto-sync.",
                 ),
               ),
             );
@@ -4329,6 +4468,7 @@ class VoterSearchScreen extends StatefulWidget {
   final String activeFilter;
   final VoidCallback onResetFilter;
   final Function(VoterItem) onVoterUpdated;
+  final Function(VoterItem)? onVoterCreated;
   final VoidCallback onOpenAdvancedFilter;
   final Function(ActivityItem)? onAddActivity;
   final Function(SlipHistoryItem)? onAddSlip;
@@ -4345,6 +4485,7 @@ class VoterSearchScreen extends StatefulWidget {
     required this.activeFilter,
     required this.onResetFilter,
     required this.onVoterUpdated,
+    this.onVoterCreated,
     required this.onOpenAdvancedFilter,
     this.onAddActivity,
     this.onAddSlip,
@@ -4415,6 +4556,29 @@ class _VoterSearchScreenState extends State<VoterSearchScreen> {
                 ),
               ),
               const SizedBox(width: 8),
+              IconButton(
+                icon: Icon(Icons.person_add_alt_1_rounded, color: c.green),
+                tooltip: "Enroll Missing Voter",
+                onPressed: () {
+                  final defBooth = widget.allVoters.isNotEmpty
+                      ? widget.allVoters.first.boothNo
+                      : '101';
+                  KaryakartaVoterModals.showCreateVoterModal(
+                    context: context,
+                    c: c,
+                    defaultBooth: defBooth,
+                    onCreated: (created) {
+                      widget.onVoterCreated?.call(created);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          backgroundColor: c.green,
+                          content: Text("Enrolled ${created.name} (Booth #${created.boothNo})."),
+                        ),
+                      );
+                    },
+                  );
+                },
+              ),
               IconButton(
                 icon: Icon(Icons.tune_rounded, color: c.primary),
                 tooltip: "Open Advanced Filters",
@@ -5482,6 +5646,29 @@ class _CentralVoterDossierScreenState extends State<CentralVoterDossierScreen> {
             ],
           ),
 
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () => KaryakartaVoterModals.showUpdateRequestModal(
+                context: context,
+                c: c,
+                voter: _voter,
+              ),
+              icon: const Icon(Icons.edit_note_rounded, size: 17),
+              label: const Text(
+                "Propose Electoral Roll Update Request",
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+              ),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: c.primary,
+                side: BorderSide(color: c.primary.withOpacity(0.45)),
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+            ),
+          ),
+
           const SizedBox(height: 16),
 
           // 3. POLITICAL STANCE / 5-POINT CLASSIFICATION
@@ -6024,11 +6211,36 @@ class DoorstepSurveyScreen extends StatelessWidget {
                 style: TextStyle(fontSize: 11, color: c.textSecondary, height: 1.4),
               ),
               const SizedBox(height: 12),
-              ElevatedButton.icon(
-                onPressed: onNavigateToVoters,
-                icon: const Icon(Icons.search, size: 16, color: Colors.white),
-                label: const Text("Open Total Voters List & Search", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 11)),
-                style: ElevatedButton.styleFrom(backgroundColor: c.primary),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  ElevatedButton.icon(
+                    onPressed: onNavigateToVoters,
+                    icon: const Icon(Icons.search, size: 16, color: Colors.white),
+                    label: const Text("Open Total Voters List", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 11)),
+                    style: ElevatedButton.styleFrom(backgroundColor: c.primary),
+                  ),
+                  ElevatedButton.icon(
+                    onPressed: voters.isEmpty
+                        ? null
+                        : () {
+                            KaryakartaSurveyModals.showBulkSurveyModal(
+                              context: context,
+                              c: c,
+                              candidates: voters,
+                              onBulkSubmitted: (ids, code, remarks) {
+                                for (final id in ids) {
+                                  onSurveyComplete(id, code);
+                                }
+                              },
+                            );
+                          },
+                    icon: const Icon(Icons.done_all_rounded, size: 16, color: Colors.white),
+                    label: const Text("Bulk Household Survey", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 11)),
+                    style: ElevatedButton.styleFrom(backgroundColor: c.green),
+                  ),
+                ],
               ),
             ],
           ),
@@ -6048,19 +6260,29 @@ class DoorstepSurveyScreen extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(v.name, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: c.textPrimary)),
-                    Text("${v.marathiName} • H.No ${v.houseNo} • Booth #${v.boothNo}", style: TextStyle(fontSize: 10, color: c.textSecondary)),
-                  ],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(v.name, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: c.textPrimary)),
+                      Text("${v.marathiName} • H.No ${v.houseNo} • Booth #${v.boothNo}", style: TextStyle(fontSize: 10, color: c.textSecondary)),
+                    ],
+                  ),
                 ),
                 ElevatedButton(
                   onPressed: () {
-                    onSurveyComplete(v.id, "STRONG_SUPPORTER");
+                    KaryakartaSurveyModals.showIndividualSurveyModal(
+                      context: context,
+                      c: c,
+                      voter: v,
+                      onSubmitted: (code, feedback, scheme) {
+                        v.surveyFeedback = feedback;
+                        onSurveyComplete(v.id, code);
+                      },
+                    );
                   },
                   style: ElevatedButton.styleFrom(backgroundColor: c.primary),
-                  child: const Text("Record Stance", style: TextStyle(color: Colors.white, fontSize: 11)),
+                  child: const Text("Record Survey", style: TextStyle(color: Colors.white, fontSize: 11)),
                 ),
               ],
             ),

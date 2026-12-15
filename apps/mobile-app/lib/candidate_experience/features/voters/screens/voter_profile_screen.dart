@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../shared/api/repositories/portal_repositories.dart';
 import '../../../../shared/design_system/portal_tokens.dart';
 import '../../../../shared/voter_core/voter_widgets.dart';
 import '../../../core/theme/candidate_theme.dart';
@@ -45,20 +46,23 @@ class _VoterProfileScreenState extends State<VoterProfileScreen> {
     super.dispose();
   }
 
-  void _syncInternalOrgMetrics() {
+  Future<void> _syncInternalOrgMetrics() async {
     setState(() => _isSyncingDb = true);
-    Future.delayed(const Duration(milliseconds: 600), () {
-      if (mounted) {
-        setState(() => _isSyncingDb = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            backgroundColor: Color(0xFF10B981),
-            content: Text("✓ Internal organization metrics synced to master database."),
-            duration: Duration(seconds: 2),
-          ),
-        );
-      }
-    });
+    try {
+      await PortalRepositoryRegistry.instance.voters.addVoterNote(
+        _voter.id,
+        _notesController.text.trim(),
+      );
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() => _isSyncingDb = false);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        backgroundColor: Color(0xFF10B981),
+        content: Text("Internal organization metrics synced to master database."),
+        duration: Duration(seconds: 2),
+      ),
+    );
   }
 
   void _openHouseAddressModal(CandidateColors c, bool isDark) {
@@ -220,12 +224,20 @@ class _VoterProfileScreenState extends State<VoterProfileScreen> {
     );
   }
 
-  void _updateSentiment(VoterSentiment newSentiment) {
+  Future<void> _updateSentiment(VoterSentiment newSentiment) async {
     setState(() {
       _voter = _voter.copyWith(sentiment: newSentiment);
     });
     widget.onVoterUpdated?.call(_voter);
 
+    try {
+      await PortalRepositoryRegistry.instance.voters.updateClassification(
+        voterId: _voter.id,
+        classificationCode: newSentiment.code,
+      );
+    } catch (_) {}
+
+    if (!mounted) return;
     final st = PortalSentimentTokens.forCode(newSentiment.code, isDark: widget.c.isDark);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -236,7 +248,7 @@ class _VoterProfileScreenState extends State<VoterProfileScreen> {
     );
   }
 
-  void _toggleKutumbPramukh(bool nextVal) {
+  Future<void> _toggleKutumbPramukh(bool nextVal) async {
     setState(() {
       _voter = _voter.copyWith(
         isHeadOfFamily: nextVal,
@@ -245,27 +257,42 @@ class _VoterProfileScreenState extends State<VoterProfileScreen> {
       );
     });
     widget.onVoterUpdated?.call(_voter);
+    try {
+      await PortalRepositoryRegistry.instance.voters.setKutumbPramukh(
+        voterId: _voter.id,
+        isKutumbPramukh: nextVal,
+        locked: true,
+      );
+    } catch (_) {}
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         backgroundColor: widget.c.primary,
         content: Text(
           nextVal
-              ? "✓ Designated as Kutumb Pramukh (MANUAL lock enabled)."
+              ? "Designated as Kutumb Pramukh (MANUAL lock enabled)."
               : "Kutumb Pramukh status removed (MANUAL override saved).",
         ),
       ),
     );
   }
 
-  void _toggleKutumbLock() {
+  Future<void> _toggleKutumbLock() async {
     final nextLocked = !_voter.kutumbPramukhLocked;
     setState(() {
       _voter = _voter.copyWith(kutumbPramukhLocked: nextLocked);
     });
     widget.onVoterUpdated?.call(_voter);
+    try {
+      await PortalRepositoryRegistry.instance.voters.setKutumbPramukh(
+        voterId: _voter.id,
+        isKutumbPramukh: _voter.isHeadOfFamily,
+        locked: nextLocked,
+      );
+    } catch (_) {}
   }
 
-  void _applySentimentToFamily() {
+  Future<void> _applySentimentToFamily() async {
     final updatedMembers = _voter.familyMembers
         .map((fm) => fm.copyWith(sentiment: _voter.sentiment))
         .toList();
@@ -273,6 +300,15 @@ class _VoterProfileScreenState extends State<VoterProfileScreen> {
       _voter = _voter.copyWith(familyMembers: updatedMembers);
     });
     widget.onVoterUpdated?.call(_voter);
+    for (final fm in updatedMembers) {
+      try {
+        await PortalRepositoryRegistry.instance.voters.updateClassification(
+          voterId: fm.id,
+          classificationCode: _voter.sentiment.code,
+        );
+      } catch (_) {}
+    }
+    if (!mounted) return;
     final st = PortalSentimentTokens.forCode(_voter.sentiment.code, isDark: widget.c.isDark);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(

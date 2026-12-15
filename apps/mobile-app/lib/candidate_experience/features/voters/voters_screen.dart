@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../shared/api/repositories/portal_repositories.dart';
 import '../../core/theme/candidate_theme.dart';
 import 'models/voter_model.dart';
 import 'data/voters_mock_data.dart';
@@ -65,6 +66,65 @@ class _VotersScreenState extends State<VotersScreen> {
   void initState() {
     super.initState();
     _allVoters = List.from(VotersMockData.voters);
+    _loadLiveVoters();
+  }
+
+  Future<void> _loadLiveVoters() async {
+    try {
+      final res = await PortalRepositoryRegistry.instance.voters.fetchVoters(
+        page: 1,
+        limit: 100,
+      );
+      final raw = res.data;
+      final list = raw is List
+          ? raw
+          : (raw is Map && raw['items'] is List
+              ? raw['items'] as List
+              : (raw is Map && raw['voters'] is List
+                  ? raw['voters'] as List
+                  : []));
+      if (mounted && list.isNotEmpty) {
+        setState(() {
+          _allVoters = list.whereType<Map>().map((rawItem) {
+            final m = Map<String, dynamic>.from(rawItem);
+            final g = (m['gender'] ?? 'MALE').toString().toUpperCase();
+            final gender = g.startsWith('F')
+                ? VoterGender.female
+                : (g.startsWith('O') ? VoterGender.other : VoterGender.male);
+            final cls = (m['classification'] ?? m['sentiment'] ?? 'NEUTRAL').toString();
+            return VoterModel(
+              id: (m['id'] ?? '').toString(),
+              epic: (m['epicId'] ?? m['epic'] ?? '').toString(),
+              serialNumber: (m['serialNumber'] ?? m['serialNo'] ?? '1').toString(),
+              boothNumber: int.tryParse('${m['boothNumber'] ?? 101}') ?? 101,
+              constituency: (m['constituencyName'] ?? '215 - Kasba Peth').toString(),
+              name: (m['name'] ?? 'Voter').toString(),
+              nameMr: (m['marathiName'] ?? m['nameMr'] ?? m['name'] ?? '').toString(),
+              age: int.tryParse('${m['age'] ?? 35}') ?? 35,
+              gender: gender,
+              guardianName: (m['guardianName'] ?? m['fatherHusbandName'] ?? '—').toString(),
+              mobile: (m['phone'] ?? m['mobile'] ?? '').toString(),
+              whatsapp: (m['whatsapp'] ?? m['phone'] ?? '').toString(),
+              houseNumber: (m['houseNumber'] ?? m['houseNo'] ?? '—').toString(),
+              buildingOrChawl: (m['buildingName'] ?? '').toString(),
+              street: (m['street'] ?? '').toString(),
+              area: (m['area'] ?? m['ward'] ?? '').toString(),
+              landmark: (m['landmark'] ?? '').toString(),
+              communityGroup: (m['caste'] ?? m['communityGroup'] ?? 'General').toString(),
+              subCaste: (m['subCaste'] ?? '').toString(),
+              sentiment: VoterSentimentX.fromCode(cls),
+              isKeyInfluencer: m['isImportant'] == true || m['isKeyInfluencer'] == true,
+              familyId: (m['familyId'] ?? 'FAM-${m['boothNumber'] ?? 101}-${m['houseNo'] ?? 1}').toString(),
+              isHeadOfFamily: m['isKutumbPramukh'] == true || m['isHeadOfFamily'] == true,
+              kutumbPramukhSource: (m['kutumbPramukhSource'] ?? 'AUTO').toString(),
+              kutumbPramukhLocked: m['kutumbPramukhLocked'] == true,
+              isSurveyed: m['isVisited'] == true || m['isSurveyed'] == true,
+              hasVoted: m['hasVoted'] == true,
+            );
+          }).toList();
+        });
+      }
+    } catch (_) {}
   }
 
   @override

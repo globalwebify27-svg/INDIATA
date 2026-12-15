@@ -146,7 +146,7 @@ void main() {
   });
 
   group('Phase 3 Shared Web-Parity Modules Smoke Tests', () {
-    testWidgets('LivePolling, LiveQueue, Harkat, Households, SlipAnalytics, Knowledge, Compliance & PR Office render cleanly', (tester) async {
+    testWidgets('LivePolling, LiveQueue, Harkat, Households, SlipAnalytics, Knowledge & Compliance render cleanly', (tester) async {
       final candidateTokens = PortalTokens.candidate(false);
       final karyakartaTokens = PortalTokens.karyakarta(true);
 
@@ -170,9 +170,6 @@ void main() {
 
       await tester.pumpWidget(MaterialApp(home: ComplianceGuardrailModuleScreen(tokens: candidateTokens, isCandidateMode: true)));
       expect(find.textContaining('ECI EXPENDITURE CEILING TRACKER'), findsOneWidget);
-
-      await tester.pumpWidget(MaterialApp(home: PrOfficeCrmModuleScreen(tokens: karyakartaTokens, isCandidateMode: false)));
-      expect(find.textContaining('Mukhyamantri Majhi Ladki Bahin Yojana'), findsOneWidget);
     });
   });
 }

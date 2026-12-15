@@ -9,6 +9,7 @@ import '../features/voters/screens/voter_profile_screen.dart';
 import '../features/voters/data/voters_mock_data.dart';
 import '../../shared/design_system/portal_tokens.dart';
 import '../../shared/portal_modules/live_polling_module.dart';
+import '../../shared/portal_modules/live_queue_module.dart';
 import '../../shared/portal_modules/harkat_objections_module.dart';
 import '../../shared/portal_modules/households_influencers_module.dart';
 import '../../shared/portal_modules/slip_analytics_module.dart';
@@ -31,6 +32,7 @@ import '../features/filters/screens/filters_management_screen.dart';
 import '../features/feedback/screens/live_feedback_screen.dart';
 import '../features/karyakartas/screens/karyakarta_list_screen.dart';
 import '../features/karyakartas/screens/add_karyakarta_sheet.dart';
+import '../features/karyakartas/screens/karyakarta_notifications_screen.dart';
 import '../features/micro_briefings/models/booth_briefing_model.dart';
 import '../features/micro_briefings/services/geo_briefing_service.dart';
 import '../features/micro_briefings/widgets/geo_push_banner.dart';
@@ -244,6 +246,19 @@ class _MainNavigationScaffoldState extends State<MainNavigationScaffold> {
       return;
     }
 
+    if (moduleKey == "karyakarta_notifications") {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => KaryakartaNotificationsScreen(
+            c: widget.c,
+            isDark: widget.isDark,
+          ),
+        ),
+      );
+      return;
+    }
+
     if (moduleKey == "notifications" ||
         moduleKey == "Notifications Stream (4 Channels)" ||
         moduleKey == "Notifications (4 Streams)") {
@@ -338,7 +353,15 @@ class _MainNavigationScaffoldState extends State<MainNavigationScaffold> {
     }
 
     if (moduleKey == "live_queue" || moduleKey == "Live Queue & Alerts") {
-      _handleOpenModule("live_polling");
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => LiveQueueModuleScreen(
+            tokens: PortalTokens.candidate(widget.isDark),
+            isCandidateMode: true,
+          ),
+        ),
+      );
       return;
     }
 

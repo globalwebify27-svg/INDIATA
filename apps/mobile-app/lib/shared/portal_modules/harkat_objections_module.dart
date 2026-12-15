@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../api/repositories/portal_repositories.dart';
 import '../design_system/portal_tokens.dart';
 
 class HarkatObjectionRecord {
@@ -56,6 +57,43 @@ class _HarkatObjectionsModuleScreenState
 
   String _formFilter = 'ALL';
   String _search = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _syncLiveObjections();
+  }
+
+  Future<void> _syncLiveObjections() async {
+    final repo = PortalRepositoryRegistry.instance;
+    if (!repo.client.hasSession) return;
+    try {
+      final res = await repo.operations.fetchHarkatObjections();
+      final raw = res.data;
+      final list = raw is List
+          ? raw
+          : (raw is Map && raw['items'] is List ? raw['items'] as List : []);
+      if (mounted && list.isNotEmpty) {
+        setState(() {
+          _records
+            ..clear()
+            ..addAll(list.whereType<Map>().map((m) {
+              return HarkatObjectionRecord(
+                id: (m['id'] ?? '').toString(),
+                objectionNumber: (m['objectionNumber'] ?? 'HRK-${m['id']}').toString(),
+                voterName: (m['voterName'] ?? 'Voter').toString(),
+                epicId: (m['epicId'] ?? '—').toString(),
+                boothNumber: (m['boothNumber'] ?? '101').toString(),
+                objectionType: (m['objectionType'] ?? 'DUPLICATE_DUBAR').toString(),
+                eciFormType: (m['eciFormType'] ?? 'FORM_7').toString(),
+                status: (m['status'] ?? 'DRAFT').toString(),
+                reason: (m['reason'] ?? '').toString(),
+              );
+            }));
+        });
+      }
+    } catch (_) {}
+  }
 
   final List<HarkatObjectionRecord> _records = [
     HarkatObjectionRecord(
@@ -250,27 +288,42 @@ class _HarkatObjectionsModuleScreenState
               ),
               const SizedBox(height: 12),
               ElevatedButton(
-                onPressed: () {
+                onPressed: () async {
                   if (nameCtrl.text.trim().isEmpty) return;
+                  final voterName = nameCtrl.text.trim();
+                  final epic = epicCtrl.text.trim().isEmpty
+                      ? 'PENDING-EPIC'
+                      : epicCtrl.text.trim();
+                  final booth = boothCtrl.text.trim();
+                  final reason = reasonCtrl.text.trim();
                   final formType = (objType == 'DUPLICATE_DUBAR' ||
                           objType == 'SHIFTED_DECEASED')
                       ? 'FORM_7'
                       : 'FORM_8';
+                  try {
+                    await PortalRepositoryRegistry.instance.operations
+                        .flagHarkatObjection(
+                      voterName: voterName,
+                      objectionType: objType,
+                      reason: reason,
+                      epicId: epic,
+                      boothNumber: booth,
+                    );
+                  } catch (_) {}
+                  if (!mounted) return;
                   setState(() {
                     _records.insert(
                       0,
                       HarkatObjectionRecord(
                         id: 'hk-${DateTime.now().millisecondsSinceEpoch}',
                         objectionNumber: 'HRK-2026-10${_records.length + 1}',
-                        voterName: nameCtrl.text.trim(),
-                        epicId: epicCtrl.text.trim().isEmpty
-                            ? 'PENDING-EPIC'
-                            : epicCtrl.text.trim(),
-                        boothNumber: boothCtrl.text.trim(),
+                        voterName: voterName,
+                        epicId: epic,
+                        boothNumber: booth,
                         objectionType: objType,
                         eciFormType: formType,
                         status: 'DRAFT',
-                        reason: reasonCtrl.text.trim(),
+                        reason: reason,
                       ),
                     );
                   });

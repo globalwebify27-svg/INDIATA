@@ -1,36 +1,99 @@
 import 'package:flutter/material.dart';
+import '../../../../shared/api/portal_api_client.dart';
+import '../../../../shared/api/repositories/portal_repositories.dart';
 import '../../../core/theme/candidate_theme.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
-  const ForgotPasswordScreen({super.key});
+  final bool? isDark;
+
+  const ForgotPasswordScreen({super.key, this.isDark});
 
   @override
   State<ForgotPasswordScreen> createState() => _ForgotPasswordScreenState();
 }
 
 class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
-  final _controller = TextEditingController();
-  bool _submitted = false;
+  final _identifierCtrl = TextEditingController();
+  final _otpCtrl = TextEditingController();
+  final _newPasswordCtrl = TextEditingController();
+  bool _otpSent = false;
+  bool _resetDone = false;
+  bool _isLoading = false;
 
   @override
   void dispose() {
-    _controller.dispose();
+    _identifierCtrl.dispose();
+    _otpCtrl.dispose();
+    _newPasswordCtrl.dispose();
     super.dispose();
   }
 
-  void _handleReset() {
-    if (_controller.text.trim().isEmpty) {
+  Future<void> _sendOtp() async {
+    final id = _identifierCtrl.text.trim();
+    if (id.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Please enter your registered mobile number or election ID.")),
+        const SnackBar(
+            content: Text('Please enter your registered email or mobile.')),
       );
       return;
     }
-    setState(() => _submitted = true);
+    setState(() => _isLoading = true);
+    try {
+      await PortalRepositoryRegistry.instance.auth
+          .forgotPassword(identifier: id);
+      if (!mounted) return;
+      setState(() => _otpSent = true);
+    } on PortalApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(e.message)));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Unable to send OTP. Check network.')),
+      );
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _resetPassword() async {
+    final otp = _otpCtrl.text.trim();
+    final pass = _newPasswordCtrl.text;
+    if (otp.isEmpty || pass.length < 6) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content: Text('Enter OTP and a password (min 6 characters).')),
+      );
+      return;
+    }
+    setState(() => _isLoading = true);
+    try {
+      await PortalRepositoryRegistry.instance.auth.resetPassword(
+        identifier: _identifierCtrl.text.trim(),
+        otp: otp,
+        newPassword: pass,
+      );
+      if (!mounted) return;
+      setState(() => _resetDone = true);
+    } on PortalApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(e.message)));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Unable to reset password.')),
+      );
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isDark =
+        widget.isDark ?? (Theme.of(context).brightness == Brightness.dark);
     final c = CandidateColors(isDark);
 
     return Scaffold(
@@ -43,130 +106,127 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
-          "Reset Candidate Credentials",
-          style: TextStyle(color: c.textPrimary, fontSize: 16, fontWeight: FontWeight.bold),
+          'Reset Password',
+          style: TextStyle(
+              color: c.textPrimary, fontSize: 16, fontWeight: FontWeight.w700),
         ),
       ),
-      body: SafeArea(
+      body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
-          child: _submitted ? _buildSuccessView(c) : _buildInputView(c),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: c.cardBg,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: c.borderColor),
+              ),
+              child: _resetDone
+                  ? Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.check_circle_rounded,
+                            color: Colors.green, size: 48),
+                        const SizedBox(height: 12),
+                        Text(
+                          'Password Updated',
+                          style: TextStyle(
+                            color: c.textPrimary,
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'You can now sign in with your new password.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: c.textSecondary, fontSize: 13),
+                        ),
+                        const SizedBox(height: 18),
+                        SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton(
+                            onPressed: () => Navigator.pop(context),
+                            child: const Text('Back to Sign In'),
+                          ),
+                        ),
+                      ],
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          _otpSent
+                              ? 'Enter the OTP sent to your registered contact and choose a new password.'
+                              : 'Enter your registered email or mobile number to receive a password reset OTP.',
+                          style: TextStyle(color: c.textSecondary, fontSize: 13),
+                        ),
+                        const SizedBox(height: 16),
+                        TextField(
+                          controller: _identifierCtrl,
+                          enabled: !_otpSent,
+                          style: TextStyle(color: c.textPrimary),
+                          decoration: InputDecoration(
+                            labelText: 'Email or Mobile Number',
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                        ),
+                        if (_otpSent) ...[
+                          const SizedBox(height: 14),
+                          TextField(
+                            controller: _otpCtrl,
+                            keyboardType: TextInputType.number,
+                            style: TextStyle(color: c.textPrimary),
+                            decoration: InputDecoration(
+                              labelText: 'OTP Code',
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          TextField(
+                            controller: _newPasswordCtrl,
+                            obscureText: true,
+                            style: TextStyle(color: c.textPrimary),
+                            decoration: InputDecoration(
+                              labelText: 'New Password',
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 18),
+                        ElevatedButton(
+                          onPressed: _isLoading
+                              ? null
+                              : (_otpSent ? _resetPassword : _sendOtp),
+                          style: ElevatedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          child: _isLoading
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child:
+                                      CircularProgressIndicator(strokeWidth: 2),
+                                )
+                              : Text(_otpSent ? 'Reset Password' : 'Send OTP'),
+                        ),
+                      ],
+                    ),
+            ),
+          ),
         ),
       ),
-    );
-  }
-
-  Widget _buildInputView(CandidateColors c) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const SizedBox(height: 12),
-        Center(
-          child: Container(
-            width: 72,
-            height: 72,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: c.primary.withOpacity(0.12),
-              border: Border.all(color: c.primary),
-            ),
-            child: Center(
-              child: Icon(Icons.lock_reset_rounded, size: 38, color: c.primary),
-            ),
-          ),
-        ),
-        const SizedBox(height: 24),
-        Text(
-          "Forgot Your Access Key?",
-          style: TextStyle(
-            fontSize: 22,
-            fontWeight: FontWeight.bold,
-            color: c.textPrimary,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          "Enter your registered mobile phone number or your candidate nomination ID. We will dispatch an OTP verification link to reset your War Room access key.",
-          style: TextStyle(fontSize: 13, height: 1.45, color: c.textSecondary),
-        ),
-        const SizedBox(height: 28),
-        Text(
-          "REGISTERED MOBILE / NOMINATION ID",
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.bold,
-            letterSpacing: 1.1,
-            color: c.textMuted,
-          ),
-        ),
-        const SizedBox(height: 8),
-        TextField(
-          controller: _controller,
-          style: TextStyle(color: c.textPrimary),
-          decoration: InputDecoration(
-            hintText: "e.g. 9876543210 or MH-215-CAND",
-            prefixIcon: Icon(Icons.badge_outlined, color: c.primary),
-            filled: true,
-            fillColor: c.cardBg,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: c.cardBorder),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: c.cardBorder),
-            ),
-          ),
-        ),
-        const SizedBox(height: 28),
-        SizedBox(
-          width: double.infinity,
-          height: 48,
-          child: ElevatedButton(
-            onPressed: _handleReset,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: c.primary,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-            child: const Text("Dispatch Reset Verification", style: TextStyle(fontWeight: FontWeight.bold)),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildSuccessView(CandidateColors c) {
-    return Column(
-      children: [
-        const SizedBox(height: 32),
-        const Icon(Icons.check_circle_outline_rounded, color: Color(0xFF10B981), size: 72),
-        const SizedBox(height: 20),
-        Text(
-          "Verification Dispatched",
-          style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: c.textPrimary),
-        ),
-        const SizedBox(height: 10),
-        Text(
-          "An encrypted recovery code has been dispatched via SMS to ${_controller.text.trim()}. Please follow the instructions to reset your passcode.",
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 13, height: 1.4, color: c.textSecondary),
-        ),
-        const SizedBox(height: 32),
-        SizedBox(
-          width: double.infinity,
-          height: 48,
-          child: ElevatedButton(
-            onPressed: () => Navigator.pop(context),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: c.primary,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-            child: const Text("Return to Candidate Login"),
-          ),
-        ),
-      ],
     );
   }
 }

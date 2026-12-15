@@ -136,7 +136,11 @@ void main() {
       );
 
       final auth = AuthRepository(client);
-      await auth.activateKaryakarta(activationCode: 'K9X2B7');
+      await auth.activateKaryakarta(
+        activationKey: 'K9X2B7',
+        keyType: 'AUTO',
+        deviceUuid: 'dev-uuid-1',
+      );
       expect(client.accessToken, 'tok-1');
 
       final voters = VoterRepository(client);
@@ -152,6 +156,8 @@ void main() {
       await ops.acknowledgeNotification('rcpt-99');
 
       expect(recorded[0].path, '/api/v1/auth/karyakarta/activate');
+      expect(recorded[0].body?['activationKey'], 'K9X2B7');
+      expect(recorded[0].body?['deviceUuid'], 'dev-uuid-1');
       expect(recorded[1].method, 'PATCH');
       expect(recorded[1].path, '/api/v1/voters/v-01/classification');
       expect(recorded[1].body?['classification'], 'STRONG_SUPPORTER');

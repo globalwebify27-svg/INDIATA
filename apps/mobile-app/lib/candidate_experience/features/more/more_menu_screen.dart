@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/candidate_theme.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/components/section_header.dart';
+import '../auth/services/auth_service.dart';
 
 class MoreMenuScreen extends StatelessWidget {
   final CandidateColors c;
@@ -21,6 +22,17 @@ class MoreMenuScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final user = CandidateAuthService().currentUser;
+    final displayName = user?.name ?? AppConstants.defaultCandidateName;
+    final partyName = user?.partyName ?? AppConstants.defaultPartyName;
+    final constituency = user?.constituencyName.isNotEmpty == true
+        ? user!.constituencyName
+        : AppConstants.defaultConstituency;
+    final parts = displayName.trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
+    final initials = parts.length >= 2
+        ? '${parts.first[0]}${parts.last[0]}'.toUpperCase()
+        : (displayName.isNotEmpty ? displayName[0].toUpperCase() : 'CA');
+
     return ListView(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       children: [
@@ -37,7 +49,7 @@ class MoreMenuScreen extends StatelessWidget {
               CircleAvatar(
                 radius: 24,
                 backgroundColor: c.primary,
-                child: const Text("VP", style: TextStyle(fontSize: 16, color: Colors.white, fontWeight: FontWeight.bold)),
+                child: Text(initials, style: const TextStyle(fontSize: 16, color: Colors.white, fontWeight: FontWeight.bold)),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -45,15 +57,15 @@ class MoreMenuScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      AppConstants.defaultCandidateName,
+                      displayName,
                       style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: c.textPrimary),
                     ),
                     Text(
-                      "Candidate Admin • ${AppConstants.defaultPartyName}",
+                      "Candidate Admin • $partyName",
                       style: TextStyle(fontSize: 10.5, color: c.primary, fontWeight: FontWeight.w600),
                     ),
                     Text(
-                      AppConstants.defaultConstituency,
+                      constituency,
                       style: TextStyle(fontSize: 10, color: c.textSecondary),
                     ),
                   ],
@@ -84,6 +96,7 @@ class MoreMenuScreen extends StatelessWidget {
         _menuTile(Icons.receipt_long_rounded, "Office & Issues (Citizen Tickets)", "Visitor log, grievance tracker (NEW -> CLOSED lifecycle)", c.red, () => onOpenModule("office_issues"), badge: "2 OPEN"),
         _menuTile(Icons.contacts_rounded, "BLO Information Directory", "Booth Level Officers registry, contacts, and polling stations", c.primary, () => onOpenModule("blo")),
         _menuTile(Icons.notifications_active_rounded, "Notifications Stream (4 Channels)", "System, Engagement, Strategic Intelligence & Directives", c.purple, () => onOpenModule("notifications"), badge: "4 NEW"),
+        _menuTile(Icons.campaign_rounded, "Karyakarta Notifications", "Send field directives & track delivery receipts", c.amber, () => onOpenModule("karyakarta_notifications")),
         _menuTile(Icons.tune_rounded, "Master Filters Management", "Configure demographic, caste, scheme, and household filters", c.cyan, () => onOpenModule("filters")),
 
         const SizedBox(height: 10),
@@ -93,7 +106,6 @@ class MoreMenuScreen extends StatelessWidget {
         _menuTile(Icons.print_rounded, "Slip Distribution Analytics", "Thermal vs WhatsApp slip coverage & cadence metrics", c.cyan, () => onOpenModule("slip_analytics")),
         _menuTile(Icons.menu_book_rounded, "Knowledge Center & Forms", "Official ECI Form 7/8 guides & MCC playbooks", c.primary, () => onOpenModule("knowledge_center")),
         _menuTile(Icons.verified_user_rounded, "ECI Expense & DPDP Compliance", "Election expenditure ceiling tracker & privacy controls", c.green, () => onOpenModule("compliance")),
-        _menuTile(Icons.account_balance_rounded, "PR Office CRM & Schemes", "Gov scheme eligibility funnel & citizen welfare tracking", c.primary, () => onOpenModule("pr_office")),
         _menuTile(Icons.history_rounded, "User Activities & Security Audit", "Immutable event ledger of all candidate and cadre operations", c.textSecondary, () => onOpenModule("audit_log")),
         _menuTile(Icons.workspace_premium_rounded, "Subscription & Commercial Plans", "Election module plans, AI seats, active licenses", c.amber, () => onOpenModule("subscriptions")),
         _menuTile(Icons.settings_suggest_rounded, "Profile, Party & App Settings", "Branding, Karyakarta App Appearance customizer", c.primary, () => onOpenModule("settings")),

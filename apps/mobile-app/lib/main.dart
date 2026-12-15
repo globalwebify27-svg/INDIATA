@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'candidate_experience/core/theme/candidate_theme.dart';
-import 'candidate_experience/features/auth/screens/login_screen.dart';
+import 'candidate_experience/features/auth/models/candidate_user.dart';
+import 'candidate_experience/features/auth/screens/status_gate_screen.dart';
 import 'candidate_experience/navigation/main_navigation_scaffold.dart';
 import 'karyakarta_experience/karyakarta_experience.dart';
+import 'shared/auth/unified_login_screen.dart';
+import 'shared/auth/unified_session_controller.dart';
 import 'shared/design_system/portal_tokens.dart';
 
 void main() {
@@ -11,8 +14,8 @@ void main() {
 }
 
 /// The Single Unified Mobile Application for INDIATA (Rajtantra).
-/// Integrates both Candidate Web-matched UI (Electric Blue #2087FE / #1D61E0 + Slate #F8FAFC / #101827)
-/// and Karyakarta Web-matched UI (Royal Electric Blue #2087FE + Slate #F8FAFC / #101827 + Obsidian Sidebar #020617).
+/// Uses role-based authentication to route Candidate Admins and Karyakartas
+/// into their respective portals after a single unified login.
 class RajtantraUnifiedApp extends StatefulWidget {
   const RajtantraUnifiedApp({super.key});
 
@@ -21,21 +24,20 @@ class RajtantraUnifiedApp extends StatefulWidget {
 }
 
 class _RajtantraUnifiedAppState extends State<RajtantraUnifiedApp> {
-  // Active role portal: 'select', 'candidate', 'karyakarta'
-  String _activePortal = 'select';
   ThemeMode _themeMode = ThemeMode.light;
-  bool _candidateLoggedIn = false;
-  bool _karyakartaActivated = false;
+  final UnifiedSessionController _sessionController =
+      UnifiedSessionController.instance;
 
-  void _selectPortal(String portal) {
-    setState(() {
-      _activePortal = portal;
-    });
+  @override
+  void initState() {
+    super.initState();
+    _sessionController.bootstrap();
   }
 
   void _toggleTheme() {
     setState(() {
-      _themeMode = _themeMode == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark;
+      _themeMode =
+          _themeMode == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark;
     });
   }
 
@@ -47,83 +49,97 @@ class _RajtantraUnifiedAppState extends State<RajtantraUnifiedApp> {
 
   @override
   Widget build(BuildContext context) {
-    // 1. If Candidate Admin selected: render Candidate Theme & exact Candidate Experience
-    if (_activePortal == 'candidate') {
-      return MaterialApp(
-        title: 'INDIATA - Candidate War Room',
-        debugShowCheckedModeBanner: false,
-        themeMode: _themeMode,
-        theme: CandidateTheme.buildLightTheme(),
-        darkTheme: CandidateTheme.buildDarkTheme(),
-        home: _candidateLoggedIn
-            ? CandidateExperienceWrapper(
-                themeMode: _themeMode,
-                onToggleTheme: _toggleTheme,
-                onSignOut: () {
-                  setState(() {
-                    _candidateLoggedIn = false;
-                    _activePortal = 'select';
-                  });
-                },
-              )
-            : LoginScreen(
-                isDark: _themeMode == ThemeMode.dark,
-                onToggleTheme: _toggleTheme,
-                onLoginSuccess: () {
-                  setState(() {
-                    _candidateLoggedIn = true;
-                  });
-                },
-                onSwitchPortal: () => _selectPortal('select'),
-              ),
-      );
-    }
+    return AnimatedBuilder(
+      animation: _sessionController,
+      builder: (context, _) {
+        final session = _sessionController.session;
 
-    // 2. If Karyakarta selected: render Karyakarta Theme & exact Karyakarta Experience
-    if (_activePortal == 'karyakarta') {
-      return MaterialApp(
-        title: 'INDIATA - Karyakarta Field Worker',
-        debugShowCheckedModeBanner: false,
-        themeMode: _themeMode,
-        theme: PortalTokens.karyakarta(false).toMaterialTheme(),
-        darkTheme: PortalTokens.karyakarta(true).toMaterialTheme(),
-        home: _karyakartaActivated
-            ? KaryakartaExperienceWrapper(
-                themeMode: _themeMode,
-                onToggleTheme: _toggleTheme,
-                onSetTheme: _setTheme,
-                onSignOut: () {
-                  setState(() {
-                    _karyakartaActivated = false;
-                    _activePortal = 'select';
-                  });
-                },
-              )
-            : ActivationScreen(
-                isDark: _themeMode == ThemeMode.dark,
-                onActivated: () {
-                  setState(() {
-                    _karyakartaActivated = true;
-                  });
-                },
-                onSwitchPortal: () => _selectPortal('select'),
-              ),
-      );
-    }
+        if (_sessionController.isBootstrapping) {
+          return MaterialApp(
+            title: 'INDIATA',
+            debugShowCheckedModeBanner: false,
+            themeMode: _themeMode,
+            theme: CandidateTheme.buildLightTheme(),
+            darkTheme: CandidateTheme.buildDarkTheme(),
+            home: const Scaffold(
+              body: Center(child: CircularProgressIndicator()),
+            ),
+          );
+        }
 
-    // 3. Root Role Gateway: Select between Candidate and Karyakarta workspaces
-    return MaterialApp(
-      title: 'INDIATA - Unified Mobile App',
-      debugShowCheckedModeBanner: false,
-      themeMode: _themeMode,
-      theme: ThemeData.light(useMaterial3: true),
-      darkTheme: ThemeData.dark(useMaterial3: true),
-      home: UnifiedPortalGateway(
-        isDark: _themeMode == ThemeMode.dark,
-        onToggleTheme: _toggleTheme,
-        onSelectCandidate: () => _selectPortal('candidate'),
-        onSelectKaryakarta: () => _selectPortal('karyakarta'),
-      ),
+        if (session == null) {
+          return MaterialApp(
+            title: 'INDIATA - Sign In',
+            debugShowCheckedModeBanner: false,
+            themeMode: _themeMode,
+            theme: CandidateTheme.buildLightTheme(),
+            darkTheme: CandidateTheme.buildDarkTheme(),
+            home: UnifiedLoginScreen(
+              isDark: _themeMode == ThemeMode.dark,
+              onToggleTheme: _toggleTheme,
+            ),
+          );
+        }
+
+        if (!session.isActive) {
+          final gatedUser = CandidateUser(
+            id: session.id,
+            name: session.name,
+            mobile: session.phone,
+            email: session.email,
+            constituencyCode: '',
+            constituencyName: session.constituencyName,
+            partyName: 'INDIATA',
+            status: session.isPending
+                ? CandidateAccountStatus.pendingApproval
+                : CandidateAccountStatus.suspended,
+            token: '',
+            lastLoginAt: DateTime.now(),
+            organizationId: session.organizationId ?? '',
+          );
+          return MaterialApp(
+            title: 'INDIATA - Account Status',
+            debugShowCheckedModeBanner: false,
+            themeMode: _themeMode,
+            theme: CandidateTheme.buildLightTheme(),
+            darkTheme: CandidateTheme.buildDarkTheme(),
+            home: StatusGateScreen(
+              user: gatedUser,
+              onRefreshSuccess: () => _sessionController.refreshProfile(),
+              onLogout: () => _sessionController.logout(),
+            ),
+          );
+        }
+
+        if (session.isKaryakarta) {
+          return MaterialApp(
+            title: 'INDIATA - Karyakarta Field Worker',
+            debugShowCheckedModeBanner: false,
+            themeMode: _themeMode,
+            theme: PortalTokens.karyakarta(false).toMaterialTheme(),
+            darkTheme: PortalTokens.karyakarta(true).toMaterialTheme(),
+            home: KaryakartaExperienceWrapper(
+              themeMode: _themeMode,
+              onToggleTheme: _toggleTheme,
+              onSetTheme: _setTheme,
+              onSignOut: () => _sessionController.logout(),
+            ),
+          );
+        }
+
+        return MaterialApp(
+          title: 'INDIATA - Candidate War Room',
+          debugShowCheckedModeBanner: false,
+          themeMode: _themeMode,
+          theme: CandidateTheme.buildLightTheme(),
+          darkTheme: CandidateTheme.buildDarkTheme(),
+          home: CandidateExperienceWrapper(
+            themeMode: _themeMode,
+            onToggleTheme: _toggleTheme,
+            onSignOut: () => _sessionController.logout(),
+          ),
+        );
+      },
     );
   }
 }

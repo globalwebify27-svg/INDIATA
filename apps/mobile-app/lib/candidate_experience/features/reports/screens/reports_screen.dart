@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../shared/api/repositories/portal_repositories.dart';
 import '../../../core/theme/candidate_theme.dart';
 import '../models/report_model.dart';
 import '../data/reports_mock_data.dart';
@@ -191,8 +192,22 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 width: double.infinity,
                 height: 46,
                 child: ElevatedButton.icon(
-                  onPressed: () {
+                  onPressed: () async {
                     Navigator.pop(ctx);
+                    try {
+                      await PortalRepositoryRegistry
+                          .instance.dashboardCampaigns
+                          .exportReport({
+                        'categoryIndex': selectedExportCategory,
+                        'format': selectedFormat,
+                        'gender': genderFilter,
+                        'mobile': mobileFilter,
+                        'campaignStatus': campaignStatusFilter,
+                        'slipChannel': slipChannelFilter,
+                        'issueStatus': issueStatusFilter,
+                      });
+                    } catch (_) {}
+                    if (!mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
                         backgroundColor: widget.c.primary,
@@ -202,7 +217,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                "Generated and downloaded: Kasba_Peth_Category${selectedExportCategory + 1}_Dataset.$selectedFormat",
+                                "Exported Dataset ($selectedFormat): Category ${selectedExportCategory + 1}",
                                 style: const TextStyle(color: Colors.white, fontSize: 11.5),
                               ),
                             ),

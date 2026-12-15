@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../shared/api/repositories/portal_repositories.dart';
 import '../../../core/theme/candidate_theme.dart';
 import '../../voters/models/voter_model.dart';
 import '../../voters/data/voters_mock_data.dart';
@@ -28,6 +29,65 @@ class _OfficeIssuesScreenState extends State<OfficeIssuesScreen> {
 
   final List<GrievanceTicket> _tickets = List.from(OfficeIssuesMockData.tickets);
   final List<VisitorRecord> _visitors = List.from(OfficeIssuesMockData.visitorsToday);
+
+  @override
+  void initState() {
+    super.initState();
+    _loadLiveTickets();
+  }
+
+  Future<void> _loadLiveTickets() async {
+    try {
+      final res = await PortalRepositoryRegistry.instance.dashboardCampaigns
+          .fetchTickets();
+      final raw = res.data;
+      final list = raw is List
+          ? raw
+          : (raw is Map && raw['tickets'] is List
+              ? raw['tickets'] as List
+              : (raw is Map && raw['items'] is List ? raw['items'] as List : []));
+      if (mounted && list.isNotEmpty) {
+        setState(() {
+          _tickets
+            ..clear()
+            ..addAll(list.whereType<Map>().map((item) {
+              final st = (item['status'] ?? 'NEW').toString().toUpperCase();
+              final status = st.contains('CLOS')
+                  ? GrievanceStatus.closed
+                  : (st.contains('RESOLV')
+                      ? GrievanceStatus.resolved
+                      : (st.contains('PROG')
+                          ? GrievanceStatus.inProgress
+                          : GrievanceStatus.ticketNew));
+              final pr = (item['priority'] ?? 'HIGH').toString().toUpperCase();
+              final priority = pr.contains('CRIT')
+                  ? GrievancePriority.critical
+                  : (pr.contains('LOW')
+                      ? GrievancePriority.low
+                      : (pr.contains('MED')
+                          ? GrievancePriority.medium
+                          : GrievancePriority.high));
+              return GrievanceTicket(
+                id: (item['id'] ?? '').toString(),
+                citizenName: (item['citizenName'] ?? item['title'] ?? 'Citizen').toString(),
+                citizenPhone: (item['citizenPhone'] ?? '').toString(),
+                pethOrWard: (item['ward'] ?? item['pethOrWard'] ?? 'Constituency').toString(),
+                boothNumber: int.tryParse('${item['boothNumber'] ?? 101}') ?? 101,
+                category: GrievanceCategory.waterSupply,
+                title: (item['title'] ?? 'Citizen Issue').toString(),
+                description: (item['description'] ?? '').toString(),
+                priority: priority,
+                status: status,
+                assignedWorkerName: (item['assignedToName'] ?? 'Office Desk').toString(),
+                assignedWorkerPhone: (item['assignedToPhone'] ?? '').toString(),
+                createdAt: (item['createdAt'] ?? 'Today').toString(),
+                resolutionNotes: item['resolutionNotes']?.toString(),
+              );
+            }));
+        });
+      }
+    } catch (_) {}
+  }
 
   List<GrievanceTicket> get _filteredTickets {
     return _tickets.where((t) {

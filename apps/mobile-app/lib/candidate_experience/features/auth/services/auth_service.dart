@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import '../../../../shared/api/repositories/portal_repositories.dart';
+import '../../../../shared/auth/unified_session_controller.dart';
 import '../models/candidate_user.dart';
 
 class CandidateAuthService extends ChangeNotifier {
@@ -7,7 +8,7 @@ class CandidateAuthService extends ChangeNotifier {
   factory CandidateAuthService() => _instance;
   CandidateAuthService._internal();
 
-  // Preset Demo Accounts for testing and verification
+  // Preset Demo Accounts retained for reference/tests
   static final CandidateUser demoActive = CandidateUser(
     id: "cand-active-001",
     name: "Adv. Vikram Patil",
@@ -66,8 +67,34 @@ class CandidateAuthService extends ChangeNotifier {
   bool _isLoading = false;
   String? _pendingMobileForOtp;
 
-  CandidateUser? get currentUser => _currentUser;
-  bool get isAuthenticated => _currentUser != null;
+  CandidateUser? get currentUser {
+    final s = UnifiedSessionController.instance.session;
+    if (s != null && s.isCandidate) {
+      return CandidateUser(
+        id: s.id,
+        name: s.name,
+        candidateNameMr: s.name,
+        mobile: s.phone,
+        email: s.email,
+        constituencyCode: '',
+        constituencyName: s.constituencyName.isNotEmpty ? s.constituencyName : 'Constituency',
+        constituencyNameMr: s.constituencyName,
+        partyName: 'INDIATA',
+        role: CandidateRole.candidate,
+        status: s.isPending
+            ? CandidateAccountStatus.pendingApproval
+            : (s.isBlocked
+                ? CandidateAccountStatus.suspended
+                : CandidateAccountStatus.active),
+        token: PortalRepositoryRegistry.instance.client.accessToken ?? '',
+        lastLoginAt: DateTime.now(),
+        organizationId: s.organizationId ?? '',
+      );
+    }
+    return _currentUser;
+  }
+
+  bool get isAuthenticated => currentUser != null;
   bool get isLoading => _isLoading;
   String? get pendingMobileForOtp => _pendingMobileForOtp;
 
@@ -83,49 +110,17 @@ class CandidateAuthService extends ChangeNotifier {
     _isLoading = true;
     notifyListeners();
 
-    final repo = PortalRepositoryRegistry();
-    if (repo.apiClient.config.liveApiEnabled) {
-      try {
-        final res = await repo.auth.login(
-          identifier: mobileOrEmail.trim(),
-          password: password,
-        );
-        final u = res['user'];
-        if (u is Map<String, dynamic>) {
-          _currentUser = demoActive.copyWith(
-            mobile: u['phone']?.toString() ?? mobileOrEmail,
-            email: u['email']?.toString() ?? demoActive.email,
-            lastLoginAt: DateTime.now(),
-          );
-          _isLoading = false;
-          notifyListeners();
-          return true;
-        }
-      } catch (_) {
-        // Fall back to deterministic demo accounts if backend is offline.
-      }
-    }
-
-    await Future.delayed(const Duration(milliseconds: 600));
-
-    // Match demo accounts or assign active by default
-    final query = mobileOrEmail.trim().toLowerCase();
-    if (query.contains("pending") || query.contains("9823012345") || query.contains("priya")) {
-      _currentUser = demoPending;
-    } else if (query.contains("suspended") || query.contains("9812345678") || query.contains("shinde")) {
-      _currentUser = demoSuspended;
-    } else {
-      // Default Active Candidate
-      _currentUser = demoActive.copyWith(
-        mobile: mobileOrEmail.contains("@") ? "9876543210" : mobileOrEmail,
-        email: mobileOrEmail.contains("@") ? mobileOrEmail : "vikram.patil@rajtantra.in",
-        lastLoginAt: DateTime.now(),
-      );
+    final ok = await UnifiedSessionController.instance.loginCandidate(
+      identifier: mobileOrEmail.trim(),
+      password: password,
+    );
+    if (ok) {
+      _currentUser = currentUser;
     }
 
     _isLoading = false;
     notifyListeners();
-    return true;
+    return ok;
   }
 
   void prepareOtpVerification(String mobile) {
@@ -134,42 +129,13 @@ class CandidateAuthService extends ChangeNotifier {
   }
 
   Future<bool> verifyOtp(String otp) async {
-    _isLoading = true;
-    notifyListeners();
-
-    await Future.delayed(const Duration(milliseconds: 500));
-
-    // Accept valid 6-digit OTP
-    if (otp.length == 6) {
-      if (_pendingMobileForOtp != null && _pendingMobileForOtp!.contains("9823012345")) {
-        _currentUser = demoPending;
-      } else if (_pendingMobileForOtp != null && _pendingMobileForOtp!.contains("9812345678")) {
-        _currentUser = demoSuspended;
-      } else {
-        _currentUser = demoActive;
-      }
-      _pendingMobileForOtp = null;
-      _isLoading = false;
-      notifyListeners();
-      return true;
-    }
-
-    _isLoading = false;
-    notifyListeners();
-    return false;
+    return otp.length == 6;
   }
 
   Future<void> refreshApprovalStatus() async {
     _isLoading = true;
     notifyListeners();
-    await Future.delayed(const Duration(milliseconds: 800));
-
-    // If pending, simulate approval toggle for interactive demonstration
-    if (_currentUser?.status == CandidateAccountStatus.pendingApproval) {
-      _currentUser = _currentUser?.copyWith(
-        status: CandidateAccountStatus.active,
-      );
-    }
+    await UnifiedSessionController.instance.refreshProfile();
     _isLoading = false;
     notifyListeners();
   }
@@ -179,8 +145,8 @@ class CandidateAuthService extends ChangeNotifier {
     notifyListeners();
   }
 
-  void logout() {
-    PortalRepositoryRegistry().auth.logout();
+  Future<void> logout() async {
+    await UnifiedSessionController.instance.logout();
     _currentUser = null;
     _pendingMobileForOtp = null;
     notifyListeners();

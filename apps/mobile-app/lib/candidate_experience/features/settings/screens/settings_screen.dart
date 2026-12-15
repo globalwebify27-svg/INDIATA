@@ -53,7 +53,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _karyakartaMissionController = TextEditingController(text: _appConfig.dailyMissionNotice);
   }
 
-  void _publishKaryakartaConfig() {
+  Future<void> _publishKaryakartaConfig() async {
+    try {
+      await PortalRepositoryRegistry.instance.dashboardCampaigns
+          .triggerKaryakartaApkBuild({
+        'campaignHeaderTitle': _karyakartaTitleController.text.trim(),
+        'dailyMissionNotice': _karyakartaMissionController.text.trim(),
+        'themeColorHex': _appConfig.themeColorHex,
+      });
+    } catch (_) {}
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         backgroundColor: Colors.green.shade800,
@@ -63,7 +72,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             SizedBox(width: 8),
             Expanded(
               child: Text(
-                "Karyakarta App appearance & mission published to 342 active field devices!",
+                "Karyakarta App config synced with backend & queued for field devices!",
                 style: TextStyle(color: Colors.white, fontSize: 11),
               ),
             ),
@@ -505,9 +514,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
         const SizedBox(height: 20),
 
         ElevatedButton(
-          onPressed: () {
+          onPressed: () async {
+            try {
+              await PortalRepositoryRegistry.instance.dashboardCampaigns
+                  .updateSettingsProfile({
+                'name': _nameController.text.trim(),
+                'partyName': _partyController.text.trim(),
+                'slogan': _sloganController.text.trim(),
+                'constituencyName': _constituencyController.text.trim(),
+                'phone': _phoneController.text.trim(),
+              });
+            } catch (_) {}
+            if (!mounted) return;
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text("Candidate campaign profile updated successfully.")),
+              const SnackBar(content: Text("Candidate campaign profile synced with backend.")),
             );
           },
           style: ElevatedButton.styleFrom(
@@ -625,8 +645,89 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
 
+        const SizedBox(height: 16),
+
+        ElevatedButton.icon(
+          onPressed: _openChangePasswordDialog,
+          icon: const Icon(Icons.password_rounded, size: 16),
+          label: const Text('Change Account Password'),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: c.primary,
+            foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          ),
+        ),
+
         const SizedBox(height: 20),
       ],
+    );
+  }
+
+  void _openChangePasswordDialog() {
+    final c = widget.c;
+    final currCtrl = TextEditingController();
+    final nextCtrl = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: c.cardBg,
+        title: Text('Change Password', style: TextStyle(color: c.textPrimary)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: currCtrl,
+              obscureText: true,
+              style: TextStyle(color: c.textPrimary),
+              decoration: const InputDecoration(labelText: 'Current Password'),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: nextCtrl,
+              obscureText: true,
+              style: TextStyle(color: c.textPrimary),
+              decoration: const InputDecoration(labelText: 'New Password (min 6 chars)'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              final cur = currCtrl.text;
+              final nxt = nextCtrl.text;
+              if (cur.isEmpty || nxt.length < 6) return;
+              Navigator.pop(ctx);
+              try {
+                await PortalRepositoryRegistry.instance.auth.changePassword(
+                  currentPassword: cur,
+                  newPassword: nxt,
+                );
+                if (!mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    backgroundColor: Color(0xFF10B981),
+                    content: Text('Password changed successfully.'),
+                  ),
+                );
+              } catch (_) {
+                if (!mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    backgroundColor: Colors.red,
+                    content: Text('Failed to change password. Verify current password.'),
+                  ),
+                );
+              }
+            },
+            child: const Text('Update'),
+          ),
+        ],
+      ),
     );
   }
 

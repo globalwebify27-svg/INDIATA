@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../shared/api/repositories/portal_repositories.dart';
 import '../../../core/theme/candidate_theme.dart';
 import '../models/office_issue_model.dart';
 
@@ -65,7 +66,7 @@ class _AddGrievanceSheetState extends State<AddGrievanceSheet> {
     {"name": "Adv. Kulkarni (Legal Cell)", "phone": "+91 98221 88990"},
   ];
 
-  void _handleSubmit() {
+  Future<void> _handleSubmit() async {
     if (_nameController.text.trim().isEmpty || _titleController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text("Please fill in Citizen Name and Issue Title.")),
@@ -73,8 +74,28 @@ class _AddGrievanceSheetState extends State<AddGrievanceSheet> {
       return;
     }
 
+    String createdId = "GRV-${1045 + DateTime.now().millisecond % 50}";
+    try {
+      final res = await PortalRepositoryRegistry.instance.dashboardCampaigns
+          .createTicket({
+        'citizenName': _nameController.text.trim(),
+        'citizenPhone': _phoneController.text.trim().isEmpty
+            ? '+91 98000 00000'
+            : _phoneController.text.trim(),
+        'ward': _pethController.text.trim(),
+        'boothNumber': int.tryParse(_boothController.text.trim()) ?? 1,
+        'category': _category.name.toUpperCase(),
+        'priority': _priority.name.toUpperCase(),
+        'title': _titleController.text.trim(),
+        'description': _descriptionController.text.trim(),
+      });
+      if (res.data is Map && (res.data as Map)['id'] != null) {
+        createdId = (res.data as Map)['id'].toString();
+      }
+    } catch (_) {}
+
     final newTicket = GrievanceTicket(
-      id: "GRV-${1045 + DateTime.now().millisecond % 50}",
+      id: createdId,
       citizenName: _nameController.text.trim(),
       citizenPhone: _phoneController.text.trim().isEmpty ? "+91 98000 00000" : _phoneController.text.trim(),
       pethOrWard: _pethController.text.trim(),

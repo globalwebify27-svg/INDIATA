@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'portal_http_transport.dart';
-import 'portal_http_transport_stub.dart'
-    if (dart.library.io) 'portal_http_transport_io.dart';
+import 'portal_http_transport_http.dart';
 
 /// Runtime environment & live-API configuration matching `apps/web/src/lib/api-client.ts`.
 class PortalApiConfig {
@@ -17,15 +17,20 @@ class PortalApiConfig {
     bool? liveApiEnabled,
   })  : baseUrl = normalizeBaseUrl(
           baseUrl ??
-              (envApiUrl.isNotEmpty
-                  ? envApiUrl
-                  : 'http://localhost:4000/api/v1'),
+              (envApiUrl.isNotEmpty ? envApiUrl : defaultBaseUrl()),
         ),
-        liveApiEnabled = liveApiEnabled ?? envApiUrl.isNotEmpty;
+        liveApiEnabled = liveApiEnabled ?? true;
+
+  static String defaultBaseUrl() {
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      return 'http://10.0.2.2:4000/api/v1';
+    }
+    return 'http://localhost:4000/api/v1';
+  }
 
   static String normalizeBaseUrl(String raw) {
     final trimmed = raw.trim();
-    if (trimmed.isEmpty) return 'http://localhost:4000/api/v1';
+    if (trimmed.isEmpty) return defaultBaseUrl();
     return trimmed.endsWith('/')
         ? trimmed.substring(0, trimmed.length - 1)
         : trimmed;
@@ -140,6 +145,13 @@ class PortalApiClient {
     Map<String, String>? queryParams,
   }) =>
       request('PATCH', endpoint, body: body, queryParams: queryParams);
+
+  Future<PortalApiResponse<dynamic>> put(
+    String endpoint, {
+    Map<String, dynamic>? body,
+    Map<String, String>? queryParams,
+  }) =>
+      request('PUT', endpoint, body: body, queryParams: queryParams);
 
   Future<PortalApiResponse<dynamic>> request(
     String method,

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../shared/api/repositories/portal_repositories.dart';
 import '../../../core/theme/candidate_theme.dart';
 import '../models/karyakarta_model.dart';
 import '../data/karyakarta_mock_data.dart';
@@ -63,9 +64,23 @@ class _KaryakartaListScreenState extends State<KaryakartaListScreen> {
                       children: [
                         Text("UNIQUE KEY", style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: c.textMuted)),
                         GestureDetector(
-                          onTap: () => setDialogState(() {
-                            _uniqueKey = "KAS${100 + (DateTime.now().millisecond % 899)}";
-                          }),
+                          onTap: () async {
+                            try {
+                              final res = await PortalRepositoryRegistry.instance.workforce
+                                  .rotateWorkforceKeys(keyType: 'UNIQUE');
+                              final kd = res.data is Map ? Map<String, dynamic>.from(res.data as Map) : {};
+                              if (!dCtx.mounted) return;
+                              setDialogState(() {
+                                _uniqueKey = (kd['uniqueKey'] ?? _uniqueKey).toString();
+                              });
+                              if (mounted) setState(() {});
+                            } catch (_) {
+                              if (!mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('Failed to rotate Unique Key on server.')),
+                              );
+                            }
+                          },
                           child: Text("Regenerate", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: c.primary)),
                         ),
                       ],
@@ -91,9 +106,23 @@ class _KaryakartaListScreenState extends State<KaryakartaListScreen> {
                       children: [
                         Text("REACTIVATION KEY", style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: c.textMuted)),
                         GestureDetector(
-                          onTap: () => setDialogState(() {
-                            _reactivationKey = "${100000 + (DateTime.now().millisecondsSinceEpoch % 899999)}";
-                          }),
+                          onTap: () async {
+                            try {
+                              final res = await PortalRepositoryRegistry.instance.workforce
+                                  .rotateWorkforceKeys(keyType: 'REACTIVATION');
+                              final kd = res.data is Map ? Map<String, dynamic>.from(res.data as Map) : {};
+                              if (!dCtx.mounted) return;
+                              setDialogState(() {
+                                _reactivationKey = (kd['reactivationKey'] ?? _reactivationKey).toString();
+                              });
+                              if (mounted) setState(() {});
+                            } catch (_) {
+                              if (!mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('Failed to rotate Reactivation Key on server.')),
+                              );
+                            }
+                          },
                           child: Text("Regenerate", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: c.primary)),
                         ),
                       ],
@@ -120,6 +149,58 @@ class _KaryakartaListScreenState extends State<KaryakartaListScreen> {
   void initState() {
     super.initState();
     _workers = List.from(KaryakartaMockData.karyakartas);
+    _loadLiveWorkforceAndKeys();
+  }
+
+  Future<void> _loadLiveWorkforceAndKeys() async {
+    try {
+      final wf = PortalRepositoryRegistry.instance.workforce;
+      final keysRes = await wf.fetchWorkforceKeys();
+      final kd = keysRes.data is Map ? Map<String, dynamic>.from(keysRes.data as Map) : {};
+      if (mounted && (kd['uniqueKey'] != null || kd['reactivationKey'] != null)) {
+        setState(() {
+          if (kd['uniqueKey'] != null) _uniqueKey = kd['uniqueKey'].toString();
+          if (kd['reactivationKey'] != null) _reactivationKey = kd['reactivationKey'].toString();
+        });
+      }
+    } catch (_) {}
+
+    try {
+      final wfRes = await PortalRepositoryRegistry.instance.workforce.fetchWorkforce();
+      final raw = wfRes.data;
+      final list = raw is List ? raw : (raw is Map && raw['items'] is List ? raw['items'] as List : []);
+      if (mounted && list.isNotEmpty) {
+        setState(() {
+          _workers = list.whereType<Map>().map((item) {
+            final booths = item['assignedBooths'] is List ? item['assignedBooths'] as List : const [];
+            final boothNum = booths.isNotEmpty ? (int.tryParse(booths.first.toString()) ?? 101) : 101;
+            final statusStr = (item['status'] ?? 'ACTIVE').toString().toUpperCase();
+            final status = statusStr == 'INACTIVE' || statusStr == 'SUSPENDED'
+                ? KaryakartaStatus.offDuty
+                : KaryakartaStatus.onDuty;
+            return KaryakartaModel(
+              id: (item['id'] ?? '').toString(),
+              name: (item['name'] ?? 'Karyakarta').toString(),
+              nameMr: (item['name'] ?? 'कार्यकर्ता').toString(),
+              mobile: (item['phone'] ?? '').toString(),
+              email: (item['email'] ?? '').toString(),
+              role: KaryakartaRole.fieldSurveyor,
+              status: status,
+              assignedBooth: boothNum,
+              assignedPrabhaag: 14,
+              targetSurveys: 1200,
+              completedSurveys: int.tryParse('${item['surveysCompletedCount'] ?? 0}') ?? 0,
+              todaySurveys: 0,
+              distributedSlips: int.tryParse('${item['slipsDispatchedCount'] ?? 0}') ?? 0,
+              totalSlips: 1200,
+              lastActiveLocation: (item['prabhaag'] ?? 'Assigned Sector').toString(),
+              lastActiveTime: status == KaryakartaStatus.onDuty ? 'Active' : 'Inactive',
+              isAlertInactive: status != KaryakartaStatus.onDuty,
+            );
+          }).toList();
+        });
+      }
+    } catch (_) {}
   }
 
   @override

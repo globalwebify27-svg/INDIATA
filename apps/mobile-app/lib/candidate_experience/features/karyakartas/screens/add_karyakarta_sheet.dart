@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../../../shared/api/portal_api_client.dart';
+import '../../../../shared/api/repositories/portal_repositories.dart';
 import '../../../core/theme/candidate_theme.dart';
 import '../models/karyakarta_model.dart';
 
@@ -35,6 +37,7 @@ class _AddKaryakartaSheetState extends State<AddKaryakartaSheet> {
   final _boothController = TextEditingController(text: "101");
   KaryakartaRole _selectedRole = KaryakartaRole.fieldSurveyor;
   bool _sendInviteWhatsApp = true;
+  bool _isSubmitting = false;
   final Set<String> _extraPermissions = {};
   static const Map<String, String> _permissionLabels = {
     'EXPENSE_MANAGEMENT': 'ECI Expense Tracker & DPDP',
@@ -52,7 +55,8 @@ class _AddKaryakartaSheetState extends State<AddKaryakartaSheet> {
     super.dispose();
   }
 
-  void _handleSubmit() {
+  Future<void> _handleSubmit() async {
+    if (_isSubmitting) return;
     final name = _nameController.text.trim();
     final mobile = _mobileController.text.trim();
     final booth = int.tryParse(_boothController.text.trim()) ?? 101;
@@ -64,12 +68,40 @@ class _AddKaryakartaSheetState extends State<AddKaryakartaSheet> {
       return;
     }
 
+    setState(() => _isSubmitting = true);
+    String createdId = "KAR-${booth.toString().padLeft(3, '0')}-${DateTime.now().millisecond}";
+    final email = "$name@rajtantra.in".toLowerCase().replaceAll(" ", ".");
+
+    try {
+      final res = await PortalRepositoryRegistry.instance.workforce.createWorkforceUser({
+        'name': name,
+        'phone': mobile,
+        'email': email,
+        'assignedBooths': [booth],
+        'extraPermissions': _extraPermissions.toList(),
+        'sendWhatsappInvite': _sendInviteWhatsApp,
+      });
+      if (res.data is Map && (res.data as Map)['id'] != null) {
+        createdId = (res.data as Map)['id'].toString();
+      }
+    } on PortalApiException catch (e) {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(backgroundColor: Colors.red, content: Text(e.message)),
+        );
+      }
+      return;
+    } catch (_) {
+      // Allow UI callback if running in offline mock test mode
+    }
+
     final newWorker = KaryakartaModel(
-      id: "KAR-${booth.toString().padLeft(3, '0')}-${DateTime.now().millisecond}",
+      id: createdId,
       name: name,
       nameMr: _nameMrController.text.trim().isNotEmpty ? _nameMrController.text.trim() : name,
       mobile: mobile,
-      email: "$name@rajtantra.in".toLowerCase().replaceAll(" ", "."),
+      email: email,
       role: _selectedRole,
       status: KaryakartaStatus.onDuty,
       assignedBooth: booth,
@@ -84,13 +116,15 @@ class _AddKaryakartaSheetState extends State<AddKaryakartaSheet> {
       isAlertInactive: false,
     );
 
+    if (!mounted) return;
+    setState(() => _isSubmitting = false);
     widget.onWorkerAdded(newWorker);
     Navigator.pop(context);
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         backgroundColor: const Color(0xFF10B981),
-        content: Text("🎉 Added $name to Booth #$booth! Welcome invite sent via WhatsApp."),
+        content: Text("Added $name to Booth #$booth!"),
       ),
     );
   }

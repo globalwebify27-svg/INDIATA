@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../shared/api/repositories/portal_repositories.dart';
 import '../../core/theme/candidate_theme.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/components/status_pill.dart';
@@ -38,25 +39,66 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void initState() {
     super.initState();
     _kpis = DashboardMockData.defaultKPIs;
+    _fetchLiveDashboardStats();
+  }
+
+  Future<void> _fetchLiveDashboardStats() async {
+    try {
+      final statsRes = await PortalRepositoryRegistry.instance.voters.fetchStats();
+      final raw = statsRes.data;
+      if (raw is Map && mounted) {
+        final d = Map<String, dynamic>.from(raw);
+        final total = int.tryParse('${d['totalVoters'] ?? d['total'] ?? 0}') ?? 0;
+        if (total > 0) {
+          final surveyed = int.tryParse('${d['surveysCompleted'] ?? d['surveyed'] ?? _kpis.surveysCompleted}') ?? _kpis.surveysCompleted;
+          setState(() {
+            _kpis = TelemetryKPIs(
+              totalVoters: total,
+              maleVoters: int.tryParse('${d['maleVoters'] ?? d['male'] ?? _kpis.maleVoters}') ?? _kpis.maleVoters,
+              femaleVoters: int.tryParse('${d['femaleVoters'] ?? d['female'] ?? _kpis.femaleVoters}') ?? _kpis.femaleVoters,
+              otherVoters: int.tryParse('${d['otherVoters'] ?? d['other'] ?? _kpis.otherVoters}') ?? _kpis.otherVoters,
+              totalBooths: int.tryParse('${d['totalBooths'] ?? _kpis.totalBooths}') ?? _kpis.totalBooths,
+              totalKaryakartas: int.tryParse('${d['totalKaryakartas'] ?? _kpis.totalKaryakartas}') ?? _kpis.totalKaryakartas,
+              activeKaryakartas: int.tryParse('${d['activeKaryakartas'] ?? _kpis.activeKaryakartas}') ?? _kpis.activeKaryakartas,
+              surveysCompleted: surveyed,
+              surveyCoveragePct: total > 0 ? (surveyed / total) * 100 : _kpis.surveyCoveragePct,
+              favorableSupporters: int.tryParse('${d['favorableSupporters'] ?? d['supporters'] ?? _kpis.favorableSupporters}') ?? _kpis.favorableSupporters,
+              swingVoters: int.tryParse('${d['swingVoters'] ?? d['neutral'] ?? _kpis.swingVoters}') ?? _kpis.swingVoters,
+              oppositionVoters: int.tryParse('${d['oppositionVoters'] ?? d['opposition'] ?? _kpis.oppositionVoters}') ?? _kpis.oppositionVoters,
+              criticalBattlegroundBooths: _kpis.criticalBattlegroundBooths,
+              safeBooths: _kpis.safeBooths,
+              weakBooths: _kpis.weakBooths,
+              openTickets: int.tryParse('${d['openTickets'] ?? _kpis.openTickets}') ?? _kpis.openTickets,
+              urgentTickets: int.tryParse('${d['urgentTickets'] ?? _kpis.urgentTickets}') ?? _kpis.urgentTickets,
+              voterSlipsDistributed: int.tryParse('${d['voterSlipsDistributed'] ?? _kpis.voterSlipsDistributed}') ?? _kpis.voterSlipsDistributed,
+              pendingUpdateRequests: int.tryParse('${d['pendingUpdateRequests'] ?? _kpis.pendingUpdateRequests}') ?? _kpis.pendingUpdateRequests,
+              whatsappBroadcasts: _kpis.whatsappBroadcasts,
+              aiVoiceCalls: _kpis.aiVoiceCalls,
+              projectedTurnoutPct: _kpis.projectedTurnoutPct,
+            );
+            _lastSyncTime = DateTime.now();
+          });
+        }
+      }
+    } catch (_) {}
   }
 
   Future<void> _handleRefresh() async {
     setState(() => _isRefreshing = true);
-    await Future.delayed(const Duration(milliseconds: 700));
+    await _fetchLiveDashboardStats();
+    if (!mounted) return;
     setState(() {
       _lastSyncTime = DateTime.now();
       _isRefreshing = false;
     });
 
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          backgroundColor: const Color(0xFF10B981),
-          content: Text("War Room telemetry synced with central cluster at ${_formatTime(_lastSyncTime)}"),
-          duration: const Duration(seconds: 2),
-        ),
-      );
-    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor: const Color(0xFF10B981),
+        content: Text("War Room telemetry synced at ${_formatTime(_lastSyncTime)}"),
+        duration: const Duration(seconds: 2),
+      ),
+    );
   }
 
   String _formatTime(DateTime dt) {
@@ -173,10 +215,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
               leading: const Icon(Icons.picture_as_pdf_outlined, color: Colors.red),
               title: const Text("Daily Candidate EOD Brief (PDF)"),
               subtitle: const Text("High-resolution print-ready dossier for core strategy meeting"),
-              onTap: () {
+              onTap: () async {
                 Navigator.pop(ctx);
+                try {
+                  await PortalRepositoryRegistry.instance.dashboardCampaigns
+                      .exportReport({'reportId': 'eod-brief', 'format': 'PDF'});
+                } catch (_) {}
+                if (!mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text("Generating Candidate EOD Briefing PDF...")),
+                  const SnackBar(content: Text("Requested Candidate EOD Briefing PDF export.")),
                 );
               },
             ),
@@ -184,10 +231,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
               leading: const Icon(Icons.table_chart_outlined, color: Colors.green),
               title: const Text("Constituency Booth Telemetry (CSV)"),
               subtitle: const Text("Raw demographic & swing voter numbers for external analysis"),
-              onTap: () {
+              onTap: () async {
                 Navigator.pop(ctx);
+                try {
+                  await PortalRepositoryRegistry.instance.dashboardCampaigns
+                      .exportReport({'reportId': 'booth-telemetry', 'format': 'CSV'});
+                } catch (_) {}
+                if (!mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text("Exporting Booth Telemetry CSV...")),
+                  const SnackBar(content: Text("Requested Booth Telemetry CSV export.")),
                 );
               },
             ),

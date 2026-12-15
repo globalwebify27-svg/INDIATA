@@ -1,10 +1,14 @@
 import '../../design_system/portal_tokens.dart';
 import '../portal_api_client.dart';
+import 'workforce_repository.dart';
+import 'notifications_repository.dart';
+import 'dashboard_campaigns_repository.dart';
 
 /// Singleton registry holding shared live API client + repositories across Candidate & Karyakarta portals.
 class PortalRepositoryRegistry {
   static final PortalRepositoryRegistry _instance =
       PortalRepositoryRegistry._internal();
+  static PortalRepositoryRegistry get instance => _instance;
   factory PortalRepositoryRegistry() => _instance;
 
   PortalRepositoryRegistry._internal()
@@ -13,10 +17,14 @@ class PortalRepositoryRegistry {
   }
 
   PortalApiClient apiClient;
+  PortalApiClient get client => apiClient;
   late AuthRepository auth;
   late VoterRepository voters;
   late PollingRepository polling;
   late OperationsRepository operations;
+  late WorkforceRepository workforce;
+  late NotificationsRepository notifications;
+  late DashboardCampaignsRepository dashboardCampaigns;
 
   void configure({
     required String baseUrl,
@@ -40,6 +48,9 @@ class PortalRepositoryRegistry {
     voters = VoterRepository(apiClient);
     polling = PollingRepository(apiClient);
     operations = OperationsRepository(apiClient);
+    workforce = WorkforceRepository(apiClient);
+    notifications = NotificationsRepository(apiClient);
+    dashboardCampaigns = DashboardCampaignsRepository(apiClient);
   }
 }
 
@@ -73,25 +84,84 @@ class AuthRepository {
   }
 
   Future<Map<String, dynamic>> activateKaryakarta({
-    required String activationCode,
-    String? deviceId,
+    required String activationKey,
+    String keyType = 'AUTO',
+    String? phone,
+    String? deviceUuid,
   }) async {
     final res = await client.post(
       '/auth/karyakarta/activate',
       body: {
-        'activationCode': activationCode,
-        if (deviceId != null) 'deviceId': deviceId,
+        'activationKey': activationKey.trim(),
+        'keyType': keyType,
+        if (phone != null && phone.trim().isNotEmpty) 'phone': phone.trim(),
+        if (deviceUuid != null && deviceUuid.isNotEmpty)
+          'deviceUuid': deviceUuid,
       },
       skipAuth: true,
     );
     final payload = Map<String, dynamic>.from(
         res.data is Map ? res.data as Map : <String, dynamic>{});
-    final accessToken = payload['accessToken']?.toString();
-    final refreshToken = payload['refreshToken']?.toString();
+    final tokens = payload['tokens'] is Map
+        ? Map<String, dynamic>.from(payload['tokens'] as Map)
+        : payload;
+    final accessToken = tokens['accessToken']?.toString();
+    final refreshToken = tokens['refreshToken']?.toString();
     if (accessToken != null && accessToken.isNotEmpty) {
       client.setSession(accessToken: accessToken, refreshToken: refreshToken);
     }
     return payload;
+  }
+
+  Future<Map<String, dynamic>> forgotPassword({
+    required String identifier,
+  }) async {
+    final res = await client.post(
+      '/auth/forgot-password',
+      body: {'identifier': identifier.trim()},
+      skipAuth: true,
+    );
+    return Map<String, dynamic>.from(
+        res.data is Map ? res.data as Map : <String, dynamic>{});
+  }
+
+  Future<Map<String, dynamic>> resetPassword({
+    required String identifier,
+    required String otp,
+    required String newPassword,
+  }) async {
+    final res = await client.post(
+      '/auth/reset-password',
+      body: {
+        'identifier': identifier.trim(),
+        'otp': otp.trim(),
+        'newPassword': newPassword,
+      },
+      skipAuth: true,
+    );
+    return Map<String, dynamic>.from(
+        res.data is Map ? res.data as Map : <String, dynamic>{});
+  }
+
+  Future<Map<String, dynamic>> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    final res = await client.post(
+      '/auth/change-password',
+      body: {
+        'currentPassword': currentPassword,
+        'newPassword': newPassword,
+      },
+    );
+    return Map<String, dynamic>.from(
+        res.data is Map ? res.data as Map : <String, dynamic>{});
+  }
+
+  Future<Map<String, dynamic>> fetchKaryakartaAppConfig() async {
+    final res = await client.get('/karyakarta/app-config');
+    return Map<String, dynamic>.from(
+        res.data is Map ? res.data as Map : <String, dynamic>{});
   }
 
   Future<Map<String, dynamic>> fetchMe() async {
@@ -195,6 +265,21 @@ class VoterRepository {
             'reason': correctionReason,
         },
       );
+
+  Future<PortalApiResponse<dynamic>> createVoter(Map<String, dynamic> body) =>
+      client.post('/voters', body: body);
+
+  Future<PortalApiResponse<dynamic>> updateVoterProfile(
+    String voterId,
+    Map<String, dynamic> body,
+  ) =>
+      client.patch('/voters/$voterId', body: body);
+
+  Future<PortalApiResponse<dynamic>> addVoterNote(
+    String voterId,
+    String note,
+  ) =>
+      client.post('/voters/$voterId/notes', body: {'note': note});
 }
 
 /// Live Polling & Queue endpoints mapped to `polling.controller.ts` & `polling-queue.controller.ts`.

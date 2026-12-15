@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../api/repositories/portal_repositories.dart';
 import '../design_system/portal_tokens.dart';
 
 class SharedPhoneBookContact {
@@ -113,6 +114,36 @@ class _SharedPhoneBookViewState extends State<SharedPhoneBookView> {
   void initState() {
     super.initState();
     _contacts = List.from(widget.initialContacts);
+    _syncLiveContacts();
+  }
+
+  Future<void> _syncLiveContacts() async {
+    final repo = PortalRepositoryRegistry.instance;
+    if (!repo.client.hasSession) return;
+    try {
+      final res = await repo.operations.fetchPhoneBookContacts();
+      final raw = res.data;
+      final list = raw is List
+          ? raw
+          : (raw is Map && raw['items'] is List ? raw['items'] as List : []);
+      if (mounted && list.isNotEmpty) {
+        setState(() {
+          _contacts = list.whereType<Map>().map((m) {
+            return SharedPhoneBookContact(
+              id: (m['id'] ?? '').toString(),
+              name: (m['name'] ?? 'Contact').toString(),
+              phone: (m['phone'] ?? '').toString(),
+              subtitle: (m['notes'] ?? m['subtitle'] ?? 'Synced Contact').toString(),
+              category: m['isMappedToVoter'] == true ? 'Voter Directory' : 'Unmapped',
+              ownerRole: (m['ownerRole'] ?? 'CANDIDATE').toString(),
+              syncedFrom: (m['syncedFrom'] ?? 'Live Backend').toString(),
+              isMappedToVoter: m['isMappedToVoter'] == true,
+              boothNumber: (m['boothNumber'] ?? '101').toString(),
+            );
+          }).toList();
+        });
+      }
+    } catch (_) {}
   }
 
   void _openAddManualModal() {
@@ -196,21 +227,35 @@ class _SharedPhoneBookViewState extends State<SharedPhoneBookView> {
               ),
               const SizedBox(height: 10),
               ElevatedButton(
-                onPressed: () {
+                onPressed: () async {
                   if (nameCtrl.text.trim().isEmpty ||
                       phoneCtrl.text.trim().isEmpty) {
                     return;
                   }
+                  final name = nameCtrl.text.trim();
+                  final phone = phoneCtrl.text.trim();
+                  final note = noteCtrl.text.trim();
+                  final booth = boothCtrl.text.trim();
+                  try {
+                    await PortalRepositoryRegistry.instance.operations
+                        .createManualContact(
+                      name: name,
+                      phone: phone,
+                      boothNumber: booth,
+                      notes: note,
+                    );
+                  } catch (_) {}
+                  if (!mounted) return;
                   setState(() {
                     _contacts.insert(
                       0,
                       SharedPhoneBookContact(
                         id: 'pb-${DateTime.now().millisecondsSinceEpoch}',
-                        name: nameCtrl.text.trim(),
-                        phone: phoneCtrl.text.trim(),
-                        subtitle: noteCtrl.text.trim().isEmpty
+                        name: name,
+                        phone: phone,
+                        subtitle: note.isEmpty
                             ? 'Manual Phone Book Entry'
-                            : noteCtrl.text.trim(),
+                            : note,
                         category: mapped ? 'Voter Directory' : 'Unmapped',
                         ownerRole:
                             widget.isCandidateMode ? 'CANDIDATE' : 'KARYAKARTA',
@@ -218,7 +263,7 @@ class _SharedPhoneBookViewState extends State<SharedPhoneBookView> {
                             ? 'Candidate Directory'
                             : 'Karyakarta Sync',
                         isMappedToVoter: mapped,
-                        boothNumber: boothCtrl.text.trim(),
+                        boothNumber: booth,
                       ),
                     );
                   });

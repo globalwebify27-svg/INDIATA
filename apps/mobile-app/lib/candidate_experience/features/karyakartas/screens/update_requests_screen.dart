@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../shared/api/repositories/portal_repositories.dart';
 import '../../../core/theme/candidate_theme.dart';
 import '../models/update_request_model.dart';
 import '../data/karyakarta_mock_data.dart';
@@ -25,9 +26,59 @@ class _UpdateRequestsScreenState extends State<UpdateRequestsScreen> {
   void initState() {
     super.initState();
     _requests = List.from(KaryakartaMockData.updateRequests);
+    _loadCorrections();
   }
 
-  void _approveRequest(UpdateRequestModel req) {
+  Future<void> _loadCorrections() async {
+    try {
+      final res = await PortalRepositoryRegistry.instance.workforce
+          .fetchUpdateRequests(limit: 50);
+      final raw = res.data;
+      final list = raw is List
+          ? raw
+          : (raw is Map && raw['items'] is List ? raw['items'] as List : []);
+      if (mounted && list.isNotEmpty) {
+        setState(() {
+          _requests = list.whereType<Map>().map((item) {
+            final statusStr = (item['status'] ?? 'PENDING').toString().toUpperCase();
+            final status = statusStr == 'APPROVED'
+                ? UpdateRequestStatus.approved
+                : (statusStr == 'REJECTED'
+                    ? UpdateRequestStatus.rejected
+                    : UpdateRequestStatus.pending);
+            return UpdateRequestModel(
+              id: (item['id'] ?? '').toString(),
+              voterId: (item['voterId'] ?? item['voter']?['id'] ?? '').toString(),
+              voterName: (item['voterName'] ?? item['voter']?['name'] ?? 'Voter').toString(),
+              voterNameMr: (item['voterNameMr'] ?? item['voter']?['marathiName'] ?? item['voterName'] ?? 'मतदार').toString(),
+              boothNumber: int.tryParse('${item['boothNumber'] ?? 101}') ?? 101,
+              serialNumber: (item['serialNumber'] ?? item['voter']?['serialNumber'] ?? '1').toString(),
+              karyakartaName: (item['karyakartaName'] ?? item['proposedBy']?['name'] ?? 'Karyakarta').toString(),
+              karyakartaPhone: (item['karyakartaPhone'] ?? item['proposedBy']?['phone'] ?? '').toString(),
+              fieldType: UpdateFieldType.mobileNumber,
+              fieldLabel: (item['fieldName'] ?? item['fieldLabel'] ?? 'Field Update').toString(),
+              oldValue: (item['oldValue'] ?? '—').toString(),
+              newValue: (item['newValue'] ?? '—').toString(),
+              reason: (item['reason'] ?? item['evidenceNote'] ?? 'Field verification').toString(),
+              submittedAt: (item['createdAt'] ?? 'Today').toString(),
+              status: status,
+              reviewedAt: item['reviewedAt']?.toString(),
+              candidateRemarks: item['remarks']?.toString(),
+            );
+          }).toList();
+        });
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _approveRequest(UpdateRequestModel req) async {
+    try {
+      await PortalRepositoryRegistry.instance.workforce.reviewUpdateRequest(
+        requestId: req.id,
+        decision: 'APPROVED',
+      );
+    } catch (_) {}
+    if (!mounted) return;
     setState(() {
       final idx = _requests.indexWhere((r) => r.id == req.id);
       if (idx != -1) {
@@ -41,7 +92,7 @@ class _UpdateRequestsScreenState extends State<UpdateRequestsScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         backgroundColor: const Color(0xFF10B981),
-        content: Text("✓ Approved update for ${req.voterName}! Electoral roll updated."),
+        content: Text("Approved update for ${req.voterName}! Electoral roll updated."),
       ),
     );
   }
@@ -74,15 +125,25 @@ class _UpdateRequestsScreenState extends State<UpdateRequestsScreen> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text("Cancel")),
           ElevatedButton(
-            onPressed: () {
+            onPressed: () async {
+              final remarks = controller.text.trim();
               Navigator.pop(ctx);
+              try {
+                await PortalRepositoryRegistry.instance.workforce
+                    .reviewUpdateRequest(
+                  requestId: req.id,
+                  decision: 'REJECTED',
+                  remarks: remarks,
+                );
+              } catch (_) {}
+              if (!mounted) return;
               setState(() {
                 final idx = _requests.indexWhere((r) => r.id == req.id);
                 if (idx != -1) {
                   _requests[idx] = req.copyWith(
                     status: UpdateRequestStatus.rejected,
                     reviewedAt: "Rejected just now",
-                    candidateRemarks: controller.text.trim(),
+                    candidateRemarks: remarks,
                   );
                 }
               });

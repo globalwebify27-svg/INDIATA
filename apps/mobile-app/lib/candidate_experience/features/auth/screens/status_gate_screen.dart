@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../shared/auth/unified_session_controller.dart';
 import '../../../core/theme/candidate_theme.dart';
 import '../models/candidate_user.dart';
 import '../services/auth_service.dart';
@@ -25,28 +26,27 @@ class _StatusGateScreenState extends State<StatusGateScreen> {
 
   Future<void> _checkStatus() async {
     setState(() => _isChecking = true);
+    await UnifiedSessionController.instance.refreshProfile();
     await _authService.refreshApprovalStatus();
+    if (!mounted) return;
     setState(() => _isChecking = false);
 
-    if (_authService.currentUser?.isActive == true) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            backgroundColor: Color(0xFF10B981),
-            content: Text("🎉 Account Approved! Welcome to the War Room."),
-          ),
-        );
-        widget.onRefreshSuccess();
-      }
+    final isLiveActive = UnifiedSessionController.instance.session?.isActive == true;
+    if (isLiveActive || _authService.currentUser?.isActive == true) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          backgroundColor: Color(0xFF10B981),
+          content: Text("Account Approved! Welcome to the War Room."),
+        ),
+      );
+      widget.onRefreshSuccess();
     } else {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            backgroundColor: Color(0xFFF59E0B),
-            content: Text("Status check complete: Verification still pending with Directorate."),
-          ),
-        );
-      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          backgroundColor: Color(0xFFF59E0B),
+          content: Text("Status check complete: Verification still pending."),
+        ),
+      );
     }
   }
 
