@@ -9,7 +9,6 @@ import '../features/voters/screens/voter_profile_screen.dart';
 import '../features/voters/data/voters_mock_data.dart';
 import '../../shared/design_system/portal_tokens.dart';
 import '../../shared/portal_modules/live_polling_module.dart';
-import '../../shared/portal_modules/live_queue_module.dart';
 import '../../shared/portal_modules/harkat_objections_module.dart';
 import '../../shared/portal_modules/households_influencers_module.dart';
 import '../../shared/portal_modules/slip_analytics_module.dart';
@@ -353,15 +352,8 @@ class _MainNavigationScaffoldState extends State<MainNavigationScaffold> {
     }
 
     if (moduleKey == "live_queue" || moduleKey == "Live Queue & Alerts") {
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => LiveQueueModuleScreen(
-            tokens: PortalTokens.candidate(widget.isDark),
-            isCandidateMode: true,
-          ),
-        ),
-      );
+      // Matches Web routing (/candidate/live-queue -> LivePollingView with embedded queue monitor)
+      _handleOpenModule("live_polling");
       return;
     }
 

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../api/repositories/portal_repositories.dart';
 import '../design_system/portal_tokens.dart';
 
 /// Shared lightweight voter projection for Poll-Day Live Polling & Low Crowd Alert.
@@ -251,7 +252,9 @@ class _LivePollingModuleScreenState extends State<LivePollingModuleScreen> {
   bool _showLowCrowdOnly = false;
   LowCrowdAlertResult? _lastAlertResult;
 
-  final List<_BoothTurnoutItem> _booths = const [
+  late List<_BoothTurnoutItem> _booths = List.of(_defaultBooths);
+
+  static const List<_BoothTurnoutItem> _defaultBooths = [
     _BoothTurnoutItem(
       boothNumber: '101',
       name: 'Navbharat High School, Room 1',
@@ -286,6 +289,64 @@ class _LivePollingModuleScreenState extends State<LivePollingModuleScreen> {
       waitMins: 16,
     ),
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    _syncLivePollingAndQueue();
+  }
+
+  Future<void> _syncLivePollingAndQueue() async {
+    final repo = PortalRepositoryRegistry.instance;
+    if (!repo.client.hasSession) return;
+    try {
+      final boothsRes = await repo.polling.fetchBoothTurnoutList();
+      final queueRes = await repo.polling.fetchQueueStatus();
+      final queueMap = <String, Map<String, dynamic>>{};
+      final qRaw = queueRes.data;
+      final qList = qRaw is List
+          ? qRaw
+          : (qRaw is Map && qRaw['booths'] is List
+              ? qRaw['booths'] as List
+              : (qRaw is Map && qRaw['items'] is List
+                  ? qRaw['items'] as List
+                  : []));
+      for (final item in qList.whereType<Map>()) {
+        final bn = (item['boothNumber'] ?? '').toString();
+        if (bn.isNotEmpty) {
+          queueMap[bn] = Map<String, dynamic>.from(item);
+        }
+      }
+
+      final bRaw = boothsRes.data;
+      final bList = bRaw is List
+          ? bRaw
+          : (bRaw is Map && bRaw['booths'] is List
+              ? bRaw['booths'] as List
+              : (bRaw is Map && bRaw['items'] is List
+                  ? bRaw['items'] as List
+                  : []));
+      if (mounted && bList.isNotEmpty) {
+        setState(() {
+          _booths = bList.whereType<Map>().map((b) {
+            final bn = (b['boothNumber'] ?? b['number'] ?? '101').toString();
+            final q = queueMap[bn];
+            return _BoothTurnoutItem(
+              boothNumber: bn,
+              name: (b['name'] ?? b['stationName'] ?? 'Polling Station').toString(),
+              totalVoters: int.tryParse('${b['totalVoters'] ?? 1000}') ?? 1000,
+              votesCast: int.tryParse('${b['votesCast'] ?? b['votedCount'] ?? 0}') ?? 0,
+              slipDeliveryPct: int.tryParse('${b['slipDeliveryPct'] ?? 80}') ?? 80,
+              projectedPct: double.tryParse('${b['projectedTurnout'] ?? 70}') ?? 70.0,
+              grade: (b['grade'] ?? 'A').toString(),
+              queueLevel: (q?['queueLevel'] ?? b['queueLevel'] ?? 'LOW').toString(),
+              waitMins: int.tryParse('${q?['estimatedWaitMins'] ?? b['waitMins'] ?? 5}') ?? 5,
+            );
+          }).toList();
+        });
+      }
+    } catch (_) {}
+  }
 
   final List<({String time, double pct, String surge})> _checkpoints = const [
     (time: '07 AM', pct: 4.6, surge: '+4.6%'),
@@ -468,7 +529,26 @@ class _LivePollingModuleScreenState extends State<LivePollingModuleScreen> {
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton.icon(
-                    onPressed: () {
+                    onPressed: () async {
+                      final repo = PortalRepositoryRegistry.instance;
+                      if (repo.client.hasSession) {
+                        try {
+                          final boothNum =
+                              int.tryParse(boothOverride ?? _selectedBooth);
+                          if (boothNum != null) {
+                            await repo.polling.mobilizeLowCrowdBooth(
+                              boothNumber: boothNum,
+                            );
+                          }
+                          await repo.polling.sendLowCrowdAlert(
+                            voterIds: _effectiveTargets.map((e) => e.id).toList(),
+                            flowType: flow == LowCrowdFlowType.oneOnOne
+                                ? 'ONE_ON_ONE'
+                                : 'BULK_API',
+                          );
+                        } catch (_) {}
+                      }
+                      if (!mounted) return;
                       setState(() => _lastAlertResult = preview);
                       widget.onAuditEvent?.call(preview.summaryMessage);
                       Navigator.pop(ctx);

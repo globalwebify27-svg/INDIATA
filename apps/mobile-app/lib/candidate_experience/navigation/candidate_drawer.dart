@@ -184,16 +184,6 @@ class _CandidateDrawerState extends State<CandidateDrawer> {
                     },
                   ),
                   _navItem(
-                    icon: Icons.notifications_active_rounded,
-                    label: "Live Queue & Alerts",
-                    iconColor: const Color(0xFF22D3EE),
-                    pulseDot: true,
-                    onTap: () {
-                      Navigator.pop(context);
-                      widget.onOpenModule("live_queue");
-                    },
-                  ),
-                  _navItem(
                     icon: Icons.domain_rounded,
                     label: "Office & Issues",
                     iconColor: const Color(0xFFFBBF24),
@@ -216,15 +206,6 @@ class _CandidateDrawerState extends State<CandidateDrawer> {
                     onTap: () {
                       Navigator.pop(context);
                       widget.onNavigateTab(0);
-                    },
-                  ),
-                  _navItem(
-                    icon: Icons.home_work_rounded,
-                    label: "Households & Influencers",
-                    iconColor: const Color(0xFF38BDF8),
-                    onTap: () {
-                      Navigator.pop(context);
-                      widget.onOpenModule("households");
                     },
                   ),
                   _navItem(

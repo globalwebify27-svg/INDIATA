@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rajtantra_mobile_app/candidate_experience/features/settings/models/karyakarta_app_config_model.dart';
 import 'package:rajtantra_mobile_app/shared/api/portal_api_client.dart';
 import 'package:rajtantra_mobile_app/shared/auth/unified_session_controller.dart';
 
@@ -55,6 +56,27 @@ void main() {
       expect(session.hasHarkatAccess, true);
       expect(session.hasExpenseAccess, true);
       expect(session.hasAiAccess, true);
+    });
+
+    test('PortalProfileSettingsData matches Central DB settings schema round-trip', () {
+      final parsed = PortalProfileSettingsData.fromBackend({
+        'configVersion': 4,
+        'apkBuildStatus': 'READY',
+        'settings': {
+          'candidateNameEn': 'Adv. Rajesh Shinde',
+          'slipConfig': {'printerPreset': '80mm', 'slipWidthMm': 80},
+          'mobileSecurityPrivacy': {'maskVoterMobiles': true},
+        },
+      });
+
+      expect(parsed.configVersion, 4);
+      expect(parsed.candidateNameEn, 'Adv. Rajesh Shinde');
+      expect(parsed.printerPreset, '80mm');
+      expect(parsed.secMaskVoterMobiles, true);
+
+      final encoded = parsed.toJson();
+      expect((encoded['slipConfig'] as Map)['printerPreset'], '80mm');
+      expect((encoded['mobileSecurityPrivacy'] as Map)['maskVoterMobiles'], true);
     });
   });
 }

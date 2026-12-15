@@ -87,9 +87,7 @@ class MoreMenuScreen extends StatelessWidget {
 
         // SECTION 2: CONSTITUENCY & GROUND MANAGEMENT
         SectionHeader(c: c, title: "Constituency & Operations"),
-        _menuTile(Icons.radio_button_checked_rounded, "Live Polling & Low Crowd Alert", "Poll-day turnout desk & 2-flow WhatsApp alert dispatcher", c.green, () => onOpenModule("live_polling"), badge: "LIVE"),
-        _menuTile(Icons.notifications_active_rounded, "Live Queue & Alerts", "Booth queue lengths & instant supporter mobilization", c.cyan, () => onOpenModule("live_queue")),
-        _menuTile(Icons.home_work_rounded, "Households & Influencers", "Kutumb Pramukh groups & community influencer reach", c.primary, () => onOpenModule("households")),
+        _menuTile(Icons.radio_button_checked_rounded, "Live Polling & Queue Alerts", "Poll-day turnout desk, queue monitor & low-crowd mobilization", c.green, () => onOpenModule("live_polling"), badge: "LIVE"),
         _menuTile(Icons.report_gmailerrorred_rounded, "Claims & Objections (Harkat)", "Form-7/Form-8 duplicate, shifted & correction flags", c.amber, () => onOpenModule("harkat")),
         _menuTile(Icons.pending_actions_rounded, "Field Update Requests", "Review ground data edits submitted by Karyakartas", c.amber, () => onOpenModule("update_requests"), badge: "3 PENDING"),
         _menuTile(Icons.perm_contact_calendar_rounded, "Candidate Phone Book", "Executive & synced field directory with CSV/VCF export", c.green, () => onOpenModule("phone_book")),

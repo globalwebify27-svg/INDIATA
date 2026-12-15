@@ -9,6 +9,9 @@ class DashboardCampaignsRepository {
   Future<PortalApiResponse<dynamic>> fetchCurrentOrganization() =>
       client.get('/organizations/current');
 
+  Future<PortalApiResponse<dynamic>> fetchSettingsProfile() =>
+      client.get('/settings/profile');
+
   Future<PortalApiResponse<dynamic>> updateSettingsProfile(
     Map<String, dynamic> body,
   ) =>

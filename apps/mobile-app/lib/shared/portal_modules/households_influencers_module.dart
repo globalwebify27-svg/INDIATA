@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../api/repositories/portal_repositories.dart';
 import '../design_system/portal_tokens.dart';
 import '../voter_core/voter_widgets.dart';
 
@@ -65,6 +66,73 @@ class _HouseholdsInfluencersModuleScreenState
     extends State<HouseholdsInfluencersModuleScreen> {
   int _tab = 0; // 0 = Households, 1 = Influencers
   String _search = '';
+  List<SharedHouseholdCardData> _liveHouseholds = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _syncLiveHouseholdsAndInfluencers();
+  }
+
+  Future<void> _syncLiveHouseholdsAndInfluencers() async {
+    final repo = PortalRepositoryRegistry.instance;
+    if (!repo.client.hasSession) return;
+    try {
+      final hRes = await repo.operations.fetchHouseholds();
+      final hRaw = hRes.data;
+      final hList = hRaw is List
+          ? hRaw
+          : (hRaw is Map && hRaw['households'] is List
+              ? hRaw['households'] as List
+              : (hRaw is Map && hRaw['items'] is List
+                  ? hRaw['items'] as List
+                  : []));
+      if (mounted && hList.isNotEmpty) {
+        setState(() {
+          _liveHouseholds = hList.whereType<Map>().map((m) {
+            return SharedHouseholdCardData(
+              familyId: (m['familyId'] ?? '').toString(),
+              boothNumber: (m['boothNumber'] ?? '101').toString(),
+              houseNo: (m['houseNo'] ?? '—').toString(),
+              headName: (m['headName'] ?? m['kutumbPramukhName'] ?? 'Head of Family').toString(),
+              membersCount: int.tryParse('${m['membersCount'] ?? 1}') ?? 1,
+              supportersCount: int.tryParse('${m['supportersCount'] ?? 0}') ?? 0,
+              dominantSentimentCode: (m['dominantClassification'] ?? m['dominantSentiment'] ?? 'NEUTRAL').toString(),
+            );
+          }).toList();
+        });
+      }
+    } catch (_) {}
+
+    try {
+      final iRes = await repo.operations.fetchInfluencers();
+      final iRaw = iRes.data;
+      final iList = iRaw is List
+          ? iRaw
+          : (iRaw is Map && iRaw['influencers'] is List
+              ? iRaw['influencers'] as List
+              : (iRaw is Map && iRaw['items'] is List
+                  ? iRaw['items'] as List
+                  : []));
+      if (mounted && iList.isNotEmpty) {
+        setState(() {
+          _influencers
+            ..clear()
+            ..addAll(iList.whereType<Map>().map((m) {
+              return _LocalInfluencerItem(
+                id: (m['id'] ?? '').toString(),
+                name: (m['name'] ?? 'Influencer').toString(),
+                category: (m['category'] ?? 'Community Lead').toString(),
+                boothNumber: (m['boothNumber'] ?? '101').toString(),
+                estimatedReach: int.tryParse('${m['estimatedReach'] ?? 50}') ?? 50,
+                leaningCode: (m['leaningCode'] ?? 'NEUTRAL').toString(),
+                outreachCount: int.tryParse('${m['outreachCount'] ?? 0}') ?? 0,
+              );
+            }));
+        });
+      }
+    } catch (_) {}
+  }
 
   final List<_LocalInfluencerItem> _influencers = [
     _LocalInfluencerItem(
@@ -97,6 +165,7 @@ class _HouseholdsInfluencersModuleScreenState
   ];
 
   List<SharedHouseholdCardData> get _effectiveHouseholds {
+    if (_liveHouseholds.isNotEmpty) return _liveHouseholds;
     if (widget.households.isNotEmpty) return widget.households;
     return const [
       SharedHouseholdCardData(
@@ -198,17 +267,34 @@ class _HouseholdsInfluencersModuleScreenState
             ),
             const SizedBox(height: 12),
             ElevatedButton(
-              onPressed: () {
+              onPressed: () async {
                 if (nameCtrl.text.trim().isEmpty) return;
+                final name = nameCtrl.text.trim();
+                final cat = catCtrl.text.trim();
+                final booth = boothCtrl.text.trim();
+                final reach = int.tryParse(reachCtrl.text.trim()) ?? 50;
+                if (PortalRepositoryRegistry.instance.client.hasSession) {
+                  try {
+                    await PortalRepositoryRegistry.instance.operations
+                        .createInfluencer({
+                      'name': name,
+                      'category': cat,
+                      'boothNumber': booth,
+                      'estimatedReach': reach,
+                      'leaningCode': 'LEANING_SUPPORTER',
+                    });
+                  } catch (_) {}
+                }
+                if (!mounted) return;
                 setState(() {
                   _influencers.insert(
                     0,
                     _LocalInfluencerItem(
                       id: 'inf-${DateTime.now().millisecondsSinceEpoch}',
-                      name: nameCtrl.text.trim(),
-                      category: catCtrl.text.trim(),
-                      boothNumber: boothCtrl.text.trim(),
-                      estimatedReach: int.tryParse(reachCtrl.text.trim()) ?? 50,
+                      name: name,
+                      category: cat,
+                      boothNumber: booth,
+                      estimatedReach: reach,
                       leaningCode: 'LEANING_SUPPORTER',
                       outreachCount: 1,
                     ),

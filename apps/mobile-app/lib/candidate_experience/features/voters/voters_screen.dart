@@ -610,8 +610,8 @@ class _VotersScreenState extends State<VotersScreen> {
                         side: BorderSide(color: isSel ? c.primary : c.cardBorder),
                         onSelected: (val) {
                           if (filter == "Household & Influence") {
-                            final households = VotersMockData.voters
-                                .where((v) => v.isHeadOfFamily)
+                            final households = _allVoters
+                                .where((v) => v.isHeadOfFamily || v.isKeyInfluencer)
                                 .map(
                                   (v) => SharedHouseholdCardData(
                                     familyId: v.familyId,

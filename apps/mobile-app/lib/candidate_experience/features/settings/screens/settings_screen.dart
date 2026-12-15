@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import '../../../../shared/api/portal_api_client.dart';
 import '../../../../shared/api/repositories/portal_repositories.dart';
 import '../../../core/theme/candidate_theme.dart';
-import '../../../core/constants/app_constants.dart';
 import '../models/karyakarta_app_config_model.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -19,649 +19,197 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  int _selectedTab = 0; // 0: Karyakarta App Appearance, 1: Candidate Profile, 2: Security & App Lock
+  int _selectedTab = 0; // 0: General, 1: Notifications, 2: Slip & Campaigns, 3: Karyakarta App
+  String _searchQuery = '';
+  bool _hasChanges = false;
+  bool _isSaving = false;
+  bool _isBuildingApk = false;
+  bool _isLoadingProfile = false;
 
-  // Karyakarta App Customizer State
-  final KaryakartaAppConfig _appConfig = KaryakartaAppConfig();
-  late TextEditingController _karyakartaTitleController;
-  late TextEditingController _karyakartaMissionController;
+  late PortalProfileSettingsData _settings;
 
-  // Candidate Profile State
-  final _nameController = TextEditingController(text: AppConstants.defaultCandidateName);
-  final _partyController = TextEditingController(text: AppConstants.defaultPartyName);
-  final _sloganController = TextEditingController(text: "विकास, विश्वास आणि कसबा पेठचा सन्मान");
-  final _phoneController = TextEditingController(text: "+91 98220 99999");
-  final _constituencyController = TextEditingController(text: AppConstants.defaultConstituency);
+  // Controllers synced with _settings
+  final _nameEnCtrl = TextEditingController();
+  final _nameLocalCtrl = TextEditingController();
+  final _partyEnCtrl = TextEditingController();
+  final _partyLocalCtrl = TextEditingController();
+  final _symbolCtrl = TextEditingController();
+  final _waPhoneCtrl = TextEditingController();
+  final _helplineCtrl = TextEditingController();
+  final _emailCtrl = TextEditingController();
+  final _officeCtrl = TextEditingController();
+  final _constituencyCtrl = TextEditingController();
+  final _electionNameCtrl = TextEditingController();
+  final _pollStartCtrl = TextEditingController();
+  final _pollEndCtrl = TextEditingController();
 
-  // Security State
-  bool _biometricEnabled = true;
-  bool _twoFactorEnabled = true;
-  String _autoLockDuration = "5 Minutes";
+  final _slipUrlCtrl = TextEditingController();
+  final _waBizCtrl = TextEditingController();
+  final _smsDltCtrl = TextEditingController();
+  final _smsSenderCtrl = TextEditingController();
+  final _voiceCallerCtrl = TextEditingController();
 
-  final List<Map<String, dynamic>> _themePalettes = [
-    {"name": "Executive Navy", "hex": "#0F2744", "color": const Color(0xFF0F2744)},
-    {"name": "Royal Saffron", "hex": "#EA580C", "color": const Color(0xFFEA580C)},
-    {"name": "Electric Indigo", "hex": "#4F46E5", "color": const Color(0xFF4F46E5)},
-    {"name": "Emerald Victory", "hex": "#059669", "color": const Color(0xFF059669)},
-    {"name": "Deep Crimson", "hex": "#991B1B", "color": const Color(0xFF991B1B)},
-  ];
+  final _apkAppNameCtrl = TextEditingController();
+  final _apkProjectCtrl = TextEditingController();
 
   @override
   void initState() {
     super.initState();
-    _karyakartaTitleController = TextEditingController(text: _appConfig.campaignHeaderTitle);
-    _karyakartaMissionController = TextEditingController(text: _appConfig.dailyMissionNotice);
+    _settings = PortalProfileSettingsData();
+    _syncControllersFromSettings();
+    _loadCentralSettings();
   }
 
-  Future<void> _publishKaryakartaConfig() async {
+  void _syncControllersFromSettings() {
+    _nameEnCtrl.text = _settings.candidateNameEn;
+    _nameLocalCtrl.text = _settings.candidateNameLocal;
+    _partyEnCtrl.text = _settings.partyNameEn;
+    _partyLocalCtrl.text = _settings.partyNameLocal;
+    _symbolCtrl.text = _settings.votingSymbolEn;
+    _waPhoneCtrl.text = _settings.primaryWhatsAppPhone;
+    _helplineCtrl.text = _settings.supportHelplinePhone;
+    _emailCtrl.text = _settings.officialEmail;
+    _officeCtrl.text = _settings.headOfficeAddress;
+    _constituencyCtrl.text = _settings.constituencyGeography;
+    _electionNameCtrl.text = _settings.electionNameEn;
+    _pollStartCtrl.text = _settings.pollingStartTime;
+    _pollEndCtrl.text = _settings.pollingEndTime;
+    _slipUrlCtrl.text = _settings.slipUrl;
+    _waBizCtrl.text = _settings.whatsappBusinessNumber;
+    _smsDltCtrl.text = _settings.smsDltEntityId;
+    _smsSenderCtrl.text = _settings.smsSenderId;
+    _voiceCallerCtrl.text = _settings.voiceCallerId;
+    _apkAppNameCtrl.text = _settings.appName;
+    _apkProjectCtrl.text = _settings.electionProject;
+  }
+
+  void _pullControllersIntoSettings() {
+    _settings.candidateNameEn = _nameEnCtrl.text.trim();
+    _settings.candidateNameLocal = _nameLocalCtrl.text.trim();
+    _settings.partyNameEn = _partyEnCtrl.text.trim();
+    _settings.partyNameLocal = _partyLocalCtrl.text.trim();
+    _settings.votingSymbolEn = _symbolCtrl.text.trim();
+    _settings.primaryWhatsAppPhone = _waPhoneCtrl.text.trim();
+    _settings.supportHelplinePhone = _helplineCtrl.text.trim();
+    _settings.officialEmail = _emailCtrl.text.trim();
+    _settings.headOfficeAddress = _officeCtrl.text.trim();
+    _settings.constituencyGeography = _constituencyCtrl.text.trim();
+    _settings.electionNameEn = _electionNameCtrl.text.trim();
+    _settings.pollingStartTime = _pollStartCtrl.text.trim();
+    _settings.pollingEndTime = _pollEndCtrl.text.trim();
+    _settings.slipUrl = _slipUrlCtrl.text.trim();
+    _settings.whatsappBusinessNumber = _waBizCtrl.text.trim();
+    _settings.smsDltEntityId = _smsDltCtrl.text.trim();
+    _settings.smsSenderId = _smsSenderCtrl.text.trim();
+    _settings.voiceCallerId = _voiceCallerCtrl.text.trim();
+    _settings.appName = _apkAppNameCtrl.text.trim();
+    _settings.electionProject = _apkProjectCtrl.text.trim();
+  }
+
+  Future<void> _loadCentralSettings() async {
+    final repo = PortalRepositoryRegistry.instance;
+    if (!repo.client.hasSession) return;
+    setState(() => _isLoadingProfile = true);
     try {
-      await PortalRepositoryRegistry.instance.dashboardCampaigns
-          .triggerKaryakartaApkBuild({
-        'campaignHeaderTitle': _karyakartaTitleController.text.trim(),
-        'dailyMissionNotice': _karyakartaMissionController.text.trim(),
-        'themeColorHex': _appConfig.themeColorHex,
-      });
-    } catch (_) {}
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        backgroundColor: Colors.green.shade800,
-        content: const Row(
-          children: [
-            Icon(Icons.cloud_upload_rounded, color: Colors.white, size: 18),
-            SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                "Karyakarta App config synced with backend & queued for field devices!",
-                style: TextStyle(color: Colors.white, fontSize: 11),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final c = widget.c;
-
-    return Scaffold(
-      backgroundColor: c.scaffoldBg,
-      appBar: AppBar(
-        backgroundColor: c.cardBg,
-        elevation: 0.5,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back_ios_new_rounded, size: 18, color: c.textPrimary),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              "Profile & App Customizer",
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: c.textPrimary),
-            ),
-            Text(
-              "Configure Campaign Identity & Karyakarta App",
-              style: TextStyle(fontSize: 10, color: c.textSecondary),
-            ),
-          ],
-        ),
-      ),
-      body: Column(
-        children: [
-          // Segmented Tab Selector
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            color: c.cardBg,
-            child: Row(
-              children: [
-                _tabButton(0, "Karyakarta App"),
-                const SizedBox(width: 6),
-                _tabButton(1, "Candidate Profile"),
-                const SizedBox(width: 6),
-                _tabButton(2, "Security & Lock"),
-              ],
-            ),
-          ),
-
-          Expanded(
-            child: _buildCurrentTab(),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _tabButton(int index, String title) {
-    final isSelected = _selectedTab == index;
-    final c = widget.c;
-
-    return Expanded(
-      child: InkWell(
-        onTap: () => setState(() => _selectedTab = index),
-        borderRadius: BorderRadius.circular(8),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          decoration: BoxDecoration(
-            color: isSelected ? c.primary : c.scaffoldBg,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: isSelected ? c.primary : c.borderColor),
-          ),
-          child: Center(
-            child: Text(
-              title,
-              style: TextStyle(
-                fontSize: 10.5,
-                fontWeight: FontWeight.bold,
-                color: isSelected ? Colors.white : c.textSecondary,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCurrentTab() {
-    switch (_selectedTab) {
-      case 0:
-        return _buildKaryakartaCustomizerTab();
-      case 1:
-        return _buildCandidateProfileTab();
-      case 2:
-      default:
-        return _buildSecurityTab();
+      final res = await repo.dashboardCampaigns.fetchSettingsProfile();
+      if (res.data is Map && mounted) {
+        setState(() {
+          _settings = PortalProfileSettingsData.fromBackend(
+            Map<String, dynamic>.from(res.data as Map),
+          );
+          _syncControllersFromSettings();
+          _hasChanges = false;
+        });
+      }
+    } catch (_) {
+      // Keep local defaults if offline
+    } finally {
+      if (mounted) setState(() => _isLoadingProfile = false);
     }
   }
 
-  // --- TAB 0: KARYAKARTA APP CUSTOMIZER ---
-  Widget _buildKaryakartaCustomizerTab() {
-    final c = widget.c;
-
-    return ListView(
-      padding: const EdgeInsets.all(14),
-      children: [
-        // Live Mobile Phone Mockup Preview
-        Text(
-          "LIVE KARYAKARTA APP PREVIEW",
-          style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: c.textMuted, letterSpacing: 0.8),
-        ),
-        const SizedBox(height: 8),
-
-        Container(
-          height: 230,
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: widget.isDark ? const Color(0xFF090D16) : const Color(0xFFF1F5F9),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: c.borderColor, width: 2),
-          ),
-          child: Column(
-            children: [
-              // Phone Notch & Status bar
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text("9:41", style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: c.textPrimary)),
-                  Container(
-                    width: 60,
-                    height: 12,
-                    decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(8)),
-                  ),
-                  Row(
-                    children: [
-                      Icon(Icons.wifi, size: 11, color: c.textPrimary),
-                      const SizedBox(width: 4),
-                      Icon(Icons.battery_full, size: 11, color: c.textPrimary),
-                    ],
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-
-              // Mockup Header with Selected Theme Color
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: _appConfig.themeColor,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  children: [
-                    CircleAvatar(
-                      radius: 14,
-                      backgroundColor: Colors.white24,
-                      child: const Text("VP", style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            _karyakartaTitleController.text,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white),
-                          ),
-                          const Text("Karyakarta Portal • Kasba Peth", style: TextStyle(fontSize: 9, color: Colors.white70)),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 8),
-
-              // Daily Mission Notice Banner
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: _appConfig.themeColor.withOpacity(0.12),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: _appConfig.themeColor.withOpacity(0.3)),
-                ),
-                child: Row(
-                  children: [
-                    Icon(Icons.campaign_rounded, size: 15, color: _appConfig.themeColor),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        _karyakartaMissionController.text,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w600, color: _appConfig.themeColor),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 10),
-
-              // Mock Feature Tiles
-              Row(
-                children: [
-                  Expanded(
-                    child: _mockFeatureCard("Doorstep Survey", Icons.how_to_vote_rounded, _appConfig.enableDoorstepSurveys),
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: _mockFeatureCard("Voter Slips", Icons.badge_rounded, _appConfig.enableVoterSlips),
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: _mockFeatureCard("Grievance Desk", Icons.receipt_long_rounded, _appConfig.enablePublicIssues),
-                  ),
-                ],
-              ),
-            ],
+  Future<void> _saveSettingsToCentralDb() async {
+    _pullControllersIntoSettings();
+    setState(() => _isSaving = true);
+    try {
+      final res = await PortalRepositoryRegistry.instance.dashboardCampaigns
+          .updateSettingsProfile({'settings': _settings.toJson()});
+      if (res.data is Map) {
+        final d = Map<String, dynamic>.from(res.data as Map);
+        _settings.configVersion =
+            int.tryParse('${d['configVersion'] ?? _settings.configVersion + 1}') ??
+                (_settings.configVersion + 1);
+      } else {
+        _settings.configVersion += 1;
+      }
+      if (!mounted) return;
+      setState(() => _hasChanges = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: const Color(0xFF10B981),
+          content: Text(
+            'Synced across Candidate Web, Mobile & Karyakarta App (Config v${_settings.configVersion}).',
           ),
         ),
-
-        const SizedBox(height: 16),
-
-        // Brand Color Theme Palette Selector
-        Text(
-          "SELECT KARYAKARTA APP BRANDING COLOR",
-          style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: c.textMuted, letterSpacing: 0.8),
+      );
+    } on PortalApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(backgroundColor: Colors.red, content: Text(e.message)),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          backgroundColor: Color(0xFFF59E0B),
+          content: Text('Updated locally (connect to server to persist centrally).'),
         ),
-        const SizedBox(height: 8),
-
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: _themePalettes.map((pal) {
-            final isSel = _appConfig.themeColorHex == pal["hex"];
-            return GestureDetector(
-              onTap: () {
-                setState(() {
-                  _appConfig.themeColorHex = pal["hex"];
-                });
-              },
-              child: Column(
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: pal["color"],
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: isSel ? Colors.amber : Colors.transparent,
-                        width: isSel ? 3 : 0,
-                      ),
-                    ),
-                    child: isSel ? const Icon(Icons.check, color: Colors.white, size: 20) : null,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    pal["name"].split(" ")[0],
-                    style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: isSel ? c.primary : c.textSecondary),
-                  ),
-                ],
-              ),
-            );
-          }).toList(),
-        ),
-
-        const SizedBox(height: 16),
-
-        // Campaign Banner Title Input
-        Text("CAMPAIGN HEADER TITLE", style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: c.textMuted)),
-        const SizedBox(height: 4),
-        TextField(
-          controller: _karyakartaTitleController,
-          onChanged: (val) => setState(() => _appConfig.campaignHeaderTitle = val),
-          style: TextStyle(fontSize: 12, color: c.textPrimary),
-          decoration: InputDecoration(
-            filled: true,
-            fillColor: c.cardBg,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: c.borderColor)),
-            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: c.borderColor)),
-          ),
-        ),
-
-        const SizedBox(height: 12),
-
-        // Daily Mission Notice Input
-        Text("DAILY KARYAKARTA MISSION MESSAGE", style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: c.textMuted)),
-        const SizedBox(height: 4),
-        TextField(
-          controller: _karyakartaMissionController,
-          onChanged: (val) => setState(() => _appConfig.dailyMissionNotice = val),
-          maxLines: 2,
-          style: TextStyle(fontSize: 12, color: c.textPrimary),
-          decoration: InputDecoration(
-            filled: true,
-            fillColor: c.cardBg,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: c.borderColor)),
-            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: c.borderColor)),
-          ),
-        ),
-
-        const SizedBox(height: 16),
-
-        // Feature Toggles Section
-        Text(
-          "FIELD WORKER MODULE PERMISSIONS",
-          style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: c.textMuted, letterSpacing: 0.8),
-        ),
-        const SizedBox(height: 8),
-
-        Container(
-          decoration: BoxDecoration(
-            color: c.cardBg,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: c.borderColor),
-          ),
-          child: Column(
-            children: [
-              _switchTile("Doorstep Survey Execution", "Allow field workers to collect voter sentiment & phone numbers", _appConfig.enableDoorstepSurveys, (val) => setState(() => _appConfig.enableDoorstepSurveys = val)),
-              Divider(height: 1, color: c.borderColor),
-              _switchTile("Voter Slip Generation (Thermal/PDF)", "Allow on-the-spot thermal printing and WhatsApp delivery", _appConfig.enableVoterSlips, (val) => setState(() => _appConfig.enableVoterSlips = val)),
-              Divider(height: 1, color: c.borderColor),
-              _switchTile("GPS Geofence Tracking", "Verify surveyor presence within assigned polling station polygon", _appConfig.enableGpsVerification, (val) => setState(() => _appConfig.enableGpsVerification = val)),
-              Divider(height: 1, color: c.borderColor),
-              _switchTile("Citizen Grievance Submission", "Enable field logging of civic issues and PMC escalation requests", _appConfig.enablePublicIssues, (val) => setState(() => _appConfig.enablePublicIssues = val)),
-              Divider(height: 1, color: c.borderColor),
-              _switchTile("Deceased / Shifted Voter Flagging", "Allow reporting roll discrepancies for Form 7/8 revision", _appConfig.enableDeceasedVoterFlagging, (val) => setState(() => _appConfig.enableDeceasedVoterFlagging = val)),
-            ],
-          ),
-        ),
-
-        const SizedBox(height: 18),
-
-        // Publish Button
-        ElevatedButton.icon(
-          onPressed: _publishKaryakartaConfig,
-          icon: const Icon(Icons.publish_rounded, color: Colors.white, size: 18),
-          label: const Text("Publish Configuration to All Karyakartas", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: c.primary,
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          ),
-        ),
-
-        const SizedBox(height: 20),
-      ],
-    );
+      );
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
   }
 
-  Widget _mockFeatureCard(String label, IconData icon, bool isEnabled) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-      decoration: BoxDecoration(
-        color: isEnabled ? Colors.white : Colors.grey.shade300,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Column(
-        children: [
-          Icon(icon, size: 16, color: isEnabled ? Colors.black87 : Colors.black38),
-          const SizedBox(height: 3),
-          Text(
-            label,
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            style: TextStyle(
-              fontSize: 8.5,
-              fontWeight: FontWeight.bold,
-              color: isEnabled ? Colors.black87 : Colors.black38,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _switchTile(String title, String subtitle, bool value, ValueChanged<bool> onChanged) {
-    final c = widget.c;
-    return SwitchListTile(
-      dense: true,
-      title: Text(title, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: c.textPrimary)),
-      subtitle: Text(subtitle, style: TextStyle(fontSize: 9.5, color: c.textSecondary)),
-      value: value,
-      activeColor: c.primary,
-      onChanged: onChanged,
-    );
-  }
-
-  // --- TAB 1: CANDIDATE & CAMPAIGN PROFILE ---
-  Widget _buildCandidateProfileTab() {
-    final c = widget.c;
-
-    return ListView(
-      padding: const EdgeInsets.all(14),
-      children: [
-        // Avatar with edit button
-        Center(
-          child: Stack(
-            children: [
-              CircleAvatar(
-                radius: 40,
-                backgroundColor: c.primary,
-                child: const Text("VP", style: TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.bold)),
-              ),
-              Positioned(
-                bottom: 0,
-                right: 0,
-                child: CircleAvatar(
-                  radius: 14,
-                  backgroundColor: Colors.amber,
-                  child: const Icon(Icons.camera_alt_rounded, size: 14, color: Colors.black87),
-                ),
-              ),
-            ],
-          ),
+  Future<void> _triggerApkBuild() async {
+    _pullControllersIntoSettings();
+    if (_settings.appName.length < 2) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Application name must be at least 2 characters.')),
+      );
+      return;
+    }
+    setState(() => _isBuildingApk = true);
+    try {
+      final res = await PortalRepositoryRegistry.instance.dashboardCampaigns
+          .triggerKaryakartaApkBuild({
+        'appName': _settings.appName,
+        'theme': _settings.appTheme,
+        'accountType': _settings.accountType,
+        'electionProject': _settings.electionProject,
+        'pdfExcelImport': _settings.pdfExcelImport,
+        'allowImage': _settings.allowImage,
+      });
+      if (!mounted) return;
+      final d = res.data is Map ? Map<String, dynamic>.from(res.data as Map) : {};
+      setState(() {
+        _settings.lastBuildStatus = 'READY';
+        _settings.lastApkDownloadUrl =
+            (d['apkDownloadUrl'] ?? _settings.lastApkDownloadUrl).toString();
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          backgroundColor: Color(0xFF10B981),
+          content: Text('White-label Karyakarta APK build queued on Central Server!'),
         ),
-        const SizedBox(height: 16),
-
-        _profileField("Legal Candidate Name", _nameController),
-        const SizedBox(height: 10),
-        _profileField("Political Party Name", _partyController),
-        const SizedBox(height: 10),
-        _profileField("Campaign Slogan (Marathi / English)", _sloganController),
-        const SizedBox(height: 10),
-        _profileField("Constituency Details", _constituencyController),
-        const SizedBox(height: 10),
-        _profileField("War Room Hotline Phone", _phoneController),
-
-        const SizedBox(height: 20),
-
-        ElevatedButton(
-          onPressed: () async {
-            try {
-              await PortalRepositoryRegistry.instance.dashboardCampaigns
-                  .updateSettingsProfile({
-                'name': _nameController.text.trim(),
-                'partyName': _partyController.text.trim(),
-                'slogan': _sloganController.text.trim(),
-                'constituencyName': _constituencyController.text.trim(),
-                'phone': _phoneController.text.trim(),
-              });
-            } catch (_) {}
-            if (!mounted) return;
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text("Candidate campaign profile synced with backend.")),
-            );
-          },
-          style: ElevatedButton.styleFrom(
-            backgroundColor: c.primary,
-            padding: const EdgeInsets.symmetric(vertical: 13),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-          ),
-          child: const Text("Save Profile Changes", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-        ),
-
-        const SizedBox(height: 16),
-        _buildLiveApiReadinessCard(c),
-
-        const SizedBox(height: 20),
-      ],
-    );
-  }
-
-  Widget _profileField(String label, TextEditingController controller) {
-    final c = widget.c;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label.toUpperCase(), style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: c.textMuted)),
-        const SizedBox(height: 4),
-        TextField(
-          controller: controller,
-          style: TextStyle(fontSize: 12, color: c.textPrimary),
-          decoration: InputDecoration(
-            filled: true,
-            fillColor: c.cardBg,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: c.borderColor)),
-            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: c.borderColor)),
-          ),
-        ),
-      ],
-    );
-  }
-
-  // --- TAB 2: SECURITY & APP LOCK ---
-  Widget _buildSecurityTab() {
-    final c = widget.c;
-
-    return ListView(
-      padding: const EdgeInsets.all(14),
-      children: [
-        Container(
-          decoration: BoxDecoration(
-            color: c.cardBg,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: c.borderColor),
-          ),
-          child: Column(
-            children: [
-              SwitchListTile(
-                dense: true,
-                title: Text("Biometric App Lock (FaceID / Fingerprint)", style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: c.textPrimary)),
-                subtitle: Text("Require biometric scan upon opening Candidate War Room", style: TextStyle(fontSize: 9.5, color: c.textSecondary)),
-                value: _biometricEnabled,
-                activeColor: c.primary,
-                onChanged: (val) => setState(() => _biometricEnabled = val),
-              ),
-              Divider(height: 1, color: c.borderColor),
-              SwitchListTile(
-                dense: true,
-                title: Text("Two-Factor Authentication (SMS OTP)", style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: c.textPrimary)),
-                subtitle: Text("Require OTP for confidential voter exports & broadcasts", style: TextStyle(fontSize: 9.5, color: c.textSecondary)),
-                value: _twoFactorEnabled,
-                activeColor: c.primary,
-                onChanged: (val) => setState(() => _twoFactorEnabled = val),
-              ),
-              Divider(height: 1, color: c.borderColor),
-              ListTile(
-                dense: true,
-                title: Text("Auto-Lock Inactivity Timeout", style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: c.textPrimary)),
-                subtitle: Text("Automatically lock session when app is minimized", style: TextStyle(fontSize: 9.5, color: c.textSecondary)),
-                trailing: DropdownButton<String>(
-                  value: _autoLockDuration,
-                  underline: const SizedBox(),
-                  dropdownColor: c.cardBg,
-                  items: ["Immediate", "5 Minutes", "15 Minutes", "30 Minutes"].map((dur) {
-                    return DropdownMenuItem(value: dur, child: Text(dur, style: TextStyle(fontSize: 11, color: c.textPrimary)));
-                  }).toList(),
-                  onChanged: (val) {
-                    if (val != null) setState(() => _autoLockDuration = val);
-                  },
-                ),
-              ),
-            ],
-          ),
-        ),
-
-        const SizedBox(height: 16),
-
-        Text(
-          "AUTHORIZED ACTIVE SESSIONS & DEVICES",
-          style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: c.textMuted, letterSpacing: 0.8),
-        ),
-        const SizedBox(height: 8),
-
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: c.cardBg,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: c.borderColor),
-          ),
-          child: Column(
-            children: [
-              _deviceTile("Apple iPhone 15 Pro (Current Device)", "Pune Central • Active Now", Icons.phone_iphone_rounded, true),
-              Divider(height: 14, color: c.borderColor),
-              _deviceTile("War Room Master Dashboard PC", "Kasba Central Office • Last active 2h ago", Icons.laptop_mac_rounded, false),
-            ],
-          ),
-        ),
-
-        const SizedBox(height: 16),
-
-        ElevatedButton.icon(
-          onPressed: _openChangePasswordDialog,
-          icon: const Icon(Icons.password_rounded, size: 16),
-          label: const Text('Change Account Password'),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: c.primary,
-            foregroundColor: Colors.white,
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-          ),
-        ),
-
-        const SizedBox(height: 20),
-      ],
-    );
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(backgroundColor: Colors.red, content: Text('APK build request failed: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _isBuildingApk = false);
+    }
   }
 
   void _openChangePasswordDialog() {
@@ -687,7 +235,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               controller: nextCtrl,
               obscureText: true,
               style: TextStyle(color: c.textPrimary),
-              decoration: const InputDecoration(labelText: 'New Password (min 6 chars)'),
+              decoration:
+                  const InputDecoration(labelText: 'New Password (min 6 chars)'),
             ),
           ],
         ),
@@ -719,7 +268,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
                     backgroundColor: Colors.red,
-                    content: Text('Failed to change password. Verify current password.'),
+                    content: Text('Failed to change password.'),
                   ),
                 );
               }
@@ -731,38 +280,672 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  Widget _deviceTile(String name, String status, IconData icon, bool isCurrent) {
+  @override
+  void dispose() {
+    _nameEnCtrl.dispose();
+    _nameLocalCtrl.dispose();
+    _partyEnCtrl.dispose();
+    _partyLocalCtrl.dispose();
+    _symbolCtrl.dispose();
+    _waPhoneCtrl.dispose();
+    _helplineCtrl.dispose();
+    _emailCtrl.dispose();
+    _officeCtrl.dispose();
+    _constituencyCtrl.dispose();
+    _electionNameCtrl.dispose();
+    _pollStartCtrl.dispose();
+    _pollEndCtrl.dispose();
+    _slipUrlCtrl.dispose();
+    _waBizCtrl.dispose();
+    _smsDltCtrl.dispose();
+    _smsSenderCtrl.dispose();
+    _voiceCallerCtrl.dispose();
+    _apkAppNameCtrl.dispose();
+    _apkProjectCtrl.dispose();
+    super.dispose();
+  }
+
+  bool _matches(String keywords) {
+    final q = _searchQuery.trim().toLowerCase();
+    return q.isEmpty || keywords.toLowerCase().contains(q);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final c = widget.c;
-    return Row(
-      children: [
-        CircleAvatar(
-          radius: 16,
-          backgroundColor: isCurrent ? Colors.green.withOpacity(0.12) : c.borderColor,
-          child: Icon(icon, size: 16, color: isCurrent ? Colors.green : c.textSecondary),
+    return Scaffold(
+      backgroundColor: c.scaffoldBg,
+      appBar: AppBar(
+        backgroundColor: c.cardBg,
+        elevation: 0.5,
+        leading: IconButton(
+          icon: Icon(Icons.arrow_back_rounded, color: c.textPrimary),
+          onPressed: () => Navigator.pop(context),
         ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(name, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: c.textPrimary)),
-              Text(status, style: TextStyle(fontSize: 9.5, color: isCurrent ? Colors.green : c.textSecondary)),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Portal Settings',
+              style: TextStyle(
+                color: c.textPrimary,
+                fontSize: 15.5,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            Text(
+              'Central Config v${_settings.configVersion}${_hasChanges ? " • Unsaved" : ""}',
+              style: TextStyle(
+                color: _hasChanges ? c.amber : c.textSecondary,
+                fontSize: 10,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton.icon(
+            onPressed: _isSaving ? null : _saveSettingsToCentralDb,
+            icon: _isSaving
+                ? const SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.save_rounded, size: 17),
+            label: const Text('Save', style: TextStyle(fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          // Search Bar + 4 Web-Matched Tabs
+          Container(
+            color: c.cardBg,
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+            child: Column(
+              children: [
+                TextField(
+                  onChanged: (v) => setState(() => _searchQuery = v),
+                  style: TextStyle(color: c.textPrimary, fontSize: 12.5),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    hintText: 'Search settings (e.g. Slip, WhatsApp, APK, DLT, GPS)...',
+                    hintStyle: TextStyle(color: c.textMuted, fontSize: 11.5),
+                    prefixIcon: Icon(Icons.search_rounded, size: 18, color: c.textMuted),
+                    filled: true,
+                    fillColor: c.scaffoldBg,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: BorderSide(color: c.borderColor),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      _tabChip('General & Constituency', Icons.person_rounded, 0),
+                      const SizedBox(width: 6),
+                      _tabChip('Notifications', Icons.notifications_rounded, 1),
+                      const SizedBox(width: 6),
+                      _tabChip('Voter Slip & Campaigns', Icons.print_rounded, 2),
+                      const SizedBox(width: 6),
+                      _tabChip('Karyakarta Mobile App', Icons.smartphone_rounded, 3),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (_isLoadingProfile) const LinearProgressIndicator(minHeight: 2),
+          Expanded(
+            child: IndexedStack(
+              index: _selectedTab,
+              children: [
+                _buildGeneralTab(c),
+                _buildNotificationsTab(c),
+                _buildSlipCampaignsTab(c),
+                _buildKaryakartaMobileTab(c),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _tabChip(String label, IconData icon, int index) {
+    final c = widget.c;
+    final sel = _selectedTab == index;
+    return InkWell(
+      onTap: () => setState(() => _selectedTab = index),
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+        decoration: BoxDecoration(
+          color: sel ? c.primary : c.scaffoldBg,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: sel ? c.primary : c.borderColor),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, size: 14, color: sel ? Colors.white : c.textSecondary),
+            const SizedBox(width: 5),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                color: sel ? Colors.white : c.textSecondary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // TAB 1: GENERAL & CONSTITUENCY
+  Widget _buildGeneralTab(CandidateColors c) {
+    return ListView(
+      padding: const EdgeInsets.all(14),
+      children: [
+        if (_matches('candidate party symbol whatsapp helpline email'))
+          _sectionCard(
+            c,
+            'Candidate & Party Identity',
+            [
+              _field(c, 'Candidate Name (English)', _nameEnCtrl),
+              _field(c, 'Candidate Name (Local)', _nameLocalCtrl),
+              _field(c, 'Party Name (English)', _partyEnCtrl),
+              _field(c, 'Party Name (Local)', _partyLocalCtrl),
+              _field(c, 'Voting Symbol Label', _symbolCtrl),
+              _field(c, 'Primary WhatsApp Phone', _waPhoneCtrl),
+              _field(c, 'Support Helpline', _helplineCtrl),
+              _field(c, 'Official Email', _emailCtrl),
+              _field(c, 'Head Office Address', _officeCtrl),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: _settings.showPersonFields,
+                onChanged: (v) => setState(() {
+                  _settings.showPersonFields = v;
+                  _hasChanges = true;
+                }),
+                title: Text(
+                  'Show Panel Person Fields (Multi-Member)',
+                  style: TextStyle(color: c.textPrimary, fontSize: 12.5),
+                ),
+              ),
             ],
           ),
-        ),
-        if (!isCurrent)
-          TextButton(
-            onPressed: () {},
-            child: const Text("Revoke", style: TextStyle(color: Colors.red, fontSize: 10.5)),
+        if (_matches('election constituency polling geography time'))
+          _sectionCard(
+            c,
+            'Election & Constituency Scope',
+            [
+              _field(c, 'Constituency Geography', _constituencyCtrl),
+              _field(c, 'Election Name', _electionNameCtrl),
+              Row(
+                children: [
+                  Expanded(child: _field(c, 'Polling Start', _pollStartCtrl)),
+                  const SizedBox(width: 10),
+                  Expanded(child: _field(c, 'Polling End', _pollEndCtrl)),
+                ],
+              ),
+            ],
+          ),
+        if (_matches('language ai copilot security password two factor'))
+          _sectionCard(
+            c,
+            'Language, AI & Account Security',
+            [
+              DropdownButtonFormField<String>(
+                value: _settings.portalLanguage,
+                dropdownColor: c.cardBg,
+                style: TextStyle(color: c.textPrimary, fontSize: 13),
+                decoration: const InputDecoration(labelText: 'Portal Language'),
+                items: const [
+                  DropdownMenuItem(value: 'English', child: Text('English')),
+                  DropdownMenuItem(
+                      value: 'मराठी (Marathi)', child: Text('मराठी (Marathi)')),
+                  DropdownMenuItem(
+                      value: 'हिन्दी (Hindi)', child: Text('हिन्दी (Hindi)')),
+                ],
+                onChanged: (v) {
+                  if (v != null) {
+                    setState(() {
+                      _settings.portalLanguage = v;
+                      _hasChanges = true;
+                    });
+                  }
+                },
+              ),
+              const SizedBox(height: 8),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: _settings.aiCopilotEnabled,
+                onChanged: (v) => setState(() {
+                  _settings.aiCopilotEnabled = v;
+                  _hasChanges = true;
+                }),
+                title: Text(
+                  'Enable AI Strategic Copilot',
+                  style: TextStyle(color: c.textPrimary, fontSize: 12.5),
+                ),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: _settings.twoFactorEnabled,
+                onChanged: (v) => setState(() {
+                  _settings.twoFactorEnabled = v;
+                  _hasChanges = true;
+                }),
+                title: Text(
+                  'Enforce Two-Factor Login Guard',
+                  style: TextStyle(color: c.textPrimary, fontSize: 12.5),
+                ),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: _openChangePasswordDialog,
+                icon: const Icon(Icons.password_rounded, size: 16),
+                label: const Text('Change Account Password'),
+              ),
+            ],
           ),
       ],
     );
   }
 
-  Widget _buildLiveApiReadinessCard(CandidateColors c) {
-    final registry = PortalRepositoryRegistry();
-    final cfg = registry.apiClient.config;
+  // TAB 2: NOTIFICATIONS MATRIX
+  Widget _buildNotificationsTab(CandidateColors c) {
+    final rows = _settings.moduleNotifications
+        .where((r) => _matches('${r.label} ${r.description}'))
+        .toList();
+    return ListView(
+      padding: const EdgeInsets.all(14),
+      children: [
+        _sectionCard(
+          c,
+          'Compulsory System Alerts (Locked ON)',
+          [
+            Text(
+              'Subscription renewals, quota approvals, and unrecognized device security alerts stay active across Web & Mobile.',
+              style: TextStyle(color: c.textSecondary, fontSize: 12),
+            ),
+          ],
+        ),
+        _sectionCard(
+          c,
+          'Per-Module Notification Matrix',
+          [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(
+                  onPressed: () => setState(() {
+                    for (final r in _settings.moduleNotifications) {
+                      r.webPortal = true;
+                      r.mobileWhatsApp = true;
+                    }
+                    _hasChanges = true;
+                  }),
+                  child: const Text('Enable All'),
+                ),
+                TextButton(
+                  onPressed: () => setState(() {
+                    for (final r in _settings.moduleNotifications) {
+                      r.webPortal = false;
+                      r.mobileWhatsApp = false;
+                    }
+                    _hasChanges = true;
+                  }),
+                  child: const Text('Disable All'),
+                ),
+              ],
+            ),
+            ...rows.map((r) => Container(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  decoration: BoxDecoration(
+                    border: Border(
+                      bottom: BorderSide(color: c.borderColor.withOpacity(0.5)),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        r.label,
+                        style: TextStyle(
+                          color: c.textPrimary,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12.5,
+                        ),
+                      ),
+                      Text(
+                        r.description,
+                        style: TextStyle(color: c.textSecondary, fontSize: 10.5),
+                      ),
+                      Row(
+                        children: [
+                          Checkbox(
+                            value: r.webPortal,
+                            onChanged: (v) => setState(() {
+                              r.webPortal = v ?? false;
+                              _hasChanges = true;
+                            }),
+                          ),
+                          Text('Web Portal',
+                              style: TextStyle(color: c.textPrimary, fontSize: 11)),
+                          const SizedBox(width: 16),
+                          Checkbox(
+                            value: r.mobileWhatsApp,
+                            onChanged: (v) => setState(() {
+                              r.mobileWhatsApp = v ?? false;
+                              _hasChanges = true;
+                            }),
+                          ),
+                          Text('Mobile / WhatsApp',
+                              style: TextStyle(color: c.textPrimary, fontSize: 11)),
+                        ],
+                      ),
+                    ],
+                  ),
+                )),
+          ],
+        ),
+      ],
+    );
+  }
+
+  // TAB 3: VOTER SLIP DESIGNER & CAMPAIGNS
+  Widget _buildSlipCampaignsTab(CandidateColors c) {
+    return ListView(
+      padding: const EdgeInsets.all(14),
+      children: [
+        if (_matches('voter slip thermal 58mm 80mm a6 border qr timings preview'))
+          _sectionCard(
+            c,
+            'Voter Slip Designer & Live Preview',
+            [
+              Wrap(
+                spacing: 8,
+                children: ['58mm', '80mm', 'A6'].map((preset) {
+                  return ChoiceChip(
+                    label: Text(preset),
+                    selected: _settings.printerPreset == preset,
+                    onSelected: (_) => setState(() {
+                      _settings.printerPreset = preset;
+                      _settings.slipWidthMm =
+                          preset == '58mm' ? 58 : (preset == '80mm' ? 80 : 105);
+                      _hasChanges = true;
+                    }),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 8),
+              _field(c, 'Verification Slip URL', _slipUrlCtrl),
+              SwitchListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                value: _settings.showOuterBorder,
+                onChanged: (v) => setState(() {
+                  _settings.showOuterBorder = v;
+                  _hasChanges = true;
+                }),
+                title: Text('Show Outer Border',
+                    style: TextStyle(color: c.textPrimary, fontSize: 12)),
+              ),
+              SwitchListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                value: _settings.showCandidatePhotoSymbol,
+                onChanged: (v) => setState(() {
+                  _settings.showCandidatePhotoSymbol = v;
+                  _hasChanges = true;
+                }),
+                title: Text('Show Candidate Name & Voting Symbol',
+                    style: TextStyle(color: c.textPrimary, fontSize: 12)),
+              ),
+              SwitchListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                value: _settings.showPollingTimings,
+                onChanged: (v) => setState(() {
+                  _settings.showPollingTimings = v;
+                  _hasChanges = true;
+                }),
+                title: Text('Show Polling Timings & QR Code',
+                    style: TextStyle(color: c.textPrimary, fontSize: 12)),
+              ),
+              const SizedBox(height: 8),
+              // Live Thermal Slip Preview
+              Center(
+                child: Container(
+                  width: _settings.printerPreset == '58mm'
+                      ? 220
+                      : (_settings.printerPreset == '80mm' ? 280 : 320),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(6),
+                    border: _settings.showOuterBorder
+                        ? Border.all(color: Colors.black87, width: 1.5)
+                        : null,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      if (_settings.showCandidatePhotoSymbol)
+                        Text(
+                          '${_nameEnCtrl.text} (${_symbolCtrl.text})',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Colors.black,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 12,
+                          ),
+                        ),
+                      const Divider(color: Colors.black54),
+                      const Text(
+                        'SAMPLE VOTER • EPIC: MH/04/101/00234\nBooth #101 • Serial #42 • House #142',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: Colors.black87, fontSize: 10),
+                      ),
+                      if (_settings.showPollingTimings) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          'Voting Hours: ${_pollStartCtrl.text} - ${_pollEndCtrl.text}',
+                          style: const TextStyle(
+                              color: Colors.black54, fontSize: 9.5),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        if (_matches('whatsapp sms dlt voice ivr caller'))
+          _sectionCard(
+            c,
+            'WhatsApp, SMS (DLT) & AI Voice Channels',
+            [
+              _field(c, 'WhatsApp Business Number', _waBizCtrl),
+              _field(c, 'SMS DLT Entity ID', _smsDltCtrl),
+              _field(c, 'SMS Sender ID (6 chars)', _smsSenderCtrl),
+              _field(c, 'AI Voice Outbound Caller ID', _voiceCallerCtrl),
+              SwitchListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                value: _settings.autoStopOnStopReply,
+                onChanged: (v) => setState(() {
+                  _settings.autoStopOnStopReply = v;
+                  _hasChanges = true;
+                }),
+                title: Text('Auto Opt-Out on STOP Reply',
+                    style: TextStyle(color: c.textPrimary, fontSize: 12)),
+              ),
+            ],
+          ),
+      ],
+    );
+  }
+
+  // TAB 4: KARYAKARTA MOBILE APP & APK BUILDER
+  Widget _buildKaryakartaMobileTab(CandidateColors c) {
+    return ListView(
+      padding: const EdgeInsets.all(14),
+      children: [
+        if (_matches('apk app builder theme project'))
+          _sectionCard(
+            c,
+            'White-Label Karyakarta APK Builder',
+            [
+              _field(c, 'Application Name (English)', _apkAppNameCtrl),
+              _field(c, 'Election Project Name', _apkProjectCtrl),
+              Row(
+                children: [
+                  Expanded(
+                    child: DropdownButtonFormField<String>(
+                      value: _settings.appTheme,
+                      dropdownColor: c.cardBg,
+                      style: TextStyle(color: c.textPrimary, fontSize: 12.5),
+                      decoration: const InputDecoration(labelText: 'Theme'),
+                      items: const ['Orange', 'Blue', 'Green', 'Saffron', 'Purple']
+                          .map((t) => DropdownMenuItem(value: t, child: Text(t)))
+                          .toList(),
+                      onChanged: (v) {
+                        if (v != null) {
+                          setState(() {
+                            _settings.appTheme = v;
+                            _hasChanges = true;
+                          });
+                        }
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: DropdownButtonFormField<String>(
+                      value: _settings.accountType,
+                      dropdownColor: c.cardBg,
+                      style: TextStyle(color: c.textPrimary, fontSize: 12.5),
+                      decoration: const InputDecoration(labelText: 'Account Type'),
+                      items: const ['SALE', 'DEMO']
+                          .map((t) => DropdownMenuItem(value: t, child: Text(t)))
+                          .toList(),
+                      onChanged: (v) {
+                        if (v != null) {
+                          setState(() {
+                            _settings.accountType = v;
+                            _hasChanges = true;
+                          });
+                        }
+                      },
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              ElevatedButton.icon(
+                onPressed: _isBuildingApk ? null : _triggerApkBuild,
+                icon: const Icon(Icons.android_rounded, size: 17),
+                label: Text(_isBuildingApk
+                    ? 'Queuing Build...'
+                    : 'Generate White-Label APK (${_settings.lastBuildStatus})'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: c.primary,
+                  foregroundColor: Colors.white,
+                ),
+              ),
+            ],
+          ),
+        if (_matches('modules gps privacy security printer offline survey'))
+          _sectionCard(
+            c,
+            'Remote Karyakarta App Controls (Synced to Field App)',
+            [
+              _toggle(c, 'Field Survey Entry', _settings.modFieldSurvey,
+                  (v) => _settings.modFieldSurvey = v),
+              _toggle(c, 'Voter Slip Printing & Share', _settings.modSlipPrint,
+                  (v) => _settings.modSlipPrint = v),
+              _toggle(c, 'Strict Booth-Range Enforcement',
+                  _settings.modStrictBoothEnforcement,
+                  (v) => _settings.modStrictBoothEnforcement = v),
+              _toggle(c, 'Offline SQLite Booth Caching',
+                  _settings.modOfflineCaching,
+                  (v) => _settings.modOfflineCaching = v),
+              _toggle(c, 'Mask Voter Mobile Numbers',
+                  _settings.secMaskVoterMobiles,
+                  (v) => _settings.secMaskVoterMobiles = v),
+              _toggle(c, 'Mandatory GPS Tagging on Surveys',
+                  _settings.fieldMandatoryGps,
+                  (v) => _settings.fieldMandatoryGps = v),
+              _toggle(c, 'Household Bulk Survey Mode',
+                  _settings.fieldBulkSurvey,
+                  (v) => _settings.fieldBulkSurvey = v),
+            ],
+          ),
+      ],
+    );
+  }
+
+  Widget _toggle(
+    CandidateColors c,
+    String title,
+    bool value,
+    ValueChanged<bool> setter,
+  ) {
+    return SwitchListTile(
+      dense: true,
+      contentPadding: EdgeInsets.zero,
+      value: value,
+      activeColor: c.primary,
+      onChanged: (v) => setState(() {
+        setter(v);
+        _hasChanges = true;
+      }),
+      title: Text(title, style: TextStyle(color: c.textPrimary, fontSize: 12)),
+    );
+  }
+
+  Widget _field(
+    CandidateColors c,
+    String label,
+    TextEditingController controller,
+  ) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: TextField(
+        controller: controller,
+        onChanged: (_) {
+          if (!_hasChanges) setState(() => _hasChanges = true);
+        },
+        style: TextStyle(color: c.textPrimary, fontSize: 12.5),
+        decoration: InputDecoration(
+          isDense: true,
+          labelText: label,
+          labelStyle: TextStyle(color: c.textSecondary, fontSize: 11.5),
+          filled: true,
+          fillColor: c.scaffoldBg,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(10),
+            borderSide: BorderSide(color: c.borderColor),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _sectionCard(
+    CandidateColors c,
+    String title,
+    List<Widget> children,
+  ) {
     return Container(
+      margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: c.cardBg,
@@ -770,78 +953,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
         border: Border.all(color: c.borderColor),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                "LIVE API REPOSITORY READINESS",
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w900,
-                  color: c.textSecondary,
-                  letterSpacing: 0.7,
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                decoration: BoxDecoration(
-                  color: (cfg.liveApiEnabled ? c.green : c.amber).withOpacity(0.14),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  cfg.liveApiEnabled ? "LIVE SYNC ON" : "DEMO / OFFLINE",
-                  style: TextStyle(
-                    fontSize: 9,
-                    fontWeight: FontWeight.bold,
-                    color: cfg.liveApiEnabled ? c.green : c.amber,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
           Text(
-            "Endpoint: ${cfg.baseUrl}",
-            style: TextStyle(fontSize: 11, fontFamily: 'monospace', color: c.textPrimary),
+            title,
+            style: TextStyle(
+              color: c.textPrimary,
+              fontSize: 13.5,
+              fontWeight: FontWeight.w800,
+            ),
           ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () {
-                    setState(() => cfg.liveApiEnabled = !cfg.liveApiEnabled);
-                  },
-                  icon: Icon(Icons.swap_horiz_rounded, size: 15, color: c.primary),
-                  label: Text(
-                    cfg.liveApiEnabled ? "Use Demo Fallback" : "Enable Live Sync",
-                    style: TextStyle(fontSize: 11, color: c.primary),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              ElevatedButton(
-                onPressed: () async {
-                  final ok = await registry.auth.checkHealth();
-                  if (!mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      backgroundColor: ok ? c.green : c.amber,
-                      content: Text(
-                        ok
-                            ? "Backend /health reachable at ${cfg.baseUrl}"
-                            : "Backend unreachable (${cfg.baseUrl}); offline demo cache active.",
-                      ),
-                    ),
-                  );
-                },
-                style: ElevatedButton.styleFrom(backgroundColor: c.primary),
-                child: const Text("Test /health", style: TextStyle(fontSize: 11, color: Colors.white)),
-              ),
-            ],
-          ),
+          const SizedBox(height: 10),
+          ...children,
         ],
       ),
     );

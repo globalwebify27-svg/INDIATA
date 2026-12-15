@@ -312,6 +312,35 @@ class PollingRepository {
           'flowType': flowType,
         },
       );
+
+  Future<PortalApiResponse<dynamic>> mobilizeLowCrowdBooth({
+    required int boothNumber,
+    String? customMessage,
+    String channel = 'WHATSAPP',
+  }) =>
+      client.post(
+        '/polling/queue-status/mobilize',
+        body: {
+          'boothNumber': boothNumber,
+          'channel': channel,
+          if (customMessage != null && customMessage.trim().isNotEmpty)
+            'customMessage': customMessage.trim(),
+        },
+      );
+
+  Future<PortalApiResponse<dynamic>> reportQueueStatus({
+    required int boothNumber,
+    required String queueLevel,
+    int estimatedWaitMins = 5,
+  }) =>
+      client.post(
+        '/polling/queue-status',
+        body: {
+          'boothNumber': boothNumber,
+          'queueLevel': queueLevel,
+          'estimatedWaitMins': estimatedWaitMins,
+        },
+      );
 }
 
 /// Phone Book, Harkat, Tickets & Notifications endpoints mapped to `apps/api-core`.
@@ -379,4 +408,15 @@ class OperationsRepository {
   Future<PortalApiResponse<dynamic>> acknowledgeNotification(
           String receiptId) =>
       client.patch('/karyakarta-notifications/receipts/$receiptId/acknowledge');
+
+  Future<PortalApiResponse<dynamic>> fetchHouseholds() =>
+      client.get('/households');
+
+  Future<PortalApiResponse<dynamic>> fetchInfluencers() =>
+      client.get('/households/influencers');
+
+  Future<PortalApiResponse<dynamic>> createInfluencer(
+    Map<String, dynamic> body,
+  ) =>
+      client.post('/households/influencers', body: body);
 }
