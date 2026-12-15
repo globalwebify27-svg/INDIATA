@@ -11,6 +11,13 @@ subprojects {
 }
 subprojects {
     project.evaluationDependsOn(":app")
+    project.plugins.withId("com.android.library") {
+        def appFlutterExt = project(":app").extensions.findByName("flutter")
+        if (appFlutterExt != null && !project.android.extensions.extraProperties.has("flutter")) {
+            project.android.extensions.extraProperties.set("flutter", appFlutterExt)
+        }
+        project.android.compileSdkVersion 35
+    }
 }
 
 tasks.register("clean", Delete) {

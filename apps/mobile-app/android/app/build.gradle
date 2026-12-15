@@ -7,7 +7,7 @@ plugins {
 
 android {
     namespace = "in.indiata.mobile_karyakarta"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 35
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
