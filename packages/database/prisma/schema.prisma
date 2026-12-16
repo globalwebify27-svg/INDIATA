@@ -4,7 +4,8 @@ datasource db {
 }
 
 generator client {
-  provider = "prisma-client-js"
+  provider        = "prisma-client-js"
+  previewFeatures = ["fullTextIndex"]
 }
 
 // =============================================================
@@ -817,7 +818,6 @@ model PollingBooth {
   updatedAt               DateTime                @updatedAt
 
   @@unique([organizationId, boothNumber])
-  @@index([organizationId, boothNumber])
   @@index([organizationId, constituencyId, acNo])
   @@index([organizationId, partNumber])
   @@map("polling_booths")
@@ -959,27 +959,19 @@ model Voter {
   createdAt            DateTime               @default(now())
   updatedAt            DateTime               @updatedAt
 
-  @@index([organizationId, boothNumber])
+  // Optimized high-selectivity composite indexes for 22-30L scale
   @@index([organizationId, boothNumber, serialNumber])
   @@index([organizationId, serialNumber])
   @@index([organizationId, epicId])
   @@index([organizationId, phone])
-  @@index([organizationId, classification])
   @@index([organizationId, familyId])
-  @@index([organizationId, familyHead, kutumbPramukhLocked])
-  @@index([organizationId, isVoted])
-  @@index([organizationId, isVisited])
-  @@index([organizationId, boothNumber, houseNo])
+  @@index([organizationId, classification, isVoted])
+  @@index([organizationId, boothNumber, isVoted])
   @@index([organizationId, boothNumber, houseNo, lastName])
-  @@index([organizationId, lastName, boothNumber])
-  @@index([organizationId, ward, classification])
-  @@index([organizationId, age])
   @@index([organizationId, name])
   @@index([organizationId, constituencyId])
   @@index([organizationId, assignedKaryakartaId])
-  @@index([organizationId, rollVerificationStatus])
-  @@index([organizationId, employmentStatus])
-  @@index([organizationId, incomeTier])
+  @@fulltext([name, marathiName, address])
   @@map("voters")
 }
 
