@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../candidate_experience/features/auth/screens/forgot_password_screen.dart';
+import '../api/portal_api_client.dart';
+import '../api/repositories/portal_repositories.dart';
 import 'karyakarta_register_screen.dart';
 import 'unified_session_controller.dart';
 
@@ -416,6 +418,18 @@ class _UnifiedLoginScreenState extends State<UnifiedLoginScreen> {
                           ],
                         ),
                       ),
+                      const SizedBox(height: 14),
+                      Center(
+                        child: TextButton.icon(
+                          onPressed: _openServerConfigDialog,
+                          icon: Icon(Icons.cloud_done_outlined,
+                              size: 15, color: textMuted),
+                          label: Text(
+                            'Server: ${PortalRepositoryRegistry.instance.client.config.baseUrl}',
+                            style: TextStyle(color: textMuted, fontSize: 11),
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -424,6 +438,69 @@ class _UnifiedLoginScreenState extends State<UnifiedLoginScreen> {
           ),
         );
       },
+    );
+  }
+
+  void _openServerConfigDialog() {
+    final urlCtrl = TextEditingController(
+      text: PortalRepositoryRegistry.instance.client.config.baseUrl,
+    );
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Backend Server URL'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              controller: urlCtrl,
+              decoration: const InputDecoration(
+                labelText: 'API Base URL',
+                hintText: 'https://indiata.onrender.com/api/v1',
+              ),
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 6,
+              children: [
+                ActionChip(
+                  label: const Text('Render Live'),
+                  onPressed: () =>
+                      urlCtrl.text = 'https://indiata.onrender.com/api/v1',
+                ),
+                ActionChip(
+                  label: const Text('Emulator'),
+                  onPressed: () => urlCtrl.text = 'http://10.0.2.2:4000/api/v1',
+                ),
+                ActionChip(
+                  label: const Text('Localhost'),
+                  onPressed: () => urlCtrl.text = 'http://localhost:4000/api/v1',
+                ),
+              ],
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              final next = PortalApiConfig.normalizeBaseUrl(urlCtrl.text);
+              PortalRepositoryRegistry.instance.configure(
+                baseUrl: next,
+                liveApiEnabled: true,
+              );
+              UnifiedSessionController.instance.clearError();
+              setState(() {});
+              Navigator.pop(ctx);
+            },
+            child: const Text('Apply'),
+          ),
+        ],
+      ),
     );
   }
 

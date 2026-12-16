@@ -218,7 +218,9 @@ class UnifiedSessionController extends ChangeNotifier {
       _errorMessage = e.message;
       return false;
     } catch (e) {
-      _errorMessage = 'Unable to connect to server. Please check network.';
+      final url = _repos.client.config.baseUrl;
+      _errorMessage =
+          'Unable to connect to $url. Check internet or wait a few seconds if server is waking up.';
       return false;
     } finally {
       _isLoading = false;
@@ -252,7 +254,8 @@ class UnifiedSessionController extends ChangeNotifier {
       _errorMessage = e.message;
       return false;
     } catch (_) {
-      _errorMessage = 'Activation failed. Verify key and network connection.';
+      final url = _repos.client.config.baseUrl;
+      _errorMessage = 'Activation failed connecting to $url. Verify key and internet.';
       return false;
     } finally {
       _isLoading = false;

@@ -6,7 +6,7 @@ Future<PortalHttpResponse> executePlatformHttpRequest(
   Uri uri,
   Map<String, String> headers,
   String? body, {
-  Duration timeout = const Duration(seconds: 15),
+  Duration timeout = const Duration(seconds: 45),
 }) async {
   final request = http.Request(method.toUpperCase(), uri);
   request.headers.addAll(headers);

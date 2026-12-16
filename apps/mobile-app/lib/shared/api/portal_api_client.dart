@@ -22,8 +22,8 @@ class PortalApiConfig {
         liveApiEnabled = liveApiEnabled ?? true;
 
   static String defaultBaseUrl() {
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      return 'http://10.0.2.2:4000/api/v1';
+    if (!kIsWeb || kReleaseMode) {
+      return 'https://indiata.onrender.com/api/v1';
     }
     return 'http://localhost:4000/api/v1';
   }
