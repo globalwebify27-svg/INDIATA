@@ -17,6 +17,7 @@ describe("HealthController", () => {
       status: "ok",
       uptimeSeconds: 120,
       database: "healthy",
+      redis: "healthy",
       timestamp: new Date().toISOString(),
       version: "1.0.0",
     };

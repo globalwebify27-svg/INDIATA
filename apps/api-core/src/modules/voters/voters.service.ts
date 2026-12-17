@@ -3,8 +3,10 @@ import {
   NotFoundException,
   ForbiddenException,
   BadRequestException,
+  Optional,
 } from "@nestjs/common";
 import { PrismaService } from "../../prisma/prisma.service";
+import { RedisService } from "../../redis/redis.service";
 import {
   AuthenticatedUser,
   UserRole,
@@ -45,7 +47,10 @@ export interface VoterStatsSummary {
 
 @Injectable()
 export class VotersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly redis?: RedisService,
+  ) {}
 
   /**
    * Resolves the target organization tenancy for the calling user.
@@ -551,6 +556,15 @@ export class VotersService {
       }
     }
 
+    const scopeKey = karyakartaScope
+      ? `k:${karyakartaScope.booths.join(",")}:${karyakartaScope.serialFrom ?? ""}-${karyakartaScope.serialTo ?? ""}`
+      : "all";
+    const cacheKey = `stats:${orgId}:${scopeKey}`;
+    const cachedStats = await this.redis?.getJson<VoterStatsSummary>(cacheKey);
+    if (cachedStats) {
+      return cachedStats;
+    }
+
     const [
       totalElectors,
       strongSupportersCount,
@@ -605,7 +619,7 @@ export class VotersService {
     const turnoutPercentage =
       totalElectors > 0 ? Math.round((votedCount / totalElectors) * 100) : 0;
 
-    return {
+    const summary: VoterStatsSummary = {
       totalElectors,
       strongSupportersCount,
       leaningSupportersCount,
@@ -628,6 +642,9 @@ export class VotersService {
       reachPercentage,
       turnoutPercentage,
     };
+
+    void this.redis?.setJson(cacheKey, summary, 60);
+    return summary;
   }
 
   /**
@@ -764,7 +781,9 @@ export class VotersService {
       data.assignedKaryakarta = { connect: { id: dto.assignedKaryakartaId } };
     }
 
-    return this.prisma.voter.create({ data });
+    const created = await this.prisma.voter.create({ data });
+    void this.redis?.invalidatePrefix(`stats:${orgId}:`);
+    return created;
   }
 
   /**
@@ -805,10 +824,12 @@ export class VotersService {
       data.assignedKaryakarta = { connect: { id: dto.assignedKaryakartaId } };
     }
 
-    return this.prisma.voter.update({
+    const updated = await this.prisma.voter.update({
       where: { id },
       data,
     });
+    void this.redis?.invalidatePrefix(`stats:${orgId}:`);
+    return updated;
   }
 
   /**
@@ -836,13 +857,15 @@ export class VotersService {
       throw new NotFoundException(`Voter record with ID '${id}' not found.`);
     }
 
-    return this.prisma.voter.update({
+    const updated = await this.prisma.voter.update({
       where: { id },
       data: {
         classification: dto.classification as VoterClassification,
         remarks: dto.remarks || undefined,
       },
     });
+    void this.redis?.invalidatePrefix(`stats:${orgId}:`);
+    return updated;
   }
 
   /**
@@ -899,10 +922,11 @@ export class VotersService {
         }),
       );
       const results = await this.prisma.$transaction(updates);
+      void this.redis?.invalidatePrefix(`stats:${orgId}:`);
       return results[results.length - 1];
     }
 
-    return this.prisma.voter.update({
+    const updated = await this.prisma.voter.update({
       where: { id: existing.id },
       data: {
         familyHead: false,
@@ -911,6 +935,8 @@ export class VotersService {
         kutumbPramukhLocked: false,
       },
     });
+    void this.redis?.invalidatePrefix(`stats:${orgId}:`);
+    return updated;
   }
 
   /**
@@ -938,7 +964,7 @@ export class VotersService {
       throw new NotFoundException(`Voter record with ID '${id}' not found.`);
     }
 
-    return this.prisma.voter.update({
+    const updated = await this.prisma.voter.update({
       where: { id },
       data: {
         isVoted: dto.isVoted,
@@ -948,10 +974,12 @@ export class VotersService {
         votedBy: dto.isVoted ? dto.votedBy || user.name : null,
       },
     });
+    void this.redis?.invalidatePrefix(`stats:${orgId}:`);
+    return updated;
   }
 
   /**
-   * Bulk import of voters (from parsed CSV / Excel).
+   * Bulk import of voters (from parsed CSV / Excel), chunked in 500-row batches.
    */
   async bulkImport(
     dto: BulkImportVoterDto,
@@ -968,15 +996,23 @@ export class VotersService {
       primaryLanguage: v.primaryLanguage || "Marathi",
     }));
 
-    const result = await this.prisma.voter.createMany({
-      data: rows as any,
-      skipDuplicates: true,
-    });
+    let importedCount = 0;
+    const batchSize = 500;
+    for (let i = 0; i < rows.length; i += batchSize) {
+      const slice = rows.slice(i, i + batchSize);
+      const res = await this.prisma.voter.createMany({
+        data: slice as any,
+        skipDuplicates: true,
+      });
+      importedCount += res.count;
+    }
+
+    void this.redis?.invalidatePrefix(`stats:${orgId}:`);
 
     return {
-      importedCount: result.count,
+      importedCount,
       totalSubmitted: dto.voters.length,
-      message: `Successfully imported ${result.count} voter records into constituency registry.`,
+      message: `Successfully imported ${importedCount} voter records into constituency registry.`,
     };
   }
 }

@@ -8,6 +8,7 @@ import {
   HttpCode,
   HttpStatus,
 } from "@nestjs/common";
+import { Throttle } from "@nestjs/throttler";
 import { Request } from "express";
 import { AuthService, LoginResult } from "./auth.service";
 import { Public } from "../../common/decorators/public.decorator";
@@ -50,6 +51,7 @@ export class AuthController {
 
   @Post("forgot-password")
   @Public()
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
   @HttpCode(HttpStatus.OK)
   async forgotPassword(
     @Body(new ZodValidationPipe(ForgotPasswordDtoSchema)) dto: ForgotPasswordDto,
@@ -59,6 +61,7 @@ export class AuthController {
 
   @Post("reset-password")
   @Public()
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
   @HttpCode(HttpStatus.OK)
   async resetPassword(
     @Body(new ZodValidationPipe(ResetPasswordDtoSchema)) dto: ResetPasswordDto,
@@ -88,6 +91,7 @@ export class AuthController {
 
   @Post("login")
   @Public()
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
   @HttpCode(HttpStatus.OK)
   async login(
     @Body(new ZodValidationPipe(LoginDtoSchema)) dto: LoginDto,
@@ -101,6 +105,7 @@ export class AuthController {
 
   @Post("karyakarta/activate")
   @Public()
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
   @HttpCode(HttpStatus.OK)
   async activateKaryakarta(
     @Body(new ZodValidationPipe(KaryakartaActivationDtoSchema)) dto: KaryakartaActivationDto,

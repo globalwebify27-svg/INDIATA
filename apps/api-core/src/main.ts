@@ -1,6 +1,8 @@
 import { NestFactory } from "@nestjs/core";
 import { Logger } from "@nestjs/common";
 import helmet from "helmet";
+import compression from "compression";
+import { json, urlencoded } from "express";
 import { AppModule } from "./app.module";
 import { env } from "./config/env.config";
 
@@ -8,8 +10,20 @@ async function bootstrap(): Promise<void> {
   const logger = new Logger("Bootstrap");
   const app = await NestFactory.create(AppModule);
 
-  // Security Headers
+  // Security Headers & HTTP Gzip/Deflate Compression (skips SSE streams)
   app.use(helmet());
+  app.use(
+    compression({
+      filter: (req, res) => {
+        if (req.headers.accept === "text/event-stream") {
+          return false;
+        }
+        return compression.filter(req, res);
+      },
+    }),
+  );
+  app.use(json({ limit: "10mb" }));
+  app.use(urlencoded({ extended: true, limit: "10mb" }));
 
   // CORS Configuration
   const allowedOrigins = env.CORS_ORIGIN.split(",").map((origin) =>
@@ -58,6 +72,7 @@ async function bootstrap(): Promise<void> {
       "Authorization",
       "X-Request-Id",
       "X-Organization-Id",
+      "Idempotency-Key",
     ],
   });
 

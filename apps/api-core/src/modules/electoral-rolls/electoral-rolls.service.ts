@@ -3,9 +3,11 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from "@nestjs/common";
 import { randomUUID } from "crypto";
 import { PrismaService } from "../../prisma/prisma.service";
+import { RedisService } from "../../redis/redis.service";
 import {
   CreateConstituencyDto,
   CreateElectoralRollDto,
@@ -23,7 +25,10 @@ import { Prisma } from "@prisma/client";
 
 @Injectable()
 export class ElectoralRollsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly redis?: RedisService,
+  ) {}
 
   // ==========================================================================
   // 1. CONSTITUENCY HIERARCHY
@@ -540,7 +545,21 @@ export class ElectoralRollsService {
       }
     }
 
-    // 5. Execute chunk writes in one short transaction
+    // 5. Execute chunk writes in one short transaction & update pre-aggregated booth counters
+    const boothDeltas = new Map<
+      string,
+      { total: number; male: number; female: number }
+    >();
+    for (const v of votersToCreate) {
+      if (!v.boothId) continue;
+      const cur = boothDeltas.get(v.boothId) ?? { total: 0, male: 0, female: 0 };
+      cur.total += 1;
+      const g = (v.gender || "").toUpperCase();
+      if (g === "M" || g === "MALE") cur.male += 1;
+      else if (g === "F" || g === "FEMALE") cur.female += 1;
+      boothDeltas.set(v.boothId, cur);
+    }
+
     const updatedBatch = await this.prisma.$transaction(async (tx) => {
       if (votersToCreate.length > 0) {
         await tx.voter.createMany({ data: votersToCreate });
@@ -565,6 +584,18 @@ export class ElectoralRollsService {
       if (errorsToCreate.length > 0) {
         await tx.voterImportError.createMany({ data: errorsToCreate });
       }
+      if (typeof tx.pollingBooth?.update === "function") {
+        for (const [bId, delta] of boothDeltas.entries()) {
+          await tx.pollingBooth.update({
+            where: { id: bId },
+            data: {
+              totalVoters: { increment: delta.total },
+              maleVoters: { increment: delta.male },
+              femaleVoters: { increment: delta.female },
+            },
+          });
+        }
+      }
 
       return tx.voterImportBatch.update({
         where: { id: batchId },
@@ -577,6 +608,9 @@ export class ElectoralRollsService {
         },
       });
     });
+
+    void this.redis?.invalidatePrefix(`stats:${organizationId}:`);
+    void this.redis?.invalidatePrefix(`booths:${organizationId}:`);
 
     return {
       batchId: updatedBatch.id,
@@ -628,9 +662,60 @@ export class ElectoralRollsService {
       }),
     ]);
 
-    return {
+    const result = {
       ...updatedBatch,
       rollTotalEntries: totalEntries,
+    };
+
+    void this.redis?.setJson(
+      `import-progress:${organizationId}:${batchId}`,
+      {
+        batchId: updatedBatch.id,
+        status: updatedBatch.status,
+        percent: 100,
+        totalRows: updatedBatch.totalRows,
+        processedRows: updatedBatch.processedRows,
+        totalInserted: updatedBatch.insertedCount,
+        totalUpdated: updatedBatch.updatedCount,
+        totalWarnings: updatedBatch.warningCount,
+        totalErrors: updatedBatch.errorCount,
+        updatedAt: new Date().toISOString(),
+      },
+      3600,
+    );
+    void this.redis?.invalidatePrefix(`stats:${organizationId}:`);
+    void this.redis?.invalidatePrefix(`booths:${organizationId}:`);
+
+    return result;
+  }
+
+  async getImportBatchProgress(organizationId: string, batchId: string) {
+    const cached = await this.redis?.getJson<Record<string, unknown>>(
+      `import-progress:${organizationId}:${batchId}`,
+    );
+    if (cached) {
+      return cached;
+    }
+
+    const batch = await this.getImportBatch(organizationId, batchId);
+    const total = Math.max(1, batch.totalRows || 1);
+    const percent =
+      batch.status === VoterImportBatchStatus.COMPLETED ||
+      batch.status === VoterImportBatchStatus.COMPLETED_WITH_WARNINGS
+        ? 100
+        : Math.min(100, Math.round((batch.processedRows / total) * 100));
+
+    return {
+      batchId: batch.id,
+      status: batch.status,
+      percent,
+      totalRows: batch.totalRows,
+      processedRows: batch.processedRows,
+      totalInserted: batch.insertedCount,
+      totalUpdated: batch.updatedCount,
+      totalWarnings: batch.warningCount,
+      totalErrors: batch.errorCount,
+      updatedAt: batch.updatedAt.toISOString(),
     };
   }
 

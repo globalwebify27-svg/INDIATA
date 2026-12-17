@@ -4,13 +4,19 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  MessageEvent,
   Param,
   Patch,
   Post,
   Query,
+  Sse,
   UseGuards,
 } from "@nestjs/common";
+import { interval, Observable, from } from "rxjs";
+import { switchMap, takeWhile } from "rxjs/operators";
 import { ElectoralRollsService } from "./electoral-rolls.service";
+import { ElectoralRollQueueService } from "./electoral-roll-queue.service";
+import { SkipTimeout } from "../../common/interceptors/timeout.interceptor";
 import { TenantIsolationGuard } from "../../common/guards/tenant-isolation.guard";
 import { TenantId } from "../../common/decorators/tenant.decorator";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
@@ -38,7 +44,10 @@ import {
 @Controller("electoral-rolls")
 @UseGuards(TenantIsolationGuard)
 export class ElectoralRollsController {
-  constructor(private readonly electoralRollsService: ElectoralRollsService) {}
+  constructor(
+    private readonly electoralRollsService: ElectoralRollsService,
+    private readonly electoralRollQueue: ElectoralRollQueueService,
+  ) {}
 
   @Get("constituencies")
   @HttpCode(HttpStatus.OK)
@@ -123,6 +132,61 @@ export class ElectoralRollsController {
     @Body(new ZodValidationPipe(IngestImportChunkDtoSchema)) dto: IngestImportChunkDto,
   ) {
     return this.electoralRollsService.ingestImportChunk(tenantId, user.id, batchId, dto);
+  }
+
+  @Post("import-batches/:batchId/chunks/async")
+  @HttpCode(HttpStatus.ACCEPTED)
+  @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN)
+  async ingestChunkAsync(
+    @TenantId() tenantId: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("batchId") batchId: string,
+    @Body(new ZodValidationPipe(IngestImportChunkDtoSchema)) dto: IngestImportChunkDto,
+  ) {
+    return this.electoralRollQueue.enqueueChunk({
+      organizationId: tenantId,
+      userId: user.id,
+      batchId,
+      dto,
+    });
+  }
+
+  @Get("import-batches/:batchId/progress")
+  @HttpCode(HttpStatus.OK)
+  @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN)
+  async getBatchProgress(
+    @TenantId() tenantId: string,
+    @Param("batchId") batchId: string,
+  ) {
+    return this.electoralRollsService.getImportBatchProgress(tenantId, batchId);
+  }
+
+  @Sse("import-batches/:batchId/progress/stream")
+  @SkipTimeout()
+  @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN)
+  streamBatchProgress(
+    @TenantId() tenantId: string,
+    @Param("batchId") batchId: string,
+  ): Observable<MessageEvent> {
+    return interval(1000).pipe(
+      switchMap(() =>
+        from(this.electoralRollsService.getImportBatchProgress(tenantId, batchId)),
+      ),
+      takeWhile(
+        (progress) => {
+          const st = String((progress as Record<string, unknown>).status || "");
+          return (
+            st !== "COMPLETED" &&
+            st !== "COMPLETED_WITH_WARNINGS" &&
+            st !== "FAILED"
+          );
+        },
+        true,
+      ),
+      switchMap((progress) =>
+        from(Promise.resolve({ data: progress } as MessageEvent)),
+      ),
+    );
   }
 
   @Post("import-batches/:batchId/complete")
