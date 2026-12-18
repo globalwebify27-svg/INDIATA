@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { superAdminApi } from "../../services/superadmin-api";
 import { useToast } from "@/context/toast-context";
+import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";
 import { DistributorRecord, DistributorRequestItem } from "../../types/superadmin.types";
 import { DistributorStatus } from "@rajtantra/common-types";
 import { SettlementBatch } from "@/app/api/superadmin/store";
@@ -24,14 +25,17 @@ export function DistributorDirectory() {
   const loadData = async () => {
     setLoading(true);
     try {
-      const [distRes, reqRes, settleRes] = await Promise.all([
+      const [distRes, reqRes, settleRes] = await Promise.allSettled([
         superAdminApi.getDistributors(),
-        superAdminApi.getDistributorRequests(),
+        IS_DEV_PREVIEW ? superAdminApi.getDistributorRequests() : Promise.resolve({ success: true, data: [] }),
         superAdminApi.getSettlements(),
       ]);
-      if (distRes.success) setDistributors(distRes.data);
-      if (reqRes.success) setRequests(reqRes.data);
-      if (settleRes.success) setSettlements(settleRes.data);
+      if (distRes.status === "fulfilled" && distRes.value.success) setDistributors(distRes.value.data);
+      if (reqRes.status === "fulfilled" && reqRes.value.success) setRequests(reqRes.value.data);
+      if (settleRes.status === "fulfilled" && settleRes.value.success) setSettlements(settleRes.value.data);
+      if ([distRes, reqRes, settleRes].some((result) => result.status === "rejected")) {
+        toast("Some distributor records could not be loaded.", "error");
+      }
     } catch {
       toast("Failed to load distributor data.", "error");
     } finally {
@@ -114,7 +118,7 @@ export function DistributorDirectory() {
                 : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
             }`}
           >
-            Applications ({requests.filter((r) => r.status === "Pending").length})
+            Applications{IS_DEV_PREVIEW ? ` (${requests.filter((r) => r.status === "Pending").length})` : ""}
           </button>
           <button
             onClick={() => setActiveTab("settlements")}
@@ -124,7 +128,7 @@ export function DistributorDirectory() {
                 : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
             }`}
           >
-            Settlements (₹4.8L)
+            Settlements ({settlements.length})
           </button>
         </div>
       </div>
@@ -151,6 +155,9 @@ export function DistributorDirectory() {
         </button>
       </div>
 
+      {activeTab === "requests" && !IS_DEV_PREVIEW && (
+        <p className="text-sm text-slate-500">Distributor applications are unavailable on the live API.</p>
+      )}
       {/* Network Tab */}
       {activeTab === "network" && (
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs">

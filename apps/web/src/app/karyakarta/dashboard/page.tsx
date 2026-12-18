@@ -1,7 +1,10 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
+import { apiFetch } from "@/lib/api-client";
+import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";
+import { mapDbVoterToRecord } from "@/karyakarta/utils/map-db-voter";
 import {
   Users,
   Search,
@@ -32,29 +35,68 @@ import { VoterUpdateRequestModal } from "@/karyakarta/components/voters/voter-up
 export default function KaryakartaDashboardPage() {
   const { user, assignedBooths } = useKaryakartaAuth();
 
-  // Dynamic voters state
-  const [allVoterRecords, setAllVoterRecords] = useState<VoterRecord[]>(MOCK_SCOPED_VOTERS);
+  // Dynamic voters & booths state (live API when authenticated, graceful mock fallback)
+  const [allVoterRecords, setAllVoterRecords] = useState<VoterRecord[]>(IS_DEV_PREVIEW ? MOCK_SCOPED_VOTERS : []);
+  const [liveBooths, setLiveBooths] = useState(IS_DEV_PREVIEW ? MOCK_BOOTHS : []);
+  const [liveIssues, setLiveIssues] = useState(IS_DEV_PREVIEW ? MOCK_ISSUES : []);
+
+  const [dataStatus, setDataStatus] = useState(IS_DEV_PREVIEW ? "" : "Loading dashboard?");
+  const activities = IS_DEV_PREVIEW ? MOCK_ACTIVITIES : [];
+  useEffect(() => {
+    if (IS_DEV_PREVIEW) {
+      return;
+    }
+    const ctrl = new AbortController();
+    Promise.allSettled([
+      apiFetch<any>("/voters?limit=200", { signal: ctrl.signal }),
+      apiFetch<any>("/booths", { signal: ctrl.signal }),
+      apiFetch<any>("/tickets?limit=100", { signal: ctrl.signal }),
+    ]).then((results) => {
+      const [votersRes, boothsRes, ticketsRes] = results;
+      if (ctrl.signal.aborted) return;
+      if (votersRes.status === "fulfilled") {
+        const list = votersRes.value.data?.voters || votersRes.value.data;
+        if (Array.isArray(list)) {
+          setAllVoterRecords(list.map(mapDbVoterToRecord));
+        }
+      }
+      if (boothsRes.status === "fulfilled") {
+        const list = boothsRes.value.data?.booths || boothsRes.value.data;
+        if (Array.isArray(list)) {
+          setLiveBooths(list);
+        }
+      }
+      if (ticketsRes.status === "fulfilled") {
+        const list = ticketsRes.value.data?.tickets || ticketsRes.value.data;
+        if (Array.isArray(list)) {
+          setLiveIssues(list);
+        }
+      }
+      setDataStatus(results.some((result) => result.status === "rejected") ? "Some dashboard records could not be loaded." : "");
+    });
+    return () => ctrl.abort();
+  }, []);
 
   // Active Karyakarta's scoped data
   const scopedVoters = useMemo(() => {
     if (!assignedBooths || assignedBooths.length === 0) return allVoterRecords;
-    return allVoterRecords.filter((v) => assignedBooths.includes(v.boothNumber));
+    return allVoterRecords.filter((v) => assignedBooths.some((b) => String(b).replace(/^#/, "") === v.boothNumber.replace(/^#/, "")));
   }, [assignedBooths, allVoterRecords]);
 
   const scopedBooths = useMemo(() => {
-    if (!assignedBooths || assignedBooths.length === 0) return MOCK_BOOTHS;
-    return MOCK_BOOTHS.filter((b) => assignedBooths.includes(b.boothNumber));
-  }, [assignedBooths]);
+    if (!assignedBooths || assignedBooths.length === 0) return liveBooths;
+    return liveBooths.filter((b: any) => assignedBooths.some((assigned) => String(assigned).replace(/^#/, "") === String(b.boothNumber).replace(/^#/, "")));
+  }, [assignedBooths, liveBooths]);
 
   // Dynamic KPI Stats
   const stats = useMemo(() => {
     return computeKaryakartaKpiStats(
       scopedVoters,
       scopedBooths,
-      MOCK_ISSUES,
-      MOCK_SLIPS
+      liveIssues,
+      IS_DEV_PREVIEW ? MOCK_SLIPS : []
     );
-  }, [scopedVoters, scopedBooths]);
+  }, [scopedVoters, scopedBooths, liveIssues]);
 
   // Modals state
   const [activeKpiFilter, setActiveKpiFilter] = useState<string>("all");
@@ -137,6 +179,7 @@ export default function KaryakartaDashboardPage() {
 
   return (
     <div className="space-y-6">
+      {dataStatus && <p role="status" className="text-sm">{dataStatus}</p>}
       {/* ========================================================= */}
       {/* WELCOME BANNER & FIELD CADRE CONTEXT                      */}
       {/* ========================================================= */}
@@ -224,7 +267,7 @@ export default function KaryakartaDashboardPage() {
       <KaryakartaCharts
         stats={stats}
         booths={scopedBooths}
-        issues={MOCK_ISSUES}
+        issues={liveIssues}
         voters={scopedVoters}
         onFilterClick={(filterType) => {
           setActiveKpiFilter((prev) => (prev === filterType ? "all" : filterType));
@@ -275,7 +318,7 @@ export default function KaryakartaDashboardPage() {
 
         {/* Right 1 Col: Recent Activity Timeline */}
         <div className="space-y-4">
-          <RecentActivityFeed activities={MOCK_ACTIVITIES} maxItems={6} />
+          <RecentActivityFeed activities={activities} maxItems={6} />
         </div>
       </div>
 
@@ -285,9 +328,9 @@ export default function KaryakartaDashboardPage() {
         isOpen={!!activeProfileVoter}
         onClose={() => setActiveProfileVoter(null)}
         allVoters={allVoterRecords}
-        allBooths={MOCK_BOOTHS}
-        allActivities={MOCK_ACTIVITIES}
-        allIssues={MOCK_ISSUES}
+        allBooths={liveBooths}
+        allActivities={activities}
+        allIssues={liveIssues}
         onOpenSurvey={(v) => setSurveyVoter(v)}
         onToggleImportant={handleToggleImportant}
         onSelectFamilyMember={(m) => setActiveProfileVoter(m)}

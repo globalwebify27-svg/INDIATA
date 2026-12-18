@@ -3,6 +3,9 @@ import {
   IssueTicket,
 } from "../types/karyakarta.types";
 import { centralVoterStore, VoterSearchResult } from "@/lib/voters/central-voter-store";
+import { apiFetch } from "@/lib/api-client";
+import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";
+import { mapDbVoterToRecord } from "../utils/map-db-voter";
 
 export interface CreateVoterResponse {
   success: boolean;
@@ -23,9 +26,15 @@ export class VoterTicketService {
   // Search voters using exact and fuzzy matching
   public static async searchVoters(
     query: string,
-    options?: { booth?: string; organizationId?: string; limit?: number }
+    options?: { booth?: string; organizationId?: string; limit?: number; signal?: AbortSignal }
   ): Promise<VoterSearchResult[]> {
     if (!query.trim()) return [];
+    if (!IS_DEV_PREVIEW) {
+      const params = new URLSearchParams({ q: query.trim(), limit: String(options?.limit ?? 10) });
+      if (options?.booth && options.booth !== "all") params.set("boothNumber", options.booth.replace(/^#/, ""));
+      const { data } = await apiFetch<{ voters: any[] }>(`/voters?${params}`, { signal: options?.signal });
+      return data.voters.map((record) => ({ voter: mapDbVoterToRecord(record), matchType: "fuzzy", score: 1, matchedOn: "Electoral roll" }));
+    }
 
     try {
       const params = new URLSearchParams({ q: query.trim() });
@@ -58,6 +67,9 @@ export class VoterTicketService {
     voterData: Partial<VoterRecord>,
     context?: { karyakartaId?: string; organizationId?: string }
   ): Promise<CreateVoterResponse> {
+    if (!IS_DEV_PREVIEW) {
+      return { success: false, error: "A candidate administrator must add new voters to the live electoral roll." };
+    }
     try {
       const res = await fetch("/api/voters", {
         method: "POST",
@@ -113,6 +125,28 @@ export class VoterTicketService {
     ticketData: Partial<IssueTicket>,
     context?: { karyakartaId?: string; karyakartaName?: string; organizationId?: string }
   ): Promise<CreateTicketResponse> {
+    if (!IS_DEV_PREVIEW) {
+      try {
+        const { data } = await apiFetch<IssueTicket>("/tickets", {
+          method: "POST",
+          body: JSON.stringify({
+            voterId: ticketData.voterId || undefined,
+            voterName: ticketData.voterName,
+            voterPhone: ticketData.voterPhone || undefined,
+            voterBooth: ticketData.voterBooth,
+            category: ticketData.category,
+            title: ticketData.title,
+            description: ticketData.description,
+            priority: ticketData.priority,
+            location: ticketData.location,
+            assignedTo: ticketData.assignedTo,
+          }),
+        });
+        return { success: true, data };
+      } catch (error) {
+        return { success: false, error: error instanceof Error ? error.message : "Unable to register the ticket." };
+      }
+    }
     try {
       const res = await fetch("/api/issues", {
         method: "POST",
@@ -161,6 +195,13 @@ export class VoterTicketService {
     updates: Partial<IssueTicket>,
     followUpNote?: { author: string; note: string }
   ): Promise<boolean> {
+    if (!IS_DEV_PREVIEW) {
+      const { success } = await apiFetch(`/tickets/${encodeURIComponent(ticketId)}`, {
+        method: "PATCH",
+        body: JSON.stringify({ ...updates, resolutionNotes: followUpNote?.note ?? updates.resolutionNotes ?? undefined }),
+      });
+      return success;
+    }
     try {
       const res = await fetch(`/api/issues/${ticketId}`, {
         method: "PATCH",

@@ -502,9 +502,10 @@ export class VotersService {
     const skip = (page - 1) * limit;
 
     const sortOrder: Prisma.SortOrder = query.sortOrder === "desc" ? "desc" : "asc";
-    const orderBy: Prisma.VoterOrderByWithRelationInput = {
-      [query.sortBy || "serialNumber"]: sortOrder,
-    };
+    const orderBy: Prisma.VoterOrderByWithRelationInput[] = [
+      { [query.sortBy || "serialNumber"]: sortOrder },
+      { id: sortOrder },
+    ];
 
     const [voters, totalRecords] = await Promise.all([
       this.prisma.voter.findMany({

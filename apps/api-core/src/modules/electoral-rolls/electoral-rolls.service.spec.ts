@@ -295,6 +295,21 @@ describe("ElectoralRollsService", () => {
   });
 
   describe("completeImportBatch & resolveImportError", () => {
+    it("rejects finalization while a declared import batch is incomplete", async () => {
+      prisma.voterImportBatch.findFirst.mockResolvedValue({
+        id: "batch-01",
+        organizationId: orgId,
+        electoralRollId: "roll-2026",
+        status: VoterImportBatchStatus.PROCESSING,
+        totalRows: 2000,
+        processedRows: 1500,
+      });
+
+      await expect(service.completeImportBatch(orgId, "batch-01"))
+        .rejects.toThrow("Import batch has not processed its expected row count.");
+      expect(prisma.voterImportBatch.update).not.toHaveBeenCalled();
+    });
+
     it("should mark batch COMPLETED_WITH_WARNINGS and sync roll totalEntries", async () => {
       prisma.voterImportBatch.findFirst.mockResolvedValue({
         id: "batch-01",

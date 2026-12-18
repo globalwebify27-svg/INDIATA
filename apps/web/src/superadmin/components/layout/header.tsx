@@ -1,5 +1,7 @@
 "use client";
 
+import Image from "next/image";
+
 import React, { useState, useRef, useEffect } from "react";
 import {
   Menu,
@@ -127,12 +129,16 @@ export function Header({
           className="flex items-center gap-1.5 sm:gap-2 text-xs text-[#717785] dark:text-[#94A3B8] min-w-0"
         >
           <div className="h-5 flex items-center flex-shrink-0">
-            <img
+            <Image
+              width={90}
+              height={20}
               src="/brand/indiata-logo.png"
               alt="INDIATA"
               className="h-5 w-auto object-contain dark:hidden"
             />
-            <img
+            <Image
+              width={90}
+              height={20}
               src="/brand/indiata-logo-dark.png"
               alt="INDIATA"
               className="h-5 w-auto object-contain hidden dark:block"

@@ -35,12 +35,30 @@ import { EditCandidateModal } from "../../../../distributor/components/edit-cand
 import { CandidateImageManager } from "../../../../distributor/components/candidate-image-manager";
 import { CandidateAppPreview } from "../../../../distributor/components/candidate-app-preview";
 import { Badge } from "@rajtantra/ui/feedback";
+import { apiFetch } from "@/lib/api-client";
+import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";
+
+interface LiveCandidate {
+  id: string;
+  code: string;
+  name: string;
+  constituency: string;
+  district: string;
+  electionType: string;
+  planType: string;
+  status: string;
+  totalVoters: number;
+  totalUsers: number;
+  users: { id: string; name: string; role: string; status: string }[];
+}
 
 export default function CandidateControlPanelPage() {
   const params = useParams();
-  const candidateId = (params?.id as string) || "CAND-201";
+  const candidateId = params.id as string;
 
   const [candidate, setCandidate] = useState<CandidateProfile | null>(null);
+  const [liveCandidate, setLiveCandidate] = useState<LiveCandidate | null>(null);
+  const [loadError, setLoadError] = useState("");
   const [activeTab, setActiveTab] = useState<
     "profile" | "images" | "app_preview" | "users" | "geography" | "subscription" | "enquiries" | "access_control"
   >("profile");
@@ -53,7 +71,16 @@ export default function CandidateControlPanelPage() {
 
   // Subscribe to central candidate store for instant reactivity
   useEffect(() => {
-    const cand = candidateStore.getCandidateById(candidateId) || candidateStore.getAllCandidates()[0] || null;
+    if (!IS_DEV_PREVIEW) {
+      const controller = new AbortController();
+      setLiveCandidate(null);
+      setLoadError("");
+      apiFetch<LiveCandidate>(`/distributor/candidates/${encodeURIComponent(candidateId)}`, { signal: controller.signal })
+        .then(({ data }) => { if (!controller.signal.aborted) setLiveCandidate(data); })
+        .catch((error) => { if (!controller.signal.aborted) setLoadError(error.message); });
+      return () => controller.abort();
+    }
+    const cand = candidateStore.getCandidateById(candidateId) || null;
     setCandidate(cand);
     if (cand) {
       setAccessPermissions(cand.accessControl ?? DEFAULT_CANDIDATE_ACCESS_PERMISSIONS);
@@ -68,6 +95,38 @@ export default function CandidateControlPanelPage() {
     });
     return unsubscribe;
   }, [candidateId]);
+
+  if (!IS_DEV_PREVIEW) {
+    return (
+      <DistributorLayout title={liveCandidate?.name || "Candidate Profile"}>
+        <Link href="/distributor/candidates" className="text-sm underline">Back to Candidates</Link>
+        {loadError && <p className="py-4 text-sm text-red-600" role="alert">{loadError}</p>}
+        {!loadError && !liveCandidate && <p className="py-4 text-sm" role="status">Loading candidate…</p>}
+        {liveCandidate && (
+          <div className="mt-5 space-y-5">
+            <dl className="grid gap-4 rounded-xl border border-slate-200 p-5 text-sm sm:grid-cols-2 dark:border-slate-700">
+              {[
+                ["Candidate ID", liveCandidate.code], ["Status", liveCandidate.status],
+                ["Constituency", liveCandidate.constituency], ["District", liveCandidate.district],
+                ["Election Type", liveCandidate.electionType], ["Plan", liveCandidate.planType],
+                ["Voters", liveCandidate.totalVoters.toLocaleString()], ["Users", liveCandidate.totalUsers.toLocaleString()],
+              ].map(([label, value]) => (
+                <div key={label}><dt className="text-slate-500">{label}</dt><dd className="font-semibold">{value || "—"}</dd></div>
+              ))}
+            </dl>
+            <section className="rounded-xl border border-slate-200 p-5 text-sm dark:border-slate-700">
+              <h2 className="font-semibold">Assigned users</h2>
+              {liveCandidate.users.length ? (
+                <ul className="mt-3 space-y-2">
+                  {liveCandidate.users.map((user) => <li key={user.id}>{user.name} · {user.role} · {user.status}</li>)}
+                </ul>
+              ) : <p className="mt-3 text-slate-500">No users assigned.</p>}
+            </section>
+          </div>
+        )}
+      </DistributorLayout>
+    );
+  }
 
   if (!candidate) {
     return (

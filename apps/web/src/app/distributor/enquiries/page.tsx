@@ -11,7 +11,9 @@ import {
 } from "lucide-react";
 import { DistributorLayout } from "../../../distributor/components/distributor-layout";
 import { useDistributorAuth } from "../../../distributor/context/distributor-auth-context";
-import { mockScopedEnquiries, mockScopedCandidates, ScopedCandidate, ScopedEnquiry } from "../../../distributor/data/mock-distributor-data";
+import { type ScopedCandidate, type ScopedEnquiry } from "../../../distributor/data/mock-distributor-data";
+import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";
+import { useDistributorLiveData } from "../../../distributor/hooks/use-distributor-live-data";
 import {
   loadSubscriptionRequests,
   SUBSCRIPTION_UPDATED_EVENT,
@@ -65,6 +67,7 @@ function GeneratedEnquiriesContent() {
 
   // Sync strictly referred candidate subscription requests (read-only)
   useEffect(() => {
+    if (!IS_DEV_PREVIEW) return;
     const myDistId = distributor?.id || "DIS-101";
     const sync = () => {
       const all = loadSubscriptionRequests();
@@ -79,12 +82,20 @@ function GeneratedEnquiriesContent() {
     };
   }, [distributor?.id]);
 
-  // New enquiry form state
-  const [newCandidateId, setNewCandidateId] = useState(mockScopedCandidates[0]?.id || "");
+  const { candidates: liveCandidates, enquiries: liveEnquiries, createEnquiry, error: loadError, loading } = useDistributorLiveData(distributor?.id);
+  const [newCandidateId, setNewCandidateId] = useState("");
   const [newPackage, setNewPackage] = useState("AI Voice Caller 10,000 Minutes Pack");
   const [newNotes, setNewNotes] = useState("");
+  const [createError, setCreateError] = useState("");
+  const [creating, setCreating] = useState(false);
 
-  const filteredEnquiries = mockScopedEnquiries.filter((enq) => {
+  useEffect(() => {
+    if (!newCandidateId && liveCandidates[0]?.id) {
+      setNewCandidateId(liveCandidates[0].id);
+    }
+  }, [liveCandidates, newCandidateId]);
+
+  const filteredEnquiries = liveEnquiries.filter((enq) => {
     const matchesSearch =
       enq.enquiryNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
       enq.candidateName.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -122,27 +133,46 @@ function GeneratedEnquiriesContent() {
     }
   };
 
-  const handleCreateEnquiry = (e: React.FormEvent) => {
+  const handleCreateEnquiry = async (e: React.FormEvent) => {
     e.preventDefault();
-    const cand = mockScopedCandidates.find((c) => c.id === newCandidateId);
-    const newEnq = {
-      id: `enq-${Date.now()}`,
-      enquiryNumber: `ENQ-2026-${Math.floor(1000 + Math.random() * 9000)}`,
-      candidateId: newCandidateId,
-      candidateName: cand?.name || "Candidate",
-      constituency: cand?.constituency || "Pune",
-      requestedPackage: newPackage,
-      amount: "₹ 45,000",
-      createdAt: new Date().toISOString().slice(0, 10),
-      enquiryStatus: "Pending",
-      paymentStatus: "Payment Pending",
-      fulfilmentStatus: "Awaiting Payment",
-      notes: newNotes || "Requested via Distributor Portal",
-    };
-
-    mockScopedEnquiries.unshift(newEnq as any);
-    setIsCreateModalOpen(false);
-    setSelectedEnquiry(newEnq);
+    const cand = liveCandidates.find((c) => c.id === newCandidateId);
+    if (!cand || !/^\+?[1-9]\d{9,14}$/.test(cand.mobile)) {
+      setCreateError("Select a candidate with a valid mobile number.");
+      return;
+    }
+    setCreateError("");
+    setCreating(true);
+    try {
+      const created = await createEnquiry({
+        candidateName: cand.name,
+        mobile: cand.mobile,
+        constituency: cand.constituency,
+        requestedPackage: newPackage,
+        amount: 45000,
+        notes: newNotes || "Requested via Distributor Portal",
+      });
+      setIsCreateModalOpen(false);
+      setNewNotes("");
+      if (created) {
+        setSelectedEnquiry({
+          id: created.id,
+          enquiryNumber: created.enquiryNumber,
+          candidateName: created.candidateName,
+          constituency: created.constituency,
+          requestedPackage: newPackage,
+          amount: "₹ 45,000",
+          createdAt: new Date().toISOString().slice(0, 10),
+          enquiryStatus: "Pending",
+          paymentStatus: "Payment Pending",
+          fulfilmentStatus: "Awaiting Payment",
+          notes: newNotes || "Requested via Distributor Portal",
+        });
+      }
+    } catch (error) {
+      setCreateError(error instanceof Error ? error.message : "Unable to save the enquiry.");
+    } finally {
+      setCreating(false);
+    }
   };
 
   return (
@@ -151,6 +181,7 @@ function GeneratedEnquiriesContent() {
       subtitle="Track add-on campaigns and subscription requests with 3 independent status lifecycles"
     >
       <div className="space-y-6">
+        {(loading || loadError) && <p role="status" className="text-sm">{loading ? "Loading enquiries?" : loadError}</p>}
         {/* Top Mode Tabs: Service Enquiries vs. Read-Only Referred Candidate Subscription Requests */}
         <div className="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-[#151E2D] rounded-2xl p-3 border border-slate-200 dark:border-[#29364A]">
           <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-[#0B101A] p-1 rounded-xl text-xs">
@@ -591,6 +622,7 @@ function GeneratedEnquiriesContent() {
               </div>
 
               <form onSubmit={handleCreateEnquiry} className="space-y-3.5 text-xs">
+                {createError && <p role="alert" className="text-red-600">{createError}</p>}
                 <div>
                   <label className="block font-bold text-slate-700 dark:text-white mb-1">
                     Select Assigned Candidate *
@@ -600,7 +632,7 @@ function GeneratedEnquiriesContent() {
                     onChange={(e) => setNewCandidateId(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC]"
                   >
-                    {mockScopedCandidates.map((c: ScopedCandidate) => (
+                    {liveCandidates.map((c: ScopedCandidate) => (
                       <option key={c.id} value={c.id}>
                         {c.name} ({c.constituency})
                       </option>
@@ -655,6 +687,7 @@ function GeneratedEnquiriesContent() {
                   </button>
                   <button
                     type="submit"
+                  disabled={creating}
                     className="px-5 py-2 rounded-xl font-bold bg-blue-600 hover:bg-blue-700 dark:bg-[#1D61E0] dark:hover:bg-[#2563EB] text-white shadow-premium-xs transition cursor-pointer"
                   >
                     Generate Enquiry

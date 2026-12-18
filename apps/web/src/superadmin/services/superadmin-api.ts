@@ -1,27 +1,45 @@
-/**
- * Central API Client for Super Admin Portal
- * Connects UI views to Next.js App Router API endpoints (/api/superadmin/...)
- */
+import { apiFetch } from "@/lib/api-client";
+import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";
+
+async function callSuperAdminEndpoint<T = any>(
+  corePath: string,
+  fallbackPath: string,
+  init?: RequestInit,
+): Promise<{ success: boolean; data: T; [key: string]: any }> {
+  if (!IS_DEV_PREVIEW) return apiFetch<T>(corePath, init);
+
+  const fallbackRes = await fetch(fallbackPath, {
+    ...init,
+    headers: {
+      "Content-Type": "application/json",
+      ...(init?.headers || {}),
+    },
+  });
+  return fallbackRes.json();
+}
 
 export const superAdminApi = {
   // Dashboard
   async getDashboardOverview() {
-    const res = await fetch("/api/superadmin/dashboard");
-    return res.json();
+    return callSuperAdminEndpoint("/superadmin/dashboard", "/api/superadmin/dashboard");
   },
 
   async getPendingApprovals() {
-    const res = await fetch("/api/superadmin/dashboard/pending-approvals");
-    return res.json();
+    return callSuperAdminEndpoint(
+      "/superadmin/dashboard/pending-approvals",
+      "/api/superadmin/dashboard/pending-approvals",
+    );
   },
 
   async handlePendingApproval(id: string, action: "approve" | "reject" | "verify") {
-    const res = await fetch("/api/superadmin/dashboard/pending-approvals", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id, action }),
-    });
-    return res.json();
+    return callSuperAdminEndpoint(
+      "/superadmin/dashboard/pending-approvals",
+      "/api/superadmin/dashboard/pending-approvals",
+      {
+        method: "POST",
+        body: JSON.stringify({ id, action }),
+      },
+    );
   },
 
   // Organizations
@@ -30,113 +48,143 @@ export const superAdminApi = {
     if (params?.status) query.set("status", params.status);
     if (params?.electionType) query.set("electionType", params.electionType);
     if (params?.search) query.set("search", params.search);
-    const res = await fetch(`/api/superadmin/organizations?${query.toString()}`);
-    return res.json();
+    const qs = query.toString() ? `?${query.toString()}` : "";
+    return callSuperAdminEndpoint(
+      `/superadmin/organizations${qs}`,
+      `/api/superadmin/organizations${qs}`,
+    );
   },
 
   async addOrganization(data: any) {
-    const res = await fetch("/api/superadmin/organizations", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(data),
-    });
-    return res.json();
+    return callSuperAdminEndpoint(
+      "/superadmin/organizations",
+      "/api/superadmin/organizations",
+      {
+        method: "POST",
+        body: JSON.stringify(data),
+      },
+    );
   },
 
   async updateOrganizationStatus(id: string, status: string, reason?: string) {
-    const res = await fetch(`/api/superadmin/organizations/${id}/status`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status, reason }),
-    });
-    return res.json();
+    return callSuperAdminEndpoint(
+      `/superadmin/organizations/${id}/status`,
+      `/api/superadmin/organizations/${id}/status`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ status, reason }),
+      },
+    );
   },
 
   // Candidates
-  async getCandidates(params?: { party?: string; electionType?: string; status?: string; search?: string }) {
+  async getCandidates(params?: {
+    party?: string;
+    electionType?: string;
+    status?: string;
+    search?: string;
+  }) {
     const query = new URLSearchParams();
     if (params?.party) query.set("party", params.party);
     if (params?.electionType) query.set("electionType", params.electionType);
     if (params?.status) query.set("status", params.status);
     if (params?.search) query.set("search", params.search);
-    const res = await fetch(`/api/superadmin/candidates?${query.toString()}`);
-    return res.json();
+    const qs = query.toString() ? `?${query.toString()}` : "";
+    return callSuperAdminEndpoint(
+      `/superadmin/candidates${qs}`,
+      `/api/superadmin/candidates${qs}`,
+    );
   },
 
   async addCandidate(data: any) {
-    const res = await fetch("/api/superadmin/candidates", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(data),
-    });
-    return res.json();
+    return callSuperAdminEndpoint(
+      "/superadmin/candidates",
+      "/api/superadmin/candidates",
+      {
+        method: "POST",
+        body: JSON.stringify(data),
+      },
+    );
   },
 
   async toggleCandidateStatus(id: string) {
-    const res = await fetch(`/api/superadmin/candidates/${id}`, {
-      method: "PATCH",
-    });
-    return res.json();
+    return callSuperAdminEndpoint(
+      `/superadmin/candidates/${id}`,
+      `/api/superadmin/candidates/${id}`,
+      { method: "PATCH" },
+    );
   },
 
   async getCandidateRequests() {
-    const res = await fetch("/api/superadmin/candidates/requests");
-    return res.json();
+    return callSuperAdminEndpoint(
+      "/superadmin/candidates/requests",
+      "/api/superadmin/candidates/requests",
+    );
   },
 
   async handleCandidateRequest(id: string, action: "approve" | "decline") {
-    const res = await fetch("/api/superadmin/candidates/requests", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id, action }),
-    });
-    return res.json();
+    return callSuperAdminEndpoint(
+      "/superadmin/candidates/requests",
+      "/api/superadmin/candidates/requests",
+      {
+        method: "POST",
+        body: JSON.stringify({ id, action }),
+      },
+    );
   },
 
   // Enquiries
   async getEnquiries() {
-    const res = await fetch("/api/superadmin/enquiries");
-    return res.json();
+    return callSuperAdminEndpoint("/superadmin/enquiries", "/api/superadmin/enquiries");
   },
 
   async updateEnquiryStatus(id: string, status: string, remarks?: string) {
-    const res = await fetch("/api/superadmin/enquiries", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id, status, remarks }),
-    });
-    return res.json();
+    return callSuperAdminEndpoint(
+      "/superadmin/enquiries",
+      "/api/superadmin/enquiries",
+      {
+        method: "PATCH",
+        body: JSON.stringify({ id, status, remarks }),
+      },
+    );
   },
 
   // Distributors
   async getDistributors(search?: string) {
-    const query = search ? `?search=${encodeURIComponent(search)}` : "";
-    const res = await fetch(`/api/superadmin/distributors${query}`);
-    return res.json();
+    const qs = search ? `?search=${encodeURIComponent(search)}` : "";
+    return callSuperAdminEndpoint(
+      `/superadmin/distributors${qs}`,
+      `/api/superadmin/distributors${qs}`,
+    );
   },
 
   async addDistributor(data: any) {
-    const res = await fetch("/api/superadmin/distributors", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(data),
-    });
-    return res.json();
+    return callSuperAdminEndpoint(
+      "/superadmin/distributors",
+      "/api/superadmin/distributors",
+      {
+        method: "POST",
+        body: JSON.stringify(data),
+      },
+    );
   },
 
   async toggleDistributorStatus(id: string) {
-    const res = await fetch(`/api/superadmin/distributors/${id}/status`, {
-      method: "PATCH",
-    });
-    return res.json();
+    return callSuperAdminEndpoint(
+      `/superadmin/distributors/${id}/status`,
+      `/api/superadmin/distributors/${id}/status`,
+      { method: "PATCH" },
+    );
   },
 
   async getDistributorRequests() {
+    if (!IS_DEV_PREVIEW) throw new Error("This operation is unavailable on the live API.");
     const res = await fetch("/api/superadmin/distributors/requests");
     return res.json();
   },
 
   async handleDistributorRequest(id: string, action: "approve" | "decline") {
+    if (!IS_DEV_PREVIEW) throw new Error("This operation is unavailable on the live API.");
     const res = await fetch("/api/superadmin/distributors/requests", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -146,47 +194,57 @@ export const superAdminApi = {
   },
 
   async getSettlements() {
-    const res = await fetch("/api/superadmin/distributors/settlements");
-    return res.json();
+    return callSuperAdminEndpoint(
+      "/superadmin/distributors/settlements",
+      "/api/superadmin/distributors/settlements",
+    );
   },
 
   async verifySettlement(id: string) {
-    const res = await fetch("/api/superadmin/distributors/settlements", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id }),
-    });
-    return res.json();
+    return callSuperAdminEndpoint(
+      "/superadmin/distributors/settlements",
+      "/api/superadmin/distributors/settlements",
+      {
+        method: "POST",
+        body: JSON.stringify({ id }),
+      },
+    );
   },
 
   // Campaigns
   async getCampaigns() {
-    const res = await fetch("/api/superadmin/campaigns");
-    return res.json();
+    return callSuperAdminEndpoint("/superadmin/campaigns", "/api/superadmin/campaigns");
   },
 
   // AI Governance
   async getAiGovernance() {
-    const res = await fetch("/api/superadmin/ai-governance");
-    return res.json();
+    return callSuperAdminEndpoint(
+      "/superadmin/ai-governance",
+      "/api/superadmin/ai-governance",
+    );
   },
 
   async updateAiQuota(id: string, additionalSeats: number) {
-    const res = await fetch("/api/superadmin/ai-governance", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id, additionalSeats }),
-    });
-    return res.json();
+    return callSuperAdminEndpoint(
+      "/superadmin/ai-governance",
+      "/api/superadmin/ai-governance",
+      {
+        method: "PATCH",
+        body: JSON.stringify({ id, additionalSeats }),
+      },
+    );
   },
 
   // Subscriptions
   async getSubscriptions() {
-    const res = await fetch("/api/superadmin/subscriptions");
-    return res.json();
+    return callSuperAdminEndpoint(
+      "/subscriptions/admin/requests",
+      "/api/superadmin/subscriptions",
+    );
   },
 
   async generateLicense(candidateName: string, planName: string, amount: string) {
+    if (!IS_DEV_PREVIEW) throw new Error("This operation is unavailable on the live API.");
     const res = await fetch("/api/superadmin/subscriptions", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -200,11 +258,12 @@ export const superAdminApi = {
     const query = new URLSearchParams();
     if (search) query.set("search", search);
     if (moduleName) query.set("module", moduleName);
-    const res = await fetch(`/api/superadmin/audit?${query.toString()}`);
-    return res.json();
+    const qs = query.toString() ? `?${query.toString()}` : "";
+    return callSuperAdminEndpoint(`/superadmin/audit${qs}`, `/api/superadmin/audit${qs}`);
   },
 
   async exportAudits(format = "CSV") {
+    if (!IS_DEV_PREVIEW) throw new Error("This operation is unavailable on the live API.");
     const res = await fetch("/api/superadmin/audit", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -215,11 +274,13 @@ export const superAdminApi = {
 
   // Settings
   async getSettings() {
+    if (!IS_DEV_PREVIEW) throw new Error("This operation is unavailable on the live API.");
     const res = await fetch("/api/superadmin/settings");
     return res.json();
   },
 
   async updateSettings(data: any) {
+    if (!IS_DEV_PREVIEW) throw new Error("This operation is unavailable on the live API.");
     const res = await fetch("/api/superadmin/settings", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },

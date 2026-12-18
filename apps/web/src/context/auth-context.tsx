@@ -44,6 +44,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState(!IS_DEV_PREVIEW);
   const router = useRouter();
 
+  useEffect(() => {
+    const expireSession = () => {
+      localStorage.removeItem("rajtantra_active_role");
+      localStorage.removeItem("karyakarta_user");
+      localStorage.removeItem("rajtantra_user");
+      document.cookie = "rajtantra_access_token=; Path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+      setUser(null);
+      setTokens(null);
+      setIsLoading(false);
+      router.replace("/login");
+    };
+    window.addEventListener("rajtantra:session-expired", expireSession);
+    return () => window.removeEventListener("rajtantra:session-expired", expireSession);
+  }, [router]);
+
   const loadProfile = useCallback(async () => {
     if (IS_DEV_PREVIEW) return;
 

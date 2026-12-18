@@ -17,9 +17,13 @@ import {
   Mail,
 } from "lucide-react";
 import { DistributorLayout } from "../../../distributor/components/distributor-layout";
+import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";
+import { mapDistributorCandidate } from "@/distributor/hooks/use-distributor-live-data";
 import { candidateStore, CandidateProfile } from "../../../distributor/data/candidate-store";
 import { EditCandidateModal } from "../../../distributor/components/edit-candidate-modal";
 import { Badge } from "@rajtantra/ui/feedback";
+import { apiFetch } from "@/lib/api-client";
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 
 const VALID_STATUS_FILTERS = ["ALL", "ACTIVE", "PENDING_APPROVAL", "EXPIRED", "SUSPENDED"] as const;
 const VALID_ACCOUNT_TYPES = ["ALL", "SALE", "DEMO"] as const;
@@ -31,7 +35,8 @@ function CandidatesDirectoryContent() {
   const initialStatusParam = searchParams.get("status")?.toUpperCase() || "ALL";
   const initialAccountTypeParam = searchParams.get("accountType")?.toUpperCase() || "ALL";
 
-  const [candidates, setCandidates] = useState<CandidateProfile[]>([]);
+  const [candidates, setCandidates] = useState<(ReturnType<typeof mapDistributorCandidate> & { images?: CandidateProfile["images"] })[]>([]);
+  const [loadStatus, setLoadStatus] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>(
     VALID_STATUS_FILTERS.includes(initialStatusParam as any) ? initialStatusParam : "ALL"
@@ -57,23 +62,56 @@ function CandidatesDirectoryContent() {
   // Selected candidate for Quick Edit Modal
   const [editingCandidate, setEditingCandidate] = useState<CandidateProfile | null>(null);
 
-  // Subscribe to central candidate store for instant reactivity
+  // Subscribe to central candidate store + load live backend candidates
+  const debouncedSearch = useDebouncedValue(searchTerm, 300);
+
   useEffect(() => {
-    setCandidates(candidateStore.getAllCandidates());
-    const unsubscribe = candidateStore.subscribe(() => {
-      setCandidates(candidateStore.getAllCandidates());
-    });
-    return unsubscribe;
-  }, []);
+    if (IS_DEV_PREVIEW) {
+      const loadPreview = () => setCandidates(candidateStore.getAllCandidates());
+      loadPreview();
+      return candidateStore.subscribe(loadPreview);
+    }
+
+    const controller = new AbortController();
+    const search = debouncedSearch.trim();
+    setLoadStatus("Loading candidates?");
+    async function loadCandidates() {
+      try {
+        const candidates = [];
+        let page = 1;
+        let totalPages = 1;
+        do {
+          const query = new URLSearchParams({ page: String(page), limit: "100" });
+          if (search) query.set("search", search);
+          const result = await apiFetch<{
+            candidates: unknown[];
+            meta: { totalPages: number };
+          }>(`/distributor/candidates?${query}`, { signal: controller.signal });
+          candidates.push(...result.data.candidates);
+          totalPages = result.meta?.totalPages ?? totalPages;
+          page++;
+        } while (page <= totalPages);
+        if (controller.signal.aborted) return;
+        setCandidates(candidates.map((org) => mapDistributorCandidate(org, "")));
+        setLoadStatus("");
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        setCandidates([]);
+        setLoadStatus(error instanceof Error ? error.message : "Unable to load candidates.");
+      }
+    }
+    void loadCandidates();
+    return () => controller.abort();
+  }, [debouncedSearch]);
 
   // Unique parties for filter dropdown
   const uniqueParties = Array.from(new Set(candidates.map((c) => c.partyAcronym))).filter(Boolean);
 
   // Filtering candidates strictly assigned to this distributor
   const filteredCandidates = candidates.filter((cand) => {
-    const q = searchTerm.toLowerCase().trim();
+    const q = debouncedSearch.toLowerCase().trim();
     const matchesSearch =
-      !q ||
+      !IS_DEV_PREVIEW || !q ||
       cand.name.toLowerCase().includes(q) ||
       (cand.marathiName && cand.marathiName.includes(searchTerm)) ||
       cand.mobile.includes(q) ||
@@ -125,6 +163,7 @@ function CandidatesDirectoryContent() {
       title="Assigned Candidates Directory"
       subtitle="Manage, review, and configure electoral war rooms for candidates in your franchise"
     >
+      {loadStatus && <p role="status" className="mb-3 text-sm text-slate-600">{loadStatus}</p>}
       <div className="space-y-6">
         {/* Controls & Filter Header */}
         <div className="bg-white dark:bg-[#151E2D] rounded-3xl p-5 border border-slate-200 dark:border-[#29364A] shadow-premium-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -319,7 +358,7 @@ function CandidatesDirectoryContent() {
                           <div className="w-11 h-11 rounded-2xl bg-blue-100 dark:bg-blue-950/60 p-0.5 border border-slate-200 dark:border-[#29364A] shrink-0 overflow-hidden shadow-xs">
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img
-                              src={cand.images.profilePhotoUrl}
+                              src={cand.images?.profilePhotoUrl}
                               alt={cand.name}
                               className="w-full h-full object-cover rounded-xl"
                             />
@@ -344,7 +383,7 @@ function CandidatesDirectoryContent() {
                           <div className="w-7 h-7 rounded-lg bg-white p-0.5 border border-slate-200 shrink-0">
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img
-                              src={cand.images.partySymbolUrl}
+                              src={cand.images?.partySymbolUrl}
                               alt="Party Symbol"
                               className="w-full h-full object-contain"
                             />
@@ -416,7 +455,7 @@ function CandidatesDirectoryContent() {
                           <button
                             type="button"
                             onClick={() => {
-                              setEditingCandidate(cand);
+                              if (IS_DEV_PREVIEW) setEditingCandidate(candidateStore.getCandidateById(cand.id) ?? null);
                             }}
                             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold text-slate-700 dark:text-[#F8FAFC] hover:bg-slate-100 dark:hover:bg-[#243247] border border-slate-200 dark:border-[#3E4F68] transition cursor-pointer"
                             title="Edit Candidate Information"
@@ -498,7 +537,7 @@ function CandidatesDirectoryContent() {
                       <div className="w-13 h-13 rounded-2xl bg-blue-100 dark:bg-blue-950/60 p-0.5 border border-slate-200 dark:border-[#29364A] shrink-0 overflow-hidden shadow-xs">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
-                          src={cand.images.profilePhotoUrl}
+                          src={cand.images?.profilePhotoUrl}
                           alt={cand.name}
                           className="w-full h-full object-cover rounded-xl"
                         />
@@ -538,7 +577,7 @@ function CandidatesDirectoryContent() {
                         <div className="w-5 h-5 rounded bg-white p-0.5 border border-slate-200 shrink-0">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
-                            src={cand.images.partySymbolUrl}
+                            src={cand.images?.partySymbolUrl}
                             alt="Symbol"
                             className="w-full h-full object-contain"
                           />
@@ -585,7 +624,7 @@ function CandidatesDirectoryContent() {
                     <button
                       type="button"
                       onClick={() => {
-                        setEditingCandidate(cand);
+                        if (IS_DEV_PREVIEW) setEditingCandidate(candidateStore.getCandidateById(cand.id) ?? null);
                       }}
                       className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold text-slate-700 dark:text-[#F8FAFC] hover:bg-slate-100 dark:hover:bg-[#243247] border border-slate-200 dark:border-[#3E4F68] transition cursor-pointer"
                     >

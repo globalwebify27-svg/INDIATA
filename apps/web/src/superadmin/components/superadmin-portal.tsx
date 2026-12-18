@@ -1,23 +1,105 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useMemo } from "react";
+import dynamic from "next/dynamic";
+import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";
 import { usePathname, useRouter } from "next/navigation";
 import { AppShell } from "@/superadmin/components/layout/app-shell";
-import { DashboardView } from "@/superadmin/components/dashboard/dashboard-view";
-import { OrganizationDirectory } from "@/superadmin/components/organizations/organization-directory";
-import { CandidateDirectory } from "@/superadmin/components/candidates/candidate-directory";
-import { CandidateProfileView } from "@/superadmin/components/candidates/candidate-profile-view";
-import { CandidateOnboardingWizard } from "@/superadmin/components/candidates/onboarding/candidate-onboarding-wizard";
-import { CandidateRequestsView } from "@/superadmin/components/candidates/candidate-requests-view";
-import { DistributorDirectory } from "@/superadmin/components/distributors/distributor-directory";
-import { BroadcastCampaignsView } from "@/superadmin/components/campaigns/broadcast-campaigns-view";
-import { AiGovernanceView } from "@/superadmin/components/ai/ai-governance-view";
-import { SubscriptionsView } from "@/superadmin/components/subscriptions/subscriptions-view";
-import { SecurityAuditView } from "@/superadmin/components/audit/security-audit-view";
-import { PlatformSettingsView } from "@/superadmin/components/settings/platform-settings-view";
-import { LivePollingManagementView } from "@/superadmin/components/polling/live-polling-management";
-import { KnowledgeCenterView } from "@/components/candidate/modules/knowledge-center-view";
+import { DashboardLoadingState } from "@/superadmin/components/dashboard/dashboard-loading-state";
 import { superAdminApi } from "@/superadmin/services/superadmin-api";
+
+const DashboardView = dynamic(
+  () => import("@/superadmin/components/dashboard/dashboard-view").then((m) => m.DashboardView),
+  { loading: () => <DashboardLoadingState /> },
+);
+const OrganizationDirectory = dynamic(
+  () =>
+    import("@/superadmin/components/organizations/organization-directory").then(
+      (m) => m.OrganizationDirectory,
+    ),
+  { loading: () => <DashboardLoadingState /> },
+);
+const CandidateDirectory = dynamic(
+  () =>
+    import("@/superadmin/components/candidates/candidate-directory").then(
+      (m) => m.CandidateDirectory,
+    ),
+  { loading: () => <DashboardLoadingState /> },
+);
+const CandidateProfileView = dynamic(
+  () =>
+    import("@/superadmin/components/candidates/candidate-profile-view").then(
+      (m) => m.CandidateProfileView,
+    ),
+  { loading: () => <DashboardLoadingState /> },
+);
+const CandidateOnboardingWizard = dynamic(
+  () =>
+    import(
+      "@/superadmin/components/candidates/onboarding/candidate-onboarding-wizard"
+    ).then((m) => m.CandidateOnboardingWizard),
+  { loading: () => <DashboardLoadingState /> },
+);
+const CandidateRequestsView = dynamic(
+  () =>
+    import("@/superadmin/components/candidates/candidate-requests-view").then(
+      (m) => m.CandidateRequestsView,
+    ),
+  { loading: () => <DashboardLoadingState /> },
+);
+const DistributorDirectory = dynamic(
+  () =>
+    import("@/superadmin/components/distributors/distributor-directory").then(
+      (m) => m.DistributorDirectory,
+    ),
+  { loading: () => <DashboardLoadingState /> },
+);
+const BroadcastCampaignsView = dynamic(
+  () =>
+    import("@/superadmin/components/campaigns/broadcast-campaigns-view").then(
+      (m) => m.BroadcastCampaignsView,
+    ),
+  { loading: () => <DashboardLoadingState /> },
+);
+const AiGovernanceView = dynamic(
+  () => import("@/superadmin/components/ai/ai-governance-view").then((m) => m.AiGovernanceView),
+  { loading: () => <DashboardLoadingState /> },
+);
+const SubscriptionsView = dynamic(
+  () =>
+    import("@/superadmin/components/subscriptions/subscriptions-view").then(
+      (m) => m.SubscriptionsView,
+    ),
+  { loading: () => <DashboardLoadingState /> },
+);
+const SecurityAuditView = dynamic(
+  () =>
+    import("@/superadmin/components/audit/security-audit-view").then(
+      (m) => m.SecurityAuditView,
+    ),
+  { loading: () => <DashboardLoadingState /> },
+);
+const PlatformSettingsView = dynamic(
+  () =>
+    import("@/superadmin/components/settings/platform-settings-view").then(
+      (m) => m.PlatformSettingsView,
+    ),
+  { loading: () => <DashboardLoadingState /> },
+);
+const LivePollingManagementView = dynamic(
+  () =>
+    import("@/superadmin/components/polling/live-polling-management").then(
+      (m) => m.LivePollingManagementView,
+    ),
+  { loading: () => <DashboardLoadingState /> },
+);
+const KnowledgeCenterView = dynamic(
+  () =>
+    import("@/components/candidate/modules/knowledge-center-view").then(
+      (m) => m.KnowledgeCenterView,
+    ),
+  { loading: () => <DashboardLoadingState /> },
+);
 import { useToast } from "@/context/toast-context";
 import {
   MOCK_CANDIDATES,
@@ -85,12 +167,12 @@ export function SuperAdminPortal() {
   const activeNav = useMemo(() => getNavKeyFromPathname(pathname), [pathname]);
 
   const [pricingVisible, setPricingVisible] = useState(true);
-  const [organizations, setOrganizations] = useState<OrganizationRecord[]>(MOCK_ORGANIZATIONS);
-  const [candidates, setCandidates] = useState<CandidateRecord[]>(MOCK_CANDIDATES);
-  const [distributors, setDistributors] = useState<DistributorRecord[]>(MOCK_DISTRIBUTORS);
-  const [enquiries, setEnquiries] = useState<EnquiryRecord[]>(MOCK_ENQUIRIES);
-  const [audits, setAudits] = useState<AuditRecord[]>(MOCK_AUDITS);
-  const [notifications] = useState(MOCK_NOTIFICATIONS);
+  const [organizations, setOrganizations] = useState<OrganizationRecord[]>(IS_DEV_PREVIEW ? MOCK_ORGANIZATIONS : []);
+  const [candidates, setCandidates] = useState<CandidateRecord[]>(IS_DEV_PREVIEW ? MOCK_CANDIDATES : []);
+  const [distributors, setDistributors] = useState<DistributorRecord[]>(IS_DEV_PREVIEW ? MOCK_DISTRIBUTORS : []);
+  const [enquiries, setEnquiries] = useState<EnquiryRecord[]>(IS_DEV_PREVIEW ? MOCK_ENQUIRIES : []);
+  const [audits, setAudits] = useState<AuditRecord[]>(IS_DEV_PREVIEW ? MOCK_AUDITS : []);
+  const [notifications] = useState(IS_DEV_PREVIEW ? MOCK_NOTIFICATIONS : []);
   const [selectedCandidate, setSelectedCandidate] = useState<CandidateRecord | null>(null);
 
   // Capture Single Sign-On session handoff if present
@@ -108,24 +190,25 @@ export function SuperAdminPortal() {
     }
   }, []);
 
-  // Load real state from Next.js App Router API
+  const [dataStatus, setDataStatus] = useState("");
   const refreshData = useCallback(async () => {
-    try {
-      const [orgsRes, candsRes, distsRes, enqRes, auditsRes] = await Promise.all([
-        superAdminApi.getOrganizations(),
-        superAdminApi.getCandidates(),
-        superAdminApi.getDistributors(),
-        superAdminApi.getEnquiries(),
-        superAdminApi.getAudits(),
-      ]);
-      if (orgsRes.success) setOrganizations(orgsRes.data);
-      if (candsRes.success) setCandidates(candsRes.data);
-      if (distsRes.success) setDistributors(distsRes.data);
-      if (enqRes.success) setEnquiries(enqRes.data);
-      if (auditsRes.success) setAudits(auditsRes.data);
-    } catch {
-      // Graceful fallback to initial mock data
-    }
+    setDataStatus("Loading platform records?");
+    const results = await Promise.allSettled([
+      superAdminApi.getOrganizations(),
+      superAdminApi.getCandidates(),
+      superAdminApi.getDistributors(),
+      superAdminApi.getEnquiries(),
+      superAdminApi.getAudits(),
+    ]);
+    const [orgs, cands, dists, leads, audit] = results;
+    if (orgs.status === "fulfilled" && orgs.value.success) setOrganizations(orgs.value.data);
+    if (cands.status === "fulfilled" && cands.value.success) setCandidates(cands.value.data);
+    if (dists.status === "fulfilled" && dists.value.success) setDistributors(dists.value.data);
+    if (leads.status === "fulfilled" && leads.value.success) setEnquiries(leads.value.data);
+    if (audit.status === "fulfilled" && audit.value.success) setAudits(audit.value.data);
+    setDataStatus(results.some((result) => result.status === "rejected" || !result.value.success)
+      ? "Some platform records could not be loaded."
+      : "");
   }, []);
 
   useEffect(() => {
@@ -203,6 +286,7 @@ export function SuperAdminPortal() {
       pricingVisible={pricingVisible}
       onTogglePricingVisibility={setPricingVisible}
     >
+      {dataStatus && <p role="status" className="px-5 py-2 text-sm">{dataStatus}</p>}
       {/* 1. Dashboard Overview */}
       {activeNav === "dashboard" && (
         <DashboardView
@@ -290,9 +374,9 @@ export function SuperAdminPortal() {
       )}
 
       {/* 11. Platform Settings & SLA */}
-      {activeNav === "settings" && (
-        <PlatformSettingsView />
-      )}
+      {activeNav === "settings" && (IS_DEV_PREVIEW ? <PlatformSettingsView /> : (
+        <p className="p-5 text-sm">Platform settings are unavailable on the live API.</p>
+      ))}
 
       {/* 12. Live Polling Management & Scheduling Engine (LPIANE) */}
       {activeNav === "live-polling" && (

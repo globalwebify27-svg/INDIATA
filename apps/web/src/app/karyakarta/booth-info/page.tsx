@@ -1,6 +1,9 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { useVirtualizer } from "@tanstack/react-virtual";
+import { apiFetch } from "@/lib/api-client";
+import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";
 import {
   MapPin,
   Phone,
@@ -20,18 +23,53 @@ export default function BoothInfoPage() {
   const { user } = useKaryakartaAuth();
   const { t } = useKaryakartaLanguage();
 
+  const [booths, setBooths] = useState<PollingBooth[]>(IS_DEV_PREVIEW ? MOCK_BOOTHS : []);
+
+  const [loadStatus, setLoadStatus] = useState(IS_DEV_PREVIEW ? "" : "Loading records?");
+  useEffect(() => {
+    if (IS_DEV_PREVIEW) {
+      return;
+    }
+    const ctrl = new AbortController();
+    apiFetch<any>("/booths", { signal: ctrl.signal })
+      .then((res) => {
+        const list = res.data?.booths || res.data;
+        if (Array.isArray(list) && !ctrl.signal.aborted) {
+          setBooths(list);
+        }
+        if (!ctrl.signal.aborted) setLoadStatus("");
+      })
+      .catch(() => {
+        if (!ctrl.signal.aborted) setLoadStatus("Unable to load records.");
+      });
+    return () => ctrl.abort();
+  }, []);
+
   // Filter booths assigned to the current Karyakarta
-  const assignedBooths = MOCK_BOOTHS.filter((b) => {
-    if (!user?.assignedBooths?.length) return true;
-    return user.assignedBooths.includes(b.boothNumber);
+  const assignedBooths = booths.filter((b) => {
+    if (!user?.assignedBooths?.length) return IS_DEV_PREVIEW;
+    return user.assignedBooths.some((assigned) => String(assigned).replace(/^#/, "") === String(b.boothNumber).replace(/^#/, ""));
   });
 
+  const boothScroll = useRef<HTMLDivElement>(null);
+  const virtualized = assignedBooths.length > 25;
+  const boothVirtualizer = useVirtualizer({
+    count: assignedBooths.length,
+    enabled: virtualized,
+    getScrollElement: () => boothScroll.current,
+    estimateSize: () => 350,
+    overscan: 3,
+    gap: 24,
+  });
+  const boothRows = virtualized
+    ? boothVirtualizer.getVirtualItems().map(({ index, start }) => ({ booth: assignedBooths[index], index, start }))
+    : assignedBooths.map((booth, index) => ({ booth, index, start: 0 }));
   const totalAssignedVoters = assignedBooths.reduce((acc, b) => acc + b.totalVoters, 0);
   const totalMaleVoters = assignedBooths.reduce((acc, b) => acc + b.maleVoters, 0);
   const totalFemaleVoters = assignedBooths.reduce((acc, b) => acc + b.femaleVoters, 0);
 
   const handleOpenBloWhatsApp = (blo: PollingBooth) => {
-    const cleanPhone = blo.bloPhone.replace(/[^0-9]/g, "");
+    const cleanPhone = (blo.bloPhone || "").replace(/[^0-9]/g, "");
     const msg = encodeURIComponent(
       `सादर नमस्कार ${blo.bloName} सर/मॅडम (BLO, Booth ${blo.boothNumber}),\n\nमी ${user?.name || "Sachin Mane"} (स्थानिक बूथ कार्यकर्ता). आगामी निवडणुकीच्या मतदार यादी अद्ययावतीकरण व मतदार स्लिप वाटपासंदर्भात आपणास संपर्क करत आहे.\n\nधन्यवाद.`
     );
@@ -40,6 +78,7 @@ export default function BoothInfoPage() {
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12">
+      {loadStatus && <p role="status" className="text-sm">{loadStatus}</p>}
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
         <div>
@@ -105,11 +144,17 @@ export default function BoothInfoPage() {
       </div>
 
       {/* Booth Cards List */}
-      <div className="space-y-6">
-        {assignedBooths.map((booth) => {
+      {!loadStatus && !assignedBooths.length && <p className="text-sm text-slate-500">No polling booths assigned.</p>}
+      <div ref={boothScroll} className={virtualized ? "max-h-[70vh] overflow-y-auto" : undefined}>
+        <div className={virtualized ? "relative" : "space-y-6"} style={virtualized ? { height: boothVirtualizer.getTotalSize() } : undefined}>
+        {boothRows.map(({ booth, index, start }) => {
+          if (!booth) return null;
           return (
             <div
               key={booth.id}
+              data-index={index}
+              ref={virtualized ? boothVirtualizer.measureElement : undefined}
+              style={virtualized ? { position: "absolute", top: 0, width: "100%", transform: `translateY(${start}px)` } : undefined}
               className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xs hover:shadow-md transition-shadow"
             >
               {/* Card Top Banner */}
@@ -289,6 +334,7 @@ export default function BoothInfoPage() {
             </div>
           );
         })}
+        </div>
       </div>
     </div>
   );

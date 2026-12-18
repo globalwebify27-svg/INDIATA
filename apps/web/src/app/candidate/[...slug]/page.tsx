@@ -1,132 +1,292 @@
 "use client";
 
 import React from "react";
+import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
-import { VoterManagementView } from "@/components/candidate/modules/voter-management-view";
-import { KaryakartaWorkforceView } from "@/components/candidate/modules/karyakarta-workforce-view";
-import { KaryakartaNotificationsView } from "@/components/candidate/modules/karyakarta-notifications-view";
-import { FiltersMasterView } from "@/components/candidate/modules/filters-master-view";
-import { UserActivitiesAuditView } from "@/components/candidate/modules/user-activities-audit-view";
-import { PhoneBookView } from "@/components/candidate/modules/phone-book-view";
-import { PreviousElectionStrategyView } from "@/components/candidate/modules/previous-election-strategy-view";
-import { BloDirectoryView } from "@/components/candidate/modules/blo-directory-view";
-import { LiveFieldMapView } from "@/components/candidate/modules/live-field-map-view";
-import { OfficeTicketsView } from "@/components/candidate/modules/office-tickets-view";
-import { CampaignControlView } from "@/components/candidate/modules/campaign-control-view";
-import { SubscriptionPlansView } from "@/components/candidate/modules/subscription-plans-view";
-import { ReportsAnalyticsView } from "@/components/candidate/modules/reports-analytics-view";
-import { PortalSettingsView } from "@/components/candidate/modules/portal-settings-view";
-import { LiveFeedbackView } from "@/components/candidate/modules/live-feedback-view";
-import { LivePollingView } from "@/components/candidate/modules/live-polling-view";
-import { HarkatObjectionsView } from "@/components/candidate/modules/harkat-objections-view";
-import { SlipAnalyticsView } from "@/components/candidate/modules/slip-analytics-view";
-import { KnowledgeCenterView } from "@/components/candidate/modules/knowledge-center-view";
-import { ComplianceGuardrailView } from "@/components/candidate/modules/compliance-guardrail-view";
+
+function ModuleLoadingSkeleton() {
+  return (
+    <div className="p-6 space-y-5 animate-pulse">
+      <div className="flex items-center justify-between">
+        <div className="space-y-2">
+          <div className="h-6 w-56 rounded-lg bg-slate-200 dark:bg-slate-800" />
+          <div className="h-4 w-80 rounded-md bg-slate-100 dark:bg-slate-800/60" />
+        </div>
+        <div className="h-9 w-36 rounded-lg bg-slate-200 dark:bg-slate-800" />
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {[1, 2, 3, 4].map((k) => (
+          <div
+            key={k}
+            className="h-24 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-100/70 dark:bg-slate-900/50"
+          />
+        ))}
+      </div>
+      <div className="h-96 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-100/60 dark:bg-slate-900/40" />
+    </div>
+  );
+}
+
+// Route-level code splitting: each heavy module chunk downloads only when visited
+const VoterManagementView = dynamic(
+  () =>
+    import("@/components/candidate/modules/voter-management-view").then(
+      (m) => m.VoterManagementView,
+    ),
+  { loading: () => <ModuleLoadingSkeleton /> },
+);
+
+const KaryakartaWorkforceView = dynamic(
+  () =>
+    import("@/components/candidate/modules/karyakarta-workforce-view").then(
+      (m) => m.KaryakartaWorkforceView,
+    ),
+  { loading: () => <ModuleLoadingSkeleton /> },
+);
+
+const KaryakartaNotificationsView = dynamic(
+  () =>
+    import("@/components/candidate/modules/karyakarta-notifications-view").then(
+      (m) => m.KaryakartaNotificationsView,
+    ),
+  { loading: () => <ModuleLoadingSkeleton /> },
+);
+
+const FiltersMasterView = dynamic(
+  () =>
+    import("@/components/candidate/modules/filters-master-view").then(
+      (m) => m.FiltersMasterView,
+    ),
+  { loading: () => <ModuleLoadingSkeleton /> },
+);
+
+const UserActivitiesAuditView = dynamic(
+  () =>
+    import("@/components/candidate/modules/user-activities-audit-view").then(
+      (m) => m.UserActivitiesAuditView,
+    ),
+  { loading: () => <ModuleLoadingSkeleton /> },
+);
+
+const PhoneBookView = dynamic(
+  () =>
+    import("@/components/candidate/modules/phone-book-view").then(
+      (m) => m.PhoneBookView,
+    ),
+  { loading: () => <ModuleLoadingSkeleton /> },
+);
+
+const PreviousElectionStrategyView = dynamic(
+  () =>
+    import(
+      "@/components/candidate/modules/previous-election-strategy-view"
+    ).then((m) => m.PreviousElectionStrategyView),
+  { loading: () => <ModuleLoadingSkeleton /> },
+);
+
+const BloDirectoryView = dynamic(
+  () =>
+    import("@/components/candidate/modules/blo-directory-view").then(
+      (m) => m.BloDirectoryView,
+    ),
+  { loading: () => <ModuleLoadingSkeleton /> },
+);
+
+const LiveFieldMapView = dynamic(
+  () =>
+    import("@/components/candidate/modules/live-field-map-view").then(
+      (m) => m.LiveFieldMapView,
+    ),
+  { loading: () => <ModuleLoadingSkeleton /> },
+);
+
+const OfficeTicketsView = dynamic(
+  () =>
+    import("@/components/candidate/modules/office-tickets-view").then(
+      (m) => m.OfficeTicketsView,
+    ),
+  { loading: () => <ModuleLoadingSkeleton /> },
+);
+
+const CampaignControlView = dynamic(
+  () =>
+    import("@/components/candidate/modules/campaign-control-view").then(
+      (m) => m.CampaignControlView,
+    ),
+  { loading: () => <ModuleLoadingSkeleton /> },
+);
+
+const SubscriptionPlansView = dynamic(
+  () =>
+    import("@/components/candidate/modules/subscription-plans-view").then(
+      (m) => m.SubscriptionPlansView,
+    ),
+  { loading: () => <ModuleLoadingSkeleton /> },
+);
+
+const ReportsAnalyticsView = dynamic(
+  () =>
+    import("@/components/candidate/modules/reports-analytics-view").then(
+      (m) => m.ReportsAnalyticsView,
+    ),
+  { loading: () => <ModuleLoadingSkeleton /> },
+);
+
+const PortalSettingsView = dynamic(
+  () =>
+    import("@/components/candidate/modules/portal-settings-view").then(
+      (m) => m.PortalSettingsView,
+    ),
+  { loading: () => <ModuleLoadingSkeleton /> },
+);
+
+const LiveFeedbackView = dynamic(
+  () =>
+    import("@/components/candidate/modules/live-feedback-view").then(
+      (m) => m.LiveFeedbackView,
+    ),
+  { loading: () => <ModuleLoadingSkeleton /> },
+);
+
+const LivePollingView = dynamic(
+  () =>
+    import("@/components/candidate/modules/live-polling-view").then(
+      (m) => m.LivePollingView,
+    ),
+  { loading: () => <ModuleLoadingSkeleton /> },
+);
+
+const HarkatObjectionsView = dynamic(
+  () =>
+    import("@/components/candidate/modules/harkat-objections-view").then(
+      (m) => m.HarkatObjectionsView,
+    ),
+  { loading: () => <ModuleLoadingSkeleton /> },
+);
+
+const SlipAnalyticsView = dynamic(
+  () =>
+    import("@/components/candidate/modules/slip-analytics-view").then(
+      (m) => m.SlipAnalyticsView,
+    ),
+  { loading: () => <ModuleLoadingSkeleton /> },
+);
+
+const KnowledgeCenterView = dynamic(
+  () =>
+    import("@/components/candidate/modules/knowledge-center-view").then(
+      (m) => m.KnowledgeCenterView,
+    ),
+  { loading: () => <ModuleLoadingSkeleton /> },
+);
+
+const ComplianceGuardrailView = dynamic(
+  () =>
+    import("@/components/candidate/modules/compliance-guardrail-view").then(
+      (m) => m.ComplianceGuardrailView,
+    ),
+  { loading: () => <ModuleLoadingSkeleton /> },
+);
 
 export default function CandidateDynamicModulePage() {
   const pathname = usePathname();
 
-  // Phase 4: ECI Expense Tracker & DPDP Privacy Guardrail
   if (pathname.includes("/compliance") || pathname.includes("/expenses")) {
     return <ComplianceGuardrailView portalMode="CANDIDATE" />;
   }
 
-  // Election Day Live Polling (includes embedded Queue Status & Alerts)
-  if (pathname.includes("/live-queue") || pathname.includes("/live-polling") || pathname.includes("/polling")) {
+  if (
+    pathname.includes("/live-queue") ||
+    pathname.includes("/live-polling") ||
+    pathname.includes("/polling")
+  ) {
     return <LivePollingView />;
   }
 
-  // Live Field Map (includes embedded Micro-Issue Briefings)
-  if (pathname.includes("/briefings") || pathname.includes("/field-map") || pathname.includes("/live-map")) {
+  if (
+    pathname.includes("/briefings") ||
+    pathname.includes("/field-map") ||
+    pathname.includes("/live-map")
+  ) {
     return <LiveFieldMapView />;
   }
 
-  // Module 04: Master Classification & Taxonomy
   if (pathname.includes("/filters")) {
     return <FiltersMasterView />;
   }
 
-  // Module 06: Audit Log & Sync-Gated Activity Trail
   if (pathname.includes("/audit-log") || pathname.includes("/activities")) {
     return <UserActivitiesAuditView />;
   }
 
-  // Module 09: Phone Book Directory
   if (pathname.includes("/phonebook")) {
     return <PhoneBookView />;
   }
 
-  // Module 14: Previous Election & Strategy
   if (pathname.includes("/strategy")) {
     return <PreviousElectionStrategyView />;
   }
 
-  // Module 07 & 08: Total Voters & Central Voter Profile (includes Household & Influence shortcut)
-  if (pathname.includes("/voters") || pathname.includes("/households") || pathname.includes("/influencers")) {
+  if (
+    pathname.includes("/voters") ||
+    pathname.includes("/households") ||
+    pathname.includes("/influencers")
+  ) {
     return <VoterManagementView />;
   }
 
-  // Phase 1: Voter Roll Claims & Objections (Harkat)
   if (pathname.includes("/harkat")) {
     return <HarkatObjectionsView portalMode="CANDIDATE" />;
   }
 
-  // Phase 2: Dedicated Voter Slip Distribution Analytics Dashboard
   if (pathname.includes("/slip-analytics")) {
     return <SlipAnalyticsView portalMode="CANDIDATE" />;
   }
 
-  // Phase 2: Candidate Knowledge Center & Legal Forms Repository
   if (pathname.includes("/knowledge-center")) {
     return <KnowledgeCenterView portalMode="CANDIDATE" />;
   }
 
-  // Module 03B: Karyakarta In-App Notifications
-  if (pathname.includes("/users/notifications") || pathname.includes("/karyakarta-notifications")) {
+  if (
+    pathname.includes("/users/notifications") ||
+    pathname.includes("/karyakarta-notifications")
+  ) {
     return <KaryakartaNotificationsView />;
   }
 
-  // Module 03: Workforce, Users, Members & Field Update Requests
-  if (pathname.includes("/users") || pathname.includes("/members") || pathname.includes("/update-requests") || pathname.includes("/requests")) {
+  if (
+    pathname.includes("/users") ||
+    pathname.includes("/members") ||
+    pathname.includes("/update-requests") ||
+    pathname.includes("/requests")
+  ) {
     return <KaryakartaWorkforceView />;
   }
 
-  // Module 18: Live Field Map GPS Telemetry
-  if (pathname.includes("/field-map") || pathname.includes("/live-map")) {
-    return <LiveFieldMapView />;
-  }
-
-  // Live Feedback & Voter Sentiment Stream
   if (pathname.includes("/feedback")) {
     return <LiveFeedbackView />;
   }
 
-  // Module 15: Government BLO & Booth Management
   if (pathname.includes("/blo") || pathname.includes("/booths")) {
     return <BloDirectoryView />;
   }
 
-  // Module 12: Civic Issue Management & Office Helpdesk
   if (pathname.includes("/office") || pathname.includes("/tickets")) {
     return <OfficeTicketsView />;
   }
 
-  // Module 13: Campaign Outreach Hub & AI Calling
   if (pathname.includes("/campaigns") || pathname.includes("/ai")) {
     return <CampaignControlView />;
   }
 
-  // Subscription Licensure & Recharge
   if (pathname.includes("/subscriptions")) {
     return <SubscriptionPlansView />;
   }
 
-  // Module 11: Reports, Analytics & Intelligence
   if (pathname.includes("/reports") || pathname.includes("/forms")) {
     return <ReportsAnalyticsView />;
   }
 
-  // Module 17: Portal & Organization Settings
   if (pathname.includes("/settings") || pathname.includes("/help")) {
     return <PortalSettingsView />;
   }

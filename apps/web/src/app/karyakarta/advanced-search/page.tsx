@@ -28,7 +28,6 @@ import {
   FilterState,
   VoterUpdateRequest,
   VOTER_CLASSIFICATION_META,
-  normalizeVoterClassification,
   normalizeIssueCategory,
 } from "@/karyakarta/types/karyakarta.types";
 import { ResultantVoterList } from "@/karyakarta/components/voters/resultant-voter-list";
@@ -47,6 +46,9 @@ import {
   LowCrowdAlertResult,
 } from "@/karyakarta/utils/whatsapp-alerts";
 import { apiFetch } from "@/lib/api-client";
+import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";
+import { useDebouncedValue } from "@/lib/use-debounced-value";
+import { mapDbVoterToRecord } from "@/karyakarta/utils/map-db-voter";
 
 const INITIAL_FILTERS: FilterState = {
   searchQuery: "",
@@ -104,74 +106,17 @@ const INITIAL_FILTERS: FilterState = {
   minPastElectionsVoted: "",
 };
 
-function mapDbVoterToRecord(raw: any): VoterRecord {
-  const boothRaw = String(raw.boothNumber || "101").replace(/^#/, "");
-  return {
-    id: raw.id,
-    epicId: raw.epicId || raw.epicNumber || "",
-    serialNumber: raw.serialNumber ?? raw.serialNo ?? undefined,
-    name: raw.name || raw.fullName || "",
-    marathiName: raw.marathiName || raw.hindiName || "",
-    relativeName: raw.relativeName || "",
-    relation: "S/o",
-    age: Number(raw.age || 35),
-    gender: raw.gender === "FEMALE" || raw.gender === "F" ? "F" : raw.gender === "MALE" || raw.gender === "M" ? "M" : "Other",
-    dob: raw.dob || "",
-    houseNo: raw.houseNo || "",
-    address: raw.address || "",
-    village: raw.village || "",
-    ward: raw.ward || "",
-    prabhaag: raw.prabhaag || "",
-    electoralPart: raw.electoralPart || "",
-    boothNumber: `#${boothRaw}`,
-    boothName: raw.boothName || `Booth #${boothRaw}`,
-    phone: raw.phone || raw.mobile || null,
-    hasPhoto: Boolean(raw.hasPhoto),
-    caste: raw.caste || "",
-    occupation: raw.occupation || "",
-    qualification: raw.qualification || "",
-    scheme: raw.scheme || "",
-    communityGroup: raw.communityGroup || undefined,
-    demand: raw.demand || "",
-    candidateHelp: raw.candidateHelp || "",
-    extraInfo: raw.extraInfo || "",
-    remarks: raw.remarks || "",
-    classification: normalizeVoterClassification(raw.classification),
-    isImportant: Boolean(raw.isImportant),
-    isFavourite: Boolean(raw.isFavourite),
-    isVisited: Boolean(raw.isVisited),
-    isVoted: Boolean(raw.isVoted),
-    hasVoted: Boolean(raw.isVoted),
-    isOutside: Boolean(raw.isOutside),
-    isDeceased: Boolean(raw.isDeceased),
-    lastVisitDate: raw.lastVisitDate || null,
-    lastUpdated: raw.updatedAt || "",
-    assignedKaryakartaId: raw.assignedKaryakartaId || "",
-    familyId: raw.familyId || "",
-    familyHead: Boolean(raw.isKutumbPramukh ?? raw.familyHead),
-    familyMembersCount: Number(raw.familyMembersCount || 1),
-    kutumbPramukhSource: raw.kutumbPramukhSource ?? null,
-    kutumbPramukhLocked: Boolean(raw.kutumbPramukhLocked),
-    bloodGroup: raw.bloodGroup ?? null,
-    alternatePhone: raw.alternatePhone ?? null,
-    employmentStatus: raw.employmentStatus ?? null,
-    incomeTier: raw.incomeTier ?? null,
-    supportScore: raw.supportScore ?? null,
-    rollVerificationStatus: raw.rollVerificationStatus ?? "FINAL_VERIFIED",
-    officeInteractionCount: raw.officeInteractionCount ?? 0,
-    lastOfficeVisitAt: raw.lastOfficeVisitAt ?? null,
-    nextOfficeFollowUpAt: raw.nextOfficeFollowUpAt ?? null,
-    historicalTurnoutJson: raw.historicalTurnoutJson ?? null,
-    email: raw.email ?? null,
-  };
-}
-
 export default function AdvancedSearchPage() {
   const { user, assignedBooths } = useKaryakartaAuth();
   const { showToast } = useToast();
 
-  const [allVoterRecords, setAllVoterRecords] = useState<VoterRecord[]>(MOCK_SCOPED_VOTERS);
+  const [allVoterRecords, setAllVoterRecords] = useState<VoterRecord[]>(IS_DEV_PREVIEW ? MOCK_SCOPED_VOTERS : []);
   const [filters, setFilters] = useState<FilterState>(INITIAL_FILTERS);
+  const settledFilters = useDebouncedValue(filters, 350);
+  const [searchStatus, setSearchStatus] = useState("");
+  const [liveBooths, setLiveBooths] = useState(IS_DEV_PREVIEW ? MOCK_BOOTHS : []);
+  const [liveIssues, setLiveIssues] = useState(IS_DEV_PREVIEW ? MOCK_ISSUES : []);
+  const activities = IS_DEV_PREVIEW ? MOCK_ACTIVITIES : [];
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
 
@@ -191,10 +136,8 @@ export default function AdvancedSearchPage() {
   const [updateRequestVoter, setUpdateRequestVoter] = useState<VoterRecord | null>(null);
 
   // Build backend query params from the 7-group filters (omitting caste for Karyakarta RBAC)
-  const syncVotersFromBackend = useCallback(async (currentFilters: FilterState) => {
-    if (typeof window !== "undefined" && !localStorage.getItem("rajtantra_access_token")) {
-      return;
-    }
+  const syncVotersFromBackend = useCallback(async (currentFilters: FilterState, signal: AbortSignal) => {
+    setSearchStatus("Loading voters?");
     try {
       const params = new URLSearchParams({ limit: "200" });
       if (currentFilters.searchQuery.trim()) params.set("q", currentFilters.searchQuery.trim());
@@ -291,26 +234,40 @@ export default function AdvancedSearchPage() {
         params.set("minPastElectionsVoted", currentFilters.minPastElectionsVoted);
       }
 
-      const res = await apiFetch<any>(`/voters?${params.toString()}`);
-      const anyRes = res as any;
-      const rawList =
-        anyRes?.data?.voters || anyRes?.data || anyRes?.voters || (Array.isArray(anyRes) ? anyRes : []);
-      if (Array.isArray(rawList) && rawList.length > 0) {
-        setAllVoterRecords(rawList.map(mapDbVoterToRecord));
-      }
-    } catch {
-      // Offline / dev fallback safely retains local mock dataset
+      const res = await apiFetch<{ voters: any[] }>(`/voters?${params}`, { signal });
+      if (signal.aborted) return;
+      setAllVoterRecords(res.data.voters.map(mapDbVoterToRecord));
+      setSearchStatus("");
+    } catch (error) {
+      if (signal.aborted) return;
+      setAllVoterRecords([]);
+      setSearchStatus(error instanceof Error ? error.message : "Unable to load voters.");
     }
   }, []);
 
   useEffect(() => {
-    syncVotersFromBackend(INITIAL_FILTERS);
-  }, [syncVotersFromBackend]);
+    if (IS_DEV_PREVIEW) return;
+    const controller = new AbortController();
+    void syncVotersFromBackend(settledFilters, controller.signal);
+    return () => controller.abort();
+  }, [settledFilters, syncVotersFromBackend]);
 
-  // Pre-build lookup maps for Group 6 ticket filters on local records
+  useEffect(() => {
+    if (IS_DEV_PREVIEW) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    void apiFetch<any>("/booths?limit=100", { signal })
+      .then(({ data }) => { if (!signal.aborted) setLiveBooths(data.booths ?? data); })
+      .catch(() => {});
+    void apiFetch<any>("/tickets?limit=100", { signal })
+      .then(({ data }) => { if (!signal.aborted) setLiveIssues(data.tickets ?? data); })
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
+
   const issuesByVoterId = useMemo(() => {
     const map = new Map<string, typeof MOCK_ISSUES>();
-    MOCK_ISSUES.forEach((iss) => {
+    liveIssues.forEach((iss) => {
       if (!iss.voterId) return;
       const list = map.get(iss.voterId) || [];
       list.push(iss);
@@ -330,19 +287,19 @@ export default function AdvancedSearchPage() {
 
   // Scoped booths
   const scopedBooths = useMemo(() => {
-    if (!assignedBooths || assignedBooths.length === 0) return MOCK_BOOTHS;
+    if (!assignedBooths || assignedBooths.length === 0) return liveBooths;
     const normalized = new Set(assignedBooths.map((b) => String(b).replace(/^#/, "").trim()));
-    return MOCK_BOOTHS.filter((b) =>
+    return liveBooths.filter((b) =>
       normalized.has(String(b.boothNumber).replace(/^#/, "").trim())
     );
-  }, [assignedBooths]);
+  }, [assignedBooths, liveBooths]);
 
   // 7-Group client-side filtering (matches all fields uniformly)
   const filteredVoters = useMemo(() => {
     return scopedBaseVoters.filter((voter) => {
       // GROUP 1: Electoral Roll & Booth Identification
-      if (filters.searchQuery.trim()) {
-        const q = filters.searchQuery.toLowerCase().trim();
+      if (IS_DEV_PREVIEW && settledFilters.searchQuery.trim()) {
+        const q = settledFilters.searchQuery.toLowerCase().trim();
         const mName = voter.name.toLowerCase().includes(q);
         const mMr = voter.marathiName.toLowerCase().includes(q);
         const mRel = voter.relativeName.toLowerCase().includes(q);
@@ -552,7 +509,7 @@ export default function AdvancedSearchPage() {
 
       return true;
     });
-  }, [scopedBaseVoters, filters, issuesByVoterId]);
+  }, [scopedBaseVoters, filters, issuesByVoterId, settledFilters.searchQuery]);
 
   const handleUpdateVoter = (updated: VoterRecord) => {
     setAllVoterRecords((prev) => prev.map((v) => (v.id === updated.id ? updated : v)));
@@ -791,6 +748,7 @@ export default function AdvancedSearchPage() {
 
   return (
     <div className="space-y-5">
+      {searchStatus && <p role="status" className="text-sm">{searchStatus}</p>}
       {/* HEADER */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
@@ -966,7 +924,7 @@ export default function AdvancedSearchPage() {
                 type="button"
                 onClick={() => {
                   setFilters(INITIAL_FILTERS);
-                  syncVotersFromBackend(INITIAL_FILTERS);
+
                 }}
                 className="text-xs font-semibold text-rose-600 hover:underline cursor-pointer ml-1"
               >
@@ -1067,19 +1025,14 @@ export default function AdvancedSearchPage() {
         isOpen={isDrawerOpen}
         onClose={() => setIsDrawerOpen(false)}
         onApply={() => {
-          syncVotersFromBackend(filters);
+
           setIsDrawerOpen(false);
-          showToast(
-            "success",
-            "Filters Applied",
-            `${filteredVoters.length} matching voters across assigned booths.`
-          );
         }}
         filters={filters}
         onFiltersChange={setFilters}
         onResetFilters={() => {
           setFilters(INITIAL_FILTERS);
-          syncVotersFromBackend(INITIAL_FILTERS);
+
         }}
         booths={scopedBooths}
         matchingCount={filteredVoters.length}
@@ -1092,9 +1045,9 @@ export default function AdvancedSearchPage() {
         isOpen={!!activeProfileVoter}
         onClose={() => setActiveProfileVoter(null)}
         allVoters={allVoterRecords}
-        allBooths={MOCK_BOOTHS}
-        allActivities={MOCK_ACTIVITIES}
-        allIssues={MOCK_ISSUES}
+        allBooths={scopedBooths}
+        allActivities={activities}
+        allIssues={liveIssues}
         onOpenSurvey={(v) => setSurveyVoter(v)}
         onToggleImportant={handleToggleImportant}
         onSelectFamilyMember={(m) => setActiveProfileVoter(m)}

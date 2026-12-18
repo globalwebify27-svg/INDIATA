@@ -24,7 +24,7 @@ interface KaryakartaKpiGridProps {
   activeFilter?: string;
 }
 
-export function KaryakartaKpiGrid({
+export const KaryakartaKpiGrid = React.memo(function KaryakartaKpiGrid({
   stats,
   onFilterClick,
   activeFilter,
@@ -352,4 +352,4 @@ export function KaryakartaKpiGrid({
       </div>
     </div>
   );
-}
+});

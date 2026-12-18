@@ -41,6 +41,7 @@ describe("DistributorService", () => {
 
   beforeEach(async () => {
     prisma = {
+      $transaction: jest.fn((operation) => operation(prisma)),
       distributor: {
         findFirst: jest.fn().mockResolvedValue(mockDistributor),
         findUnique: jest.fn().mockResolvedValue(mockDistributor),
@@ -290,6 +291,28 @@ describe("DistributorService", () => {
       expect(prisma.organization.create).toHaveBeenCalled();
       expect(prisma.distributorTransaction.create).toHaveBeenCalled();
     });
+
+    it("rejects an already registered phone before provisioning a candidate", async () => {
+      prisma.user.findUnique.mockResolvedValueOnce({ id: "existing-user" });
+      await expect(service.onboardCandidate(mockDistributor.id, {
+        candidateName: "Pooja Gaikwad",
+        mobile: "+919822055665",
+        partyName: "Independent",
+        electionType: "Vidhan Sabha",
+        constituencyName: "Kasba Peth",
+        district: "Pune",
+        planType: CommissionPlanType.ELECTION_MODULE,
+        grossAmount: 150000,
+      })).rejects.toThrow("A user with this mobile number already exists.");
+      expect(prisma.organization.create).not.toHaveBeenCalled();
+    });
+  });
+
+  it("scopes enquiry listing to the current distributor", async () => {
+    await service.getEnquiries(mockDistributor.id, { page: 1, limit: 10 });
+    expect(prisma.registrationEnquiry.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { distributorId: mockDistributor.id } }),
+    );
   });
 
   describe("updateBankDetails", () => {

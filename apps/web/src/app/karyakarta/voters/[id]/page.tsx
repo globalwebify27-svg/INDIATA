@@ -1,8 +1,11 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
+import { apiFetch, ApiError } from "@/lib/api-client";
+import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";
+import { mapDbVoterToRecord } from "@/karyakarta/utils/map-db-voter";
 import { ArrowLeft, Search, AlertCircle } from "lucide-react";
 import { useKaryakartaAuth } from "@/karyakarta/context/karyakarta-auth-context";
 import {
@@ -23,8 +26,39 @@ export default function VoterProfileDeepLinkPage() {
   const voterId = (params?.id as string) || "";
 
   // Dynamic voters state
-  const [voters, setVoters] = useState<VoterRecord[]>(MOCK_SCOPED_VOTERS);
+  const [voters, setVoters] = useState<VoterRecord[]>(IS_DEV_PREVIEW ? MOCK_SCOPED_VOTERS : []);
   const [isSurveyOpen, setIsSurveyOpen] = useState(false);
+
+  const [loading, setLoading] = useState(!IS_DEV_PREVIEW);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    if (IS_DEV_PREVIEW || !voterId) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    setLoading(true);
+    setVoters([]);
+    setError("");
+    async function loadProfile() {
+      try {
+        let raw: any;
+        try {
+          ({ data: raw } = await apiFetch(`/voters/${encodeURIComponent(voterId)}`, { signal }));
+        } catch (error) {
+          if (!(error instanceof ApiError) || error.statusCode !== 404) throw error;
+          const query = new URLSearchParams({ q: voterId, limit: "10" });
+          const { data } = await apiFetch<{ voters: any[] }>(`/voters?${query}`, { signal });
+          raw = data.voters.find((row) => row.epicId?.toLowerCase() === voterId.toLowerCase());
+        }
+        if (!signal.aborted && raw) setVoters([mapDbVoterToRecord(raw)]);
+      } catch (error) {
+        if (!signal.aborted) setError(error instanceof Error ? error.message : "Unable to load this voter.");
+      } finally {
+        if (!signal.aborted) setLoading(false);
+      }
+    }
+    void loadProfile();
+    return () => controller.abort();
+  }, [voterId]);
 
   // Find target voter by ID or EPIC ID
   const matchedVoter = useMemo(() => {
@@ -39,7 +73,7 @@ export default function VoterProfileDeepLinkPage() {
   const isAccessible = useMemo(() => {
     if (!matchedVoter) return false;
     if (!assignedBooths || assignedBooths.length === 0) return true;
-    return assignedBooths.includes(matchedVoter.boothNumber);
+    return assignedBooths.some((booth) => String(booth).replace(/^#/, "") === matchedVoter.boothNumber.replace(/^#/, ""));
   }, [matchedVoter, assignedBooths]);
 
   const handleUpdateVoter = (updated: VoterRecord) => {
@@ -50,6 +84,9 @@ export default function VoterProfileDeepLinkPage() {
     const map = new Map(updatedList.map((u) => [u.id, u]));
     setVoters((prev) => prev.map((v) => (map.has(v.id) ? map.get(v.id)! : v)));
   };
+
+  if (loading) return <p role="status" className="p-5 text-sm">Loading voter profile?</p>;
+  if (error) return <p role="alert" className="p-5 text-sm text-red-600">{error}</p>;
 
   if (!matchedVoter) {
     return (
@@ -111,12 +148,12 @@ export default function VoterProfileDeepLinkPage() {
         embedded={true}
         onClose={() => router.push("/karyakarta/search-voter")}
         allVoters={voters}
-        allBooths={MOCK_BOOTHS}
-        allActivities={MOCK_ACTIVITIES}
-        allIssues={MOCK_ISSUES}
+        allBooths={IS_DEV_PREVIEW ? MOCK_BOOTHS : []}
+        allActivities={IS_DEV_PREVIEW ? MOCK_ACTIVITIES : []}
+        allIssues={IS_DEV_PREVIEW ? MOCK_ISSUES : []}
         onOpenSurvey={() => setIsSurveyOpen(true)}
         onPrintSlip={(v) => router.push(`/karyakarta/slip-history?voter=${v.epicId}`)}
-        onRaiseIssue={(v) => router.push(`/karyakarta/issues?voter=${v.epicId}`)}
+        onRaiseIssue={(v) => router.push(`/karyakarta/issues?voter=${encodeURIComponent(v.id)}`)}
         onSelectFamilyMember={(m) => router.push(`/karyakarta/voters/${m.id}`)}
         onUpdateVoter={handleUpdateVoter}
         onBulkUpdateVoters={handleBulkUpdateVoters}

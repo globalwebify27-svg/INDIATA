@@ -16,15 +16,12 @@ import {
 } from "lucide-react";
 import { useDistributorAuth } from "../../../distributor/context/distributor-auth-context";
 import { DistributorLayout } from "../../../distributor/components/distributor-layout";
-import { mockScopedCandidates, mockScopedEnquiries } from "../../../distributor/data/mock-distributor-data";
+import { useDistributorLiveData } from "../../../distributor/hooks/use-distributor-live-data";
 import { Badge } from "@rajtantra/ui/feedback";
 
 export default function DistributorDashboardPage() {
   const { distributor } = useDistributorAuth();
-
-  // Metrics calculation strictly scoped to this distributor
-  const candidates = mockScopedCandidates;
-  const enquiries = mockScopedEnquiries;
+  const { candidates, enquiries, loading, error } = useDistributorLiveData(distributor?.id);
 
   const totalCandidates = candidates.length;
   const activeCandidates = candidates.filter((c) => c.status === "ACTIVE").length;
@@ -129,6 +126,7 @@ export default function DistributorDashboardPage() {
       title="Distributor Operations Center"
       subtitle={`Franchise ID: ${distributor?.distributorCode || "DIS-101"}`}
     >
+      {(loading || error) && <p role="status" className="text-sm">{loading ? "Loading dashboard?" : error}</p>}
       <div className="space-y-6">
         {/* Franchise Welcome & Action Banner */}
         <div className="rounded-2xl bg-gradient-to-r from-[#010627] to-[#0A1950] p-6 text-white shadow-premium flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border border-blue-900/50">

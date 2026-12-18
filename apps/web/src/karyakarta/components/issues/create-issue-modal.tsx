@@ -222,31 +222,10 @@ export function CreateIssueModal({
         onSubmitIssue(res.data);
         onClose();
       } else {
-        // Fallback local submission
-        onSubmitIssue({
-          ...ticketPayload,
-          id: `iss-${Date.now().toString().slice(-4)}`,
-          ticketNumber: `TKT-2026-${Math.floor(100 + Math.random() * 900)}`,
-          status: "NEW",
-          createdAt: "Just now",
-          updatedAt: "Just now",
-          resolutionNotes: null,
-          followUps: [],
-        });
-        onClose();
+        setErrors({ submission: res.error || "Unable to register the ticket." });
       }
-    } catch {
-      // Graceful local pass through
-      onSubmitIssue({
-        voterId: selectedVoter?.id || initialVoterId || null,
-        voterName: voterName.trim(),
-        voterPhone: voterPhone.trim(),
-        voterBooth: boothNumber,
-        category,
-        priority,
-        description: description.trim(),
-      });
-      onClose();
+    } catch (error) {
+      setErrors({ submission: error instanceof Error ? error.message : "Unable to register the ticket." });
     } finally {
       setIsSubmitting(false);
     }
@@ -286,6 +265,7 @@ export function CreateIssueModal({
           {/* FORM BODY                                                 */}
           {/* ========================================================= */}
           <form onSubmit={handleSubmit} className="p-6 space-y-5 overflow-y-auto flex-1 text-xs">
+            {errors.submission && <p role="alert" className="text-rose-600">{errors.submission}</p>}
             {/* --------------------------------------------------------- */}
             {/* 1. VOTER IDENTIFICATION, SEARCH & SELECTION (REQ 5 & 6)  */}
             {/* --------------------------------------------------------- */}

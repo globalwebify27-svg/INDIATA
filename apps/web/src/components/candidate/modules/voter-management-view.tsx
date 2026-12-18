@@ -24,6 +24,7 @@ import {
   Send,
   RefreshCw,
   Download,
+  Upload,
   Copy,
   Eye,
   UserCheck,
@@ -34,10 +35,13 @@ import {
 } from "lucide-react";
 import { useToast } from "@/context/toast-context";
 import { apiFetch } from "@/lib/api-client";
+import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { useMasterFilterOptions } from "@/lib/master-options";
 import { appendCandidateAuditEvent } from "@/lib/audit-sync";
 import { VoterProfileDetailView as ContinuousVoterProfileView } from "./voter-profile-detail-view";
 import { HouseholdInfluencersView } from "./household-influencers-view";
+import { BulkElectoralImportModal } from "./bulk-electoral-import-modal";
 
 // ============================================================================
 // DATA MODELS & TAXONOMY
@@ -1201,8 +1205,18 @@ export function VoterManagementView({
   const { getActiveNames } = useMasterFilterOptions();
 
   // Local state of electors for reactive updates (defaults to seed, replaced by live DB)
-  const [electors, setElectors] = useState<ElectorRecord[]>(SEED_ELECTORS);
+  const [electors, setElectors] = useState<ElectorRecord[]>(IS_DEV_PREVIEW ? SEED_ELECTORS : []);
   const [liveStats, setLiveStats] = useState<any>(null);
+  const [rollStatus, setRollStatus] = useState("");
+  const [rollLoading, setRollLoading] = useState(false);
+  const [rollRevision, setRollRevision] = useState(0);
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+
+  // Global Search State (debounced 350ms for 22-30L backend queries)
+  const [globalSearch, setGlobalSearch] = useState<string>("");
+  const debouncedGlobalSearch = useDebouncedValue(globalSearch, 350);
+  const [isBulkImportOpen, setIsBulkImportOpen] = useState<boolean>(false);
 
   // Normalize assigned booths for strict Karyakarta booth-level scoping
   const normalizedAssignedBooths = useMemo(() => {
@@ -1217,62 +1231,43 @@ export function VoterManagementView({
     return electors.filter((e) => normalizedAssignedBooths.has(String(e.boothNumber).trim()));
   }, [electors, portalMode, normalizedAssignedBooths]);
 
-  // Load Live Database Voters from Backend
   useEffect(() => {
-    let active = true;
-    async function loadLiveVoters() {
-      if (typeof window !== "undefined" && !localStorage.getItem("rajtantra_access_token")) {
-        return;
-      }
-      try {
-        const [votersRes, statsRes] = await Promise.allSettled([
-          apiFetch<any>("/voters?limit=500"),
-          apiFetch<any>("/voters/stats"),
-        ]);
+    setCursor(null);
+    setNextCursor(null);
+    setElectors(IS_DEV_PREVIEW ? SEED_ELECTORS : []);
+  }, [debouncedGlobalSearch, rollRevision]);
 
-        let rawList: any[] = [];
-        if (votersRes.status === "fulfilled" && votersRes.value) {
-          const val = votersRes.value as any;
-          if (Array.isArray(val.data?.voters)) {
-            rawList = val.data.voters;
-          } else if (Array.isArray(val.data)) {
-            rawList = val.data;
-          } else if (Array.isArray(val.voters)) {
-            rawList = val.voters;
-          } else if (Array.isArray(val)) {
-            rawList = val;
-          }
-        }
+  useEffect(() => {
+    if (IS_DEV_PREVIEW) return;
+    const controller = new AbortController();
+    setRollLoading(true);
+    setRollStatus("");
+    const query = new URLSearchParams({ limit: "50" });
+    if (debouncedGlobalSearch.trim()) query.set("q", debouncedGlobalSearch.trim());
+    if (cursor) query.set("cursorId", cursor);
+    apiFetch<{ voters: any[]; meta?: { nextCursorId?: string | null } }>(`/voters?${query}`, { signal: controller.signal })
+      .then(({ data, meta }) => {
+        if (controller.signal.aborted) return;
+        const records = data.voters.map(mapDbVoterToElector);
+        setElectors((current) => cursor ? [...current, ...records] : records);
+        setNextCursor(data.meta?.nextCursorId ?? meta?.nextCursorId ?? null);
+      })
+      .catch((error) => {
+        if (controller.signal.aborted) return;
+        setRollStatus(error instanceof Error ? error.message : "Unable to load the electoral roll.");
+      })
+      .finally(() => { if (!controller.signal.aborted) setRollLoading(false); });
+    return () => controller.abort();
+  }, [debouncedGlobalSearch, cursor, rollRevision]);
 
-        if (rawList.length > 0) {
-          const liveList = rawList.map(mapDbVoterToElector);
-          if (active) {
-            setElectors(liveList);
-          }
-        } else if (votersRes.status === "rejected") {
-          const msg =
-            (votersRes.reason as any)?.message || "Unable to fetch live voters";
-          console.warn("Voters API fallback to seed dataset:", msg);
-        }
-
-        if (
-          statsRes.status === "fulfilled" &&
-          statsRes.value?.success &&
-          statsRes.value.data
-        ) {
-          if (active) {
-            setLiveStats(statsRes.value.data);
-          }
-        }
-      } catch (err) {
-        console.warn("Backend not reached, using local seed electors", err);
-      }
-    }
-    loadLiveVoters();
-    return () => {
-      active = false;
-    };
-  }, []);
+  useEffect(() => {
+    if (IS_DEV_PREVIEW) return;
+    const controller = new AbortController();
+    apiFetch("/voters/stats", { signal: controller.signal })
+      .then(({ data }) => { if (!controller.signal.aborted) setLiveStats(data); })
+      .catch(() => { if (!controller.signal.aborted) setLiveStats(null); });
+    return () => controller.abort();
+  }, [rollRevision]);
 
   // Active Election Day State (Client requirement: turnout control active during polling days)
   const [isElectionDayActive, setIsElectionDayActive] = useState<boolean>(true);
@@ -1407,9 +1402,6 @@ export function VoterManagementView({
     booth: "",
     surname: "",
   });
-
-  // Global Search State
-  const [globalSearch, setGlobalSearch] = useState<string>("");
 
   // Advanced Filters State (Collapsed by default across Candidate & Karyakarta portals)
   const [isFilterPanelOpen, setIsFilterPanelOpen] = useState<boolean>(false);
@@ -1647,31 +1639,9 @@ export function VoterManagementView({
     handleResetAll();
   };
 
-  // Sync Roll CTA
-  const handleSyncRoll = async () => {
-    if (typeof window !== "undefined" && !localStorage.getItem("rajtantra_access_token")) {
-      showToast("info", "Electoral Roll", "Voter statistics and roll synchronized.");
-      return;
-    }
-    try {
-      const [votersRes, statsRes] = await Promise.allSettled([
-        apiFetch<any>("/voters?limit=200"),
-        apiFetch<any>("/voters/stats"),
-      ]);
-      if (votersRes.status === "fulfilled" && votersRes.value) {
-        const val = votersRes.value as any;
-        const rawList = val.data?.voters || val.data || val.voters || (Array.isArray(val) ? val : []);
-        if (Array.isArray(rawList) && rawList.length > 0) {
-          setElectors(rawList.map(mapDbVoterToElector));
-        }
-      }
-      if (statsRes.status === "fulfilled" && statsRes.value?.success && statsRes.value.data) {
-        setLiveStats(statsRes.value.data);
-      }
-    } catch {
-      // Retain local records cleanly if offline
-    }
-    showToast("info", "Electoral Roll", "Voter statistics and roll synchronized.");
+  const handleSyncRoll = () => {
+    setCurrentPage(1);
+    setRollRevision((revision) => revision + 1);
   };
 
   // Copy EPIC ID
@@ -2009,8 +1979,8 @@ export function VoterManagementView({
     const list = scopedElectors.filter((e) => {
 
       // 2. Global Search
-      if (globalSearch.trim() !== "") {
-        const q = globalSearch.toLowerCase().trim();
+      if (IS_DEV_PREVIEW && debouncedGlobalSearch.trim() !== "") {
+        const q = debouncedGlobalSearch.toLowerCase().trim();
         const matchesName = e.fullName.toLowerCase().includes(q);
         const matchesHindi = e.hindiName?.toLowerCase().includes(q);
         const matchesRelative = e.relativeName.toLowerCase().includes(q);
@@ -2164,7 +2134,7 @@ export function VoterManagementView({
       );
     }
     return list;
-  }, [scopedElectors, portalMode, globalSearch, filters]);
+  }, [scopedElectors, portalMode, debouncedGlobalSearch, filters]);
 
   // Total pages and Paginated Slice
   const totalPages = Math.ceil(filteredElectors.length / rowsPerPage) || 1;
@@ -2815,6 +2785,17 @@ export function VoterManagementView({
             >
               <Send className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
               <span>Send SMS</span>
+            </button>
+          )}
+
+          {/* Bulk Excel Import Button (BullMQ Async Pipeline) */}
+          {portalMode === "CANDIDATE" && (
+            <button
+              onClick={() => setIsBulkImportOpen(true)}
+              className="flex items-center gap-1 px-3 py-1.5 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold rounded-xl text-xs border border-slate-200 dark:border-slate-800 transition-colors shadow-xs cursor-pointer"
+            >
+              <Upload className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+              <span>Bulk Import</span>
             </button>
           )}
 
@@ -4486,7 +4467,7 @@ export function VoterManagementView({
                     <td colSpan={9} className="py-12 text-center text-slate-500 dark:text-slate-400">
                       <Users className="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto mb-2" />
                       <p className="font-semibold text-xs text-slate-700 dark:text-slate-200">
-                        No voters found matching your filters
+                        {rollLoading ? "Loading voters?" : rollStatus || "No voters found matching your filters"}
                       </p>
                       <button
                         type="button"
@@ -4510,6 +4491,13 @@ export function VoterManagementView({
             Showing {filteredElectors.length > 0 ? (currentPage - 1) * rowsPerPage + 1 : 0} to{" "}
             {Math.min(currentPage * rowsPerPage, filteredElectors.length)} of {filteredElectors.length.toLocaleString()} entries
           </div>
+
+          {!IS_DEV_PREVIEW && (nextCursor || rollStatus) && (
+            <button type="button" disabled={rollLoading} className="font-semibold text-blue-700 disabled:opacity-50"
+              onClick={() => rollStatus ? handleSyncRoll() : setCursor(nextCursor)}>
+              {rollLoading ? "Loading?" : rollStatus ? "Reload voter list" : "Load more voters"}
+            </button>
+          )}
 
           <div className="flex items-center gap-1">
             <button
@@ -4817,6 +4805,13 @@ export function VoterManagementView({
           </div>
         </div>
       )}
+      <BulkElectoralImportModal
+        open={isBulkImportOpen}
+        onClose={() => setIsBulkImportOpen(false)}
+        onImportCompleted={() => {
+          void handleSyncRoll();
+        }}
+      />
     </div>
   );
 }

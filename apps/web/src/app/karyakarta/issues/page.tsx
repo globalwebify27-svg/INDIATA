@@ -18,13 +18,35 @@ import { IssueTicketTable } from "../../../karyakarta/components/issues/issue-ti
 import { CreateIssueModal } from "../../../karyakarta/components/issues/create-issue-modal";
 import { MOCK_ISSUES } from "../../../karyakarta/data/mock-karyakarta-data";
 import { IssueTicket, TicketStatus } from "../../../karyakarta/types/karyakarta.types";
+import { apiFetch } from "@/lib/api-client";
+import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";
 
 function VoterIssuesContent() {
   const { user } = useKaryakartaAuth();
   const { t } = useKaryakartaLanguage();
   const searchParams = useSearchParams();
 
-  const [tickets, setTickets] = useState<IssueTicket[]>(MOCK_ISSUES);
+  const [tickets, setTickets] = useState<IssueTicket[]>(IS_DEV_PREVIEW ? MOCK_ISSUES : []);
+
+  const [loadStatus, setLoadStatus] = useState(IS_DEV_PREVIEW ? "" : "Loading records?");
+  useEffect(() => {
+    if (IS_DEV_PREVIEW) {
+      return;
+    }
+    const ctrl = new AbortController();
+    apiFetch<any>("/tickets?limit=100", { signal: ctrl.signal })
+      .then((res) => {
+        const list = res.data?.tickets || res.data;
+        if (Array.isArray(list) && !ctrl.signal.aborted) {
+          setTickets(list.map((ticket) => ({ ...ticket, followUps: Array.isArray(ticket.followUps) ? ticket.followUps : [] })));
+        }
+        if (!ctrl.signal.aborted) setLoadStatus("");
+      })
+      .catch(() => {
+        if (!ctrl.signal.aborted) setLoadStatus("Unable to load records.");
+      });
+    return () => ctrl.abort();
+  }, []);
   const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [initialVoterId, setInitialVoterId] = useState<string | undefined>(undefined);
@@ -43,7 +65,7 @@ function VoterIssuesContent() {
 
   // Scoped tickets: show tickets belonging to user's assigned booths
   const scopedTickets = tickets.filter(
-    (t) => !user?.assignedBooths?.length || user.assignedBooths.includes(t.voterBooth)
+    (t) => user?.assignedBooths?.length ? user.assignedBooths.some((booth) => String(booth).replace(/^#/, "") === String(t.voterBooth).replace(/^#/, "")) : IS_DEV_PREVIEW
   );
 
   const totalCount = scopedTickets.length;
@@ -87,7 +109,21 @@ function VoterIssuesContent() {
     setTimeout(() => setSuccessToast(null), 4000);
   };
 
-  const handleUpdateStatus = (ticketId: string, newStatus: TicketStatus, note?: string) => {
+  const handleUpdateStatus = async (ticketId: string, newStatus: TicketStatus, note?: string) => {
+    if (!IS_DEV_PREVIEW) {
+      try {
+        const { data } = await apiFetch<IssueTicket>(`/tickets/${encodeURIComponent(ticketId)}`, {
+          method: "PATCH",
+          body: JSON.stringify({ status: newStatus, resolutionNotes: note }),
+        });
+        setTickets((previous) => previous.map((ticket) =>
+          ticket.id === ticketId ? { ...ticket, ...data, followUps: ticket.followUps } : ticket,
+        ));
+      } catch (error) {
+        setLoadStatus(error instanceof Error ? error.message : "Unable to update the ticket.");
+        return;
+      }
+    } else {
     setTickets((prev) =>
       prev.map((t) => {
         if (t.id === ticketId) {
@@ -115,6 +151,9 @@ function VoterIssuesContent() {
       })
     );
 
+    }
+
+    setLoadStatus("");
     setSuccessToast(`Ticket status updated to ${newStatus}`);
     setTimeout(() => setSuccessToast(null), 3500);
   };
@@ -156,6 +195,7 @@ function VoterIssuesContent() {
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12">
+      {loadStatus && <p role="status" className="text-sm">{loadStatus}</p>}
       {/* Toast */}
       {successToast && (
         <div className="fixed top-5 right-5 z-50 bg-emerald-600 text-white px-4 py-3 rounded-xl shadow-xl flex items-center gap-3 animate-in slide-in-from-top-4">

@@ -2,7 +2,10 @@
 
 import React, { createContext, useContext, useState, useEffect, ReactNode } from "react";
 import { useRouter, usePathname } from "next/navigation";
-import { DistributorStatus } from "@rajtantra/common-types";
+import { DistributorStatus, UserRole } from "@rajtantra/common-types";
+import { useAuth } from "@/context/auth-context";
+import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";
+import { apiFetch } from "@/lib/api-client";
 import { DistributorRecord, MOCK_DISTRIBUTORS } from "../data/mock-distributor-data";
 
 interface AuthContextType {
@@ -27,9 +30,35 @@ const DistributorAuthContext = createContext<AuthContextType | undefined>(undefi
 export function DistributorAuthProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
+  const { user, isLoading, login: loginLive, logout: logoutLive } = useAuth();
 
-  // Default to active distributor DIS-101
-  const [distributor, setDistributor] = useState<DistributorRecord | null>(MOCK_DISTRIBUTORS[0] ?? null);
+  const [distributor, setDistributor] = useState<DistributorRecord | null>(IS_DEV_PREVIEW ? MOCK_DISTRIBUTORS[0] ?? null : null);
+  const [profileLoading, setProfileLoading] = useState(!IS_DEV_PREVIEW);
+  const [profileError, setProfileError] = useState("");
+
+  useEffect(() => {
+    if (IS_DEV_PREVIEW || isLoading) return;
+    if (user?.role !== UserRole.DISTRIBUTOR) {
+      setDistributor(null);
+      setProfileLoading(false);
+      return;
+    }
+    const controller = new AbortController();
+    setProfileLoading(true);
+    setProfileError("");
+    apiFetch<Pick<DistributorRecord, "id" | "companyName" | "contactName" | "email" | "phone" | "status" | "commissionRatePct" | "createdAt">>(
+      "/distributor/profile", { signal: controller.signal },
+    ).then(({ data }) => {
+      if (controller.signal.aborted) return;
+      setDistributor({ ...data, name: data.companyName, contactPerson: data.contactName,
+        location: "", totalCandidates: 0, activeCandidates: 0, registrationDate: data.createdAt || "" });
+    }).catch((error) => {
+      if (!controller.signal.aborted) setProfileError(error.message);
+    }).finally(() => {
+      if (!controller.signal.aborted) setProfileLoading(false);
+    });
+    return () => controller.abort();
+  }, [isLoading, user?.id, user?.role]);
 
   const status = distributor?.status ?? DistributorStatus.ACTIVE;
   const isAuthenticated = !!distributor;
@@ -37,6 +66,7 @@ export function DistributorAuthProvider({ children }: { children: ReactNode }) {
   // Protect and route based on status under /distributor
   useEffect(() => {
     if (!pathname.startsWith("/distributor")) return;
+    if (!IS_DEV_PREVIEW && (isLoading || profileLoading || profileError)) return;
 
     if (!distributor) {
       if (pathname !== "/login" && pathname !== "/distributor/register") {
@@ -66,9 +96,18 @@ export function DistributorAuthProvider({ children }: { children: ReactNode }) {
         router.push("/distributor/dashboard");
       }
     }
-  }, [distributor, pathname, router]);
+  }, [distributor, isLoading, pathname, profileError, profileLoading, router]);
 
-  const login = async (email: string, _pass: string) => {
+  const login = async (email: string, password: string) => {
+    if (!IS_DEV_PREVIEW) {
+      try {
+        const session = await loginLive(email, password);
+        if (session.user.role !== UserRole.DISTRIBUTOR) throw new Error("This account is not a distributor.");
+        return { success: true };
+      } catch (error) {
+        return { success: false, error: error instanceof Error ? error.message : "Unable to sign in." };
+      }
+    }
     const matched = MOCK_DISTRIBUTORS.find((d) => d.email.toLowerCase() === email.toLowerCase());
     if (matched) {
       setDistributor(matched);
@@ -103,6 +142,7 @@ export function DistributorAuthProvider({ children }: { children: ReactNode }) {
     location: string;
     password: string;
   }) => {
+    if (!IS_DEV_PREVIEW) return { success: false, error: "Online distributor registration is unavailable. Contact the platform administrator." };
     const newRecord: DistributorRecord = {
       id: `DIS-${Math.floor(100 + Math.random() * 900)}`,
       distributorCode: `DIS-${Math.floor(100 + Math.random() * 900)}`,
@@ -128,6 +168,10 @@ export function DistributorAuthProvider({ children }: { children: ReactNode }) {
   };
 
   const logout = () => {
+    if (!IS_DEV_PREVIEW) {
+      void logoutLive();
+      return;
+    }
     setDistributor(null);
     if (typeof window !== "undefined") {
       window.location.replace("/login");
@@ -135,6 +179,7 @@ export function DistributorAuthProvider({ children }: { children: ReactNode }) {
   };
 
   const setMockAccount = (mockStatus: DistributorStatus) => {
+    if (!IS_DEV_PREVIEW) return;
     const matched = MOCK_DISTRIBUTORS.find((d) => d.status === mockStatus);
     if (matched) {
       setDistributor(matched);

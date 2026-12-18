@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useRef } from "react";
 import {
   Search,
   Plus,
@@ -23,6 +23,7 @@ import {
   useMasterFilterOptions,
 } from "@/lib/master-options";
 import { appendCandidateAuditEvent } from "@/lib/audit-sync";
+import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";
 
 export type FilterCategory = MasterFilterCategory;
 export type FilterOptionRecord = MasterFilterOptionRecord;
@@ -31,7 +32,25 @@ export const INITIAL_FILTER_OPTIONS = INITIAL_MASTER_OPTIONS;
 
 export function FiltersMasterView() {
   const { showToast } = useToast();
-  const { masterOptions: options, setMasterOptions: setOptions } = useMasterFilterOptions();
+  const { masterOptions: options, setMasterOptions, ready, error, retry } = useMasterFilterOptions();
+  const saving = useRef(false);
+  const [isSaving, setIsSaving] = useState(false);
+
+  const persistOptions = async (next: FilterOptionRecord[]) => {
+    if (!ready || saving.current) return false;
+    saving.current = true;
+    setIsSaving(true);
+    try {
+      await setMasterOptions(next);
+      return true;
+    } catch (error) {
+      showToast("error", "Could not save filters", error instanceof Error ? error.message : "Try again.");
+      return false;
+    } finally {
+      saving.current = false;
+      setIsSaving(false);
+    }
+  };
 
   const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
   const [statusFilter, setStatusFilter] = useState<"ALL" | "ACTIVE" | "INACTIVE">("ALL");
@@ -58,6 +77,7 @@ export function FiltersMasterView() {
     beforeAfter?: { field: string; before: string; after: string }[],
     details?: string
   ) => {
+    if (!IS_DEV_PREVIEW) return;
     appendCandidateAuditEvent({
       module: "Filters & Master Options",
       action,
@@ -119,7 +139,7 @@ export function FiltersMasterView() {
   };
 
   // Save (Create or Update with duplicate check)
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmedName = formName.trim();
     const normalizedCode = formCode.trim().toUpperCase().replace(/\s+/g, "_");
@@ -157,7 +177,7 @@ export function FiltersMasterView() {
             }
           : item
       );
-      setOptions(updatedList);
+      if (!(await persistOptions(updatedList))) return;
       emitFilterAudit(
         "UPDATE_MASTER_FILTER_OPTION",
         `Updated master option "${trimmedName}" in ${formCategory}`,
@@ -188,7 +208,7 @@ export function FiltersMasterView() {
         isActive: formIsActive,
         sortOrder: maxOrder + 1,
       };
-      setOptions([...options, newItem]);
+      if (!(await persistOptions([...options, newItem]))) return;
       emitFilterAudit(
         "ADD_MASTER_FILTER_OPTION",
         `Added new master option "${trimmedName}" under ${formCategory}`,
@@ -206,11 +226,9 @@ export function FiltersMasterView() {
   };
 
   // Toggle Active / Inactive
-  const handleToggleActive = (item: FilterOptionRecord) => {
+  const handleToggleActive = async (item: FilterOptionRecord) => {
     const nextActive = !item.isActive;
-    setOptions(
-      options.map((opt) => (opt.id === item.id ? { ...opt, isActive: nextActive } : opt))
-    );
+    if (!(await persistOptions(options.map((opt) => opt.id === item.id ? { ...opt, isActive: nextActive } : opt)))) return;
     emitFilterAudit(
       "TOGGLE_MASTER_FILTER_STATUS",
       `${nextActive ? "Activated" : "Deactivated"} option "${item.name}" in ${item.category}`,
@@ -231,7 +249,7 @@ export function FiltersMasterView() {
   };
 
   // Reorder within same category
-  const handleMoveWithinCategory = (item: FilterOptionRecord, direction: "UP" | "DOWN") => {
+  const handleMoveWithinCategory = async (item: FilterOptionRecord, direction: "UP" | "DOWN") => {
     const sorted = [...options].sort((a, b) => a.sortOrder - b.sortOrder);
     const sameCategoryIndices = sorted
       .map((opt, idx) => (opt.category === item.category ? idx : -1))
@@ -257,7 +275,7 @@ export function FiltersMasterView() {
     sorted[idxA] = itemB;
     sorted[idxB] = itemA;
 
-    setOptions(sorted);
+    if (!(await persistOptions(sorted))) return;
     emitFilterAudit(
       "REORDER_MASTER_FILTER_OPTION",
       `Reordered "${item.name}" (${direction === "UP" ? "moved up" : "moved down"}) in ${item.category}`,
@@ -266,9 +284,9 @@ export function FiltersMasterView() {
   };
 
   // Delete Action
-  const handleDeleteConfirm = () => {
+  const handleDeleteConfirm = async () => {
     if (deleteCandidate) {
-      setOptions(options.filter((item) => item.id !== deleteCandidate.id));
+      if (!(await persistOptions(options.filter((item) => item.id !== deleteCandidate.id)))) return;
       emitFilterAudit(
         "DELETE_MASTER_FILTER_OPTION",
         `Deleted master option "${deleteCandidate.name}" from ${deleteCandidate.category}`,
@@ -288,6 +306,9 @@ export function FiltersMasterView() {
 
   return (
     <div className="space-y-5 pb-12 animate-fade-in text-slate-800 dark:text-slate-100">
+      {error && <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">{error} <button type="button" className="underline" onClick={retry}>Retry</button></p>}
+      {!ready && !error && <p role="status" className="text-sm">Loading organization filters?</p>}
+      {isSaving && <p role="status" className="text-sm">Saving master filters?</p>}
       {/* ===================================================================== */}
       {/* HEADER SECTION                                                        */}
       {/* ===================================================================== */}
@@ -312,6 +333,7 @@ export function FiltersMasterView() {
         <button
           type="button"
           onClick={handleOpenCreate}
+              disabled={!ready || isSaving}
           className="flex items-center gap-2 px-4 py-2.5 bg-[#2563EB] hover:bg-blue-700 text-white font-bold rounded-xl text-xs transition-colors shadow-xs cursor-pointer shrink-0"
         >
           <Plus className="w-4 h-4" />
@@ -477,7 +499,7 @@ export function FiltersMasterView() {
 
                       {/* Associated Voters */}
                       <td className="py-3 px-4 font-bold text-slate-800 dark:text-slate-200 whitespace-nowrap">
-                        {item.usageCount.toLocaleString()} Voters
+                        {IS_DEV_PREVIEW ? `${item.usageCount.toLocaleString()} Voters` : "?"}
                       </td>
 
                       {/* Connected Modules */}

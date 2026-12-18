@@ -414,6 +414,7 @@ model Distributor {
   userId                String?                  @unique @db.VarChar(36)
   user                  User?                    @relation("DistributorUser", fields: [userId], references: [id], onDelete: SetNull)
   organizations         Organization[]
+  registrationEnquiries RegistrationEnquiry[]
   transactions          DistributorTransaction[]
   payouts               DistributorPayout[]
   status                DistributorStatus        @default(ACTIVE)
@@ -719,11 +720,14 @@ model RegistrationEnquiry {
   status                EnquiryStatus @default(PENDING)
   rejectionReason       String?       @db.Text
   createdOrganizationId String?       @db.VarChar(36)
+  distributorId         String?       @db.VarChar(36)
+  distributor           Distributor?  @relation(fields: [distributorId], references: [id], onDelete: SetNull)
   createdAt             DateTime      @default(now())
   updatedAt             DateTime      @updatedAt
 
   @@index([mobile])
   @@index([status])
+  @@index([distributorId, createdAt])
   @@map("registration_enquiries")
 }
 

@@ -31,6 +31,8 @@ import {
 } from "lucide-react";
 import { useToast } from "@/context/toast-context";
 import { apiFetch } from "@/lib/api-client";
+import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import {
   exportPhoneBookRows,
   normalizePhoneLast10Digits,
@@ -530,12 +532,14 @@ export function PhoneBookView() {
   const [activeTab, setActiveTab] = useState<PhoneBookTab>("ALL_CONTACTS");
 
   // State: Contacts & Groups & Sync History
-  const [contacts, setContacts] = useState<UnifiedContact[]>(INITIAL_UNIFIED_CONTACTS);
-  const [groups, setGroups] = useState<ContactGroup[]>(INITIAL_CONTACT_GROUPS);
-  const [syncLogs, setSyncLogs] = useState<SyncLogRecord[]>(INITIAL_SYNC_LOGS);
+  const [contacts, setContacts] = useState<UnifiedContact[]>(IS_DEV_PREVIEW ? INITIAL_UNIFIED_CONTACTS : []);
+  const [groups, setGroups] = useState<ContactGroup[]>(IS_DEV_PREVIEW ? INITIAL_CONTACT_GROUPS : []);
+  const [syncLogs, setSyncLogs] = useState<SyncLogRecord[]>(IS_DEV_PREVIEW ? INITIAL_SYNC_LOGS : []);
 
   // Search & Filter State
+  const [phoneBookStatus, setPhoneBookStatus] = useState(IS_DEV_PREVIEW ? "" : "Loading contacts?");
   const [searchQuery, setSearchQuery] = useState<string>("");
+  const debouncedSearch = useDebouncedValue(searchQuery, 350);
   const [contactTypeFilter, setContactTypeFilter] = useState<"ALL" | "VOTER" | "CAMPAIGN_TEAM">("ALL");
   const [selectedGroupFilter, setSelectedGroupFilter] = useState<string>("ALL");
   const [ownerFilter, setOwnerFilter] = useState<string>("ALL");
@@ -555,19 +559,22 @@ export function PhoneBookView() {
   const [manualBooth, setManualBooth] = useState<string>("101");
 
   // Hydrate unified cross-portal contacts & sync logs when authenticated
-  const loadCrossPortalPhoneBook = useCallback(async () => {
-    if (typeof window !== "undefined" && !localStorage.getItem("rajtantra_access_token")) {
+  const loadCrossPortalPhoneBook = useCallback(async (signal?: AbortSignal) => {
+    if (IS_DEV_PREVIEW) {
       return;
     }
     try {
       const [pbRes, logRes] = await Promise.allSettled([
-        apiFetch<any>("/phone-book?limit=500"),
-        apiFetch<any>("/phone-book/sync-logs?limit=25"),
+        apiFetch<any>("/phone-book?limit=500", { signal }),
+        apiFetch<any>("/phone-book/sync-logs?limit=25", { signal }),
       ]);
 
+      if (signal?.aborted) return;
+      if (pbRes.status === "rejected") throw pbRes.reason;
+      setPhoneBookStatus(logRes.status === "rejected" ? "Contact sync history could not be loaded." : "");
       if (pbRes.status === "fulfilled" && pbRes.value) {
         const data = pbRes.value?.data ?? pbRes.value;
-        if (Array.isArray(data?.contacts) && data.contacts.length > 0) {
+        if (Array.isArray(data?.contacts)) {
           const liveContacts: UnifiedContact[] = data.contacts.map((c: any) => ({
             id: c.id,
             name: c.name,
@@ -626,12 +633,16 @@ export function PhoneBookView() {
         }
       }
     } catch {
-      // Keep staging dataset cleanly if offline
+      if (signal?.aborted) return;
+      setContacts([]);
+      setPhoneBookStatus("Unable to load contacts.");
     }
   }, []);
 
   useEffect(() => {
-    loadCrossPortalPhoneBook();
+    const controller = new AbortController();
+    void loadCrossPortalPhoneBook(controller.signal);
+    return () => controller.abort();
   }, [loadCrossPortalPhoneBook]);
 
   // Available Synced From / Owner options
@@ -701,8 +712,8 @@ export function PhoneBookView() {
       if (selectedGroupFilter !== "ALL" && !c.groups.includes(selectedGroupFilter)) return false;
 
       // Search Query
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase().trim();
+      if (debouncedSearch.trim()) {
+        const q = debouncedSearch.toLowerCase().trim();
         const matchName = c.name.toLowerCase().includes(q);
         const matchHindi = c.hindiName?.toLowerCase().includes(q);
         const matchPhone =
@@ -759,7 +770,7 @@ export function PhoneBookView() {
       }
     }
     return Array.from(grouped.values());
-  }, [contacts, ownerFilter, contactTypeFilter, selectedGroupFilter, searchQuery, groupDuplicates]);
+  }, [contacts, ownerFilter, contactTypeFilter, selectedGroupFilter, debouncedSearch, groupDuplicates]);
 
   // Bulk Selection Handlers
   const isAllSelected = filteredContacts.length > 0 && filteredContacts.every((c) => selectedContactIds.includes(c.id));
@@ -1134,6 +1145,7 @@ export function PhoneBookView() {
 
   return (
     <div className="space-y-6 pb-24 animate-fade-in text-slate-800 dark:text-slate-100">
+      {phoneBookStatus && <p role="status" className="text-sm">{phoneBookStatus}</p>}
       {/* ===================================================================== */}
       {/* HEADER SECTION (Breadcrumb, Title, Subtitle, 5 Sub-Sections Switcher) */}
       {/* ===================================================================== */}

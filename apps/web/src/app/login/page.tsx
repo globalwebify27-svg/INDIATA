@@ -347,9 +347,24 @@ export default function CentralLoginPage() {
 
     setIsSubmitting(true);
     try {
-      await login(cleanId, cleanPass);
-      showToast("success", `${portalMeta.title} Authorized`, `Opening ${portalMeta.route}...`);
-      window.location.replace(portalMeta.route);
+      const session = await login(cleanId, cleanPass);
+      const selectedPortal = {
+        candidate: "CANDIDATE_WAR_ROOM",
+        superadmin: "SUPER_ADMIN",
+        distributor: "DISTRIBUTOR_PARTNER",
+        karyakarta: "KARYAKARTA_FIELD",
+      }[activePortal];
+      const roleHome = {
+        CANDIDATE_ADMIN: "/candidate",
+        SUPER_ADMIN: "/super-admin",
+        DISTRIBUTOR: "/distributor/dashboard",
+        KARYAKARTA: "/karyakarta/dashboard",
+      }[session.user.role];
+      const destination = session.portals?.some(({ portalKey }) => portalKey === selectedPortal)
+        ? portalMeta.route
+        : roleHome;
+      showToast("success", "Signed in", "Opening your portal…");
+      window.location.replace(destination);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Invalid identifier or password";
       setErrorMessage(msg);

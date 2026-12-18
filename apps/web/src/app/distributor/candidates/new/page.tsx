@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { DistributorLayout } from "../../../../distributor/components/distributor-layout";
 import { useDistributorAuth } from "../../../../distributor/context/distributor-auth-context";
+import { apiFetch } from "@/lib/api-client";
 
 interface FormData {
   // Step 1: Account
@@ -118,7 +119,8 @@ export default function NewCandidateWizardPage() {
 
   const [currentStep, setCurrentStep] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isSuccess, setIsSuccess] = useState(false);
+  const [createdCandidate, setCreatedCandidate] = useState<{ organizationId: string; code: string } | null>(null);
+  const [submitError, setSubmitError] = useState("");
 
   const [formData, setFormData] = useState<FormData>({
     username: "",
@@ -226,15 +228,54 @@ export default function NewCandidateWizardPage() {
   };
 
   const handleSubmit = async () => {
+    setSubmitError("");
+    if (formData.password.length < 8) {
+      setSubmitError("Enter a candidate password of at least 8 characters in the credentials step.");
+      return;
+    }
     setIsSubmitting(true);
-    // Simulate backend submission strictly bounded to authenticated distributor
-    setTimeout(() => {
+    const planMap: Record<string, string> = {
+      TRIAL_5D: "TRIAL_5D",
+      OFFICE_6M_AI: "OFFICE_6M",
+      OFFICE_6M_NO_AI: "OFFICE_6M",
+      OFFICE_12M_AI: "OFFICE_12M",
+      OFFICE_12M_NO_AI: "OFFICE_12M",
+      ELECTION_AI: "ELECTION_MODULE",
+      ELECTION_NO_AI: "ELECTION_MODULE",
+    };
+
+    try {
+        const result = await apiFetch<never>("/distributor/candidates", {
+          method: "POST",
+          idempotencyKey: `onboard-${formData.mobile}-${Date.now()}`,
+          body: JSON.stringify({
+            candidateName: formData.candidateName.trim(),
+            mobile: formData.mobile.trim(),
+            email: formData.email.trim() || undefined,
+            password: formData.password,
+            partyName: formData.partyName.trim() || "Independent",
+            electionType: formData.electionType,
+            constituencyName: formData.acName || formData.pcName || formData.wardNumber,
+            district: formData.district,
+            planType: planMap[formData.requestedPlan] || "ELECTION_MODULE",
+            grossAmount: Number(String(formData.estimatedPrice).replace(/[^\d]/g, "")) || 150000,
+          }),
+        });
+      const response = result as typeof result & {
+        candidate?: { organizationId: string; code: string };
+      };
+      if (!response.success || !response.candidate?.organizationId) {
+        throw new Error("The server did not confirm candidate onboarding.");
+      }
+      setCreatedCandidate(response.candidate);
+    } catch (error) {
+      setSubmitError(error instanceof Error ? error.message : "Unable to onboard this candidate.");
+    } finally {
       setIsSubmitting(false);
-      setIsSuccess(true);
-    }, 1200);
+    }
   };
 
-  if (isSuccess) {
+  if (createdCandidate) {
     return (
       <DistributorLayout title="Candidate Onboarding Complete">
         <div className="max-w-xl mx-auto py-12 text-center bg-white dark:bg-[#151E2D] rounded-3xl p-8 border border-slate-200 dark:border-[#29364A] shadow-premium">
@@ -250,11 +291,13 @@ export default function NewCandidateWizardPage() {
           <div className="mt-4 p-4 rounded-xl bg-slate-50 dark:bg-[#0B101A] text-xs text-left text-slate-700 dark:text-[#94A3B8] space-y-1">
             <div className="flex justify-between">
               <span>Candidate ID:</span>
-              <span className="font-mono font-bold">CAND-2026-NEW</span>
+              <Link className="font-mono font-bold underline" href={`/distributor/candidates/${createdCandidate.organizationId}`}>
+                {createdCandidate.code}
+              </Link>
             </div>
             <div className="flex justify-between">
               <span>Status:</span>
-              <span className="text-amber-600 font-bold">Pending Super Admin Verification</span>
+              <span className="font-bold text-emerald-700">Provisioned</span>
             </div>
             <div className="flex justify-between">
               <span>Franchise Binding:</span>
@@ -1616,6 +1659,7 @@ export default function NewCandidateWizardPage() {
               Step {currentStep} of 12
             </div>
 
+            {submitError && <p role="alert" className="text-xs text-red-600">{submitError}</p>}
             {currentStep < 12 ? (
               <button
                 type="button"

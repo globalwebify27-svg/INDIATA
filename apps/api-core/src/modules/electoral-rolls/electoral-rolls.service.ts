@@ -639,6 +639,13 @@ export class ElectoralRollsService {
       throw new NotFoundException(`Import batch '${batchId}' not found.`);
     }
 
+    if (batch.status === VoterImportBatchStatus.FAILED) {
+      throw new BadRequestException("Cannot complete a failed import batch.");
+    }
+    if (batch.totalRows > 0 && batch.processedRows !== batch.totalRows) {
+      throw new BadRequestException("Import batch has not processed its expected row count.");
+    }
+
     const totalEntries = await this.prisma.electoralRollEntry.count({
       where: { organizationId, electoralRollId: batch.electoralRollId },
     });
@@ -667,22 +674,6 @@ export class ElectoralRollsService {
       rollTotalEntries: totalEntries,
     };
 
-    void this.redis?.setJson(
-      `import-progress:${organizationId}:${batchId}`,
-      {
-        batchId: updatedBatch.id,
-        status: updatedBatch.status,
-        percent: 100,
-        totalRows: updatedBatch.totalRows,
-        processedRows: updatedBatch.processedRows,
-        totalInserted: updatedBatch.insertedCount,
-        totalUpdated: updatedBatch.updatedCount,
-        totalWarnings: updatedBatch.warningCount,
-        totalErrors: updatedBatch.errorCount,
-        updatedAt: new Date().toISOString(),
-      },
-      3600,
-    );
     void this.redis?.invalidatePrefix(`stats:${organizationId}:`);
     void this.redis?.invalidatePrefix(`booths:${organizationId}:`);
 
@@ -690,20 +681,13 @@ export class ElectoralRollsService {
   }
 
   async getImportBatchProgress(organizationId: string, batchId: string) {
-    const cached = await this.redis?.getJson<Record<string, unknown>>(
-      `import-progress:${organizationId}:${batchId}`,
-    );
-    if (cached) {
-      return cached;
-    }
-
     const batch = await this.getImportBatch(organizationId, batchId);
     const total = Math.max(1, batch.totalRows || 1);
     const percent =
       batch.status === VoterImportBatchStatus.COMPLETED ||
       batch.status === VoterImportBatchStatus.COMPLETED_WITH_WARNINGS
         ? 100
-        : Math.min(100, Math.round((batch.processedRows / total) * 100));
+        : Math.min(99, Math.floor((batch.processedRows / total) * 100));
 
     return {
       batchId: batch.id,

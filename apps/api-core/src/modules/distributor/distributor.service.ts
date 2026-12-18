@@ -2,6 +2,7 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  ConflictException,
 } from "@nestjs/common";
 import { PrismaService } from "../../prisma/prisma.service";
 import {
@@ -17,6 +18,8 @@ import {
   UpdateBankDetailsDto,
 } from "@rajtantra/common-types";
 import { Prisma, PlanType } from "@prisma/client";
+import { randomUUID } from "node:crypto";
+import { hash } from "bcryptjs";
 
 @Injectable()
 export class DistributorService {
@@ -364,6 +367,11 @@ export class DistributorService {
         { name: { contains: query.search } },
         { constituencyName: { contains: query.search } },
         { slug: { contains: query.search } },
+        { users: { some: { role: "CANDIDATE_ADMIN", OR: [
+          { name: { contains: query.search } },
+          { phone: { contains: query.search } },
+          { email: { contains: query.search } },
+        ] } } },
       ];
     }
 
@@ -480,62 +488,61 @@ export class DistributorService {
       throw new NotFoundException(`Distributor '${distributorId}' not found`);
     }
 
-    const slug = `cand-${Date.now().toString().slice(-6)}`;
-    const orgName = `${dto.candidateName} Campaign (${dto.constituencyName})`;
+    const reference = randomUUID().slice(0, 18);
+    const commissionRate = Number(distributor.commissionRatePct);
+    const grossAmount = dto.grossAmount ?? 150000;
+    const commissionAmount = Number(((grossAmount * commissionRate) / 100).toFixed(2));
+    if (dto.password && Buffer.byteLength(dto.password) > 72) {
+      throw new BadRequestException("Password must be at most 72 bytes.");
+    }
+    const passwordHash = dto.password ? await hash(dto.password, 12) : undefined;
+    const { organization, transaction } = await this.prisma.$transaction(async (tx) => {
+      const existingUser = await tx.user.findUnique({ where: { phone: dto.mobile } });
+      if (existingUser) throw new ConflictException("A user with this mobile number already exists.");
 
-    const organization = await this.prisma.organization.create({
-      data: {
-        name: orgName,
-        slug,
-        state: "Maharashtra",
-        district: dto.district,
-        constituencyName: dto.constituencyName,
-        electionType: dto.electionType,
-        planType: dto.planType as PlanType,
-        status: "ACTIVE",
-        distributorId,
-      },
-    });
+      const organization = await tx.organization.create({
+        data: {
+          name: `${dto.candidateName} Campaign (${dto.constituencyName})`,
+          slug: `cand-${reference}`,
+          state: "Maharashtra",
+          district: dto.district,
+          constituencyName: dto.constituencyName,
+          electionType: dto.electionType,
+          planType: dto.planType as PlanType,
+          status: "ACTIVE",
+          distributorId,
+        },
+      });
 
-    // Create Candidate Admin user if phone doesn't conflict
-    let user = await this.prisma.user.findUnique({
-      where: { phone: dto.mobile },
-    });
-
-    if (!user) {
-      user = await this.prisma.user.create({
+      await tx.user.create({
         data: {
           name: dto.candidateName,
           phone: dto.mobile,
           email: dto.email,
+          passwordHash,
           role: "CANDIDATE_ADMIN",
           status: "ACTIVE",
           organizationId: organization.id,
           hasAiSeat: true,
         },
       });
-    }
 
-    // Record franchise commission transaction
-    const commissionRate = Number(distributor.commissionRatePct) || 20;
-    const grossAmount = dto.grossAmount || 150000;
-    const commissionAmount = Number(((grossAmount * commissionRate) / 100).toFixed(2));
-    const transactionRef = `TXN-${new Date().getFullYear()}-${Date.now().toString().slice(-6)}`;
-
-    const transaction = await this.prisma.distributorTransaction.create({
-      data: {
-        transactionRef,
-        distributorId,
-        organizationId: organization.id,
-        planType: dto.planType as PlanType,
-        grossAmount,
-        commissionRatePct: commissionRate,
-        commissionAmount,
-        status: "COMPLETED",
-        paymentMethod: "Bank Transfer (NEFT)",
-        utrNumber: `UTR-${Date.now().toString().slice(-8)}`,
-        settledAt: new Date(),
-      },
+      const transaction = await tx.distributorTransaction.create({
+        data: {
+          transactionRef: `TXN-${new Date().getFullYear()}-${reference}`,
+          distributorId,
+          organizationId: organization.id,
+          planType: dto.planType as PlanType,
+          grossAmount,
+          commissionRatePct: commissionRate,
+          commissionAmount,
+          status: "COMPLETED",
+          paymentMethod: "Bank Transfer (NEFT)",
+          utrNumber: `UTR-${reference}`,
+          settledAt: new Date(),
+        },
+      });
+      return { organization, transaction };
     });
 
     return {
@@ -559,12 +566,12 @@ export class DistributorService {
   // 5. ENQUIRIES & LEADS MANAGEMENT
   // ==========================================================================
 
-  async getEnquiries(_distributorId: string, query: QueryEnquiriesDto) {
+  async getEnquiries(distributorId: string, query: QueryEnquiriesDto) {
     const page = query.page || 1;
     const limit = query.limit || 10;
     const skip = (page - 1) * limit;
 
-    const where: Prisma.RegistrationEnquiryWhereInput = {};
+    const where: Prisma.RegistrationEnquiryWhereInput = { distributorId };
 
     if (query.status) {
       where.status = query.status as any;
@@ -617,12 +624,13 @@ export class DistributorService {
     };
   }
 
-  async createEnquiry(_distributorId: string, dto: CreateEnquiryDto) {
+  async createEnquiry(distributorId: string, dto: CreateEnquiryDto) {
     const enquiryNumber = `ENQ-${new Date().getFullYear()}-${Date.now().toString().slice(-4)}`;
 
     const enquiry = await this.prisma.registrationEnquiry.create({
       data: {
         enquiryNumber,
+        distributorId,
         fullName: dto.candidateName,
         candidateName: dto.candidateName,
         candidateContact: dto.mobile,

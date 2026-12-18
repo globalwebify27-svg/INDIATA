@@ -67,8 +67,10 @@ export const ExcelVoterRowDtoSchema = z.object({
 });
 export type ExcelVoterRowDto = z.infer<typeof ExcelVoterRowDtoSchema>;
 
+export const MAX_ELECTORAL_IMPORT_CHUNK_ROWS = 1000;
+
 export const IngestImportChunkDtoSchema = z.object({
-  rows: z.array(ExcelVoterRowDtoSchema).min(1).max(1000),
+  rows: z.array(ExcelVoterRowDtoSchema).min(1).max(MAX_ELECTORAL_IMPORT_CHUNK_ROWS),
 });
 export type IngestImportChunkDto = z.infer<typeof IngestImportChunkDtoSchema>;
 

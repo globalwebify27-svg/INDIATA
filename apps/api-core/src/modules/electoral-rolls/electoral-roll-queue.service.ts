@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Injectable,
   Logger,
   OnModuleDestroy,
@@ -17,12 +18,10 @@ export interface VoterImportChunkJobData {
 }
 
 export const VOTER_IMPORT_QUEUE_NAME = "voter-import-chunks";
-const SUB_BATCH_SIZE = 500;
 
 /**
  * BullMQ async chunk processor for 1,000-2,000+ row electoral roll uploads.
- * Splits incoming chunks into 500-row sub-batches to keep MySQL transactions short,
- * publishes live progress into Redis, and falls back gracefully if Redis is offline.
+ * Each job commits one API chunk and can run synchronously when Redis is unavailable.
  */
 @Injectable()
 export class ElectoralRollQueueService
@@ -64,7 +63,7 @@ export class ElectoralRollQueueService
     this.worker = new Worker<VoterImportChunkJobData>(
       VOTER_IMPORT_QUEUE_NAME,
       async (job: Job<VoterImportChunkJobData>) => {
-        await this.processChunkInSubBatches(job.data, job);
+        await this.processChunk(job.data, job);
       },
       {
         connection,
@@ -94,7 +93,14 @@ export class ElectoralRollQueueService
     chunkSize: number;
   }> {
     if (this.queue && this.redis.isAvailable) {
-      const job = await this.queue.add("ingest-chunk", data);
+      const firstRow = data.dto.rows[0]?.sourceRowNumber;
+      const lastRow = data.dto.rows[data.dto.rows.length - 1]?.sourceRowNumber;
+      if (firstRow === undefined || lastRow === undefined) {
+        throw new BadRequestException("The import chunk is empty.");
+      }
+      const job = await this.queue.add("ingest-chunk", data, {
+        jobId: `${data.batchId}-${firstRow}-${lastRow}`,
+      });
       return {
         queued: true,
         mode: "BULLMQ",
@@ -105,7 +111,7 @@ export class ElectoralRollQueueService
     }
 
     // Graceful fallback when Redis is unavailable locally
-    await this.processChunkInSubBatches(data);
+    await this.processChunk(data);
     return {
       queued: false,
       mode: "FALLBACK_SYNC",
@@ -115,43 +121,20 @@ export class ElectoralRollQueueService
     };
   }
 
-  private async processChunkInSubBatches(
+  private async processChunk(
     data: VoterImportChunkJobData,
     job?: Job<VoterImportChunkJobData>,
   ): Promise<void> {
     const { organizationId, userId, batchId, dto } = data;
-    const rows = dto.rows;
-
-    for (let i = 0; i < rows.length; i += SUB_BATCH_SIZE) {
-      const slice = rows.slice(i, i + SUB_BATCH_SIZE);
-      const result = await this.electoralRollsService.ingestImportChunk(
-        organizationId,
-        userId,
-        batchId,
-        { rows: slice },
-      );
-
-      const totalRows = Math.max(1, result.batchProgress.totalRows || rows.length);
-      const percent = Math.min(
-        100,
-        Math.round((result.batchProgress.processedRows / totalRows) * 100),
-      );
-
-      await this.redis.setJson(
-        `import-progress:${organizationId}:${batchId}`,
-        {
-          batchId,
-          status: "PROCESSING",
-          percent,
-          ...result.batchProgress,
-          updatedAt: new Date().toISOString(),
-        },
-        3600,
-      );
-
-      if (job) {
-        await job.updateProgress(percent);
-      }
+    const { batchProgress } = await this.electoralRollsService.ingestImportChunk(
+      organizationId, userId, batchId, dto,
+    );
+    if (job) {
+      const totalRows = Math.max(1, batchProgress.totalRows || dto.rows.length);
+      const percent = Math.min(100, Math.floor((batchProgress.processedRows / totalRows) * 100));
+      await job.updateProgress(percent).catch((error: Error) => {
+        this.logger.warn(`Unable to update progress for import job ${job.id}: ${error.message}`);
+      });
     }
   }
 }

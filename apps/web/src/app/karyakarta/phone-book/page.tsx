@@ -33,6 +33,9 @@ import {
 } from "../../../karyakarta/types/karyakarta.types";
 import { CentralVoterProfile } from "../../../karyakarta/components/voters/central-voter-profile";
 import { apiFetch } from "@/lib/api-client";
+import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";
+import { useDebouncedValue } from "@/lib/use-debounced-value";
+import { mapDbVoterToRecord } from "@/karyakarta/utils/map-db-voter";
 import {
   exportPhoneBookRows,
   normalizePhoneLast10Digits,
@@ -167,6 +170,7 @@ export default function PhoneBookPage() {
 
   // Booth-scoped voters for profile linking and offline phone matching
   const scopedVoters = useMemo(() => {
+    if (!IS_DEV_PREVIEW) return [];
     if (!assignedBooths || assignedBooths.length === 0) return MOCK_SCOPED_VOTERS;
     const norm = new Set(assignedBooths.map((b) => String(b).replace(/^#/, "").trim()));
     return MOCK_SCOPED_VOTERS.filter((v) =>
@@ -175,15 +179,17 @@ export default function PhoneBookPage() {
   }, [assignedBooths]);
 
   const [contacts, setContacts] = useState<KaryakartaPhoneBookEntry[]>(() =>
-    buildStagingKaryakartaContacts(currentOwnerId, scopedVoters),
+    IS_DEV_PREVIEW ? buildStagingKaryakartaContacts(currentOwnerId, scopedVoters) : [],
   );
   const [lastSyncInfo, setLastSyncInfo] = useState<{
     deviceType: string;
     syncedAt: string;
-  } | null>({ deviceType: "ANDROID", syncedAt: "Mobile App Auto-Sync Active" });
+  } | null>(IS_DEV_PREVIEW ? { deviceType: "ANDROID", syncedAt: "Mobile App Auto-Sync Active" } : null);
 
   // Filters
+  const [phoneBookStatus, setPhoneBookStatus] = useState(IS_DEV_PREVIEW ? "" : "Loading contacts?");
   const [searchQuery, setSearchQuery] = useState("");
+  const debouncedSearch = useDebouncedValue(searchQuery, 350);
   const [selectedBooth, setSelectedBooth] = useState<string>("ALL");
   const [matchFilter, setMatchFilter] = useState<"ALL" | "MATCHED" | "UNMAPPED">("ALL");
   const [classificationFilter, setClassificationFilter] = useState<string>("ALL");
@@ -210,14 +216,16 @@ export default function PhoneBookPage() {
   const [copiedToast, setCopiedToast] = useState(false);
 
   // Load real contacts scoped strictly to the logged-in Karyakarta when JWT exists
-  const loadMyContacts = useCallback(async () => {
-    if (typeof window !== "undefined" && !localStorage.getItem("rajtantra_access_token")) {
+  const loadMyContacts = useCallback(async (signal?: AbortSignal) => {
+    if (IS_DEV_PREVIEW) {
       return;
     }
     try {
-      const res = await apiFetch<any>("/phone-book?limit=200");
+      const res = await apiFetch<any>("/phone-book?limit=200", { signal });
+      if (signal?.aborted) return;
+      setPhoneBookStatus("");
       const data = res?.data ?? res;
-      if (Array.isArray(data?.contacts) && data.contacts.length > 0) {
+      if (Array.isArray(data?.contacts)) {
         const mapped: KaryakartaPhoneBookEntry[] = data.contacts.map((c: any) => ({
           id: c.id,
           ownerUserId: c.ownerUserId,
@@ -241,11 +249,7 @@ export default function PhoneBookPage() {
                 minute: "2-digit",
               })
             : "Synced",
-          linkedVoterRecord: c.linkedVoter
-            ? scopedVoters.find(
-                (v) => v.id === c.linkedVoter.id || v.epicId === c.linkedVoter.epicId,
-              ) || null
-            : null,
+          linkedVoterRecord: c.linkedVoter ? mapDbVoterToRecord(c.linkedVoter) : null,
         }));
         setContacts(mapped);
         if (data.lastSync) {
@@ -261,12 +265,16 @@ export default function PhoneBookPage() {
         }
       }
     } catch {
-      // Keep staging/offline dataset cleanly
+      if (signal?.aborted) return;
+      setContacts([]);
+      setPhoneBookStatus("Unable to load contacts.");
     }
-  }, [scopedVoters]);
+  }, []);
 
   useEffect(() => {
-    loadMyContacts();
+    const controller = new AbortController();
+    void loadMyContacts(controller.signal);
+    return () => controller.abort();
   }, [loadMyContacts]);
 
   // Strict RBAC guard on frontend state: show ONLY contacts owned by current Karyakarta
@@ -285,8 +293,8 @@ export default function PhoneBookPage() {
       if (classificationFilter !== "ALL" && c.politicalLeaning !== classificationFilter) {
         return false;
       }
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase().trim();
+      if (debouncedSearch.trim()) {
+        const q = debouncedSearch.toLowerCase().trim();
         const mName = c.name.toLowerCase().includes(q);
         const mMar = c.marathiName ? c.marathiName.toLowerCase().includes(q) : false;
         const mPhone = c.phone.replace(/\D/g, "").includes(q.replace(/\D/g, "")) && q.replace(/\D/g, "").length > 0;
@@ -296,7 +304,7 @@ export default function PhoneBookPage() {
       }
       return true;
     });
-  }, [myOwnedContacts, selectedBooth, matchFilter, classificationFilter, searchQuery]);
+  }, [myOwnedContacts, selectedBooth, matchFilter, classificationFilter, debouncedSearch]);
 
   const totalCount = myOwnedContacts.length;
   const matchedCount = myOwnedContacts.filter((c) => c.matchStatus === "MATCHED").length;
@@ -467,6 +475,7 @@ export default function PhoneBookPage() {
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12">
+      {phoneBookStatus && <p role="status" className="text-sm">{phoneBookStatus}</p>}
       {/* Page Header */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
         <div>
@@ -1050,9 +1059,9 @@ export default function PhoneBookPage() {
           voter={selectedVoterForProfile}
           onClose={() => setSelectedVoterForProfile(null)}
           allVoters={scopedVoters}
-          allBooths={MOCK_BOOTHS}
-          allActivities={MOCK_ACTIVITIES}
-          allIssues={MOCK_ISSUES}
+          allBooths={IS_DEV_PREVIEW ? MOCK_BOOTHS : []}
+          allActivities={IS_DEV_PREVIEW ? MOCK_ACTIVITIES : []}
+          allIssues={IS_DEV_PREVIEW ? MOCK_ISSUES : []}
         />
       )}
     </div>

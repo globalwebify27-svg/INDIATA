@@ -28,7 +28,7 @@ interface IssueTicketTableProps {
   onCategoryChange?: (category: string) => void;
 }
 
-export function IssueTicketTable({
+export const IssueTicketTable = React.memo(function IssueTicketTable({
   tickets,
   onOpenCreateModal,
   onUpdateTicketStatus,
@@ -454,4 +454,4 @@ export function IssueTicketTable({
       )}
     </div>
   );
-}
+});

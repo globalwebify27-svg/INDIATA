@@ -42,6 +42,7 @@ export const OnboardCandidateDtoSchema = z.object({
   candidateName: z.string().min(3, "Candidate name must be at least 3 characters"),
   mobile: z.string().regex(/^\+?[1-9]\d{9,14}$/, "Valid mobile number required"),
   email: z.string().email("Valid email required").optional(),
+  password: z.string().min(8).max(72).optional(),
   partyName: z.string().min(2, "Party name required"),
   electionType: z.string().min(2, "Election type required"),
   constituencyName: z.string().min(2, "Constituency name required"),

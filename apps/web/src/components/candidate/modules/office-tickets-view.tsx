@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import {
   Search,
   Plus,
@@ -11,6 +11,8 @@ import {
 } from "lucide-react";
 import { useToast } from "@/context/toast-context";
 import { apiFetch } from "@/lib/api-client";
+import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { useMasterFilterOptions } from "@/lib/master-options";
 
 // ============================================================================
@@ -231,19 +233,27 @@ export function OfficeTicketsView() {
   const { getActiveNames } = useMasterFilterOptions();
   const grievanceCategories = getActiveNames("Grievance / Issue Category");
 
-  const [tickets, setTickets] = useState<TicketRecord[]>(INITIAL_TICKETS);
+  const [tickets, setTickets] = useState<TicketRecord[]>(IS_DEV_PREVIEW ? INITIAL_TICKETS : []);
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [categoryFilter, setCategoryFilter] = useState("ALL");
   const [searchQuery, setSearchQuery] = useState("");
+  const debouncedSearch = useDebouncedValue(searchQuery, 350);
+  const [ticketLoadStatus, setTicketLoadStatus] = useState(IS_DEV_PREVIEW ? "" : "Loading tickets?");
 
   // Sync live tickets from backend API
   useEffect(() => {
-    let isMounted = true;
+    if (IS_DEV_PREVIEW) return;
+    const controller = new AbortController();
+    setTicketLoadStatus("Loading tickets?");
     async function loadLiveTickets() {
       try {
-        const res = await apiFetch<any>("/tickets?limit=50");
+        const query = new URLSearchParams({ limit: "100" });
+        if (debouncedSearch.trim()) query.set("search", debouncedSearch.trim());
+        const res = await apiFetch<any>(`/tickets?${query}`, { signal: controller.signal });
+        if (controller.signal.aborted) return;
+        setTicketLoadStatus("");
         const list = res?.data?.tickets || res?.data || res;
-        if (Array.isArray(list) && list.length > 0 && isMounted) {
+        if (Array.isArray(list)) {
           const mapped = list.map((t: any) => ({
             id: t.ticketNumber || t.id,
             backendId: t.id,
@@ -272,14 +282,14 @@ export function OfficeTicketsView() {
           setTickets(mapped);
         }
       } catch {
-        // Fallback gracefully to seed tickets if backend not reached
+        if (controller.signal.aborted) return;
+        setTickets([]);
+        setTicketLoadStatus("Unable to load tickets.");
       }
     }
     loadLiveTickets();
-    return () => {
-      isMounted = false;
-    };
-  }, []);
+    return () => controller.abort();
+  }, [debouncedSearch]);
 
   // Inspect Ticket Drawer / Modal
   const [inspectTicket, setInspectTicket] = useState<TicketRecord | null>(null);
@@ -320,7 +330,27 @@ export function OfficeTicketsView() {
   const [linkedVoter, setLinkedVoter] = useState<LinkedVoterRecord | null>(null);
 
   // Auto-search voter roll directory
-  const matchedVoters = voterSearch.trim()
+  const debouncedVoterSearch = useDebouncedValue(voterSearch, 350);
+  const [liveVoterMatches, setLiveVoterMatches] = useState<LinkedVoterRecord[]>([]);
+  useEffect(() => {
+    if (IS_DEV_PREVIEW || !debouncedVoterSearch.trim()) {
+      setLiveVoterMatches([]);
+      return;
+    }
+    const controller = new AbortController();
+    const query = new URLSearchParams({ q: debouncedVoterSearch.trim(), limit: "8" });
+    apiFetch<{ voters: any[] }>(`/voters?${query}`, { signal: controller.signal })
+      .then(({ data }) => {
+        if (controller.signal.aborted) return;
+        setLiveVoterMatches(data.voters.map((row) => ({
+          id: row.id, fullName: row.name, epicNumber: row.epicId || "",
+          mobile: row.phone || "", address: row.address || "", boothNumber: Number(row.boothNumber),
+        })));
+      })
+      .catch(() => { if (!controller.signal.aborted) setLiveVoterMatches([]); });
+    return () => controller.abort();
+  }, [debouncedVoterSearch]);
+  const matchedVoters = !IS_DEV_PREVIEW ? liveVoterMatches : voterSearch.trim()
     ? ELECTORAL_ROLL_DIRECTORY.filter(
         (v) =>
           v.fullName.toLowerCase().includes(voterSearch.toLowerCase()) ||
@@ -343,10 +373,10 @@ export function OfficeTicketsView() {
       : [];
 
   // Filtered tickets
-  const filteredTickets = tickets.filter((t) => {
+  const filteredTickets = useMemo(() => tickets.filter((t) => {
     const matchesStatus = statusFilter === "ALL" || t.status === statusFilter;
     const matchesCategory = categoryFilter === "ALL" || t.category === categoryFilter;
-    const q = searchQuery.toLowerCase().trim();
+    const q = IS_DEV_PREVIEW ? debouncedSearch.toLowerCase().trim() : "";
     const matchesQuery =
       !q ||
       t.visitorName.toLowerCase().includes(q) ||
@@ -356,10 +386,10 @@ export function OfficeTicketsView() {
       (t.recordedBy || "").toLowerCase().includes(q);
 
     return matchesStatus && matchesCategory && matchesQuery;
-  });
+  }), [tickets, statusFilter, categoryFilter, debouncedSearch]);
 
   // Handle Register New Ticket Form Submit
-  const handleRegisterTicket = (e: React.FormEvent) => {
+  const handleRegisterTicket = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!visitorName.trim() || !description.trim()) {
       showToast("error", "Validation Error", "Please provide visitor name and issue description.");
@@ -392,7 +422,30 @@ export function OfficeTicketsView() {
       ],
     };
 
-    setTickets([newTicket, ...tickets]);
+    if (!IS_DEV_PREVIEW) {
+      try {
+        const { data } = await apiFetch<{ id: string; ticketNumber: string }>("/tickets", {
+          method: "POST",
+          body: JSON.stringify({
+            voterId: linkedVoter?.id,
+            voterName: newTicket.visitorName,
+            voterPhone: newTicket.visitorPhone,
+            location: newTicket.visitorAddress,
+            voterBooth: linkedVoter?.boothNumber == null ? undefined : String(linkedVoter.boothNumber),
+            category: newTicket.category,
+            priority: newTicket.priority === "CRITICAL" ? "URGENT" : newTicket.priority,
+            description: newTicket.description,
+            assignedTo: newTicket.assignedTo,
+          }),
+        });
+        newTicket.id = data.ticketNumber;
+        newTicket.backendId = data.id;
+      } catch (error) {
+        showToast("error", "Unable to create ticket", error instanceof Error ? error.message : "Try again.");
+        return;
+      }
+    }
+    setTickets((current) => [newTicket, ...current]);
     showToast("success", "Ticket Created", `Ticket #${newTicket.id} created and routed to ${assignedTo}.`);
     setIsRegisterModalOpen(false);
 
@@ -459,10 +512,10 @@ export function OfficeTicketsView() {
 
     setIsUpdatingStatus(true);
     try {
-      await apiFetch(`/tickets/${inspectTicket.backendId || inspectTicket.id}`, {
+      if (!IS_DEV_PREVIEW) await apiFetch(`/tickets/${inspectTicket.backendId || inspectTicket.id}`, {
         method: "PATCH",
         body: JSON.stringify({
-          status: newStatus,
+          status: newStatus === "OPEN" ? "NEW" : newStatus,
           ...(newStatus === "RESOLVED"
             ? { resolutionNotes: "Issue verified resolved on field inspection." }
             : {}),
@@ -471,8 +524,9 @@ export function OfficeTicketsView() {
             : {}),
         }),
       });
-    } catch {
-      // Offline/seeded fallback still updates local state cleanly
+    } catch (error) {
+      showToast("error", "Unable to update ticket", error instanceof Error ? error.message : "Try again.");
+      return;
     } finally {
       setIsUpdatingStatus(false);
     }
@@ -592,6 +646,7 @@ export function OfficeTicketsView() {
 
   return (
     <div className="space-y-6 pb-12 animate-fade-in font-sans">
+      {ticketLoadStatus && <p role="status" className="text-sm">{ticketLoadStatus}</p>}
       {/* ===================================================================== */}
       {/* 1. TOP HEADER BAR: TITLE, TAGS & ACTION BUTTON                       */}
       {/* ===================================================================== */}
