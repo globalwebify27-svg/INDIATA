@@ -15,6 +15,8 @@ import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { CredentialDeliveryModal } from "./credential-delivery-modal";
 import { useToast } from "../../context/toast-context";
+import { apiFetch } from "@/lib/api-client";
+import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";
 
 export interface CandidateProfileViewProps {
   candidate: CandidateRecord;
@@ -65,13 +67,41 @@ export function CandidateProfileView({
     );
   };
 
-  const handleResetPassword = (channel: "whatsapp" | "email") => {
-    toast(
-      `Password reset instructions dispatched to ${
-        channel === "whatsapp" ? candidate.phone : candidate.email
-      } via ${channel.toUpperCase()}.`,
-      "info"
-    );
+  const handleResetPassword = async (channel: "whatsapp" | "email") => {
+    if (IS_DEV_PREVIEW) {
+      toast(
+        `Password reset instructions dispatched to ${
+          channel === "whatsapp" ? candidate.phone : candidate.email
+        } via ${channel.toUpperCase()}.`,
+        "info"
+      );
+      return;
+    }
+    try {
+      const targetId = candidate.adminUserId || candidate.id;
+      const resData = await apiFetch<{ message?: string; devOtp?: string }>(
+        `/auth/users/${targetId}/reset-password`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            deliveryChannel: channel === "email" ? "EMAIL" : "WHATSAPP",
+            requirePasswordChangeOnLogin: true,
+          }),
+        },
+      );
+      const devNotice = resData?.data?.devOtp ? ` (Dev OTP: ${resData.data.devOtp})` : "";
+      toast(
+        `Password reset instructions dispatched to ${
+          channel === "whatsapp" ? candidate.phone : candidate.email
+        } via ${channel.toUpperCase()}.${devNotice}`,
+        "info"
+      );
+    } catch (error) {
+      toast(
+        error instanceof Error ? error.message : "Failed to dispatch password reset instructions.",
+        "error"
+      );
+    }
   };
 
   const TABS: { key: TabKey; label: string }[] = [

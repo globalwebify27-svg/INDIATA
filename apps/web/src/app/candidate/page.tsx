@@ -33,6 +33,7 @@ import {
 import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/context/toast-context";
 import { apiFetch } from "@/lib/api-client";
+import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";
 import {
   AuditEventRecord,
   SEED_SYNCED_AUDIT_LOGS,
@@ -378,6 +379,12 @@ const CRITICAL_ALERTS: CriticalAlert[] = [
   },
 ];
 
+function fmtDashCount(n: number): string {
+  if (!Number.isFinite(n) || n <= 0) return "0";
+  if (n >= 100000) return `${(n / 100000).toFixed(2)} L`;
+  return n.toLocaleString("en-IN");
+}
+
 export default function CandidateWarRoomDashboard() {
   const { user } = useAuth();
   const { showToast } = useToast();
@@ -389,40 +396,242 @@ export default function CandidateWarRoomDashboard() {
   const [orgDisplayName, setOrgDisplayName] = useState<string>(ELECTION_META.electionName);
   const [orgConstituencyName, setOrgConstituencyName] = useState<string>(ELECTION_META.constituency);
 
+  // Live database metrics (defaults to preview values ONLY in IS_DEV_PREVIEW mode; 0 for real empty orgs)
+  const [liveVoterStats, setLiveVoterStats] = useState<any>(null);
+  const [liveBoothList, setLiveBoothList] = useState<PollingStationRecord[] | null>(null);
+  const [liveBoothStats, setLiveBoothStats] = useState<any>(null);
+  const [liveWorkforce, setLiveWorkforce] = useState<any[] | null>(null);
+  const [liveTicketStats, setLiveTicketStats] = useState<any>(null);
+
   useEffect(() => {
     let active = true;
+    const ctrl = new AbortController();
+
     async function loadOrganizationContext() {
-      try {
-        const res = await apiFetch<any>("/organizations/current");
-        const org = res?.data;
-        if (org && active) {
-          const plan = String(org.planType || "ELECTION_MODULE").toUpperCase();
-          setSubscriptionPlanType(plan);
-          if (org.constituencyName) {
-            setOrgConstituencyName(org.constituencyName);
-          }
-          if (plan.startsWith("OFFICE")) {
-            setOrgDisplayName(org.name || "Constituency Office Management");
-          } else if (org.electionType) {
-            const et = String(org.electionType).toUpperCase();
-            if (et.includes("VIDHAN")) {
-              setOrgDisplayName("Vidhan Sabha General Elections 2024");
-            } else if (et.includes("LOK")) {
-              setOrgDisplayName("Lok Sabha General Elections 2024");
-            } else {
-              setOrgDisplayName(org.name || ELECTION_META.electionName);
-            }
+      if (typeof window !== "undefined" && !localStorage.getItem("rajtantra_access_token")) {
+        return;
+      }
+      const [orgRes, voterStatsRes, boothsRes, boothStatsRes, workforceRes, ticketStatsRes] =
+        await Promise.allSettled([
+          apiFetch<any>("/organizations/current", { signal: ctrl.signal }),
+          apiFetch<any>("/voters/stats", { signal: ctrl.signal }),
+          apiFetch<any>("/booths?limit=50", { signal: ctrl.signal }),
+          apiFetch<any>("/booths/stats", { signal: ctrl.signal }),
+          apiFetch<any>("/booths/workforce", { signal: ctrl.signal }),
+          apiFetch<any>("/tickets/stats", { signal: ctrl.signal }),
+        ]);
+
+      if (!active || ctrl.signal.aborted) return;
+
+      if (orgRes.status === "fulfilled" && orgRes.value?.data) {
+        const org = orgRes.value.data;
+        const plan = String(org.planType || "ELECTION_MODULE").toUpperCase();
+        setSubscriptionPlanType(plan);
+        if (org.constituencyName) {
+          setOrgConstituencyName(org.constituencyName);
+        }
+        if (plan.startsWith("OFFICE")) {
+          setOrgDisplayName(org.name || "Constituency Office Management");
+        } else if (org.electionType) {
+          const et = String(org.electionType).toUpperCase();
+          if (et.includes("VIDHAN")) {
+            setOrgDisplayName(`${org.constituencyName || ""} • Vidhan Sabha War Room`.trim());
+          } else if (et.includes("LOK")) {
+            setOrgDisplayName(`${org.constituencyName || ""} • Lok Sabha War Room`.trim());
+          } else {
+            setOrgDisplayName(org.name || ELECTION_META.electionName);
           }
         }
-      } catch {
-        // Fallback gracefully to ELECTION_META in preview/offline mode
+      }
+
+      if (voterStatsRes.status === "fulfilled" && voterStatsRes.value?.data) {
+        setLiveVoterStats(voterStatsRes.value.data);
+      }
+
+      if (boothsRes.status === "fulfilled" && boothsRes.value?.data) {
+        const rawBooths = Array.isArray(boothsRes.value.data?.booths)
+          ? boothsRes.value.data.booths
+          : Array.isArray(boothsRes.value.data)
+            ? boothsRes.value.data
+            : [];
+        setLiveBoothList(
+          rawBooths.map((b: any) => ({
+            boothNumber: Number(b.boothNumber) || 0,
+            name: b.boothName || `Polling Booth ${b.boothNumber}`,
+            locality: b.locality || b.pollingAddress || "—",
+            prabhaag: b.partNumber || "—",
+            totalVoters: Number(b.totalVoters || 0),
+            grade: (b.grade === "A"
+              ? "Grade A"
+              : b.grade === "C"
+                ? "Grade C • Swing"
+                : b.grade === "D"
+                  ? "Grade D • Swing"
+                  : "Grade B • Swing") as PollingStationRecord["grade"],
+            bloName: b.bloName || "Unassigned",
+            bloPhone: b.bloPhone || "—",
+            karyakartas: Number(b.karyakartasCount || 0),
+            slipsPercent: Number(b.slipsPercent || 0),
+            slipsDelivered: Math.round((Number(b.totalVoters || 0) * Number(b.slipsPercent || 0)) / 100),
+            slipsRemaining: Math.max(
+              0,
+              Number(b.totalVoters || 0) -
+                Math.round((Number(b.totalVoters || 0) * Number(b.slipsPercent || 0)) / 100),
+            ),
+            projectedTurnout: Number(b.projectedTurnout || 0),
+            lastTurnout: Number(b.lastTurnout || 0),
+          })),
+        );
+      }
+
+      if (boothStatsRes.status === "fulfilled" && boothStatsRes.value?.data) {
+        setLiveBoothStats(boothStatsRes.value.data);
+      }
+
+      if (workforceRes.status === "fulfilled" && workforceRes.value?.data) {
+        const rawCadre = Array.isArray(workforceRes.value.data) ? workforceRes.value.data : [];
+        setLiveWorkforce(rawCadre);
+      }
+
+      if (ticketStatsRes.status === "fulfilled" && ticketStatsRes.value?.data) {
+        setLiveTicketStats(ticketStatsRes.value.data);
       }
     }
-    loadOrganizationContext();
+
+    if (!IS_DEV_PREVIEW) {
+      void loadOrganizationContext();
+    }
     return () => {
       active = false;
+      ctrl.abort();
     };
   }, []);
+
+  // Computed live KPI numbers (preserve IS_DEV_PREVIEW values only when IS_DEV_PREVIEW is true)
+  const kpi = useMemo(() => {
+    const useDemo = IS_DEV_PREVIEW;
+    const totalVoters = liveVoterStats
+      ? Number(liveVoterStats.totalElectors || 0)
+      : useDemo
+        ? ELECTION_META.totalVoters
+        : 0;
+    const visitedCount = liveVoterStats
+      ? Number(liveVoterStats.visitedCount || 0)
+      : useDemo
+        ? ELECTION_META.coveredVoters
+        : 0;
+    const reachPct = liveVoterStats
+      ? Number(liveVoterStats.reachPercentage || 0)
+      : useDemo
+        ? ELECTION_META.liveSurveyProgressPercent
+        : 0;
+    const totalBooths = liveBoothStats
+      ? Number(liveBoothStats.totalBooths || 0)
+      : liveBoothList
+        ? liveBoothList.length
+        : useDemo
+          ? ELECTION_META.totalBooths
+          : 0;
+    const assignedBooths = liveBoothStats
+      ? Number(liveBoothStats.assignedBooths || totalBooths)
+      : liveBoothList
+        ? liveBoothList.filter((b) => b.karyakartas > 0).length
+        : useDemo
+          ? 2038
+          : 0;
+    const unassignedBooths = Math.max(0, totalBooths - assignedBooths);
+    const totalKaryakartas = liveWorkforce
+      ? liveWorkforce.length
+      : useDemo
+        ? ELECTION_META.activeKaryakartas
+        : 0;
+    const activeKaryakartas = liveWorkforce
+      ? liveWorkforce.filter((k: any) => k.status === "ACTIVE").length
+      : useDemo
+        ? 3120
+        : 0;
+    const inactiveKaryakartas = Math.max(0, totalKaryakartas - activeKaryakartas);
+    const totalSlipsDelivered = liveWorkforce
+      ? liveWorkforce.reduce((s: number, k: any) => s + Number(k.slipsDispatchedCount || 0), 0)
+      : useDemo
+        ? 1823000
+        : 0;
+    const slipsPct =
+      totalVoters > 0
+        ? Math.min(100, Math.round((totalSlipsDelivered / totalVoters) * 1000) / 10)
+        : useDemo
+          ? ELECTION_META.voterSlipsGeneratedPercent
+          : 0;
+    const openIssues = liveTicketStats
+      ? Number(liveTicketStats.openCount ?? liveTicketStats.open ?? 0)
+      : useDemo
+        ? 14
+        : 0;
+    const inProgressIssues = liveTicketStats
+      ? Number(liveTicketStats.inProgressCount ?? liveTicketStats.inProgress ?? 0)
+      : useDemo
+        ? 18
+        : 0;
+    const resolvedIssues = liveTicketStats
+      ? Number(liveTicketStats.resolvedCount ?? liveTicketStats.resolved ?? 0)
+      : useDemo
+        ? 10
+        : 0;
+    const totalIssues = liveTicketStats
+      ? Number(liveTicketStats.totalCount ?? liveTicketStats.total ?? openIssues + inProgressIssues + resolvedIssues)
+      : useDemo
+        ? 42
+        : 0;
+    const resolvedPct =
+      totalIssues > 0 ? Math.round((resolvedIssues / totalIssues) * 100) : useDemo ? 89 : 0;
+    const boothCoveragePct =
+      totalBooths > 0 ? Math.round((assignedBooths / totalBooths) * 1000) / 10 : useDemo ? 99.6 : 0;
+
+    return {
+      totalVoters,
+      visitedCount,
+      reachPct,
+      totalBooths,
+      assignedBooths,
+      unassignedBooths,
+      totalKaryakartas,
+      activeKaryakartas,
+      inactiveKaryakartas,
+      totalSlipsDelivered,
+      slipsPct,
+      totalIssues,
+      openIssues,
+      inProgressIssues,
+      resolvedIssues,
+      resolvedPct,
+      boothCoveragePct,
+      strongSupporters: liveVoterStats
+        ? Number(liveVoterStats.strongSupportersCount || 0)
+        : useDemo
+          ? 787000
+          : 0,
+      leaningSupporters: liveVoterStats
+        ? Number(liveVoterStats.leaningSupportersCount || 0)
+        : useDemo
+          ? 235000
+          : 0,
+      neutralCount: liveVoterStats
+        ? Number(liveVoterStats.neutralCount || 0)
+        : useDemo
+          ? 269000
+          : 0,
+      leaningOpp: liveVoterStats
+        ? Number(liveVoterStats.leaningOppositionCount || 0)
+        : useDemo
+          ? 311000
+          : 0,
+      strongOpp: liveVoterStats
+        ? Number(liveVoterStats.strongOppositionCount || 0)
+        : useDemo
+          ? 80000
+          : 0,
+    };
+  }, [liveVoterStats, liveBoothStats, liveBoothList, liveWorkforce, liveTicketStats]);
 
   // Sync-Gated Recent Activity Feed (Karyakarta entries shown ONLY after DB sync & merge)
   const [recentAuditFeed, setRecentAuditFeed] = useState<AuditEventRecord[]>(() =>
@@ -694,9 +903,11 @@ export default function CandidateWarRoomDashboard() {
     return q || showAllCommunities ? matched : matched.slice(0, 8);
   }, [communitySearch, showAllCommunities, COMMUNITY_DISTRIBUTION_LIST]);
 
-  // Filtered booth matrix
+  // Filtered booth matrix (live booths when connected, BOOTH_RECORDS only in preview)
+  const activeBoothSource = liveBoothList ?? (IS_DEV_PREVIEW ? BOOTH_RECORDS : []);
+
   const filteredBooths = useMemo(() => {
-    return BOOTH_RECORDS.filter((b) => {
+    return activeBoothSource.filter((b) => {
       const matchSearch =
         boothSearch.trim() === "" ||
         b.name.toLowerCase().includes(boothSearch.toLowerCase()) ||
@@ -704,11 +915,11 @@ export default function CandidateWarRoomDashboard() {
         b.boothNumber.toString().includes(boothSearch);
       return matchSearch;
     });
-  }, [boothSearch]);
+  }, [activeBoothSource, boothSearch]);
 
   // Filtered ranked booths
   const rankedBooths = useMemo(() => {
-    return [...BOOTH_RECORDS]
+    return [...activeBoothSource]
       .sort((a, b) => b.totalVoters - a.totalVoters)
       .filter((b) => {
         const matchSearch =
@@ -718,7 +929,7 @@ export default function CandidateWarRoomDashboard() {
         const matchPrabhaag = rankedPrabhaag === "all" || b.prabhaag.toLowerCase().includes(rankedPrabhaag.toLowerCase());
         return matchSearch && matchPrabhaag;
       });
-  }, [rankedSearch, rankedPrabhaag]);
+  }, [activeBoothSource, rankedSearch, rankedPrabhaag]);
 
   // Filtered tasks
   const filteredTasks = useMemo(() => {
@@ -922,7 +1133,7 @@ export default function CandidateWarRoomDashboard() {
             </div>
           </div>
           <div className="my-1">
-            <span className="text-lg lg:text-xl font-black text-slate-900 dark:text-[#F8FAFC] tracking-tight">21.54 L</span>
+            <span className="text-lg lg:text-xl font-black text-slate-900 dark:text-[#F8FAFC] tracking-tight">{fmtDashCount(kpi.totalVoters)}</span>
           </div>
           <div className="flex items-center gap-1 text-[10.5px] font-semibold text-emerald-600 dark:text-emerald-400">
             <CheckCircle2 className="w-3 h-3" />
@@ -940,11 +1151,11 @@ export default function CandidateWarRoomDashboard() {
             </div>
           </div>
           <div className="my-1">
-            <span className="text-lg lg:text-xl font-black text-slate-900 dark:text-[#F8FAFC] tracking-tight">34,200</span>
+            <span className="text-lg lg:text-xl font-black text-slate-900 dark:text-[#F8FAFC] tracking-tight">{fmtDashCount(kpi.totalKaryakartas)}</span>
           </div>
           <div className="flex items-center gap-1 text-[10.5px] font-semibold text-indigo-600 dark:text-indigo-400">
             <span className="w-1.5 h-1.5 rounded-full bg-indigo-600 dark:bg-indigo-400" />
-            <span>28,450 Active Mem</span>
+            <span>{kpi.activeKaryakartas.toLocaleString("en-IN")} Active Mem</span>
           </div>
         </div>
 
@@ -958,9 +1169,9 @@ export default function CandidateWarRoomDashboard() {
             </div>
           </div>
           <div className="my-1">
-            <span className="text-lg lg:text-xl font-black text-slate-900 dark:text-[#F8FAFC] tracking-tight">2,045</span>
+            <span className="text-lg lg:text-xl font-black text-slate-900 dark:text-[#F8FAFC] tracking-tight">{kpi.totalBooths.toLocaleString("en-IN")}</span>
           </div>
-          <div className="text-[10.5px] font-semibold text-slate-500 dark:text-[#94A3B8]">2,038 Active Stations</div>
+          <div className="text-[10.5px] font-semibold text-slate-500 dark:text-[#94A3B8]">{kpi.assignedBooths.toLocaleString("en-IN")} Active Stations</div>
         </div>
 
         {/* Card 4: BLO OFFICERS */}
@@ -973,9 +1184,9 @@ export default function CandidateWarRoomDashboard() {
             </div>
           </div>
           <div className="my-1">
-            <span className="text-lg lg:text-xl font-black text-slate-900 dark:text-[#F8FAFC] tracking-tight">2,045</span>
+            <span className="text-lg lg:text-xl font-black text-slate-900 dark:text-[#F8FAFC] tracking-tight">{kpi.totalBooths.toLocaleString("en-IN")}</span>
           </div>
-          <div className="text-[10.5px] font-semibold text-emerald-600 dark:text-emerald-400">98.4% Verified Assign</div>
+          <div className="text-[10.5px] font-semibold text-emerald-600 dark:text-emerald-400">{kpi.boothCoveragePct}% Verified Assign</div>
         </div>
 
         {/* Card 5: KARYAKARTAS */}
@@ -988,11 +1199,11 @@ export default function CandidateWarRoomDashboard() {
             </div>
           </div>
           <div className="my-1">
-            <span className="text-lg lg:text-xl font-black text-slate-900 dark:text-[#F8FAFC] tracking-tight">4,850</span>
+            <span className="text-lg lg:text-xl font-black text-slate-900 dark:text-[#F8FAFC] tracking-tight">{kpi.totalKaryakartas.toLocaleString("en-IN")}</span>
           </div>
           <div className="flex items-center gap-1 text-[10.5px] font-semibold text-emerald-600 dark:text-emerald-400">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400" />
-            <span>3,120 On Field</span>
+            <span>{kpi.activeKaryakartas.toLocaleString("en-IN")} On Field</span>
           </div>
         </div>
 
@@ -1006,10 +1217,10 @@ export default function CandidateWarRoomDashboard() {
             </div>
           </div>
           <div className="my-1">
-            <span className="text-lg lg:text-xl font-black text-slate-900 dark:text-[#F8FAFC] tracking-tight">78.2%</span>
+            <span className="text-lg lg:text-xl font-black text-slate-900 dark:text-[#F8FAFC] tracking-tight">{kpi.reachPct}%</span>
           </div>
           <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-1.5 overflow-hidden">
-            <div className="bg-amber-500 h-1.5 rounded-full" style={{ width: "78.2%" }} />
+            <div className="bg-amber-500 h-1.5 rounded-full" style={{ width: `${kpi.reachPct}%` }} />
           </div>
         </div>
 
@@ -1023,9 +1234,9 @@ export default function CandidateWarRoomDashboard() {
             </div>
           </div>
           <div className="my-1">
-            <span className="text-lg lg:text-xl font-black text-slate-900 dark:text-[#F8FAFC] tracking-tight">84.6%</span>
+            <span className="text-lg lg:text-xl font-black text-slate-900 dark:text-[#F8FAFC] tracking-tight">{kpi.slipsPct}%</span>
           </div>
-          <div className="text-[10.5px] font-semibold text-violet-700 dark:text-violet-400">18.2 L Handed</div>
+          <div className="text-[10.5px] font-semibold text-violet-700 dark:text-violet-400">{fmtDashCount(kpi.totalSlipsDelivered)} Handed</div>
         </div>
 
         {/* Card 8: OPEN ISSUES */}
@@ -1038,9 +1249,9 @@ export default function CandidateWarRoomDashboard() {
             </div>
           </div>
           <div className="my-1">
-            <span className="text-lg lg:text-xl font-black text-slate-900 dark:text-[#F8FAFC] tracking-tight">42</span>
+            <span className="text-lg lg:text-xl font-black text-slate-900 dark:text-[#F8FAFC] tracking-tight">{kpi.totalIssues.toLocaleString("en-IN")}</span>
           </div>
-          <div className="text-[10.5px] font-semibold text-rose-600 dark:text-rose-400">89% Resolved</div>
+          <div className="text-[10.5px] font-semibold text-rose-600 dark:text-rose-400">{kpi.resolvedPct}% Resolved</div>
         </div>
       </section>
 
@@ -1274,12 +1485,12 @@ export default function CandidateWarRoomDashboard() {
                 <div>
                   <div className="flex justify-between items-center text-xs mb-1">
                     <span className="font-medium text-slate-500 dark:text-slate-400">Booth Coverage</span>
-                    <span className="font-bold text-slate-900 dark:text-white">99.6%</span>
+                    <span className="font-bold text-slate-900 dark:text-white">{kpi.boothCoveragePct}%</span>
                   </div>
                   <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-2 overflow-hidden">
-                    <div className="bg-blue-600 h-2 rounded-full" style={{ width: "99.6%" }} />
+                    <div className="bg-blue-600 h-2 rounded-full" style={{ width: `${kpi.boothCoveragePct}%` }} />
                   </div>
-                  <p className="text-[10px] text-slate-400 mt-1">2,038 / 2,045 booths active</p>
+                  <p className="text-[10px] text-slate-400 mt-1">{kpi.assignedBooths.toLocaleString("en-IN")} / {kpi.totalBooths.toLocaleString("en-IN")} booths active</p>
                 </div>
 
                 <div className="pt-2 border-t border-slate-100 dark:border-[#29364A] flex items-center justify-between gap-2">
@@ -1291,7 +1502,7 @@ export default function CandidateWarRoomDashboard() {
                     href="/candidate/blo"
                     className="px-2 py-0.5 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/60 dark:hover:bg-amber-950 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 rounded-md font-bold text-[11px] transition-colors whitespace-nowrap shrink-0"
                   >
-                    7 Booths
+                    {kpi.unassignedBooths} Booths
                   </Link>
                 </div>
               </div>
@@ -2014,19 +2225,19 @@ export default function CandidateWarRoomDashboard() {
           <div className="grid grid-cols-4 gap-2 text-center text-xs">
             <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200/80">
               <span className="text-[10px] font-bold text-slate-500 uppercase block">TOTAL</span>
-              <span className="text-base font-black text-slate-900 mt-0.5 block">42</span>
+              <span className="text-base font-black text-slate-900 mt-0.5 block">{kpi.totalIssues}</span>
             </div>
             <div className="p-2.5 bg-amber-50 rounded-xl border border-amber-200/80">
               <span className="text-[10px] font-bold text-amber-700 uppercase block">OPEN</span>
-              <span className="text-base font-black text-amber-900 mt-0.5 block">14</span>
+              <span className="text-base font-black text-amber-900 mt-0.5 block">{kpi.openIssues}</span>
             </div>
             <div className="p-2.5 bg-blue-50 rounded-xl border border-blue-200/80">
               <span className="text-[10px] font-bold text-blue-700 uppercase block">IN PROGRESS</span>
-              <span className="text-base font-black text-blue-900 mt-0.5 block">18</span>
+              <span className="text-base font-black text-blue-900 mt-0.5 block">{kpi.inProgressIssues}</span>
             </div>
             <div className="p-2.5 bg-purple-50 rounded-xl border border-purple-200/80">
               <span className="text-[10px] font-bold text-purple-700 uppercase block">RESOLVED</span>
-              <span className="text-base font-black text-purple-900 mt-0.5 block">10</span>
+              <span className="text-base font-black text-purple-900 mt-0.5 block">{kpi.resolvedIssues}</span>
             </div>
           </div>
 
@@ -2227,7 +2438,7 @@ export default function CandidateWarRoomDashboard() {
               </p>
             </div>
             <span className="px-2.5 py-1 rounded-md text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800">
-              16.82 L SAMPLED (78.2% SURVEYED)
+              {fmtDashCount(kpi.visitedCount)} SAMPLED ({kpi.reachPct}% SURVEYED)
             </span>
           </div>
 
@@ -2237,8 +2448,8 @@ export default function CandidateWarRoomDashboard() {
                 {
                   key: "SUPPORTERS",
                   title: "SUPPORTERS",
-                  value: "7.87 L",
-                  sub: "46.8% of surveyed",
+                  value: fmtDashCount(kpi.strongSupporters),
+                  sub: "Strong supporters",
                   base: "bg-blue-50 dark:bg-blue-950/40 border-blue-200 dark:border-blue-800/60 text-blue-700 dark:text-blue-300",
                   valueCls: "text-blue-900 dark:text-blue-100",
                   subCls: "text-blue-600 dark:text-blue-400",
@@ -2247,8 +2458,8 @@ export default function CandidateWarRoomDashboard() {
                 {
                   key: "FAVORABLE",
                   title: "LEANING FAVORABLE",
-                  value: "2.35 L",
-                  sub: "14.0% favorable",
+                  value: fmtDashCount(kpi.leaningSupporters),
+                  sub: "Leaning favorable",
                   base: "bg-cyan-50 dark:bg-cyan-950/40 border-cyan-200 dark:border-cyan-800/60 text-cyan-700 dark:text-cyan-300",
                   valueCls: "text-cyan-900 dark:text-cyan-100",
                   subCls: "text-cyan-600 dark:text-cyan-400",
@@ -2257,8 +2468,8 @@ export default function CandidateWarRoomDashboard() {
                 {
                   key: "NEUTRAL",
                   title: "NEUTRAL",
-                  value: "2.69 L",
-                  sub: "16.0% neutral",
+                  value: fmtDashCount(kpi.neutralCount),
+                  sub: "Neutral electors",
                   base: "bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800/60 text-amber-700 dark:text-amber-300",
                   valueCls: "text-amber-900 dark:text-amber-100",
                   subCls: "text-amber-600 dark:text-amber-400",
@@ -2267,8 +2478,8 @@ export default function CandidateWarRoomDashboard() {
                 {
                   key: "SWING",
                   title: "UNDECIDED / SWING",
-                  value: "3.11 L",
-                  sub: "18.5% core swing",
+                  value: fmtDashCount(kpi.leaningOpp),
+                  sub: "Leaning / swing",
                   base: "bg-purple-50 dark:bg-purple-950/40 border-purple-200 dark:border-purple-800/60 text-purple-700 dark:text-purple-300",
                   valueCls: "text-purple-900 dark:text-purple-100",
                   subCls: "text-purple-600 dark:text-purple-400",
@@ -2277,8 +2488,8 @@ export default function CandidateWarRoomDashboard() {
                 {
                   key: "OPPOSITION",
                   title: "OPPOSITION",
-                  value: "0.80 L",
-                  sub: "4.8% opponent",
+                  value: fmtDashCount(kpi.strongOpp),
+                  sub: "Opponent base",
                   base: "bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800/60 text-rose-700 dark:text-rose-300",
                   valueCls: "text-rose-900 dark:text-rose-100",
                   subCls: "text-rose-600 dark:text-rose-400",
@@ -2559,7 +2770,7 @@ export default function CandidateWarRoomDashboard() {
                 <InfoTooltip align="left" text="Total field workers registered in the system across all prabhaags and booths." />
               </div>
               <span className="text-[10px] font-bold text-slate-500 dark:text-[#94A3B8] uppercase block pr-4">TOTAL KARYAKARTA</span>
-              <span className="text-lg font-black text-slate-900 dark:text-white mt-0.5 block">4,850</span>
+              <span className="text-lg font-black text-slate-900 dark:text-white mt-0.5 block">{kpi.totalKaryakartas.toLocaleString("en-IN")}</span>
               <span className="text-[10px] text-slate-400 dark:text-[#94A3B8] block">Registered Karyakartas</span>
             </div>
 
@@ -2568,8 +2779,8 @@ export default function CandidateWarRoomDashboard() {
                 <InfoTooltip text="Karyakartas currently logged in with active GPS tracking on the field." />
               </div>
               <span className="text-[10px] font-bold text-blue-700 dark:text-blue-400 uppercase block pr-4">ACTIVE ON FIELD</span>
-              <span className="text-lg font-black text-blue-900 dark:text-blue-300 mt-0.5 block">3,120</span>
-              <span className="text-[10px] text-blue-600 dark:text-blue-400 block">64.3% Real-time deployed</span>
+              <span className="text-lg font-black text-blue-900 dark:text-blue-300 mt-0.5 block">{kpi.activeKaryakartas.toLocaleString("en-IN")}</span>
+              <span className="text-[10px] text-blue-600 dark:text-blue-400 block">Real-time deployed</span>
             </div>
 
             <div className="relative p-3 bg-slate-50 dark:bg-[#1B2638] rounded-xl border border-slate-200/80 dark:border-[#29364A]">
@@ -2577,7 +2788,7 @@ export default function CandidateWarRoomDashboard() {
                 <InfoTooltip text="Registered karyakartas currently offline or on reserve duty." />
               </div>
               <span className="text-[10px] font-bold text-slate-500 dark:text-[#94A3B8] uppercase block pr-4">INACTIVE / STANDBY</span>
-              <span className="text-lg font-black text-slate-700 dark:text-slate-300 mt-0.5 block">1,730</span>
+              <span className="text-lg font-black text-slate-700 dark:text-slate-300 mt-0.5 block">{kpi.inactiveKaryakartas.toLocaleString("en-IN")}</span>
               <span className="text-[10px] text-slate-400 dark:text-[#94A3B8] block">Available for reserve</span>
             </div>
 
@@ -2586,8 +2797,8 @@ export default function CandidateWarRoomDashboard() {
                 <InfoTooltip text="Total voter household surveys submitted by field karyakartas against the target." />
               </div>
               <span className="text-[10px] font-bold text-indigo-700 dark:text-indigo-400 uppercase block pr-4">SURVEYS DONE</span>
-              <span className="text-lg font-black text-indigo-900 dark:text-indigo-300 mt-0.5 block">16.82 L</span>
-              <span className="text-[10px] text-indigo-600 dark:text-indigo-400 block">78.2% Completion</span>
+              <span className="text-lg font-black text-indigo-900 dark:text-indigo-300 mt-0.5 block">{fmtDashCount(kpi.visitedCount)}</span>
+              <span className="text-[10px] text-indigo-600 dark:text-indigo-400 block">{kpi.reachPct}% Completion</span>
             </div>
 
             <div className="relative p-3 bg-emerald-50 dark:bg-emerald-950/40 rounded-xl border border-emerald-200/80 dark:border-emerald-800/60">
@@ -2595,8 +2806,8 @@ export default function CandidateWarRoomDashboard() {
                 <InfoTooltip text="Total physical or digital voter slips delivered to voters by karyakartas so far." />
               </div>
               <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 uppercase block pr-4">VOTER SLIPS HANDED</span>
-              <span className="text-lg font-black text-emerald-900 dark:text-emerald-300 mt-0.5 block">14.10 L</span>
-              <span className="text-[10px] text-emerald-600 dark:text-emerald-400 block">65.5% Distributed</span>
+              <span className="text-lg font-black text-emerald-900 dark:text-emerald-300 mt-0.5 block">{fmtDashCount(kpi.totalSlipsDelivered)}</span>
+              <span className="text-[10px] text-emerald-600 dark:text-emerald-400 block">{kpi.slipsPct}% Distributed</span>
             </div>
 
             <div className="relative p-3 bg-purple-50 dark:bg-purple-950/40 rounded-xl border border-purple-200/80 dark:border-purple-800/60">
@@ -2604,8 +2815,8 @@ export default function CandidateWarRoomDashboard() {
                 <InfoTooltip text="Polling booths that have at least one active karyakarta or table agent assigned." />
               </div>
               <span className="text-[10px] font-bold text-purple-700 dark:text-purple-400 uppercase block pr-4">ASSIGNED BOOTHS</span>
-              <span className="text-lg font-black text-purple-900 dark:text-purple-300 mt-0.5 block">2,038</span>
-              <span className="text-[10px] text-purple-600 dark:text-purple-400 block">99.6% Booth coverage</span>
+              <span className="text-lg font-black text-purple-900 dark:text-purple-300 mt-0.5 block">{kpi.assignedBooths.toLocaleString("en-IN")}</span>
+              <span className="text-[10px] text-purple-600 dark:text-purple-400 block">{kpi.boothCoveragePct}% Booth coverage</span>
             </div>
 
             <div className="relative p-3 bg-amber-50 dark:bg-amber-950/40 rounded-xl border border-amber-200/80 dark:border-amber-800/60">
@@ -2613,7 +2824,7 @@ export default function CandidateWarRoomDashboard() {
                 <InfoTooltip align="right" text="Polling booths currently without an assigned karyakarta that need immediate coverage." />
               </div>
               <span className="text-[10px] font-bold text-amber-700 dark:text-amber-400 uppercase block pr-4">UNASSIGNED BOOTHS</span>
-              <span className="text-lg font-black text-amber-900 dark:text-amber-300 mt-0.5 block">7</span>
+              <span className="text-lg font-black text-amber-900 dark:text-amber-300 mt-0.5 block">{kpi.unassignedBooths.toLocaleString("en-IN")}</span>
               <span className="text-[10px] text-amber-600 dark:text-amber-400 block">Requires table agents</span>
             </div>
           </div>
@@ -2631,7 +2842,7 @@ export default function CandidateWarRoomDashboard() {
               href="/candidate/users"
               className="text-xs font-bold text-blue-600 hover:text-blue-700 dark:text-blue-400 whitespace-nowrap"
             >
-              View All 4,850 Karyakartas &rarr;
+              View All {kpi.totalKaryakartas.toLocaleString("en-IN")} Karyakartas &rarr;
             </Link>
           </div>
 
@@ -2649,15 +2860,36 @@ export default function CandidateWarRoomDashboard() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-[#29364A] font-medium">
-                {[
-                  { initials: "Po", name: "Pooja Jadhav", booth: "Booth #101", prabhaag: "Prabhaag 12 - Kothrud West", surveys: 184, slips: 420, online: true, ping: "Pinging Pooja Jadhav: Navbharat School corridor" },
-                  { initials: "Ga", name: "Ganesh Patil", booth: "Booth #102", prabhaag: "Prabhaag 12 - Kothrud West", surveys: 210, slips: 512, online: true, ping: "Pinging Ganesh Patil: Saraswati Vidyalaya Gate" },
-                  { initials: "Vi", name: "Vikas More", booth: "Booth #104", prabhaag: "Prabhaag 13 - Erandwane", surveys: 95, slips: 230, online: false, ping: "Vikas More terminal last reported 2 hours ago" },
-                  { initials: "Su", name: "Supriya Salve", booth: "Booth #106", prabhaag: "Prabhaag 14 - Shivajinagar", surveys: 142, slips: 310, online: true, ping: "Pinging Supriya Salve: Modern High School Desk" },
-                  { initials: "Am", name: "Amol Chordia", booth: "Booth #103", prabhaag: "Prabhaag 12 - Kothrud West", surveys: 0, slips: 0, online: false, ping: "Amol Chordia terminal currently offline" },
-                  { initials: "Ra", name: "Ramesh Mane", booth: "Booth #105", prabhaag: "Prabhaag 13 - Erandwane", surveys: 168, slips: 390, online: true, ping: "Pinging Ramesh Mane: Garware College Gate" },
-                  { initials: "Sn", name: "Sneha Deshmukh", booth: "Booth #107", prabhaag: "Prabhaag 14 - Shivajinagar", surveys: 156, slips: 345, online: true, ping: "Pinging Sneha Deshmukh: Ferguson Library Desk" },
-                ].map((k) => (
+                {(liveWorkforce !== null
+                  ? liveWorkforce.map((k: any) => ({
+                      initials: String(k.name || "K")
+                        .split(" ")
+                        .map((w: string) => w[0] || "")
+                        .join("")
+                        .slice(0, 2)
+                        .toUpperCase(),
+                      name: k.name || "Karyakarta",
+                      booth: Array.isArray(k.assignedBooths) && k.assignedBooths.length > 0
+                        ? `Booth #${k.assignedBooths.join(", #")}`
+                        : "Unassigned",
+                      prabhaag: k.prabhaag || orgConstituencyName,
+                      surveys: Number(k.surveysCompletedCount || 0),
+                      slips: Number(k.slipsDispatchedCount || 0),
+                      online: k.status === "ACTIVE",
+                      ping: `Pinging ${k.name || "Karyakarta"} (${k.phone || ""})`,
+                    }))
+                  : IS_DEV_PREVIEW
+                    ? [
+                        { initials: "Po", name: "Pooja Jadhav", booth: "Booth #101", prabhaag: "Prabhaag 12 - Kothrud West", surveys: 184, slips: 420, online: true, ping: "Pinging Pooja Jadhav: Navbharat School corridor" },
+                        { initials: "Ga", name: "Ganesh Patil", booth: "Booth #102", prabhaag: "Prabhaag 12 - Kothrud West", surveys: 210, slips: 512, online: true, ping: "Pinging Ganesh Patil: Saraswati Vidyalaya Gate" },
+                        { initials: "Vi", name: "Vikas More", booth: "Booth #104", prabhaag: "Prabhaag 13 - Erandwane", surveys: 95, slips: 230, online: false, ping: "Vikas More terminal last reported 2 hours ago" },
+                        { initials: "Su", name: "Supriya Salve", booth: "Booth #106", prabhaag: "Prabhaag 14 - Shivajinagar", surveys: 142, slips: 310, online: true, ping: "Pinging Supriya Salve: Modern High School Desk" },
+                        { initials: "Am", name: "Amol Chordia", booth: "Booth #103", prabhaag: "Prabhaag 12 - Kothrud West", surveys: 0, slips: 0, online: false, ping: "Amol Chordia terminal currently offline" },
+                        { initials: "Ra", name: "Ramesh Mane", booth: "Booth #105", prabhaag: "Prabhaag 13 - Erandwane", surveys: 168, slips: 390, online: true, ping: "Pinging Ramesh Mane: Garware College Gate" },
+                        { initials: "Sn", name: "Sneha Deshmukh", booth: "Booth #107", prabhaag: "Prabhaag 14 - Shivajinagar", surveys: 156, slips: 345, online: true, ping: "Pinging Sneha Deshmukh: Ferguson Library Desk" },
+                      ]
+                    : []
+                ).map((k) => (
                   <tr key={k.name} className="hover:bg-slate-50/80 dark:hover:bg-[#1B2638]/60 transition-colors">
                     <td className="py-3 px-3">
                       <div className="flex items-center gap-2">
@@ -2860,10 +3092,10 @@ export default function CandidateWarRoomDashboard() {
                     <h4 className="font-bold text-slate-900 dark:text-white text-xs truncate">Active Polling Stations</h4>
                     <InfoTooltip align="left" text="Percentage and count of polling booths currently active with an assigned karyakarta or booth agent logged in." />
                   </div>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-300 font-medium">2,038 of 2,045 operational</p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-300 font-medium">{kpi.assignedBooths.toLocaleString("en-IN")} of {kpi.totalBooths.toLocaleString("en-IN")} operational</p>
                 </div>
               </div>
-              <span className="font-black text-sm text-blue-700 dark:text-blue-400 shrink-0">99.6%</span>
+              <span className="font-black text-sm text-blue-700 dark:text-blue-400 shrink-0">{kpi.boothCoveragePct}%</span>
             </div>
 
             <div className="relative p-3.5 bg-emerald-50/50 dark:bg-[#1B2638] rounded-xl border border-emerald-100 dark:border-[#29364A] flex items-center justify-between gap-2">
@@ -3228,32 +3460,32 @@ export default function CandidateWarRoomDashboard() {
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-center text-xs">
             <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
               <span className="text-[10px] font-bold text-slate-500 uppercase block">TOTAL SLIPS NEEDED</span>
-              <span className="text-base font-black text-slate-900 block mt-0.5">21.54 L</span>
+              <span className="text-base font-black text-slate-900 block mt-0.5">{fmtDashCount(kpi.totalVoters)}</span>
               <span className="text-[10px] text-slate-400 mt-0.5 block">100% Electors</span>
             </div>
             <div className="p-3 bg-blue-50/70 rounded-xl border border-blue-200">
               <span className="text-[10px] font-bold text-blue-700 uppercase block">SLIPS GENERATED</span>
-              <span className="text-base font-black text-blue-900 block mt-0.5">19.82 L</span>
-              <span className="text-[10px] text-blue-600 mt-0.5 block">92.0% Prepared</span>
+              <span className="text-base font-black text-blue-900 block mt-0.5">{fmtDashCount(kpi.totalSlipsDelivered)}</span>
+              <span className="text-[10px] text-blue-600 mt-0.5 block">{kpi.slipsPct}% Prepared</span>
             </div>
             <div className="p-3 bg-purple-50/70 rounded-xl border border-purple-200">
               <span className="text-[10px] font-bold text-purple-700 uppercase block">DELIVERED TO ELECTORS</span>
-              <span className="text-base font-black text-purple-900 block mt-0.5">18.23 L</span>
-              <span className="text-[10px] text-purple-600 mt-0.5 block">84.6% Handed Over</span>
+              <span className="text-base font-black text-purple-900 block mt-0.5">{fmtDashCount(kpi.totalSlipsDelivered)}</span>
+              <span className="text-[10px] text-purple-600 mt-0.5 block">{kpi.slipsPct}% Handed Over</span>
             </div>
             <div className="p-3 bg-teal-50/70 rounded-xl border border-teal-200">
               <span className="text-[10px] font-bold text-teal-700 uppercase block">DIGITAL WHATSAPP SLIPS</span>
-              <span className="text-base font-black text-teal-900 block mt-0.5">12.45 L</span>
+              <span className="text-base font-black text-teal-900 block mt-0.5">{fmtDashCount(kpi.totalSlipsDelivered)}</span>
               <span className="text-[10px] text-teal-600 mt-0.5 block">Delivered on mobile</span>
             </div>
             <div className="p-3 bg-indigo-50/70 rounded-xl border border-indigo-200">
               <span className="text-[10px] font-bold text-indigo-700 uppercase block">THERMAL PRINTED SLIPS</span>
-              <span className="text-base font-black text-indigo-900 block mt-0.5">5.78 L</span>
+              <span className="text-base font-black text-indigo-900 block mt-0.5">{IS_DEV_PREVIEW ? "5.78 L" : "0"}</span>
               <span className="text-[10px] text-indigo-600 mt-0.5 block">Field printer dispatched</span>
             </div>
             <div className="p-3 bg-amber-50/70 rounded-xl border border-amber-200">
               <span className="text-[10px] font-bold text-amber-700 uppercase block">PENDING SLIPS</span>
-              <span className="text-base font-black text-amber-900 block mt-0.5">3.31 L</span>
+              <span className="text-base font-black text-amber-900 block mt-0.5">{fmtDashCount(Math.max(0, kpi.totalVoters - kpi.totalSlipsDelivered))}</span>
               <span className="text-[10px] text-amber-600 mt-0.5 block">Target for remaining days</span>
             </div>
           </div>

@@ -59,6 +59,16 @@ export class SuperAdminController {
     return this.superAdminService.createOrganization(user.id, body);
   }
 
+  @Patch("organizations/:id")
+  @HttpCode(HttpStatus.OK)
+  async updateOrganization(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("id") id: string,
+    @Body() body: Record<string, any>,
+  ) {
+    return this.superAdminService.updateOrganization(user.id, id, body);
+  }
+
   @Patch("organizations/:id/status")
   @HttpCode(HttpStatus.OK)
   async updateOrganizationStatus(

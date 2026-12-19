@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
   Optional,
@@ -8,6 +9,11 @@ import * as bcrypt from "bcryptjs";
 import { randomUUID } from "crypto";
 import { PrismaService } from "../../prisma/prisma.service";
 import { RedisService } from "../../redis/redis.service";
+import {
+  generateTemporaryPassword,
+  isNonProductionEnv,
+  logDevCandidateCredentials,
+} from "../../common/utils/temp-password.util";
 import {
   DistributorStatus,
   EnquiryStatus,
@@ -223,8 +229,8 @@ export class SuperAdminService {
           clientContactName: candidateUser?.name || org.name,
           clientEmail: candidateUser?.email || "",
           clientPhone: candidateUser?.phone || "",
-          isWhatsAppBound: true,
-          whatsAppApiStatus: "INTEGRATED",
+          isWhatsAppBound: Boolean(candidateUser?.phone),
+          whatsAppApiStatus: candidateUser?.phone ? "INTEGRATED" : "UNBOUND",
           state: org.state,
           district: org.district,
           constituencyName: org.constituencyName,
@@ -277,37 +283,368 @@ export class SuperAdminService {
     if (!name) {
       throw new BadRequestException("Organization name is required.");
     }
+
     const baseSlug = String(
       body.slug ||
         name
           .toLowerCase()
           .replace(/[^a-z0-9]+/g, "-")
           .replace(/^-|-$/g, ""),
-    );
-    const slug = `${baseSlug}-${randomUUID().slice(0, 6)}`;
+    ).trim();
+    const existingSlug = baseSlug
+      ? await this.prisma.organization.findUnique({ where: { slug: baseSlug } })
+      : null;
+    const slug =
+      !baseSlug || existingSlug
+        ? `${baseSlug || "org"}-${randomUUID().slice(0, 6)}`
+        : baseSlug;
 
-    const created = await this.prisma.organization.create({
-      data: {
-        name,
-        slug,
-        state: String(body.state || "Maharashtra"),
-        district: String(body.district || "Pune"),
-        constituencyName: String(body.constituencyName || name),
-        electionType: toDbElectionType(body.electionType),
-        status: OrganizationStatus.ACTIVE,
-        planType: toDbPlanType(body.planType),
-        hasAiMode: Boolean(body.hasAiMode),
-        aiSeatsLimit: Number(body.aiSeatsLimit ?? 0),
-        karyakartaUniqueKey: randomUUID().replace(/-/g, "").slice(0, 6).toUpperCase(),
-        karyakartaReactivationKey: String(Math.floor(100000 + Math.random() * 900000)),
-      },
+    const candidateName = String(
+      body.associatedCandidateName || body.clientContactName || name,
+    ).trim();
+    const rawEmail = String(body.clientEmail || "").trim().toLowerCase();
+    const rawPhone = String(body.clientPhone || "").trim();
+
+    if (rawEmail) {
+      const existingByEmail = await this.prisma.user.findUnique({
+        where: { email: rawEmail },
+      });
+      if (existingByEmail) {
+        throw new ConflictException(
+          `A user account with email '${rawEmail}' already exists.`,
+        );
+      }
+    }
+    if (rawPhone) {
+      const existingByPhone = await this.prisma.user.findUnique({
+        where: { phone: rawPhone },
+      });
+      if (existingByPhone) {
+        throw new ConflictException(
+          `A user account with phone '${rawPhone}' already exists.`,
+        );
+      }
+    }
+
+    let distributorId: string | null = body.distributorId || null;
+    if (!distributorId && body.distributorName && String(body.distributorName).trim()) {
+      const distName = String(body.distributorName).trim();
+      const matchedDist = await this.prisma.distributor.findFirst({
+        where: {
+          companyName: { contains: distName },
+        },
+        select: { id: true },
+      });
+      if (matchedDist) distributorId = matchedDist.id;
+    }
+
+    const pollingDate =
+      body.pollingDate && !Number.isNaN(Date.parse(String(body.pollingDate)))
+        ? new Date(String(body.pollingDate))
+        : null;
+
+    const hasExplicitPassword = Boolean(
+      body.password && String(body.password).trim(),
+    );
+    const rawPassword = hasExplicitPassword
+      ? String(body.password).trim()
+      : generateTemporaryPassword();
+    const passwordHash = await bcrypt.hash(rawPassword, 10);
+    const email = rawEmail || `${slug}@candidate.indiata.in`;
+    const phone =
+      rawPhone || `+9199${Math.floor(10000000 + Math.random() * 89999999)}`;
+
+    const created = await this.prisma.$transaction(async (tx) => {
+      const org = await tx.organization.create({
+        data: {
+          name,
+          slug,
+          state: String(body.state || "Maharashtra").trim(),
+          district: String(body.district || "Pune").trim(),
+          constituencyName: String(body.constituencyName || name).trim(),
+          electionType: toDbElectionType(body.electionType),
+          status: OrganizationStatus.ACTIVE,
+          planType: toDbPlanType(body.planType),
+          hasAiMode: Boolean(body.hasAiMode),
+          aiSeatsLimit: Boolean(body.hasAiMode) ? Number(body.aiSeatsLimit ?? 0) : 0,
+          pollingDate,
+          distributorId,
+          karyakartaUniqueKey: randomUUID().replace(/-/g, "").slice(0, 6).toUpperCase(),
+          karyakartaReactivationKey: String(Math.floor(100000 + Math.random() * 900000)),
+        },
+      });
+
+      const candidateUser = await tx.user.create({
+        data: {
+          name: candidateName,
+          email,
+          phone,
+          passwordHash,
+          role: Role.CANDIDATE_ADMIN,
+          status: UserStatus.ACTIVE,
+          organizationId: org.id,
+          hasAiSeat: true,
+        },
+      });
+
+      const candidateRole = await tx.roleDefinition.findUnique({
+        where: { code: "CANDIDATE_ADMIN" },
+      });
+      if (candidateRole) {
+        await tx.userRole.create({
+          data: { userId: candidateUser.id, roleId: candidateRole.id },
+        });
+      }
+
+      const candidatePortal = await tx.portal.findUnique({
+        where: { key: "CANDIDATE_WAR_ROOM" },
+      });
+      if (candidatePortal) {
+        await tx.portalAssignment.create({
+          data: {
+            userId: candidateUser.id,
+            portalId: candidatePortal.id,
+            isDefault: true,
+          },
+        });
+      }
+
+      return org;
     });
+
+    const exposeTempPassword = !hasExplicitPassword && isNonProductionEnv();
+    if (exposeTempPassword) {
+      logDevCandidateCredentials({
+        orgName: created.name,
+        candidateName,
+        email,
+        phone,
+        tempPassword: rawPassword,
+      });
+    }
 
     await this.logAudit(actorUserId, "CREATE_ORGANIZATION", "Organization", created.id, {
       name: created.name,
+      candidateName,
+      email: rawEmail || undefined,
     });
     void this.redis?.del("superadmin:dashboard:overview");
-    return created;
+    return {
+      ...created,
+      candidateEmail: email,
+      candidatePhone: phone,
+      ...(exposeTempPassword ? { tempPassword: rawPassword } : {}),
+    };
+  }
+
+  async updateOrganization(
+    actorUserId: string,
+    id: string,
+    body: Record<string, any>,
+  ) {
+    const existingOrg = await this.prisma.organization.findUnique({
+      where: { id },
+      include: {
+        users: {
+          select: { id: true, name: true, email: true, phone: true, role: true },
+        },
+      },
+    });
+    if (!existingOrg) {
+      throw new NotFoundException(`Organization '${id}' not found.`);
+    }
+
+    const name = String(body.name || existingOrg.name).trim();
+    const requestedSlug = String(body.slug || existingOrg.slug).trim();
+    if (requestedSlug !== existingOrg.slug) {
+      const slugOwner = await this.prisma.organization.findUnique({
+        where: { slug: requestedSlug },
+      });
+      if (slugOwner && slugOwner.id !== id) {
+        throw new ConflictException(`URL slug '${requestedSlug}' is already in use.`);
+      }
+    }
+
+    const candidateUser =
+      existingOrg.users.find((u) => u.role === Role.CANDIDATE_ADMIN) ||
+      existingOrg.users[0];
+
+    const candidateName = String(
+      body.associatedCandidateName ||
+        body.clientContactName ||
+        candidateUser?.name ||
+        name,
+    ).trim();
+    const rawEmail = String(body.clientEmail || candidateUser?.email || "")
+      .trim()
+      .toLowerCase();
+    const rawPhone = String(body.clientPhone || candidateUser?.phone || "").trim();
+
+    if (rawEmail) {
+      const emailOwner = await this.prisma.user.findUnique({
+        where: { email: rawEmail },
+      });
+      if (emailOwner && emailOwner.id !== candidateUser?.id) {
+        throw new ConflictException(
+          `A user account with email '${rawEmail}' already exists.`,
+        );
+      }
+    }
+    if (rawPhone) {
+      const phoneOwner = await this.prisma.user.findUnique({
+        where: { phone: rawPhone },
+      });
+      if (phoneOwner && phoneOwner.id !== candidateUser?.id) {
+        throw new ConflictException(
+          `A user account with phone '${rawPhone}' already exists.`,
+        );
+      }
+    }
+
+    let distributorId: string | null | undefined = undefined;
+    if (body.distributorId !== undefined) {
+      distributorId = body.distributorId || null;
+    } else if (body.distributorName !== undefined) {
+      const distName = String(body.distributorName || "").trim();
+      if (!distName || distName === "Direct Platform") {
+        distributorId = null;
+      } else {
+        const matchedDist = await this.prisma.distributor.findFirst({
+          where: { companyName: { contains: distName } },
+          select: { id: true },
+        });
+        if (matchedDist) distributorId = matchedDist.id;
+      }
+    }
+
+    const pollingDate =
+      body.pollingDate !== undefined
+        ? body.pollingDate && !Number.isNaN(Date.parse(String(body.pollingDate)))
+          ? new Date(String(body.pollingDate))
+          : null
+        : existingOrg.pollingDate;
+
+    const { org: updated, creds: backfilledCreds } = await this.prisma.$transaction(async (tx) => {
+      let creds: { email: string; phone: string; tempPassword: string } | null = null;
+      const org = await tx.organization.update({
+        where: { id },
+        data: {
+          name,
+          slug: requestedSlug,
+          state: String(body.state || existingOrg.state).trim(),
+          district: String(body.district || existingOrg.district).trim(),
+          constituencyName: String(
+            body.constituencyName || existingOrg.constituencyName,
+          ).trim(),
+          electionType: body.electionType
+            ? toDbElectionType(body.electionType)
+            : existingOrg.electionType,
+          planType: body.planType
+            ? toDbPlanType(body.planType)
+            : existingOrg.planType,
+          hasAiMode:
+            body.hasAiMode !== undefined
+              ? Boolean(body.hasAiMode)
+              : existingOrg.hasAiMode,
+          aiSeatsLimit:
+            body.hasAiMode !== undefined
+              ? Boolean(body.hasAiMode)
+                ? Number(body.aiSeatsLimit ?? existingOrg.aiSeatsLimit)
+                : 0
+              : existingOrg.aiSeatsLimit,
+          pollingDate,
+          ...(distributorId !== undefined ? { distributorId } : {}),
+        },
+      });
+
+      if (candidateUser) {
+        await tx.user.update({
+          where: { id: candidateUser.id },
+          data: {
+            name: candidateName,
+            ...(rawEmail ? { email: rawEmail } : {}),
+            ...(rawPhone ? { phone: rawPhone } : {}),
+          },
+        });
+      } else if (rawEmail || rawPhone || candidateName) {
+        const tempPassword = generateTemporaryPassword();
+        const passwordHash = await bcrypt.hash(tempPassword, 10);
+        const createdEmail = rawEmail || `${requestedSlug}@candidate.indiata.in`;
+        const createdPhone =
+          rawPhone ||
+          `+9199${Math.floor(10000000 + Math.random() * 89999999)}`;
+
+        const createdUser = await tx.user.create({
+          data: {
+            name: candidateName,
+            email: createdEmail,
+            phone: createdPhone,
+            passwordHash,
+            role: Role.CANDIDATE_ADMIN,
+            status: UserStatus.ACTIVE,
+            organizationId: org.id,
+            hasAiSeat: true,
+          },
+        });
+
+        const candidateRole = await tx.roleDefinition.findUnique({
+          where: { code: "CANDIDATE_ADMIN" },
+        });
+        if (candidateRole) {
+          await tx.userRole.create({
+            data: { userId: createdUser.id, roleId: candidateRole.id },
+          });
+        }
+
+        const candidatePortal = await tx.portal.findUnique({
+          where: { key: "CANDIDATE_WAR_ROOM" },
+        });
+        if (candidatePortal) {
+          await tx.portalAssignment.create({
+            data: {
+              userId: createdUser.id,
+              portalId: candidatePortal.id,
+              isDefault: true,
+            },
+          });
+        }
+
+        creds = {
+          email: createdEmail,
+          phone: createdPhone,
+          tempPassword,
+        };
+      }
+
+      return { org, creds };
+    });
+
+    const exposeBackfilled = backfilledCreds !== null && isNonProductionEnv();
+    if (exposeBackfilled && backfilledCreds) {
+      logDevCandidateCredentials({
+        orgName: updated.name,
+        candidateName,
+        email: backfilledCreds.email,
+        phone: backfilledCreds.phone,
+        tempPassword: backfilledCreds.tempPassword,
+      });
+    }
+
+    await this.logAudit(actorUserId, "UPDATE_ORGANIZATION", "Organization", id, {
+      name: updated.name,
+      candidateName,
+    });
+    void this.redis?.del("superadmin:dashboard:overview");
+    return {
+      ...updated,
+      ...(exposeBackfilled && backfilledCreds
+        ? {
+            candidateEmail: backfilledCreds.email,
+            candidatePhone: backfilledCreds.phone,
+            tempPassword: backfilledCreds.tempPassword,
+          }
+        : {}),
+    };
   }
 
   async updateOrganizationStatus(
@@ -372,13 +709,14 @@ export class SuperAdminService {
 
         return {
           id: org.id,
+          adminUserId: admin?.id,
           name: admin?.name || org.name,
           marathiName: admin?.name || org.name,
           username: admin?.email || org.slug,
           email: admin?.email || "",
           phone: admin?.phone || "",
-          isWhatsAppBound: true,
-          whatsAppApiStatus: "INTEGRATED",
+          isWhatsAppBound: Boolean(admin?.phone),
+          whatsAppApiStatus: admin?.phone ? "INTEGRATED" : "UNBOUND",
           party: "Alliance",
           partyMarathi: "आघाडी",
           symbol: "Official",
@@ -451,11 +789,16 @@ export class SuperAdminService {
       .replace(/^-|-$/g, "")}-${randomUUID().slice(0, 5)}`;
 
     const email =
-      String(body.email || "").trim() || `${slug}@candidate.indiata.in`;
+      String(body.email || "").trim().toLowerCase() || `${slug}@candidate.indiata.in`;
     const phone =
       String(body.phone || "").trim() ||
       `+9199${Math.floor(10000000 + Math.random() * 89999999)}`;
-    const rawPassword = String(body.password || "Indiata@2026");
+    const hasExplicitPassword = Boolean(
+      body.password && String(body.password).trim(),
+    );
+    const rawPassword = hasExplicitPassword
+      ? String(body.password).trim()
+      : generateTemporaryPassword();
     const passwordHash = await bcrypt.hash(rawPassword, 10);
 
     const createdOrg = await this.prisma.$transaction(async (tx) => {
@@ -477,7 +820,7 @@ export class SuperAdminService {
         },
       });
 
-      await tx.user.create({
+      const candidateUser = await tx.user.create({
         data: {
           name: candidateName,
           email,
@@ -486,11 +829,45 @@ export class SuperAdminService {
           role: Role.CANDIDATE_ADMIN,
           status: UserStatus.ACTIVE,
           organizationId: org.id,
+          hasAiSeat: true,
         },
       });
 
+      const candidateRole = await tx.roleDefinition.findUnique({
+        where: { code: "CANDIDATE_ADMIN" },
+      });
+      if (candidateRole) {
+        await tx.userRole.create({
+          data: { userId: candidateUser.id, roleId: candidateRole.id },
+        });
+      }
+
+      const candidatePortal = await tx.portal.findUnique({
+        where: { key: "CANDIDATE_WAR_ROOM" },
+      });
+      if (candidatePortal) {
+        await tx.portalAssignment.create({
+          data: {
+            userId: candidateUser.id,
+            portalId: candidatePortal.id,
+            isDefault: true,
+          },
+        });
+      }
+
       return org;
     });
+
+    const exposeTempPassword = !hasExplicitPassword && isNonProductionEnv();
+    if (exposeTempPassword) {
+      logDevCandidateCredentials({
+        orgName: createdOrg.name,
+        candidateName,
+        email,
+        phone,
+        tempPassword: rawPassword,
+      });
+    }
 
     await this.logAudit(actorUserId, "ONBOARD_CANDIDATE", "Organization", createdOrg.id, {
       candidateName,
@@ -505,6 +882,7 @@ export class SuperAdminService {
       phone,
       geography: constituency,
       status: "Active",
+      ...(exposeTempPassword ? { tempPassword: rawPassword } : {}),
     };
   }
 

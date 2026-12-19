@@ -66,6 +66,17 @@ export const superAdminApi = {
     );
   },
 
+  async updateOrganization(id: string, data: any) {
+    return callSuperAdminEndpoint(
+      `/superadmin/organizations/${id}`,
+      `/api/superadmin/organizations/${id}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(data),
+      },
+    );
+  },
+
   async updateOrganizationStatus(id: string, status: string, reason?: string) {
     return callSuperAdminEndpoint(
       `/superadmin/organizations/${id}/status`,

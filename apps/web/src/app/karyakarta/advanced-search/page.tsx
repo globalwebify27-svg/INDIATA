@@ -274,7 +274,7 @@ export default function AdvancedSearchPage() {
       map.set(iss.voterId, list);
     });
     return map;
-  }, []);
+  }, [liveIssues]);
 
   // Scoped base voters
   const scopedBaseVoters = useMemo(() => {

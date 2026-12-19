@@ -566,47 +566,126 @@ export class VotersService {
       return cachedStats;
     }
 
-    const [
-      totalElectors,
-      strongSupportersCount,
-      leaningSupportersCount,
-      neutralCount,
-      leaningOppositionCount,
-      strongOppositionCount,
-      visitedCount,
-      votedCount,
-      maleCount,
-      femaleCount,
-      keyInfluencersCount,
-      kutumbPramukhCount,
-      mobileAvailable,
-    ] = await Promise.all([
-      this.prisma.voter.count({ where: baseWhere }),
-      this.prisma.voter.count({
-        where: { ...baseWhere, classification: VoterClassification.STRONG_SUPPORTER },
-      }),
-      this.prisma.voter.count({
-        where: { ...baseWhere, classification: VoterClassification.LEANING_SUPPORTER },
-      }),
-      this.prisma.voter.count({
-        where: { ...baseWhere, classification: VoterClassification.NEUTRAL },
-      }),
-      this.prisma.voter.count({
-        where: { ...baseWhere, classification: VoterClassification.LEANING_OPPOSITION },
-      }),
-      this.prisma.voter.count({
-        where: { ...baseWhere, classification: VoterClassification.STRONG_OPPOSITION },
-      }),
-      this.prisma.voter.count({ where: { ...baseWhere, isVisited: true } }),
-      this.prisma.voter.count({ where: { ...baseWhere, isVoted: true } }),
-      this.prisma.voter.count({ where: { ...baseWhere, gender: { in: ["M", "MALE", "m"] } } }),
-      this.prisma.voter.count({ where: { ...baseWhere, gender: { in: ["F", "FEMALE", "f"] } } }),
-      this.prisma.voter.count({ where: { ...baseWhere, isKeyInfluencer: true } }),
-      this.prisma.voter.count({ where: { ...baseWhere, familyHead: true } }),
-      this.prisma.voter.count({
-        where: { ...baseWhere, phone: { not: null }, NOT: { phone: "" } },
-      }),
-    ]);
+    // Fast single-pass conditional aggregation for 22-30L scale (replaces 13 parallel table scans)
+    let totalElectors = 0;
+    let strongSupportersCount = 0;
+    let leaningSupportersCount = 0;
+    let neutralCount = 0;
+    let leaningOppositionCount = 0;
+    let strongOppositionCount = 0;
+    let visitedCount = 0;
+    let votedCount = 0;
+    let maleCount = 0;
+    let femaleCount = 0;
+    let keyInfluencersCount = 0;
+    let kutumbPramukhCount = 0;
+    let mobileAvailable = 0;
+
+    let usedSinglePassSql = false;
+    if (typeof this.prisma.$queryRawUnsafe === "function") {
+      const conditions: string[] = ["organizationId = ?"];
+      const params: unknown[] = [orgId];
+
+      if (karyakartaScope !== null) {
+        if (karyakartaScope.booths.length === 0) {
+          conditions.push("1 = 0");
+        } else {
+          const placeholders = karyakartaScope.booths.map(() => "?").join(", ");
+          conditions.push(`boothNumber IN (${placeholders})`);
+          params.push(...karyakartaScope.booths);
+        }
+        if (karyakartaScope.serialFrom !== undefined) {
+          conditions.push("serialNumber >= ?");
+          params.push(karyakartaScope.serialFrom);
+        }
+        if (karyakartaScope.serialTo !== undefined) {
+          conditions.push("serialNumber <= ?");
+          params.push(karyakartaScope.serialTo);
+        }
+      }
+
+      const rows = await this.prisma.$queryRawUnsafe<Array<Record<string, unknown>>>(
+        `SELECT
+          COUNT(*) AS totalElectors,
+          COALESCE(SUM(classification = 'STRONG_SUPPORTER'), 0) AS strongSupportersCount,
+          COALESCE(SUM(classification = 'LEANING_SUPPORTER'), 0) AS leaningSupportersCount,
+          COALESCE(SUM(classification = 'NEUTRAL'), 0) AS neutralCount,
+          COALESCE(SUM(classification = 'LEANING_OPPOSITION'), 0) AS leaningOppositionCount,
+          COALESCE(SUM(classification = 'STRONG_OPPOSITION'), 0) AS strongOppositionCount,
+          COALESCE(SUM(isVisited = 1), 0) AS visitedCount,
+          COALESCE(SUM(isVoted = 1), 0) AS votedCount,
+          COALESCE(SUM(UPPER(gender) IN ('M', 'MALE')), 0) AS maleCount,
+          COALESCE(SUM(UPPER(gender) IN ('F', 'FEMALE')), 0) AS femaleCount,
+          COALESCE(SUM(isKeyInfluencer = 1), 0) AS keyInfluencersCount,
+          COALESCE(SUM(familyHead = 1), 0) AS kutumbPramukhCount,
+          COALESCE(SUM(phone IS NOT NULL AND phone <> ''), 0) AS mobileAvailable
+        FROM voters
+        WHERE ${conditions.join(" AND ")}`,
+        ...params,
+      );
+
+      const agg = Array.isArray(rows) ? rows[0] : undefined;
+      if (agg && agg.totalElectors !== undefined) {
+        usedSinglePassSql = true;
+        totalElectors = Number(agg.totalElectors || 0);
+        strongSupportersCount = Number(agg.strongSupportersCount || 0);
+        leaningSupportersCount = Number(agg.leaningSupportersCount || 0);
+        neutralCount = Number(agg.neutralCount || 0);
+        leaningOppositionCount = Number(agg.leaningOppositionCount || 0);
+        strongOppositionCount = Number(agg.strongOppositionCount || 0);
+        visitedCount = Number(agg.visitedCount || 0);
+        votedCount = Number(agg.votedCount || 0);
+        maleCount = Number(agg.maleCount || 0);
+        femaleCount = Number(agg.femaleCount || 0);
+        keyInfluencersCount = Number(agg.keyInfluencersCount || 0);
+        kutumbPramukhCount = Number(agg.kutumbPramukhCount || 0);
+        mobileAvailable = Number(agg.mobileAvailable || 0);
+      }
+    }
+
+    if (!usedSinglePassSql) {
+      [
+        totalElectors,
+        strongSupportersCount,
+        leaningSupportersCount,
+        neutralCount,
+        leaningOppositionCount,
+        strongOppositionCount,
+        visitedCount,
+        votedCount,
+        maleCount,
+        femaleCount,
+        keyInfluencersCount,
+        kutumbPramukhCount,
+        mobileAvailable,
+      ] = await Promise.all([
+        this.prisma.voter.count({ where: baseWhere }),
+        this.prisma.voter.count({
+          where: { ...baseWhere, classification: VoterClassification.STRONG_SUPPORTER },
+        }),
+        this.prisma.voter.count({
+          where: { ...baseWhere, classification: VoterClassification.LEANING_SUPPORTER },
+        }),
+        this.prisma.voter.count({
+          where: { ...baseWhere, classification: VoterClassification.NEUTRAL },
+        }),
+        this.prisma.voter.count({
+          where: { ...baseWhere, classification: VoterClassification.LEANING_OPPOSITION },
+        }),
+        this.prisma.voter.count({
+          where: { ...baseWhere, classification: VoterClassification.STRONG_OPPOSITION },
+        }),
+        this.prisma.voter.count({ where: { ...baseWhere, isVisited: true } }),
+        this.prisma.voter.count({ where: { ...baseWhere, isVoted: true } }),
+        this.prisma.voter.count({ where: { ...baseWhere, gender: { in: ["M", "MALE", "m"] } } }),
+        this.prisma.voter.count({ where: { ...baseWhere, gender: { in: ["F", "FEMALE", "f"] } } }),
+        this.prisma.voter.count({ where: { ...baseWhere, isKeyInfluencer: true } }),
+        this.prisma.voter.count({ where: { ...baseWhere, familyHead: true } }),
+        this.prisma.voter.count({
+          where: { ...baseWhere, phone: { not: null }, NOT: { phone: "" } },
+        }),
+      ]);
+    }
 
     const supportersCount = strongSupportersCount + leaningSupportersCount;
     const opponentsCount = strongOppositionCount + leaningOppositionCount;

@@ -73,7 +73,8 @@ export function OrganizationFormDialog({
   const isEditing = Boolean(organizationToEdit);
   const isWhatsAppLocked = Boolean(
     organizationToEdit &&
-      (organizationToEdit.isWhatsAppBound !== false || organizationToEdit.id)
+      Boolean(organizationToEdit.clientPhone?.trim()) &&
+      organizationToEdit.isWhatsAppBound !== false
   );
 
   // Form State
@@ -177,10 +178,12 @@ export function OrganizationFormDialog({
       newErrors.clientContactName = "Primary contact name is required.";
     }
 
-    if (!clientPhone.trim()) {
-      newErrors.clientPhone = "Phone number is required.";
-    } else if (!/^\+?[0-9\s-]{10,15}$/.test(clientPhone.trim())) {
-      newErrors.clientPhone = "Enter a valid 10-digit phone number.";
+    if (!isWhatsAppLocked) {
+      if (!clientPhone.trim()) {
+        newErrors.clientPhone = "Phone number is required.";
+      } else if (!/^\+?[0-9\s-]{10,15}$/.test(clientPhone.trim())) {
+        newErrors.clientPhone = "Enter a valid 10-digit phone number.";
+      }
     }
 
     if (!clientEmail.trim()) {

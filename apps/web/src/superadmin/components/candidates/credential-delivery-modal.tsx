@@ -6,15 +6,14 @@ import { CandidateRecord } from "../../types/superadmin.types";
 import { Dialog } from "../ui/dialog";
 import { Button } from "../ui/button";
 import { useToast } from "../../context/toast-context";
-import { getApiBaseUrl } from "@/lib/api-client";
+import { apiFetch } from "@/lib/api-client";
+import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";
 
 export interface CredentialDeliveryModalProps {
   isOpen: boolean;
   onClose: () => void;
   candidate: CandidateRecord | null;
 }
-
-const API_BASE_URL = getApiBaseUrl();
 
 export function CredentialDeliveryModal({
   isOpen,
@@ -29,46 +28,47 @@ export function CredentialDeliveryModal({
 
   const handleDispatch = async () => {
     setIsDispatching(true);
-    try {
-      const token = typeof window !== "undefined" ? localStorage.getItem("rajtantra_access_token") : null;
-      const response = await fetch(`${API_BASE_URL}/auth/users/${candidate.id}/reset-password`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify({
-          deliveryChannel: deliveryChannel === "both" ? "BOTH" : deliveryChannel === "email" ? "EMAIL" : "WHATSAPP",
-          requirePasswordChangeOnLogin: true,
-        }),
-      });
+    const channelLabel =
+      deliveryChannel === "both"
+        ? "WhatsApp and Email"
+        : deliveryChannel === "whatsapp"
+        ? "WhatsApp"
+        : "Email";
 
-      const resData = await response.json().catch(() => ({}));
-      const channelLabel =
-        deliveryChannel === "both"
-          ? "WhatsApp and Email"
-          : deliveryChannel === "whatsapp"
-          ? "WhatsApp"
-          : "Email";
-
-      const devNotice = resData?.data?.devOtp ? ` (Dev OTP: ${resData.data.devOtp})` : "";
-      toast(
-        `Secure activation link dispatched via ${channelLabel} to ${candidate.phone} / ${candidate.email}.${devNotice}`,
-        "success"
-      );
-      onClose();
-    } catch {
-      const channelLabel =
-        deliveryChannel === "both"
-          ? "WhatsApp and Email"
-          : deliveryChannel === "whatsapp"
-          ? "WhatsApp"
-          : "Email";
+    if (IS_DEV_PREVIEW) {
       toast(
         `Secure activation link dispatched via ${channelLabel} to ${candidate.phone} / ${candidate.email}.`,
         "success"
       );
+      setIsDispatching(false);
       onClose();
+      return;
+    }
+
+    try {
+      const targetId = candidate.adminUserId || candidate.id;
+      const resData = await apiFetch<{ message?: string; devOtp?: string }>(
+        `/auth/users/${targetId}/reset-password`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            deliveryChannel: deliveryChannel === "both" ? "BOTH" : deliveryChannel === "email" ? "EMAIL" : "WHATSAPP",
+            requirePasswordChangeOnLogin: true,
+          }),
+        },
+      );
+
+      const devNotice = resData?.data?.devOtp ? ` (Dev OTP: ${resData.data.devOtp})` : "";
+      toast(
+        `Secure activation link dispatched via ${channelLabel} to ${candidate.phone || candidate.email}.${devNotice}`,
+        "success"
+      );
+      onClose();
+    } catch (error) {
+      toast(
+        error instanceof Error ? error.message : "Failed to dispatch activation credentials.",
+        "error"
+      );
     } finally {
       setIsDispatching(false);
     }

@@ -310,10 +310,18 @@ export class AuthService {
       throw new BadRequestException("Administrators cannot reset their own password via administrative endpoint. Please use Change Password.");
     }
 
-    const targetUser = await this.prisma.user.findUnique({
+    let targetUser = await this.prisma.user.findUnique({
       where: { id: targetUserId },
       include: { organization: true },
     });
+
+    if (!targetUser) {
+      targetUser = await this.prisma.user.findFirst({
+        where: { organizationId: targetUserId },
+        orderBy: { createdAt: "asc" },
+        include: { organization: true },
+      });
+    }
 
     if (!targetUser) {
       throw new BadRequestException("Target user not found.");

@@ -159,7 +159,7 @@ export function getNavKeyFromPathname(pathname: string): NavKey {
 }
 
 export function SuperAdminPortal() {
-  const { toast } = useToast();
+  const { toast, showToast } = useToast();
   const router = useRouter();
   const pathname = usePathname();
 
@@ -227,17 +227,48 @@ export function SuperAdminPortal() {
     try {
       const res = await superAdminApi.addOrganization(org);
       if (res.success) {
-        toast(`Organization "${res.data.name}" provisioned.`, "success");
+        if (res.data?.tempPassword) {
+          showToast(
+            "success",
+            `Organization "${res.data.name}" provisioned`,
+            `Login: ${res.data.candidateEmail || res.data.candidatePhone} | Temp Password: ${res.data.tempPassword}`,
+            15000,
+          );
+        } else {
+          toast(`Organization "${res.data.name}" provisioned. Dispatch activation credentials to set password.`, "success");
+        }
         refreshData();
       }
-    } catch {
-      toast("Failed to create organization.", "error");
+    } catch (error) {
+      toast(
+        error instanceof Error ? error.message : "Failed to create organization.",
+        "error",
+      );
     }
   };
 
   const handleEditOrganization = async (org: OrganizationRecord) => {
-    toast(`Organization "${org.name}" saved.`, "success");
-    refreshData();
+    try {
+      const res = await superAdminApi.updateOrganization(org.id, org);
+      if (res.success) {
+        if (res.data?.tempPassword) {
+          showToast(
+            "success",
+            `Organization "${res.data?.name || org.name}" updated`,
+            `Login: ${res.data.candidateEmail || res.data.candidatePhone} | Temp Password: ${res.data.tempPassword}`,
+            15000,
+          );
+        } else {
+          toast(`Organization "${res.data?.name || org.name}" updated successfully.`, "success");
+        }
+        refreshData();
+      }
+    } catch (error) {
+      toast(
+        error instanceof Error ? error.message : "Failed to update organization.",
+        "error",
+      );
+    }
   };
 
   const handleUpdateOrgStatus = async (orgId: string, status: OrganizationStatus, reason?: string) => {
@@ -269,7 +300,16 @@ export function SuperAdminPortal() {
     try {
       const res = await superAdminApi.addCandidate(newCand);
       if (res.success) {
-        toast(`Candidate "${res.data.name}" successfully onboarded.`, "success");
+        if (res.data?.tempPassword) {
+          showToast(
+            "success",
+            `Candidate "${res.data.name}" onboarded`,
+            `Login: ${res.data.email || res.data.phone} | Temp Password: ${res.data.tempPassword}`,
+            15000,
+          );
+        } else {
+          toast(`Candidate "${res.data.name}" successfully onboarded.`, "success");
+        }
         refreshData();
         handleNavigate("all-candidates");
       }

@@ -51,6 +51,7 @@ export interface OrganizationRecord {
 
 export interface CandidateRecord {
   id: string;
+  adminUserId?: string;
   name: string;
   marathiName: string;
   username: string;

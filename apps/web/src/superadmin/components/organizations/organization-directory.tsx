@@ -162,10 +162,8 @@ export function OrganizationDirectory({
   const handleSaveOrganization = (org: OrganizationRecord) => {
     if (orgToEdit) {
       onEditOrganization(org);
-      toast(`Organization "${org.name}" updated successfully.`, "success");
     } else {
       onAddOrganization(org);
-      toast(`Organization "${org.name}" created and provisioned.`, "success");
     }
   };
 

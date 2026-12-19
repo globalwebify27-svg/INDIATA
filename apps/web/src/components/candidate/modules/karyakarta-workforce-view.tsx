@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { useToast } from "@/context/toast-context";
 import { apiFetch } from "@/lib/api-client";
+import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";
 import { appendCandidateAuditEvent } from "@/lib/audit-sync";
 
 export const DEFAULT_KARYAKARTA_ACCESS = [
@@ -638,10 +639,14 @@ export function KaryakartaWorkforceView({ initialSubView }: KaryakartaWorkforceV
     else if (pathname.endsWith("/users") || pathname.endsWith("/users/")) setSubView("dashboard");
   }, [pathname]);
 
-  // Master State
-  const [users, setUsers] = useState<PortalUser[]>(SEED_PORTAL_USERS);
-  const [karyakartas, setKaryakartas] = useState<KaryakartaCadre[]>(SEED_KARYAKARTAS);
-  const [updateRequests, setUpdateRequests] = useState<VoterUpdateRequest[]>(SEED_UPDATE_REQUESTS);
+  // Master State (seed data shown ONLY in IS_DEV_PREVIEW mode; real DB starts clean at 0)
+  const [users, setUsers] = useState<PortalUser[]>(IS_DEV_PREVIEW ? SEED_PORTAL_USERS : []);
+  const [karyakartas, setKaryakartas] = useState<KaryakartaCadre[]>(
+    IS_DEV_PREVIEW ? SEED_KARYAKARTAS : [],
+  );
+  const [updateRequests, setUpdateRequests] = useState<VoterUpdateRequest[]>(
+    IS_DEV_PREVIEW ? SEED_UPDATE_REQUESTS : [],
+  );
   const [orgKeys, setOrgKeys] = useState<{
     uniqueKey: string;
     reactivationKey: string;
@@ -676,7 +681,7 @@ export function KaryakartaWorkforceView({ initialSubView }: KaryakartaWorkforceV
         workforceRes.status === "fulfilled"
           ? (workforceRes.value?.data ?? workforceRes.value)
           : null;
-      if (Array.isArray(list) && list.length > 0) {
+      if (Array.isArray(list)) {
         const mappedCadre: KaryakartaCadre[] = list.map((item: any, idx: number) => ({
           id: item.id || `k-cadre-${idx}`,
           name: item.name || "Karyakarta",
@@ -715,7 +720,7 @@ export function KaryakartaWorkforceView({ initialSubView }: KaryakartaWorkforceV
       if (correctionsRes.status === "fulfilled" && correctionsRes.value) {
         const cPayload = correctionsRes.value?.data ?? correctionsRes.value;
         const cList = cPayload?.corrections;
-        if (Array.isArray(cList) && cList.length > 0) {
+        if (Array.isArray(cList)) {
           const FIELD_LABELS: Record<string, string> = {
             name: "Voter Name",
             marathiName: "Marathi Name",

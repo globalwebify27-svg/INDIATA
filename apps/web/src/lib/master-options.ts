@@ -208,9 +208,21 @@ export function getActiveOptionsByCategory(
 
 export function useMasterFilterOptions() {
   const [options, setOptions] = useState<MasterFilterOptionRecord[]>(INITIAL_MASTER_OPTIONS);
+  const [ready, setReady] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const sync = useCallback(() => {
+    try {
+      setOptions(loadMasterFilterOptions());
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load filter options.");
+    } finally {
+      setReady(true);
+    }
+  }, []);
 
   useEffect(() => {
-    const sync = () => setOptions(loadMasterFilterOptions());
     sync();
     window.addEventListener(MASTER_OPTIONS_EVENT, sync);
     window.addEventListener("storage", sync);
@@ -218,9 +230,9 @@ export function useMasterFilterOptions() {
       window.removeEventListener(MASTER_OPTIONS_EVENT, sync);
       window.removeEventListener("storage", sync);
     };
-  }, []);
+  }, [sync]);
 
-  const updateAndPersist = useCallback((next: MasterFilterOptionRecord[]) => {
+  const updateAndPersist = useCallback(async (next: MasterFilterOptionRecord[]) => {
     const normalized = next.map((item, idx) => ({ ...item, sortOrder: idx + 1 }));
     setOptions(normalized);
     saveMasterFilterOptions(normalized);
@@ -243,5 +255,8 @@ export function useMasterFilterOptions() {
     masterOptions: options,
     setMasterOptions: updateAndPersist,
     getActiveNames,
+    ready,
+    error,
+    retry: sync,
   };
 }

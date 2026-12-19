@@ -20,6 +20,11 @@ import {
 import { Prisma, PlanType } from "@prisma/client";
 import { randomUUID } from "node:crypto";
 import { hash } from "bcryptjs";
+import {
+  generateTemporaryPassword,
+  isNonProductionEnv,
+  logDevCandidateCredentials,
+} from "../../common/utils/temp-password.util";
 
 @Injectable()
 export class DistributorService {
@@ -492,10 +497,14 @@ export class DistributorService {
     const commissionRate = Number(distributor.commissionRatePct);
     const grossAmount = dto.grossAmount ?? 150000;
     const commissionAmount = Number(((grossAmount * commissionRate) / 100).toFixed(2));
-    if (dto.password && Buffer.byteLength(dto.password) > 72) {
+    const hasExplicitPassword = Boolean(dto.password && dto.password.trim());
+    const rawPassword = hasExplicitPassword
+      ? dto.password!.trim()
+      : generateTemporaryPassword();
+    if (Buffer.byteLength(rawPassword) > 72) {
       throw new BadRequestException("Password must be at most 72 bytes.");
     }
-    const passwordHash = dto.password ? await hash(dto.password, 12) : undefined;
+    const passwordHash = await hash(rawPassword, 12);
     const { organization, transaction } = await this.prisma.$transaction(async (tx) => {
       const existingUser = await tx.user.findUnique({ where: { phone: dto.mobile } });
       if (existingUser) throw new ConflictException("A user with this mobile number already exists.");
@@ -511,10 +520,12 @@ export class DistributorService {
           planType: dto.planType as PlanType,
           status: "ACTIVE",
           distributorId,
+          karyakartaUniqueKey: randomUUID().replace(/-/g, "").slice(0, 6).toUpperCase(),
+          karyakartaReactivationKey: String(Math.floor(100000 + Math.random() * 900000)),
         },
       });
 
-      await tx.user.create({
+      const candidateUser = await tx.user.create({
         data: {
           name: dto.candidateName,
           phone: dto.mobile,
@@ -526,6 +537,28 @@ export class DistributorService {
           hasAiSeat: true,
         },
       });
+
+      const candidateRole = await tx.roleDefinition.findUnique({
+        where: { code: "CANDIDATE_ADMIN" },
+      });
+      if (candidateRole) {
+        await tx.userRole.create({
+          data: { userId: candidateUser.id, roleId: candidateRole.id },
+        });
+      }
+
+      const candidatePortal = await tx.portal.findUnique({
+        where: { key: "CANDIDATE_WAR_ROOM" },
+      });
+      if (candidatePortal) {
+        await tx.portalAssignment.create({
+          data: {
+            userId: candidateUser.id,
+            portalId: candidatePortal.id,
+            isDefault: true,
+          },
+        });
+      }
 
       const transaction = await tx.distributorTransaction.create({
         data: {
@@ -545,6 +578,17 @@ export class DistributorService {
       return { organization, transaction };
     });
 
+    const exposeTempPassword = !hasExplicitPassword && isNonProductionEnv();
+    if (exposeTempPassword) {
+      logDevCandidateCredentials({
+        orgName: organization.name,
+        candidateName: dto.candidateName,
+        email: dto.email,
+        phone: dto.mobile,
+        tempPassword: rawPassword,
+      });
+    }
+
     return {
       success: true,
       message: `Candidate '${dto.candidateName}' onboarded successfully under ${distributor.companyName}`,
@@ -558,6 +602,7 @@ export class DistributorService {
         grossAmount,
         commissionEarned: commissionAmount,
         transactionRef: transaction.transactionRef,
+        ...(exposeTempPassword ? { tempPassword: rawPassword } : {}),
       },
     };
   }

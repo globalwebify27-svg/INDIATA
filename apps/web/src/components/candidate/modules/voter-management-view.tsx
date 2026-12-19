@@ -1231,11 +1231,67 @@ export function VoterManagementView({
     return electors.filter((e) => normalizedAssignedBooths.has(String(e.boothNumber).trim()));
   }, [electors, portalMode, normalizedAssignedBooths]);
 
+  // Filter Form Values (Unified across all 23 Statistic Cards & 9 Advanced Filter Groups)
+  const [filters, setFilters] = useState({
+    deceased: "ALL",
+    hasMobile: "ALL",
+    hasEmail: "ALL",
+    hasNewAddress: "ALL",
+    gender: "ALL",
+    ageMin: "",
+    ageMax: "",
+    agePreset: "ALL",
+    voterName: "",
+    constituencyNo: "ALL",
+    boothNo: "ALL",
+    serialNo: "",
+    houseNumber: "",
+    epicNumber: "",
+    boothStation: "ALL",
+    ward: "ALL",
+    communityGroups: [] as string[],
+    // Candidate 23-card + Mastermind Advanced Filter fields
+    nameAlphabet: "", // "" | "ALL" (sort A-Z) | "A".."Z"
+    prabhaags: [] as string[],
+    gans: [] as string[],
+    parts: [] as string[],
+    hasKaryakarta: false,
+    karyakarta: "",
+    booths: [] as string[],
+    dobMonth: "", // "" | "ALL" (has DOB) | "1".."12"
+    surname: "", // "" | "ALL" (sort by surname) | specific surname
+    votedStatus: "ALL" as "ALL" | "VOTED" | "NON_VOTED",
+    visited: false,
+    favorites: false,
+    helped: false,
+    outside: false,
+    printed: false,
+    hasHouseNo: false,
+    hasScheme: false,
+    householdOnly: false,
+    caste: "ALL",
+    occupation: "ALL",
+    colorCode: "ALL",
+    scheme: "ALL",
+    qualification: "ALL",
+    bloodGroup: "ALL",
+  });
+
   useEffect(() => {
     setCursor(null);
     setNextCursor(null);
     setElectors(IS_DEV_PREVIEW ? SEED_ELECTORS : []);
-  }, [debouncedGlobalSearch, rollRevision]);
+  }, [
+    debouncedGlobalSearch,
+    rollRevision,
+    filters.gender,
+    filters.votedStatus,
+    filters.visited,
+    filters.hasMobile,
+    filters.booths,
+    filters.prabhaags,
+    filters.nameAlphabet,
+  ]);
 
   useEffect(() => {
     if (IS_DEV_PREVIEW) return;
@@ -1244,6 +1300,17 @@ export function VoterManagementView({
     setRollStatus("");
     const query = new URLSearchParams({ limit: "50" });
     if (debouncedGlobalSearch.trim()) query.set("q", debouncedGlobalSearch.trim());
+    if (filters.gender !== "ALL") query.set("gender", filters.gender);
+    if (filters.votedStatus === "VOTED") query.set("isVoted", "true");
+    if (filters.votedStatus === "NON_VOTED") query.set("isVoted", "false");
+    if (filters.visited) query.set("isVisited", "true");
+    if (filters.hasMobile === "YES") query.set("hasMobile", "true");
+    if (filters.hasMobile === "NO") query.set("hasMobile", "false");
+    if (filters.nameAlphabet && filters.nameAlphabet !== "ALL") {
+      query.set("namePrefix", filters.nameAlphabet);
+    }
+    filters.booths.forEach((b) => query.append("boothNumbers", b));
+    filters.prabhaags.forEach((p) => query.append("prabhaags", p));
     if (cursor) query.set("cursorId", cursor);
     apiFetch<{ voters: any[]; meta?: { nextCursorId?: string | null } }>(`/voters?${query}`, { signal: controller.signal })
       .then(({ data, meta }) => {
@@ -1258,7 +1325,18 @@ export function VoterManagementView({
       })
       .finally(() => { if (!controller.signal.aborted) setRollLoading(false); });
     return () => controller.abort();
-  }, [debouncedGlobalSearch, cursor, rollRevision]);
+  }, [
+    debouncedGlobalSearch,
+    cursor,
+    rollRevision,
+    filters.gender,
+    filters.votedStatus,
+    filters.visited,
+    filters.hasMobile,
+    filters.booths,
+    filters.prabhaags,
+    filters.nameAlphabet,
+  ]);
 
   useEffect(() => {
     if (IS_DEV_PREVIEW) return;
@@ -1405,52 +1483,6 @@ export function VoterManagementView({
 
   // Advanced Filters State (Collapsed by default across Candidate & Karyakarta portals)
   const [isFilterPanelOpen, setIsFilterPanelOpen] = useState<boolean>(false);
-
-  // Filter Form Values (Unified across all 23 Statistic Cards & 9 Advanced Filter Groups)
-  const [filters, setFilters] = useState({
-    deceased: "ALL",
-    hasMobile: "ALL",
-    hasEmail: "ALL",
-    hasNewAddress: "ALL",
-    gender: "ALL",
-    ageMin: "",
-    ageMax: "",
-    agePreset: "ALL",
-    voterName: "",
-    constituencyNo: "ALL",
-    boothNo: "ALL",
-    serialNo: "",
-    houseNumber: "",
-    epicNumber: "",
-    boothStation: "ALL",
-    ward: "ALL",
-    communityGroups: [] as string[],
-    // Candidate 23-card + Mastermind Advanced Filter fields
-    nameAlphabet: "", // "" | "ALL" (sort A-Z) | "A".."Z"
-    prabhaags: [] as string[],
-    gans: [] as string[],
-    parts: [] as string[],
-    hasKaryakarta: false,
-    karyakarta: "",
-    booths: [] as string[],
-    dobMonth: "", // "" | "ALL" (has DOB) | "1".."12"
-    surname: "", // "" | "ALL" (sort by surname) | specific surname
-    votedStatus: "ALL" as "ALL" | "VOTED" | "NON_VOTED",
-    visited: false,
-    favorites: false,
-    helped: false,
-    outside: false,
-    printed: false,
-    hasHouseNo: false,
-    hasScheme: false,
-    householdOnly: false,
-    caste: "ALL",
-    occupation: "ALL",
-    colorCode: "ALL",
-    scheme: "ALL",
-    qualification: "ALL",
-    bloodGroup: "ALL",
-  });
 
   // Selection & Pagination
   const [selectedElectors] = useState<string[]>([]);
