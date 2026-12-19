@@ -24,6 +24,8 @@ import { BriefingsModule } from "./modules/briefings/briefings.module";
 import { ComplianceModule } from "./modules/compliance/compliance.module";
 import { PhoneBookModule } from "./modules/phone-book/phone-book.module";
 import { VoiceSyncModule } from "./modules/voice-sync/voice-sync.module";
+import { AiAssistantModule } from "./modules/ai-assistant/ai-assistant.module";
+import { NewVoterRegistrationsModule } from "./modules/new-voter-registrations/new-voter-registrations.module";
 import { SuperAdminModule } from "./modules/superadmin/superadmin.module";
 import { JwtAuthGuard } from "./common/guards/jwt-auth.guard";
 import { RolesGuard } from "./common/guards/roles.guard";
@@ -66,6 +68,8 @@ import { RequestIdMiddleware } from "./common/middleware/request-id.middleware";
     ComplianceModule,
     PhoneBookModule,
     VoiceSyncModule,
+    AiAssistantModule,
+    NewVoterRegistrationsModule,
     SuperAdminModule,
   ],
   providers: [

@@ -1,0 +1,444 @@
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
+import { randomBytes } from "crypto";
+import { PrismaService } from "../../prisma/prisma.service";
+
+export interface UpsertForm6Input {
+  id?: string;
+  status?: "DRAFT" | "SUBMITTED" | "REVIEWED";
+  firstNameEn: string;
+  middleNameEn?: string;
+  lastNameEn: string;
+  firstNameLocal?: string;
+  middleNameLocal?: string;
+  lastNameLocal?: string;
+  relativeType: string;
+  relativeName: string;
+  dob: string;
+  birthVillage?: string;
+  birthDistrict?: string;
+  birthState?: string;
+  gender: string;
+  mobile: string;
+  email?: string;
+  contactBelongsTo?: string;
+  houseNo?: string;
+  streetLocality?: string;
+  townVillage?: string;
+  pincode?: string;
+  addressDistrict?: string;
+  addressState?: string;
+  residingSinceMonth?: string;
+  residingSinceYear?: string;
+  hasAadhaar?: boolean;
+  aadhaarMasked?: string;
+  hasDisability?: boolean;
+  disabilityCategory?: string;
+  disabilityPercentage?: number | null;
+  familyMemberName?: string;
+  familyMemberEpic?: string;
+  photoFileName?: string;
+  photoUrl?: string;
+  ageProofType?: string;
+  ageProofFileName?: string;
+  ageProofUrl?: string;
+  addressProofType?: string;
+  addressProofFileName?: string;
+  addressProofUrl?: string;
+}
+
+export interface Form6QueryInput {
+  search?: string;
+  source?: string;
+  gender?: string;
+  dateRange?: string;
+  status?: string;
+  page?: number;
+  limit?: number;
+}
+
+export function calculateAgeFromDob(dob: string): number {
+  if (!dob) return 0;
+  const birth = new Date(dob);
+  if (Number.isNaN(birth.getTime())) return 0;
+  const today = new Date();
+  let age = today.getFullYear() - birth.getFullYear();
+  const m = today.getMonth() - birth.getMonth();
+  if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) {
+    age--;
+  }
+  return Math.max(0, age);
+}
+
+@Injectable()
+export class NewVoterRegistrationsService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  private maskAadhaar(raw?: string | null, hasAadhaar = true): string | null {
+    if (!hasAadhaar || !raw) return null;
+    const digits = raw.replace(/\D/g, "");
+    if (digits.length < 4) return raw;
+    return `XXXX-XXXX-${digits.slice(-4)}`;
+  }
+
+  private generateApplicationNo(): string {
+    const year = new Date().getFullYear();
+    const rand = Math.floor(100000 + Math.random() * 900000);
+    return `F6-${year}-${rand}`;
+  }
+
+  async ensureRegistrationCode(organizationId: string): Promise<{
+    code: string;
+    organizationName: string;
+    constituencyName: string;
+  }> {
+    const [org, existingLink] = await Promise.all([
+      this.prisma.organization.findUnique({
+        where: { id: organizationId },
+        select: {
+          id: true,
+          name: true,
+          slug: true,
+          constituencyName: true,
+        },
+      }),
+      this.prisma.newVoterRegistrationLink.findUnique({
+        where: { organizationId },
+        select: { code: true },
+      }),
+    ]);
+
+    if (!org) {
+      throw new NotFoundException("Candidate organization not found.");
+    }
+
+    if (existingLink?.code) {
+      return {
+        code: existingLink.code,
+        organizationName: org.name,
+        constituencyName: org.constituencyName,
+      };
+    }
+
+    const baseSlug = (org.slug || "cand")
+      .replace(/[^a-z0-9]/gi, "")
+      .toLowerCase()
+      .slice(0, 12);
+    const code = `${baseSlug}-${randomBytes(4).toString("hex")}`;
+
+    await this.prisma.newVoterRegistrationLink.create({
+      data: {
+        organizationId: org.id,
+        code,
+      },
+    });
+
+    return {
+      code,
+      organizationName: org.name,
+      constituencyName: org.constituencyName,
+    };
+  }
+
+  async getPublicContext(code: string) {
+    const link = await this.prisma.newVoterRegistrationLink.findUnique({
+      where: { code },
+      include: {
+        organization: {
+          select: {
+            id: true,
+            name: true,
+            constituencyName: true,
+            state: true,
+            district: true,
+            electionType: true,
+          },
+        },
+      },
+    });
+
+    if (!link?.organization) {
+      throw new NotFoundException("Invalid or expired Form 6 registration link.");
+    }
+
+    return {
+      ...link.organization,
+      voterRegistrationCode: link.code,
+    };
+  }
+
+  async listAndStats(organizationId: string, query: Form6QueryInput) {
+    const page = Math.max(1, Number(query.page || 1));
+    const limit = Math.min(100, Math.max(1, Number(query.limit || 20)));
+    const skip = (page - 1) * limit;
+
+    const where: Record<string, any> = { organizationId };
+
+    if (query.source && query.source !== "ALL") {
+      where.source = query.source;
+    }
+    if (query.gender && query.gender !== "ALL") {
+      where.gender = query.gender;
+    }
+    if (query.status && query.status !== "ALL") {
+      where.status = query.status;
+    } else {
+      where.status = { not: "ARCHIVED" };
+    }
+
+    if (query.dateRange && query.dateRange !== "ALL") {
+      const now = new Date();
+      let from: Date | null = null;
+      if (query.dateRange === "7D") {
+        from = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+      } else if (query.dateRange === "30D") {
+        from = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+      } else if (query.dateRange === "THIS_MONTH") {
+        from = new Date(now.getFullYear(), now.getMonth(), 1);
+      }
+      if (from) {
+        where.submittedAt = { gte: from };
+      }
+    }
+
+    if (query.search && query.search.trim()) {
+      const term = query.search.trim();
+      where.OR = [
+        { firstNameEn: { contains: term } },
+        { lastNameEn: { contains: term } },
+        { mobile: { contains: term } },
+        { applicationNo: { contains: term } },
+        { familyMemberEpic: { contains: term } },
+      ];
+    }
+
+    const now = new Date();
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+    const [
+      filteredTotal,
+      items,
+      totalSubmitted,
+      viaLinkCount,
+      manualCount,
+      thisMonthCount,
+      todayCount,
+      shareInfo,
+    ] = await Promise.all([
+      this.prisma.newVoterRegistration.count({ where }),
+      this.prisma.newVoterRegistration.findMany({
+        where,
+        orderBy: { submittedAt: "desc" },
+        skip,
+        take: limit,
+      }),
+      this.prisma.newVoterRegistration.count({
+        where: { organizationId, status: { not: "DRAFT" } },
+      }),
+      this.prisma.newVoterRegistration.count({
+        where: { organizationId, source: "LINK", status: { not: "DRAFT" } },
+      }),
+      this.prisma.newVoterRegistration.count({
+        where: { organizationId, source: "MANUAL", status: { not: "DRAFT" } },
+      }),
+      this.prisma.newVoterRegistration.count({
+        where: {
+          organizationId,
+          status: { not: "DRAFT" },
+          submittedAt: { gte: monthStart },
+        },
+      }),
+      this.prisma.newVoterRegistration.count({
+        where: {
+          organizationId,
+          status: { not: "DRAFT" },
+          submittedAt: { gte: dayStart },
+        },
+      }),
+      this.ensureRegistrationCode(organizationId),
+    ]);
+
+    const viaLinkPercentage =
+      totalSubmitted > 0 ? Math.round((viaLinkCount / totalSubmitted) * 100) : 0;
+
+    return {
+      items,
+      meta: {
+        total: filteredTotal,
+        page,
+        limit,
+        totalPages: Math.max(1, Math.ceil(filteredTotal / limit)),
+      },
+      kpis: {
+        totalNewVoters: totalSubmitted,
+        viaLinkCount,
+        viaLinkPercentage,
+        manualCount,
+        thisMonthCount,
+        todayCount,
+      },
+      shareCode: shareInfo.code,
+    };
+  }
+
+  private validateSubmittedRegistration(dto: UpsertForm6Input) {
+    if (!dto.firstNameEn?.trim() || !dto.lastNameEn?.trim()) {
+      throw new BadRequestException("Applicant first name and surname are required.");
+    }
+    if (!dto.relativeName?.trim()) {
+      throw new BadRequestException("Relative name is required.");
+    }
+    const age = calculateAgeFromDob(dto.dob);
+    if (age < 18) {
+      throw new BadRequestException("Applicant must be at least 18 years old for Form 6.");
+    }
+    if (!/^\d{10}$/.test((dto.mobile || "").replace(/\D/g, "").slice(-10))) {
+      throw new BadRequestException("Please enter a valid 10-digit mobile number.");
+    }
+  }
+
+  async createOrSave(
+    organizationId: string,
+    source: "MANUAL" | "LINK",
+    dto: UpsertForm6Input,
+    submittedByUserId?: string,
+  ) {
+    const status = dto.status || "SUBMITTED";
+    if (status !== "DRAFT") {
+      this.validateSubmittedRegistration(dto);
+    }
+
+    const hasAadhaar = dto.hasAadhaar ?? true;
+    const aadhaarMasked = this.maskAadhaar(dto.aadhaarMasked, hasAadhaar);
+
+    if (dto.id) {
+      const existing = await this.prisma.newVoterRegistration.findFirst({
+        where: { id: dto.id, organizationId },
+      });
+      if (!existing) {
+        throw new NotFoundException("Registration record not found.");
+      }
+      return this.prisma.newVoterRegistration.update({
+        where: { id: existing.id },
+        data: {
+          status,
+          firstNameEn: dto.firstNameEn.trim(),
+          middleNameEn: dto.middleNameEn?.trim() || null,
+          lastNameEn: dto.lastNameEn.trim(),
+          firstNameLocal: dto.firstNameLocal?.trim() || null,
+          middleNameLocal: dto.middleNameLocal?.trim() || null,
+          lastNameLocal: dto.lastNameLocal?.trim() || null,
+          relativeType: dto.relativeType || "Father",
+          relativeName: dto.relativeName.trim(),
+          dob: dto.dob,
+          birthVillage: dto.birthVillage?.trim() || null,
+          birthDistrict: dto.birthDistrict?.trim() || null,
+          birthState: dto.birthState?.trim() || null,
+          gender: dto.gender || "Male",
+          mobile: dto.mobile.trim(),
+          email: dto.email?.trim() || null,
+          contactBelongsTo: dto.contactBelongsTo || "Self",
+          houseNo: dto.houseNo?.trim() || null,
+          streetLocality: dto.streetLocality?.trim() || null,
+          townVillage: dto.townVillage?.trim() || null,
+          pincode: dto.pincode?.trim() || null,
+          addressDistrict: dto.addressDistrict?.trim() || null,
+          addressState: dto.addressState?.trim() || null,
+          residingSinceMonth: dto.residingSinceMonth || null,
+          residingSinceYear: dto.residingSinceYear || null,
+          hasAadhaar,
+          aadhaarMasked,
+          hasDisability: Boolean(dto.hasDisability),
+          disabilityCategory: dto.hasDisability ? dto.disabilityCategory || null : null,
+          disabilityPercentage: dto.hasDisability
+            ? dto.disabilityPercentage ?? null
+            : null,
+          familyMemberName: dto.familyMemberName?.trim() || null,
+          familyMemberEpic: dto.familyMemberEpic?.trim() || null,
+          photoFileName: dto.photoFileName || null,
+          photoUrl: dto.photoUrl || null,
+          ageProofType: dto.ageProofType || null,
+          ageProofFileName: dto.ageProofFileName || null,
+          ageProofUrl: dto.ageProofUrl || null,
+          addressProofType: dto.addressProofType || null,
+          addressProofFileName: dto.addressProofFileName || null,
+          addressProofUrl: dto.addressProofUrl || null,
+          ...(status !== "DRAFT" ? { submittedAt: new Date() } : {}),
+        },
+      });
+    }
+
+    return this.prisma.newVoterRegistration.create({
+      data: {
+        applicationNo: this.generateApplicationNo(),
+        organizationId,
+        source,
+        status,
+        submittedByUserId: submittedByUserId || null,
+        firstNameEn: dto.firstNameEn.trim() || "Draft",
+        middleNameEn: dto.middleNameEn?.trim() || null,
+        lastNameEn: dto.lastNameEn.trim() || "Applicant",
+        firstNameLocal: dto.firstNameLocal?.trim() || null,
+        middleNameLocal: dto.middleNameLocal?.trim() || null,
+        lastNameLocal: dto.lastNameLocal?.trim() || null,
+        relativeType: dto.relativeType || "Father",
+        relativeName: dto.relativeName?.trim() || "",
+        dob: dto.dob || "",
+        birthVillage: dto.birthVillage?.trim() || null,
+        birthDistrict: dto.birthDistrict?.trim() || null,
+        birthState: dto.birthState?.trim() || null,
+        gender: dto.gender || "Male",
+        mobile: dto.mobile?.trim() || "",
+        email: dto.email?.trim() || null,
+        contactBelongsTo: dto.contactBelongsTo || "Self",
+        houseNo: dto.houseNo?.trim() || null,
+        streetLocality: dto.streetLocality?.trim() || null,
+        townVillage: dto.townVillage?.trim() || null,
+        pincode: dto.pincode?.trim() || null,
+        addressDistrict: dto.addressDistrict?.trim() || null,
+        addressState: dto.addressState?.trim() || null,
+        residingSinceMonth: dto.residingSinceMonth || null,
+        residingSinceYear: dto.residingSinceYear || null,
+        hasAadhaar,
+        aadhaarMasked,
+        hasDisability: Boolean(dto.hasDisability),
+        disabilityCategory: dto.hasDisability ? dto.disabilityCategory || null : null,
+        disabilityPercentage: dto.hasDisability
+          ? dto.disabilityPercentage ?? null
+          : null,
+        familyMemberName: dto.familyMemberName?.trim() || null,
+        familyMemberEpic: dto.familyMemberEpic?.trim() || null,
+        photoFileName: dto.photoFileName || null,
+        photoUrl: dto.photoUrl || null,
+        ageProofType: dto.ageProofType || null,
+        ageProofFileName: dto.ageProofFileName || null,
+        ageProofUrl: dto.ageProofUrl || null,
+        addressProofType: dto.addressProofType || null,
+        addressProofFileName: dto.addressProofFileName || null,
+        addressProofUrl: dto.addressProofUrl || null,
+      },
+    });
+  }
+
+  async submitPublic(code: string, dto: UpsertForm6Input) {
+    const org = await this.getPublicContext(code);
+    return this.createOrSave(org.id, "LINK", {
+      ...dto,
+      status: "SUBMITTED",
+    });
+  }
+
+  async findOne(organizationId: string, id: string) {
+    const rec = await this.prisma.newVoterRegistration.findFirst({
+      where: { id, organizationId },
+    });
+    if (!rec) {
+      throw new NotFoundException("Form 6 registration record not found.");
+    }
+    return rec;
+  }
+}

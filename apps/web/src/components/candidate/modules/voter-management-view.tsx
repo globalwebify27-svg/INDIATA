@@ -32,6 +32,7 @@ import {
   Home,
   Gift,
   AlertCircle,
+  Mic,
 } from "lucide-react";
 import { useToast } from "@/context/toast-context";
 import { apiFetch } from "@/lib/api-client";
@@ -1216,7 +1217,84 @@ export function VoterManagementView({
   // Global Search State (debounced 350ms for 22-30L backend queries)
   const [globalSearch, setGlobalSearch] = useState<string>("");
   const debouncedGlobalSearch = useDebouncedValue(globalSearch, 350);
+  const [isSearchListening, setIsSearchListening] = useState<boolean>(false);
+  const searchRecognitionRef = useRef<any>(null);
   const [isBulkImportOpen, setIsBulkImportOpen] = useState<boolean>(false);
+
+  const handleVoiceSearchToggle = () => {
+    if (typeof window === "undefined") return;
+
+    if (isSearchListening && searchRecognitionRef.current) {
+      try {
+        searchRecognitionRef.current.stop();
+      } catch {
+        // Ignore stop errors
+      }
+      setIsSearchListening(false);
+      return;
+    }
+
+    const SpeechRec =
+      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+
+    if (!SpeechRec) {
+      showToast(
+        "warning",
+        "Voice Search Unavailable",
+        "Your browser does not support voice recognition. Please type the voter name or EPIC."
+      );
+      return;
+    }
+
+    try {
+      const recognition = new SpeechRec();
+      searchRecognitionRef.current = recognition;
+      recognition.lang = "en-IN";
+      recognition.interimResults = true;
+      recognition.maxAlternatives = 1;
+
+      recognition.onstart = () => {
+        setIsSearchListening(true);
+      };
+
+      recognition.onresult = (event: any) => {
+        const transcript = Array.from(event.results || [])
+          .map((res: any) => res?.[0]?.transcript || "")
+          .join(" ")
+          .trim();
+        if (transcript) {
+          setGlobalSearch(transcript);
+          setCurrentPage(1);
+        }
+      };
+
+      recognition.onerror = (event: any) => {
+        setIsSearchListening(false);
+        if (event?.error !== "aborted") {
+          showToast(
+            "warning",
+            "Voice Capture Stopped",
+            event?.error === "not-allowed"
+              ? "Microphone permission was denied. Please allow mic access."
+              : "Could not capture voice input clearly. Please try again."
+          );
+        }
+      };
+
+      recognition.onend = () => {
+        setIsSearchListening(false);
+      };
+
+      recognition.start();
+    } catch {
+      setIsSearchListening(false);
+      showToast(
+        "error",
+        "Microphone Error",
+        "Unable to start microphone search."
+      );
+    }
+  };
 
   // Normalize assigned booths for strict Karyakarta booth-level scoping
   const normalizedAssignedBooths = useMemo(() => {
@@ -3797,25 +3875,51 @@ export function VoterManagementView({
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
-            placeholder="Search voters..."
+            placeholder={
+              isSearchListening
+                ? "Listening... speak voter name or EPIC..."
+                : "Search voters..."
+            }
             value={globalSearch}
             onChange={(e) => {
               setGlobalSearch(e.target.value);
               setCurrentPage(1);
             }}
-            className="w-full pl-10 pr-9 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs placeholder:text-slate-400 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-xs"
+            className={`w-full pl-10 ${
+              globalSearch ? "pr-16" : "pr-10"
+            } py-2 bg-white dark:bg-slate-900 border ${
+              isSearchListening
+                ? "border-rose-400 ring-2 ring-rose-500/30"
+                : "border-slate-200 dark:border-slate-800"
+            } rounded-xl text-xs placeholder:text-slate-400 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-xs`}
           />
           {globalSearch && (
             <button
+              type="button"
               onClick={() => {
                 setGlobalSearch("");
                 setCurrentPage(1);
               }}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-0.5 cursor-pointer"
+              title="Clear search"
+              aria-label="Clear search"
+              className="absolute right-9 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
             </button>
           )}
+          <button
+            type="button"
+            onClick={handleVoiceSearchToggle}
+            title={isSearchListening ? "Stop voice search" : "Search voter by voice"}
+            aria-label={isSearchListening ? "Stop voice search" : "Search voter by voice"}
+            className={`absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-lg transition-colors cursor-pointer ${
+              isSearchListening
+                ? "bg-rose-500 text-white animate-pulse shadow-xs"
+                : "text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-slate-800"
+            }`}
+          >
+            <Mic className="w-3.5 h-3.5" />
+          </button>
         </div>
 
         {/* Single Full-Width "Advanced Filters" Toggle Button */}

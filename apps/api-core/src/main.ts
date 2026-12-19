@@ -2,7 +2,9 @@ import { NestFactory } from "@nestjs/core";
 import { Logger } from "@nestjs/common";
 import helmet from "helmet";
 import compression from "compression";
-import { json, urlencoded } from "express";
+import { json, static as expressStatic, urlencoded } from "express";
+import { existsSync, mkdirSync } from "fs";
+import { join } from "path";
 import { AppModule } from "./app.module";
 import { env } from "./config/env.config";
 
@@ -24,6 +26,13 @@ async function bootstrap(): Promise<void> {
   );
   app.use(json({ limit: "10mb" }));
   app.use(urlencoded({ extended: true, limit: "10mb" }));
+
+  // Serve local uploaded Form 6 documents & photos (testing / local storage)
+  const uploadsDir = join(process.cwd(), "uploads");
+  if (!existsSync(uploadsDir)) {
+    mkdirSync(uploadsDir, { recursive: true });
+  }
+  app.use("/uploads", expressStatic(uploadsDir));
 
   // CORS Configuration
   const allowedOrigins = env.CORS_ORIGIN.split(",").map((origin) =>

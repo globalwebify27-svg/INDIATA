@@ -36,6 +36,14 @@ const VoterManagementView = dynamic(
   { loading: () => <ModuleLoadingSkeleton /> },
 );
 
+const NewVoterRegistrationView = dynamic(
+  () =>
+    import(
+      "@/components/candidate/modules/new-voter-registration/new-voter-registration-view"
+    ).then((m) => m.NewVoterRegistrationView),
+  { loading: () => <ModuleLoadingSkeleton /> },
+);
+
 const KaryakartaWorkforceView = dynamic(
   () =>
     import("@/components/candidate/modules/karyakarta-workforce-view").then(
@@ -113,6 +121,14 @@ const CampaignControlView = dynamic(
     import("@/components/candidate/modules/campaign-control-view").then(
       (m) => m.CampaignControlView,
     ),
+  { loading: () => <ModuleLoadingSkeleton /> },
+);
+
+const GeoFencingCampaignView = dynamic(
+  () =>
+    import(
+      "@/components/candidate/modules/campaigns/geo-fencing-campaign-view"
+    ).then((m) => m.GeoFencingCampaignView),
   { loading: () => <ModuleLoadingSkeleton /> },
 );
 
@@ -227,6 +243,10 @@ export default function CandidateDynamicModulePage() {
     return <PreviousElectionStrategyView />;
   }
 
+  if (pathname.includes("/new-voter-registration")) {
+    return <NewVoterRegistrationView />;
+  }
+
   if (
     pathname.includes("/voters") ||
     pathname.includes("/households") ||
@@ -273,6 +293,10 @@ export default function CandidateDynamicModulePage() {
 
   if (pathname.includes("/office") || pathname.includes("/tickets")) {
     return <OfficeTicketsView />;
+  }
+
+  if (pathname.includes("/campaigns/geo-fencing")) {
+    return <GeoFencingCampaignView />;
   }
 
   if (pathname.includes("/campaigns") || pathname.includes("/ai")) {

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo, useEffect } from "react";
+import Link from "next/link";
 import {
   Megaphone,
   CreditCard,
@@ -17,6 +18,7 @@ import {
   Layers,
   User,
   ShieldCheck,
+  MapPin,
 } from "lucide-react";
 import { useToast } from "@/context/toast-context";
 import { apiFetch } from "@/lib/api-client";
@@ -557,34 +559,45 @@ export function CampaignControlView() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          {/* Request Quota Button (navigates smoothly to Quota Plans) */}
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab("BILLING");
-              setTimeout(() => {
-                document.getElementById("quota-packages-section")?.scrollIntoView({ behavior: "smooth" });
-              }, 80);
-            }}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200 transition cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5 text-blue-600" />
-            <span>+ Request Quota</span>
-          </button>
+        <div className="flex flex-col items-stretch sm:items-end gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2.5">
+            {/* Request Quota Button (navigates smoothly to Quota Plans) */}
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab("BILLING");
+                setTimeout(() => {
+                  document.getElementById("quota-packages-section")?.scrollIntoView({ behavior: "smooth" });
+                }, 80);
+              }}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200 transition cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5 text-blue-600" />
+              <span>+ Request Quota</span>
+            </button>
 
-          {/* Generate Campaign Primary Button */}
-          <button
-            type="button"
-            onClick={() => {
-              setShowGenerateModal(true);
-              setWizardStep(1);
-            }}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 shadow-sm transition cursor-pointer"
+            {/* Generate Campaign Primary Button */}
+            <button
+              type="button"
+              onClick={() => {
+                setShowGenerateModal(true);
+                setWizardStep(1);
+              }}
+              className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 shadow-sm transition cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>+ Generate Campaign</span>
+            </button>
+          </div>
+
+          {/* Geo Fencing Campaign Button (directly below + Generate Campaign) */}
+          <Link
+            href="/candidate/campaigns/geo-fencing"
+            className="flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 shadow-2xs transition cursor-pointer"
           >
-            <Plus className="w-4 h-4" />
-            <span>+ Generate Campaign</span>
-          </button>
+            <MapPin className="w-3.5 h-3.5 text-indigo-600" />
+            <span>Geo Fencing campaign</span>
+          </Link>
         </div>
       </div>
 

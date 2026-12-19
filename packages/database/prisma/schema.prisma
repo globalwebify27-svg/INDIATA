@@ -395,6 +395,8 @@ model Organization {
   lowCrowdAlertRecipients   LowCrowdAlertRecipient[]
   phoneBookContacts         PhoneBookContact[]
   phoneBookSyncLogs         PhoneBookSyncLog[]
+  newVoterRegistrations     NewVoterRegistration[]
+  newVoterRegistrationLink  NewVoterRegistrationLink?
   
   createdAt             DateTime               @default(now())
   updatedAt             DateTime               @updatedAt
@@ -1960,4 +1962,83 @@ model PhoneBookSyncLog {
 
   @@index([organizationId, ownerUserId, syncedAt], map: "pbsl_org_owner_sync_idx")
   @@map("phone_book_sync_logs")
+}
+
+// =============================================================
+// NEW VOTER REGISTRATION (FORM 6) APPLICATIONS
+// =============================================================
+
+model NewVoterRegistration {
+  id                   String       @id @default(uuid()) @db.VarChar(36)
+  applicationNo        String       @unique @db.VarChar(32)
+  organizationId       String       @db.VarChar(36)
+  organization         Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  source               String       @default("MANUAL") @db.VarChar(20)
+  status               String       @default("SUBMITTED") @db.VarChar(20)
+  submittedByUserId    String?      @db.VarChar(36)
+
+  // Step 1: Personal & Contact Information
+  firstNameEn          String       @db.VarChar(100)
+  middleNameEn         String?      @db.VarChar(100)
+  lastNameEn           String       @db.VarChar(100)
+  firstNameLocal       String?      @db.VarChar(100)
+  middleNameLocal      String?      @db.VarChar(100)
+  lastNameLocal        String?      @db.VarChar(100)
+  relativeType         String       @default("Father") @db.VarChar(30)
+  relativeName         String       @db.VarChar(150)
+  dob                  String       @db.VarChar(20)
+  birthVillage         String?      @db.VarChar(100)
+  birthDistrict        String?      @db.VarChar(100)
+  birthState           String?      @db.VarChar(100)
+  gender               String       @default("Male") @db.VarChar(20)
+  mobile               String       @db.VarChar(20)
+  email                String?      @db.VarChar(120)
+  contactBelongsTo     String       @default("Self") @db.VarChar(20)
+
+  // Step 2: Residential Address & Additional Details
+  houseNo              String?      @db.VarChar(100)
+  streetLocality       String?      @db.VarChar(150)
+  townVillage          String?      @db.VarChar(100)
+  pincode              String?      @db.VarChar(12)
+  addressDistrict      String?      @db.VarChar(100)
+  addressState         String?      @db.VarChar(100)
+  residingSinceMonth   String?      @db.VarChar(20)
+  residingSinceYear    String?      @db.VarChar(10)
+  hasAadhaar           Boolean      @default(true)
+  aadhaarMasked        String?      @db.VarChar(20)
+  hasDisability        Boolean      @default(false)
+  disabilityCategory   String?      @db.VarChar(80)
+  disabilityPercentage Int?
+  familyMemberName     String?      @db.VarChar(150)
+  familyMemberEpic     String?      @db.VarChar(30)
+
+  // Step 3: Document Uploads (External / Static URLs)
+  photoFileName        String?      @db.VarChar(200)
+  photoUrl             String?      @db.VarChar(500)
+  ageProofType         String?      @db.VarChar(80)
+  ageProofFileName     String?      @db.VarChar(200)
+  ageProofUrl          String?      @db.VarChar(500)
+  addressProofType     String?      @db.VarChar(100)
+  addressProofFileName String?      @db.VarChar(200)
+  addressProofUrl      String?      @db.VarChar(500)
+
+  submittedAt          DateTime     @default(now())
+  createdAt            DateTime     @default(now())
+  updatedAt            DateTime     @updatedAt
+
+  @@index([organizationId, status, submittedAt], map: "nvr_org_status_sub_idx")
+  @@index([organizationId, source], map: "nvr_org_source_idx")
+  @@index([organizationId, gender], map: "nvr_org_gender_idx")
+  @@map("new_voter_registrations")
+}
+
+model NewVoterRegistrationLink {
+  id             String       @id @default(uuid()) @db.VarChar(36)
+  organizationId String       @unique @db.VarChar(36)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  code           String       @unique @db.VarChar(32)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@map("new_voter_registration_links")
 }

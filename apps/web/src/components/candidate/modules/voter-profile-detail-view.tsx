@@ -59,7 +59,17 @@ import {
   ConductSurveyModal,
   type ConductSurveySubmission,
 } from "./voter-profile/conduct-survey-modal";
-import { VoterSlipPreviewModal } from "./voter-profile/voter-slip-preview-modal";
+import {
+  VoterSlipPreviewModal,
+  type SlipModalFlowMode,
+} from "./voter-profile/voter-slip-preview-modal";
+import {
+  type PrintSlipOption,
+  type SlipFamilyTarget,
+  type WhatsAppSlipOption,
+  dataUrlToFile,
+  triggerDataUrlDownload,
+} from "@/lib/voter-slip-generator";
 
 export interface LinkedFamilyMemberItem {
   id: string;
@@ -196,6 +206,7 @@ export function VoterProfileDetailView({
   const [isAddNoteModalOpen, setIsAddNoteModalOpen] = useState(false);
   const [isConductSurveyModalOpen, setIsConductSurveyModalOpen] = useState(false);
   const [isSlipPreviewOpen, setIsSlipPreviewOpen] = useState(false);
+  const [slipModalFlow, setSlipModalFlow] = useState<SlipModalFlowMode>("WHATSAPP");
 
   // Voice Auto-Fill Assistant State (Testing-friendly + future GEMINI_API_KEY ready)
   const [isVoiceModalOpen, setIsVoiceModalOpen] = useState(false);
@@ -977,15 +988,104 @@ export function VoterProfileDetailView({
     );
   };
 
-  const handleSlipWhatsAppSend = () => {
+  const recordSlipDispatchCount = async (
+    targets: SlipFamilyTarget[],
+    channel: "WHATSAPP_DIGITAL" | "THERMAL_58MM",
+    status: "DELIVERED" | "PRINTED"
+  ) => {
+    const ids = targets.map((t) => t.id).filter(Boolean);
+    if (ids.length === 0) return;
+
+    try {
+      if (ids.length > 1) {
+        await apiFetch("/slips/dispatch-bulk", {
+          method: "POST",
+          body: JSON.stringify({ voterIds: ids, channel, status }),
+        });
+      } else {
+        await apiFetch("/slips/dispatch", {
+          method: "POST",
+          body: JSON.stringify({ voterId: ids[0], channel, status }),
+        });
+      }
+    } catch {
+      // Offline / mock fallback remains functional
+    }
+  };
+
+  const handleSlipWhatsAppSend = async (
+    option: WhatsAppSlipOption,
+    targets: SlipFamilyTarget[],
+    payload: { textMessage?: string; imageDataUrl?: string }
+  ) => {
+    const dispatchCount = targets.length;
+    await recordSlipDispatchCount(targets, "WHATSAPP_DIGITAL", "DELIVERED");
+
+    const digits = (primaryPhone || "").replace(/[^0-9]/g, "");
+    const normalizedPhone = digits.length === 10 ? `91${digits}` : digits;
+
+    if (typeof window !== "undefined") {
+      if ((option === "IMAGE" || option === "TEXT_IMAGE") && payload.imageDataUrl) {
+        const file = await dataUrlToFile(
+          payload.imageDataUrl,
+          `voter-slip-${voter.epicNumber}.png`
+        );
+        const nav = navigator as Navigator & {
+          canShare?: (data?: ShareData) => boolean;
+        };
+        if (file && nav.share && nav.canShare?.({ files: [file] })) {
+          try {
+            await nav.share({
+              files: [file],
+              title: `Voter Slip - ${voter.fullName}`,
+              text: payload.textMessage,
+            });
+          } catch {
+            triggerDataUrlDownload(
+              payload.imageDataUrl,
+              `voter-slip-${voter.epicNumber}.png`
+            );
+          }
+        } else {
+          triggerDataUrlDownload(
+            payload.imageDataUrl,
+            `voter-slip-${voter.epicNumber}.png`
+          );
+          if (normalizedPhone) {
+            const textParam = payload.textMessage
+              ? `?text=${encodeURIComponent(payload.textMessage)}`
+              : "";
+            window.open(`https://wa.me/${normalizedPhone}${textParam}`, "_blank");
+          }
+        }
+      } else if (payload.textMessage && normalizedPhone) {
+        window.open(
+          `https://wa.me/${normalizedPhone}?text=${encodeURIComponent(payload.textMessage)}`,
+          "_blank"
+        );
+      }
+    }
+
+    const modeLabel =
+      option === "FAMILY"
+        ? `Family Slip Generation (${dispatchCount} members)`
+        : option === "TEXT"
+        ? "Text Slip Generation"
+        : option === "IMAGE"
+        ? "Image Slip Generation"
+        : "Text & Image Slip Generation";
+
     setDynamicTimelineItems((prev) => [
       {
         id: `tl-slip-${Date.now()}`,
-        title: "Digital Voter Slip Sent via WhatsApp",
+        title: `WhatsApp Voter Slip Sent (${modeLabel})`,
         tag: "SLIP",
         timestamp: new Date().toLocaleString("en-IN"),
-        description: `Bilingual voter slip (Booth #${boothNumber}, Part ${partNumber}, Sr #${serialNumber}) sent to ${primaryPhone}.`,
-        actor: "WhatsApp Campaign Dispatch",
+        description: `${modeLabel} sent to ${primaryPhone}. Slips distributed count incremented by +${dispatchCount}.`,
+        actor:
+          portalMode === "KARYAKARTA"
+            ? "Karyakarta WhatsApp Dispatch"
+            : "WhatsApp Campaign Dispatch",
         dotColor: "bg-emerald-600",
       },
       ...prev,
@@ -993,15 +1093,70 @@ export function VoterProfileDetailView({
     appendCandidateAuditEvent({
       module: "Total Voters",
       action: "SEND_VOTER_SLIP_WHATSAPP",
-      operationDescription: `Sent bilingual Voter Slip on WhatsApp to ${voter.fullName} (${primaryPhone})`,
-      relatedRecord: `EPIC ${voter.epicNumber}`,
+      operationDescription: `Sent ${modeLabel} on WhatsApp for ${voter.fullName} (${primaryPhone})`,
+      relatedRecord: `EPIC ${voter.epicNumber} • +${dispatchCount} slip(s)`,
       auditType: "VOTER_SLIP_WHATSAPP",
-      sourceCategory: "CANDIDATE_PORTAL",
-      details: `Delivered voter slip preview Card (Booth #${boothNumber}, Serial #${serialNumber}) to ${primaryPhone}.`,
+      sourceCategory:
+        portalMode === "KARYAKARTA" ? "KARYAKARTA_APP" : "CANDIDATE_PORTAL",
+      details: `${modeLabel} delivered to ${primaryPhone}. Distributed count +${dispatchCount}.`,
       feedTag: "SLIP",
       feedLocation: `Booth #${boothNumber}`,
     });
-    showToast("success", "Slip Sent on WhatsApp", `Digital voter slip delivered to ${primaryPhone}.`);
+    showToast(
+      "success",
+      "Slip Sent on WhatsApp",
+      `${modeLabel} delivered (+${dispatchCount} slip${dispatchCount > 1 ? "s" : ""} counted).`
+    );
+    setIsSlipPreviewOpen(false);
+  };
+
+  const handlePrintVoterSlip = async (
+    option: PrintSlipOption,
+    targets: SlipFamilyTarget[]
+  ) => {
+    const printCount = targets.length;
+    await recordSlipDispatchCount(targets, "THERMAL_58MM", "PRINTED");
+    if (typeof window !== "undefined") {
+      window.print();
+    }
+
+    const modeLabel =
+      option === "FAMILY"
+        ? `Print Family Slips (${printCount} members)`
+        : "Print Individual Slip";
+
+    setDynamicTimelineItems((prev) => [
+      {
+        id: `tl-print-${Date.now()}`,
+        title: `Voter Slip Printed (${modeLabel})`,
+        tag: "SLIP",
+        timestamp: new Date().toLocaleString("en-IN"),
+        description: `${modeLabel} for Booth #${boothNumber} (+${printCount} slip(s)).`,
+        actor:
+          portalMode === "KARYAKARTA"
+            ? "Karyakarta Slip Print"
+            : "Candidate Portal Print",
+        dotColor: "bg-blue-600",
+      },
+      ...prev,
+    ]);
+    appendCandidateAuditEvent({
+      module: "Total Voters",
+      action: "PRINT_VOTER_SLIP",
+      operationDescription: `${modeLabel} for ${voter.fullName}`,
+      relatedRecord: `EPIC ${voter.epicNumber} • +${printCount} slip(s)`,
+      auditType: "VOTER_SLIP_WHATSAPP",
+      sourceCategory:
+        portalMode === "KARYAKARTA" ? "KARYAKARTA_APP" : "CANDIDATE_PORTAL",
+      details: `${modeLabel} printed from Central Voter Profile.`,
+      feedTag: "SLIP",
+      feedLocation: `Booth #${boothNumber}`,
+    });
+    showToast(
+      "success",
+      "Printing Voter Slip",
+      `${modeLabel} prepared (+${printCount} slip${printCount > 1 ? "s" : ""} recorded).`
+    );
     setIsSlipPreviewOpen(false);
   };
 
@@ -1604,26 +1759,36 @@ export function VoterProfileDetailView({
 
           {/* 8. Print Voter Slip */}
           <div
-            onClick={() => (onOpenExternalSlip ? onOpenExternalSlip() : setIsSlipPreviewOpen(true))}
+            onClick={() => {
+              if (onOpenExternalSlip) {
+                onOpenExternalSlip();
+              } else {
+                setSlipModalFlow("PRINT");
+                setIsSlipPreviewOpen(true);
+              }
+            }}
             className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-blue-400 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 transition cursor-pointer text-center group"
           >
             <div className="w-9 h-9 mx-auto rounded-xl bg-blue-100 dark:bg-blue-950 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
               <Printer className="w-4 h-4" />
             </div>
             <div className="font-bold text-xs text-slate-900 dark:text-white">Print Voter Slip</div>
-            <div className="text-[10px] text-slate-400 mt-0.5">Official card</div>
+            <div className="text-[10px] text-slate-400 mt-0.5">Individual / Family</div>
           </div>
 
           {/* 9. Slip on WhatsApp */}
           <div
-            onClick={() => setIsSlipPreviewOpen(true)}
+            onClick={() => {
+              setSlipModalFlow("WHATSAPP");
+              setIsSlipPreviewOpen(true);
+            }}
             className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-indigo-400 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 transition cursor-pointer text-center group"
           >
             <div className="w-9 h-9 mx-auto rounded-xl bg-indigo-100 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
               <QrCode className="w-4 h-4" />
             </div>
             <div className="font-bold text-xs text-slate-900 dark:text-white">Slip on WhatsApp</div>
-            <div className="text-[10px] text-slate-400 mt-0.5">Digital delivery</div>
+            <div className="text-[10px] text-slate-400 mt-0.5">Family / Text / Image</div>
           </div>
 
           {/* 10. Booth on WhatsApp (Highlighted in warm yellow as shown in screenshot) */}
@@ -3069,13 +3234,12 @@ export function VoterProfileDetailView({
 
       <VoterSlipPreviewModal
         isOpen={isSlipPreviewOpen}
+        initialFlow={slipModalFlow}
         onClose={() => setIsSlipPreviewOpen(false)}
         voter={voter}
+        familyMembers={familyMembers}
         primaryPhone={primaryPhone}
-        onPrintSlip={() => {
-          if (typeof window !== "undefined") window.print();
-          showToast("success", "Printing Voter Slip", `Prepared print slip for ${voter.fullName}.`);
-        }}
+        onPrintSlip={handlePrintVoterSlip}
         onSendWhatsApp={handleSlipWhatsAppSend}
       />
 

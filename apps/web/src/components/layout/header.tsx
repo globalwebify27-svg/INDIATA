@@ -21,6 +21,7 @@ import {
 import { useAuth } from "@/context/auth-context";
 import { useTheme } from "@/context/theme-context";
 import { useToast } from "@/context/toast-context";
+import { GlobalAiModeModal } from "@/components/candidate/global-ai-mode-modal";
 
 export interface HeaderProps {
   collapsed: boolean;
@@ -110,6 +111,7 @@ export function Header({
   const [selectedConstituency, setSelectedConstituency] = useState(
     user?.constituencyName || "34 - Pune Parliamentary Constituency"
   );
+  const [globalAiOpen, setGlobalAiOpen] = useState(false);
 
   const userMenuRef = useRef<HTMLDivElement>(null);
   const notificationsRef = useRef<HTMLDivElement>(null);
@@ -301,14 +303,15 @@ export function Header({
         {/* RIGHT: AI Mode + Notifications + Theme + Profile */}
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           {/* AI Mode Gradient Action Button */}
-          <Link
-            href="/candidate/strategy"
-            className="flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold shadow-xs transition-all bg-gradient-to-r from-violet-600 to-indigo-600 text-white hover:opacity-95"
-            title="Open Strategy & Agentic AI Intelligence"
+          <button
+            type="button"
+            onClick={() => setGlobalAiOpen(true)}
+            className="flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold shadow-xs transition-all bg-gradient-to-r from-violet-600 to-indigo-600 text-white hover:opacity-95 cursor-pointer"
+            title="Open INDATA Global AI Mode"
           >
             <Sparkles className="w-4 h-4 text-amber-300 animate-pulse shrink-0" />
             <span className="hidden sm:inline">AI Mode</span>
-          </Link>
+          </button>
 
           {/* Translucent Divider */}
           <div className="h-6 w-px bg-slate-200 dark:bg-[#29364A] hidden sm:block" />
@@ -670,6 +673,12 @@ export function Header({
           </div>
         </div>
       )}
+      <GlobalAiModeModal
+        isOpen={globalAiOpen}
+        onClose={() => setGlobalAiOpen(false)}
+        constituencyName={selectedConstituency}
+        roleLabel="Candidate Admin"
+      />
     </>
   );
 }

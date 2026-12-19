@@ -8,6 +8,7 @@ import {
   MapPin,
   Building2,
   CheckSquare,
+  UserPlus,
   BookUser,
   Filter,
   Users,
@@ -105,6 +106,13 @@ export const NAV_GROUPS: NavGroupConfig[] = [
         href: "/candidate/voters",
         icon: CheckSquare,
         iconColor: "text-cyan-400",
+      },
+      {
+        key: "new-voter-registration",
+        label: "New Voter Registration",
+        href: "/candidate/new-voter-registration",
+        icon: UserPlus,
+        iconColor: "text-blue-400",
       },
       {
         key: "harkat",
