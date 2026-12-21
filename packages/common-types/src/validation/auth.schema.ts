@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { UserRole } from "../enums/roles.enum";
 
 export const LoginDtoSchema = z.object({
   identifier: z
@@ -10,6 +11,7 @@ export const LoginDtoSchema = z.object({
     .string()
     .min(6, "Password must be at least 6 characters")
     .max(128, "Password cannot exceed 128 characters"),
+  portalRole: z.nativeEnum(UserRole).optional(),
 });
 
 export type LoginDto = z.infer<typeof LoginDtoSchema>;

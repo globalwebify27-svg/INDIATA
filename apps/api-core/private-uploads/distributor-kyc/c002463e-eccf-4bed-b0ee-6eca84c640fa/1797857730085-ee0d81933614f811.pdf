@@ -1,0 +1,50 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>
+endobj
+4 0 obj
+<< /Length 1341 >>
+stream
+BT
+/F1 11 Tf
+40 770 Td
+15 TL
+(INDIATA REPORT: Post-Polling Final Turnout & Vote Tally Report) Tj
+T* (Generated: 09 Dec 2026, 03:09 pm) Tj
+T* (Filters: Prabhaag: All Prabhaags | Booth: All Booths \(#101-#108\) | Karyakarta: All Karyakartas ) Tj
+T* (------------------------------------------------------------------------) Tj
+T* (Booth #  |  Prabhaag / Ward  |  Karyakarta Lead  |  Total Voters  |  Turnout / Polled  |  Readi) Tj
+T* (------------------------------------------------------------------------) Tj
+T* (Booth #101  |  Prabhaag 15 - Kasba Peth  |  Rohit Shinde  |  1,180  |  912 \(77.3%\)  |  Grade A) Tj
+T* (Booth #102  |  Prabhaag 15 - Kasba Peth  |  Pooja Jadhav  |  1,095  |  794 \(72.5%\)  |  Grade A) Tj
+T* (Booth #103  |  Prabhaag 14 - Deccan  |  Ganesh Patil  |  1,240  |  818 \(66.0%\)  |  Grade B) Tj
+T* (Booth #104  |  Prabhaag 14 - Deccan  |  Sandeep Kulkarni  |  980  |  602 \(61.4%\)  |  Grade B) Tj
+T* (Booth #105  |  Prabhaag 16 - Shaniwar Peth  |  Anjali Pawar  |  1,310  |  988 \(75.4%\)  |  Grade) Tj
+T* (Booth #106  |  Prabhaag 24 - Kothrud  |  Rohit Shinde  |  1,150  |  598 \(52.0%\)  |  Grade C) Tj
+T* (Booth #107  |  Prabhaag 24 - Kothrud  |  Pooja Jadhav  |  1,040  |  688 \(66.2%\)  |  Grade B) Tj
+T* (Booth #108  |  Prabhaag 15 - Kasba Peth  |  Ganesh Patil  |  1,220  |  890 \(73.0%\)  |  Grade A) Tj
+ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000001634 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+1704
+%%EOF

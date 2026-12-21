@@ -188,6 +188,35 @@ export const superAdminApi = {
     );
   },
 
+  async getDistributorApplications(status?: string) {
+    const qs = status ? `?status=${encodeURIComponent(status)}` : "";
+    return apiFetch<any[]>(`/superadmin/distributors/applications${qs}`);
+  },
+
+  async reviewDistributorApplication(
+    id: string,
+    payload: {
+      action: "APPROVE" | "UNDER_REVIEW" | "MORE_INFO_REQUIRED" | "REJECT" | "SUSPEND";
+      flaggedFields?: string[];
+      adminRemarks?: string;
+      reason?: string;
+    },
+  ) {
+    return apiFetch<any>(`/superadmin/distributors/${encodeURIComponent(id)}/review`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async getDistributorKycFile(
+    id: string,
+    docType: "aadhaarFront" | "aadhaarBack" | "panCard" | "cancelledCheque",
+  ) {
+    return apiFetch<{ fileName: string; mimeType: string; dataUrl: string }>(
+      `/superadmin/distributors/${encodeURIComponent(id)}/kyc-file/${docType}`,
+    );
+  },
+
   async getDistributorRequests() {
     if (!IS_DEV_PREVIEW) throw new Error("This operation is unavailable on the live API.");
     const res = await fetch("/api/superadmin/distributors/requests");

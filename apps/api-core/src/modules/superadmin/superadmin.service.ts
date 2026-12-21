@@ -7,6 +7,8 @@ import {
 } from "@nestjs/common";
 import * as bcrypt from "bcryptjs";
 import { randomUUID } from "crypto";
+import { readFileSync } from "node:fs";
+import { basename, extname } from "node:path";
 import { PrismaService } from "../../prisma/prisma.service";
 import { RedisService } from "../../redis/redis.service";
 import {
@@ -23,6 +25,11 @@ import {
   Role,
   UserStatus,
 } from "@prisma/client";
+import { ReviewDistributorApplicationDto } from "@rajtantra/common-types";
+import {
+  parseFlaggedFields,
+  resolvePrivateKycFilePath,
+} from "../../common/utils/distributor-kyc.util";
 
 function formatElectionLabel(raw: string): string {
   const norm = (raw || "").toUpperCase();
@@ -1000,34 +1007,225 @@ export class SuperAdminService {
 
   async getDistributors(search?: string) {
     const list = await this.prisma.distributor.findMany({
+      where: { isVisibleInDirectory: true },
       include: { _count: { select: { organizations: true } } },
       orderBy: { createdAt: "desc" },
     });
 
     return list
-      .map((d) => ({
-        id: d.id,
-        name: d.companyName,
-        contactPerson: d.contactName,
-        email: d.email,
-        phone: d.phone,
-        isWhatsAppBound: true,
-        whatsAppApiStatus: "INTEGRATED",
-        city: "Pune",
-        state: "Maharashtra",
-        status: d.status,
-        candidateCount: d._count.organizations,
-        registeredDate: d.createdAt.toISOString().slice(0, 10),
-      }))
+      .map((d) => {
+        const displayName =
+          d.onboardingType === "SELF_REGISTERED"
+            ? d.contactName
+            : d.companyName || d.contactName;
+        return {
+          id: d.id,
+          applicationId: d.applicationId,
+          onboardingType: d.onboardingType,
+          name: displayName,
+          contactPerson: d.contactName,
+          email: d.email,
+          phone: d.phone,
+          isWhatsAppBound: true,
+          whatsAppApiStatus: "INTEGRATED",
+          city: d.cityTaluka || d.district || "Pune",
+          state: d.state || "Maharashtra",
+          status: d.status,
+          candidateCount: d._count.organizations,
+          registeredDate: d.createdAt.toISOString().slice(0, 10),
+        };
+      })
       .filter((d) => {
         if (!search || !search.trim()) return true;
         const q = search.trim().toLowerCase();
         return (
           d.name.toLowerCase().includes(q) ||
           d.contactPerson.toLowerCase().includes(q) ||
-          d.email.toLowerCase().includes(q)
+          d.email.toLowerCase().includes(q) ||
+          (d.applicationId || "").toLowerCase().includes(q)
         );
       });
+  }
+
+  async getDistributorApplications(statusFilter?: string) {
+    const list = await this.prisma.distributor.findMany({
+      where: {
+        OR: [{ isVisibleInDirectory: false }, { onboardingType: "SELF_REGISTERED" }],
+      },
+      orderBy: { createdAt: "desc" },
+    });
+
+    return list
+      .filter((d) => (!statusFilter ? true : String(d.status) === statusFilter))
+      .map((d) => ({
+        id: d.id,
+        applicationId: d.applicationId || d.id.slice(0, 10).toUpperCase(),
+        onboardingType: d.onboardingType,
+        isVisibleInDirectory: d.isVisibleInDirectory,
+        canAccessPortal: d.canAccessPortal,
+        fullName: d.contactName,
+        email: d.email,
+        phone: d.phone,
+        state: d.state,
+        district: d.district,
+        cityTaluka: d.cityTaluka,
+        pinCode: d.pinCode,
+        fullAddress: d.fullAddress,
+        latitude: d.latitude ? Number(d.latitude) : null,
+        longitude: d.longitude ? Number(d.longitude) : null,
+        locationCapturedAt: d.locationCapturedAt,
+        aadhaarMasked: d.aadhaarMasked,
+        panNumber: d.panNumber,
+        hasAadhaarFront: Boolean(d.aadhaarFrontUrl),
+        hasAadhaarBack: Boolean(d.aadhaarBackUrl),
+        hasPanCard: Boolean(d.panCardUrl),
+        hasCancelledCheque: Boolean(d.cancelledChequeUrl),
+        bankName: d.bankName,
+        bankAccountName: d.bankAccountName,
+        bankIfsc: d.bankIfsc,
+        status: d.status,
+        flaggedFields: parseFlaggedFields(d.flaggedFieldsJson),
+        adminRemarks: d.adminRemarks,
+        rejectionReason: d.rejectionReason,
+        suspendedReason: d.suspendedReason,
+        submittedAt: d.createdAt.toISOString(),
+      }));
+  }
+
+  async getDistributorKycFile(
+    distributorId: string,
+    docType: "aadhaarFront" | "aadhaarBack" | "panCard" | "cancelledCheque",
+  ) {
+    const dist = await this.prisma.distributor.findUnique({
+      where: { id: distributorId },
+      select: {
+        aadhaarFrontUrl: true,
+        aadhaarBackUrl: true,
+        panCardUrl: true,
+        cancelledChequeUrl: true,
+      },
+    });
+    if (!dist) throw new NotFoundException(`Distributor '${distributorId}' not found.`);
+
+    const keyMap = {
+      aadhaarFront: dist.aadhaarFrontUrl,
+      aadhaarBack: dist.aadhaarBackUrl,
+      panCard: dist.panCardUrl,
+      cancelledCheque: dist.cancelledChequeUrl,
+    };
+    const resolved = resolvePrivateKycFilePath(keyMap[docType]);
+    if (!resolved) {
+      throw new NotFoundException("Requested KYC document file is unavailable.");
+    }
+    return resolved;
+  }
+
+  async getDistributorKycFilePayload(
+    distributorId: string,
+    docType: "aadhaarFront" | "aadhaarBack" | "panCard" | "cancelledCheque",
+  ) {
+    const filePath = await this.getDistributorKycFile(distributorId, docType);
+    const buffer = readFileSync(filePath);
+    const ext = extname(filePath).toLowerCase();
+    const mimeType =
+      ext === ".pdf"
+        ? "application/pdf"
+        : ext === ".png"
+        ? "image/png"
+        : "image/jpeg";
+    return {
+      fileName: basename(filePath),
+      mimeType,
+      dataUrl: `data:${mimeType};base64,${buffer.toString("base64")}`,
+    };
+  }
+
+  async reviewDistributorApplication(
+    actorUserId: string,
+    distributorId: string,
+    dto: ReviewDistributorApplicationDto,
+  ) {
+    const dist = await this.prisma.distributor.findUnique({
+      where: { id: distributorId },
+    });
+    if (!dist) throw new NotFoundException(`Distributor '${distributorId}' not found.`);
+
+    if (
+      dto.action === "MORE_INFO_REQUIRED" &&
+      (!dto.flaggedFields || dto.flaggedFields.length === 0)
+    ) {
+      throw new BadRequestException(
+        "Select at least one flagged item when requesting additional KYC information.",
+      );
+    }
+
+    const updateData: any = {
+      reviewedById: actorUserId,
+      reviewedAt: new Date(),
+    };
+
+    let targetUserStatus: UserStatus | undefined;
+
+    if (dto.action === "APPROVE") {
+      updateData.status = "APPROVED_ACTIVE";
+      updateData.isVisibleInDirectory = true;
+      updateData.canAccessPortal = true;
+      updateData.flaggedFieldsJson = null;
+      updateData.adminRemarks = dto.adminRemarks || null;
+      targetUserStatus = UserStatus.ACTIVE;
+    } else if (dto.action === "UNDER_REVIEW") {
+      updateData.status = "UNDER_REVIEW";
+      updateData.isVisibleInDirectory = false;
+      updateData.canAccessPortal = false;
+      updateData.adminRemarks = dto.adminRemarks || dist.adminRemarks;
+    } else if (dto.action === "MORE_INFO_REQUIRED") {
+      updateData.status = "MORE_INFO_REQUIRED";
+      updateData.isVisibleInDirectory = false;
+      updateData.canAccessPortal = false;
+      updateData.flaggedFieldsJson = JSON.stringify(dto.flaggedFields);
+      updateData.adminRemarks =
+        dto.adminRemarks || "Please upload clearer documents for the flagged items.";
+      targetUserStatus = UserStatus.PENDING_APPROVAL;
+    } else if (dto.action === "REJECT") {
+      updateData.status = "REJECTED";
+      updateData.isVisibleInDirectory = false;
+      updateData.canAccessPortal = false;
+      updateData.rejectionReason =
+        dto.reason || dto.adminRemarks || "Application did not pass eKYC verification.";
+      targetUserStatus = UserStatus.INACTIVE;
+    } else if (dto.action === "SUSPEND") {
+      updateData.status = "SUSPENDED";
+      updateData.isVisibleInDirectory = false;
+      updateData.canAccessPortal = false;
+      updateData.suspendedReason =
+        dto.reason || dto.adminRemarks || "Account suspended by platform administrator.";
+      targetUserStatus = UserStatus.SUSPENDED;
+    }
+
+    const updated = await this.prisma.$transaction(
+      async (tx) => {
+        const saved = await tx.distributor.update({
+          where: { id: distributorId },
+          data: updateData,
+        });
+        if (dist.userId && targetUserStatus) {
+          await tx.user.update({
+            where: { id: dist.userId },
+            data: { status: targetUserStatus },
+          });
+        }
+        return saved;
+      },
+      { maxWait: 10000, timeout: 25000 },
+    );
+
+    await this.logAudit(actorUserId, `DISTRIBUTOR_REVIEW_${dto.action}`, "Distributor", distributorId, {
+      applicationId: dist.applicationId,
+      status: updated.status,
+      flaggedFields: dto.flaggedFields,
+    });
+
+    return updated;
   }
 
   async addDistributor(actorUserId: string, body: Record<string, any>) {
@@ -1090,7 +1288,10 @@ export class SuperAdminService {
     return payouts.map((p) => ({
       id: p.id,
       distributorId: p.distributorId,
-      distributorName: p.distributor.companyName,
+      distributorName:
+        p.distributor.onboardingType === "SELF_REGISTERED"
+          ? p.distributor.contactName
+          : p.distributor.companyName || p.distributor.contactName,
       amount: `₹${Number(p.amount).toLocaleString("en-IN")}`,
       candidatesCount: p.distributor._count.organizations,
       batchPeriod: p.requestedAt.toISOString().slice(0, 7),

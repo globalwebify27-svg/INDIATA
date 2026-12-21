@@ -16,10 +16,12 @@ import {
   Headphones,
   BadgeAlert,
   Users,
+  UserPlus,
   X,
   Mail,
 } from "lucide-react";
 import { useAuth } from "@/context/auth-context";
+import { UserRole } from "@rajtantra/common-types";
 import { useToast } from "@/context/toast-context";
 import { getApiBaseUrl } from "@/lib/api-client";
 
@@ -190,13 +192,13 @@ export default function CentralLoginPage() {
         };
       case "distributor":
         return {
-          title: "Franchise Regional Distributor Desk",
-          subtitle: "Commercial Agency Oversight, Turnover Ledger & Payouts",
+          title: "INDIATA Distributor Portal",
+          subtitle: "Candidate Onboarding, Commission Ledger & Self-Registration",
           route: "/distributor/dashboard",
           color: "blue",
           badge: "bg-blue-50 border-blue-200 text-blue-800",
           buttonBg: "from-blue-600 to-indigo-700 hover:from-blue-700 hover:to-indigo-800",
-          submitLabel: "Sign In to Distributor Desk",
+          submitLabel: "Sign In to Distributor Portal",
           icon: Building2,
           demoHint: "distributor@indiata.in / Indiata@2026",
         };
@@ -347,7 +349,29 @@ export default function CentralLoginPage() {
 
     setIsSubmitting(true);
     try {
-      const session = await login(cleanId, cleanPass);
+      const session = await login(
+        cleanId,
+        cleanPass,
+        activePortal === "distributor" ? UserRole.DISTRIBUTOR : undefined,
+      );
+
+      if (session.requiresAction && session.distributorGate) {
+        const st = session.distributorGate.status;
+        if (st === "MORE_INFO_REQUIRED") {
+          showToast("info", "Verification Update Needed", "Please re-upload the flagged eKYC items.");
+          window.location.replace("/distributor/reupload");
+          return;
+        }
+        if (st === "REJECTED" || st === "SUSPENDED" || st === "INACTIVE" || st === "BLOCKED") {
+          showToast("error", "Account Restricted", session.distributorGate.message);
+          window.location.replace("/distributor/blocked");
+          return;
+        }
+        showToast("info", "Application Under Review", session.distributorGate.message);
+        window.location.replace("/distributor/pending-approval");
+        return;
+      }
+
       const selectedPortal = {
         candidate: "CANDIDATE_WAR_ROOM",
         superadmin: "SUPER_ADMIN",
@@ -725,7 +749,7 @@ export default function CentralLoginPage() {
             </div>
 
             {/* Primary Submit Button */}
-            <div className="pt-1">
+            <div className="pt-1 space-y-2">
               <button
                 type="submit"
                 disabled={isSubmitting}
@@ -743,6 +767,26 @@ export default function CentralLoginPage() {
                   </>
                 )}
               </button>
+
+              {activePortal === "distributor" && (
+                <div className="pt-1 space-y-1.5">
+                  <Link
+                    href="/distributor/register"
+                    className="w-full py-2 px-4 rounded-xl border border-blue-200 bg-blue-50/80 hover:bg-blue-100 text-blue-800 font-bold text-xs flex items-center justify-center gap-1.5 transition"
+                  >
+                    <UserPlus className="w-3.5 h-3.5" />
+                    <span>Register as a New Distributor</span>
+                  </Link>
+                  <div className="text-center">
+                    <Link
+                      href="/distributor/login"
+                      className="text-[10.5px] font-semibold text-blue-600 hover:underline"
+                    >
+                      Open Dedicated Distributor Login (/distributor/login)
+                    </Link>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Quick Demo Pill Helper */}
@@ -761,9 +805,9 @@ export default function CentralLoginPage() {
         {/* Footer Inquiries & Helpline Support */}
         <div className="mt-2.5 sm:mt-3 text-center space-y-1">
           <p className="text-[11px] text-slate-400">
-            New franchise inquiry?{" "}
+            New distributor partner?{" "}
             <Link href="/distributor/register" className="text-indigo-400 hover:text-indigo-300 font-medium hover:underline">
-              Apply for Regional Distribution Rights
+              Register as a New Distributor
             </Link>
           </p>
           <p className="text-[10px] text-slate-400/80 flex items-center justify-center gap-1.5">

@@ -46,22 +46,46 @@ export function DistributorAuthProvider({ children }: { children: ReactNode }) {
     const controller = new AbortController();
     setProfileLoading(true);
     setProfileError("");
-    apiFetch<Pick<DistributorRecord, "id" | "companyName" | "contactName" | "email" | "phone" | "status" | "commissionRatePct" | "createdAt">>(
-      "/distributor/profile", { signal: controller.signal },
-    ).then(({ data }) => {
-      if (controller.signal.aborted) return;
-      setDistributor({ ...data, name: data.companyName, contactPerson: data.contactName,
-        location: "", totalCandidates: 0, activeCandidates: 0, registrationDate: data.createdAt || "" });
-    }).catch((error) => {
-      if (!controller.signal.aborted) setProfileError(error.message);
-    }).finally(() => {
-      if (!controller.signal.aborted) setProfileLoading(false);
-    });
+    apiFetch<any>("/distributor/profile", { signal: controller.signal })
+      .then(({ data }) => {
+        if (controller.signal.aborted) return;
+        const displayName =
+          data.displayName ||
+          (data.onboardingType === "SELF_REGISTERED"
+            ? data.contactName
+            : data.companyName || data.contactName);
+        setDistributor({
+          ...data,
+          companyName: data.companyName || data.contactName,
+          name: displayName,
+          contactPerson: data.contactName,
+          territory: data.cityTaluka || data.district || "",
+          location: [data.cityTaluka, data.district, data.state].filter(Boolean).join(", "),
+          totalCandidates: 0,
+          activeCandidates: 0,
+          registrationDate: data.createdAt || "",
+        });
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) setProfileError(error.message);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setProfileLoading(false);
+      });
     return () => controller.abort();
   }, [isLoading, user?.id, user?.role]);
 
   const status = distributor?.status ?? DistributorStatus.ACTIVE;
   const isAuthenticated = !!distributor;
+
+  const PUBLIC_OR_STATUS_ROUTES = [
+    "/login",
+    "/distributor/login",
+    "/distributor/register",
+    "/distributor/pending-approval",
+    "/distributor/reupload",
+    "/distributor/blocked",
+  ];
 
   // Protect and route based on status under /distributor
   useEffect(() => {
@@ -69,28 +93,42 @@ export function DistributorAuthProvider({ children }: { children: ReactNode }) {
     if (!IS_DEV_PREVIEW && (isLoading || profileLoading || profileError)) return;
 
     if (!distributor) {
-      if (pathname !== "/login" && pathname !== "/distributor/register") {
-        router.push("/login");
+      if (!PUBLIC_OR_STATUS_ROUTES.includes(pathname)) {
+        router.push("/distributor/login");
       }
       return;
     }
 
-    if (distributor.status === DistributorStatus.PENDING) {
+    if (
+      distributor.status === DistributorStatus.PENDING ||
+      distributor.status === DistributorStatus.PENDING_VERIFICATION ||
+      distributor.status === DistributorStatus.UNDER_REVIEW
+    ) {
       if (pathname !== "/distributor/pending-approval") {
         router.push("/distributor/pending-approval");
       }
+    } else if (distributor.status === DistributorStatus.MORE_INFO_REQUIRED) {
+      if (pathname !== "/distributor/reupload") {
+        router.push("/distributor/reupload");
+      }
     } else if (
       distributor.status === DistributorStatus.SUSPENDED ||
-      distributor.status === DistributorStatus.REJECTED
+      distributor.status === DistributorStatus.REJECTED ||
+      distributor.status === DistributorStatus.BLOCKED ||
+      distributor.status === DistributorStatus.INACTIVE
     ) {
       if (pathname !== "/distributor/blocked") {
         router.push("/distributor/blocked");
       }
-    } else if (distributor.status === DistributorStatus.ACTIVE) {
+    } else if (
+      distributor.status === DistributorStatus.ACTIVE ||
+      distributor.status === DistributorStatus.APPROVED_ACTIVE
+    ) {
       if (
         pathname === "/login" ||
         pathname === "/distributor/login" ||
         pathname === "/distributor/pending-approval" ||
+        pathname === "/distributor/reupload" ||
         pathname === "/distributor/blocked"
       ) {
         router.push("/distributor/dashboard");

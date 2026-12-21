@@ -5,12 +5,16 @@ import * as bcrypt from "bcryptjs";
 import { AuthService } from "./auth.service";
 import { AuthNotificationService } from "./auth-notification.service";
 import { PrismaService } from "../../prisma/prisma.service";
-import { UserRole } from "@rajtantra/common-types";
+import { UserRole, DistributorStatus } from "@rajtantra/common-types";
 
 describe("AuthService", () => {
   let service: AuthService;
   let prisma: {
-    user: { findFirst: jest.Mock; findUnique: jest.Mock; update: jest.Mock };
+    user: { findFirst: jest.Mock; findUnique: jest.Mock; update: jest.Mock; create: jest.Mock };
+    distributor: { findFirst: jest.Mock; count: jest.Mock; create: jest.Mock; update: jest.Mock };
+    distributorOtpChallenge: { create: jest.Mock; findFirst: jest.Mock; update: jest.Mock };
+    auditLog: { create: jest.Mock };
+    $transaction: jest.Mock;
     refreshToken: {
       create: jest.Mock;
       findUnique: jest.Mock;
@@ -26,7 +30,23 @@ describe("AuthService", () => {
         findFirst: jest.fn(),
         findUnique: jest.fn(),
         update: jest.fn(),
+        create: jest.fn(),
       },
+      distributor: {
+        findFirst: jest.fn(),
+        count: jest.fn(),
+        create: jest.fn(),
+        update: jest.fn(),
+      },
+      distributorOtpChallenge: {
+        create: jest.fn(),
+        findFirst: jest.fn(),
+        update: jest.fn(),
+      },
+      auditLog: {
+        create: jest.fn(),
+      },
+      $transaction: jest.fn(async (cb: (tx: unknown) => Promise<unknown>) => cb(prisma)),
       refreshToken: {
         create: jest.fn(),
         findUnique: jest.fn(),
@@ -41,6 +61,8 @@ describe("AuthService", () => {
 
     const notificationService = {
       dispatchPasswordResetOtp: jest.fn().mockResolvedValue({ success: true, message: "OK" }),
+      dispatchDistributorOtp: jest.fn().mockResolvedValue({ success: true, message: "OTP Sent", devOtp: "123456" }),
+      dispatchDistributorRegistrationAlert: jest.fn().mockResolvedValue(undefined),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -264,6 +286,103 @@ describe("AuthService", () => {
       await expect(service.getMe("non-existent")).rejects.toThrow(
         UnauthorizedException,
       );
+    });
+  });
+
+  describe("distributor login status routing & self-registration", () => {
+    it("should reject non-distributor accounts when portalRole is DISTRIBUTOR", async () => {
+      const passwordHash = await bcrypt.hash("Pass1234", 10);
+      prisma.user.findFirst.mockResolvedValue({
+        id: "cand-1",
+        email: "cand@indiata.in",
+        phone: "+919876543210",
+        name: "Candidate Admin",
+        passwordHash,
+        role: UserRole.CANDIDATE_ADMIN,
+        status: "ACTIVE",
+      });
+
+      await expect(
+        service.login({
+          identifier: "cand@indiata.in",
+          password: "Pass1234",
+          portalRole: UserRole.DISTRIBUTOR,
+        }),
+      ).rejects.toThrow(UnauthorizedException);
+    });
+
+    it("should return PENDING_VERIFICATION gate without portal tokens", async () => {
+      const passwordHash = await bcrypt.hash("Pass1234", 10);
+      prisma.user.findFirst.mockResolvedValue({
+        id: "dist-u-1",
+        email: "ramesh@indiata.in",
+        phone: "+919876543210",
+        name: "Ramesh Kulkarni",
+        passwordHash,
+        role: UserRole.DISTRIBUTOR,
+        status: "PENDING_APPROVAL",
+        hasAiSeat: false,
+        distributorProfile: {
+          id: "dist-1",
+          applicationId: "DIST-REQ-2026-0001",
+          onboardingType: "SELF_REGISTERED",
+          contactName: "Ramesh Kulkarni",
+          email: "ramesh@indiata.in",
+          phone: "+919876543210",
+          aadhaarMasked: "XXXX-XXXX-9012",
+          status: DistributorStatus.PENDING_VERIFICATION,
+          canAccessPortal: false,
+        },
+      });
+
+      const res = await service.login({
+        identifier: "ramesh@indiata.in",
+        password: "Pass1234",
+        portalRole: UserRole.DISTRIBUTOR,
+      });
+
+      expect(res.requiresAction).toBe(true);
+      expect(res.distributorGate?.status).toBe(DistributorStatus.PENDING_VERIFICATION);
+      expect(res.tokens.accessToken).toBe("");
+    });
+
+    it("should issue scoped kycResubmitOnly token for MORE_INFO_REQUIRED distributors", async () => {
+      const passwordHash = await bcrypt.hash("Pass1234", 10);
+      prisma.user.findFirst.mockResolvedValue({
+        id: "dist-u-2",
+        email: "ramesh2@indiata.in",
+        phone: "+919876543211",
+        name: "Ramesh Kulkarni",
+        passwordHash,
+        role: UserRole.DISTRIBUTOR,
+        status: "PENDING_APPROVAL",
+        hasAiSeat: false,
+        distributorProfile: {
+          id: "dist-2",
+          applicationId: "DIST-REQ-2026-0002",
+          onboardingType: "SELF_REGISTERED",
+          contactName: "Ramesh Kulkarni",
+          email: "ramesh2@indiata.in",
+          phone: "+919876543211",
+          aadhaarMasked: "XXXX-XXXX-9012",
+          status: DistributorStatus.MORE_INFO_REQUIRED,
+          adminRemarks: "Upload clearer Aadhaar back",
+          flaggedFieldsJson: JSON.stringify(["AADHAAR_BACK"]),
+          canAccessPortal: false,
+        },
+      });
+
+      const res = await service.login({
+        identifier: "ramesh2@indiata.in",
+        password: "Pass1234",
+        portalRole: UserRole.DISTRIBUTOR,
+      });
+
+      expect(res.requiresAction).toBe(true);
+      expect(res.user.kycResubmitOnly).toBe(true);
+      expect(res.distributorGate?.flaggedFields).toEqual(["AADHAAR_BACK"]);
+      expect(res.tokens.accessToken).toBe("mock-access-token-xyz");
+      expect(res.tokens.refreshToken).toBe("");
     });
   });
 });

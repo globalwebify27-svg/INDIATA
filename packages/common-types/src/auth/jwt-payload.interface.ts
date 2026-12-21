@@ -1,4 +1,5 @@
 import { UserRole } from "../enums/roles.enum";
+import { DistributorStatus } from "../enums/organization.enum";
 import { PortalAccessInfo } from "./portal-access.interface";
 import type { CandidateFeatureEntitlements } from "../validation/distributor.schema";
 
@@ -14,6 +15,7 @@ export interface JwtPayload {
   hasAiSeat: boolean;
   hasAiMode?: boolean;
   distributorId?: string;
+  kycResubmitOnly?: boolean;
   permissions?: string[];
   extraPermissions?: string[];
   iat?: number;
@@ -33,6 +35,7 @@ export interface AuthenticatedUser {
   hasAiSeat: boolean;
   hasAiMode?: boolean;
   distributorId?: string;
+  kycResubmitOnly?: boolean;
   permissions?: string[];
   extraPermissions?: string[];
   featureEntitlements?: CandidateFeatureEntitlements;
@@ -59,11 +62,29 @@ export interface MobileActivationPayload {
   osVersion?: string;
 }
 
+export interface DistributorGateInfo {
+  status: DistributorStatus;
+  applicationId?: string | null;
+  displayName?: string;
+  email?: string | null;
+  phone?: string | null;
+  maskedAadhaar?: string | null;
+  message: string;
+  adminRemarks?: string | null;
+  flaggedFields?: string[];
+  rejectionReason?: string | null;
+  suspendedReason?: string | null;
+  supportEmail?: string;
+  supportPhone?: string;
+}
+
 export interface LoginResult {
   user: AuthenticatedUser;
   tokens: AuthTokenPair;
   portals?: PortalAccessInfo[];
   primaryPortal?: PortalAccessInfo;
+  requiresAction?: boolean;
+  distributorGate?: DistributorGateInfo;
 }
 
 export interface RegisterEnquiryResult {

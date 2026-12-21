@@ -21,6 +21,10 @@ import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { Roles } from "../../common/decorators/roles.decorator";
 import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
 import {
+  UploadedKycFilePayload,
+  validateAndSaveKycFile,
+} from "../../common/utils/distributor-kyc.util";
+import {
   UserRole,
   AuthenticatedUser,
   QueryTransactionsDto,
@@ -43,6 +47,8 @@ import {
   UpdateBankDetailsDtoSchema,
   UpdateCandidatePermissionsDto,
   UpdateCandidatePermissionsDtoSchema,
+  ResubmitDistributorKycDto,
+  ResubmitDistributorKycDtoSchema,
 } from "@rajtantra/common-types";
 
 @Controller("distributor")
@@ -262,5 +268,39 @@ export class DistributorController {
   ) {
     const distributor = await this.distributorService.resolveDistributor(user);
     return this.distributorService.updateBankDetails(distributor.id, dto);
+  }
+
+  /**
+   * 7. Scoped Self-Registered Distributor Onboarding & KYC Resubmission
+   */
+  @Get("onboarding/status")
+  @HttpCode(HttpStatus.OK)
+  async getOnboardingStatus(@CurrentUser() user: AuthenticatedUser) {
+    return this.distributorService.getOnboardingStatus(user);
+  }
+
+  @Post("onboarding/upload-kyc")
+  @UseInterceptors(
+    FileInterceptor("file", {
+      limits: { fileSize: 5 * 1024 * 1024 },
+    }),
+  )
+  @HttpCode(HttpStatus.CREATED)
+  async uploadResubmitKycFile(
+    @CurrentUser() user: AuthenticatedUser,
+    @UploadedFile() file: UploadedKycFilePayload | undefined,
+  ) {
+    const dist = await this.distributorService.resolveDistributorOnboardingRecord(user);
+    return validateAndSaveKycFile(file, dist.id);
+  }
+
+  @Patch("onboarding/resubmit")
+  @HttpCode(HttpStatus.OK)
+  async resubmitFlaggedKyc(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body(new ZodValidationPipe(ResubmitDistributorKycDtoSchema))
+    dto: ResubmitDistributorKycDto,
+  ) {
+    return this.distributorService.resubmitFlaggedKyc(user, dto);
   }
 }

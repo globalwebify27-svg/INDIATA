@@ -9,7 +9,13 @@ import {
   Post,
   Query,
 } from "@nestjs/common";
-import { AuthenticatedUser, UserRole } from "@rajtantra/common-types";
+import {
+  AuthenticatedUser,
+  ReviewDistributorApplicationDto,
+  ReviewDistributorApplicationDtoSchema,
+  UserRole,
+} from "@rajtantra/common-types";
+import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { Roles } from "../../common/decorators/roles.decorator";
 import { SuperAdminService } from "./superadmin.service";
@@ -152,6 +158,33 @@ export class SuperAdminController {
   @HttpCode(HttpStatus.OK)
   async getDistributors(@Query("search") search?: string) {
     return this.superAdminService.getDistributors(search);
+  }
+
+  @Get("distributors/applications")
+  @HttpCode(HttpStatus.OK)
+  async getDistributorApplications(@Query("status") status?: string) {
+    return this.superAdminService.getDistributorApplications(status);
+  }
+
+  @Get("distributors/:id/kyc-file/:docType")
+  @HttpCode(HttpStatus.OK)
+  async downloadDistributorKycFile(
+    @Param("id") id: string,
+    @Param("docType")
+    docType: "aadhaarFront" | "aadhaarBack" | "panCard" | "cancelledCheque",
+  ) {
+    return this.superAdminService.getDistributorKycFilePayload(id, docType);
+  }
+
+  @Patch("distributors/:id/review")
+  @HttpCode(HttpStatus.OK)
+  async reviewDistributorApplication(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("id") id: string,
+    @Body(new ZodValidationPipe(ReviewDistributorApplicationDtoSchema))
+    dto: ReviewDistributorApplicationDto,
+  ) {
+    return this.superAdminService.reviewDistributorApplication(user.id, id, dto);
   }
 
   @Post("distributors")

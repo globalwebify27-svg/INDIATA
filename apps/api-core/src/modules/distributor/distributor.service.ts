@@ -3,6 +3,7 @@ import {
   NotFoundException,
   BadRequestException,
   ConflictException,
+  ForbiddenException,
 } from "@nestjs/common";
 import { PrismaService } from "../../prisma/prisma.service";
 import {
@@ -17,6 +18,7 @@ import {
   CreateEnquiryDto,
   UpdateBankDetailsDto,
   UpdateCandidatePermissionsDto,
+  ResubmitDistributorKycDto,
   KARYAKARTA_ACCESS_MODULES,
 } from "@rajtantra/common-types";
 import { Prisma, PlanType } from "@prisma/client";
@@ -35,6 +37,12 @@ import {
   extractPortalSettingsBundle,
   mergeCandidateEntitlements,
 } from "../../common/utils/feature-entitlements.util";
+import {
+  encryptAadhaar,
+  hashAadhaar,
+  maskAadhaar,
+  parseFlaggedFields,
+} from "../../common/utils/distributor-kyc.util";
 
 @Injectable()
 export class DistributorService {
@@ -44,12 +52,25 @@ export class DistributorService {
    * Resolve current distributor entity associated with the authenticated user or organization.
    */
   async resolveDistributor(user: AuthenticatedUser) {
+    if (user.kycResubmitOnly) {
+      throw new ForbiddenException(
+        "Portal access is restricted while KYC resubmission is pending.",
+      );
+    }
+
     // 1. Try finding by userId
     let distributor = await this.prisma.distributor.findFirst({
       where: { userId: user.id },
     });
 
-    if (distributor) return distributor;
+    if (distributor) {
+      if (user.role === "DISTRIBUTOR" && distributor.canAccessPortal === false) {
+        throw new ForbiddenException(
+          "Your distributor portal access is pending Super Admin verification.",
+        );
+      }
+      return distributor;
+    }
 
     // 2. Try finding by email or phone
     const orConditions: Prisma.DistributorWhereInput[] = [];
@@ -62,7 +83,14 @@ export class DistributorService {
       });
     }
 
-    if (distributor) return distributor;
+    if (distributor) {
+      if (user.role === "DISTRIBUTOR" && distributor.canAccessPortal === false) {
+        throw new ForbiddenException(
+          "Your distributor portal access is pending Super Admin verification.",
+        );
+      }
+      return distributor;
+    }
 
     // 3. For SUPER_ADMIN or development fallback, pick the primary active distributor
     distributor = await this.prisma.distributor.findFirst({
@@ -877,7 +905,7 @@ export class DistributorService {
 
     return {
       success: true,
-      message: `Candidate '${dto.candidateName}' onboarded successfully under ${distributor.companyName}`,
+      message: `Candidate '${dto.candidateName}' onboarded successfully under ${distributor.companyName || distributor.contactName}`,
       candidate: {
         organizationId: organization.id,
         code: organization.slug ? organization.slug.toUpperCase() : organization.id.slice(0, 8).toUpperCase(),
@@ -1007,13 +1035,30 @@ export class DistributorService {
       throw new NotFoundException(`Distributor '${distributorId}' not found`);
     }
 
+    const displayName =
+      distributor.onboardingType === "SELF_REGISTERED"
+        ? distributor.contactName
+        : distributor.companyName || distributor.contactName;
+
     return {
       id: distributor.id,
-      companyName: distributor.companyName,
+      applicationId: distributor.applicationId,
+      onboardingType: distributor.onboardingType,
+      isVisibleInDirectory: distributor.isVisibleInDirectory,
+      canAccessPortal: distributor.canAccessPortal,
+      companyName: distributor.companyName || distributor.contactName,
+      displayName,
       contactName: distributor.contactName,
       email: distributor.email,
       phone: distributor.phone,
       status: distributor.status,
+      state: distributor.state,
+      district: distributor.district,
+      cityTaluka: distributor.cityTaluka,
+      pinCode: distributor.pinCode,
+      fullAddress: distributor.fullAddress,
+      maskedAadhaar: distributor.aadhaarMasked,
+      panNumber: distributor.panNumber,
       commissionRatePct: Number(distributor.commissionRatePct),
       bankDetails: {
         bankAccountName: distributor.bankAccountName,
@@ -1022,6 +1067,118 @@ export class DistributorService {
         bankName: distributor.bankName,
       },
       createdAt: distributor.createdAt,
+    };
+  }
+
+  async resolveDistributorOnboardingRecord(user: AuthenticatedUser) {
+    const distributor = await this.prisma.distributor.findFirst({
+      where: user.distributorId
+        ? { id: user.distributorId }
+        : { userId: user.id },
+    });
+    if (!distributor) {
+      throw new NotFoundException("Distributor onboarding application not found.");
+    }
+    return distributor;
+  }
+
+  async getOnboardingStatus(user: AuthenticatedUser) {
+    const dist = await this.resolveDistributorOnboardingRecord(user);
+    return {
+      id: dist.id,
+      applicationId: dist.applicationId,
+      onboardingType: dist.onboardingType,
+      displayName:
+        dist.onboardingType === "SELF_REGISTERED"
+          ? dist.contactName
+          : dist.companyName || dist.contactName,
+      email: dist.email,
+      phone: dist.phone,
+      status: dist.status,
+      flaggedFields: parseFlaggedFields(dist.flaggedFieldsJson),
+      adminRemarks: dist.adminRemarks,
+      rejectionReason: dist.rejectionReason,
+      suspendedReason: dist.suspendedReason,
+      maskedAadhaar: dist.aadhaarMasked,
+      panNumber: dist.panNumber,
+      state: dist.state,
+      district: dist.district,
+      cityTaluka: dist.cityTaluka,
+      pinCode: dist.pinCode,
+      fullAddress: dist.fullAddress,
+    };
+  }
+
+  async resubmitFlaggedKyc(
+    user: AuthenticatedUser,
+    dto: ResubmitDistributorKycDto,
+  ) {
+    const dist = await this.resolveDistributorOnboardingRecord(user);
+    if (String(dist.status) !== "MORE_INFO_REQUIRED") {
+      throw new BadRequestException(
+        "Resubmission is only allowed when Super Admin marks the application as MORE_INFO_REQUIRED.",
+      );
+    }
+
+    const flagged = parseFlaggedFields(dist.flaggedFieldsJson);
+    const updateData: Prisma.DistributorUpdateInput = {
+      status: "UNDER_REVIEW",
+      flaggedFieldsJson: null,
+      canAccessPortal: false,
+      isVisibleInDirectory: false,
+    };
+
+    const hasFlag = (key: string) => flagged.length === 0 || flagged.includes(key);
+
+    if (dto.aadhaarNumber && hasFlag("AADHAAR_NUMBER")) {
+      const digits = dto.aadhaarNumber.replace(/\D/g, "");
+      updateData.aadhaarHash = hashAadhaar(digits);
+      updateData.aadhaarEncrypted = encryptAadhaar(digits);
+      updateData.aadhaarMasked = maskAadhaar(digits);
+    }
+    if (dto.aadhaarFrontUrl && hasFlag("AADHAAR_FRONT")) {
+      updateData.aadhaarFrontUrl = dto.aadhaarFrontUrl;
+    }
+    if (dto.aadhaarBackUrl && hasFlag("AADHAAR_BACK")) {
+      updateData.aadhaarBackUrl = dto.aadhaarBackUrl;
+    }
+    if (dto.panNumber && hasFlag("PAN_NUMBER")) {
+      updateData.panNumber = dto.panNumber.trim().toUpperCase();
+    }
+    if (dto.panCardUrl && hasFlag("PAN_CARD")) {
+      updateData.panCardUrl = dto.panCardUrl;
+    }
+    if (dto.cancelledChequeUrl && hasFlag("BANK_CHEQUE")) {
+      updateData.cancelledChequeUrl = dto.cancelledChequeUrl;
+    }
+    if (hasFlag("ADDRESS")) {
+      if (dto.state) updateData.state = dto.state.trim();
+      if (dto.district) updateData.district = dto.district.trim();
+      if (dto.cityTaluka) updateData.cityTaluka = dto.cityTaluka.trim();
+      if (dto.pinCode) updateData.pinCode = dto.pinCode.trim();
+      if (dto.fullAddress) updateData.fullAddress = dto.fullAddress.trim();
+    }
+
+    const updated = await this.prisma.distributor.update({
+      where: { id: dist.id },
+      data: updateData,
+    });
+
+    await this.prisma.auditLog.create({
+      data: {
+        userId: user.id,
+        action: "DISTRIBUTOR_KYC_RESUBMITTED",
+        resource: "Distributor",
+        resourceId: dist.id,
+        diff: JSON.stringify({ applicationId: dist.applicationId, resubmittedFields: flagged }),
+      },
+    });
+
+    return {
+      success: true,
+      status: updated.status,
+      applicationId: updated.applicationId,
+      message: "Updated eKYC details submitted. Your application is now under review by the Super Admin.",
     };
   }
 

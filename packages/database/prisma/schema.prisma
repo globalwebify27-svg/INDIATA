@@ -46,6 +46,10 @@ enum DistributorStatus {
   INACTIVE
   SUSPENDED
   PENDING
+  PENDING_VERIFICATION
+  UNDER_REVIEW
+  MORE_INFO_REQUIRED
+  APPROVED_ACTIVE
   REJECTED
 }
 
@@ -410,7 +414,11 @@ model Organization {
 
 model Distributor {
   id                    String                   @id @default(uuid()) @db.VarChar(36)
-  companyName           String                   @db.VarChar(150)
+  applicationId         String?                  @unique @db.VarChar(32)
+  onboardingType        String                   @default("ADMIN_CREATED") @db.VarChar(32)
+  isVisibleInDirectory  Boolean                  @default(true)
+  canAccessPortal       Boolean                  @default(true)
+  companyName           String?                  @db.VarChar(150)
   contactName           String                   @db.VarChar(100)
   email                 String                   @unique @db.VarChar(120)
   phone                 String                   @unique @db.VarChar(20)
@@ -426,12 +434,59 @@ model Distributor {
   bankAccountNumber     String?                  @db.VarChar(50)
   bankIfsc              String?                  @db.VarChar(20)
   bankName              String?                  @db.VarChar(100)
-  
+  cancelledChequeUrl    String?                  @db.VarChar(500)
+
+  state                 String?                  @db.VarChar(80)
+  district              String?                  @db.VarChar(100)
+  cityTaluka            String?                  @db.VarChar(120)
+  pinCode               String?                  @db.VarChar(10)
+  fullAddress           String?                  @db.VarChar(500)
+  latitude              Decimal?                 @db.Decimal(10, 7)
+  longitude             Decimal?                 @db.Decimal(10, 7)
+  locationCapturedAt    DateTime?
+
+  mobileVerifiedAt      DateTime?
+  emailVerifiedAt       DateTime?
+  declarationAcceptedAt DateTime?
+
+  aadhaarHash           String?                  @db.VarChar(128)
+  aadhaarEncrypted      String?                  @db.VarChar(255)
+  aadhaarMasked         String?                  @db.VarChar(20)
+  aadhaarFrontUrl       String?                  @db.VarChar(500)
+  aadhaarBackUrl        String?                  @db.VarChar(500)
+  panNumber             String?                  @db.VarChar(16)
+  panCardUrl            String?                  @db.VarChar(500)
+
+  flaggedFieldsJson     String?                  @db.Text
+  adminRemarks          String?                  @db.Text
+  rejectionReason       String?                  @db.Text
+  suspendedReason       String?                  @db.Text
+  reviewedById          String?                  @db.VarChar(36)
+  reviewedAt            DateTime?
+
   createdAt             DateTime                 @default(now())
   updatedAt             DateTime                 @updatedAt
 
   @@index([status])
+  @@index([isVisibleInDirectory])
+  @@index([onboardingType])
   @@map("distributors")
+}
+
+model DistributorOtpChallenge {
+  id                String    @id @default(uuid()) @db.VarChar(36)
+  channel           String    @db.VarChar(16)
+  target            String    @db.VarChar(120)
+  otpHash           String    @db.VarChar(128)
+  verifiedTokenHash String?   @db.VarChar(128)
+  verifiedAt        DateTime?
+  expiresAt         DateTime
+  attempts          Int       @default(0)
+  createdAt         DateTime  @default(now())
+
+  @@index([channel, target])
+  @@index([expiresAt])
+  @@map("distributor_otp_challenges")
 }
 
 model DistributorTransaction {
@@ -485,6 +540,7 @@ model DistributorPayout {
 model User {
   id                    String                 @id @default(uuid()) @db.VarChar(36)
   email                 String?                @unique @db.VarChar(120)
+  username              String?                @unique @db.VarChar(64)
   phone                 String                 @unique @db.VarChar(20)
   name                  String                 @db.VarChar(150)
   passwordHash          String?                @db.VarChar(255)

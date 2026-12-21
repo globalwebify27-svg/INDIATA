@@ -29,6 +29,13 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
             hasAiMode: true,
           },
         },
+        distributorProfile: {
+          select: {
+            id: true,
+            status: true,
+            canAccessPortal: true,
+          },
+        },
         userRoles: {
           include: {
             role: {
@@ -45,7 +52,12 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       },
     });
 
-    if (!user || user.status !== "ACTIVE") {
+    const isScopedKycResubmit =
+      Boolean(payload.kycResubmitOnly) &&
+      user?.role === "DISTRIBUTOR" &&
+      user?.distributorProfile?.status === "MORE_INFO_REQUIRED";
+
+    if (!user || (!isScopedKycResubmit && user.status !== "ACTIVE")) {
       throw new UnauthorizedException(
         "User account is inactive or no longer exists",
       );
@@ -67,7 +79,8 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       organizationId: user.organizationId,
       hasAiSeat: user.hasAiSeat,
       hasAiMode: user.organization?.hasAiMode ?? false,
-      distributorId: payload.distributorId,
+      distributorId: payload.distributorId ?? user.distributorProfile?.id,
+      ...(isScopedKycResubmit ? { kycResubmitOnly: true } : {}),
       permissions,
       extraPermissions: scope.extraPermissions,
     };

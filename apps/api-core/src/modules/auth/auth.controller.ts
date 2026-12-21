@@ -7,13 +7,20 @@ import {
   Req,
   HttpCode,
   HttpStatus,
+  UploadedFile,
+  UseInterceptors,
 } from "@nestjs/common";
+import { FileInterceptor } from "@nestjs/platform-express";
 import { Throttle } from "@nestjs/throttler";
 import { Request } from "express";
 import { AuthService, LoginResult } from "./auth.service";
 import { Public } from "../../common/decorators/public.decorator";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
+import {
+  UploadedKycFilePayload,
+  validateAndSaveKycFile,
+} from "../../common/utils/distributor-kyc.util";
 import {
   LoginDto,
   LoginDtoSchema,
@@ -33,6 +40,12 @@ import {
   AdminResetPasswordDtoSchema,
   KaryakartaActivationDto,
   KaryakartaActivationDtoSchema,
+  SendDistributorOtpDto,
+  SendDistributorOtpSchema,
+  VerifyDistributorOtpDto,
+  VerifyDistributorOtpSchema,
+  SelfRegisterDistributorDto,
+  SelfRegisterDistributorDtoSchema,
 } from "@rajtantra/common-types";
 import { RegisterEnquiryResult } from "./auth.service";
 
@@ -142,5 +155,51 @@ export class AuthController {
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<AuthenticatedUser & { organizationName?: string }> {
     return this.authService.getMe(user.id);
+  }
+
+  @Post("distributor/send-otp")
+  @Public()
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @HttpCode(HttpStatus.OK)
+  async sendDistributorOtp(
+    @Body(new ZodValidationPipe(SendDistributorOtpSchema)) dto: SendDistributorOtpDto,
+  ) {
+    return this.authService.sendDistributorOtp(dto);
+  }
+
+  @Post("distributor/verify-otp")
+  @Public()
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
+  @HttpCode(HttpStatus.OK)
+  async verifyDistributorOtp(
+    @Body(new ZodValidationPipe(VerifyDistributorOtpSchema)) dto: VerifyDistributorOtpDto,
+  ) {
+    return this.authService.verifyDistributorOtp(dto);
+  }
+
+  @Post("distributor/upload-kyc")
+  @Public()
+  @Throttle({ default: { limit: 20, ttl: 60000 } })
+  @UseInterceptors(
+    FileInterceptor("file", {
+      limits: { fileSize: 5 * 1024 * 1024 },
+    }),
+  )
+  @HttpCode(HttpStatus.CREATED)
+  async uploadDistributorKyc(
+    @UploadedFile() file: UploadedKycFilePayload | undefined,
+  ) {
+    return validateAndSaveKycFile(file, "staging");
+  }
+
+  @Post("distributor/register")
+  @Public()
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @HttpCode(HttpStatus.CREATED)
+  async selfRegisterDistributor(
+    @Body(new ZodValidationPipe(SelfRegisterDistributorDtoSchema))
+    dto: SelfRegisterDistributorDto,
+  ) {
+    return this.authService.selfRegisterDistributor(dto);
   }
 }

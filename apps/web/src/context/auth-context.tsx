@@ -25,7 +25,7 @@ interface AuthContextType {
   isAuthenticated: boolean;
   isLoading: boolean;
   activeRole: UserRole | null;
-  login: (identifier: string, password: string) => Promise<LoginResult>;
+  login: (identifier: string, password: string, portalRole?: UserRole) => Promise<LoginResult>;
   logout: () => Promise<void>;
   switchPortal: (portal: PortalType) => void;
   refreshSession: () => Promise<void>;
@@ -116,20 +116,43 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [loadProfile]);
 
-  const login = async (identifier: string, password: string): Promise<LoginResult> => {
+  const login = async (
+    identifier: string,
+    password: string,
+    portalRole?: UserRole,
+  ): Promise<LoginResult> => {
     if (typeof window !== "undefined") {
       sessionStorage.removeItem("rajtantra_logged_out");
+      sessionStorage.removeItem("distributor_gate_info");
     }
 
     setIsLoading(true);
     try {
       const response = await apiFetch<LoginResult>("/auth/login", {
         method: "POST",
-        body: JSON.stringify({ identifier, password }),
+        body: JSON.stringify({
+          identifier,
+          password,
+          ...(portalRole ? { portalRole } : {}),
+        }),
       });
 
       if (response.success && response.data) {
-        const { user: authUser, tokens: authTokens } = response.data;
+        const { user: authUser, tokens: authTokens, requiresAction, distributorGate } = response.data;
+
+        if (requiresAction && distributorGate) {
+          if (typeof window !== "undefined") {
+            sessionStorage.setItem("distributor_gate_info", JSON.stringify(distributorGate));
+          }
+          if (authTokens?.accessToken) {
+            localStorage.setItem("rajtantra_access_token", authTokens.accessToken);
+            localStorage.setItem("rajtantra_active_role", authUser.role);
+            document.cookie = `rajtantra_access_token=${authTokens.accessToken}; Path=/; SameSite=Lax; max-age=${authTokens.expiresIn || 900}`;
+          }
+          setIsLoading(false);
+          return response.data;
+        }
+
         setUser(authUser);
         setTokens(authTokens);
 

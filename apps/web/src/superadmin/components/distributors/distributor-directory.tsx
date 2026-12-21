@@ -10,14 +10,50 @@ import { superAdminApi } from "../../services/superadmin-api";
 import { useToast } from "@/context/toast-context";
 import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";
 import { DistributorRecord, DistributorRequestItem } from "../../types/superadmin.types";
-import { DistributorStatus } from "@rajtantra/common-types";
+import { DistributorStatus, DISTRIBUTOR_KYC_FLAGGABLE_FIELDS } from "@rajtantra/common-types";
 import { SettlementBatch } from "@/app/api/superadmin/store";
+
+interface LiveDistributorApplication {
+  id: string;
+  applicationId: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  state?: string | null;
+  district?: string | null;
+  cityTaluka?: string | null;
+  pinCode?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  aadhaarMasked?: string | null;
+  panNumber?: string | null;
+  hasAadhaarFront?: boolean;
+  hasAadhaarBack?: boolean;
+  hasPanCard?: boolean;
+  hasCancelledCheque?: boolean;
+  status: string;
+  flaggedFields: string[];
+  adminRemarks?: string | null;
+  submittedAt: string;
+}
 
 export function DistributorDirectory() {
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState<"network" | "requests" | "settlements">("network");
   const [distributors, setDistributors] = useState<DistributorRecord[]>([]);
   const [requests, setRequests] = useState<DistributorRequestItem[]>([]);
+  const [liveApplications, setLiveApplications] = useState<LiveDistributorApplication[]>([]);
+  const [reviewingApp, setReviewingApp] = useState<LiveDistributorApplication | null>(null);
+  const [flaggedSelection, setFlaggedSelection] = useState<string[]>([]);
+  const [reviewRemarks, setReviewRemarks] = useState("");
+  const [reviewBusy, setReviewBusy] = useState(false);
+  const [previewDoc, setPreviewDoc] = useState<{
+    title: string;
+    fileName: string;
+    mimeType: string;
+    objectUrl: string;
+    dataUrl: string;
+  } | null>(null);
   const [settlements, setSettlements] = useState<SettlementBatch[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
@@ -25,15 +61,17 @@ export function DistributorDirectory() {
   const loadData = async () => {
     setLoading(true);
     try {
-      const [distRes, reqRes, settleRes] = await Promise.allSettled([
+      const [distRes, reqRes, appRes, settleRes] = await Promise.allSettled([
         superAdminApi.getDistributors(),
         IS_DEV_PREVIEW ? superAdminApi.getDistributorRequests() : Promise.resolve({ success: true, data: [] }),
+        !IS_DEV_PREVIEW ? superAdminApi.getDistributorApplications() : Promise.resolve({ success: true, data: [] }),
         superAdminApi.getSettlements(),
       ]);
       if (distRes.status === "fulfilled" && distRes.value.success) setDistributors(distRes.value.data);
       if (reqRes.status === "fulfilled" && reqRes.value.success) setRequests(reqRes.value.data);
+      if (appRes.status === "fulfilled" && appRes.value.success) setLiveApplications(appRes.value.data || []);
       if (settleRes.status === "fulfilled" && settleRes.value.success) setSettlements(settleRes.value.data);
-      if ([distRes, reqRes, settleRes].some((result) => result.status === "rejected")) {
+      if ([distRes, reqRes, appRes, settleRes].some((result) => result.status === "rejected")) {
         toast("Some distributor records could not be loaded.", "error");
       }
     } catch {
@@ -83,6 +121,80 @@ export function DistributorDirectory() {
     }
   };
 
+  const handleLiveReview = async (
+    appId: string,
+    action: "APPROVE" | "UNDER_REVIEW" | "MORE_INFO_REQUIRED" | "REJECT",
+    flaggedFields?: string[],
+    remarks?: string,
+  ) => {
+    setReviewBusy(true);
+    try {
+      const res = await superAdminApi.reviewDistributorApplication(appId, {
+        action,
+        flaggedFields,
+        adminRemarks: remarks,
+        reason: remarks,
+      });
+      if (res.success) {
+        toast(`Distributor application updated to ${action}.`, "success");
+        setReviewingApp(null);
+        setFlaggedSelection([]);
+        setReviewRemarks("");
+        loadData();
+      }
+    } catch (err: unknown) {
+      toast(err instanceof Error ? err.message : "Review update failed.", "error");
+    } finally {
+      setReviewBusy(false);
+    }
+  };
+
+  const closePreviewDoc = () => {
+    if (previewDoc?.objectUrl) {
+      URL.revokeObjectURL(previewDoc.objectUrl);
+    }
+    setPreviewDoc(null);
+  };
+
+  const handleOpenKycDoc = async (
+    id: string,
+    docType: "aadhaarFront" | "aadhaarBack" | "panCard" | "cancelledCheque",
+  ) => {
+    const labelMap: Record<typeof docType, string> = {
+      aadhaarFront: "Aadhaar Front",
+      aadhaarBack: "Aadhaar Back",
+      panCard: "PAN Card",
+      cancelledCheque: "Cancelled Cheque",
+    };
+    try {
+      const res = await superAdminApi.getDistributorKycFile(id, docType);
+      if (!res.success || !res.data?.dataUrl) {
+        throw new Error(res.message || "Unable to load KYC document");
+      }
+      const { fileName, mimeType, dataUrl } = res.data;
+      const base64Part = dataUrl.split(",")[1] || "";
+      const binary = atob(base64Part);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i += 1) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      const blob = new Blob([bytes], { type: mimeType });
+      const objectUrl = URL.createObjectURL(blob);
+      setPreviewDoc({
+        title: labelMap[docType],
+        fileName,
+        mimeType,
+        objectUrl,
+        dataUrl,
+      });
+    } catch (err: unknown) {
+      toast(
+        err instanceof Error ? err.message : "Could not open KYC document.",
+        "error",
+      );
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* Header and Switcher */}
@@ -118,7 +230,9 @@ export function DistributorDirectory() {
                 : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
             }`}
           >
-            Applications{IS_DEV_PREVIEW ? ` (${requests.filter((r) => r.status === "Pending").length})` : ""}
+            Applications ({IS_DEV_PREVIEW
+              ? requests.filter((r) => r.status === "Pending").length
+              : liveApplications.filter((a) => ["PENDING_VERIFICATION", "UNDER_REVIEW", "MORE_INFO_REQUIRED"].includes(a.status)).length})
           </button>
           <button
             onClick={() => setActiveTab("settlements")}
@@ -156,7 +270,161 @@ export function DistributorDirectory() {
       </div>
 
       {activeTab === "requests" && !IS_DEV_PREVIEW && (
-        <p className="text-sm text-slate-500">Distributor applications are unavailable on the live API.</p>
+        <div className="space-y-4">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs">
+            <table className="w-full text-left text-xs text-slate-600 dark:text-slate-300">
+              <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase text-[10px] font-bold border-b border-slate-200 dark:border-slate-800">
+                <tr>
+                  <th className="p-4">Applicant &amp; ID</th>
+                  <th className="p-4">Contact &amp; Location</th>
+                  <th className="p-4">eKYC &amp; Docs</th>
+                  <th className="p-4">Status</th>
+                  <th className="p-4 text-right">Super Admin Review</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {liveApplications.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="p-6 text-center text-slate-400">
+                      No self-registered distributor applications in review queue.
+                    </td>
+                  </tr>
+                ) : (
+                  liveApplications.map((app) => (
+                    <tr key={app.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition">
+                      <td className="p-4">
+                        <div className="font-bold text-slate-900 dark:text-white">{app.fullName}</div>
+                        <div className="font-mono text-[11px] text-[#2087FE]">{app.applicationId}</div>
+                        <div className="text-[10px] text-slate-400">{app.submittedAt.slice(0, 10)}</div>
+                      </td>
+                      <td className="p-4">
+                        <div>{app.phone} • {app.email}</div>
+                        <div className="text-[11px] text-slate-500">
+                          {[app.cityTaluka, app.district, app.state, app.pinCode].filter(Boolean).join(", ")}
+                        </div>
+                        {app.latitude !== null && app.longitude !== null && (
+                          <div className="font-mono text-[10px] text-slate-400">
+                            GPS: {app.latitude}, {app.longitude}
+                          </div>
+                        )}
+                      </td>
+                      <td className="p-4 space-y-1">
+                        <div className="font-mono text-[11px]">
+                          Aadhaar: {app.aadhaarMasked || "—"} • PAN: {app.panNumber || "—"}
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {app.hasAadhaarFront && (
+                            <button type="button" onClick={() => handleOpenKycDoc(app.id, "aadhaarFront")} className="underline text-[#2087FE] text-[10px]">
+                              Aadhaar Front
+                            </button>
+                          )}
+                          {app.hasAadhaarBack && (
+                            <button type="button" onClick={() => handleOpenKycDoc(app.id, "aadhaarBack")} className="underline text-[#2087FE] text-[10px]">
+                              Aadhaar Back
+                            </button>
+                          )}
+                          {app.hasPanCard && (
+                            <button type="button" onClick={() => handleOpenKycDoc(app.id, "panCard")} className="underline text-[#2087FE] text-[10px]">
+                              PAN Card
+                            </button>
+                          )}
+                          {app.hasCancelledCheque && (
+                            <button type="button" onClick={() => handleOpenKycDoc(app.id, "cancelledCheque")} className="underline text-[#2087FE] text-[10px]">
+                              Cheque
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                      <td className="p-4">
+                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800">
+                          {app.status}
+                        </span>
+                        {app.adminRemarks && (
+                          <div className="text-[10px] text-slate-500 mt-1 max-w-[180px] truncate">{app.adminRemarks}</div>
+                        )}
+                      </td>
+                      <td className="p-4 text-right space-x-1.5">
+                        <button
+                          type="button"
+                          disabled={reviewBusy}
+                          onClick={() => handleLiveReview(app.id, "APPROVE")}
+                          className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white"
+                        >
+                          Approve
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setReviewingApp(app);
+                            setFlaggedSelection(app.flaggedFields || []);
+                            setReviewRemarks(app.adminRemarks || "");
+                          }}
+                          className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-amber-100 text-amber-800 hover:bg-amber-200"
+                        >
+                          Flag / Remarks
+                        </button>
+                        <button
+                          type="button"
+                          disabled={reviewBusy}
+                          onClick={() => handleLiveReview(app.id, "REJECT", [], "Failed eKYC verification")}
+                          className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-rose-100 text-rose-700 hover:bg-rose-200"
+                        >
+                          Reject
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {reviewingApp && (
+            <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-amber-300 space-y-3 shadow-sm">
+              <div className="flex items-center justify-between">
+                <h4 className="text-xs font-bold text-slate-900 dark:text-white">
+                  Request More Info for {reviewingApp.fullName} ({reviewingApp.applicationId})
+                </h4>
+                <button type="button" onClick={() => setReviewingApp(null)} className="text-xs text-slate-500">
+                  Close
+                </button>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
+                {DISTRIBUTOR_KYC_FLAGGABLE_FIELDS.map((field) => (
+                  <label key={field.key} className="flex items-center gap-2 p-2 rounded-lg border border-slate-200 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={flaggedSelection.includes(field.key)}
+                      onChange={(e) =>
+                        setFlaggedSelection((prev) =>
+                          e.target.checked ? [...prev, field.key] : prev.filter((k) => k !== field.key),
+                        )
+                      }
+                    />
+                    <span>{field.label}</span>
+                  </label>
+                ))}
+              </div>
+              <textarea
+                rows={2}
+                value={reviewRemarks}
+                onChange={(e) => setReviewRemarks(e.target.value)}
+                placeholder="Super Admin remarks visible on the re-upload screen..."
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+              />
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  disabled={reviewBusy || flaggedSelection.length === 0}
+                  onClick={() => handleLiveReview(reviewingApp.id, "MORE_INFO_REQUIRED", flaggedSelection, reviewRemarks)}
+                  className="px-4 py-2 rounded-xl bg-amber-600 text-white text-xs font-bold disabled:opacity-50"
+                >
+                  Send MORE_INFO_REQUIRED Notice
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
       )}
       {/* Network Tab */}
       {activeTab === "network" && (
@@ -233,7 +501,7 @@ export function DistributorDirectory() {
       )}
 
       {/* Applications Tab */}
-      {activeTab === "requests" && (
+      {activeTab === "requests" && IS_DEV_PREVIEW && (
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs">
           <table className="w-full text-left text-xs text-slate-600 dark:text-slate-300">
             <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase text-[10px] font-bold border-b border-slate-200 dark:border-slate-800">
@@ -367,6 +635,54 @@ export function DistributorDirectory() {
                 ))}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {previewDoc && (
+        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 max-w-3xl w-full p-5 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+              <div>
+                <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                  {previewDoc.title} — eKYC Verification Preview
+                </h4>
+                <p className="text-[11px] font-mono text-slate-500">{previewDoc.fileName}</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <a
+                  href={previewDoc.objectUrl}
+                  download={previewDoc.fileName}
+                  className="px-3 py-1.5 rounded-lg bg-[#2087FE] text-white text-xs font-bold hover:bg-blue-700"
+                >
+                  Download
+                </a>
+                <button
+                  type="button"
+                  onClick={closePreviewDoc}
+                  className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+
+            <div className="max-h-[75vh] overflow-auto rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-center justify-center p-2">
+              {previewDoc.mimeType === "application/pdf" ? (
+                <iframe
+                  src={previewDoc.objectUrl}
+                  title={previewDoc.title}
+                  className="w-full h-[70vh] rounded-lg"
+                />
+              ) : (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={previewDoc.dataUrl}
+                  alt={previewDoc.title}
+                  className="max-h-[70vh] w-auto object-contain rounded-lg"
+                />
+              )}
+            </div>
           </div>
         </div>
       )}

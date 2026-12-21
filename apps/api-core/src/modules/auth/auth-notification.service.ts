@@ -76,4 +76,60 @@ Applicable active sessions have been revoked.
 ${divider}
 `);
   }
+
+  async dispatchDistributorOtp(
+    channel: "MOBILE" | "EMAIL",
+    target: string,
+    otp: string,
+  ): Promise<DispatchOtpResult> {
+    const isProduction = process.env.NODE_ENV === "production";
+    console.info(`
+${"=".repeat(72)}
+🔐 [INDIATA DISTRIBUTOR KYC] ${channel} VERIFICATION OTP
+Target:   ${target}
+OTP Code: ${otp}
+Validity: 10 Minutes
+${"=".repeat(72)}
+`);
+    return {
+      success: true,
+      channel: isProduction ? (channel === "EMAIL" ? "EMAIL" : "WHATSAPP") : "DEV_CONSOLE",
+      message: `${channel === "MOBILE" ? "Mobile" : "Email"} verification OTP dispatched.`,
+      devOtp: !isProduction ? otp : undefined,
+    };
+  }
+
+  async dispatchDistributorRegistrationAlert(payload: {
+    applicationId: string;
+    fullName: string;
+    email: string;
+    phone: string;
+  }): Promise<void> {
+    console.info(`
+${"=".repeat(72)}
+📣 [INDIATA SUPER ADMIN ALERT] NEW DISTRIBUTOR REGISTRATION
+Application ID: ${payload.applicationId}
+Applicant Name: ${payload.fullName}
+Email / Mobile: ${payload.email} / ${payload.phone}
+Status:         PENDING_VERIFICATION (Hidden from active directory)
+${"=".repeat(72)}
+`);
+  }
+
+  async dispatchDistributorDecisionAlert(payload: {
+    applicationId: string;
+    fullName: string;
+    email: string;
+    phone: string;
+    status: string;
+    remarks?: string | null;
+  }): Promise<void> {
+    console.info(`
+${"-".repeat(72)}
+📋 [INDIATA DISTRIBUTOR REVIEW UPDATE] ${payload.applicationId} -> ${payload.status}
+Applicant: ${payload.fullName} (${payload.email} / ${payload.phone})
+Remarks:   ${payload.remarks || "None"}
+${"-".repeat(72)}
+`);
+  }
 }

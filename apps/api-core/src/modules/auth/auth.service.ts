@@ -2,10 +2,11 @@ import {
   Injectable,
   UnauthorizedException,
   BadRequestException,
+  ConflictException,
 } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
 import * as bcrypt from "bcryptjs";
-import { createHash, randomBytes } from "crypto";
+import { createHash, randomBytes, randomInt, randomUUID } from "node:crypto";
 import { PrismaService } from "../../prisma/prisma.service";
 import { env } from "../../config/env.config";
 import {
@@ -15,6 +16,7 @@ import {
   AuthenticatedUser,
   JwtPayload,
   UserRole,
+  DistributorStatus,
   RegisterEnquiryDto,
   ForgotPasswordDto,
   ResetPasswordDto,
@@ -23,9 +25,20 @@ import {
   LoginResult,
   PortalAccessInfo,
   KaryakartaActivationDto,
+  SendDistributorOtpDto,
+  VerifyDistributorOtpDto,
+  SelfRegisterDistributorDto,
 } from "@rajtantra/common-types";
 import { parseWorkforceScope } from "../../common/utils/karyakarta-scope.util";
 import { getOrganizationEntitlements } from "../../common/utils/feature-entitlements.util";
+import {
+  encryptAadhaar,
+  hashAadhaar,
+  maskAadhaar,
+  normalizeIndianMobile,
+  parseFlaggedFields,
+  promoteStagedKycFile,
+} from "../../common/utils/distributor-kyc.util";
 import { AuthNotificationService } from "./auth-notification.service";
 
 export type { LoginResult };
@@ -392,10 +405,15 @@ export class AuthService {
       ? identifier.replace(/@rajtantra\.in$/i, "@indiata.in")
       : identifier;
 
-    // Find user by email or phone with tenant details
+    // Find user by email, username, or phone with tenant details
     const user = await this.prisma.user.findFirst({
       where: {
-        OR: [{ email: identifier }, { email: altIdentifier }, { phone: identifier }],
+        OR: [
+          { email: identifier },
+          { email: altIdentifier },
+          { phone: identifier },
+          { username: identifier },
+        ],
       },
       include: {
         organization: true,
@@ -405,12 +423,6 @@ export class AuthService {
 
     if (!user || !user.passwordHash) {
       throw new UnauthorizedException("Invalid identifier or password");
-    }
-
-    if (user.status !== "ACTIVE") {
-      throw new UnauthorizedException(
-        `Account is ${user.status.toLowerCase()}. Please contact administrator.`,
-      );
     }
 
     let isPasswordValid = await bcrypt.compare(
@@ -427,6 +439,139 @@ export class AuthService {
     }
     if (!isPasswordValid) {
       throw new UnauthorizedException("Invalid identifier or password");
+    }
+
+    if (dto.portalRole && user.role !== dto.portalRole) {
+      throw new UnauthorizedException(
+        `Access denied. This portal requires a ${dto.portalRole} account.`,
+      );
+    }
+
+    if (user.role === UserRole.DISTRIBUTOR && user.distributorProfile) {
+      const dist = user.distributorProfile;
+      const distStatus = String(dist.status) as DistributorStatus;
+      const displayName =
+        dist.onboardingType === "SELF_REGISTERED"
+          ? dist.contactName
+          : dist.companyName || dist.contactName;
+
+      const baseDistUser: AuthenticatedUser = {
+        id: user.id,
+        email: user.email,
+        phone: user.phone,
+        name: displayName || user.name,
+        role: user.role as UserRole,
+        organizationId: user.organizationId,
+        hasAiSeat: user.hasAiSeat,
+        hasAiMode: false,
+        extraPermissions: [],
+        distributorId: dist.id,
+      };
+
+      if (
+        distStatus === DistributorStatus.PENDING_VERIFICATION ||
+        distStatus === DistributorStatus.UNDER_REVIEW ||
+        distStatus === DistributorStatus.PENDING
+      ) {
+        return {
+          requiresAction: true,
+          distributorGate: {
+            status: distStatus,
+            applicationId: dist.applicationId,
+            displayName,
+            email: dist.email,
+            phone: dist.phone,
+            maskedAadhaar: dist.aadhaarMasked,
+            message:
+              "Your application and eKYC documents are under review by the Super Admin.",
+          },
+          user: baseDistUser,
+          tokens: {
+            accessToken: "",
+            refreshToken: "",
+            tokenType: "Bearer",
+            expiresIn: 0,
+          },
+        };
+      }
+
+      if (distStatus === DistributorStatus.MORE_INFO_REQUIRED) {
+        const scopedAccessToken = await this.jwtService.signAsync(
+          {
+            sub: user.id,
+            email: user.email,
+            phone: user.phone,
+            role: user.role as UserRole,
+            organizationId: user.organizationId,
+            hasAiSeat: false,
+            distributorId: dist.id,
+            kycResubmitOnly: true,
+          } satisfies JwtPayload,
+          { secret: env.JWT_ACCESS_SECRET, expiresIn: "15m" },
+        );
+
+        return {
+          requiresAction: true,
+          distributorGate: {
+            status: DistributorStatus.MORE_INFO_REQUIRED,
+            applicationId: dist.applicationId,
+            displayName,
+            email: dist.email,
+            phone: dist.phone,
+            maskedAadhaar: dist.aadhaarMasked,
+            adminRemarks: dist.adminRemarks,
+            flaggedFields: parseFlaggedFields(dist.flaggedFieldsJson),
+            message:
+              "Super Admin requested updated documents or clarifications before approval.",
+          },
+          user: { ...baseDistUser, kycResubmitOnly: true },
+          tokens: {
+            accessToken: scopedAccessToken,
+            refreshToken: "",
+            tokenType: "Bearer",
+            expiresIn: 900,
+          },
+        };
+      }
+
+      if (
+        distStatus === DistributorStatus.REJECTED ||
+        distStatus === DistributorStatus.SUSPENDED ||
+        distStatus === DistributorStatus.INACTIVE ||
+        !dist.canAccessPortal
+      ) {
+        return {
+          requiresAction: true,
+          distributorGate: {
+            status: distStatus,
+            applicationId: dist.applicationId,
+            displayName,
+            email: dist.email,
+            phone: dist.phone,
+            rejectionReason: dist.rejectionReason,
+            suspendedReason: dist.suspendedReason,
+            supportEmail: "support@indiata.in",
+            supportPhone: "+91 (020) 2553-9000",
+            message:
+              distStatus === DistributorStatus.REJECTED
+                ? "Your distributor application was not approved."
+                : "Your distributor account is currently suspended or inactive.",
+          },
+          user: baseDistUser,
+          tokens: {
+            accessToken: "",
+            refreshToken: "",
+            tokenType: "Bearer",
+            expiresIn: 0,
+          },
+        };
+      }
+    }
+
+    if (user.status !== "ACTIVE") {
+      throw new UnauthorizedException(
+        `Account is ${user.status.toLowerCase()}. Please contact administrator.`,
+      );
     }
 
     const scope = parseWorkforceScope(user.assignedBooths);
@@ -907,6 +1052,305 @@ export class AuthService {
       refreshToken,
       tokenType: "Bearer",
       expiresIn: 900, // 15 minutes in seconds
+    };
+  }
+
+  // =============================================================
+  // DISTRIBUTOR SELF-REGISTRATION & OTP VERIFICATION
+  // =============================================================
+
+  async sendDistributorOtp(dto: SendDistributorOtpDto) {
+    const target =
+      dto.channel === "MOBILE"
+        ? normalizeIndianMobile(dto.target)
+        : dto.target.trim().toLowerCase();
+
+    if (dto.channel === "MOBILE" && !/^\+91[6-9]\d{9}$/.test(target)) {
+      throw new BadRequestException("Please enter a valid 10-digit Indian mobile number.");
+    }
+    if (dto.channel === "EMAIL" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(target)) {
+      throw new BadRequestException("Please enter a valid email address.");
+    }
+
+    const existingUser = await this.prisma.user.findFirst({
+      where: dto.channel === "MOBILE" ? { phone: target } : { email: target },
+      select: { id: true },
+    });
+    const existingDist = await this.prisma.distributor.findFirst({
+      where: dto.channel === "MOBILE" ? { phone: target } : { email: target },
+      select: { id: true },
+    });
+    if (existingUser || existingDist) {
+      throw new ConflictException(
+        `A distributor or user account with this ${dto.channel === "MOBILE" ? "mobile number" : "email"} already exists.`,
+      );
+    }
+
+    const otp = randomInt(100000, 999999).toString();
+    const otpHash = this.hashToken(`${dto.channel}:${target}:${otp}`);
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+
+    await this.prisma.distributorOtpChallenge.create({
+      data: {
+        channel: dto.channel,
+        target,
+        otpHash,
+        expiresAt,
+      },
+    });
+
+    const dispatched = await this.notificationService.dispatchDistributorOtp(
+      dto.channel,
+      target,
+      otp,
+    );
+
+    return {
+      sent: true,
+      target,
+      message: dispatched.message,
+      ...(dispatched.devOtp ? { devOtp: dispatched.devOtp } : {}),
+    };
+  }
+
+  async verifyDistributorOtp(dto: VerifyDistributorOtpDto) {
+    const target =
+      dto.channel === "MOBILE"
+        ? normalizeIndianMobile(dto.target)
+        : dto.target.trim().toLowerCase();
+
+    const challenge = await this.prisma.distributorOtpChallenge.findFirst({
+      where: {
+        channel: dto.channel,
+        target,
+        expiresAt: { gt: new Date() },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+
+    if (!challenge) {
+      throw new BadRequestException("Verification OTP expired or not requested.");
+    }
+    if (challenge.attempts >= 5) {
+      throw new BadRequestException("Too many invalid attempts. Please request a new OTP.");
+    }
+
+    const expectedHash = this.hashToken(`${dto.channel}:${target}:${dto.otp.trim()}`);
+    if (challenge.otpHash !== expectedHash) {
+      await this.prisma.distributorOtpChallenge.update({
+        where: { id: challenge.id },
+        data: { attempts: { increment: 1 } },
+      });
+      throw new BadRequestException("Invalid 6-digit verification OTP.");
+    }
+
+    const verificationToken = randomBytes(24).toString("hex");
+    const verifiedTokenHash = this.hashToken(verificationToken);
+
+    await this.prisma.distributorOtpChallenge.update({
+      where: { id: challenge.id },
+      data: {
+        verifiedTokenHash,
+        verifiedAt: new Date(),
+      },
+    });
+
+    return {
+      verified: true,
+      channel: dto.channel,
+      target,
+      verificationToken,
+    };
+  }
+
+  async selfRegisterDistributor(dto: SelfRegisterDistributorDto) {
+    const phone = normalizeIndianMobile(dto.mobile);
+    const email = dto.email.trim().toLowerCase();
+    const panNumber = dto.panNumber.trim().toUpperCase();
+    const aadhaarDigits = dto.aadhaarNumber.replace(/\D/g, "");
+
+    // Verify OTP verification tokens
+    const [mobileChallenge, emailChallenge] = await Promise.all([
+      this.prisma.distributorOtpChallenge.findFirst({
+        where: {
+          channel: "MOBILE",
+          target: phone,
+          verifiedTokenHash: this.hashToken(dto.mobileVerificationToken),
+          verifiedAt: { not: null },
+        },
+        orderBy: { createdAt: "desc" },
+      }),
+      this.prisma.distributorOtpChallenge.findFirst({
+        where: {
+          channel: "EMAIL",
+          target: email,
+          verifiedTokenHash: this.hashToken(dto.emailVerificationToken),
+          verifiedAt: { not: null },
+        },
+        orderBy: { createdAt: "desc" },
+      }),
+    ]);
+
+    if (!mobileChallenge) {
+      throw new BadRequestException("Mobile OTP verification is invalid or expired.");
+    }
+    if (!emailChallenge) {
+      throw new BadRequestException("Email verification is invalid or expired.");
+    }
+
+    const aHash = hashAadhaar(aadhaarDigits);
+    const existingDuplicate = await this.prisma.distributor.findFirst({
+      where: {
+        OR: [{ email }, { phone }, { aadhaarHash: aHash }, { panNumber }],
+      },
+      select: { id: true, email: true, phone: true },
+    });
+    if (existingDuplicate) {
+      throw new ConflictException(
+        "A distributor application already exists with matching email, mobile, Aadhaar, or PAN.",
+      );
+    }
+
+    const existingUser = await this.prisma.user.findFirst({
+      where: { OR: [{ email }, { phone }] },
+      select: { id: true },
+    });
+    if (existingUser) {
+      throw new ConflictException(
+        "A user account with this email or mobile already exists.",
+      );
+    }
+
+    const year = new Date().getFullYear();
+    const existingCount = await this.prisma.distributor.count();
+    const applicationId = `DIST-REQ-${year}-${String(existingCount + 1).padStart(4, "0")}`;
+    const distributorId = randomUUID();
+    const userId = randomUUID();
+    const passwordHash = await bcrypt.hash(dto.password, 10);
+    const aEncrypted = encryptAadhaar(aadhaarDigits);
+    const aMasked = maskAadhaar(aadhaarDigits);
+
+    const created = await this.prisma.$transaction(
+      async (tx) => {
+        const user = await tx.user.create({
+          data: {
+            id: userId,
+            email,
+            phone,
+            username: applicationId.toLowerCase(),
+            name: dto.fullName.trim(),
+            passwordHash,
+            role: UserRole.DISTRIBUTOR,
+            status: "PENDING_APPROVAL",
+          },
+        });
+
+        const distributor = await tx.distributor.create({
+          data: {
+            id: distributorId,
+            applicationId,
+            onboardingType: "SELF_REGISTERED",
+            isVisibleInDirectory: false,
+            canAccessPortal: false,
+            companyName: null,
+            contactName: dto.fullName.trim(),
+            email,
+            phone,
+            userId: user.id,
+            status: "PENDING_VERIFICATION",
+            commissionRatePct: 20.0,
+            state: dto.state.trim(),
+            district: dto.district.trim(),
+            cityTaluka: dto.cityTaluka.trim(),
+            pinCode: dto.pinCode.trim(),
+            fullAddress: dto.fullAddress.trim(),
+            latitude: dto.latitude ?? null,
+            longitude: dto.longitude ?? null,
+            locationCapturedAt: dto.locationCapturedAt
+              ? new Date(dto.locationCapturedAt)
+              : dto.latitude !== undefined
+              ? new Date()
+              : null,
+            mobileVerifiedAt: mobileChallenge.verifiedAt,
+            emailVerifiedAt: emailChallenge.verifiedAt,
+            declarationAcceptedAt: new Date(),
+            aadhaarHash: aHash,
+            aadhaarEncrypted: aEncrypted,
+            aadhaarMasked: aMasked,
+            aadhaarFrontUrl: dto.aadhaarFrontUrl,
+            aadhaarBackUrl: dto.aadhaarBackUrl,
+            panNumber,
+            panCardUrl: dto.panCardUrl,
+            cancelledChequeUrl: dto.bankDetails?.cancelledChequeUrl || null,
+            bankAccountName: dto.bankDetails?.accountHolderName?.trim() || null,
+            bankName: dto.bankDetails?.bankName?.trim() || null,
+            bankAccountNumber: dto.bankDetails?.accountNumber?.trim() || null,
+            bankIfsc: dto.bankDetails?.ifscCode?.trim().toUpperCase() || null,
+          },
+        });
+
+        return distributor;
+      },
+      { maxWait: 10000, timeout: 25000 },
+    );
+
+    const aadhaarFrontUrl = promoteStagedKycFile(dto.aadhaarFrontUrl, distributorId);
+    const aadhaarBackUrl = promoteStagedKycFile(dto.aadhaarBackUrl, distributorId);
+    const panCardUrl = promoteStagedKycFile(dto.panCardUrl, distributorId);
+    const cancelledChequeUrl = dto.bankDetails?.cancelledChequeUrl
+      ? promoteStagedKycFile(dto.bankDetails.cancelledChequeUrl, distributorId)
+      : null;
+
+    if (
+      aadhaarFrontUrl !== dto.aadhaarFrontUrl ||
+      aadhaarBackUrl !== dto.aadhaarBackUrl ||
+      panCardUrl !== dto.panCardUrl ||
+      cancelledChequeUrl !== (dto.bankDetails?.cancelledChequeUrl || null)
+    ) {
+      await this.prisma.distributor.update({
+        where: { id: created.id },
+        data: {
+          aadhaarFrontUrl,
+          aadhaarBackUrl,
+          panCardUrl,
+          cancelledChequeUrl,
+        },
+      });
+    }
+
+    await this.prisma.auditLog.create({
+      data: {
+        userId,
+        action: "DISTRIBUTOR_SELF_REGISTERED",
+        resource: "Distributor",
+        resourceId: created.id,
+        diff: JSON.stringify({
+          applicationId,
+          fullName: dto.fullName.trim(),
+          state: dto.state,
+          district: dto.district,
+        }),
+      },
+    });
+
+    await this.notificationService.dispatchDistributorRegistrationAlert({
+      applicationId,
+      fullName: dto.fullName.trim(),
+      email,
+      phone,
+    });
+
+    return {
+      success: true,
+      applicationId,
+      distributorId: created.id,
+      status: "PENDING_VERIFICATION",
+      is_visible_in_directory: false,
+      can_access_portal: false,
+      onboarding_type: "SELF_REGISTERED",
+      maskedAadhaar: aMasked,
+      message:
+        "Registration submitted successfully. Your application and eKYC documents are under review by the Super Admin.",
     };
   }
 }

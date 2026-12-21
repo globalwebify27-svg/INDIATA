@@ -252,3 +252,129 @@ export const CreateEnquiryDtoSchema = z.object({
 });
 
 export type CreateEnquiryDto = z.infer<typeof CreateEnquiryDtoSchema>;
+
+// =============================================================
+// DISTRIBUTOR SELF-REGISTRATION, eKYC & SUPER ADMIN REVIEW
+// =============================================================
+
+export const DISTRIBUTOR_KYC_FLAGGABLE_FIELDS = [
+  { key: "AADHAAR_FRONT", label: "Aadhaar Card (Front Side)" },
+  { key: "AADHAAR_BACK", label: "Aadhaar Card (Back Side)" },
+  { key: "AADHAAR_NUMBER", label: "Aadhaar Number" },
+  { key: "PAN_CARD", label: "PAN Card Document" },
+  { key: "PAN_NUMBER", label: "PAN Number" },
+  { key: "BANK_CHEQUE", label: "Cancelled Cheque / Passbook" },
+  { key: "ADDRESS", label: "Residential / Operating Address" },
+] as const;
+
+export type DistributorKycFlaggableFieldKey =
+  (typeof DISTRIBUTOR_KYC_FLAGGABLE_FIELDS)[number]["key"];
+
+export const SendDistributorOtpSchema = z.object({
+  channel: z.enum(["MOBILE", "EMAIL"]),
+  target: z.string().trim().min(5).max(120),
+});
+
+export type SendDistributorOtpDto = z.infer<typeof SendDistributorOtpSchema>;
+
+export const VerifyDistributorOtpSchema = z.object({
+  channel: z.enum(["MOBILE", "EMAIL"]),
+  target: z.string().trim().min(5).max(120),
+  otp: z.string().trim().regex(/^\d{6}$/, "6-digit OTP is required"),
+});
+
+export type VerifyDistributorOtpDto = z.infer<typeof VerifyDistributorOtpSchema>;
+
+export const OptionalBankDetailsOnRegisterSchema = z.object({
+  accountHolderName: z.string().trim().min(3).max(150),
+  bankName: z.string().trim().min(2).max(100),
+  accountNumber: z.string().trim().min(6).max(30),
+  ifscCode: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z]{4}0[A-Z0-9]{6}$/, "Valid IFSC code required (e.g. HDFC0000123)"),
+  cancelledChequeUrl: z.string().trim().max(500).optional(),
+});
+
+export const SelfRegisterDistributorDtoSchema = z
+  .object({
+    fullName: z.string().trim().min(3, "Full name in English must be at least 3 characters").max(100),
+    mobile: z
+      .string()
+      .trim()
+      .regex(/^(\+91)?[6-9]\d{9}$/, "Valid 10-digit Indian mobile number is required"),
+    email: z.string().trim().email("Valid email address is required").max(120),
+    mobileVerificationToken: z.string().trim().min(10, "Mobile OTP verification is required"),
+    emailVerificationToken: z.string().trim().min(10, "Email OTP verification is required"),
+    password: z.string().min(8, "Password must be at least 8 characters").max(72),
+    confirmPassword: z.string().min(8).max(72),
+
+    state: z.string().trim().min(2, "State / UT is required").max(80),
+    district: z.string().trim().min(2, "District is required").max(100),
+    cityTaluka: z.string().trim().min(2, "City / Taluka is required").max(120),
+    pinCode: z.string().trim().regex(/^\d{6}$/, "Valid 6-digit PIN code is required"),
+    fullAddress: z.string().trim().min(10, "Full address must be at least 10 characters").max(500),
+    latitude: z.number().min(-90).max(90).optional(),
+    longitude: z.number().min(-180).max(180).optional(),
+    locationCapturedAt: z.string().optional(),
+
+    aadhaarNumber: z
+      .string()
+      .trim()
+      .regex(/^\d{12}$/, "Aadhaar number must be exactly 12 digits"),
+    aadhaarFrontUrl: z.string().trim().min(1, "Aadhaar front image/PDF is required").max(500),
+    aadhaarBackUrl: z.string().trim().min(1, "Aadhaar back image/PDF is required").max(500),
+
+    panNumber: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .regex(/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/, "PAN must match format ABCDE1234F"),
+    panCardUrl: z.string().trim().min(1, "Scanned PAN card is required").max(500),
+
+    bankDetails: OptionalBankDetailsOnRegisterSchema.optional(),
+    declarationAccepted: z.literal(true, {
+      errorMap: () => ({ message: "You must accept the declaration to submit registration" }),
+    }),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: "Password and Confirm Password must match",
+    path: ["confirmPassword"],
+  });
+
+export type SelfRegisterDistributorDto = z.infer<typeof SelfRegisterDistributorDtoSchema>;
+
+export const ResubmitDistributorKycDtoSchema = z.object({
+  aadhaarNumber: z
+    .string()
+    .trim()
+    .regex(/^\d{12}$/, "Aadhaar number must be exactly 12 digits")
+    .optional(),
+  aadhaarFrontUrl: z.string().trim().max(500).optional(),
+  aadhaarBackUrl: z.string().trim().max(500).optional(),
+  panNumber: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/, "PAN must match format ABCDE1234F")
+    .optional(),
+  panCardUrl: z.string().trim().max(500).optional(),
+  cancelledChequeUrl: z.string().trim().max(500).optional(),
+  state: z.string().trim().min(2).max(80).optional(),
+  district: z.string().trim().min(2).max(100).optional(),
+  cityTaluka: z.string().trim().min(2).max(120).optional(),
+  pinCode: z.string().trim().regex(/^\d{6}$/).optional(),
+  fullAddress: z.string().trim().min(10).max(500).optional(),
+});
+
+export type ResubmitDistributorKycDto = z.infer<typeof ResubmitDistributorKycDtoSchema>;
+
+export const ReviewDistributorApplicationDtoSchema = z.object({
+  action: z.enum(["APPROVE", "UNDER_REVIEW", "MORE_INFO_REQUIRED", "REJECT", "SUSPEND"]),
+  flaggedFields: z.array(z.string()).optional().default([]),
+  adminRemarks: z.string().trim().max(1000).optional(),
+  reason: z.string().trim().max(1000).optional(),
+});
+
+export type ReviewDistributorApplicationDto = z.infer<typeof ReviewDistributorApplicationDtoSchema>;
