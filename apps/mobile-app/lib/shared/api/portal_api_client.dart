@@ -129,6 +129,7 @@ class PortalApiClient {
     String endpoint, {
     Map<String, dynamic>? body,
     Map<String, String>? queryParams,
+    Map<String, String>? extraHeaders,
     bool skipAuth = false,
   }) =>
       request(
@@ -136,6 +137,7 @@ class PortalApiClient {
         endpoint,
         body: body,
         queryParams: queryParams,
+        extraHeaders: extraHeaders,
         skipAuth: skipAuth,
       );
 
@@ -158,6 +160,7 @@ class PortalApiClient {
     String endpoint, {
     Map<String, dynamic>? body,
     Map<String, String>? queryParams,
+    Map<String, String>? extraHeaders,
     bool skipAuth = false,
     bool allowRetryAfterRefresh = true,
   }) async {
@@ -165,6 +168,7 @@ class PortalApiClient {
     final headers = <String, String>{
       'Content-Type': 'application/json',
       'Accept': 'application/json',
+      if (extraHeaders != null) ...extraHeaders,
     };
     if (!skipAuth && _accessToken != null && _accessToken!.isNotEmpty) {
       headers['Authorization'] = 'Bearer $_accessToken';
@@ -185,6 +189,7 @@ class PortalApiClient {
           endpoint,
           body: body,
           queryParams: queryParams,
+          extraHeaders: extraHeaders,
           skipAuth: false,
           allowRetryAfterRefresh: false,
         );
@@ -205,6 +210,94 @@ class PortalApiClient {
           ? (decoded['message']?.toString() ??
               'HTTP ${res.statusCode} API Error')
           : 'HTTP ${res.statusCode} API Error';
+      throw PortalApiException(
+        msg,
+        statusCode: res.statusCode,
+        payload: decoded,
+      );
+    }
+
+    if (decoded is Map<String, dynamic> && decoded.containsKey('data')) {
+      return PortalApiResponse<dynamic>(
+        success: decoded['success'] as bool? ?? true,
+        statusCode: decoded['statusCode'] as int? ?? res.statusCode,
+        message: decoded['message']?.toString() ?? 'OK',
+        data: decoded['data'],
+        meta: decoded['meta'] is Map<String, dynamic>
+            ? decoded['meta'] as Map<String, dynamic>
+            : null,
+      );
+    }
+
+    return PortalApiResponse<dynamic>(
+      success: true,
+      statusCode: res.statusCode,
+      message: 'OK',
+      data: decoded,
+    );
+  }
+
+  Future<PortalApiResponse<dynamic>> uploadMultipartFile(
+    String endpoint, {
+    required Uint8List bytes,
+    required String fileName,
+    required String mimeType,
+    String fieldName = 'file',
+    Map<String, String>? queryParams,
+    bool skipAuth = false,
+    bool allowRetryAfterRefresh = true,
+  }) async {
+    final uri = buildUri(endpoint, queryParams);
+    final headers = <String, String>{
+      'Accept': 'application/json',
+    };
+    if (!skipAuth && _accessToken != null && _accessToken!.isNotEmpty) {
+      headers['Authorization'] = 'Bearer $_accessToken';
+    }
+
+    final res = await executePlatformMultipartRequest(
+      uri,
+      headers,
+      fieldName: fieldName,
+      bytes: bytes,
+      fileName: fileName,
+      mimeType: mimeType,
+    );
+
+    if (res.statusCode == 401 &&
+        !skipAuth &&
+        allowRetryAfterRefresh &&
+        _refreshToken != null &&
+        _refreshToken!.isNotEmpty) {
+      final refreshed = await _refreshSessionSingleFlight();
+      if (refreshed) {
+        return uploadMultipartFile(
+          endpoint,
+          bytes: bytes,
+          fileName: fileName,
+          mimeType: mimeType,
+          fieldName: fieldName,
+          queryParams: queryParams,
+          skipAuth: false,
+          allowRetryAfterRefresh: false,
+        );
+      }
+    }
+
+    dynamic decoded;
+    if (res.body.trim().isNotEmpty) {
+      try {
+        decoded = jsonDecode(res.body);
+      } catch (_) {
+        decoded = res.body;
+      }
+    }
+
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      final msg = decoded is Map<String, dynamic>
+          ? (decoded['message']?.toString() ??
+              'HTTP ${res.statusCode} Upload Error')
+          : 'HTTP ${res.statusCode} Upload Error';
       throw PortalApiException(
         msg,
         statusCode: res.statusCode,

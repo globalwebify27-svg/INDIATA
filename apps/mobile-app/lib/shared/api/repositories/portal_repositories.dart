@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import '../../design_system/portal_tokens.dart';
 import '../portal_api_client.dart';
 import 'workforce_repository.dart';
@@ -419,4 +420,35 @@ class OperationsRepository {
     Map<String, dynamic> body,
   ) =>
       client.post('/households/influencers', body: body);
+
+  Future<PortalApiResponse<dynamic>> fetchForm6ShareLink() =>
+      client.get('/new-voter-registrations/share-link');
+
+  Future<PortalApiResponse<dynamic>> uploadForm6Document({
+    required Uint8List bytes,
+    required String fileName,
+    required String mimeType,
+    String? docType,
+  }) =>
+      client.uploadMultipartFile(
+        '/new-voter-registrations/upload',
+        bytes: bytes,
+        fileName: fileName,
+        mimeType: mimeType,
+        queryParams: docType != null && docType.isNotEmpty
+            ? {'docType': docType}
+            : null,
+      );
+
+  Future<PortalApiResponse<dynamic>> submitForm6Registration(
+    Map<String, dynamic> body, {
+    String? idempotencyKey,
+  }) =>
+      client.post(
+        '/new-voter-registrations',
+        body: body,
+        extraHeaders: idempotencyKey != null && idempotencyKey.isNotEmpty
+            ? {'Idempotency-Key': idempotencyKey}
+            : null,
+      );
 }

@@ -27,11 +27,18 @@ async function bootstrap(): Promise<void> {
   app.use(json({ limit: "10mb" }));
   app.use(urlencoded({ extended: true, limit: "10mb" }));
 
-  // Serve local uploaded Form 6 documents & photos (testing / local storage)
+  // Serve non-sensitive local uploads; Form 6 identity documents require signed authorized access
   const uploadsDir = join(process.cwd(), "uploads");
   if (!existsSync(uploadsDir)) {
     mkdirSync(uploadsDir, { recursive: true });
   }
+  app.use("/uploads/form6", (_req: unknown, res: any) => {
+    res.status(403).json({
+      success: false,
+      statusCode: 403,
+      message: "Direct unauthenticated access to Form 6 documents is prohibited.",
+    });
+  });
   app.use("/uploads", expressStatic(uploadsDir));
 
   // CORS Configuration

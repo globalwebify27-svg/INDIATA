@@ -397,6 +397,7 @@ model Organization {
   phoneBookSyncLogs         PhoneBookSyncLog[]
   newVoterRegistrations     NewVoterRegistration[]
   newVoterRegistrationLink  NewVoterRegistrationLink?
+  karyakartaVoterRegistrationLinks KaryakartaVoterRegistrationLink[]
   
   createdAt             DateTime               @default(now())
   updatedAt             DateTime               @updatedAt
@@ -539,6 +540,7 @@ model User {
   lowCrowdAlertBatches           LowCrowdAlertBatch[]
   phoneBookContacts              PhoneBookContact[]
   phoneBookSyncLogs              PhoneBookSyncLog[]
+  karyakartaVoterRegistrationLink KaryakartaVoterRegistrationLink?
   
   createdAt             DateTime               @default(now())
   updatedAt             DateTime               @updatedAt
@@ -1976,6 +1978,7 @@ model NewVoterRegistration {
   source               String       @default("MANUAL") @db.VarChar(20)
   status               String       @default("SUBMITTED") @db.VarChar(20)
   submittedByUserId    String?      @db.VarChar(36)
+  registrationLinkCode String?      @db.VarChar(48)
 
   // Step 1: Personal & Contact Information
   firstNameEn          String       @db.VarChar(100)
@@ -2029,6 +2032,7 @@ model NewVoterRegistration {
   @@index([organizationId, status, submittedAt], map: "nvr_org_status_sub_idx")
   @@index([organizationId, source], map: "nvr_org_source_idx")
   @@index([organizationId, gender], map: "nvr_org_gender_idx")
+  @@index([organizationId, submittedByUserId], map: "nvr_org_submitter_idx")
   @@map("new_voter_registrations")
 }
 
@@ -2041,4 +2045,18 @@ model NewVoterRegistrationLink {
   updatedAt      DateTime     @updatedAt
 
   @@map("new_voter_registration_links")
+}
+
+model KaryakartaVoterRegistrationLink {
+  id             String       @id @default(uuid()) @db.VarChar(36)
+  organizationId String       @db.VarChar(36)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  userId         String       @unique @db.VarChar(36)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  code           String       @unique @db.VarChar(48)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([organizationId, userId])
+  @@map("karyakarta_voter_registration_links")
 }

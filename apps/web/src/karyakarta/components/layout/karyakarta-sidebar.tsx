@@ -21,6 +21,7 @@ import {
   Radio,
   FileWarning,
   ShieldCheck,
+  UserPlus,
 } from "lucide-react";
 import { useKaryakartaAuth } from "../../context/karyakarta-auth-context";
 import { useKaryakartaLanguage } from "../../context/karyakarta-language-context";
@@ -50,6 +51,7 @@ export function KaryakartaSidebar({
     { href: "/karyakarta/dashboard", label: t("nav.dashboard", "Dashboard"), icon: LayoutDashboard },
     { href: "/karyakarta/live-polling", label: "Live Polling", icon: Radio, badge: "LIVE" },
     { href: "/karyakarta/search-voter", label: t("nav.search_voter", "Search Voter"), icon: Search },
+    { href: "/karyakarta/new-voter-registration", label: t("nav.new_voter", "New Voter Registration"), icon: UserPlus },
     ...(hasHarkatAccess
       ? [{ href: "/karyakarta/harkat", label: "Harkat Objections", icon: FileWarning }]
       : []),

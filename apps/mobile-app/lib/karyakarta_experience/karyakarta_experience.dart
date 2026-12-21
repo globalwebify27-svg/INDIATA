@@ -12,6 +12,7 @@ import '../shared/portal_modules/phone_book_module.dart';
 import '../shared/sync/offline_sync_queue.dart';
 import 'features/surveys/survey_modals.dart';
 import 'features/voters/voter_modals.dart';
+import 'features/new_voter/new_voter_registration_screen.dart';
 
 // ==============================================================================
 // THEME COLOR HELPER (SYNCED TO KARYAKARTA WEB PORTAL LIGHT & DARK TOKENS)
@@ -1761,6 +1762,7 @@ class _MainMobileScaffoldState extends State<MainMobileScaffold> {
             _drawerItem(Icons.dashboard_rounded, _tr("Dashboard", "डॅशबोर्ड", "डैशबोर्ड"), "dashboard", c),
             _drawerItem(Icons.radio_button_checked_rounded, "Live Polling", "livePolling", c, badge: "LIVE", badgeColor: c.green),
             _drawerItem(Icons.search_rounded, _tr("Search Voter", "मतदार शोध", "मतदाता खोजें"), "voters", c),
+            _drawerItem(Icons.person_add_alt_1_rounded, _tr("New Voter Registration", "नवीन मतदार नोंदणी", "नया मतदाता पंजीकरण"), "newVoter", c),
             if (_hasHarkatAccess)
               _drawerItem(Icons.report_gmailerrorred_rounded, "Harkat Objections", "harkat", c),
             _drawerItem(Icons.tune_rounded, _tr("Advanced Filter", "प्रगत फिल्टर", "एडवांस फ़िल्टर"), "advancedFilter", c),
@@ -2198,6 +2200,13 @@ class _MainMobileScaffoldState extends State<MainMobileScaffold> {
       case "phoneBook":
         return PhoneBookScreen(c: c, isDark: isDark, voters: _voters);
 
+      case "newVoter":
+        return KaryakartaNewVoterScreen(
+          isDark: isDark,
+          cadreName: _cadreName,
+          constituencyName: _cadreConstituency,
+        );
+
       case "boothInfo":
         return BoothDirectoryScreen(c: c, isDark: isDark, booths: _booths);
 
@@ -2483,6 +2492,52 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 }).toList(),
               ),
             ],
+          ),
+        ),
+
+        const SizedBox(height: 14),
+
+        // Prominent Add New Voter (Form 6) Action Card
+        InkWell(
+          onTap: () => onQuickActionTap("newVoter"),
+          borderRadius: BorderRadius.circular(14),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              color: c.primary.withOpacity(isDark ? 0.16 : 0.08),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: c.primary.withOpacity(0.35)),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: c.primary,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(Icons.person_add_alt_1_rounded, color: Colors.white, size: 20),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        "Add New Voter (Form 6)",
+                        style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: c.textPrimary),
+                      ),
+                      Text(
+                        "Register new citizen or share unique Form 6 link",
+                        style: TextStyle(fontSize: 11, color: c.textSecondary),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(Icons.arrow_forward_ios_rounded, size: 14, color: c.primary),
+              ],
+            ),
           ),
         ),
 

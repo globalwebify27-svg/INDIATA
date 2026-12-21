@@ -5,6 +5,7 @@ export const I18N_DICTIONARY: Record<LanguageType, Record<string, string>> = {
     // Navigation
     "nav.dashboard": "Performance Dashboard",
     "nav.search_voter": "Search Voter",
+    "nav.new_voter": "New Voter Registration",
     "nav.advanced_search": "Advanced Filter",
     "nav.issues": "Voter Issues & Tickets",
     "nav.ai_mode": "AI Field Assistant",
@@ -76,6 +77,7 @@ export const I18N_DICTIONARY: Record<LanguageType, Record<string, string>> = {
     // Navigation
     "nav.dashboard": "कार्यकर्ता डॅशबोर्ड",
     "nav.search_voter": "मतदार शोधा",
+    "nav.new_voter": "नवीन मतदार नोंदणी",
     "nav.advanced_search": "प्रगत फिल्टर",
     "nav.issues": "मतदार समस्या व तक्रारी",
     "nav.ai_mode": "एआय सहाय्यक",
@@ -143,6 +145,7 @@ export const I18N_DICTIONARY: Record<LanguageType, Record<string, string>> = {
     // Navigation
     "nav.dashboard": "कार्यकर्ता डैशबोर्ड",
     "nav.search_voter": "मतदाता खोजें",
+    "nav.new_voter": "नया मतदाता पंजीकरण",
     "nav.advanced_search": "उन्नत फ़िल्टर",
     "nav.issues": "मतदाता समस्याएं व टिकट",
     "nav.ai_mode": "एआई सहायक",
