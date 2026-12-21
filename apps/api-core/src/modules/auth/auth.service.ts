@@ -25,6 +25,7 @@ import {
   KaryakartaActivationDto,
 } from "@rajtantra/common-types";
 import { parseWorkforceScope } from "../../common/utils/karyakarta-scope.util";
+import { getOrganizationEntitlements } from "../../common/utils/feature-entitlements.util";
 import { AuthNotificationService } from "./auth-notification.service";
 
 export type { LoginResult };
@@ -869,6 +870,13 @@ export class AuthService {
     }
 
     const scope = parseWorkforceScope(user.assignedBooths);
+    const featureEntitlements = user.organizationId
+      ? await getOrganizationEntitlements(
+          this.prisma,
+          user.organizationId,
+          Boolean(user.organization?.hasAiMode),
+        )
+      : undefined;
 
     return {
       id: user.id,
@@ -882,6 +890,7 @@ export class AuthService {
       extraPermissions: scope.extraPermissions,
       assignedBooths: scope.booths,
       organizationName: user.organization?.name,
+      ...(featureEntitlements ? { featureEntitlements } : {}),
     };
   }
 

@@ -26,6 +26,7 @@ import {
   FileSpreadsheet,
 } from "lucide-react";
 import { useToast, ToastType } from "@/context/toast-context";
+import { useAuth } from "@/context/auth-context";
 
 interface MetricItem {
   label: string;
@@ -64,6 +65,11 @@ interface CanvasPanel {
 
 export function PreviousElectionStrategyView() {
   const { showToast } = useToast();
+  const { user } = useAuth();
+  const ent = user?.featureEntitlements;
+  const isModuleDisabledByAdmin = ent?.previousElectionStrategy === false;
+  const isStrategicAiEnabled =
+    ent?.aiMode?.enabled !== false && ent?.aiMode?.strategicAi !== false;
 
   const notify = (title: string, type: ToastType = "info") => {
     showToast(type, title);
@@ -287,7 +293,7 @@ export function PreviousElectionStrategyView() {
     }, 900);
   };
 
-  if (isLocked) {
+  if (isLocked || isModuleDisabledByAdmin) {
     return (
       <div className="space-y-6 pb-16 animate-fade-in text-slate-800 dark:text-slate-100">
         <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-8 text-center max-w-2xl mx-auto shadow-sm space-y-5 my-8">
@@ -465,10 +471,11 @@ export function PreviousElectionStrategyView() {
             </div>
 
             {/* Mode 2: Strategic AI – Election Intelligence Assistant */}
-            <div
-              onClick={() => setView("STRATEGIC_AI")}
-              className="cursor-pointer p-6 rounded-3xl bg-gradient-to-br from-purple-900 via-indigo-950 to-slate-900 text-white shadow-md border border-purple-500/30 hover:border-purple-400 transition flex flex-col justify-between group"
-            >
+            {isStrategicAiEnabled ? (
+              <div
+                onClick={() => setView("STRATEGIC_AI")}
+                className="cursor-pointer p-6 rounded-3xl bg-gradient-to-br from-purple-900 via-indigo-950 to-slate-900 text-white shadow-md border border-purple-500/30 hover:border-purple-400 transition flex flex-col justify-between group"
+              >
               <div>
                 <div className="flex items-center justify-between mb-4">
                   <div className="w-12 h-12 rounded-2xl bg-white/10 text-purple-300 flex items-center justify-center border border-white/20">
@@ -520,6 +527,17 @@ export function PreviousElectionStrategyView() {
                 <ChevronRight className="w-4 h-4 text-purple-300 group-hover:translate-x-1 transition-transform" />
               </div>
             </div>
+            ) : (
+              <div className="p-6 rounded-3xl bg-slate-100 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 flex flex-col justify-center items-center text-center space-y-2">
+                <Lock className="w-6 h-6 text-slate-400" />
+                <div className="text-sm font-bold text-slate-700 dark:text-slate-200">
+                  Strategic AI Mode Disabled
+                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400 max-w-xs">
+                  Strategic AI has been disabled in your workspace feature entitlements. Manual analytics mode remains available.
+                </p>
+              </div>
+            )}
           </div>
 
           {/* Authorized Data Availability Overview */}

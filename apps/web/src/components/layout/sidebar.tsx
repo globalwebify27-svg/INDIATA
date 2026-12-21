@@ -514,7 +514,16 @@ export function Sidebar({
                     )}
                   </div>
                 )}
-                {group.items.map((item) => {
+                {group.items
+                  .filter((item) => {
+                    const ent = user?.featureEntitlements;
+                    if (!ent) return true;
+                    if (item.key === "field-map" && ent.liveFieldMap === false) return false;
+                    if (item.key === "office-issues" && ent.officeIssues === false) return false;
+                    if (item.key === "strategy" && ent.previousElectionStrategy === false) return false;
+                    return true;
+                  })
+                  .map((item) => {
                   const active = !item.isAction && isItemActive(item.href);
                   const IconComp = item.icon;
 

@@ -29,6 +29,7 @@ import { NewVoterRegistrationsModule } from "./modules/new-voter-registrations/n
 import { SuperAdminModule } from "./modules/superadmin/superadmin.module";
 import { JwtAuthGuard } from "./common/guards/jwt-auth.guard";
 import { RolesGuard } from "./common/guards/roles.guard";
+import { FeatureAccessGuard } from "./common/guards/feature-access.guard";
 import { TransformInterceptor } from "./common/interceptors/transform.interceptor";
 import { LoggingInterceptor } from "./common/interceptors/logging.interceptor";
 import { TimeoutInterceptor } from "./common/interceptors/timeout.interceptor";
@@ -82,6 +83,11 @@ import { RequestIdMiddleware } from "./common/middleware/request-id.middleware";
     {
       provide: APP_GUARD,
       useClass: RolesGuard,
+    },
+    // Global Candidate Feature Entitlements & Karyakarta Delegated Access guard
+    {
+      provide: APP_GUARD,
+      useClass: FeatureAccessGuard,
     },
     // Global Rate Limiting guard (120 req/min default; tighter on auth routes)
     {

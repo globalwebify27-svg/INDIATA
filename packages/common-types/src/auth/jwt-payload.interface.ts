@@ -1,5 +1,6 @@
 import { UserRole } from "../enums/roles.enum";
 import { PortalAccessInfo } from "./portal-access.interface";
+import type { CandidateFeatureEntitlements } from "../validation/distributor.schema";
 
 /**
  * Claims embedded inside a verified JWT access token.
@@ -34,6 +35,7 @@ export interface AuthenticatedUser {
   distributorId?: string;
   permissions?: string[];
   extraPermissions?: string[];
+  featureEntitlements?: CandidateFeatureEntitlements;
 }
 
 /**

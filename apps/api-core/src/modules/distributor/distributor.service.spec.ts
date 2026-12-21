@@ -148,6 +148,16 @@ describe("DistributorService", () => {
       user: {
         findUnique: jest.fn().mockResolvedValue(null),
         create: jest.fn().mockResolvedValue({ id: "usr-new" }),
+        update: jest.fn().mockResolvedValue({ id: "kar-1" }),
+      },
+      roleDefinition: {
+        findUnique: jest.fn().mockResolvedValue(null),
+      },
+      portal: {
+        findUnique: jest.fn().mockResolvedValue(null),
+      },
+      portalProfileSettings: {
+        upsert: jest.fn().mockResolvedValue({ id: "pps-new" }),
       },
       registrationEnquiry: {
         count: jest.fn().mockResolvedValue(1),
@@ -292,6 +302,49 @@ describe("DistributorService", () => {
       expect(prisma.distributorTransaction.create).toHaveBeenCalled();
     });
 
+    it("persists whiteLabel branding, social links, support number, and image assets into portalProfileSettings", async () => {
+      await service.onboardCandidate(mockDistributor.id, {
+        candidateName: "Pooja Gaikwad",
+        mobile: "+919822055665",
+        partyName: "Independent",
+        electionType: "Vidhan Sabha",
+        constituencyName: "Kasba Peth",
+        district: "Pune",
+        planType: CommissionPlanType.ELECTION_MODULE,
+        grossAmount: 150000,
+        whiteLabel: {
+          appTitle: "r Connect",
+          facebookUrl: "https://facebook.com/pooja",
+          instagramUrl: "https://instagram.com/pooja",
+          supportNumber: "+91 98765 43210",
+          splashScreenUrl: "/uploads/branding/dist-001/splash.png",
+          appIconUrl: "/uploads/branding/dist-001/icon.png",
+          whatsappSplashUrl: "/uploads/branding/dist-001/wa.png",
+          printerSplashBwUrl: "/uploads/branding/dist-001/bw.png",
+          pdfExcelImport: true,
+          allowImage: true,
+          buildApk: false,
+        },
+      });
+
+      expect(prisma.portalProfileSettings.upsert).toHaveBeenCalledTimes(1);
+      const callArg = prisma.portalProfileSettings.upsert.mock.calls[0][0];
+      const savedSettings = JSON.parse(callArg.create.settingsJson);
+      expect(savedSettings.facebookUrl).toBe("https://facebook.com/pooja");
+      expect(savedSettings.instagramUrl).toBe("https://instagram.com/pooja");
+      expect(savedSettings.supportHelplinePhone).toBe("+91 98765 43210");
+      expect(savedSettings.mobileApkConfig.applicationName).toBe("r Connect");
+      expect(savedSettings.mobileApkConfig.pdfExcelImport).toBe(true);
+      expect(savedSettings.mobileApkConfig.allowImage).toBe(true);
+      expect(savedSettings.mobileApkConfig.buildApkChecked).toBe(false);
+      expect(savedSettings.mobileImageAssets).toEqual({
+        splashScreenUrl: "/uploads/branding/dist-001/splash.png",
+        appIconUrl: "/uploads/branding/dist-001/icon.png",
+        whatsappSplashUrl: "/uploads/branding/dist-001/wa.png",
+        printerSplashBwUrl: "/uploads/branding/dist-001/bw.png",
+      });
+    });
+
     it("rejects an already registered phone before provisioning a candidate", async () => {
       prisma.user.findUnique.mockResolvedValueOnce({ id: "existing-user" });
       await expect(service.onboardCandidate(mockDistributor.id, {
@@ -333,6 +386,101 @@ describe("DistributorService", () => {
 
       expect(res.success).toBe(true);
       expect(res.bankDetails.bankIfsc).toBe("SBIN0001234");
+    });
+  });
+
+  describe("updateCandidatePermissions", () => {
+    const validEntitlements = {
+      aiMode: {
+        enabled: true,
+        strategicAi: true,
+        headerAiMode: false,
+        voiceAutofill: true,
+        familyMapping: true,
+      },
+      previousElectionStrategy: true,
+      liveFieldMap: false,
+      officeIssues: true,
+      reportsExport: {
+        pdfExport: true,
+        excelExport: false,
+      },
+    };
+
+    it("throws NotFoundException when candidate does not belong to distributor", async () => {
+      prisma.organization.findFirst.mockResolvedValueOnce(null);
+      await expect(
+        service.updateCandidatePermissions(mockDistributor.id, "org-foreign", {
+          featureEntitlements: validEntitlements,
+        }),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it("rejects Karyakarta IDs that do not belong to the candidate organization", async () => {
+      prisma.organization.findFirst.mockResolvedValueOnce({
+        id: "org-1",
+        hasAiMode: true,
+        users: [
+          {
+            id: "kar-1",
+            name: "Pooja",
+            phone: "+919800000001",
+            email: null,
+            status: "ACTIVE",
+            hasAiSeat: false,
+            assignedBooths: "101",
+          },
+        ],
+      });
+
+      await expect(
+        service.updateCandidatePermissions(mockDistributor.id, "org-1", {
+          featureEntitlements: validEntitlements,
+          karyakartaModuleAccess: {
+            AI_MODE: ["kar-from-other-candidate"],
+          },
+        }),
+      ).rejects.toThrow("One or more selected Karyakartas do not belong to this candidate.");
+    });
+
+    it("updates feature entitlements and candidate-scoped Karyakarta module permissions", async () => {
+      prisma.organization.findFirst.mockResolvedValueOnce({
+        id: "org-1",
+        hasAiMode: false,
+        users: [
+          {
+            id: "kar-1",
+            name: "Pooja",
+            phone: "+919800000001",
+            email: null,
+            status: "ACTIVE",
+            hasAiSeat: false,
+            assignedBooths: JSON.stringify({ booths: ["101"], extraPermissions: [] }),
+          },
+        ],
+      });
+      prisma.organization.update = jest.fn().mockResolvedValue({ id: "org-1" });
+      prisma.portalProfileSettings.findUnique = jest.fn().mockResolvedValue(null);
+
+      const res = await service.updateCandidatePermissions(mockDistributor.id, "org-1", {
+        featureEntitlements: validEntitlements,
+        karyakartaModuleAccess: {
+          AI_MODE: ["kar-1"],
+          HARKAT_OBJECTIONS: ["kar-1"],
+          LIVE_POLLING: [],
+        },
+        defaultKaryakartaPermissions: ["HARKAT_OBJECTIONS"],
+      });
+
+      expect(res.success).toBe(true);
+      expect(res.featureEntitlements.aiMode.headerAiMode).toBe(false);
+      expect(res.featureEntitlements.liveFieldMap).toBe(false);
+      expect(res.karyakartas[0]?.extraPermissions).toEqual(["AI_MODE", "HARKAT_OBJECTIONS"]);
+      expect(prisma.user.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: "kar-1" },
+        }),
+      );
     });
   });
 });

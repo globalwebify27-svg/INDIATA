@@ -2,6 +2,7 @@ import { Injectable } from "@nestjs/common";
 import type { AuthenticatedUser } from "@rajtantra/common-types";
 import { PrismaService } from "../../prisma/prisma.service";
 import type { GenerateReportExportDto } from "./reports.dto";
+import { assertOrganizationEntitlement } from "../../common/utils/feature-entitlements.util";
 
 @Injectable()
 export class ReportsService {
@@ -35,6 +36,20 @@ export class ReportsService {
     organizationId: string,
     dto: GenerateReportExportDto,
   ) {
+    await assertOrganizationEntitlement(
+      this.prisma,
+      user,
+      organizationId,
+      (entitlements) => {
+        if (dto.format === "PDF") return entitlements.reportsExport.pdfExport;
+        if (dto.format === "EXCEL" || dto.format === "CSV") {
+          return entitlements.reportsExport.excelExport;
+        }
+        return true;
+      },
+      `${dto.format} report export is disabled in candidate feature entitlements.`,
+    );
+
     const boothFilter =
       dto.booth !== "ALL" ? dto.booth.replace(/[^0-9]/g, "") : undefined;
 

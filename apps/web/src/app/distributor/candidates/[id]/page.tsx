@@ -37,6 +37,15 @@ import { CandidateAppPreview } from "../../../../distributor/components/candidat
 import { Badge } from "@rajtantra/ui/feedback";
 import { apiFetch } from "@/lib/api-client";
 import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";
+import {
+  CandidateEntitlementsEditor,
+  type ScopedKaryakartaSummary,
+} from "../../../../distributor/components/candidate-entitlements-editor";
+import {
+  DEFAULT_CANDIDATE_FEATURE_ENTITLEMENTS,
+  KARYAKARTA_ACCESS_MODULES,
+  type CandidateFeatureEntitlements,
+} from "@rajtantra/common-types";
 
 interface LiveCandidate {
   id: string;
@@ -46,10 +55,26 @@ interface LiveCandidate {
   district: string;
   electionType: string;
   planType: string;
+  hasAiMode?: boolean;
   status: string;
   totalVoters: number;
   totalUsers: number;
   users: { id: string; name: string; role: string; status: string }[];
+  karyakartas?: ScopedKaryakartaSummary[];
+  featureEntitlements?: CandidateFeatureEntitlements;
+  defaultKaryakartaPermissions?: string[];
+}
+
+function buildModuleAccessMap(
+  karyakartas: ScopedKaryakartaSummary[],
+): Record<string, string[]> {
+  const map: Record<string, string[]> = {};
+  for (const mod of KARYAKARTA_ACCESS_MODULES) {
+    map[mod.code] = karyakartas
+      .filter((k) => k.extraPermissions.includes(mod.code))
+      .map((k) => k.id);
+  }
+  return map;
 }
 
 export default function CandidateControlPanelPage() {
@@ -68,6 +93,14 @@ export default function CandidateControlPanelPage() {
     DEFAULT_CANDIDATE_ACCESS_PERMISSIONS
   );
   const [permissionsSaved, setPermissionsSaved] = useState(false);
+  const [liveEntitlements, setLiveEntitlements] = useState<CandidateFeatureEntitlements>(
+    DEFAULT_CANDIDATE_FEATURE_ENTITLEMENTS
+  );
+  const [liveKaryakartaAccess, setLiveKaryakartaAccess] = useState<Record<string, string[]>>({});
+  const [liveDefaultKaryakartaPerms, setLiveDefaultKaryakartaPerms] = useState<string[]>([]);
+  const [liveSavingPermissions, setLiveSavingPermissions] = useState(false);
+  const [livePermissionsError, setLivePermissionsError] = useState("");
+  const [liveTab, setLiveTab] = useState<"overview" | "access_control">("overview");
 
   // Subscribe to central candidate store for instant reactivity
   useEffect(() => {
@@ -76,7 +109,16 @@ export default function CandidateControlPanelPage() {
       setLiveCandidate(null);
       setLoadError("");
       apiFetch<LiveCandidate>(`/distributor/candidates/${encodeURIComponent(candidateId)}`, { signal: controller.signal })
-        .then(({ data }) => { if (!controller.signal.aborted) setLiveCandidate(data); })
+        .then(({ data }) => {
+          if (!controller.signal.aborted) {
+            setLiveCandidate(data);
+            setLiveEntitlements(
+              data.featureEntitlements || DEFAULT_CANDIDATE_FEATURE_ENTITLEMENTS,
+            );
+            setLiveKaryakartaAccess(buildModuleAccessMap(data.karyakartas || []));
+            setLiveDefaultKaryakartaPerms(data.defaultKaryakartaPermissions || []);
+          }
+        })
         .catch((error) => { if (!controller.signal.aborted) setLoadError(error.message); });
       return () => controller.abort();
     }
@@ -97,31 +139,180 @@ export default function CandidateControlPanelPage() {
   }, [candidateId]);
 
   if (!IS_DEV_PREVIEW) {
+    const handleSaveLivePermissions = async () => {
+      if (!liveCandidate) return;
+      setLiveSavingPermissions(true);
+      setLivePermissionsError("");
+      setPermissionsSaved(false);
+      try {
+        const res = await apiFetch<{
+          featureEntitlements: CandidateFeatureEntitlements;
+          defaultKaryakartaPermissions: string[];
+          karyakartas: ScopedKaryakartaSummary[];
+        }>(`/distributor/candidates/${encodeURIComponent(liveCandidate.id)}/permissions`, {
+          method: "PATCH",
+          body: JSON.stringify({
+            featureEntitlements: liveEntitlements,
+            karyakartaModuleAccess: liveKaryakartaAccess,
+            defaultKaryakartaPermissions: liveDefaultKaryakartaPerms,
+          }),
+        });
+        if (res.data) {
+          setLiveCandidate((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  featureEntitlements: res.data.featureEntitlements,
+                  defaultKaryakartaPermissions: res.data.defaultKaryakartaPermissions,
+                  karyakartas: res.data.karyakartas,
+                }
+              : prev,
+          );
+          setLiveEntitlements(res.data.featureEntitlements);
+          setLiveKaryakartaAccess(buildModuleAccessMap(res.data.karyakartas || []));
+          setLiveDefaultKaryakartaPerms(res.data.defaultKaryakartaPermissions || []);
+        }
+        setPermissionsSaved(true);
+        setTimeout(() => setPermissionsSaved(false), 3000);
+      } catch (err) {
+        setLivePermissionsError(
+          err instanceof Error ? err.message : "Failed to save permissions.",
+        );
+      } finally {
+        setLiveSavingPermissions(false);
+      }
+    };
+
     return (
-      <DistributorLayout title={liveCandidate?.name || "Candidate Profile"}>
-        <Link href="/distributor/candidates" className="text-sm underline">Back to Candidates</Link>
+      <DistributorLayout
+        title={liveCandidate?.name || "Candidate Profile"}
+        subtitle={
+          liveCandidate
+            ? `ID: ${liveCandidate.code} • ${liveCandidate.constituency} (${liveCandidate.electionType})`
+            : undefined
+        }
+      >
+        <Link href="/distributor/candidates" className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 dark:text-[#94A3B8] hover:text-slate-900 dark:hover:text-white transition">
+          <ArrowLeft className="w-4 h-4" />
+          <span>Back to Candidates</span>
+        </Link>
         {loadError && <p className="py-4 text-sm text-red-600" role="alert">{loadError}</p>}
         {!loadError && !liveCandidate && <p className="py-4 text-sm" role="status">Loading candidate…</p>}
         {liveCandidate && (
           <div className="mt-5 space-y-5">
-            <dl className="grid gap-4 rounded-xl border border-slate-200 p-5 text-sm sm:grid-cols-2 dark:border-slate-700">
-              {[
-                ["Candidate ID", liveCandidate.code], ["Status", liveCandidate.status],
-                ["Constituency", liveCandidate.constituency], ["District", liveCandidate.district],
-                ["Election Type", liveCandidate.electionType], ["Plan", liveCandidate.planType],
-                ["Voters", liveCandidate.totalVoters.toLocaleString()], ["Users", liveCandidate.totalUsers.toLocaleString()],
-              ].map(([label, value]) => (
-                <div key={label}><dt className="text-slate-500">{label}</dt><dd className="font-semibold">{value || "—"}</dd></div>
-              ))}
-            </dl>
-            <section className="rounded-xl border border-slate-200 p-5 text-sm dark:border-slate-700">
-              <h2 className="font-semibold">Assigned users</h2>
-              {liveCandidate.users.length ? (
-                <ul className="mt-3 space-y-2">
-                  {liveCandidate.users.map((user) => <li key={user.id}>{user.name} · {user.role} · {user.status}</li>)}
-                </ul>
-              ) : <p className="mt-3 text-slate-500">No users assigned.</p>}
-            </section>
+            <div className="flex items-center gap-2 border-b border-slate-200 dark:border-[#29364A] text-xs font-bold">
+              <button
+                type="button"
+                onClick={() => setLiveTab("overview")}
+                className={`flex items-center gap-2 px-4 py-2.5 border-b-2 -mb-px transition cursor-pointer ${
+                  liveTab === "overview"
+                    ? "border-[#1D61E0] text-[#1D61E0]"
+                    : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+                }`}
+              >
+                <Users className="w-3.5 h-3.5" />
+                <span>Candidate Overview</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setLiveTab("access_control")}
+                className={`flex items-center gap-2 px-4 py-2.5 border-b-2 -mb-px transition cursor-pointer ${
+                  liveTab === "access_control"
+                    ? "border-[#1D61E0] text-[#1D61E0]"
+                    : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+                }`}
+              >
+                <Lock className="w-3.5 h-3.5" />
+                <span>Access Control &amp; Karyakarta Permissions</span>
+              </button>
+            </div>
+
+            {liveTab === "overview" && (
+              <>
+                <dl className="grid gap-4 rounded-2xl border border-slate-200 bg-white p-5 text-sm sm:grid-cols-2 dark:border-[#29364A] dark:bg-[#151E2D]">
+                  {[
+                    ["Candidate ID", liveCandidate.code], ["Status", liveCandidate.status],
+                    ["Constituency", liveCandidate.constituency], ["District", liveCandidate.district],
+                    ["Election Type", liveCandidate.electionType], ["Plan", liveCandidate.planType],
+                    ["Voters", liveCandidate.totalVoters.toLocaleString()], ["Users", liveCandidate.totalUsers.toLocaleString()],
+                  ].map(([label, value]) => (
+                    <div key={label}><dt className="text-slate-500 dark:text-[#94A3B8] text-xs">{label}</dt><dd className="font-semibold text-slate-900 dark:text-[#F8FAFC]">{value || "—"}</dd></div>
+                  ))}
+                </dl>
+                <section className="rounded-2xl border border-slate-200 bg-white p-5 text-sm dark:border-[#29364A] dark:bg-[#151E2D]">
+                  <h2 className="font-semibold text-slate-900 dark:text-[#F8FAFC]">Assigned users</h2>
+                  {liveCandidate.users.length ? (
+                    <ul className="mt-3 space-y-2 text-xs">
+                      {liveCandidate.users.map((user) => (
+                        <li key={user.id} className="flex items-center justify-between py-1.5 border-b border-slate-100 dark:border-[#29364A] last:border-none">
+                          <span className="font-semibold text-slate-800 dark:text-slate-200">{user.name}</span>
+                          <span className="text-slate-500 dark:text-[#94A3B8]">{user.role} · {user.status}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : <p className="mt-3 text-slate-500 text-xs">No users assigned.</p>}
+                </section>
+              </>
+            )}
+
+            {liveTab === "access_control" && (
+              <div className="bg-white dark:bg-[#151E2D] rounded-3xl p-6 border border-slate-200 dark:border-[#29364A] shadow-premium-xs space-y-5 text-xs">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-[#29364A]">
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900 dark:text-[#F8FAFC] flex items-center gap-2">
+                      <ShieldCheck className="w-4 h-4 text-[#1D61E0]" />
+                      <span>Feature Entitlements &amp; Candidate-Specific Karyakarta Access</span>
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-[#94A3B8] mt-0.5">
+                      Manage candidate-level feature access and assign individual Karyakartas under {liveCandidate.name} to delegated modules.
+                    </p>
+                  </div>
+                </div>
+
+                {permissionsSaved && (
+                  <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-800 dark:text-emerald-300 flex items-center gap-2">
+                    <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span className="font-bold">Entitlements and Karyakarta permissions saved!</span>
+                  </div>
+                )}
+
+                {livePermissionsError && (
+                  <div role="alert" className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300">
+                    {livePermissionsError}
+                  </div>
+                )}
+
+                <CandidateEntitlementsEditor
+                  mode="control-panel"
+                  featureEntitlements={liveEntitlements}
+                  onChangeEntitlements={(next) => {
+                    setPermissionsSaved(false);
+                    setLiveEntitlements(next);
+                  }}
+                  karyakartas={liveCandidate.karyakartas || []}
+                  karyakartaModuleAccess={liveKaryakartaAccess}
+                  onChangeKaryakartaAccess={(next) => {
+                    setPermissionsSaved(false);
+                    setLiveKaryakartaAccess(next);
+                  }}
+                  defaultKaryakartaPermissions={liveDefaultKaryakartaPerms}
+                  onChangeDefaultKaryakartaPermissions={setLiveDefaultKaryakartaPerms}
+                  candidateName={liveCandidate.name}
+                />
+
+                <div className="pt-3 border-t border-slate-100 dark:border-[#29364A] flex justify-end">
+                  <button
+                    type="button"
+                    disabled={liveSavingPermissions}
+                    onClick={handleSaveLivePermissions}
+                    className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-[#1D61E0] hover:bg-blue-600 disabled:opacity-60 shadow-premium-xs transition cursor-pointer"
+                  >
+                    <Check className="w-4 h-4" />
+                    <span>{liveSavingPermissions ? "Saving..." : "Save Permissions"}</span>
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </DistributorLayout>

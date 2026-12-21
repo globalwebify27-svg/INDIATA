@@ -12,6 +12,7 @@ import {
   Download,
 } from "lucide-react";
 import { useToast } from "@/context/toast-context";
+import { useAuth } from "@/context/auth-context";
 import { appendCandidateAuditEvent } from "@/lib/audit-sync";
 import { apiFetch } from "@/lib/api-client";
 import {
@@ -350,6 +351,11 @@ const REPORT_MODULES: ReportModuleGroup[] = [
 
 export function ReportsAnalyticsView() {
   const { showToast } = useToast();
+  const { user } = useAuth();
+  const allowExcelExport =
+    user?.featureEntitlements?.reportsExport?.excelExport !== false;
+  const allowPdfExport =
+    user?.featureEntitlements?.reportsExport?.pdfExport !== false;
 
   // Global Header & 5-Column Filter Bar State
   const [searchQuery, setSearchQuery] = useState("");
@@ -705,33 +711,37 @@ export function ReportsAnalyticsView() {
                       <Eye className="w-3.5 h-3.5" />
                     </button>
 
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleDownload(rep, defaultFormat === "CSV" ? "CSV" : "EXCEL")
-                      }
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer ${
-                        defaultFormat === "EXCEL" || defaultFormat === "CSV"
-                          ? "bg-[#2563EB] hover:bg-blue-700 text-white shadow-xs"
-                          : "bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200"
-                      }`}
-                    >
-                      <FileSpreadsheet className="w-3.5 h-3.5" />
-                      <span>{defaultFormat === "CSV" ? "CSV" : "Excel"}</span>
-                    </button>
+                    {allowExcelExport && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleDownload(rep, defaultFormat === "CSV" ? "CSV" : "EXCEL")
+                        }
+                        className={`px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer ${
+                          defaultFormat === "EXCEL" || defaultFormat === "CSV"
+                            ? "bg-[#2563EB] hover:bg-blue-700 text-white shadow-xs"
+                            : "bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200"
+                        }`}
+                      >
+                        <FileSpreadsheet className="w-3.5 h-3.5" />
+                        <span>{defaultFormat === "CSV" ? "CSV" : "Excel"}</span>
+                      </button>
+                    )}
 
-                    <button
-                      type="button"
-                      onClick={() => handleDownload(rep, "PDF")}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer ${
-                        defaultFormat === "PDF"
-                          ? "bg-rose-600 hover:bg-rose-700 text-white shadow-xs"
-                          : "bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200"
-                      }`}
-                    >
-                      <FileText className="w-3.5 h-3.5" />
-                      <span>PDF</span>
-                    </button>
+                    {allowPdfExport && (
+                      <button
+                        type="button"
+                        onClick={() => handleDownload(rep, "PDF")}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer ${
+                          defaultFormat === "PDF"
+                            ? "bg-rose-600 hover:bg-rose-700 text-white shadow-xs"
+                            : "bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200"
+                        }`}
+                      >
+                        <FileText className="w-3.5 h-3.5" />
+                        <span>PDF</span>
+                      </button>
+                    )}
 
                     <button
                       type="button"

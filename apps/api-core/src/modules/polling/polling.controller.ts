@@ -14,6 +14,7 @@ import { TenantIsolationGuard } from "../../common/guards/tenant-isolation.guard
 import { TenantId } from "../../common/decorators/tenant.decorator";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { Roles } from "../../common/decorators/roles.decorator";
+import { RequireFeatureAccess } from "../../common/decorators/require-feature-access.decorator";
 import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
 import {
   UserRole,
@@ -35,6 +36,7 @@ import {
 
 @Controller("polling")
 @UseGuards(TenantIsolationGuard)
+@RequireFeatureAccess({ karyakartaPermission: "LIVE_POLLING" })
 export class PollingController {
   constructor(private readonly pollingService: PollingService) {}
 

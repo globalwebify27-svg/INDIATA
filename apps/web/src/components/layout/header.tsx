@@ -303,15 +303,18 @@ export function Header({
         {/* RIGHT: AI Mode + Notifications + Theme + Profile */}
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           {/* AI Mode Gradient Action Button */}
-          <button
-            type="button"
-            onClick={() => setGlobalAiOpen(true)}
-            className="flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold shadow-xs transition-all bg-gradient-to-r from-violet-600 to-indigo-600 text-white hover:opacity-95 cursor-pointer"
-            title="Open INDATA Global AI Mode"
-          >
-            <Sparkles className="w-4 h-4 text-amber-300 animate-pulse shrink-0" />
-            <span className="hidden sm:inline">AI Mode</span>
-          </button>
+          {user?.featureEntitlements?.aiMode?.enabled !== false &&
+            user?.featureEntitlements?.aiMode?.headerAiMode !== false && (
+              <button
+                type="button"
+                onClick={() => setGlobalAiOpen(true)}
+                className="flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold shadow-xs transition-all bg-gradient-to-r from-violet-600 to-indigo-600 text-white hover:opacity-95 cursor-pointer"
+                title="Open INDATA Global AI Mode"
+              >
+                <Sparkles className="w-4 h-4 text-amber-300 animate-pulse shrink-0" />
+                <span className="hidden sm:inline">AI Mode</span>
+              </button>
+            )}
 
           {/* Translucent Divider */}
           <div className="h-6 w-px bg-slate-200 dark:bg-[#29364A] hidden sm:block" />

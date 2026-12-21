@@ -1,6 +1,7 @@
 import { Body, Controller, HttpCode, HttpStatus, Post, UseGuards } from "@nestjs/common";
-import { UserRole } from "@rajtantra/common-types";
+import { UserRole, type AuthenticatedUser } from "@rajtantra/common-types";
 import { z } from "zod";
+import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { Roles } from "../../common/decorators/roles.decorator";
 import { TenantId } from "../../common/decorators/tenant.decorator";
 import { TenantIsolationGuard } from "../../common/guards/tenant-isolation.guard";
@@ -21,15 +22,17 @@ export class AiAssistantController {
 
   @Post("query")
   @HttpCode(HttpStatus.OK)
-  @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN)
+  @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN, UserRole.KARYAKARTA)
   async query(
     @TenantId() tenantId: string,
+    @CurrentUser() user: AuthenticatedUser,
     @Body(new ZodValidationPipe(AiQuerySchema)) dto: AiQueryDto,
   ) {
     return this.aiAssistantService.runQuery(
       tenantId,
       dto.prompt,
       dto.attachmentSummary,
+      user,
     );
   }
 }

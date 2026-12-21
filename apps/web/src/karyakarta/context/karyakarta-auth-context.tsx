@@ -88,6 +88,7 @@ export function KaryakartaAuthProvider({ children }: { children: ReactNode }) {
             extraPermissions: Array.isArray(userData.extraPermissions)
               ? userData.extraPermissions
               : prev?.extraPermissions || [],
+            featureEntitlements: userData.featureEntitlements ?? prev?.featureEntitlements,
             deviceUuid: prev?.deviceUuid || "web-client",
             createdAt: prev?.createdAt || "Active",
           };

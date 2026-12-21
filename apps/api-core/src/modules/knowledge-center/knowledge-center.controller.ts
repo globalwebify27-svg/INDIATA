@@ -40,15 +40,20 @@ export class KnowledgeCenterController {
     @TenantId() tenantId: string,
     @Query(new ZodValidationPipe(QueryKnowledgeResourcesDtoSchema))
     query: QueryKnowledgeResourcesDto,
+    @CurrentUser() user?: AuthenticatedUser,
   ) {
-    return this.knowledgeCenterService.listResources(tenantId, query);
+    return this.knowledgeCenterService.listResources(tenantId, query, user);
   }
 
   @Get(":id")
   @HttpCode(HttpStatus.OK)
   @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN, UserRole.KARYAKARTA)
-  async findById(@TenantId() tenantId: string, @Param("id") id: string) {
-    return this.knowledgeCenterService.getResourceById(tenantId, id);
+  async findById(
+    @TenantId() tenantId: string,
+    @Param("id") id: string,
+    @CurrentUser() user?: AuthenticatedUser,
+  ) {
+    return this.knowledgeCenterService.getResourceById(tenantId, id, user);
   }
 
   @Post()

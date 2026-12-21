@@ -18,6 +18,7 @@ import {
   getKaryakartaExtraPermissions,
   parseWorkforceScope,
 } from "../../common/utils/karyakarta-scope.util";
+import { getOrganizationEntitlements } from "../../common/utils/feature-entitlements.util";
 
 export interface VoiceParsedFields {
   phone?: string;
@@ -58,6 +59,19 @@ export class VoiceSyncService {
         allowed: false,
         reason:
           "Voice Auto-Fill requires an active AI Mode subscription for this candidate workspace.",
+      };
+    }
+
+    const entitlements = await getOrganizationEntitlements(
+      this.prisma,
+      organizationId,
+      org.hasAiMode,
+    );
+    if (!entitlements.aiMode.enabled || !entitlements.aiMode.voiceAutofill) {
+      return {
+        allowed: false,
+        reason:
+          "Central voter voice information autofill is disabled in candidate feature entitlements.",
       };
     }
 

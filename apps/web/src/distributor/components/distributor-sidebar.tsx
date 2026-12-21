@@ -58,7 +58,7 @@ export function DistributorSidebar({
           label: "Add Candidate",
           href: "/distributor/candidates/new",
           icon: UserPlus,
-          badge: "12-Step",
+          badge: "9-Step",
         },
         {
           label: "Generated Enquiries",

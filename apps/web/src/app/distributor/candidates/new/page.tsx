@@ -13,18 +13,23 @@ import {
   Vote,
   MapPin,
   Smartphone,
-  PhoneCall,
   CreditCard,
   KeyRound,
-  Palette,
   FileCheck2,
   AlertCircle,
   Database,
   Building2,
   Calendar,
+  X,
+  Loader2,
 } from "lucide-react";
 import { DistributorLayout } from "../../../../distributor/components/distributor-layout";
 import { useDistributorAuth } from "../../../../distributor/context/distributor-auth-context";
+import { CandidateEntitlementsEditor } from "../../../../distributor/components/candidate-entitlements-editor";
+import {
+  DEFAULT_CANDIDATE_FEATURE_ENTITLEMENTS,
+  type CandidateFeatureEntitlements,
+} from "@rajtantra/common-types";
 import { apiFetch } from "@/lib/api-client";
 
 interface FormData {
@@ -74,53 +79,78 @@ interface FormData {
   isolationBoundaryStatus: "ENFORCED" | "FLEXIBLE";
   electoralRollCap: number;
 
-  // Step 6: Application
+  // Step 6: White-label Application Setup
   appName: string;
-  whatsappSupportNumber: string;
   facebookUrl: string;
   instagramUrl: string;
-  slipDownloadUrl: string;
-  helplineNumber: string;
+  candidateSupportNo: string;
+  splashScreenUrl: string;
+  appIconUrl: string;
+  whatsappSplashUrl: string;
+  printerSplashBwUrl: string;
+  pdfExcelImport: boolean;
+  allowImage: boolean;
+  buildApk: boolean;
 
-  // Step 7: Communication
-  whatsappBotNumber: string;
-  smsSenderId: string;
-  aiCallerId: string;
-
-  // Step 8: Subscription Request
+  // Step 7: Subscription Request
   requestedPlan: "ELECTION_AI" | "ELECTION_NO_AI" | "OFFICE_12M_AI" | "OFFICE_12M_NO_AI" | "OFFICE_6M_AI" | "OFFICE_6M_NO_AI" | "TRIAL_5D";
   requestedPlanTier: string;
   requestedDuration: string;
   estimatedPrice: string;
 
-  // Step 9: Permissions
-  enablePdfExport: boolean;
-  enableExcelExport: boolean;
-  enableFamilyMapping: boolean;
-  aiSeats: number;
+  // Step 8: Feature Entitlements & Permissions
+  featureEntitlements: CandidateFeatureEntitlements;
+  defaultKaryakartaPermissions: string[];
 
-  // Step 10: Theme & Assets
-  primaryColor: string;
-  secondaryColor: string;
-  appIconUrl: string;
-  splashBannerUrl: string;
-  slipBannerUrl: string;
-
-  // Step 11: Distributor Ownership (Binds automatically)
-  distributorId: string;
-  distributorName: string;
-
-  // Step 12: Affirmation
+  // Step 9: Review & Affirmation
   agreedToTerms: boolean;
 }
+
+type BrandingImageField =
+  | "splashScreenUrl"
+  | "appIconUrl"
+  | "whatsappSplashUrl"
+  | "printerSplashBwUrl";
+
+const BRANDING_IMAGE_SLOTS: {
+  key: BrandingImageField;
+  label: string;
+  dimensionHint: string;
+}[] = [
+  {
+    key: "splashScreenUrl",
+    label: "Splash Screen Image",
+    dimensionHint: "Best size: 700px × 1280px",
+  },
+  {
+    key: "appIconUrl",
+    label: "App Icon Image",
+    dimensionHint: "Best size: 512px × 512px",
+  },
+  {
+    key: "whatsappSplashUrl",
+    label: "WhatsApp Splash",
+    dimensionHint: "Best size: 700px × 1280px",
+  },
+  {
+    key: "printerSplashBwUrl",
+    label: "Printer Splash (B&W)",
+    dimensionHint: "Image should be black & white",
+  },
+];
 
 export default function NewCandidateWizardPage() {
   const { distributor } = useDistributorAuth();
 
   const [currentStep, setCurrentStep] = useState(1);
+  const [stepError, setStepError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [createdCandidate, setCreatedCandidate] = useState<{ organizationId: string; code: string } | null>(null);
   const [submitError, setSubmitError] = useState("");
+  const [brandingFileNames, setBrandingFileNames] = useState<Partial<Record<BrandingImageField, string>>>({});
+  const [brandingPreviews, setBrandingPreviews] = useState<Partial<Record<BrandingImageField, string>>>({});
+  const [brandingUploadErrors, setBrandingUploadErrors] = useState<Partial<Record<BrandingImageField, string>>>({});
+  const [brandingUploading, setBrandingUploading] = useState<Partial<Record<BrandingImageField, boolean>>>({});
 
   const [formData, setFormData] = useState<FormData>({
     username: "",
@@ -163,35 +193,25 @@ export default function NewCandidateWizardPage() {
     isolationBoundaryStatus: "ENFORCED",
     electoralRollCap: 342150,
 
-    appName: "INDIATA War Room",
-    whatsappSupportNumber: "+91 98220 11223",
-    facebookUrl: "https://facebook.com/candidate",
-    instagramUrl: "https://instagram.com/candidate",
-    slipDownloadUrl: "https://indiata.in/slips/pune214",
-    helplineNumber: "1800-200-9988",
-
-    whatsappBotNumber: "+91 98220 99881",
-    smsSenderId: "RAJTAN",
-    aiCallerId: "+91 20 6789 0000",
+    appName: "r Connect",
+    facebookUrl: "",
+    instagramUrl: "",
+    candidateSupportNo: "+91 98765 43210",
+    splashScreenUrl: "",
+    appIconUrl: "",
+    whatsappSplashUrl: "",
+    printerSplashBwUrl: "",
+    pdfExcelImport: false,
+    allowImage: false,
+    buildApk: false,
 
     requestedPlan: "ELECTION_AI",
     requestedPlanTier: "Election Module with AI Mode",
     requestedDuration: "Election End Date + 15 Days Grace Period",
     estimatedPrice: "₹1,50,000",
 
-    enablePdfExport: true,
-    enableExcelExport: true,
-    enableFamilyMapping: true,
-    aiSeats: 5,
-
-    primaryColor: "#1D61E0",
-    secondaryColor: "#010627",
-    appIconUrl: "",
-    splashBannerUrl: "",
-    slipBannerUrl: "",
-
-    distributorId: distributor?.id || "DIS-101",
-    distributorName: distributor?.name || "Maharashtra Western Agency",
+    featureEntitlements: DEFAULT_CANDIDATE_FEATURE_ENTITLEMENTS,
+    defaultKaryakartaPermissions: [],
 
     agreedToTerms: false,
   });
@@ -202,26 +222,159 @@ export default function NewCandidateWizardPage() {
     { id: 3, title: "Party Details", icon: Flag },
     { id: 4, title: "Election Details", icon: Vote },
     { id: 5, title: "Geography & Segregation", icon: MapPin },
-    { id: 6, title: "App & Branding", icon: Smartphone },
-    { id: 7, title: "Communication", icon: PhoneCall },
-    { id: 8, title: "Subscription Request", icon: CreditCard },
-    { id: 9, title: "Access & Rights", icon: KeyRound },
-    { id: 10, title: "Theme & Assets", icon: Palette },
-    { id: 11, title: "Distributor Bound", icon: ShieldCheck },
-    { id: 12, title: "Review & Submit", icon: FileCheck2 },
+    { id: 6, title: "White-label App", icon: Smartphone },
+    { id: 7, title: "Subscription Request", icon: CreditCard },
+    { id: 8, title: "Access & Rights", icon: KeyRound },
+    { id: 9, title: "Review & Submit", icon: FileCheck2 },
   ];
+  const totalSteps = steps.length;
+  const activeStepMeta = steps.find((s) => s.id === currentStep) || steps[0];
+  const completionPct = Math.round((currentStep / totalSteps) * 100);
 
   const updateField = (field: keyof FormData, value: any) => {
+    setStepError("");
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
 
+  const handleBrandingImageSelect = async (field: BrandingImageField, file: File | undefined) => {
+    if (!file) return;
+    const validTypes = ["image/png", "image/jpeg", "image/jpg", "image/webp"];
+    if (!validTypes.includes(file.type)) {
+      setBrandingUploadErrors((prev) => ({
+        ...prev,
+        [field]: "Please upload a valid PNG, JPG, or WEBP image.",
+      }));
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setBrandingUploadErrors((prev) => ({
+        ...prev,
+        [field]: "File size must be 5 MB or less.",
+      }));
+      return;
+    }
+
+    setBrandingUploadErrors((prev) => {
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+    setBrandingFileNames((prev) => ({ ...prev, [field]: file.name }));
+
+    const dataUrl = await new Promise<string>((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : "");
+      reader.readAsDataURL(file);
+    });
+    if (dataUrl) {
+      setBrandingPreviews((prev) => ({ ...prev, [field]: dataUrl }));
+      updateField(field, dataUrl);
+    }
+
+    setBrandingUploading((prev) => ({ ...prev, [field]: true }));
+    try {
+      const body = new FormData();
+      body.append("file", file);
+      const uploaded = await apiFetch<{ url: string; fileName: string }>("/distributor/uploads/branding", {
+        method: "POST",
+        body,
+      });
+      if (uploaded.data?.url) {
+        updateField(field, uploaded.data.url);
+      }
+    } catch {
+      // Keep validated local data URL preview/value when offline or in preview mode
+    } finally {
+      setBrandingUploading((prev) => ({ ...prev, [field]: false }));
+    }
+  };
+
+  const handleClearBrandingImage = (field: BrandingImageField) => {
+    updateField(field, "");
+    setBrandingFileNames((prev) => {
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+    setBrandingPreviews((prev) => {
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+    setBrandingUploadErrors((prev) => {
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
+
+  const validateStep = (step: number): string | null => {
+    if (step === 1) {
+      if (formData.password.trim().length < 8) {
+        return "Temporary access password must be at least 8 characters.";
+      }
+      const cleanMobile = formData.mobile.replace(/[\s-]/g, "");
+      if (!/^\+?[1-9]\d{9,14}$/.test(cleanMobile)) {
+        return "Enter a valid candidate mobile number (e.g. +91 98765 43210).";
+      }
+      if (formData.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) {
+        return "Enter a valid official contact email address.";
+      }
+    }
+    if (step === 2 && formData.candidateName.trim().length < 3) {
+      return "Candidate English name must be at least 3 characters.";
+    }
+    if (step === 3 && formData.partyName.trim().length < 2) {
+      return "Party full name is required (at least 2 characters).";
+    }
+    if (step === 5) {
+      if (!formData.district.trim()) return "Administrative district is required.";
+      const locus = (formData.acName || formData.pcName || formData.wardNumber || "").trim();
+      if (locus.length < 2) return "Constituency / Ward name is required.";
+    }
+    if (step === 6) {
+      if (formData.appName.trim() && formData.appName.trim().length < 2) {
+        return "Branded application title must be at least 2 characters.";
+      }
+      if (formData.facebookUrl.trim() && !/^https?:\/\/.+/i.test(formData.facebookUrl.trim())) {
+        return "Facebook link must start with http:// or https://.";
+      }
+      if (formData.instagramUrl.trim() && !/^https?:\/\/.+/i.test(formData.instagramUrl.trim())) {
+        return "Instagram link must start with http:// or https://.";
+      }
+    }
+    return null;
+  };
+
+  const handleGoToStep = (targetStep: number) => {
+    if (targetStep <= currentStep) {
+      setStepError("");
+      setCurrentStep(targetStep);
+      return;
+    }
+    const err = validateStep(currentStep);
+    if (err) {
+      setStepError(err);
+      return;
+    }
+    setStepError("");
+    setCurrentStep(targetStep);
+  };
+
   const handleNext = () => {
-    if (currentStep < 12) {
+    const err = validateStep(currentStep);
+    if (err) {
+      setStepError(err);
+      return;
+    }
+    setStepError("");
+    if (currentStep < totalSteps) {
       setCurrentStep((prev) => prev + 1);
     }
   };
 
   const handlePrev = () => {
+    setStepError("");
     if (currentStep > 1) {
       setCurrentStep((prev) => prev - 1);
     }
@@ -229,9 +382,13 @@ export default function NewCandidateWizardPage() {
 
   const handleSubmit = async () => {
     setSubmitError("");
-    if (formData.password.length < 8) {
-      setSubmitError("Enter a candidate password of at least 8 characters in the credentials step.");
-      return;
+    for (const s of [1, 2, 3, 5, 6]) {
+      const err = validateStep(s);
+      if (err) {
+        setSubmitError(err);
+        setCurrentStep(s);
+        return;
+      }
     }
     setIsSubmitting(true);
     const planMap: Record<string, string> = {
@@ -259,6 +416,21 @@ export default function NewCandidateWizardPage() {
             district: formData.district,
             planType: planMap[formData.requestedPlan] || "ELECTION_MODULE",
             grossAmount: Number(String(formData.estimatedPrice).replace(/[^\d]/g, "")) || 150000,
+            whiteLabel: {
+              appTitle: formData.appName.trim() || undefined,
+              facebookUrl: formData.facebookUrl.trim(),
+              instagramUrl: formData.instagramUrl.trim(),
+              supportNumber: formData.candidateSupportNo.trim(),
+              splashScreenUrl: formData.splashScreenUrl,
+              appIconUrl: formData.appIconUrl,
+              whatsappSplashUrl: formData.whatsappSplashUrl,
+              printerSplashBwUrl: formData.printerSplashBwUrl,
+              pdfExcelImport: formData.pdfExcelImport,
+              allowImage: formData.allowImage,
+              buildApk: formData.buildApk,
+            },
+            featureEntitlements: formData.featureEntitlements,
+            defaultKaryakartaPermissions: formData.defaultKaryakartaPermissions,
           }),
         });
       const response = result as typeof result & {
@@ -325,44 +497,63 @@ export default function NewCandidateWizardPage() {
 
   return (
     <DistributorLayout
-      title="12-Step Candidate Creation Wizard"
-      subtitle="Complete official candidate onboarding strictly bound to your franchise territory"
+      title="9-Step Candidate Creation Wizard"
+      subtitle="Complete official candidate onboarding securely bound to your authenticated distributor account"
     >
       <div className="space-y-6 max-w-5xl mx-auto">
-        {/* Step Progress Stepper */}
-        <div className="bg-white dark:bg-[#151E2D] rounded-2xl p-4 border border-slate-200 dark:border-[#29364A] shadow-premium-xs overflow-x-auto">
-          <div className="flex items-center min-w-max gap-2">
-            {steps.map((st) => {
-              const isPast = currentStep > st.id;
-              const isCurr = currentStep === st.id;
+        {/* Step Progress Header & Stepper */}
+        <div className="bg-white dark:bg-[#151E2D] rounded-2xl p-4 border border-slate-200 dark:border-[#29364A] shadow-premium-xs space-y-3">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-bold text-slate-800 dark:text-[#F8FAFC]">
+              Step {currentStep} of {totalSteps}: <span className="text-[#1D61E0]">{activeStepMeta?.title ?? "Account Details"}</span>
+            </span>
+            <span className="font-semibold text-slate-600 dark:text-[#94A3B8]">
+              {completionPct}% Complete
+            </span>
+          </div>
 
-              return (
-                <button
-                  key={st.id}
-                  onClick={() => setCurrentStep(st.id)}
-                  className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
-                    isCurr
-                      ? "bg-[#1D61E0] text-white shadow-premium-xs"
-                      : isPast
-                      ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800"
-                      : "text-slate-600 dark:text-[#94A3B8] hover:bg-slate-100 dark:hover:bg-slate-800"
-                  }`}
-                >
-                  <span
-                    className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${
+          <div className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-[#0B101A] overflow-hidden">
+            <div
+              className="h-full bg-[#1D61E0] rounded-full transition-all duration-300"
+              style={{ width: `${completionPct}%` }}
+            />
+          </div>
+
+          <div className="overflow-x-auto pt-1">
+            <div className="flex items-center min-w-max gap-2">
+              {steps.map((st) => {
+                const isPast = currentStep > st.id;
+                const isCurr = currentStep === st.id;
+
+                return (
+                  <button
+                    key={st.id}
+                    type="button"
+                    onClick={() => handleGoToStep(st.id)}
+                    className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
                       isCurr
-                        ? "bg-white text-[#1D61E0]"
+                        ? "bg-[#1D61E0] text-white shadow-premium-xs"
                         : isPast
-                        ? "bg-emerald-500 text-white"
-                        : "bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-[#94A3B8]"
+                        ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800"
+                        : "text-slate-600 dark:text-[#94A3B8] hover:bg-slate-100 dark:hover:bg-slate-800"
                     }`}
                   >
-                    {isPast ? <Check className="w-3 h-3" /> : st.id}
-                  </span>
-                  <span className="whitespace-nowrap">{st.title}</span>
-                </button>
-              );
-            })}
+                    <span
+                      className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${
+                        isCurr
+                          ? "bg-white text-[#1D61E0]"
+                          : isPast
+                          ? "bg-emerald-500 text-white"
+                          : "bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-[#94A3B8]"
+                      }`}
+                    >
+                      {isPast ? <Check className="w-3 h-3" /> : st.id}
+                    </span>
+                    <span className="whitespace-nowrap">{st.title}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
 
@@ -976,130 +1167,204 @@ export default function NewCandidateWizardPage() {
               </div>
             )}
 
-            {/* Step 6: Application & Public Details */}
+            {/* Step 6: White-label Application Setup */}
             {currentStep === 6 && (
-              <div className="space-y-4">
-                <div className="border-b border-slate-100 dark:border-[#29364A] pb-3">
-                  <h3 className="text-base font-bold text-slate-900 dark:text-[#F8FAFC]">
-                    Step 6: Mobile Application & Public Links
-                  </h3>
-                  <p className="text-xs text-slate-600 dark:text-[#94A3B8]">
-                    Candidate-branded portals, voter slip search URLs, and support helplines.
-                  </p>
+              <div className="space-y-6">
+                <div className="border-b border-slate-100 dark:border-[#29364A] pb-3 flex items-start gap-3">
+                  <div className="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-950/50 text-[#1D61E0] flex items-center justify-center shrink-0 mt-0.5">
+                    <Smartphone className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-bold text-slate-900 dark:text-[#F8FAFC]">
+                      Step 6: White-label Application Setup
+                    </h3>
+                    <p className="text-xs text-slate-600 dark:text-[#94A3B8]">
+                      Configure candidate branding, communication endpoints, official imagery, and APK compilation settings.
+                    </p>
+                  </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {/* Brand & Communication Inputs (Top Section) */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 dark:text-white mb-1">
-                      App Title / War Room Label
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200 mb-1.5">
+                      Branded Application Title
                     </label>
                     <input
                       type="text"
                       value={formData.appName}
                       onChange={(e) => updateField("appName", e.target.value)}
-                      className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC]"
+                      placeholder="r Connect"
+                      className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC] focus:outline-none focus:ring-2 focus:ring-[#1D61E0]"
+                    />
+                    <span className="text-[10.5px] text-slate-500 dark:text-[#94A3B8] mt-1 block">
+                      Displayed in mobile app header and APK manifest.
+                    </span>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200 mb-1.5">
+                      Facebook Link
+                    </label>
+                    <input
+                      type="url"
+                      value={formData.facebookUrl}
+                      onChange={(e) => updateField("facebookUrl", e.target.value)}
+                      placeholder="https://facebook.com/..."
+                      className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC] focus:outline-none focus:ring-2 focus:ring-[#1D61E0]"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 dark:text-white mb-1">
-                      Voter Helpline Number
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200 mb-1.5">
+                      Instagram Link
                     </label>
                     <input
-                      type="text"
-                      value={formData.helplineNumber}
-                      onChange={(e) => updateField("helplineNumber", e.target.value)}
-                      className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC]"
+                      type="url"
+                      value={formData.instagramUrl}
+                      onChange={(e) => updateField("instagramUrl", e.target.value)}
+                      placeholder="https://instagram.com/..."
+                      className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC] focus:outline-none focus:ring-2 focus:ring-[#1D61E0]"
                     />
                   </div>
 
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 dark:text-white mb-1">
-                      WhatsApp Support Number
+                  <div className="md:col-span-1">
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200 mb-1.5">
+                      Candidate Support No.
                     </label>
                     <input
-                      type="text"
-                      value={formData.whatsappSupportNumber}
-                      onChange={(e) => updateField("whatsappSupportNumber", e.target.value)}
-                      className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC]"
+                      type="tel"
+                      value={formData.candidateSupportNo}
+                      onChange={(e) => updateField("candidateSupportNo", e.target.value)}
+                      placeholder="+91 98765 43210"
+                      className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC] focus:outline-none focus:ring-2 focus:ring-[#1D61E0]"
                     />
+                    <span className="text-[10.5px] text-slate-500 dark:text-[#94A3B8] mt-1 block">
+                      Helpline number for voter support and candidate inquiries.
+                    </span>
+                  </div>
+                </div>
+
+                {/* Branded Media Assets (4-Slot Upload Section) */}
+                <div className="pt-2 border-t border-slate-100 dark:border-[#29364A] space-y-3">
+                  <div className="text-xs font-bold text-slate-800 dark:text-[#F8FAFC]">
+                    Upload Images
                   </div>
 
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 dark:text-white mb-1">
-                      Voter Slip Web Link
-                    </label>
-                    <input
-                      type="text"
-                      value={formData.slipDownloadUrl}
-                      onChange={(e) => updateField("slipDownloadUrl", e.target.value)}
-                      className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC]"
-                    />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    {BRANDING_IMAGE_SLOTS.map((slot) => {
+                      const fileName = brandingFileNames[slot.key];
+                      const previewUrl = brandingPreviews[slot.key] || formData[slot.key];
+                      const uploadErr = brandingUploadErrors[slot.key];
+                      const isUploading = Boolean(brandingUploading[slot.key]);
+
+                      return (
+                        <div
+                          key={slot.key}
+                          className="p-3 rounded-2xl border border-slate-200 dark:border-[#29364A] bg-slate-50/70 dark:bg-[#0B101A] space-y-2"
+                        >
+                          <div>
+                            <div className="text-xs font-bold text-slate-900 dark:text-[#F8FAFC]">
+                              {slot.label}
+                            </div>
+                            <div className="text-[10.5px] text-slate-500 dark:text-[#94A3B8]">
+                              {slot.dimensionHint}
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#D97706] hover:bg-amber-700 text-white text-[11px] font-bold cursor-pointer transition shrink-0">
+                              {isUploading ? (
+                                <Loader2 className="w-3 h-3 animate-spin" />
+                              ) : null}
+                              <span>Choose File</span>
+                              <input
+                                type="file"
+                                accept="image/png,image/jpeg,image/webp"
+                                onChange={(e) => {
+                                  void handleBrandingImageSelect(slot.key, e.target.files?.[0]);
+                                  e.target.value = "";
+                                }}
+                                className="hidden"
+                              />
+                            </label>
+                            <span
+                              className="text-[11px] text-slate-600 dark:text-[#94A3B8] truncate flex-1"
+                              title={fileName || "No file chosen"}
+                            >
+                              {fileName || (previewUrl ? "Uploaded" : "No file chosen")}
+                            </span>
+                            {previewUrl && (
+                              <button
+                                type="button"
+                                onClick={() => handleClearBrandingImage(slot.key)}
+                                aria-label={`Remove ${slot.label}`}
+                                className="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition cursor-pointer shrink-0"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+
+                          {previewUrl && (
+                            <div className="h-20 w-full rounded-xl overflow-hidden border border-slate-200 dark:border-[#29364A] bg-white dark:bg-[#151E2D] flex items-center justify-center p-1">
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={previewUrl}
+                                alt={slot.label}
+                                className={`max-h-full max-w-full object-contain ${
+                                  slot.key === "printerSplashBwUrl" ? "grayscale contrast-125" : ""
+                                }`}
+                              />
+                            </div>
+                          )}
+
+                          {uploadErr && (
+                            <p className="text-[10.5px] text-rose-600 dark:text-rose-400 font-medium">
+                              {uploadErr}
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Additional Application Capabilities (Bottom Section) */}
+                <div className="pt-3 border-t border-slate-100 dark:border-[#29364A]">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-3xl mx-auto">
+                    {[
+                      { key: "pdfExcelImport" as const, label: "PDF/Excel Import" },
+                      { key: "allowImage" as const, label: "Allow Image" },
+                      { key: "buildApk" as const, label: "Build APK" },
+                    ].map((cap) => (
+                      <label
+                        key={cap.key}
+                        className="flex items-center justify-center gap-2.5 p-2.5 rounded-xl border border-slate-200/80 dark:border-[#29364A] bg-slate-50/50 dark:bg-[#0B101A] hover:bg-slate-100/70 dark:hover:bg-[#1B2638] cursor-pointer transition"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={formData[cap.key]}
+                          onChange={(e) => updateField(cap.key, e.target.checked)}
+                          className="w-4 h-4 rounded border-slate-300 text-[#1D61E0] focus:ring-[#1D61E0] cursor-pointer"
+                        />
+                        <span className="text-xs font-semibold text-slate-800 dark:text-[#F8FAFC]">
+                          {cap.label}
+                        </span>
+                      </label>
+                    ))}
                   </div>
                 </div>
               </div>
             )}
 
-            {/* Step 7: Communication */}
+            {/* Step 7: Subscription Request (Official Catalog from Super Admin) */}
             {currentStep === 7 && (
-              <div className="space-y-4">
-                <div className="border-b border-slate-100 dark:border-[#29364A] pb-3">
-                  <h3 className="text-base font-bold text-slate-900 dark:text-[#F8FAFC]">
-                    Step 7: Automated Communication Channels
-                  </h3>
-                  <p className="text-xs text-slate-600 dark:text-[#94A3B8]">
-                    Configuration for outbound messaging, DLT sender IDs, and AI voice calls.
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 dark:text-white mb-1">
-                      Official WhatsApp Bot Number
-                    </label>
-                    <input
-                      type="text"
-                      value={formData.whatsappBotNumber}
-                      onChange={(e) => updateField("whatsappBotNumber", e.target.value)}
-                      className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC]"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 dark:text-white mb-1">
-                      6-Character DLT SMS Sender Header
-                    </label>
-                    <input
-                      type="text"
-                      maxLength={6}
-                      value={formData.smsSenderId}
-                      onChange={(e) => updateField("smsSenderId", e.target.value.toUpperCase())}
-                      className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC] uppercase font-mono"
-                    />
-                  </div>
-
-                  <div className="md:col-span-2">
-                    <label className="block text-xs font-bold text-slate-700 dark:text-white mb-1">
-                      AI Outbound Voice Caller DID
-                    </label>
-                    <input
-                      type="text"
-                      value={formData.aiCallerId}
-                      onChange={(e) => updateField("aiCallerId", e.target.value)}
-                      className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC]"
-                    />
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Step 8: Subscription Request (Official Catalog from Super Admin) */}
-            {currentStep === 8 && (
               <div className="space-y-4">
                 <div className="border-b border-slate-100 dark:border-[#29364A] pb-3">
                   <div className="flex items-center gap-2">
                     <h3 className="text-base font-bold text-slate-900 dark:text-[#F8FAFC]">
-                      Step 8: Subscription Package Request
+                      Step 7: Subscription Package Request
                     </h3>
                     <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
                       Request Mode Only
@@ -1299,187 +1564,37 @@ export default function NewCandidateWizardPage() {
               </div>
             )}
 
-            {/* Step 9: Access & Permissions */}
+            {/* Step 8: Access & Permissions */}
+            {currentStep === 8 && (
+              <div className="space-y-4">
+                <div className="border-b border-slate-100 dark:border-[#29364A] pb-3">
+                  <h3 className="text-base font-bold text-slate-900 dark:text-[#F8FAFC]">
+                    Step 8: Feature Entitlements &amp; Permissions
+                  </h3>
+                  <p className="text-xs text-slate-600 dark:text-[#94A3B8]">
+                    Configure candidate feature entitlements (AI Mode, Strategy, Field Map, Office &amp; Reports) and Karyakarta-specific portal access.
+                  </p>
+                </div>
+
+                <CandidateEntitlementsEditor
+                  mode="onboarding"
+                  featureEntitlements={formData.featureEntitlements}
+                  onChangeEntitlements={(next) => updateField("featureEntitlements", next)}
+                  defaultKaryakartaPermissions={formData.defaultKaryakartaPermissions}
+                  onChangeDefaultKaryakartaPermissions={(next) =>
+                    updateField("defaultKaryakartaPermissions", next)
+                  }
+                  candidateName={formData.candidateName.trim() || "this candidate"}
+                />
+              </div>
+            )}
+
+            {/* Step 9: Review & Submit */}
             {currentStep === 9 && (
               <div className="space-y-4">
                 <div className="border-b border-slate-100 dark:border-[#29364A] pb-3">
                   <h3 className="text-base font-bold text-slate-900 dark:text-[#F8FAFC]">
-                    Step 9: Feature Entitlements & Permissions
-                  </h3>
-                  <p className="text-xs text-slate-600 dark:text-[#94A3B8]">
-                    Configure granular tool permissions for the candidate campaign staff.
-                  </p>
-                </div>
-
-                <div className="space-y-3">
-                  <label className="flex items-center justify-between p-3.5 rounded-xl border border-slate-200 dark:border-[#29364A] cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                    <div>
-                      <div className="text-xs font-bold text-slate-900 dark:text-[#F8FAFC]">
-                        Voter Roll PDF Generation & Export
-                      </div>
-                      <div className="text-[11px] text-slate-600 dark:text-[#94A3B8]">
-                        Allow printing polling-booth voter lists and family chits
-                      </div>
-                    </div>
-                    <input
-                      type="checkbox"
-                      checked={formData.enablePdfExport}
-                      onChange={(e) => updateField("enablePdfExport", e.target.checked)}
-                      className="w-4 h-4 rounded text-[#1D61E0] focus:ring-[#1D61E0]"
-                    />
-                  </label>
-
-                  <label className="flex items-center justify-between p-3.5 rounded-xl border border-slate-200 dark:border-[#29364A] cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                    <div>
-                      <div className="text-xs font-bold text-slate-900 dark:text-[#F8FAFC]">
-                        Raw Excel Data Export
-                      </div>
-                      <div className="text-[11px] text-slate-600 dark:text-[#94A3B8]">
-                        Allow exporting filtered voter subsets to Excel spreadsheet
-                      </div>
-                    </div>
-                    <input
-                      type="checkbox"
-                      checked={formData.enableExcelExport}
-                      onChange={(e) => updateField("enableExcelExport", e.target.checked)}
-                      className="w-4 h-4 rounded text-[#1D61E0] focus:ring-[#1D61E0]"
-                    />
-                  </label>
-
-                  <label className="flex items-center justify-between p-3.5 rounded-xl border border-slate-200 dark:border-[#29364A] cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                    <div>
-                      <div className="text-xs font-bold text-slate-900 dark:text-[#F8FAFC]">
-                        AI Family Tree Hierarchy Mapping
-                      </div>
-                      <div className="text-[11px] text-slate-600 dark:text-[#94A3B8]">
-                        Enable automatic family grouping based on surname, house no., and locality
-                      </div>
-                    </div>
-                    <input
-                      type="checkbox"
-                      checked={formData.enableFamilyMapping}
-                      onChange={(e) => updateField("enableFamilyMapping", e.target.checked)}
-                      className="w-4 h-4 rounded text-[#1D61E0] focus:ring-[#1D61E0]"
-                    />
-                  </label>
-                </div>
-              </div>
-            )}
-
-            {/* Step 10: Theme & Assets */}
-            {currentStep === 10 && (
-              <div className="space-y-4">
-                <div className="border-b border-slate-100 dark:border-[#29364A] pb-3">
-                  <h3 className="text-base font-bold text-slate-900 dark:text-[#F8FAFC]">
-                    Step 10: Campaign Visual Identity
-                  </h3>
-                  <p className="text-xs text-slate-600 dark:text-[#94A3B8]">
-                    Colors and assets for candidate war room theme styling.
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 dark:text-white mb-1">
-                      Primary Brand Color
-                    </label>
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="color"
-                        value={formData.primaryColor}
-                        onChange={(e) => updateField("primaryColor", e.target.value)}
-                        className="w-10 h-10 rounded-lg cursor-pointer border-0"
-                      />
-                      <input
-                        type="text"
-                        value={formData.primaryColor}
-                        onChange={(e) => updateField("primaryColor", e.target.value)}
-                        className="flex-1 px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] font-mono"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 dark:text-white mb-1">
-                      Secondary Brand Color
-                    </label>
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="color"
-                        value={formData.secondaryColor}
-                        onChange={(e) => updateField("secondaryColor", e.target.value)}
-                        className="w-10 h-10 rounded-lg cursor-pointer border-0"
-                      />
-                      <input
-                        type="text"
-                        value={formData.secondaryColor}
-                        onChange={(e) => updateField("secondaryColor", e.target.value)}
-                        className="flex-1 px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] font-mono"
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Step 11: Distributor Ownership (System Bounded) */}
-            {currentStep === 11 && (
-              <div className="space-y-4">
-                <div className="border-b border-slate-100 dark:border-[#29364A] pb-3">
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-base font-bold text-slate-900 dark:text-[#F8FAFC]">
-                      Step 11: Tenant Ownership & Security Binding
-                    </h3>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">
-                      Zero-Trust Enforced
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-600 dark:text-[#94A3B8]">
-                    System verifies that this candidate record is permanently locked to your authenticated franchise session.
-                  </p>
-                </div>
-
-                <div className="p-5 rounded-2xl bg-blue-50/60 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-900/60 space-y-3">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-[#1D61E0] text-white flex items-center justify-center font-bold">
-                      <ShieldCheck className="w-6 h-6" />
-                    </div>
-                    <div>
-                      <div className="text-xs font-bold text-slate-900 dark:text-[#F8FAFC]">
-                        Authenticated Distributor ID: {distributor?.distributorCode || "DIS-101"}
-                      </div>
-                      <div className="text-[11px] text-slate-600 dark:text-[#94A3B8]">
-                        Franchise Partner: {distributor?.name || "Maharashtra Western Agency"}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3 pt-2 text-xs">
-                    <div className="p-2.5 rounded-lg bg-white dark:bg-[#151E2D] border border-slate-200 dark:border-[#29364A]">
-                      <span className="text-slate-600 dark:text-[#94A3B8]">Franchise Territory:</span>
-                      <div className="font-bold text-slate-800 dark:text-slate-200">
-                        {distributor?.territory || "Pune Metro"}
-                      </div>
-                    </div>
-                    <div className="p-2.5 rounded-lg bg-white dark:bg-[#151E2D] border border-slate-200 dark:border-[#29364A]">
-                      <span className="text-slate-600 dark:text-[#94A3B8]">Tenant Isolation:</span>
-                      <div className="font-bold text-emerald-600">STRICTLY ISOLATED</div>
-                    </div>
-                  </div>
-                </div>
-
-                <p className="text-xs text-slate-600 dark:text-[#94A3B8]">
-                  Per the platform security specification, distributors cannot change or reassign ownership to other partners or access non-assigned records.
-                </p>
-              </div>
-            )}
-
-            {/* Step 12: Review & Submit */}
-            {currentStep === 12 && (
-              <div className="space-y-4">
-                <div className="border-b border-slate-100 dark:border-[#29364A] pb-3">
-                  <h3 className="text-base font-bold text-slate-900 dark:text-[#F8FAFC]">
-                    Step 12: Comprehensive Review & Confirmation
+                    Step 9: Comprehensive Review & Confirmation
                   </h3>
                   <p className="text-xs text-slate-600 dark:text-[#94A3B8]">
                     Verify all candidate parameters before generating the official onboarding record.
@@ -1539,7 +1654,8 @@ export default function NewCandidateWizardPage() {
                     <div className="flex justify-between items-center font-bold text-slate-900 dark:text-[#F8FAFC] pb-1 border-b border-slate-100 dark:border-[#29364A]">
                       <span>Subscription & Plan</span>
                       <button
-                        onClick={() => setCurrentStep(8)}
+                        type="button"
+                        onClick={() => handleGoToStep(7)}
                         className="text-[10px] text-[#1D61E0] hover:underline"
                       >
                         Edit
@@ -1565,18 +1681,34 @@ export default function NewCandidateWizardPage() {
 
                   <div className="p-3.5 rounded-xl border border-slate-200 dark:border-[#29364A] space-y-2">
                     <div className="flex justify-between items-center font-bold text-slate-900 dark:text-[#F8FAFC] pb-1 border-b border-slate-100 dark:border-[#29364A]">
-                      <span>Franchise Binding</span>
-                      <span className="text-[10px] text-emerald-600 font-bold">Locked</span>
+                      <span>White-label Application</span>
+                      <button
+                        type="button"
+                        onClick={() => handleGoToStep(6)}
+                        className="text-[10px] text-[#1D61E0] hover:underline"
+                      >
+                        Edit
+                      </button>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-600 dark:text-[#94A3B8]">Distributor ID:</span>
-                      <span className="font-mono font-bold text-[#1D61E0]">
-                        {distributor?.distributorCode || "DIS-101"}
+                      <span className="text-slate-600 dark:text-[#94A3B8]">App Title:</span>
+                      <span className="font-bold">{formData.appName || "Default"}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-600 dark:text-[#94A3B8]">Support No.:</span>
+                      <span className="font-mono">{formData.candidateSupportNo || "Not specified"}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-600 dark:text-[#94A3B8]">Assets Uploaded:</span>
+                      <span className="font-semibold">
+                        {[
+                          formData.splashScreenUrl,
+                          formData.appIconUrl,
+                          formData.whatsappSplashUrl,
+                          formData.printerSplashBwUrl,
+                        ].filter(Boolean).length}{" "}
+                        of 4
                       </span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-slate-600 dark:text-[#94A3B8]">Territory:</span>
-                      <span>{distributor?.territory || "Pune Metro"}</span>
                     </div>
                   </div>
 
@@ -1632,15 +1764,22 @@ export default function NewCandidateWizardPage() {
                     className="w-4 h-4 rounded text-[#1D61E0] focus:ring-[#1D61E0] mt-0.5"
                   />
                   <div className="text-xs text-slate-700 dark:text-[#94A3B8]">
-                    <span className="font-bold">Distributor Compliance Affirmation:</span> I certify that this candidate is within my assigned franchise geographical boundary and that all candidate data adheres to election commission regulations.
+                    <span className="font-bold">Distributor Compliance Affirmation:</span> I certify that all candidate data provided adheres to election commission regulations and platform guidelines.
                   </div>
                 </label>
               </div>
             )}
           </div>
 
+          {stepError && (
+            <div role="alert" className="mt-4 p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300 flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{stepError}</span>
+            </div>
+          )}
+
           {/* Stepper Navigation Footer Buttons */}
-          <div className="mt-8 pt-4 border-t border-slate-100 dark:border-[#29364A] flex items-center justify-between">
+          <div className="mt-8 pt-4 border-t border-slate-100 dark:border-[#29364A] flex items-center justify-between gap-3">
             <button
               type="button"
               onClick={handlePrev}
@@ -1648,25 +1787,25 @@ export default function NewCandidateWizardPage() {
               className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold border transition ${
                 currentStep === 1
                   ? "opacity-40 cursor-not-allowed border-slate-200 dark:border-[#29364A]"
-                  : "border-slate-200 dark:border-[#29364A] hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200"
+                  : "border-slate-200 dark:border-[#29364A] hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer"
               }`}
             >
               <ChevronLeft className="w-4 h-4" />
-              <span>Previous</span>
+              <span>Previous Step</span>
             </button>
 
             <div className="text-xs text-slate-600 dark:text-[#94A3B8] font-medium">
-              Step {currentStep} of 12
+              Step {currentStep} of {totalSteps}
             </div>
 
             {submitError && <p role="alert" className="text-xs text-red-600">{submitError}</p>}
-            {currentStep < 12 ? (
+            {currentStep < totalSteps ? (
               <button
                 type="button"
                 onClick={handleNext}
-                className="flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs font-bold bg-[#1D61E0] hover:bg-blue-600 text-white shadow-premium-xs transition"
+                className="flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs font-bold bg-[#1D61E0] hover:bg-blue-600 text-white shadow-premium-xs transition cursor-pointer"
               >
-                <span>Continue</span>
+                <span>Continue to Next Step</span>
                 <ChevronRight className="w-4 h-4" />
               </button>
             ) : (

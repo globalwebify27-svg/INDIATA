@@ -21,6 +21,7 @@ describe("DistributorController", () => {
     getCandidates: jest.Mock;
     getCandidateById: jest.Mock;
     onboardCandidate: jest.Mock;
+    updateCandidatePermissions: jest.Mock;
     getEnquiries: jest.Mock;
     createEnquiry: jest.Mock;
     getProfile: jest.Mock;
@@ -53,6 +54,7 @@ describe("DistributorController", () => {
       getCandidates: jest.fn(),
       getCandidateById: jest.fn(),
       onboardCandidate: jest.fn(),
+      updateCandidatePermissions: jest.fn(),
       getEnquiries: jest.fn(),
       createEnquiry: jest.fn(),
       getProfile: jest.fn(),
@@ -173,6 +175,80 @@ describe("DistributorController", () => {
       const res = await controller.onboardCandidate(mockUser, dto);
       expect(res).toEqual(mockRes);
       expect(service.onboardCandidate).toHaveBeenCalledWith(mockDistributor.id, dto);
+    });
+  });
+
+  describe("uploadBrandingAsset", () => {
+    it("rejects unsupported mime types", async () => {
+      await expect(
+        controller.uploadBrandingAsset(mockUser, {
+          originalname: "evil.svg",
+          mimetype: "image/svg+xml",
+          buffer: Buffer.from("<svg></svg>"),
+          size: 100,
+        }),
+      ).rejects.toThrow("Only PNG, JPG, or WEBP branding images are allowed.");
+    });
+
+    it("rejects spoofed PNG magic bytes", async () => {
+      await expect(
+        controller.uploadBrandingAsset(mockUser, {
+          originalname: "fake.png",
+          mimetype: "image/png",
+          buffer: Buffer.from("not-a-real-png-header-bytes"),
+          size: 100,
+        }),
+      ).rejects.toThrow("Uploaded image content does not match its declared file type.");
+    });
+
+    it("stores valid PNG branding image under distributor directory", async () => {
+      const pngBuffer = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+      const res = await controller.uploadBrandingAsset(mockUser, {
+        originalname: "splash.png",
+        mimetype: "image/png",
+        buffer: pngBuffer,
+        size: pngBuffer.length,
+      });
+
+      expect(res.fileName).toBe("splash.png");
+      expect(res.url).toMatch(/^\/uploads\/branding\/dist-001\/.+\.png$/);
+
+      const { unlinkSync, existsSync } = await import("fs");
+      const { join } = await import("path");
+      const createdPath = join(process.cwd(), res.url);
+      if (existsSync(createdPath)) {
+        unlinkSync(createdPath);
+      }
+    });
+  });
+
+  describe("updateCandidatePermissions", () => {
+    it("delegates to distributorService.updateCandidatePermissions", async () => {
+      const dto = {
+        featureEntitlements: {
+          aiMode: {
+            enabled: true,
+            strategicAi: true,
+            headerAiMode: true,
+            voiceAutofill: true,
+            familyMapping: true,
+          },
+          previousElectionStrategy: true,
+          liveFieldMap: true,
+          officeIssues: true,
+          reportsExport: { pdfExport: true, excelExport: true },
+        },
+        karyakartaModuleAccess: { AI_MODE: ["kar-1"] },
+      };
+      service.updateCandidatePermissions.mockResolvedValue({ success: true });
+
+      const res = await controller.updateCandidatePermissions(mockUser, "org-1", dto);
+      expect(res).toEqual({ success: true });
+      expect(service.updateCandidatePermissions).toHaveBeenCalledWith(
+        mockDistributor.id,
+        "org-1",
+        dto,
+      );
     });
   });
 

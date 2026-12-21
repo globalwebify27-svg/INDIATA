@@ -12,6 +12,7 @@ import { TenantIsolationGuard } from "../../common/guards/tenant-isolation.guard
 import { TenantId } from "../../common/decorators/tenant.decorator";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { Roles } from "../../common/decorators/roles.decorator";
+import { RequireFeatureAccess } from "../../common/decorators/require-feature-access.decorator";
 import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
 import {
   AuthenticatedUser,
@@ -24,6 +25,10 @@ import {
 
 @Controller("briefings")
 @UseGuards(TenantIsolationGuard)
+@RequireFeatureAccess({
+  entitlement: "liveFieldMap",
+  karyakartaPermission: "LIVE_FIELD_MAP",
+})
 export class BriefingsController {
   constructor(private readonly briefingsService: BriefingsService) {}
 

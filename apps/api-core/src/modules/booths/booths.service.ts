@@ -6,6 +6,7 @@ import {
   Logger,
 } from "@nestjs/common";
 import { PrismaService } from "../../prisma/prisma.service";
+import { extractPortalSettingsBundle } from "../../common/utils/feature-entitlements.util";
 import {
   BoothGrade,
   BoothSupportLevel,
@@ -780,12 +781,22 @@ export class BoothsService {
     const activationKey = dto.activationKey?.trim().toUpperCase() || orgKeys.uniqueKey;
     const reactivationKey = orgKeys.reactivationKey;
 
+    let resolvedExtraPermissions = dto.extraPermissions;
+    if (resolvedExtraPermissions === undefined) {
+      const settingsRow = await (this.prisma as any).portalProfileSettings?.findUnique?.({
+        where: { organizationId: tenantId },
+        select: { settingsJson: true },
+      });
+      const bundle = extractPortalSettingsBundle(settingsRow?.settingsJson);
+      resolvedExtraPermissions = bundle.defaultKaryakartaPermissions;
+    }
+
     const assignedBoothsString = this.serializeAssignedBooths(dto.assignedBooths, {
       prabhaag: dto.prabhaag,
       voterSerialRange: dto.voterSerialRange,
       serialFrom: dto.serialFrom,
       serialTo: dto.serialTo,
-      extraPermissions: dto.extraPermissions,
+      extraPermissions: resolvedExtraPermissions,
     });
 
     const user = await this.prisma.user.create({
@@ -840,7 +851,7 @@ export class BoothsService {
       assignedBooths: dto.assignedBooths,
       prabhaag: dto.prabhaag,
       voterSerialRange: dto.voterSerialRange,
-      extraPermissions: dto.extraPermissions || [],
+      extraPermissions: resolvedExtraPermissions || [],
       status: user.status,
       createdAt: user.createdAt,
     };

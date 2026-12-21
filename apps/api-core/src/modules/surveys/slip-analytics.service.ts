@@ -11,6 +11,7 @@ import {
   VoterClassification,
 } from "@rajtantra/common-types";
 import { Prisma } from "@prisma/client";
+import { assertKaryakartaExtraPermission } from "../../common/utils/karyakarta-scope.util";
 
 @Injectable()
 export class SlipAnalyticsService {
@@ -50,6 +51,12 @@ export class SlipAnalyticsService {
     user: AuthenticatedUser,
     query: SlipAnalyticsQueryDto,
   ) {
+    await assertKaryakartaExtraPermission(
+      this.prisma,
+      user,
+      "SLIP_ANALYTICS",
+      "Slip Distribution Analytics access has not been granted to your Karyakarta account.",
+    );
     let scopedBooths: string[] | null = null;
     if (user.role === UserRole.KARYAKARTA) {
       const dbUser = await this.prisma.user.findUnique({

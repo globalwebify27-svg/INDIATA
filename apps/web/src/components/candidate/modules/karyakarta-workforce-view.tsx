@@ -38,13 +38,16 @@ export const DEFAULT_KARYAKARTA_ACCESS = [
 ];
 
 export const EXTRA_KARYAKARTA_PERMISSIONS = [
-  { id: "CAMPAIGN_BROADCAST", label: "Campaign Control & Broadcast" },
-  { id: "ANALYTICAL_REPORTS", label: "Analytical Reports Export" },
-  { id: "PREVIOUS_ELECTION", label: "Previous Election & Strategy" },
-  { id: "LIVE_FIELD_MAP", label: "Live Field Map" },
   { id: "AI_MODE", label: "AI Mode" },
-  { id: "EXPENSE_MANAGEMENT", label: "ECI Expense Tracker & DPDP" },
   { id: "HARKAT_OBJECTIONS", label: "Claims & Objections (Harkat)" },
+  { id: "LIVE_POLLING", label: "Live Polling" },
+  { id: "LIVE_FIELD_MAP", label: "Live Field Map" },
+  { id: "OFFICE_ISSUES", label: "Office & Issues" },
+  { id: "CAMPAIGN_BROADCAST", label: "Campaign Control & Broadcast" },
+  { id: "SLIP_ANALYTICS", label: "Slip Distribution Analytics" },
+  { id: "PREVIOUS_ELECTION", label: "Previous Election & Strategy" },
+  { id: "KNOWLEDGE_CENTER", label: "Knowledge Center & Forms" },
+  { id: "EXPENSE_MANAGEMENT", label: "ECI Expense Tracker & DPDP" },
 ];
 
 function parseSerialBounds(rangeStr?: string): { serialFrom?: number; serialTo?: number } {

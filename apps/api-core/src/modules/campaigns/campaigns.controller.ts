@@ -16,6 +16,7 @@ import { TenantIsolationGuard } from "../../common/guards/tenant-isolation.guard
 import { TenantId } from "../../common/decorators/tenant.decorator";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { Roles } from "../../common/decorators/roles.decorator";
+import { RequireFeatureAccess } from "../../common/decorators/require-feature-access.decorator";
 import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
 import {
   UserRole,
@@ -38,6 +39,7 @@ import {
 
 @Controller("campaigns")
 @UseGuards(TenantIsolationGuard)
+@RequireFeatureAccess({ karyakartaPermission: "CAMPAIGN_BROADCAST" })
 export class CampaignsController {
   constructor(private readonly campaignsService: CampaignsService) {}
 

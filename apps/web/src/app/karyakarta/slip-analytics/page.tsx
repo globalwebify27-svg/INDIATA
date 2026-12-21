@@ -1,26 +1,42 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { Lock } from "lucide-react";
+import { useKaryakartaAuth } from "@/karyakarta/context/karyakarta-auth-context";
 
-export default function KaryakartaSlipAnalyticsRestrictedPage() {
-  return (
-    <div className="max-w-lg mx-auto my-12 p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center space-y-3 shadow-xs">
-      <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-600 flex items-center justify-center mx-auto">
-        <Lock className="w-6 h-6" />
+const SlipAnalyticsView = dynamic(
+  () =>
+    import("@/components/candidate/modules/slip-analytics-view").then(
+      (m) => m.SlipAnalyticsView,
+    ),
+);
+
+export default function KaryakartaSlipAnalyticsPage() {
+  const { user } = useKaryakartaAuth();
+  const allowed = (user?.extraPermissions || []).includes("SLIP_ANALYTICS");
+
+  if (!allowed) {
+    return (
+      <div className="max-w-lg mx-auto my-12 p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center space-y-3 shadow-xs">
+        <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-600 flex items-center justify-center mx-auto">
+          <Lock className="w-6 h-6" />
+        </div>
+        <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
+          Slip Analytics Access Restricted
+        </h2>
+        <p className="text-xs text-slate-500 dark:text-slate-400">
+          Your Candidate administrator has not enabled Slip Distribution Analytics access for your Karyakarta account.
+        </p>
+        <Link
+          href="/karyakarta/dashboard"
+          className="inline-block px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold"
+        >
+          Back to Dashboard
+        </Link>
       </div>
-      <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
-        Slip Analytics is Exclusive to the Candidate Portal
-      </h2>
-      <p className="text-xs text-slate-500 dark:text-slate-400">
-        As configured by your campaign workspace, Slip Analytics is available only in the Candidate War Room.
-      </p>
-      <Link
-        href="/karyakarta/dashboard"
-        className="inline-block px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold"
-      >
-        Back to Dashboard
-      </Link>
-    </div>
-  );
+    );
+  }
+
+  return <SlipAnalyticsView />;
 }

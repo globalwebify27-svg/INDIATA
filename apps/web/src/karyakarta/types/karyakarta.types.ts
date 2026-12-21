@@ -1,3 +1,5 @@
+import type { CandidateFeatureEntitlements } from "@rajtantra/common-types";
+
 export type LanguageType = "en" | "mr" | "hi";
 
 export type KaryakartaStatus = "ACTIVE" | "PENDING_APPROVAL" | "SUSPENDED" | "REJECTED";
@@ -19,6 +21,7 @@ export interface KaryakartaUser {
   hasAiSeat: boolean;
   hasAiMode?: boolean;
   extraPermissions?: string[];
+  featureEntitlements?: CandidateFeatureEntitlements;
   deviceUuid: string;
   createdAt: string;
   rejectionReason?: string;

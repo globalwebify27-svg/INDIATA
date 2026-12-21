@@ -16,6 +16,8 @@ import {
   QueryEnquiriesDto,
   CreateEnquiryDto,
   UpdateBankDetailsDto,
+  UpdateCandidatePermissionsDto,
+  KARYAKARTA_ACCESS_MODULES,
 } from "@rajtantra/common-types";
 import { Prisma, PlanType } from "@prisma/client";
 import { randomUUID } from "node:crypto";
@@ -25,6 +27,14 @@ import {
   isNonProductionEnv,
   logDevCandidateCredentials,
 } from "../../common/utils/temp-password.util";
+import {
+  parseWorkforceScope,
+  serializeWorkforceScope,
+} from "../../common/utils/karyakarta-scope.util";
+import {
+  extractPortalSettingsBundle,
+  mergeCandidateEntitlements,
+} from "../../common/utils/feature-entitlements.util";
 
 @Injectable()
 export class DistributorService {
@@ -451,6 +461,7 @@ export class DistributorService {
             role: true,
             status: true,
             hasAiSeat: true,
+            assignedBooths: true,
           },
         },
         _count: {
@@ -466,6 +477,29 @@ export class DistributorService {
       throw new NotFoundException(`Candidate organization '${id}' not found`);
     }
 
+    const settingsRow = await (this.prisma as any).portalProfileSettings?.findUnique?.({
+      where: { organizationId: org.id },
+      select: { settingsJson: true },
+    });
+    const { featureEntitlements, defaultKaryakartaPermissions } =
+      extractPortalSettingsBundle(settingsRow?.settingsJson, org.hasAiMode);
+
+    const karyakartas = org.users
+      .filter((u) => u.role === "KARYAKARTA")
+      .map((u) => {
+        const scope = parseWorkforceScope(u.assignedBooths);
+        return {
+          id: u.id,
+          name: u.name,
+          phone: u.phone,
+          email: u.email,
+          status: u.status,
+          hasAiSeat: u.hasAiSeat,
+          assignedBooths: scope.booths,
+          extraPermissions: scope.extraPermissions,
+        };
+      });
+
     return {
       id: org.id,
       name: org.name,
@@ -476,11 +510,181 @@ export class DistributorService {
       state: org.state,
       electionType: org.electionType,
       planType: org.planType,
+      hasAiMode: org.hasAiMode,
       status: org.status,
       totalVoters: org._count.voters,
       totalUsers: org._count.users,
-      users: org.users,
+      users: org.users.map(({ assignedBooths: _ab, ...rest }) => rest),
+      karyakartas,
+      featureEntitlements,
+      defaultKaryakartaPermissions,
       createdAt: org.createdAt,
+    };
+  }
+
+  async updateCandidatePermissions(
+    distributorId: string,
+    candidateId: string,
+    dto: UpdateCandidatePermissionsDto,
+  ) {
+    const org = await this.prisma.organization.findFirst({
+      where: {
+        id: candidateId,
+        distributorId,
+      },
+      include: {
+        users: {
+          where: { role: "KARYAKARTA" },
+          select: {
+            id: true,
+            name: true,
+            phone: true,
+            email: true,
+            status: true,
+            hasAiSeat: true,
+            assignedBooths: true,
+          },
+        },
+      },
+    });
+
+    if (!org) {
+      throw new NotFoundException(`Candidate organization '${candidateId}' not found`);
+    }
+
+    const delegatableCodes = new Set<string>(
+      KARYAKARTA_ACCESS_MODULES.map((m) => m.code),
+    );
+    const candidateKaryakartaIds = new Set(org.users.map((u) => u.id));
+
+    if (dto.karyakartaModuleAccess) {
+      for (const [moduleCode, userIds] of Object.entries(dto.karyakartaModuleAccess)) {
+        if (!delegatableCodes.has(moduleCode)) {
+          throw new BadRequestException(`Unsupported Karyakarta module '${moduleCode}'.`);
+        }
+        for (const uid of userIds) {
+          if (!candidateKaryakartaIds.has(uid)) {
+            throw new BadRequestException(
+              "One or more selected Karyakartas do not belong to this candidate.",
+            );
+          }
+        }
+      }
+    }
+
+    const normalizedEntitlements = mergeCandidateEntitlements(
+      dto.featureEntitlements,
+      dto.featureEntitlements.aiMode.enabled,
+    );
+
+    const existingSettings = await (this.prisma as any).portalProfileSettings?.findUnique?.({
+      where: { organizationId: org.id },
+      select: { settingsJson: true },
+    });
+    const { rawSettings, defaultKaryakartaPermissions: prevDefaults } =
+      extractPortalSettingsBundle(existingSettings?.settingsJson, org.hasAiMode);
+
+    const nextDefaults =
+      dto.defaultKaryakartaPermissions !== undefined
+        ? dto.defaultKaryakartaPermissions.filter((c) => delegatableCodes.has(c))
+        : prevDefaults;
+
+    const nextSettingsJson = JSON.stringify({
+      ...rawSettings,
+      featureEntitlements: normalizedEntitlements,
+      defaultKaryakartaPermissions: nextDefaults,
+    });
+
+    const updatedKaryakartas = await this.prisma.$transaction(async (tx) => {
+      await tx.organization.update({
+        where: { id: org.id },
+        data: { hasAiMode: normalizedEntitlements.aiMode.enabled },
+      });
+
+      if ((tx as any).portalProfileSettings?.upsert) {
+        await (tx as any).portalProfileSettings.upsert({
+          where: { organizationId: org.id },
+          create: {
+            organizationId: org.id,
+            configVersion: 1,
+            settingsJson: nextSettingsJson,
+            updatedBy: "Distributor",
+          },
+          update: {
+            settingsJson: nextSettingsJson,
+            updatedBy: "Distributor",
+          },
+        });
+      }
+
+      if (!dto.karyakartaModuleAccess) {
+        return org.users.map((u) => {
+          const scope = parseWorkforceScope(u.assignedBooths);
+          return {
+            id: u.id,
+            name: u.name,
+            phone: u.phone,
+            email: u.email,
+            status: u.status,
+            hasAiSeat: u.hasAiSeat,
+            assignedBooths: scope.booths,
+            extraPermissions: scope.extraPermissions,
+          };
+        });
+      }
+
+      const results = [];
+      for (const k of org.users) {
+        const prevScope = parseWorkforceScope(k.assignedBooths);
+        const preservedCustom = prevScope.extraPermissions.filter(
+          (code) => !delegatableCodes.has(code),
+        );
+        const grantedForUser: string[] = [];
+        for (const mod of KARYAKARTA_ACCESS_MODULES) {
+          const assignedIds = dto.karyakartaModuleAccess[mod.code];
+          if (Array.isArray(assignedIds) && assignedIds.includes(k.id)) {
+            grantedForUser.push(mod.code);
+          } else if (assignedIds === undefined && prevScope.extraPermissions.includes(mod.code)) {
+            grantedForUser.push(mod.code);
+          }
+        }
+        const nextExtraPermissions = Array.from(
+          new Set([...preservedCustom, ...grantedForUser]),
+        );
+
+        const nextAssignedBooths = serializeWorkforceScope(prevScope.booths, {
+          prabhaag: prevScope.prabhaag,
+          voterSerialRange: prevScope.voterSerialRange,
+          serialFrom: prevScope.serialFrom,
+          serialTo: prevScope.serialTo,
+          extraPermissions: nextExtraPermissions,
+        });
+
+        await tx.user.update({
+          where: { id: k.id },
+          data: { assignedBooths: nextAssignedBooths },
+        });
+
+        results.push({
+          id: k.id,
+          name: k.name,
+          phone: k.phone,
+          email: k.email,
+          status: k.status,
+          hasAiSeat: k.hasAiSeat,
+          assignedBooths: prevScope.booths,
+          extraPermissions: nextExtraPermissions,
+        });
+      }
+      return results;
+    });
+
+    return {
+      success: true,
+      message: "Candidate feature entitlements and Karyakarta access updated successfully.",
+      featureEntitlements: normalizedEntitlements,
+      defaultKaryakartaPermissions: nextDefaults,
+      karyakartas: updatedKaryakartas,
     };
   }
 
@@ -509,6 +713,8 @@ export class DistributorService {
       const existingUser = await tx.user.findUnique({ where: { phone: dto.mobile } });
       if (existingUser) throw new ConflictException("A user with this mobile number already exists.");
 
+      const hasExplicitAiEntitlement =
+        dto.featureEntitlements?.aiMode?.enabled !== undefined;
       const organization = await tx.organization.create({
         data: {
           name: `${dto.candidateName} Campaign (${dto.constituencyName})`,
@@ -518,6 +724,9 @@ export class DistributorService {
           constituencyName: dto.constituencyName,
           electionType: dto.electionType,
           planType: dto.planType as PlanType,
+          ...(hasExplicitAiEntitlement
+            ? { hasAiMode: Boolean(dto.featureEntitlements?.aiMode?.enabled) }
+            : {}),
           status: "ACTIVE",
           distributorId,
           karyakartaUniqueKey: randomUUID().replace(/-/g, "").slice(0, 6).toUpperCase(),
@@ -575,6 +784,83 @@ export class DistributorService {
           settledAt: new Date(),
         },
       });
+
+      const whiteLabel = dto.whiteLabel;
+      const hasEntitlements = Boolean(dto.featureEntitlements);
+      const hasDefaultKaryakartaPerms = Boolean(
+        dto.defaultKaryakartaPermissions && dto.defaultKaryakartaPermissions.length > 0,
+      );
+
+      if (
+        (whiteLabel || hasEntitlements || hasDefaultKaryakartaPerms) &&
+        (tx as any).portalProfileSettings?.upsert
+      ) {
+        const portalSettingsPayload: Record<string, unknown> = {
+          configVersion: 1,
+          candidateNameEn: dto.candidateName,
+          partyNameEn: dto.partyName,
+          primaryWhatsAppPhone: dto.mobile,
+          officialEmail: dto.email || "",
+          electionType: dto.electionType,
+          constituencyGeography: dto.constituencyName,
+        };
+
+        if (whiteLabel) {
+          portalSettingsPayload.supportHelplinePhone =
+            whiteLabel.supportNumber || "+91 98765 43210";
+          portalSettingsPayload.facebookUrl = whiteLabel.facebookUrl || "";
+          portalSettingsPayload.instagramUrl = whiteLabel.instagramUrl || "";
+          portalSettingsPayload.mobileApkConfig = {
+            applicationName: whiteLabel.appTitle || `${dto.candidateName} Connect`,
+            theme: "Blue",
+            accountType: dto.planType === "TRIAL_5D" ? "DEMO" : "SALE",
+            electionProject: `${dto.district} Election`,
+            pdfExcelImport: whiteLabel.pdfExcelImport ?? false,
+            allowImage: whiteLabel.allowImage ?? false,
+            buildApkChecked: whiteLabel.buildApk ?? false,
+            lastBuildStatus: "IDLE",
+            lastApkDownloadUrl: "",
+            lastApkBuiltAt: "",
+          };
+          portalSettingsPayload.mobileImageAssets = {
+            splashScreenUrl: whiteLabel.splashScreenUrl || "",
+            appIconUrl: whiteLabel.appIconUrl || "",
+            whatsappSplashUrl: whiteLabel.whatsappSplashUrl || "",
+            printerSplashBwUrl: whiteLabel.printerSplashBwUrl || "",
+          };
+        }
+
+        if (dto.featureEntitlements) {
+          portalSettingsPayload.featureEntitlements = mergeCandidateEntitlements(
+            dto.featureEntitlements,
+            dto.featureEntitlements.aiMode.enabled,
+          );
+        }
+
+        if (hasDefaultKaryakartaPerms) {
+          const validCodes = new Set<string>(
+            KARYAKARTA_ACCESS_MODULES.map((m) => m.code),
+          );
+          portalSettingsPayload.defaultKaryakartaPermissions = (
+            dto.defaultKaryakartaPermissions || []
+          ).filter((code) => validCodes.has(code));
+        }
+
+        await (tx as any).portalProfileSettings.upsert({
+          where: { organizationId: organization.id },
+          create: {
+            organizationId: organization.id,
+            configVersion: 1,
+            settingsJson: JSON.stringify(portalSettingsPayload),
+            updatedBy: distributor.contactName || "Distributor",
+          },
+          update: {
+            settingsJson: JSON.stringify(portalSettingsPayload),
+            updatedBy: distributor.contactName || "Distributor",
+          },
+        });
+      }
+
       return { organization, transaction };
     });
 

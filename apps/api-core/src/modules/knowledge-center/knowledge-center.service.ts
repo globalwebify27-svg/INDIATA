@@ -2,12 +2,14 @@ import { Injectable, NotFoundException } from "@nestjs/common";
 import { randomUUID } from "crypto";
 import { PrismaService } from "../../prisma/prisma.service";
 import {
+  type AuthenticatedUser,
   CreateKnowledgeResourceDto,
   KnowledgeElectionTier,
   QueryKnowledgeResourcesDto,
   UpdateKnowledgeResourceDto,
 } from "@rajtantra/common-types";
 import { Prisma } from "@prisma/client";
+import { assertKaryakartaExtraPermission } from "../../common/utils/karyakarta-scope.util";
 
 @Injectable()
 export class KnowledgeCenterService {
@@ -16,7 +18,14 @@ export class KnowledgeCenterService {
   async listResources(
     organizationId: string | undefined | null,
     query: QueryKnowledgeResourcesDto,
+    user?: AuthenticatedUser,
   ) {
+    await assertKaryakartaExtraPermission(
+      this.prisma,
+      user,
+      "KNOWLEDGE_CENTER",
+      "Knowledge Center & Forms access has not been granted to your Karyakarta account.",
+    );
     const andConditions: Prisma.KnowledgeResourceWhereInput[] = [
       { isActive: true },
     ];
@@ -83,7 +92,14 @@ export class KnowledgeCenterService {
   async getResourceById(
     organizationId: string | undefined | null,
     id: string,
+    user?: AuthenticatedUser,
   ) {
+    await assertKaryakartaExtraPermission(
+      this.prisma,
+      user,
+      "KNOWLEDGE_CENTER",
+      "Knowledge Center & Forms access has not been granted to your Karyakarta account.",
+    );
     const resource = await this.prisma.knowledgeResource.findFirst({
       where: {
         id,

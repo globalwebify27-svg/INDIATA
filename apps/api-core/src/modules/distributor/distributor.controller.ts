@@ -8,7 +8,14 @@ import {
   Body,
   HttpCode,
   HttpStatus,
+  UploadedFile,
+  UseInterceptors,
+  BadRequestException,
 } from "@nestjs/common";
+import { FileInterceptor } from "@nestjs/platform-express";
+import { existsSync, mkdirSync, writeFileSync } from "fs";
+import { randomUUID } from "node:crypto";
+import { extname, join } from "path";
 import { DistributorService } from "./distributor.service";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { Roles } from "../../common/decorators/roles.decorator";
@@ -34,6 +41,8 @@ import {
   CreateEnquiryDtoSchema,
   UpdateBankDetailsDto,
   UpdateBankDetailsDtoSchema,
+  UpdateCandidatePermissionsDto,
+  UpdateCandidatePermissionsDtoSchema,
 } from "@rajtantra/common-types";
 
 @Controller("distributor")
@@ -120,6 +129,18 @@ export class DistributorController {
     return this.distributorService.getCandidateById(distributor.id, id);
   }
 
+  @Patch("candidates/:id/permissions")
+  @HttpCode(HttpStatus.OK)
+  async updateCandidatePermissions(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("id") id: string,
+    @Body(new ZodValidationPipe(UpdateCandidatePermissionsDtoSchema))
+    dto: UpdateCandidatePermissionsDto,
+  ) {
+    const distributor = await this.distributorService.resolveDistributor(user);
+    return this.distributorService.updateCandidatePermissions(distributor.id, id, dto);
+  }
+
   @Post("candidates")
   @HttpCode(HttpStatus.CREATED)
   async onboardCandidate(
@@ -128,6 +149,76 @@ export class DistributorController {
   ) {
     const distributor = await this.distributorService.resolveDistributor(user);
     return this.distributorService.onboardCandidate(distributor.id, dto);
+  }
+
+  /**
+   * Upload a white-label branding asset (Splash, App Icon, WhatsApp Splash, Printer Splash B&W)
+   * scoped under the authenticated distributor's folder.
+   */
+  @Post("uploads/branding")
+  @HttpCode(HttpStatus.CREATED)
+  @UseInterceptors(FileInterceptor("file"))
+  async uploadBrandingAsset(
+    @CurrentUser() user: AuthenticatedUser,
+    @UploadedFile()
+    file: { originalname: string; mimetype: string; buffer: Buffer; size: number } | undefined,
+  ) {
+    const distributor = await this.distributorService.resolveDistributor(user);
+    if (!file) {
+      throw new BadRequestException("No branding image uploaded.");
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      throw new BadRequestException("Image exceeds maximum 5 MB size limit.");
+    }
+
+    const allowed = ["image/png", "image/jpeg", "image/jpg", "image/webp"];
+    if (!allowed.includes(file.mimetype)) {
+      throw new BadRequestException("Only PNG, JPG, or WEBP branding images are allowed.");
+    }
+
+    if (!this.hasValidBrandingImageSignature(file.buffer, file.mimetype)) {
+      throw new BadRequestException("Uploaded image content does not match its declared file type.");
+    }
+
+    const safeDistributorId = distributor.id.replace(/[^a-z0-9_-]/gi, "");
+    const dir = join(process.cwd(), "uploads", "branding", safeDistributorId);
+    if (!existsSync(dir)) {
+      mkdirSync(dir, { recursive: true });
+    }
+
+    const extByMime: Record<string, string> = {
+      "image/png": ".png",
+      "image/jpeg": ".jpg",
+      "image/jpg": ".jpg",
+      "image/webp": ".webp",
+    };
+    const ext = extname(file.originalname).toLowerCase() || extByMime[file.mimetype] || ".png";
+    const safeExt = [".png", ".jpg", ".jpeg", ".webp"].includes(ext) ? ext : extByMime[file.mimetype] || ".png";
+    const storedName = `${randomUUID()}${safeExt}`;
+    writeFileSync(join(dir, storedName), file.buffer);
+
+    return {
+      url: `/uploads/branding/${safeDistributorId}/${storedName}`,
+      fileName: file.originalname,
+    };
+  }
+
+  private hasValidBrandingImageSignature(buffer: Buffer, mimetype: string): boolean {
+    if (!buffer || buffer.length < 12) return false;
+    const isJpeg = buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+    const isPng =
+      buffer[0] === 0x89 &&
+      buffer[1] === 0x50 &&
+      buffer[2] === 0x4e &&
+      buffer[3] === 0x47;
+    const isWebp =
+      buffer.subarray(0, 4).toString("ascii") === "RIFF" &&
+      buffer.subarray(8, 12).toString("ascii") === "WEBP";
+
+    if (mimetype === "image/png") return isPng;
+    if (mimetype === "image/jpeg" || mimetype === "image/jpg") return isJpeg;
+    if (mimetype === "image/webp") return isWebp;
+    return false;
   }
 
   /**

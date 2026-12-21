@@ -1,6 +1,8 @@
 import { ForbiddenException, Injectable } from "@nestjs/common";
-import { UserRole, VoterClassification } from "@rajtantra/common-types";
+import { type AuthenticatedUser, UserRole, VoterClassification } from "@rajtantra/common-types";
 import { PrismaService } from "../../prisma/prisma.service";
+import { getKaryakartaExtraPermissions } from "../../common/utils/karyakarta-scope.util";
+import { assertOrganizationEntitlement } from "../../common/utils/feature-entitlements.util";
 
 export interface AiQueryKpi {
   label: string;
@@ -30,6 +32,7 @@ export class AiAssistantService {
     organizationId: string,
     prompt: string,
     attachmentSummary?: string,
+    user?: AuthenticatedUser,
   ): Promise<AiQueryResponse> {
     const org = await this.prisma.organization.findUnique({
       where: { id: organizationId },
@@ -38,6 +41,25 @@ export class AiAssistantService {
 
     if (!org) {
       throw new ForbiddenException("Candidate organization not found.");
+    }
+
+    if (user) {
+      await assertOrganizationEntitlement(
+        this.prisma,
+        user,
+        organizationId,
+        (entitlements) => entitlements.aiMode.enabled && entitlements.aiMode.headerAiMode,
+        "AI Mode is not enabled for this candidate workspace.",
+      );
+
+      if (user.role === UserRole.KARYAKARTA) {
+        const extraPerms = await getKaryakartaExtraPermissions(this.prisma, user);
+        if (!user.hasAiSeat && !extraPerms.includes("AI_MODE")) {
+          throw new ForbiddenException(
+            "AI Mode access has not been granted to your Karyakarta account.",
+          );
+        }
+      }
     }
 
     const q = prompt.trim();

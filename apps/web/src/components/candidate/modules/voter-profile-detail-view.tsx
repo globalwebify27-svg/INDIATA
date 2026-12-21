@@ -40,6 +40,7 @@ import {
   PhoneCall,
 } from "lucide-react";
 import { useToast } from "@/context/toast-context";
+import { useAuth } from "@/context/auth-context";
 import { apiFetch } from "@/lib/api-client";
 import { appendCandidateAuditEvent } from "@/lib/audit-sync";
 import { useMasterFilterOptions } from "@/lib/master-options";
@@ -136,6 +137,10 @@ export function VoterProfileDetailView({
   onOpenExternalSlip,
 }: VoterProfileDetailViewProps) {
   const { showToast } = useToast();
+  const { user } = useAuth();
+  const isVoiceAutofillAllowed =
+    user?.featureEntitlements?.aiMode?.enabled !== false &&
+    user?.featureEntitlements?.aiMode?.voiceAutofill !== false;
   const { getActiveNames } = useMasterFilterOptions();
   const masterCustomTags = getActiveNames("Custom Segmentation Tags");
   const masterPoliticalOptions = getActiveNames("Political Interest / Orientation");
@@ -1681,21 +1686,23 @@ export function VoterProfileDetailView({
           </div>
 
           {/* 2. Voice Auto-Fill Button (Marathi / Hindi / English AI Extraction) */}
-          <div
-            onClick={handleOpenVoiceAutoFill}
-            className="relative p-3.5 rounded-2xl border-2 border-purple-400/80 dark:border-purple-600 bg-gradient-to-br from-purple-50 via-white to-indigo-50/60 dark:from-purple-950/30 dark:via-slate-900 dark:to-indigo-950/30 hover:border-purple-500 hover:shadow-md transition cursor-pointer text-center group"
-          >
-            <span className="absolute top-2 right-2 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-black bg-purple-100 dark:bg-purple-900/70 text-purple-700 dark:text-purple-200 border border-purple-200 dark:border-purple-700">
-              <Sparkles className="w-2.5 h-2.5" /> AI
-            </span>
-            <div className="w-9 h-9 mx-auto rounded-xl bg-gradient-to-br from-indigo-600 to-purple-600 text-white flex items-center justify-center mb-2 shadow-sm group-hover:scale-105 transition-transform">
-              <Mic className="w-4 h-4" />
+          {isVoiceAutofillAllowed && (
+            <div
+              onClick={handleOpenVoiceAutoFill}
+              className="relative p-3.5 rounded-2xl border-2 border-purple-400/80 dark:border-purple-600 bg-gradient-to-br from-purple-50 via-white to-indigo-50/60 dark:from-purple-950/30 dark:via-slate-900 dark:to-indigo-950/30 hover:border-purple-500 hover:shadow-md transition cursor-pointer text-center group"
+            >
+              <span className="absolute top-2 right-2 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-black bg-purple-100 dark:bg-purple-900/70 text-purple-700 dark:text-purple-200 border border-purple-200 dark:border-purple-700">
+                <Sparkles className="w-2.5 h-2.5" /> AI
+              </span>
+              <div className="w-9 h-9 mx-auto rounded-xl bg-gradient-to-br from-indigo-600 to-purple-600 text-white flex items-center justify-center mb-2 shadow-sm group-hover:scale-105 transition-transform">
+                <Mic className="w-4 h-4" />
+              </div>
+              <div className="font-bold text-xs text-slate-900 dark:text-white">Voice Auto-Fill</div>
+              <div className="text-[10px] text-purple-700 dark:text-purple-300 font-semibold mt-0.5">
+                Speak in Marathi / Hindi / English
+              </div>
             </div>
-            <div className="font-bold text-xs text-slate-900 dark:text-white">Voice Auto-Fill</div>
-            <div className="text-[10px] text-purple-700 dark:text-purple-300 font-semibold mt-0.5">
-              Speak in Marathi / Hindi / English
-            </div>
-          </div>
+          )}
 
           {/* 3. Call Voter */}
           <a

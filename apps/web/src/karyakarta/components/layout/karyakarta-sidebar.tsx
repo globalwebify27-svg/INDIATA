@@ -22,6 +22,9 @@ import {
   FileWarning,
   ShieldCheck,
   UserPlus,
+  Megaphone,
+  BookOpen,
+  History as HistoryIcon,
 } from "lucide-react";
 import { useKaryakartaAuth } from "../../context/karyakarta-auth-context";
 import { useKaryakartaLanguage } from "../../context/karyakarta-language-context";
@@ -43,20 +46,39 @@ export function KaryakartaSidebar({
   const { language, setLanguage, t } = useKaryakartaLanguage();
 
   const extraPerms = user?.extraPermissions || [];
+  const ent = user?.featureEntitlements;
+  const aiEntitled = ent?.aiMode?.enabled ?? true;
+  const fieldMapEntitled = ent?.liveFieldMap ?? true;
+  const issuesEntitled = ent?.officeIssues ?? true;
+  const strategyEntitled = ent?.previousElectionStrategy ?? true;
+
   const hasHarkatAccess = extraPerms.includes("HARKAT_OBJECTIONS");
-  const hasAiAccess = Boolean(user?.hasAiSeat) || extraPerms.includes("AI_MODE");
+  const hasAiAccess =
+    aiEntitled && (Boolean(user?.hasAiSeat) || extraPerms.includes("AI_MODE"));
   const hasExpenseAccess = extraPerms.includes("EXPENSE_MANAGEMENT");
+  const hasSlipAnalyticsAccess = extraPerms.includes("SLIP_ANALYTICS");
+  const hasKnowledgeAccess = extraPerms.includes("KNOWLEDGE_CENTER");
+  const hasFieldMapAccess =
+    fieldMapEntitled && extraPerms.includes("LIVE_FIELD_MAP");
+  const hasCampaignAccess = extraPerms.includes("CAMPAIGN_BROADCAST");
+  const hasStrategyAccess =
+    strategyEntitled && extraPerms.includes("PREVIOUS_ELECTION");
 
   const mainNavItems = [
     { href: "/karyakarta/dashboard", label: t("nav.dashboard", "Dashboard"), icon: LayoutDashboard },
     { href: "/karyakarta/live-polling", label: "Live Polling", icon: Radio, badge: "LIVE" },
+    ...(hasFieldMapAccess
+      ? [{ href: "/karyakarta/briefings", label: "Live Field Map", icon: MapPin }]
+      : []),
     { href: "/karyakarta/search-voter", label: t("nav.search_voter", "Search Voter"), icon: Search },
     { href: "/karyakarta/new-voter-registration", label: t("nav.new_voter", "New Voter Registration"), icon: UserPlus },
     ...(hasHarkatAccess
       ? [{ href: "/karyakarta/harkat", label: "Harkat Objections", icon: FileWarning }]
       : []),
     { href: "/karyakarta/advanced-search", label: t("nav.advanced_search", "Advanced Filter"), icon: Filter },
-    { href: "/karyakarta/issues", label: t("nav.issues", "Voter Issues"), icon: AlertCircle, badge: "2 Open" },
+    ...(issuesEntitled
+      ? [{ href: "/karyakarta/issues", label: t("nav.issues", "Voter Issues"), icon: AlertCircle, badge: "2 Open" }]
+      : []),
     ...(hasAiAccess
       ? [{ href: "/karyakarta/ai-mode", label: t("nav.ai_mode", "AI Field Assistant"), icon: Sparkles, badge: "AI" }]
       : []),
@@ -67,6 +89,18 @@ export function KaryakartaSidebar({
 
   const secondaryNavItems = [
     { href: "/karyakarta/slip-history", label: t("nav.slip_history", "Slip History"), icon: Printer },
+    ...(hasSlipAnalyticsAccess
+      ? [{ href: "/karyakarta/slip-analytics", label: "Slip Distribution Analytics", icon: Printer }]
+      : []),
+    ...(hasCampaignAccess
+      ? [{ href: "/karyakarta/campaigns", label: "Campaign Control", icon: Megaphone }]
+      : []),
+    ...(hasKnowledgeAccess
+      ? [{ href: "/karyakarta/knowledge-center", label: "Knowledge Center & Forms", icon: BookOpen }]
+      : []),
+    ...(hasStrategyAccess
+      ? [{ href: "/karyakarta/strategy", label: "Previous Election & Strategy", icon: HistoryIcon }]
+      : []),
     ...(hasExpenseAccess
       ? [{ href: "/karyakarta/compliance", label: "ECI Expense & DPDP", icon: ShieldCheck }]
       : []),
