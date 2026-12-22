@@ -1,825 +1,495 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import {
-  Settings,
-  Server,
-  ShieldCheck,
-  Database,
-  RefreshCw,
-  Save,
-  Users,
-  ShieldAlert,
-  Smartphone,
-  Briefcase,
-  Bell,
-  Sliders,
+  Bot,
+  CheckCircle2,
+  Copy,
+  Eye,
+  EyeOff,
+  Globe,
   KeyRound,
+  Link2,
+  Lock,
+  Mail,
+  Megaphone,
+  RefreshCw,
+  RotateCw,
+  Save,
+  Send,
+  Settings,
+  ShieldCheck,
+  TestTube2,
+  XCircle,
 } from "lucide-react";
 import { superAdminApi } from "../../services/superadmin-api";
 import { useToast } from "@/context/toast-context";
 import { ChangePasswordCard } from "@/components/auth/change-password-card";
-import {
-  RolePortalSettingsConfig,
-  NotificationDeliveryConfig,
-  NotificationTemplateConfig,
-} from "../../types/superadmin.types";
-import {
-  MOCK_ROLE_SETTINGS,
-  MOCK_NOTIFICATION_DELIVERY_CONFIG,
-  MOCK_NOTIFICATION_TEMPLATES,
-} from "../../data/mock-superadmin-data";
-import { NotificationManagementPanel } from "./notification-management-panel";
 
-type SettingsSubTab = "global" | "roles" | "notifications" | "security";
+type PlatformTab =
+  | "GENERAL"
+  | "API_VAULT"
+  | "CAMPAIGN_GATEWAYS"
+  | "EMAIL_SMTP"
+  | "AI_VOICE"
+  | "REDIRECTION_OAUTH"
+  | "SECURITY_GOV";
+
+interface SettingFieldItem {
+  key: string;
+  section: PlatformTab;
+  label: string;
+  isSecret: boolean;
+  hasValue: boolean;
+  value: string;
+  description: string;
+  updatedAt: string | null;
+}
+
+const SECTION_TABS: {
+  key: PlatformTab;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  blurb: string;
+}[] = [
+  {
+    key: "GENERAL",
+    label: "General & Portal URLs",
+    icon: Globe,
+    blurb: "Platform identity, IST timezone, support helplines, and portal base URLs.",
+  },
+  {
+    key: "API_VAULT",
+    label: "API Keys Vault",
+    icon: KeyRound,
+    blurb: "AES-256-GCM encrypted API keys for Maps, eKYC, Payments, S3 & APK builds.",
+  },
+  {
+    key: "CAMPAIGN_GATEWAYS",
+    label: "Campaign Gateways",
+    icon: Megaphone,
+    blurb: "Default sender numbers, DLT Entity IDs, WhatsApp Cloud & AI Voice tokens.",
+  },
+  {
+    key: "EMAIL_SMTP",
+    label: "Email, SMTP & Push",
+    icon: Mail,
+    blurb: "Outbound SMTP mail settings, FCM Web Push key, and live test email diagnostic.",
+  },
+  {
+    key: "AI_VOICE",
+    label: "AI & Voice Providers",
+    icon: Bot,
+    blurb: "LLM provider keys, regional Marathi/Hindi/English voices, and token multipliers.",
+  },
+  {
+    key: "REDIRECTION_OAUTH",
+    label: "Webhooks & OAuth",
+    icon: Link2,
+    blurb: "Copyable inbound callback URLs, post-login redirects, and CORS domain whitelist.",
+  },
+  {
+    key: "SECURITY_GOV",
+    label: "Security & Governance",
+    icon: ShieldCheck,
+    blurb: "L0 Super Admin vault access rules, rotation schedules, and password management.",
+  },
+];
+
+const TESTABLE_KEYS = new Set([
+  "googleMapsApiKey",
+  "ekycProviderKey",
+  "paymentGatewaySecret",
+  "storageS3AccessKey",
+  "whatsappAccessToken",
+  "smsGatewayApiKey",
+  "aiVoiceGatewayKey",
+  "llmApiKey",
+  "fcmServerKey",
+]);
 
 export function PlatformSettingsView() {
   const { toast } = useToast();
-  const [activeTab, setActiveTab] = useState<SettingsSubTab>("global");
-  const [settings, setSettings] = useState<any>(null);
-  const [telemetry, setTelemetry] = useState<any>(null);
-  const [roleSettings, setRoleSettings] = useState<RolePortalSettingsConfig>(MOCK_ROLE_SETTINGS);
-  const [deliveryConfig, setDeliveryConfig] = useState<NotificationDeliveryConfig>(MOCK_NOTIFICATION_DELIVERY_CONFIG);
-  const [templates, setTemplates] = useState<NotificationTemplateConfig[]>(MOCK_NOTIFICATION_TEMPLATES);
-
+  const [activeTab, setActiveTab] = useState<PlatformTab>("GENERAL");
+  const [sections, setSections] = useState<Record<string, SettingFieldItem[]>>({});
+  const [draftValues, setDraftValues] = useState<Record<string, string>>({});
+  const [revealedSecrets, setRevealedSecrets] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
 
-  const loadData = async () => {
+  // SMTP Test Email diagnostic
+  const [testEmailTo, setTestEmailTo] = useState("");
+  const [diagnosticResult, setDiagnosticResult] = useState<{
+    ok: boolean;
+    details: string;
+    checkedAt: string;
+  } | null>(null);
+
+  const loadSettings = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await superAdminApi.getSettings();
-      if (res.success) {
-        setSettings(res.data.settings);
-        setTelemetry(res.data.telemetry);
-        if (res.data.settings.roleSettings) {
-          setRoleSettings(res.data.settings.roleSettings);
+      const res = await superAdminApi.getPlatformSettings();
+      if (res.success && res.data?.sections) {
+        setSections(res.data.sections);
+        const flat: Record<string, string> = {};
+        for (const list of Object.values(res.data.sections) as SettingFieldItem[][]) {
+          for (const item of list) {
+            flat[item.key] = item.value;
+          }
         }
-        if (res.data.settings.notificationDelivery) {
-          setDeliveryConfig(res.data.settings.notificationDelivery);
-        }
-        if (res.data.settings.notificationTemplates) {
-          setTemplates(res.data.settings.notificationTemplates);
-        }
+        setDraftValues(flat);
+        setRevealedSecrets({});
       }
     } catch {
-      toast("Failed to load platform settings.", "error");
+      toast("Failed to load Platform Settings vault.", "error");
     } finally {
       setLoading(false);
     }
-  };
+  }, [toast]);
 
   useEffect(() => {
-    loadData();
-  }, []);
+    void loadSettings();
+  }, [loadSettings]);
 
-  // Save Global Platform SLA & Cluster parameters
-  const handleSaveGlobal = async (e: React.FormEvent) => {
+  const handleSaveSection = async (e: React.FormEvent) => {
     e.preventDefault();
+    const fields = sections[activeTab] || [];
+    const payload: Record<string, string> = {};
+    for (const f of fields) {
+      payload[f.key] = draftValues[f.key] ?? "";
+    }
+
     setSaving(true);
     try {
-      const res = await superAdminApi.updateSettings({
-        generalElectionCadence: settings.generalElectionCadence,
-        highAvailabilityReplicas: settings.highAvailabilityReplicas,
-        pricingPublic: settings.pricingPublic,
-        maintenanceMode: settings.maintenanceMode,
-      });
+      const res = await superAdminApi.updatePlatformSettingsSection(activeTab, payload);
       if (res.success) {
-        toast("Global cluster SLA & platform parameters updated.", "success");
-        loadData();
+        toast(
+          `${SECTION_TABS.find((t) => t.key === activeTab)?.label || activeTab} saved with live reload.`,
+          "success",
+        );
+        await loadSettings();
       }
-    } catch {
-      toast("Failed to save global settings.", "error");
+    } catch (err: unknown) {
+      toast(err instanceof Error ? err.message : "Failed to save settings.", "error");
     } finally {
       setSaving(false);
     }
   };
 
-  // Save Granular Multi-Role & Cross-Portal Configuration Matrix
-  const handleSaveRoleSettings = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSaving(true);
-    try {
-      const res = await superAdminApi.updateSettings({
-        roleSettings,
+  const handleRevealSecret = async (key: string) => {
+    if (revealedSecrets[key] !== undefined) {
+      setRevealedSecrets((prev) => {
+        const next = { ...prev };
+        delete next[key];
+        return next;
       });
-      if (res.success) {
-        toast("Multi-role governance and portal policies saved.", "success");
-        loadData();
+      return;
+    }
+    setBusyKey(key);
+    try {
+      const res = await superAdminApi.revealPlatformSecret(key);
+      if (res.success && res.data) {
+        const plaintext = res.data.plaintext || "";
+        setRevealedSecrets((prev) => ({ ...prev, [key]: plaintext }));
+        if (plaintext) {
+          setDraftValues((prev) => ({ ...prev, [key]: plaintext }));
+        }
+        toast("Secret revealed & logged to Security Audit Ledger.", "info");
       }
-    } catch {
-      toast("Failed to save role settings.", "error");
+    } catch (err: unknown) {
+      toast(err instanceof Error ? err.message : "Reveal failed.", "error");
     } finally {
-      setSaving(false);
+      setBusyKey(null);
     }
   };
 
-  // Save Notification Delivery Frequency & Throttle Config
-  const handleSaveDeliveryConfig = async (newConfig: NotificationDeliveryConfig) => {
-    setSaving(true);
+  const handleRotateSecret = async (key: string) => {
+    if (typeof window !== "undefined") {
+      const ok = window.confirm(
+        `Rotate API key for '${key}'? Active integrations using the old token will need the new key immediately.`,
+      );
+      if (!ok) return;
+    }
+    setBusyKey(key);
     try {
-      const res = await superAdminApi.updateSettings({
-        notificationDelivery: newConfig,
-      });
-      if (res.success) {
-        setDeliveryConfig(newConfig);
-        toast("Notification delivery frequency & rate caps saved.", "success");
+      const res = await superAdminApi.rotatePlatformSecret(key);
+      if (res.success && res.data) {
+        toast(`Rotated '${key}' cleanly (${res.data.maskedValue}).`, "success");
+        await loadSettings();
       }
-    } catch {
-      toast("Failed to save delivery frequency.", "error");
+    } catch (err: unknown) {
+      toast(err instanceof Error ? err.message : "Key rotation failed.", "error");
     } finally {
-      setSaving(false);
+      setBusyKey(null);
     }
   };
 
-  // Save Notification Templates & Redirection Routes
-  const handleSaveTemplates = async (newTemplates: NotificationTemplateConfig[]) => {
-    setSaving(true);
+  const handleTestConnection = async (target: string, emailTarget?: string) => {
+    setBusyKey(target);
     try {
-      const res = await superAdminApi.updateSettings({
-        notificationTemplates: newTemplates,
-      });
-      if (res.success) {
-        setTemplates(newTemplates);
-        toast("Notification templates and redirection deep-links saved.", "success");
+      const res = await superAdminApi.testPlatformConnection(target, emailTarget);
+      if (res.success && res.data) {
+        if (target === "EMAIL_SMTP") {
+          setDiagnosticResult({
+            ok: res.data.ok,
+            details: res.data.details,
+            checkedAt: res.data.checkedAt,
+          });
+        }
+        toast(res.data.details, res.data.ok ? "success" : "info");
       }
-    } catch {
-      toast("Failed to save notification templates.", "error");
+    } catch (err: unknown) {
+      toast(err instanceof Error ? err.message : "Connection test failed.", "error");
     } finally {
-      setSaving(false);
+      setBusyKey(null);
     }
   };
+
+  const activeMeta = SECTION_TABS.find((t) => t.key === activeTab)!;
+  const activeFields = sections[activeTab] || [];
 
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-5 rounded-2xl bg-white dark:bg-[#062237] border border-[#ACB9D1] dark:border-[#0e3554] shadow-xs">
         <div>
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex items-center gap-2">
             <Settings className="w-5 h-5 text-[#2087FE]" />
-            <h2 className="text-base font-bold text-slate-900 dark:text-white">
-              System Configuration &amp; Governance Center
+            <h2 className="text-base font-bold text-[#010627] dark:text-[#F5F6F6]">
+              Platform Settings, Secret Vault &amp; System Integrations
             </h2>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#2087FE]/10 text-[#2087FE] border border-[#2087FE]/20">
-              <Sliders className="w-3.5 h-3.5" />
-              42 Total System Settings Configured
-            </span>
           </div>
-          <p className="text-xs text-slate-500 mt-1">
-            Global election cadence deployment, multi-role granular policies, notification delivery engine, and deep-link routing.
+          <p className="text-xs text-[#717785] dark:text-[#94A3B8] mt-1">
+            Centralized configuration for all portals, encrypted API keys, SMTP, AI providers, webhooks, and live runtime reload (no server restart needed).
           </p>
         </div>
 
-        <button
-          onClick={loadData}
-          disabled={loading}
-          className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 transition"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-          <span>Refresh Cluster</span>
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300">
+            <Lock className="w-3.5 h-3.5" />
+            AES-256-GCM Encrypted • L0 Guard
+          </span>
+          <button
+            type="button"
+            onClick={() => void loadSettings()}
+            className="p-2 rounded-xl border border-[#ACB9D1] dark:border-[#0e3554] text-[#475569] dark:text-slate-300 hover:bg-[#F8FAFC]"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+          </button>
+        </div>
       </div>
 
-      {/* Sub-Navigation Tabs */}
-      <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2">
-        <button
-          type="button"
-          onClick={() => setActiveTab("global")}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition ${
-            activeTab === "global"
-              ? "bg-[#2087FE] text-white shadow-xs"
-              : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
-          }`}
-        >
-          <Server className="w-4 h-4" />
-          <span>Global SLA &amp; Cluster Health</span>
-          <span
-            className={`px-1.5 py-0.2 rounded-md text-[10px] font-black ${
-              activeTab === "global"
-                ? "bg-white/20 text-white"
-                : "bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200"
-            }`}
-          >
-            4
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab("roles")}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition ${
-            activeTab === "roles"
-              ? "bg-[#2087FE] text-white shadow-xs"
-              : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
-          }`}
-        >
-          <Sliders className="w-4 h-4" />
-          <span>Multi-Role &amp; Portal Policies</span>
-          <span
-            className={`px-1.5 py-0.2 rounded-md text-[10px] font-black ${
-              activeTab === "roles"
-                ? "bg-white/20 text-white"
-                : "bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200"
-            }`}
-          >
-            25
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab("notifications")}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition ${
-            activeTab === "notifications"
-              ? "bg-[#2087FE] text-white shadow-xs"
-              : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
-          }`}
-        >
-          <Bell className="w-4 h-4" />
-          <span>Notification &amp; Redirection Management</span>
-          <span
-            className={`px-1.5 py-0.2 rounded-md text-[10px] font-black ${
-              activeTab === "notifications"
-                ? "bg-white/20 text-white"
-                : "bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200"
-            }`}
-          >
-            13
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab("security")}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition ${
-            activeTab === "security"
-              ? "bg-[#2087FE] text-white shadow-xs"
-              : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
-          }`}
-        >
-          <KeyRound className="w-4 h-4" />
-          <span>Security &amp; Password</span>
-        </button>
+      {/* Horizontal 7-Section Tabs */}
+      <div className="flex flex-wrap items-center gap-1.5 p-1.5 rounded-2xl bg-[#F1F5F9] dark:bg-[#041827] border border-[#E2E8F0] dark:border-[#0e3554]">
+        {SECTION_TABS.map((tab) => {
+          const Icon = tab.icon;
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => setActiveTab(tab.key)}
+              className={`px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
+                activeTab === tab.key
+                  ? "bg-white dark:bg-[#062237] text-[#2087FE] shadow-xs"
+                  : "text-[#717785] dark:text-[#94A3B8] hover:text-[#010627] dark:hover:text-white"
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5" />
+              {tab.label}
+            </button>
+          );
+        })}
       </div>
 
-      {/* TAB 1: GLOBAL PLATFORM & CLUSTER SLA */}
-      {activeTab === "global" && (
-        <div className="space-y-6 animate-in fade-in duration-150">
-          {/* Cluster Health Cards */}
-          {telemetry && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
-                <div className="flex items-center justify-between text-slate-500 text-xs font-semibold">
-                  <span>Cluster SLA Health</span>
-                  <ShieldCheck className="w-4 h-4 text-emerald-500" />
-                </div>
-                <div className="text-2xl font-black text-emerald-600 mt-2">99.98%</div>
-                <p className="text-[11px] text-slate-400 mt-1">Operational tier v4.2</p>
-              </div>
+      {/* Active Section Form */}
+      <form
+        onSubmit={handleSaveSection}
+        className="rounded-2xl bg-white dark:bg-[#062237] border border-[#ACB9D1] dark:border-[#0e3554] p-6 shadow-xs space-y-6"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#E2E8F0] dark:border-[#0e3554]">
+          <div>
+            <h3 className="text-sm font-bold text-[#010627] dark:text-white">
+              {activeMeta.label}
+            </h3>
+            <p className="text-xs text-[#717785] mt-0.5">{activeMeta.blurb}</p>
+          </div>
+          <button
+            type="submit"
+            disabled={saving || loading}
+            className="px-4 py-2 rounded-xl bg-[#2087FE] hover:bg-[#166FE0] text-white text-xs font-bold flex items-center gap-1.5 shrink-0 disabled:opacity-60"
+          >
+            <Save className="w-3.5 h-3.5" />
+            {saving ? "Saving & Reloading..." : "Save Section"}
+          </button>
+        </div>
 
-              <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
-                <div className="flex items-center justify-between text-slate-500 text-xs font-semibold">
-                  <span>API Gateway Latency</span>
-                  <Server className="w-4 h-4 text-[#2087FE]" />
-                </div>
-                <div className="text-2xl font-black text-slate-900 dark:text-white mt-2">
-                  {telemetry.apiLatencyMs} ms
-                </div>
-                <p className="text-[11px] text-emerald-600 mt-1">Sub-25ms response target</p>
-              </div>
-
-              <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
-                <div className="flex items-center justify-between text-slate-500 text-xs font-semibold">
-                  <span>Database Cluster</span>
-                  <Database className="w-4 h-4 text-blue-500" />
-                </div>
-                <div className="text-xl font-bold text-slate-900 dark:text-white mt-2">
-                  {telemetry.databaseClusterStatus}
-                </div>
-                <p className="text-[11px] text-slate-400 mt-1">3 active synchronized replicas</p>
-              </div>
-
-              <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
-                <div className="flex items-center justify-between text-slate-500 text-xs font-semibold">
-                  <span>Last Replication Sync</span>
-                  <RefreshCw className="w-4 h-4 text-purple-500" />
-                </div>
-                <div className="text-xl font-bold text-slate-900 dark:text-white mt-2">
-                  {telemetry.lastReplicationSync}
-                </div>
-                <p className="text-[11px] text-emerald-600 mt-1">Zero lag on read replicas</p>
-              </div>
-            </div>
-          )}
-
-          {/* Settings Form */}
-          {settings && (
-            <form onSubmit={handleSaveGlobal} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-xs space-y-6">
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white border-b border-slate-100 dark:border-slate-800 pb-3">
-                Global Electoral Operations Parameters
-              </h3>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs">
-                <div>
-                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1.5">
-                    Active Election Operational Cadence
-                  </label>
-                  <input
-                    type="text"
-                    value={settings.generalElectionCadence}
-                    onChange={(e) => setSettings({ ...settings, generalElectionCadence: e.target.value })}
-                    className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2087FE] font-medium"
-                  />
-                  <p className="text-[11px] text-slate-400 mt-1">
-                    Displayed across war room headers and high-availability telemetry banners.
-                  </p>
-                </div>
-
-                <div>
-                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1.5">
-                    High-Availability Node Cluster Replicas
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={10}
-                    value={settings.highAvailabilityReplicas}
-                    onChange={(e) => setSettings({ ...settings, highAvailabilityReplicas: Number(e.target.value) })}
-                    className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2087FE] font-medium"
-                  />
-                  <p className="text-[11px] text-slate-400 mt-1">
-                    Active parallel database and telemetry nodes allocated for election surge.
-                  </p>
-                </div>
-
-                <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 flex items-center justify-between">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {activeFields.map((field) => {
+            const isRevealed = revealedSecrets[field.key] !== undefined;
+            const currentVal = draftValues[field.key] ?? "";
+            const isWebhook =
+              activeTab === "REDIRECTION_OAUTH" &&
+              field.key.toLowerCase().includes("url");
+            return (
+              <div
+                key={field.key}
+                className="p-4 rounded-xl bg-[#F8FAFC] dark:bg-[#041827] border border-[#E2E8F0] dark:border-[#0e3554] space-y-2"
+              >
+                <div className="flex items-start justify-between gap-2">
                   <div>
-                    <span className="font-bold text-slate-900 dark:text-white">Public Pricing Catalog Visibility</span>
-                    <p className="text-[11px] text-slate-500 mt-0.5">
-                      Allows candidates and distributors to view standardized pricing plans on public portals.
+                    <label className="text-xs font-bold text-[#010627] dark:text-white flex items-center gap-1.5">
+                      {field.label}
+                      {field.isSecret && (
+                        <span
+                          className={`px-1.5 py-0.5 rounded text-[9.5px] font-bold ${
+                            field.hasValue
+                              ? "bg-emerald-100 text-emerald-700"
+                              : "bg-amber-100 text-amber-700"
+                          }`}
+                        >
+                          {field.hasValue ? "Vaulted" : "Unset"}
+                        </span>
+                      )}
+                    </label>
+                    <p className="text-[11px] text-[#717785] mt-0.5">
+                      {field.description}
                     </p>
                   </div>
-                  <input
-                    type="checkbox"
-                    checked={settings.pricingPublic}
-                    onChange={(e) => setSettings({ ...settings, pricingPublic: e.target.checked })}
-                    className="w-5 h-5 rounded text-[#2087FE] focus:ring-[#2087FE]"
-                  />
                 </div>
 
-                <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 flex items-center justify-between">
-                  <div>
-                    <span className="font-bold text-slate-900 dark:text-white">Emergency Maintenance Mode</span>
-                    <p className="text-[11px] text-slate-500 mt-0.5">
-                      Locks write operations and displays maintenance banner across all tenant war rooms.
-                    </p>
-                  </div>
+                <div className="flex items-center gap-1.5">
                   <input
-                    type="checkbox"
-                    checked={settings.maintenanceMode}
-                    onChange={(e) => setSettings({ ...settings, maintenanceMode: e.target.checked })}
-                    className="w-5 h-5 rounded text-rose-600 focus:ring-rose-500"
+                    type={field.isSecret && !isRevealed ? "password" : "text"}
+                    value={currentVal}
+                    onChange={(e) =>
+                      setDraftValues((prev) => ({
+                        ...prev,
+                        [field.key]: e.target.value,
+                      }))
+                    }
+                    placeholder={
+                      field.isSecret
+                        ? "Enter new secret value..."
+                        : `Enter ${field.label}`
+                    }
+                    className="flex-1 px-3 py-2 text-xs rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] bg-white dark:bg-[#062237] text-[#010627] dark:text-white font-mono"
                   />
+
+                  {isWebhook && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void navigator.clipboard?.writeText(currentVal);
+                        toast(`Copied ${field.label}.`, "success");
+                      }}
+                      title="Copy URL"
+                      className="p-2 rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] bg-white dark:bg-[#062237] text-[#2087FE] hover:bg-blue-50"
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+
+                  {field.isSecret && (
+                    <>
+                      <button
+                        type="button"
+                        disabled={busyKey === field.key}
+                        onClick={() => handleRevealSecret(field.key)}
+                        title={isRevealed ? "Hide secret" : "Reveal (L0 Audit Logged)"}
+                        className="p-2 rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] bg-white dark:bg-[#062237] text-[#475569] dark:text-slate-300 hover:text-[#2087FE]"
+                      >
+                        {isRevealed ? (
+                          <EyeOff className="w-3.5 h-3.5" />
+                        ) : (
+                          <Eye className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busyKey === field.key}
+                        onClick={() => handleRotateSecret(field.key)}
+                        title="Rotate Key"
+                        className="p-2 rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] bg-white dark:bg-[#062237] text-[#475569] dark:text-slate-300 hover:text-amber-600"
+                      >
+                        <RotateCw className="w-3.5 h-3.5" />
+                      </button>
+                    </>
+                  )}
+
+                  {TESTABLE_KEYS.has(field.key) && (
+                    <button
+                      type="button"
+                      disabled={busyKey === field.key}
+                      onClick={() => handleTestConnection(field.key)}
+                      title="Test Connection"
+                      className="px-2.5 py-2 rounded-lg bg-blue-50 dark:bg-[#2087FE]/15 text-[#2087FE] text-[11px] font-bold flex items-center gap-1 shrink-0"
+                    >
+                      <TestTube2 className="w-3.5 h-3.5" />
+                      Test
+                    </button>
+                  )}
                 </div>
               </div>
+            );
+          })}
+        </div>
 
-              <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end">
+        {/* SMTP Send Test Email Diagnostic Tool */}
+        {activeTab === "EMAIL_SMTP" && (
+          <div className="p-4 rounded-xl bg-blue-50/70 dark:bg-[#041827] border border-[#2087FE]/30 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h4 className="text-xs font-bold text-[#010627] dark:text-white flex items-center gap-1.5">
+                  <Send className="w-3.5 h-3.5 text-[#2087FE]" />
+                  SMTP Connectivity &amp; Send Test Email Diagnostic
+                </h4>
+                <p className="text-[11px] text-[#717785] mt-0.5">
+                  Tests live TCP/TLS handshake against the configured SMTP host and validates sender identity for credential &amp; alert emails.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="email"
+                  value={testEmailTo}
+                  onChange={(e) => setTestEmailTo(e.target.value)}
+                  placeholder="admin-test@domain.in"
+                  className="px-3 py-1.5 text-xs rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] bg-white dark:bg-[#062237]"
+                />
                 <button
-                  type="submit"
-                  disabled={saving}
-                  className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#2087FE] hover:bg-blue-600 text-white font-bold text-xs transition shadow-xs"
+                  type="button"
+                  disabled={busyKey === "EMAIL_SMTP"}
+                  onClick={() => handleTestConnection("EMAIL_SMTP", testEmailTo)}
+                  className="px-3.5 py-1.5 rounded-lg bg-[#2087FE] text-white text-xs font-bold flex items-center gap-1.5 shrink-0"
                 >
-                  <Save className="w-4 h-4" />
-                  <span>{saving ? "Saving Changes..." : "Save Platform Configuration"}</span>
+                  <Mail className="w-3.5 h-3.5" />
+                  {busyKey === "EMAIL_SMTP" ? "Testing..." : "Send Test Email"}
                 </button>
               </div>
-            </form>
-          )}
-        </div>
-      )}
-
-      {/* TAB 2: MULTI-ROLE & CROSS-PORTAL CONFIGURATION MATRIX */}
-      {activeTab === "roles" && (
-        <form onSubmit={handleSaveRoleSettings} className="space-y-6 animate-in fade-in duration-150">
-          <div className="p-4 rounded-2xl bg-blue-50/60 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-900/50 flex items-start gap-3">
-            <Sliders className="w-5 h-5 text-[#2087FE] mt-0.5 flex-shrink-0" />
-            <div>
-              <h4 className="text-xs font-bold text-[#010627] dark:text-blue-200">
-                Granular Role &amp; Portal Policy Matrix
-              </h4>
-              <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5 leading-relaxed">
-                Super Admin command policies governing session lifetimes, data export permissions, geospatial tracking tolerances, and citizen privacy across all 5 operational platforms.
-              </p>
             </div>
+
+            {diagnosticResult && (
+              <div
+                className={`p-3 rounded-lg text-xs flex items-center gap-2 ${
+                  diagnosticResult.ok
+                    ? "bg-emerald-100 text-emerald-800"
+                    : "bg-amber-100 text-amber-800"
+                }`}
+              >
+                {diagnosticResult.ok ? (
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                ) : (
+                  <XCircle className="w-4 h-4 shrink-0" />
+                )}
+                <span>{diagnosticResult.details}</span>
+              </div>
+            )}
           </div>
+        )}
+      </form>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {/* 1. SUPER ADMIN ROLE & GOVERNANCE */}
-            <div className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-                <div className="flex items-center gap-2">
-                  <ShieldAlert className="w-4 h-4 text-rose-500" />
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white">
-                    Super Admin Console Security
-                  </h3>
-                </div>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400">
-                  Tier L9 Superuser
-                </span>
-              </div>
-
-              <div className="space-y-3 text-xs">
-                <div>
-                  <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                    Inactivity Session Timeout (Minutes)
-                  </label>
-                  <input
-                    type="number"
-                    min={15}
-                    max={480}
-                    value={roleSettings.superAdmin.sessionTimeoutMinutes}
-                    onChange={(e) =>
-                      setRoleSettings({
-                        ...roleSettings,
-                        superAdmin: { ...roleSettings.superAdmin, sessionTimeoutMinutes: Number(e.target.value) },
-                      })
-                    }
-                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg font-bold"
-                  />
-                </div>
-
-                <div>
-                  <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                    Audit Trail Retention Horizon (Days)
-                  </label>
-                  <input
-                    type="number"
-                    min={30}
-                    max={1825}
-                    value={roleSettings.superAdmin.auditRetentionDays}
-                    onChange={(e) =>
-                      setRoleSettings({
-                        ...roleSettings,
-                        superAdmin: { ...roleSettings.superAdmin, auditRetentionDays: Number(e.target.value) },
-                      })
-                    }
-                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg font-bold"
-                  />
-                </div>
-
-                <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 flex items-center justify-between">
-                  <span className="font-semibold text-slate-800 dark:text-slate-200">
-                    Enforce Hardware / Authenticator Strict 2FA
-                  </span>
-                  <input
-                    type="checkbox"
-                    checked={roleSettings.superAdmin.enforceStrict2FA}
-                    onChange={(e) =>
-                      setRoleSettings({
-                        ...roleSettings,
-                        superAdmin: { ...roleSettings.superAdmin, enforceStrict2FA: e.target.checked },
-                      })
-                    }
-                    className="rounded text-[#2087FE] focus:ring-[#2087FE]"
-                  />
-                </div>
-
-                <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 flex items-center justify-between">
-                  <span className="font-semibold text-rose-600 dark:text-rose-400">
-                    Emergency Admin Lockdown (Write Freeze)
-                  </span>
-                  <input
-                    type="checkbox"
-                    checked={roleSettings.superAdmin.emergencyLockdown}
-                    onChange={(e) =>
-                      setRoleSettings({
-                        ...roleSettings,
-                        superAdmin: { ...roleSettings.superAdmin, emergencyLockdown: e.target.checked },
-                      })
-                    }
-                    className="rounded text-rose-600 focus:ring-rose-500"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* 2. CANDIDATE WAR ROOM PORTAL & ROLE */}
-            <div className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-                <div className="flex items-center gap-2">
-                  <Users className="w-4 h-4 text-[#2087FE]" />
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white">
-                    Candidate War Room Governance
-                  </h3>
-                </div>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-600 dark:bg-blue-950/40 dark:text-blue-400">
-                  Candidate Admin
-                </span>
-              </div>
-
-              <div className="space-y-3 text-xs">
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                      Max Sub-Users / Booth Agents
-                    </label>
-                    <input
-                      type="number"
-                      min={10}
-                      max={500}
-                      value={roleSettings.candidate.maxSubUsersLimit}
-                      onChange={(e) =>
-                        setRoleSettings({
-                          ...roleSettings,
-                          candidate: { ...roleSettings.candidate, maxSubUsersLimit: Number(e.target.value) },
-                        })
-                      }
-                      className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg font-bold"
-                    />
-                  </div>
-                  <div>
-                    <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                      Daily AI Copilot Query Limit
-                    </label>
-                    <input
-                      type="number"
-                      min={50}
-                      max={2000}
-                      value={roleSettings.candidate.aiCopilotDailyPromptLimit}
-                      onChange={(e) =>
-                        setRoleSettings({
-                          ...roleSettings,
-                          candidate: { ...roleSettings.candidate, aiCopilotDailyPromptLimit: Number(e.target.value) },
-                        })
-                      }
-                      className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg font-bold"
-                    />
-                  </div>
-                </div>
-
-                {/* Data Export Permissions */}
-                <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 space-y-2">
-                  <span className="font-bold text-slate-800 dark:text-slate-200 block text-[11px]">
-                    Candidate Elector Data Export Privileges
-                  </span>
-                  <div className="flex items-center justify-between text-xs pt-1">
-                    <span>Voter Roll CSV Download</span>
-                    <input
-                      type="checkbox"
-                      checked={roleSettings.candidate.allowVoterRollCsvExport}
-                      onChange={(e) =>
-                        setRoleSettings({
-                          ...roleSettings,
-                          candidate: { ...roleSettings.candidate, allowVoterRollCsvExport: e.target.checked },
-                        })
-                      }
-                      className="rounded text-[#2087FE] focus:ring-[#2087FE]"
-                    />
-                  </div>
-                  <div className="flex items-center justify-between text-xs">
-                    <span>Voter Roll Excel (.xlsx) Download</span>
-                    <input
-                      type="checkbox"
-                      checked={roleSettings.candidate.allowVoterRollExcelExport}
-                      onChange={(e) =>
-                        setRoleSettings({
-                          ...roleSettings,
-                          candidate: { ...roleSettings.candidate, allowVoterRollExcelExport: e.target.checked },
-                        })
-                      }
-                      className="rounded text-[#2087FE] focus:ring-[#2087FE]"
-                    />
-                  </div>
-                  <div className="flex items-center justify-between text-xs">
-                    <span>Voter Slip PDF Generation &amp; Print</span>
-                    <input
-                      type="checkbox"
-                      checked={roleSettings.candidate.allowVoterRollPdfExport}
-                      onChange={(e) =>
-                        setRoleSettings({
-                          ...roleSettings,
-                          candidate: { ...roleSettings.candidate, allowVoterRollPdfExport: e.target.checked },
-                        })
-                      }
-                      className="rounded text-[#2087FE] focus:ring-[#2087FE]"
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* 3. FIELD WORKER (KARYAKARTA) APP & PORTAL */}
-            <div className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-                <div className="flex items-center gap-2">
-                  <Smartphone className="w-4 h-4 text-emerald-500" />
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white">
-                    Field Worker (Karyakarta) App Policies
-                  </h3>
-                </div>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400">
-                  Mobile Cadre
-                </span>
-              </div>
-
-              <div className="space-y-3 text-xs">
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                      GPS Geofence Radius (Meters)
-                    </label>
-                    <input
-                      type="number"
-                      min={100}
-                      max={5000}
-                      step={50}
-                      value={roleSettings.karyakarta.gpsGeofenceRadiusMeters}
-                      onChange={(e) =>
-                        setRoleSettings({
-                          ...roleSettings,
-                          karyakarta: { ...roleSettings.karyakarta, gpsGeofenceRadiusMeters: Number(e.target.value) },
-                        })
-                      }
-                      className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg font-bold"
-                    />
-                  </div>
-                  <div>
-                    <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                      Offline SQLite Sync (Minutes)
-                    </label>
-                    <input
-                      type="number"
-                      min={5}
-                      max={120}
-                      value={roleSettings.karyakarta.offlineSyncFrequencyMinutes}
-                      onChange={(e) =>
-                        setRoleSettings({
-                          ...roleSettings,
-                          karyakarta: { ...roleSettings.karyakarta, offlineSyncFrequencyMinutes: Number(e.target.value) },
-                        })
-                      }
-                      className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg font-bold"
-                    />
-                  </div>
-                </div>
-
-                <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 flex items-center justify-between">
-                  <div>
-                    <span className="font-semibold text-slate-800 dark:text-slate-200 block">
-                      Direct Sentiment Reclassification
-                    </span>
-                    <p className="text-[10.5px] text-slate-500">
-                      Allows field worker to update voter classification without supervisor approval.
-                    </p>
-                  </div>
-                  <input
-                    type="checkbox"
-                    checked={roleSettings.karyakarta.allowDirectSentimentEdit}
-                    onChange={(e) =>
-                      setRoleSettings({
-                        ...roleSettings,
-                        karyakarta: { ...roleSettings.karyakarta, allowDirectSentimentEdit: e.target.checked },
-                      })
-                    }
-                    className="rounded text-[#2087FE] focus:ring-[#2087FE]"
-                  />
-                </div>
-
-                <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 flex items-center justify-between">
-                  <span className="font-semibold text-slate-800 dark:text-slate-200">
-                    Bluetooth 58mm Thermal Slip Printing Permission
-                  </span>
-                  <input
-                    type="checkbox"
-                    checked={roleSettings.karyakarta.bluetoothThermalPrintingEnabled}
-                    onChange={(e) =>
-                      setRoleSettings({
-                        ...roleSettings,
-                        karyakarta: { ...roleSettings.karyakarta, bluetoothThermalPrintingEnabled: e.target.checked },
-                      })
-                    }
-                    className="rounded text-[#2087FE] focus:ring-[#2087FE]"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* 4. DISTRIBUTOR & CITIZEN PORTAL POLICIES */}
-            <div className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-                <div className="flex items-center gap-2">
-                  <Briefcase className="w-4 h-4 text-amber-500" />
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white">
-                    Distributor &amp; Citizen Privacy Policies
-                  </h3>
-                </div>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400">
-                  Franchise &amp; Public
-                </span>
-              </div>
-
-              <div className="space-y-3 text-xs">
-                <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 flex items-center justify-between">
-                  <div>
-                    <span className="font-semibold text-slate-800 dark:text-slate-200 block">
-                      Show Franchise Commission Tiers
-                    </span>
-                    <p className="text-[10.5px] text-slate-500">
-                      Displays revenue share percentages directly in distributor partner dashboard.
-                    </p>
-                  </div>
-                  <input
-                    type="checkbox"
-                    checked={roleSettings.distributor.showCommissionTiers}
-                    onChange={(e) =>
-                      setRoleSettings({
-                        ...roleSettings,
-                        distributor: { ...roleSettings.distributor, showCommissionTiers: e.target.checked },
-                      })
-                    }
-                    className="rounded text-[#2087FE] focus:ring-[#2087FE]"
-                  />
-                </div>
-
-                <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 flex items-center justify-between">
-                  <div>
-                    <span className="font-semibold text-slate-800 dark:text-slate-200 block">
-                      Enforce Citizen Search CAPTCHA
-                    </span>
-                    <p className="text-[10.5px] text-slate-500">
-                      Protects public voter roll lookups against automated scraping scripts.
-                    </p>
-                  </div>
-                  <input
-                    type="checkbox"
-                    checked={roleSettings.citizen.enforceSearchCaptcha}
-                    onChange={(e) =>
-                      setRoleSettings({
-                        ...roleSettings,
-                        citizen: { ...roleSettings.citizen, enforceSearchCaptcha: e.target.checked },
-                      })
-                    }
-                    className="rounded text-[#2087FE] focus:ring-[#2087FE]"
-                  />
-                </div>
-
-                <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 flex items-center justify-between">
-                  <div>
-                    <span className="font-semibold text-slate-800 dark:text-slate-200 block">
-                      Mask Citizen Phone Number Digits
-                    </span>
-                    <p className="text-[10.5px] text-slate-500">
-                      Replaces middle 6 digits (+91 98*** **234) on public search results.
-                    </p>
-                  </div>
-                  <input
-                    type="checkbox"
-                    checked={roleSettings.citizen.maskPhoneNumberDigits}
-                    onChange={(e) =>
-                      setRoleSettings({
-                        ...roleSettings,
-                        citizen: { ...roleSettings.citizen, maskPhoneNumberDigits: e.target.checked },
-                      })
-                    }
-                    className="rounded text-[#2087FE] focus:ring-[#2087FE]"
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex justify-end pt-4 border-t border-slate-200 dark:border-slate-800">
-            <button
-              type="submit"
-              disabled={saving}
-              className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-[#2087FE] hover:bg-blue-600 text-white font-bold text-xs transition shadow-xs"
-            >
-              <Save className="w-4 h-4" />
-              <span>{saving ? "Saving Policies..." : "Save Multi-Role & Portal Policies"}</span>
-            </button>
-          </div>
-        </form>
-      )}
-
-      {/* TAB 3: NOTIFICATION & REDIRECTION MANAGEMENT ENGINE */}
-      {activeTab === "notifications" && (
-        <div className="animate-in fade-in duration-150">
-          <NotificationManagementPanel
-            deliveryConfig={deliveryConfig}
-            templates={templates}
-            onSaveDeliveryConfig={handleSaveDeliveryConfig}
-            onSaveTemplates={handleSaveTemplates}
-            saving={saving}
-          />
-        </div>
-      )}
-
-      {/* TAB 4: SECURITY & CREDENTIALS MANAGEMENT */}
-      {activeTab === "security" && (
-        <div className="max-w-2xl animate-in fade-in duration-150">
-          <ChangePasswordCard />
-        </div>
-      )}
+      {/* Account Password Update under Security Tab */}
+      {activeTab === "SECURITY_GOV" && <ChangePasswordCard />}
     </div>
   );
 }

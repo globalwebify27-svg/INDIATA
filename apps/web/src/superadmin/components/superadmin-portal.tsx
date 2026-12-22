@@ -7,16 +7,24 @@ import { usePathname, useRouter } from "next/navigation";
 import { AppShell } from "@/superadmin/components/layout/app-shell";
 import { DashboardLoadingState } from "@/superadmin/components/dashboard/dashboard-loading-state";
 import { superAdminApi } from "@/superadmin/services/superadmin-api";
+import { useToast } from "@/context/toast-context";
+import {
+  MOCK_CANDIDATES,
+  MOCK_DISTRIBUTORS,
+  MOCK_ENQUIRIES,
+  MOCK_AUDITS,
+  MOCK_NOTIFICATIONS,
+} from "@/superadmin/data/mock-superadmin-data";
+import {
+  NavKey,
+  CandidateRecord,
+  DistributorRecord,
+  EnquiryRecord,
+  AuditRecord,
+} from "@/superadmin/types/superadmin.types";
 
 const DashboardView = dynamic(
   () => import("@/superadmin/components/dashboard/dashboard-view").then((m) => m.DashboardView),
-  { loading: () => <DashboardLoadingState /> },
-);
-const OrganizationDirectory = dynamic(
-  () =>
-    import("@/superadmin/components/organizations/organization-directory").then(
-      (m) => m.OrganizationDirectory,
-    ),
   { loading: () => <DashboardLoadingState /> },
 );
 const CandidateDirectory = dynamic(
@@ -86,6 +94,13 @@ const PlatformSettingsView = dynamic(
     ),
   { loading: () => <DashboardLoadingState /> },
 );
+const NotificationControlView = dynamic(
+  () =>
+    import("@/superadmin/components/notifications/notification-control-view").then(
+      (m) => m.NotificationControlView,
+    ),
+  { loading: () => <DashboardLoadingState /> },
+);
 const LivePollingManagementView = dynamic(
   () =>
     import("@/superadmin/components/polling/live-polling-management").then(
@@ -100,38 +115,30 @@ const KnowledgeCenterView = dynamic(
     ),
   { loading: () => <DashboardLoadingState /> },
 );
-import { useToast } from "@/context/toast-context";
-import {
-  MOCK_CANDIDATES,
-  MOCK_DISTRIBUTORS,
-  MOCK_ENQUIRIES,
-  MOCK_AUDITS,
-  MOCK_NOTIFICATIONS,
-  MOCK_ORGANIZATIONS,
-} from "@/superadmin/data/mock-superadmin-data";
-import {
-  NavKey,
-  CandidateRecord,
-  DistributorRecord,
-  EnquiryRecord,
-  AuditRecord,
-  OrganizationRecord,
-} from "@/superadmin/types/superadmin.types";
-import { OrganizationStatus } from "@rajtantra/common-types";
 
 export const NAV_KEY_TO_ROUTE: Record<NavKey, string> = {
   dashboard: "/super-admin",
-  organizations: "/super-admin/organizations",
   "all-candidates": "/super-admin/candidates",
   "add-candidate": "/super-admin/candidates/new",
   "candidate-profile": "/super-admin/candidates",
   "candidate-requests": "/super-admin/candidates/requests",
   enquiries: "/super-admin/enquiries",
   "all-distributors": "/super-admin/distributors",
+  "add-distributor": "/super-admin/distributors/add",
   "distributor-requests": "/super-admin/distributors/requests",
-  campaigns: "/super-admin/campaigns",
-  "ai-dashboard": "/super-admin/ai-governance",
+  campaigns: "/super-admin/campaigns/overview",
+  "campaigns-overview": "/super-admin/campaigns/overview",
+  "campaigns-whatsapp": "/super-admin/campaigns/whatsapp",
+  "campaigns-sms": "/super-admin/campaigns/sms",
+  "campaigns-voice": "/super-admin/campaigns/voice",
+  "ai-dashboard": "/super-admin/ai/dashboard",
+  "ai-access": "/super-admin/ai/access-control",
   subscriptions: "/super-admin/subscriptions",
+  "notifications-create": "/super-admin/notifications/create",
+  "notifications-schedules": "/super-admin/notifications/schedules",
+  "notifications-settings": "/super-admin/notifications/settings",
+  "notifications-templates": "/super-admin/notifications/templates",
+  "notifications-logs": "/super-admin/notifications/logs",
   audit: "/super-admin/audit",
   settings: "/super-admin/settings",
   profile: "/super-admin/settings",
@@ -140,18 +147,36 @@ export const NAV_KEY_TO_ROUTE: Record<NavKey, string> = {
   "knowledge-center": "/super-admin/knowledge-center",
 };
 
+export function extractCandidateIdFromPath(pathname: string): string | null {
+  const match = pathname.match(/^\/super-admin\/candidates\/([^/]+)/);
+  if (!match) return null;
+  const segment = match[1];
+  if (!segment || ["new", "onboard", "requests"].includes(segment)) return null;
+  return decodeURIComponent(segment);
+}
+
 export function getNavKeyFromPathname(pathname: string): NavKey {
   if (pathname.includes("/knowledge-center")) return "knowledge-center";
   if (pathname.includes("/live-polling") || pathname.includes("/polling")) return "live-polling";
-  if (pathname.includes("/organizations")) return "organizations";
   if (pathname.includes("/candidates/new") || pathname.includes("/onboard")) return "add-candidate";
   if (pathname.includes("/candidates/requests")) return "candidate-requests";
+  if (extractCandidateIdFromPath(pathname)) return "candidate-profile";
   if (pathname.includes("/enquiries")) return "enquiries";
   if (pathname.includes("/candidates")) return "all-candidates";
+  if (pathname.includes("/distributors/add")) return "add-distributor";
   if (pathname.includes("/distributors/requests")) return "distributor-requests";
   if (pathname.includes("/distributors")) return "all-distributors";
-  if (pathname.includes("/campaigns")) return "campaigns";
+  if (pathname.includes("/campaigns/whatsapp")) return "campaigns-whatsapp";
+  if (pathname.includes("/campaigns/sms")) return "campaigns-sms";
+  if (pathname.includes("/campaigns/voice")) return "campaigns-voice";
+  if (pathname.includes("/campaigns")) return "campaigns-overview";
+  if (pathname.includes("/ai/access-control")) return "ai-access";
   if (pathname.includes("/ai-governance") || pathname.includes("/ai")) return "ai-dashboard";
+  if (pathname.includes("/notifications/schedules")) return "notifications-schedules";
+  if (pathname.includes("/notifications/settings")) return "notifications-settings";
+  if (pathname.includes("/notifications/templates")) return "notifications-templates";
+  if (pathname.includes("/notifications/logs")) return "notifications-logs";
+  if (pathname.includes("/notifications")) return "notifications-create";
   if (pathname.includes("/subscriptions") || pathname.includes("/licenses")) return "subscriptions";
   if (pathname.includes("/audit") || pathname.includes("/security")) return "audit";
   if (pathname.includes("/settings")) return "settings";
@@ -163,17 +188,29 @@ export function SuperAdminPortal() {
   const router = useRouter();
   const pathname = usePathname();
 
-  // Synchronize activeNav directly from browser URL path
   const activeNav = useMemo(() => getNavKeyFromPathname(pathname), [pathname]);
+  const routeCandidateId = useMemo(() => extractCandidateIdFromPath(pathname), [pathname]);
 
   const [pricingVisible, setPricingVisible] = useState(true);
-  const [organizations, setOrganizations] = useState<OrganizationRecord[]>(IS_DEV_PREVIEW ? MOCK_ORGANIZATIONS : []);
-  const [candidates, setCandidates] = useState<CandidateRecord[]>(IS_DEV_PREVIEW ? MOCK_CANDIDATES : []);
-  const [distributors, setDistributors] = useState<DistributorRecord[]>(IS_DEV_PREVIEW ? MOCK_DISTRIBUTORS : []);
-  const [enquiries, setEnquiries] = useState<EnquiryRecord[]>(IS_DEV_PREVIEW ? MOCK_ENQUIRIES : []);
+  const [candidates, setCandidates] = useState<CandidateRecord[]>(
+    IS_DEV_PREVIEW ? MOCK_CANDIDATES : [],
+  );
+  const [distributors, setDistributors] = useState<DistributorRecord[]>(
+    IS_DEV_PREVIEW ? MOCK_DISTRIBUTORS : [],
+  );
+  const [enquiries, setEnquiries] = useState<EnquiryRecord[]>(
+    IS_DEV_PREVIEW ? MOCK_ENQUIRIES : [],
+  );
   const [audits, setAudits] = useState<AuditRecord[]>(IS_DEV_PREVIEW ? MOCK_AUDITS : []);
   const [notifications] = useState(IS_DEV_PREVIEW ? MOCK_NOTIFICATIONS : []);
   const [selectedCandidate, setSelectedCandidate] = useState<CandidateRecord | null>(null);
+
+  // Redirect legacy /super-admin/organizations URL cleanly to Overview Dashboard
+  useEffect(() => {
+    if (pathname.startsWith("/super-admin/organizations")) {
+      router.replace("/super-admin");
+    }
+  }, [pathname, router]);
 
   // Capture Single Sign-On session handoff if present
   useEffect(() => {
@@ -192,98 +229,51 @@ export function SuperAdminPortal() {
 
   const [dataStatus, setDataStatus] = useState("");
   const refreshData = useCallback(async () => {
-    setDataStatus("Loading platform records?");
+    setDataStatus("Loading platform records...");
     const results = await Promise.allSettled([
-      superAdminApi.getOrganizations(),
       superAdminApi.getCandidates(),
       superAdminApi.getDistributors(),
       superAdminApi.getEnquiries(),
       superAdminApi.getAudits(),
     ]);
-    const [orgs, cands, dists, leads, audit] = results;
-    if (orgs.status === "fulfilled" && orgs.value.success) setOrganizations(orgs.value.data);
+    const [cands, dists, leads, audit] = results;
     if (cands.status === "fulfilled" && cands.value.success) setCandidates(cands.value.data);
     if (dists.status === "fulfilled" && dists.value.success) setDistributors(dists.value.data);
     if (leads.status === "fulfilled" && leads.value.success) setEnquiries(leads.value.data);
     if (audit.status === "fulfilled" && audit.value.success) setAudits(audit.value.data);
-    setDataStatus(results.some((result) => result.status === "rejected" || !result.value.success)
-      ? "Some platform records could not be loaded."
-      : "");
+    setDataStatus(
+      results.some((result) => result.status === "rejected" || !result.value.success)
+        ? "Some platform records could not be loaded."
+        : "",
+    );
   }, []);
 
   useEffect(() => {
     refreshData();
   }, [refreshData]);
 
-  // Navigate changes the real browser URL address bar via Next.js router
+  // Sync deep-linked candidate profile if URL includes /super-admin/candidates/:id
+  const activeProfileCandidate = useMemo(() => {
+    if (selectedCandidate && (!routeCandidateId || selectedCandidate.id === routeCandidateId)) {
+      return selectedCandidate;
+    }
+    if (routeCandidateId) {
+      return candidates.find((c) => c.id === routeCandidateId) || null;
+    }
+    return null;
+  }, [selectedCandidate, routeCandidateId, candidates]);
+
   const handleNavigate = (key: NavKey) => {
     setSelectedCandidate(null);
     const targetRoute = NAV_KEY_TO_ROUTE[key] || "/super-admin";
     router.push(targetRoute);
   };
 
-  // Organizations Handlers
-  const handleAddOrganization = async (org: OrganizationRecord) => {
-    try {
-      const res = await superAdminApi.addOrganization(org);
-      if (res.success) {
-        if (res.data?.tempPassword) {
-          showToast(
-            "success",
-            `Organization "${res.data.name}" provisioned`,
-            `Login: ${res.data.candidateEmail || res.data.candidatePhone} | Temp Password: ${res.data.tempPassword}`,
-            15000,
-          );
-        } else {
-          toast(`Organization "${res.data.name}" provisioned. Dispatch activation credentials to set password.`, "success");
-        }
-        refreshData();
-      }
-    } catch (error) {
-      toast(
-        error instanceof Error ? error.message : "Failed to create organization.",
-        "error",
-      );
-    }
+  const handleOpenCandidateProfile = (cand: CandidateRecord) => {
+    setSelectedCandidate(cand);
+    router.push(`/super-admin/candidates/${encodeURIComponent(cand.id)}`);
   };
 
-  const handleEditOrganization = async (org: OrganizationRecord) => {
-    try {
-      const res = await superAdminApi.updateOrganization(org.id, org);
-      if (res.success) {
-        if (res.data?.tempPassword) {
-          showToast(
-            "success",
-            `Organization "${res.data?.name || org.name}" updated`,
-            `Login: ${res.data.candidateEmail || res.data.candidatePhone} | Temp Password: ${res.data.tempPassword}`,
-            15000,
-          );
-        } else {
-          toast(`Organization "${res.data?.name || org.name}" updated successfully.`, "success");
-        }
-        refreshData();
-      }
-    } catch (error) {
-      toast(
-        error instanceof Error ? error.message : "Failed to update organization.",
-        "error",
-      );
-    }
-  };
-
-  const handleUpdateOrgStatus = async (orgId: string, status: OrganizationStatus, reason?: string) => {
-    try {
-      const res = await superAdminApi.updateOrganizationStatus(orgId, status, reason);
-      if (res.success) {
-        toast(`Organization status changed to ${status}.`, "success");
-        refreshData();
-      }
-    } catch {
-      toast("Status update failed.", "error");
-    }
-  };
-
-  // Candidates Handlers
   const handleToggleCandidateStatus = async (candId: string) => {
     try {
       const res = await superAdminApi.toggleCandidateStatus(candId);
@@ -318,6 +308,8 @@ export function SuperAdminPortal() {
     }
   };
 
+  const isNotificationsView = activeNav.startsWith("notifications-");
+
   return (
     <AppShell
       activeNav={activeNav}
@@ -327,6 +319,7 @@ export function SuperAdminPortal() {
       onTogglePricingVisibility={setPricingVisible}
     >
       {dataStatus && <p role="status" className="px-5 py-2 text-sm">{dataStatus}</p>}
+
       {/* 1. Dashboard Overview */}
       {activeNav === "dashboard" && (
         <DashboardView
@@ -338,25 +331,19 @@ export function SuperAdminPortal() {
           onTogglePricingVisibility={setPricingVisible}
           onNavigate={handleNavigate}
           onOpenAddCandidate={() => handleNavigate("add-candidate")}
+          onOpenCandidateProfile={handleOpenCandidateProfile}
         />
       )}
 
-      {/* 2. Organizations & War Rooms */}
-      {activeNav === "organizations" && (
-        <OrganizationDirectory
-          organizations={organizations}
-          onAddOrganization={handleAddOrganization}
-          onEditOrganization={handleEditOrganization}
-          onUpdateOrgStatus={handleUpdateOrgStatus}
-        />
-      )}
-
-      {/* 3. Candidate Directory */}
-      {activeNav === "all-candidates" && (
-        selectedCandidate ? (
+      {/* 2. Candidate Directory & Central Profile */}
+      {(activeNav === "all-candidates" || activeNav === "candidate-profile") &&
+        (activeProfileCandidate ? (
           <CandidateProfileView
-            candidate={selectedCandidate}
-            onBack={() => setSelectedCandidate(null)}
+            candidate={activeProfileCandidate}
+            onBack={() => {
+              setSelectedCandidate(null);
+              router.push("/super-admin/candidates");
+            }}
             onUpdateCandidate={(updated) => {
               setSelectedCandidate(updated);
               refreshData();
@@ -365,14 +352,13 @@ export function SuperAdminPortal() {
         ) : (
           <CandidateDirectory
             candidates={candidates}
-            onSelectCandidate={(cand) => setSelectedCandidate(cand)}
+            onSelectCandidate={handleOpenCandidateProfile}
             onOpenAddWizard={() => handleNavigate("add-candidate")}
             onToggleCandidateStatus={handleToggleCandidateStatus}
           />
-        )
-      )}
+        ))}
 
-      {/* 4. Candidate Onboarding Wizard */}
+      {/* 3. Candidate Onboarding Wizard */}
       {activeNav === "add-candidate" && (
         <CandidateOnboardingWizard
           distributors={distributors}
@@ -381,52 +367,113 @@ export function SuperAdminPortal() {
         />
       )}
 
-      {/* 5. Candidate Requests & Enquiries */}
+      {/* 4. Candidate Requests & Enquiries */}
       {(activeNav === "candidate-requests" || activeNav === "enquiries") && (
         <CandidateRequestsView
           initialTab={activeNav === "enquiries" ? "enquiries" : "leads"}
         />
       )}
 
-      {/* 6. Distributor Partners & Applications */}
-      {(activeNav === "all-distributors" || activeNav === "distributor-requests") && (
-        <DistributorDirectory />
+      {/* 5. Distributor Partners (Add, Requests, All) */}
+      {(activeNav === "all-distributors" ||
+        activeNav === "add-distributor" ||
+        activeNav === "distributor-requests") && (
+        <DistributorDirectory
+          initialTab={
+            activeNav === "add-distributor"
+              ? "add"
+              : activeNav === "distributor-requests"
+                ? "requests"
+                : "network"
+          }
+          onNavigateTab={(tab) => {
+            if (tab === "add") handleNavigate("add-distributor");
+            else if (tab === "requests") handleNavigate("distributor-requests");
+            else handleNavigate("all-distributors");
+          }}
+        />
       )}
 
-      {/* 7. Broadcast Campaigns */}
-      {activeNav === "campaigns" && (
-        <BroadcastCampaignsView />
+      {/* 6. Broadcast Campaigns */}
+      {(activeNav === "campaigns" ||
+        activeNav === "campaigns-overview" ||
+        activeNav === "campaigns-whatsapp" ||
+        activeNav === "campaigns-sms" ||
+        activeNav === "campaigns-voice") && (
+        <BroadcastCampaignsView
+          activeView={
+            activeNav === "campaigns-whatsapp"
+              ? "whatsapp"
+              : activeNav === "campaigns-sms"
+                ? "sms"
+                : activeNav === "campaigns-voice"
+                  ? "voice"
+                  : "overview"
+          }
+          onNavigateView={(v) => {
+            if (v === "whatsapp") handleNavigate("campaigns-whatsapp");
+            else if (v === "sms") handleNavigate("campaigns-sms");
+            else if (v === "voice") handleNavigate("campaigns-voice");
+            else handleNavigate("campaigns-overview");
+          }}
+          onOpenCandidateCampaign={(candId) => {
+            const found = candidates.find((c) => c.id === candId);
+            if (found) setSelectedCandidate(found);
+            router.push(`/super-admin/candidates/${encodeURIComponent(candId)}/campaign`);
+          }}
+        />
       )}
 
-      {/* 8. AI Engine Governance */}
-      {activeNav === "ai-dashboard" && (
-        <AiGovernanceView />
+      {/* 7. AI Governance */}
+      {(activeNav === "ai-dashboard" || activeNav === "ai-access") && (
+        <AiGovernanceView
+          activeView={activeNav === "ai-access" ? "access-control" : "dashboard"}
+          onNavigateView={(v) => {
+            if (v === "access-control") handleNavigate("ai-access");
+            else handleNavigate("ai-dashboard");
+          }}
+          onOpenSubscriptions={() => handleNavigate("subscriptions")}
+        />
       )}
 
-      {/* 9. Subscriptions & Licences */}
-      {activeNav === "subscriptions" && (
-        <SubscriptionsView />
+      {/* 8. Subscriptions & Licences */}
+      {activeNav === "subscriptions" && <SubscriptionsView />}
+
+      {/* 9. Notification Control (Push + Email Only) */}
+      {isNotificationsView && (
+        <NotificationControlView
+          activeView={
+            activeNav === "notifications-schedules"
+              ? "schedules"
+              : activeNav === "notifications-settings"
+                ? "settings"
+                : activeNav === "notifications-templates"
+                  ? "templates"
+                  : activeNav === "notifications-logs"
+                    ? "logs"
+                    : "create"
+          }
+          onNavigateView={(v) => {
+            if (v === "schedules") handleNavigate("notifications-schedules");
+            else if (v === "settings") handleNavigate("notifications-settings");
+            else if (v === "templates") handleNavigate("notifications-templates");
+            else if (v === "logs") handleNavigate("notifications-logs");
+            else handleNavigate("notifications-create");
+          }}
+        />
       )}
 
       {/* 10. Security Audit Ledger */}
-      {activeNav === "audit" && (
-        <SecurityAuditView />
-      )}
+      {activeNav === "audit" && <SecurityAuditView />}
 
-      {/* 11. Platform Settings & SLA */}
-      {activeNav === "settings" && (IS_DEV_PREVIEW ? <PlatformSettingsView /> : (
-        <p className="p-5 text-sm">Platform settings are unavailable on the live API.</p>
-      ))}
+      {/* 11. Platform Settings */}
+      {activeNav === "settings" && <PlatformSettingsView />}
 
-      {/* 12. Live Polling Management & Scheduling Engine (LPIANE) */}
-      {activeNav === "live-polling" && (
-        <LivePollingManagementView />
-      )}
+      {/* 12. Live Polling Management */}
+      {activeNav === "live-polling" && <LivePollingManagementView />}
 
       {/* 13. Knowledge Center & Official ECI Forms */}
-      {activeNav === "knowledge-center" && (
-        <KnowledgeCenterView portalMode="SUPER_ADMIN" />
-      )}
+      {activeNav === "knowledge-center" && <KnowledgeCenterView portalMode="SUPER_ADMIN" />}
     </AppShell>
   );
 }

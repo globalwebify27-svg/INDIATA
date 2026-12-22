@@ -17,7 +17,12 @@ import {
   ExternalLink,
   X,
   Inbox,
+  Edit3,
+  Trash2,
+  Package,
+  Bot,
 } from "lucide-react";
+import { OrganizationPlanType } from "@rajtantra/common-types";
 import { superAdminApi } from "../../services/superadmin-api";
 import { useToast } from "@/context/toast-context";
 import { LicenseRecord } from "@/app/api/superadmin/store";
@@ -33,7 +38,25 @@ import {
   type PartnerStoreConfig,
 } from "@/lib/subscription-requests";
 
-type SubAdminTab = "requests" | "store" | "licenses";
+type SubAdminTab = "requests" | "plans" | "store" | "licenses";
+
+interface SubscriptionPlanItem {
+  id: string;
+  code: string;
+  name: string;
+  category: "TRIAL" | "OFFICE" | "ELECTION";
+  planType: string;
+  durationDays: number;
+  priceInr: number;
+  maxKaryakartas: number;
+  aiIncluded: boolean;
+  aiCreditsPool: number;
+  aiSeatsLimit: number;
+  features: string[];
+  isPopular: boolean;
+  isActive: boolean;
+  sortOrder: number;
+}
 
 export function SubscriptionsView() {
   const { toast } = useToast();
@@ -58,15 +81,69 @@ export function SubscriptionsView() {
   const [storeForm, setStoreForm] = useState<PartnerStoreConfig>(DEFAULT_PARTNER_STORE_CONFIG);
   const [savingStore, setSavingStore] = useState(false);
 
+  // Dynamic Subscription Plans CRUD
+  const [plans, setPlans] = useState<SubscriptionPlanItem[]>([]);
+  const [showPlanModal, setShowPlanModal] = useState(false);
+  const [editingPlanId, setEditingPlanId] = useState<string | null>(null);
+  const [savingPlan, setSavingPlan] = useState(false);
+  const [planForm, setPlanForm] = useState({
+    name: "",
+    code: "",
+    category: "ELECTION" as "TRIAL" | "OFFICE" | "ELECTION",
+    planType: OrganizationPlanType.ELECTION_MODULE as string,
+    durationDays: "180",
+    priceInr: "95000",
+    maxKaryakartas: "250",
+    aiIncluded: false,
+    aiCreditsPool: "150000",
+    aiSeatsLimit: "10",
+    featuresText: "Full Voter Roll\nDigital & Thermal Voter Slips\nTurnout Tracker",
+    isPopular: false,
+    isActive: true,
+  });
+
   const loadData = async () => {
     setLoading(true);
     setSubRequests(loadSubscriptionRequests());
     setStoreForm(loadPartnerStoreConfig());
     try {
-      const res = await superAdminApi.getSubscriptions();
-      if (res.success) setLicenses(res.data);
+      const [subRes, plansRes] = await Promise.allSettled([
+        superAdminApi.getSubscriptions(),
+        superAdminApi.getSubscriptionPlans(),
+      ]);
+      if (subRes.status === "fulfilled" && subRes.value.success) {
+        const raw = Array.isArray(subRes.value.data) ? subRes.value.data : [];
+        const normalized = raw.map((item: any, idx: number) => ({
+          id: item.id || `lic-${idx}`,
+          licenseKey:
+            item.licenseKey ||
+            item.referenceId ||
+            `LIC-${String(item.id || idx).slice(0, 8).toUpperCase()}`,
+          candidateName: item.candidateName || "Candidate Office",
+          planName: item.planName || "Standard Plan",
+          planType: item.planType || "OFFICE_1M",
+          amount:
+            item.amount ||
+            (item.hasAiMode ? "AI Enabled Quote" : "Standard License"),
+          issuedDate:
+            item.issuedDate ||
+            (item.createdAt ? String(item.createdAt).slice(0, 10) : "2026-01-01"),
+          expiresAt: item.expiresAt || "12 Months Validity",
+          status:
+            item.status === "ACTIVE" || item.status === "Active"
+              ? "Active"
+              : item.status === "PENDING"
+                ? "Expiring Soon"
+                : item.status || "Active",
+          autoRenew: Boolean(item.autoRenew),
+        }));
+        setLicenses(normalized);
+      }
+      if (plansRes.status === "fulfilled" && plansRes.value.success) {
+        setPlans(plansRes.value.data || []);
+      }
     } catch {
-      toast("Failed to load subscription licenses.", "error");
+      toast("Failed to load subscription catalog & licenses.", "error");
     } finally {
       setLoading(false);
     }
@@ -175,6 +252,100 @@ export function SubscriptionsView() {
     );
   };
 
+  const openCreatePlanModal = () => {
+    setEditingPlanId(null);
+    setPlanForm({
+      name: "",
+      code: "",
+      category: "ELECTION",
+      planType: OrganizationPlanType.ELECTION_MODULE,
+      durationDays: "180",
+      priceInr: "95000",
+      maxKaryakartas: "250",
+      aiIncluded: false,
+      aiCreditsPool: "150000",
+      aiSeatsLimit: "10",
+      featuresText: "Full Voter Roll\nDigital & Thermal Slips\nBooth Turnout Monitor",
+      isPopular: false,
+      isActive: true,
+    });
+    setShowPlanModal(true);
+  };
+
+  const openEditPlanModal = (p: SubscriptionPlanItem) => {
+    setEditingPlanId(p.id);
+    setPlanForm({
+      name: p.name,
+      code: p.code,
+      category: p.category,
+      planType: p.planType,
+      durationDays: String(p.durationDays),
+      priceInr: String(p.priceInr),
+      maxKaryakartas: String(p.maxKaryakartas),
+      aiIncluded: p.aiIncluded,
+      aiCreditsPool: String(p.aiCreditsPool || 0),
+      aiSeatsLimit: String(p.aiSeatsLimit || 0),
+      featuresText: (p.features || []).join("\n"),
+      isPopular: p.isPopular,
+      isActive: p.isActive,
+    });
+    setShowPlanModal(true);
+  };
+
+  const handleSavePlan = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingPlan(true);
+    try {
+      const payload = {
+        name: planForm.name.trim(),
+        ...(planForm.code.trim() ? { code: planForm.code.trim().toUpperCase() } : {}),
+        category: planForm.category,
+        planType: planForm.planType,
+        durationDays: Number(planForm.durationDays || 30),
+        priceInr: Number(planForm.priceInr || 0),
+        maxKaryakartas: Number(planForm.maxKaryakartas || 50),
+        aiIncluded: planForm.aiIncluded,
+        aiCreditsPool: planForm.aiIncluded ? Number(planForm.aiCreditsPool || 0) : 0,
+        aiSeatsLimit: planForm.aiIncluded ? Number(planForm.aiSeatsLimit || 0) : 0,
+        features: planForm.featuresText
+          .split("\n")
+          .map((s) => s.trim())
+          .filter(Boolean),
+        isPopular: planForm.isPopular,
+        isActive: planForm.isActive,
+      };
+      if (editingPlanId) {
+        const res = await superAdminApi.updateSubscriptionPlan(editingPlanId, payload);
+        if (res.success) toast(`Updated subscription plan "${payload.name}".`, "success");
+      } else {
+        const res = await superAdminApi.createSubscriptionPlan(payload);
+        if (res.success) toast(`Created subscription plan "${payload.name}".`, "success");
+      }
+      setShowPlanModal(false);
+      await loadData();
+    } catch (err: unknown) {
+      toast(err instanceof Error ? err.message : "Failed to save plan.", "error");
+    } finally {
+      setSavingPlan(false);
+    }
+  };
+
+  const handleDeletePlan = async (p: SubscriptionPlanItem) => {
+    if (typeof window !== "undefined") {
+      const ok = window.confirm(`Remove subscription plan "${p.name}"? Existing active candidates are unaffected.`);
+      if (!ok) return;
+    }
+    try {
+      const res = await superAdminApi.deleteSubscriptionPlan(p.id);
+      if (res.success) {
+        toast(`Removed plan "${p.name}".`, "info");
+        await loadData();
+      }
+    } catch (err: unknown) {
+      toast(err instanceof Error ? err.message : "Delete failed.", "error");
+    }
+  };
+
   const filteredRequests = subRequests.filter((r) => {
     const matchesStatus = statusFilter === "ALL" || r.status === statusFilter;
     const q = searchTerm.toLowerCase().trim();
@@ -228,6 +399,18 @@ export function SubscriptionsView() {
             >
               <Inbox className="w-3.5 h-3.5" />
               <span>Subscription Queue ({pendingReqCount} Pending)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("plans")}
+              className={`px-3 py-1.5 rounded-lg font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                activeTab === "plans"
+                  ? "bg-white dark:bg-slate-900 text-[#2087FE] shadow-xs"
+                  : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
+              }`}
+            >
+              <Package className="w-3.5 h-3.5" />
+              <span>Subscription Plans ({plans.length})</span>
             </button>
             <button
               type="button"
@@ -580,6 +763,117 @@ export function SubscriptionsView() {
         </form>
       )}
 
+      {/* TAB 1B: SUBSCRIPTION PLANS CRUD CATALOG */}
+      {activeTab === "plans" && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                Platform Subscription Plans Catalog ({plans.length})
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Add, edit, or remove subscription tiers across Trial, Office, and Election Modules. Synced live with Candidate Onboarding &amp; AI Governance.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={openCreatePlanModal}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2087FE] hover:bg-blue-600 text-white text-xs font-bold shadow-xs cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              Add Subscription Plan
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            {plans.map((plan) => (
+              <div
+                key={plan.id}
+                className={`p-5 rounded-2xl bg-white dark:bg-slate-900 border shadow-xs flex flex-col justify-between space-y-4 ${
+                  plan.isPopular
+                    ? "border-[#2087FE] ring-1 ring-[#2087FE]/30"
+                    : "border-slate-200 dark:border-slate-800"
+                }`}
+              >
+                <div className="space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                        {plan.category} • {plan.durationDays} Days
+                      </span>
+                      <h4 className="text-sm font-extrabold text-slate-900 dark:text-white mt-1.5">
+                        {plan.name}
+                      </h4>
+                      <p className="text-[11px] font-mono text-[#2087FE]">{plan.code}</p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-lg font-black text-slate-900 dark:text-white">
+                        ₹{plan.priceInr.toLocaleString("en-IN")}
+                      </p>
+                      <span
+                        className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          plan.isActive
+                            ? "bg-emerald-100 text-emerald-800"
+                            : "bg-slate-200 text-slate-600"
+                        }`}
+                      >
+                        {plan.isActive ? "Active" : "Archived"}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2 text-[11px]">
+                    <span className="px-2 py-0.5 rounded-lg bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300 font-bold">
+                      Max {plan.maxKaryakartas} Karyakartas
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 rounded-lg font-bold inline-flex items-center gap-1 ${
+                        plan.aiIncluded
+                          ? "bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300"
+                          : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
+                      }`}
+                    >
+                      <Bot className="w-3 h-3" />
+                      {plan.aiIncluded
+                        ? `AI: ${plan.aiSeatsLimit} Seats (${plan.aiCreditsPool.toLocaleString("en-IN")} Cr)`
+                        : "No AI Mode"}
+                    </span>
+                  </div>
+
+                  <ul className="space-y-1 text-xs text-slate-600 dark:text-slate-300">
+                    {(plan.features || []).map((f, i) => (
+                      <li key={i} className="flex items-center gap-1.5">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                        <span>{f}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => openEditPlanModal(plan)}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 cursor-pointer"
+                  >
+                    <Edit3 className="w-3.5 h-3.5" />
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeletePlan(plan)}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-rose-200 text-xs font-bold text-rose-600 hover:bg-rose-50 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Remove
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* TAB 3: LICENSE KEYS & GOVERNANCE (PRESERVED) */}
       {activeTab === "licenses" && (
         <div className="space-y-4">
@@ -671,6 +965,220 @@ export function SubscriptionsView() {
                 ))}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Add / Edit Subscription Plan */}
+      {showPlanModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <Package className="w-5 h-5 text-[#2087FE]" />
+                {editingPlanId ? "Edit Subscription Plan" : "Add New Subscription Plan"}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowPlanModal(false)}
+                className="text-slate-400 hover:text-slate-600"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSavePlan} className="space-y-3 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="font-semibold block mb-1">Plan Name *</label>
+                  <input
+                    required
+                    value={planForm.name}
+                    onChange={(e) => setPlanForm({ ...planForm, name: e.target.value })}
+                    placeholder="e.g. Assembly Election Pro"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+                  />
+                </div>
+                <div>
+                  <label className="font-semibold block mb-1">Plan Code</label>
+                  <input
+                    value={planForm.code}
+                    onChange={(e) => setPlanForm({ ...planForm, code: e.target.value })}
+                    placeholder="Auto-generated if blank"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+                  />
+                </div>
+                <div>
+                  <label className="font-semibold block mb-1">Category</label>
+                  <select
+                    value={planForm.category}
+                    onChange={(e) =>
+                      setPlanForm({
+                        ...planForm,
+                        category: e.target.value as "TRIAL" | "OFFICE" | "ELECTION",
+                      })
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+                  >
+                    <option value="TRIAL">Trial</option>
+                    <option value="OFFICE">Office CRM</option>
+                    <option value="ELECTION">Election Module</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="font-semibold block mb-1">Mapped Org Plan Type</label>
+                  <select
+                    value={planForm.planType}
+                    onChange={(e) => setPlanForm({ ...planForm, planType: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+                  >
+                    <option value={OrganizationPlanType.TRIAL_5D}>TRIAL_5D</option>
+                    <option value={OrganizationPlanType.OFFICE_1M}>OFFICE_1M</option>
+                    <option value={OrganizationPlanType.OFFICE_6M}>OFFICE_6M</option>
+                    <option value={OrganizationPlanType.OFFICE_12M}>OFFICE_12M</option>
+                    <option value={OrganizationPlanType.ELECTION_MODULE}>ELECTION_MODULE</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="font-semibold block mb-1">Price (INR) *</label>
+                  <input
+                    type="number"
+                    min={0}
+                    required
+                    value={planForm.priceInr}
+                    onChange={(e) => setPlanForm({ ...planForm, priceInr: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+                  />
+                </div>
+                <div>
+                  <label className="font-semibold block mb-1">Duration (Days) *</label>
+                  <input
+                    type="number"
+                    min={1}
+                    required
+                    value={planForm.durationDays}
+                    onChange={(e) =>
+                      setPlanForm({ ...planForm, durationDays: e.target.value })
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="font-semibold block mb-1">Max Karyakarta Seats *</label>
+                <input
+                  type="number"
+                  min={1}
+                  required
+                  value={planForm.maxKaryakartas}
+                  onChange={(e) =>
+                    setPlanForm({ ...planForm, maxKaryakartas: e.target.value })
+                  }
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+                />
+              </div>
+
+              <div className="p-3 rounded-xl bg-purple-50/60 dark:bg-purple-950/20 border border-purple-200 dark:border-purple-800/40 space-y-3">
+                <label className="inline-flex items-center gap-2 font-bold text-purple-900 dark:text-purple-200">
+                  <input
+                    type="checkbox"
+                    checked={planForm.aiIncluded}
+                    onChange={(e) =>
+                      setPlanForm({ ...planForm, aiIncluded: e.target.checked })
+                    }
+                  />
+                  Include Plan-Driven AI Mode
+                </label>
+                {planForm.aiIncluded && (
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="font-semibold block mb-1">AI Credits Pool</label>
+                      <input
+                        type="number"
+                        min={1000}
+                        step={5000}
+                        value={planForm.aiCreditsPool}
+                        onChange={(e) =>
+                          setPlanForm({ ...planForm, aiCreditsPool: e.target.value })
+                        }
+                        className="w-full px-3 py-1.5 rounded-lg border border-purple-200 bg-white dark:bg-slate-900"
+                      />
+                    </div>
+                    <div>
+                      <label className="font-semibold block mb-1">AI Karyakarta Slots</label>
+                      <input
+                        type="number"
+                        min={1}
+                        value={planForm.aiSeatsLimit}
+                        onChange={(e) =>
+                          setPlanForm({ ...planForm, aiSeatsLimit: e.target.value })
+                        }
+                        className="w-full px-3 py-1.5 rounded-lg border border-purple-200 bg-white dark:bg-slate-900"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <label className="font-semibold block mb-1">
+                  Features (One per line)
+                </label>
+                <textarea
+                  rows={3}
+                  value={planForm.featuresText}
+                  onChange={(e) =>
+                    setPlanForm({ ...planForm, featuresText: e.target.value })
+                  }
+                  className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+                />
+              </div>
+
+              <div className="flex items-center gap-5 pt-1">
+                <label className="inline-flex items-center gap-2 font-semibold">
+                  <input
+                    type="checkbox"
+                    checked={planForm.isPopular}
+                    onChange={(e) =>
+                      setPlanForm({ ...planForm, isPopular: e.target.checked })
+                    }
+                  />
+                  Mark as Popular
+                </label>
+                <label className="inline-flex items-center gap-2 font-semibold">
+                  <input
+                    type="checkbox"
+                    checked={planForm.isActive}
+                    onChange={(e) =>
+                      setPlanForm({ ...planForm, isActive: e.target.checked })
+                    }
+                  />
+                  Active in Catalog
+                </label>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setShowPlanModal(false)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 font-bold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingPlan}
+                  className="px-4 py-2 rounded-xl bg-[#2087FE] text-white font-bold"
+                >
+                  {savingPlan
+                    ? "Saving..."
+                    : editingPlanId
+                      ? "Save Changes"
+                      : "Create Plan"}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

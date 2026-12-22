@@ -9,6 +9,8 @@ import {
   ExternalLink,
   Plus,
   ShieldCheck,
+  Edit3,
+  Trash2,
   X,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
@@ -43,6 +45,7 @@ const CATEGORIES: Record<string, string> = {
   MCC_RULE: "Model Code of Conduct (MCC)",
   COUNTING_RULE: "Counting-Day Rules",
   FAQ_PLAYBOOK: "Legal FAQ Playbooks",
+  BLOG_ARTICLE: "Election Blogs & Briefings",
 };
 
 export function KnowledgeCenterView({
@@ -61,12 +64,14 @@ export function KnowledgeCenterView({
   const [selectedResource, setSelectedResource] =
     useState<KnowledgeResourceItem | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
+  const [editingResourceId, setEditingResourceId] = useState<string | null>(null);
 
-  // Add custom form/circular state
+  // Add/Edit custom form/circular/blog state
   const [newTitle, setNewTitle] = useState("");
   const [newCategory, setNewCategory] = useState("ECI_FORM");
   const [newTier, setNewTier] = useState("ALL");
   const [newFormCode, setNewFormCode] = useState("");
+  const [newFileUrl, setNewFileUrl] = useState("");
   const [newSummary, setNewSummary] = useState("");
   const [newContent, setNewContent] = useState("");
   const [newIsOfficial, setNewIsOfficial] = useState(true);
@@ -119,30 +124,87 @@ export function KnowledgeCenterView({
     URL.revokeObjectURL(url);
   };
 
-  const handleCreateResource = async (e: React.FormEvent) => {
+  const openAddModal = () => {
+    setEditingResourceId(null);
+    setNewTitle("");
+    setNewCategory("ECI_FORM");
+    setNewTier("ALL");
+    setNewFormCode("");
+    setNewFileUrl("");
+    setNewSummary("");
+    setNewContent("");
+    setNewIsOfficial(true);
+    setShowAddModal(true);
+  };
+
+  const openEditModal = (item: KnowledgeResourceItem) => {
+    setEditingResourceId(item.id);
+    setNewTitle(item.title);
+    setNewCategory(item.category);
+    setNewTier(item.electionTier || "ALL");
+    setNewFormCode(item.formCode || "");
+    setNewFileUrl(item.fileUrl || "");
+    setNewSummary(item.summary);
+    setNewContent(item.contentMarkdown);
+    setNewIsOfficial(Boolean(item.isOfficialForm));
+    setSelectedResource(null);
+    setShowAddModal(true);
+  };
+
+  const handleSaveResource = async (e: React.FormEvent) => {
     e.preventDefault();
+    const payload = {
+      title: newTitle.trim(),
+      category: newCategory,
+      electionTier: newTier,
+      formCode: newFormCode.trim() || null,
+      fileUrl: newFileUrl.trim() || null,
+      summary: newSummary.trim(),
+      contentMarkdown: newContent.trim(),
+      isOfficialForm: newCategory === "BLOG_ARTICLE" ? false : newIsOfficial,
+    };
     try {
-      await apiFetch("/knowledge-center", {
-        method: "POST",
-        body: JSON.stringify({
-          title: newTitle.trim(),
-          category: newCategory,
-          electionTier: newTier,
-          formCode: newFormCode.trim() || null,
-          summary: newSummary.trim(),
-          contentMarkdown: newContent.trim(),
-          isOfficialForm: newIsOfficial,
-        }),
-      });
-      showToast("success", "Resource Added", "Guide/form added to Knowledge Center.");
+      if (editingResourceId) {
+        await apiFetch(`/knowledge-center/${encodeURIComponent(editingResourceId)}`, {
+          method: "PATCH",
+          body: JSON.stringify(payload),
+        });
+        showToast("success", "Resource Updated", "Knowledge Center entry updated across portals.");
+      } else {
+        await apiFetch("/knowledge-center", {
+          method: "POST",
+          body: JSON.stringify(payload),
+        });
+        showToast(
+          "success",
+          "Resource Added",
+          portalMode === "SUPER_ADMIN"
+            ? "Published globally to all Candidate portals."
+            : "Guide/form added to Knowledge Center.",
+        );
+      }
       setShowAddModal(false);
-      setNewTitle("");
-      setNewFormCode("");
-      setNewSummary("");
-      setNewContent("");
+      setEditingResourceId(null);
       await loadResources();
     } catch (err) {
       showToast("error", "Save Failed", err instanceof Error ? err.message : "Error");
+    }
+  };
+
+  const handleDeleteResource = async (item: KnowledgeResourceItem) => {
+    if (typeof window !== "undefined") {
+      const ok = window.confirm(`Remove "${item.title}" from the Knowledge Center?`);
+      if (!ok) return;
+    }
+    try {
+      await apiFetch(`/knowledge-center/${encodeURIComponent(item.id)}`, {
+        method: "DELETE",
+      });
+      showToast("info", "Resource Removed", `"${item.title}" removed from Knowledge Center.`);
+      if (selectedResource?.id === item.id) setSelectedResource(null);
+      await loadResources();
+    } catch (err) {
+      showToast("error", "Delete Failed", err instanceof Error ? err.message : "Error");
     }
   };
 
@@ -158,18 +220,20 @@ export function KnowledgeCenterView({
             </h1>
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            One-click access to Nomination papers, Affidavits, Form 6/7/8, Booth Agent letters, Rally/Vehicle permissions, MCC rules & Counting checklists.
+            {portalMode === "SUPER_ADMIN"
+              ? "Publish, edit, or remove Official ECI Forms, Circulars, and Election Blogs. All Super Admin entries are visible to every Candidate office."
+              : "One-click access to Nomination papers, Affidavits, Form 6/7/8, Booth Agent letters, Rally/Vehicle permissions, MCC rules & Counting checklists."}
           </p>
         </div>
 
-        {portalMode === "CANDIDATE" && (
+        {(portalMode === "CANDIDATE" || portalMode === "SUPER_ADMIN") && (
           <button
             type="button"
-            onClick={() => setShowAddModal(true)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer self-start"
+            onClick={openAddModal}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer self-start shrink-0"
           >
             <Plus className="w-4 h-4" />
-            Add Custom Circular / Form
+            Add Form / Blog / Circular
           </button>
         )}
       </div>
@@ -273,6 +337,26 @@ export function KnowledgeCenterView({
                 </span>
 
                 <div className="flex items-center gap-1.5">
+                  {portalMode === "SUPER_ADMIN" && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(item)}
+                        title="Edit resource"
+                        className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteResource(item)}
+                        title="Remove resource"
+                        className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-rose-200 dark:border-rose-800/40 text-[11px] font-bold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </>
+                  )}
                   <button
                     type="button"
                     onClick={() => handleDownloadGuide(item)}
@@ -350,26 +434,33 @@ export function KnowledgeCenterView({
         </div>
       )}
 
-      {/* ADD RESOURCE MODAL */}
+      {/* ADD / EDIT RESOURCE MODAL */}
       {showAddModal && (
         <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
           <form
-            onSubmit={handleCreateResource}
+            onSubmit={handleSaveResource}
             className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-lg p-5 space-y-3"
           >
             <div className="flex items-center justify-between">
               <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
-                Add Election Form / Circular
+                {editingResourceId
+                  ? "Edit Form / Blog / Circular"
+                  : "Add Election Form, Blog or Circular"}
               </h3>
               <button type="button" onClick={() => setShowAddModal(false)}>
                 <X className="w-4 h-4 text-slate-400" />
               </button>
             </div>
+            {portalMode === "SUPER_ADMIN" && (
+              <p className="text-[11px] px-3 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 font-semibold">
+                Published globally — visible across all Candidate portals.
+              </p>
+            )}
             <input
               required
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
-              placeholder="Title (e.g. Municipal Rally Permission Format) *"
+              placeholder="Title (e.g. Form 2B or Booth Strategy Blog) *"
               className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
             />
             <div className="grid grid-cols-2 gap-3 text-xs">
@@ -400,7 +491,7 @@ export function KnowledgeCenterView({
               <input
                 value={newFormCode}
                 onChange={(e) => setNewFormCode(e.target.value)}
-                placeholder="Form Code (e.g. FORM-2B)"
+                placeholder="Form / Blog Code (e.g. FORM-2B)"
                 className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
               />
               <label className="inline-flex items-center gap-2 font-semibold">
@@ -413,6 +504,12 @@ export function KnowledgeCenterView({
               </label>
             </div>
             <input
+              value={newFileUrl}
+              onChange={(e) => setNewFileUrl(e.target.value)}
+              placeholder="Optional PDF / External Attachment URL"
+              className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+            />
+            <input
               required
               value={newSummary}
               onChange={(e) => setNewSummary(e.target.value)}
@@ -424,7 +521,7 @@ export function KnowledgeCenterView({
               rows={4}
               value={newContent}
               onChange={(e) => setNewContent(e.target.value)}
-              placeholder="Step-by-step instructions, checklist, or template text *"
+              placeholder="Step-by-step instructions, blog body, or checklist text *"
               className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
             />
             <div className="flex justify-end gap-2">
@@ -439,7 +536,7 @@ export function KnowledgeCenterView({
                 type="submit"
                 className="px-4 py-2 text-xs font-bold rounded-xl bg-indigo-600 text-white hover:bg-indigo-700"
               >
-                Save Resource
+                {editingResourceId ? "Save Changes" : "Publish Resource"}
               </button>
             </div>
           </form>

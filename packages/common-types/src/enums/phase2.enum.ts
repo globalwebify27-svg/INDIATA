@@ -6,6 +6,7 @@ export enum KnowledgeCategory {
   MCC_RULE = "MCC_RULE",
   COUNTING_RULE = "COUNTING_RULE",
   FAQ_PLAYBOOK = "FAQ_PLAYBOOK",
+  BLOG_ARTICLE = "BLOG_ARTICLE",
 }
 
 export enum KnowledgeElectionTier {

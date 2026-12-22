@@ -20,15 +20,15 @@ export function DashboardKpiGrid({
 }: DashboardKpiGridProps) {
   return (
     <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-      {/* Card 1: Total Organizations */}
+      {/* Card 1: Total Candidates */}
       <DashboardKpiCard
-        title="Total Organizations"
-        value={128}
+        title="Total Candidates"
+        value={_candidates.length}
         icon={<Building2 className="w-4 h-4" />}
         themeColor="saffron"
-        badgeText="+12 this cycle"
-        primarySubtext="Registered entities"
-        onClick={() => onNavigate("organizations")}
+        badgeText="Active Roster"
+        primarySubtext="Registered accounts"
+        onClick={() => onNavigate("all-candidates")}
       />
 
       {/* Card 2: Active Subscriptions */}

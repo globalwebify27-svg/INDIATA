@@ -9,8 +9,10 @@ export type ElectionType =
   | "Lok Sabha"
   | "Municipal Corporation"
   | "Zilla Parishad"
+  | "Panchayat Samiti"
   | "Nagar Parishad"
-  | "Gram Panchayat";
+  | "Gram Panchayat"
+  | "Legislative Council (MLC)";
 
 export type AccountType = "Sale" | "Demo";
 
@@ -54,6 +56,8 @@ export interface CandidateRecord {
   adminUserId?: string;
   name: string;
   marathiName: string;
+  nativeLanguage?: string;
+  candidateType?: string;
   username: string;
   email: string;
   phone: string;
@@ -65,7 +69,11 @@ export interface CandidateRecord {
   electionType: ElectionType;
   electionName: string;
   electionYear: string;
+  electionProject?: string;
+  state?: string;
+  district?: string;
   geography: string;
+  geographyDetails?: Record<string, any>;
   accountType: AccountType;
   status: "Active" | "Inactive" | "Suspended" | "Pending" | "Blocked";
   subscriptionStatus: "Active" | "Trial Expiring" | "Expired" | "Pending Renewal";
@@ -81,25 +89,41 @@ export interface CandidateRecord {
   pendingEnquiries: number;
   appName: string;
   slipUrl: string;
+  facebookUrl?: string;
+  instagramUrl?: string;
+  supportNumber?: string;
+  splashScreenUrl?: string;
+  appIconUrl?: string;
+  whatsappSplashUrl?: string;
+  printerSplashBwUrl?: string;
   pdfAccess: boolean;
   excelAccess: boolean;
   imageAccess: boolean;
   apkAccess: boolean;
+  featureEntitlements?: any;
+  defaultKaryakartaPermissions?: string[];
   createdAt: string;
   expiresAt: string;
 }
 
 export interface DistributorRecord {
   id: string;
+  applicationId?: string;
+  onboardingType?: "Self-Registered" | "Admin Onboarded" | string;
+  ekycStatus?: "Verified" | "Admin Bypassed" | string;
   name: string;
   contactPerson: string;
+  username?: string;
   email: string;
   phone: string;
   isWhatsAppBound?: boolean;
   whatsAppApiStatus?: "INTEGRATED" | "PENDING" | "UNBOUND";
   city: string;
+  district?: string;
   state: string;
+  commissionRatePct?: number;
   status: DistributorStatus;
+  uiStatus?: "Active" | "Suspended" | string;
   candidateCount: number;
   registeredDate: string;
 }
@@ -167,17 +191,27 @@ export interface NotificationItem {
 
 export type NavKey =
   | "dashboard"
-  | "organizations"
   | "all-candidates"
   | "add-candidate"
   | "candidate-profile"
   | "candidate-requests"
   | "enquiries"
   | "campaigns"
+  | "campaigns-overview"
+  | "campaigns-whatsapp"
+  | "campaigns-sms"
+  | "campaigns-voice"
   | "ai-dashboard"
+  | "ai-access"
   | "all-distributors"
+  | "add-distributor"
   | "distributor-requests"
   | "subscriptions"
+  | "notifications-create"
+  | "notifications-schedules"
+  | "notifications-settings"
+  | "notifications-templates"
+  | "notifications-logs"
   | "audit"
   | "settings"
   | "profile"

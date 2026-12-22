@@ -4,6 +4,7 @@ import {
   Post,
   Patch,
   Put,
+  Delete,
   Param,
   Body,
   HttpCode,
@@ -21,6 +22,10 @@ import {
   type DecideSubscriptionRequestDto,
   UpdatePartnerStoreConfigSchema,
   type UpdatePartnerStoreConfigDto,
+  CreateSubscriptionPlanSchema,
+  type CreateSubscriptionPlanDto,
+  UpdateSubscriptionPlanSchema,
+  type UpdateSubscriptionPlanDto,
 } from "./subscriptions.dto";
 
 @Controller("subscriptions")
@@ -98,5 +103,45 @@ export class SubscriptionsController {
     dto: UpdatePartnerStoreConfigDto,
   ) {
     return this.subscriptionsService.updateStoreConfig(adminUser, dto);
+  }
+
+  @Get("plans")
+  @HttpCode(HttpStatus.OK)
+  @Roles(
+    UserRole.SUPER_ADMIN,
+    UserRole.DISTRIBUTOR,
+    UserRole.CANDIDATE_ADMIN,
+    UserRole.KARYAKARTA,
+  )
+  async listPlans() {
+    return this.subscriptionsService.listPlans();
+  }
+
+  @Post("plans")
+  @HttpCode(HttpStatus.CREATED)
+  @Roles(UserRole.SUPER_ADMIN)
+  async createPlan(
+    @Body(new ZodValidationPipe(CreateSubscriptionPlanSchema))
+    dto: CreateSubscriptionPlanDto,
+  ) {
+    return this.subscriptionsService.createPlan(dto);
+  }
+
+  @Patch("plans/:id")
+  @HttpCode(HttpStatus.OK)
+  @Roles(UserRole.SUPER_ADMIN)
+  async updatePlan(
+    @Param("id") id: string,
+    @Body(new ZodValidationPipe(UpdateSubscriptionPlanSchema))
+    dto: UpdateSubscriptionPlanDto,
+  ) {
+    return this.subscriptionsService.updatePlan(id, dto);
+  }
+
+  @Delete("plans/:id")
+  @HttpCode(HttpStatus.OK)
+  @Roles(UserRole.SUPER_ADMIN)
+  async deletePlan(@Param("id") id: string) {
+    return this.subscriptionsService.deletePlan(id);
   }
 }

@@ -4,17 +4,23 @@ import { useToast } from "../../context/toast-context";
 
 export interface DashboardHeaderProps {
   onOpenAddCandidate: () => void;
-  onNavigateToOrganizations: () => void;
+  onNavigateToCandidates?: () => void;
+  onExportSummary?: () => void;
 }
 
 export function DashboardHeader({
   onOpenAddCandidate,
-  onNavigateToOrganizations,
+  onNavigateToCandidates,
+  onExportSummary,
 }: DashboardHeaderProps) {
   const { toast } = useToast();
 
   const handleExportSummary = () => {
-    toast("Generating Platform Operations Executive Summary PDF/CSV...", "info");
+    if (onExportSummary) {
+      onExportSummary();
+      return;
+    }
+    toast("Generating Platform Operations Executive Summary CSV...", "info");
   };
 
   return (
@@ -26,7 +32,7 @@ export function DashboardHeader({
             Platform Overview
           </h1>
           <p className="text-[12px] text-[#717785] dark:text-[#94A3B8] mt-0.5 font-normal">
-            Multi-tenant war room operations • High-availability cluster v4.2
+            Unified Super Admin command console • Candidates, Distributors, Campaigns, AI &amp; Audit
           </p>
         </div>
 
@@ -41,14 +47,14 @@ export function DashboardHeader({
             <span>Export Summary</span>
           </button>
 
-          {/* Add Organization / Candidate Button */}
+          {/* Onboard Candidate Button */}
           <button
             type="button"
             onClick={onOpenAddCandidate}
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#2087FE] hover:bg-[#1A77E8] active:bg-[#1267D8] text-white text-[11.5px] font-semibold shadow-sm hover:shadow-md transition-all active:scale-95 cursor-pointer focus:ring-2 focus:ring-[#2087FE]/30"
           >
             <Plus className="w-3.5 h-3.5 text-white" />
-            <span>+ Add Organization</span>
+            <span>+ Onboard Candidate</span>
           </button>
         </div>
       </section>
@@ -61,22 +67,24 @@ export function DashboardHeader({
           </div>
           <div>
             <h4 className="text-[13px] font-bold text-[#010627] dark:text-[#F5F6F6]">
-              General Election Cadence Active: Maharashtra Phase IV Readiness
+              General Election Cadence Active: Platform-Wide Readiness
             </h4>
             <p className="text-[11.5px] text-[#717785] dark:text-[#94A3B8] mt-0.5 leading-relaxed">
-              High-availability dispatch active across all war rooms, notification quotas, and telemetry nodes. Replicas verified 12m ago.
+              High-availability dispatch active across all candidate deployments, notification queues, and telemetry nodes.
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-2 flex-shrink-0 self-end sm:self-center">
-          <button
-            type="button"
-            onClick={onNavigateToOrganizations}
-            className="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-white dark:bg-[#072439] text-[#010627] dark:text-[#F5F6F6] border border-[#ACB9D1] dark:border-[#0e3554] hover:bg-[#2087FE] hover:text-white hover:border-[#2087FE] dark:hover:bg-[#0D79FD] transition-all shadow-2xs active:scale-95 cursor-pointer"
-          >
-            View War Rooms
-          </button>
+          {onNavigateToCandidates && (
+            <button
+              type="button"
+              onClick={onNavigateToCandidates}
+              className="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-white dark:bg-[#072439] text-[#010627] dark:text-[#F5F6F6] border border-[#ACB9D1] dark:border-[#0e3554] hover:bg-[#2087FE] hover:text-white hover:border-[#2087FE] dark:hover:bg-[#0D79FD] transition-all shadow-2xs active:scale-95 cursor-pointer"
+            >
+              View Candidates
+            </button>
+          )}
           <span className="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-800/60 flex items-center gap-1 shadow-2xs">
             <ShieldAlert className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
             <span>Active Cadence</span>

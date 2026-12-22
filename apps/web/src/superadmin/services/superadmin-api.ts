@@ -24,6 +24,42 @@ export const superAdminApi = {
     return callSuperAdminEndpoint("/superadmin/dashboard", "/api/superadmin/dashboard");
   },
 
+  async getCommandOverview() {
+    return callSuperAdminEndpoint(
+      "/superadmin/dashboard/command-overview",
+      "/api/superadmin/dashboard",
+    );
+  },
+
+  async getCandidateKaryakartas(candidateId: string) {
+    return apiFetch<{
+      organizationId: string;
+      candidateOrgName: string;
+      constituencyName: string;
+      karyakartas: Array<{
+        id: string;
+        name: string;
+        phone: string;
+        email?: string | null;
+        status: string;
+        hasAiSeat: boolean;
+        assignedBooths: string[];
+        extraPermissions: string[];
+        lastLoginAt?: string | null;
+      }>;
+    }>(`/superadmin/candidates/${encodeURIComponent(candidateId)}/karyakartas`);
+  },
+
+  async toggleCandidateAiAccess(candidateId: string, enabled: boolean) {
+    return apiFetch<{ id: string; hasAiMode: boolean; aiSeatsLimit: number }>(
+      `/superadmin/candidates/${encodeURIComponent(candidateId)}/ai-access`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ enabled }),
+      },
+    );
+  },
+
   async getPendingApprovals() {
     return callSuperAdminEndpoint(
       "/superadmin/dashboard/pending-approvals",
@@ -126,6 +162,46 @@ export const superAdminApi = {
     );
   },
 
+  async getCandidateProfile(id: string) {
+    return apiFetch<any>(`/superadmin/candidates/${encodeURIComponent(id)}/profile`);
+  },
+
+  async updateCandidateProfile(id: string, payload: Record<string, any>) {
+    return apiFetch<any>(`/superadmin/candidates/${encodeURIComponent(id)}/profile`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async updateCandidateKaryakarta(
+    candidateId: string,
+    karyakartaId: string,
+    payload: {
+      status?: "ACTIVE" | "SUSPENDED" | "BLOCKED";
+      hasAiSeat?: boolean;
+      assignedBooths?: string[];
+      extraPermissions?: string[];
+      resetActivationKey?: boolean;
+    },
+  ) {
+    return apiFetch<any>(
+      `/superadmin/candidates/${encodeURIComponent(candidateId)}/karyakartas/${encodeURIComponent(karyakartaId)}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      },
+    );
+  },
+
+  async uploadBrandingAsset(file: File) {
+    const body = new FormData();
+    body.append("file", file);
+    return apiFetch<{ url: string; fileName: string }>("/superadmin/uploads/branding", {
+      method: "POST",
+      body,
+    });
+  },
+
   async getCandidateRequests() {
     return callSuperAdminEndpoint(
       "/superadmin/candidates/requests",
@@ -178,6 +254,22 @@ export const superAdminApi = {
         body: JSON.stringify(data),
       },
     );
+  },
+
+  async resendDistributorCredentials(
+    id: string,
+    channel: "whatsapp" | "email" | "both",
+  ) {
+    return apiFetch<{
+      dispatched: boolean;
+      channel: string;
+      loginUrl: string;
+      username: string;
+      tempPassword?: string;
+    }>(`/superadmin/distributors/${encodeURIComponent(id)}/resend-credentials`, {
+      method: "POST",
+      body: JSON.stringify({ channel }),
+    });
   },
 
   async toggleDistributorStatus(id: string) {
@@ -256,11 +348,112 @@ export const superAdminApi = {
     return callSuperAdminEndpoint("/superadmin/campaigns", "/api/superadmin/campaigns");
   },
 
+  async getCampaignTelemetry(filters?: {
+    channel?: string;
+    candidateId?: string;
+    distributorId?: string;
+    status?: string;
+    electionType?: string;
+    fromDate?: string;
+    toDate?: string;
+  }) {
+    const q = new URLSearchParams();
+    if (filters?.channel && filters.channel !== "ALL") q.set("channel", filters.channel);
+    if (filters?.candidateId && filters.candidateId !== "ALL") q.set("candidateId", filters.candidateId);
+    if (filters?.distributorId && filters.distributorId !== "ALL") q.set("distributorId", filters.distributorId);
+    if (filters?.status && filters.status !== "ALL") q.set("status", filters.status);
+    if (filters?.electionType && filters.electionType !== "ALL") q.set("electionType", filters.electionType);
+    if (filters?.fromDate) q.set("fromDate", filters.fromDate);
+    if (filters?.toDate) q.set("toDate", filters.toDate);
+    const qs = q.toString() ? `?${q.toString()}` : "";
+    return apiFetch<any>(`/superadmin/campaigns/telemetry${qs}`);
+  },
+
+  async toggleCandidateChannelAccess(
+    orgId: string,
+    channel: "WHATSAPP" | "SMS" | "AI_VOICE",
+    enabled: boolean,
+  ) {
+    return apiFetch<any>(`/superadmin/campaigns/channels/${encodeURIComponent(orgId)}`, {
+      method: "PATCH",
+      body: JSON.stringify({ channel, enabled }),
+    });
+  },
+
+  async rechargeCandidateChannel(
+    orgId: string,
+    payload: {
+      channel: "WHATSAPP" | "SMS" | "AI_VOICE" | "COMBO";
+      whatsappCredits?: number;
+      smsCredits?: number;
+      voiceMinutes?: number;
+      amountInr?: number;
+    },
+  ) {
+    return apiFetch<any>(`/superadmin/campaigns/recharge/${encodeURIComponent(orgId)}`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async approveCampaignQuotaRequest(id: string) {
+    return apiFetch<any>(
+      `/superadmin/campaigns/quota-requests/${encodeURIComponent(id)}/approve`,
+      { method: "POST" },
+    );
+  },
+
+  async rejectCampaignQuotaRequest(id: string, reason?: string) {
+    return apiFetch<any>(
+      `/superadmin/campaigns/quota-requests/${encodeURIComponent(id)}/reject`,
+      {
+        method: "POST",
+        body: JSON.stringify({ reason }),
+      },
+    );
+  },
+
   // AI Governance
   async getAiGovernance() {
     return callSuperAdminEndpoint(
       "/superadmin/ai-governance",
       "/api/superadmin/ai-governance",
+    );
+  },
+
+  async getAiDashboard() {
+    return apiFetch<any>("/superadmin/ai/dashboard");
+  },
+
+  async getAiAccessControl(candidateId?: string) {
+    const qs = candidateId ? `?candidateId=${encodeURIComponent(candidateId)}` : "";
+    return apiFetch<any>(`/superadmin/ai/access-control${qs}`);
+  },
+
+  async topUpAiPool(candidateId: string, credits: number) {
+    return apiFetch<any>("/superadmin/ai/topup-pool", {
+      method: "POST",
+      body: JSON.stringify({ candidateId, credits }),
+    });
+  },
+
+  async updateKaryakartaAiAccess(
+    candidateId: string,
+    payload: {
+      mode?: "grant_all" | "revoke_all" | "batch";
+      updates?: Array<{
+        userId: string;
+        hasAiSeat?: boolean;
+        aiDailyLimit?: number;
+      }>;
+    },
+  ) {
+    return apiFetch<any>(
+      `/superadmin/ai/access-control/${encodeURIComponent(candidateId)}/karyakartas`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      },
     );
   },
 
@@ -281,6 +474,30 @@ export const superAdminApi = {
       "/subscriptions/admin/requests",
       "/api/superadmin/subscriptions",
     );
+  },
+
+  async getSubscriptionPlans() {
+    return apiFetch<any[]>("/subscriptions/plans");
+  },
+
+  async createSubscriptionPlan(payload: Record<string, any>) {
+    return apiFetch<any>("/subscriptions/plans", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async updateSubscriptionPlan(id: string, payload: Record<string, any>) {
+    return apiFetch<any>(`/subscriptions/plans/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async deleteSubscriptionPlan(id: string) {
+    return apiFetch<any>(`/subscriptions/plans/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
   },
 
   async generateLicense(candidateName: string, planName: string, amount: string) {
@@ -327,5 +544,160 @@ export const superAdminApi = {
       body: JSON.stringify(data),
     });
     return res.json();
+  },
+
+  // Platform Settings Vault (Live API)
+  async getPlatformSettings() {
+    return apiFetch<any>("/platform-settings");
+  },
+
+  async updatePlatformSettingsSection(section: string, values: Record<string, unknown>) {
+    return apiFetch<any>(`/platform-settings/${encodeURIComponent(section)}`, {
+      method: "PUT",
+      body: JSON.stringify({ values }),
+    });
+  },
+
+  async revealPlatformSecret(key: string) {
+    return apiFetch<{ key: string; plaintext: string; hasValue: boolean }>(
+      "/platform-settings/reveal",
+      {
+        method: "POST",
+        body: JSON.stringify({ key }),
+      },
+    );
+  },
+
+  async rotatePlatformSecret(key: string) {
+    return apiFetch<{ key: string; maskedValue: string; rotatedAt: string }>(
+      "/platform-settings/rotate",
+      {
+        method: "POST",
+        body: JSON.stringify({ key }),
+      },
+    );
+  },
+
+  async testPlatformConnection(target: string, testEmailTo?: string) {
+    return apiFetch<{ target: string; ok: boolean; details: string; checkedAt: string }>(
+      "/platform-settings/test-connection",
+      {
+        method: "POST",
+        body: JSON.stringify({ target, testEmailTo }),
+      },
+    );
+  },
+
+  // Notification Control (Strict IN_APP_PUSH + EMAIL Only)
+  async createNotificationJob(payload: Record<string, any>) {
+    return apiFetch<any>("/notifications-control/jobs", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async getNotificationJobs() {
+    return apiFetch<any[]>("/notifications-control/jobs");
+  },
+
+  async updateNotificationJob(id: string, payload: Record<string, any>) {
+    return apiFetch<any>(`/notifications-control/jobs/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async toggleNotificationJobPause(id: string) {
+    return apiFetch<any>(
+      `/notifications-control/jobs/${encodeURIComponent(id)}/toggle`,
+      { method: "POST" },
+    );
+  },
+
+  async runNotificationJobNow(id: string) {
+    return apiFetch<any>(
+      `/notifications-control/jobs/${encodeURIComponent(id)}/run-now`,
+      { method: "POST" },
+    );
+  },
+
+  async duplicateNotificationJob(id: string) {
+    return apiFetch<any>(
+      `/notifications-control/jobs/${encodeURIComponent(id)}/duplicate`,
+      { method: "POST" },
+    );
+  },
+
+  async deleteNotificationJob(id: string) {
+    return apiFetch<any>(`/notifications-control/jobs/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+  },
+
+  async getNotificationMatrixSettings() {
+    return apiFetch<any>("/notifications-control/settings");
+  },
+
+  async updateNotificationMatrixSettings(payload: Record<string, any>) {
+    return apiFetch<any>("/notifications-control/settings", {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async getNotificationTemplates() {
+    return apiFetch<any[]>("/notifications-control/templates");
+  },
+
+  async createNotificationTemplate(payload: Record<string, any>) {
+    return apiFetch<any>("/notifications-control/templates", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async updateNotificationTemplate(id: string, payload: Record<string, any>) {
+    return apiFetch<any>(
+      `/notifications-control/templates/${encodeURIComponent(id)}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      },
+    );
+  },
+
+  async deleteNotificationTemplate(id: string) {
+    return apiFetch<any>(
+      `/notifications-control/templates/${encodeURIComponent(id)}`,
+      { method: "DELETE" },
+    );
+  },
+
+  async getNotificationLogs(filters?: {
+    notificationType?: string;
+    channel?: string;
+    role?: string;
+    status?: string;
+    fromDate?: string;
+    toDate?: string;
+  }) {
+    const q = new URLSearchParams();
+    if (filters?.notificationType && filters.notificationType !== "ALL") {
+      q.set("notificationType", filters.notificationType);
+    }
+    if (filters?.channel && filters.channel !== "ALL") q.set("channel", filters.channel);
+    if (filters?.role && filters.role !== "ALL") q.set("role", filters.role);
+    if (filters?.status && filters.status !== "ALL") q.set("status", filters.status);
+    if (filters?.fromDate) q.set("fromDate", filters.fromDate);
+    if (filters?.toDate) q.set("toDate", filters.toDate);
+    const qs = q.toString() ? `?${q.toString()}` : "";
+    return apiFetch<any[]>(`/notifications-control/logs${qs}`);
+  },
+
+  async retryNotificationLog(id: string) {
+    return apiFetch<any>(
+      `/notifications-control/logs/${encodeURIComponent(id)}/retry`,
+      { method: "POST" },
+    );
   },
 };

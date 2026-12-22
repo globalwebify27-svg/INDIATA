@@ -1,421 +1,954 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  AlertTriangle,
   Bot,
-  Sparkles,
-  ShieldAlert,
+  CheckCircle2,
   Cpu,
-  Zap,
+  Eye,
+  Plus,
   RefreshCw,
-  MessageSquareText,
-  Copy,
-  Check,
+  Search,
+  ShieldAlert,
+  ShieldCheck,
+  Sliders,
+  Sparkles,
+  Users,
+  X,
 } from "lucide-react";
 import { superAdminApi } from "../../services/superadmin-api";
 import { useToast } from "@/context/toast-context";
-import { AiTenantUsage } from "@/app/api/superadmin/store";
 
-const SYSTEM_SUGGESTED_PROMPTS = [
-  {
-    id: "PR-01",
-    category: "Voter Sentiment & Swing",
-    title: "Swing Booth Vulnerability Scan",
-    promptEn: "Identify swing booths in Kasba Peth where the victory margin in the previous election was below 500 votes, and correlate with current voter sentiment.",
-    promptMr: "मागील निवडणुकीत ५०० पेक्षा कमी मताधिक्य असलेले कसबा पेठेतील स्विंग बूथ ओळखा आणि चालू जनभावनेशी त्यांची सांगड घाला.",
-    targetPortals: ["Candidate War Room", "Super Admin"],
-  },
-  {
-    id: "PR-02",
-    category: "Voter Sentiment & Swing",
-    title: "Ward Sentiment Shift Analysis",
-    promptEn: "Analyze sentiment shifts among uncontacted vs visited voters in Ward 14 over the past 30 days and highlight negative-to-neutral movements.",
-    promptMr: "गेल्या ३० दिवसांतील प्रभाग १४ मधील संपर्क झालेल्या विरूद्ध न झालेल्या मतदारांच्या भावनांचा बदल तपासा.",
-    targetPortals: ["Candidate War Room"],
-  },
-  {
-    id: "PR-03",
-    category: "Door-to-Door & Cadre Outreach",
-    title: "Doorstep Youth Pitch (Marathi)",
-    promptEn: "Generate a persuasive 3-minute Marathi door-to-door pitch tailored for first-time youth voters focusing on local skill centers and IT parks.",
-    promptMr: "पहिल्यांदा मतदान करणाऱ्या तरुणांसाठी स्थानिक कौशल्य केंद्रे आणि आयटी पार्कवर भर देणारा ३ मिनिटांचा प्रभावी मराठी संवाद तयार करा.",
-    targetPortals: ["Karyakarta App", "Candidate War Room"],
-  },
-  {
-    id: "PR-04",
-    category: "Door-to-Door & Cadre Outreach",
-    title: "Doorstep Civic Grievance Handling",
-    promptEn: "Provide calm, factual objection-handling talking points for karyakartas addressing delays in the municipal drinking water pipeline scheme.",
-    promptMr: "महापालिका पाणीपुरवठा योजनेतील विलंबाबाबत नागरिकांच्या प्रश्नांना शांतपणे व पुराव्यानिशी उत्तरे देण्यासाठी कार्यकर्त्यांसाठी मुद्दे द्या.",
-    targetPortals: ["Karyakarta App"],
-  },
-  {
-    id: "PR-05",
-    category: "Welfare Schemes & Beneficiaries",
-    title: "Ladki Bahin Yojana Beneficiary Audit",
-    promptEn: "Map Mukhyamantri Majhi Ladki Bahin Yojana registered female electors against booth turnout records to evaluate outreach penetration.",
-    promptMr: "मुख्यमंत्री माझी लाडकी बहीण योजनेच्या महिला लाभार्थींची संख्या आणि बूथवरील मतदान टक्केवारी यांची तुलना करा.",
-    targetPortals: ["Candidate War Room", "Karyakarta App"],
-  },
-  {
-    id: "PR-06",
-    category: "Welfare Schemes & Beneficiaries",
-    title: "PMAY Eligibility Guide in Simple Marathi",
-    promptEn: "Summarize Pradhan Mantri Awas Yojana (Urban) eligibility requirements and needed documentation in 4 easy bullet points for booth-level distribution.",
-    promptMr: "पंतप्रधान आवास योजनेची (शहरी) पात्रता आणि आवश्यक कागदपत्रे बूथ स्तरावर वाटण्यासाठी ४ सोप्या मुद्द्यांमध्ये सांगा.",
-    targetPortals: ["Karyakarta App"],
-  },
-  {
-    id: "PR-07",
-    category: "Booth Turnout Strategy",
-    title: "Low Morning Turnout Intervention",
-    promptEn: "Detect polling booths with morning voter turnout under 22% by 11:00 AM and generate prioritized auto-call audio dispatch lists.",
-    promptMr: "सकाळी ११:०० वाजेपर्यंत २२% पेक्षा कमी मतदान झालेल्या केंद्रांची यादी तयार करा आणि प्राधान्याने व्हॉइस कॉल संदेश पाठवा.",
-    targetPortals: ["Candidate War Room", "Super Admin"],
-  },
-  {
-    id: "PR-08",
-    category: "Model Code of Conduct Compliance",
-    title: "ECI Loudspeaker & Permission Check",
-    promptEn: "Cross-check proposed public corner meeting schedule and loudspeaker sound decibels against current Election Commission guidelines and quiet hours.",
-    promptMr: "निवडणूक आयोगाच्या नियमांनुसार कॉर्नर सभेच्या वेळा आणि लाऊडस्पीकर डेसिबल मर्यादा तपासून खात्री करा.",
-    targetPortals: ["Candidate War Room", "Super Admin"],
-  },
-];
+export type AiGovernanceViewMode = "dashboard" | "access-control";
 
-export function AiGovernanceView() {
+interface ActiveAiPlanRow {
+  id: string;
+  candidateName: string;
+  party: string;
+  constituency: string;
+  electionType: string;
+  planName: string;
+  planType: string;
+  hasAiMode: boolean;
+  aiCreditsPool: number;
+  aiCreditsUsed: number;
+  remainingPool: number;
+  utilizationPct: number;
+  aiSeatsUsed: number;
+  aiSeatsLimit: number;
+  lowBalanceAlert: boolean;
+  expiresAt: string;
+}
+
+interface KaryakartaAiRow {
+  id: string;
+  name: string;
+  phone: string;
+  email: string;
+  booths: string[];
+  status: string;
+  hasAiSeat: boolean;
+  aiDailyLimit: number;
+  aiTokensUsed: number;
+}
+
+interface AiGovernanceViewProps {
+  activeView?: AiGovernanceViewMode;
+  onNavigateView?: (view: AiGovernanceViewMode) => void;
+  onOpenSubscriptions?: () => void;
+}
+
+export function AiGovernanceView({
+  activeView = "dashboard",
+  onNavigateView,
+  onOpenSubscriptions,
+}: AiGovernanceViewProps) {
   const { toast } = useToast();
-  const [stats, setStats] = useState<any>(null);
+  const [view, setView] = useState<AiGovernanceViewMode>(activeView);
   const [loading, setLoading] = useState(true);
-  const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [selectedPromptCategory, setSelectedPromptCategory] = useState<string>("ALL");
 
-  const loadData = async () => {
+  // Dashboard state
+  const [dashboardData, setDashboardData] = useState<{
+    kpis: any;
+    activePlans: ActiveAiPlanRow[];
+  } | null>(null);
+
+  // Access control state
+  const [selectedCandidateId, setSelectedCandidateId] = useState<string>("");
+  const [accessData, setAccessData] = useState<{
+    candidates: any[];
+    selectedCandidate: {
+      id: string;
+      name: string;
+      constituency: string;
+      planName: string;
+      hasAiMode: boolean;
+      planIncludesAi: boolean;
+      aiCreditsPool: number;
+      aiCreditsUsed: number;
+      aiSeatsUsed: number;
+      aiSeatsLimit: number;
+      karyakartas: KaryakartaAiRow[];
+    } | null;
+  } | null>(null);
+
+  // Access Control table filters & edits
+  const [userSearch, setUserSearch] = useState("");
+  const [accessFilter, setAccessFilter] = useState<
+    "ALL" | "ENABLED" | "DISABLED"
+  >("ALL");
+  const [dailyLimitDrafts, setDailyLimitDrafts] = useState<
+    Record<string, string>
+  >({});
+
+  // Modals
+  const [topUpModal, setTopUpModal] = useState<{
+    candidateId: string;
+    candidateName: string;
+    credits: string;
+  } | null>(null);
+  const [utilizationModal, setUtilizationModal] =
+    useState<ActiveAiPlanRow | null>(null);
+  const [busyAction, setBusyAction] = useState(false);
+
+  useEffect(() => {
+    setView(activeView);
+  }, [activeView]);
+
+  const switchView = (next: AiGovernanceViewMode) => {
+    setView(next);
+    if (onNavigateView) onNavigateView(next);
+  };
+
+  const loadDashboard = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await superAdminApi.getAiGovernance();
-      if (res.success) {
-        setStats(res.data);
+      const res = await superAdminApi.getAiDashboard();
+      if (res.success && res.data) {
+        setDashboardData(res.data);
       }
     } catch {
-      toast("Failed to load AI Governance telemetry.", "error");
+      toast("Failed to load AI Dashboard & Active Plans.", "error");
     } finally {
       setLoading(false);
     }
-  };
+  }, [toast]);
+
+  const loadAccessControl = useCallback(
+    async (candId?: string) => {
+      setLoading(true);
+      try {
+        const res = await superAdminApi.getAiAccessControl(
+          candId || selectedCandidateId || undefined,
+        );
+        if (res.success && res.data) {
+          setAccessData(res.data);
+          if (res.data.selectedCandidate?.id && !candId && !selectedCandidateId) {
+            setSelectedCandidateId(res.data.selectedCandidate.id);
+          }
+          const drafts: Record<string, string> = {};
+          for (const k of res.data.selectedCandidate?.karyakartas || []) {
+            drafts[k.id] = String(k.aiDailyLimit || 1000);
+          }
+          setDailyLimitDrafts(drafts);
+        }
+      } catch {
+        toast("Failed to load Karyakarta AI access control.", "error");
+      } finally {
+        setLoading(false);
+      }
+    },
+    [selectedCandidateId, toast],
+  );
 
   useEffect(() => {
-    loadData();
-  }, []);
+    if (view === "dashboard") {
+      void loadDashboard();
+    } else {
+      void loadAccessControl(selectedCandidateId || undefined);
+    }
+  }, [view, loadDashboard, loadAccessControl, selectedCandidateId]);
 
-  const handleAdjustSeats = async (id: string, additionalSeats: number) => {
+  const handleToggleMasterAi = async (candidateId: string, next: boolean) => {
+    setBusyAction(true);
     try {
-      const res = await superAdminApi.updateAiQuota(id, additionalSeats);
+      const res = await superAdminApi.toggleCandidateAiAccess(candidateId, next);
       if (res.success) {
-        toast(`Allocated +${additionalSeats} AI seats to ${res.data.candidateName}.`, "success");
-        loadData();
+        toast(
+          `Master AI access ${next ? "enabled" : "revoked"} for candidate.`,
+          next ? "success" : "info",
+        );
+        if (view === "dashboard") await loadDashboard();
+        else await loadAccessControl(candidateId);
       }
-    } catch {
-      toast("Failed to update AI seats.", "error");
+    } catch (err: unknown) {
+      toast(
+        err instanceof Error ? err.message : "Failed to toggle AI access.",
+        "error",
+      );
+    } finally {
+      setBusyAction(false);
     }
   };
 
-  const handleCopyPrompt = (id: string, text: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedId(id);
-    toast("Suggested AI prompt copied to clipboard.", "success");
-    setTimeout(() => setCopiedId(null), 2000);
+  const handleTopUpSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!topUpModal) return;
+    const qty = Math.max(0, Number(topUpModal.credits || 0));
+    if (!qty) {
+      toast("Enter positive AI credit pool amount.", "error");
+      return;
+    }
+    setBusyAction(true);
+    try {
+      const res = await superAdminApi.topUpAiPool(topUpModal.candidateId, qty);
+      if (res.success) {
+        toast(
+          `Added +${qty.toLocaleString("en-IN")} AI credits to ${topUpModal.candidateName}.`,
+          "success",
+        );
+        setTopUpModal(null);
+        if (view === "dashboard") await loadDashboard();
+        else await loadAccessControl(topUpModal.candidateId);
+      }
+    } catch (err: unknown) {
+      toast(err instanceof Error ? err.message : "Top-up failed.", "error");
+    } finally {
+      setBusyAction(false);
+    }
   };
 
-  const categories = ["ALL", ...Array.from(new Set(SYSTEM_SUGGESTED_PROMPTS.map((p) => p.category)))];
+  const handleUpdateKaryakartas = async (payload: {
+    mode?: "grant_all" | "revoke_all" | "batch";
+    updates?: Array<{
+      userId: string;
+      hasAiSeat?: boolean;
+      aiDailyLimit?: number;
+    }>;
+  }) => {
+    const targetId = accessData?.selectedCandidate?.id;
+    if (!targetId) return;
+    setBusyAction(true);
+    try {
+      const res = await superAdminApi.updateKaryakartaAiAccess(targetId, payload);
+      if (res.success && res.data) {
+        setAccessData(res.data);
+        toast("Karyakarta AI permissions & limits updated.", "success");
+      }
+    } catch (err: unknown) {
+      toast(
+        err instanceof Error ? err.message : "Update failed.",
+        "error",
+      );
+    } finally {
+      setBusyAction(false);
+    }
+  };
 
-  const filteredPrompts = selectedPromptCategory === "ALL"
-    ? SYSTEM_SUGGESTED_PROMPTS
-    : SYSTEM_SUGGESTED_PROMPTS.filter((p) => p.category === selectedPromptCategory);
+  const kpis = dashboardData?.kpis || {
+    totalActiveAiPlans: 0,
+    totalCreditsAllocated: 0,
+    creditsUsed: 0,
+    remainingPool: 0,
+    totalAiUsersEnabled: 0,
+    totalAiSlotsAllowed: 0,
+    lowBalanceOrExpiringCount: 0,
+  };
+
+  const activePlans: ActiveAiPlanRow[] = dashboardData?.activePlans || [];
+  const selectedCand = accessData?.selectedCandidate;
+
+  const filteredKaryakartas = useMemo(() => {
+    const list = selectedCand?.karyakartas || [];
+    const q = userSearch.trim().toLowerCase();
+    return list.filter((k) => {
+      if (accessFilter === "ENABLED" && !k.hasAiSeat) return false;
+      if (accessFilter === "DISABLED" && k.hasAiSeat) return false;
+      if (!q) return true;
+      return (
+        k.name.toLowerCase().includes(q) ||
+        k.phone.toLowerCase().includes(q) ||
+        k.booths.join(",").toLowerCase().includes(q)
+      );
+    });
+  }, [selectedCand, userSearch, accessFilter]);
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs">
+      {/* Header & Strict 2-View Switcher (NO AI Enquiries view) */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-2xl bg-white dark:bg-[#062237] border border-[#ACB9D1] dark:border-[#0e3554] shadow-xs">
         <div>
           <div className="flex items-center gap-2">
             <Bot className="w-5 h-5 text-[#2087FE]" />
-            <h2 className="text-base font-bold text-slate-900 dark:text-white">
-              AI Engine Governance &amp; Multi-Tenant Seat Allocation
+            <h2 className="text-base font-bold text-[#010627] dark:text-[#F5F6F6]">
+              Plan-Driven AI Governance &amp; Credit Pool
             </h2>
           </div>
-          <p className="text-xs text-slate-500 mt-1">
-            Real-time LLM token consumption, voter sentiment analysis inference metrics, and safety guardrails.
+          <p className="text-xs text-[#717785] dark:text-[#94A3B8] mt-1">
+            AI availability is automatically unlocked by Subscription Plans; manage credit pools and Karyakarta seat quotas here.
           </p>
         </div>
 
-        <button
-          onClick={loadData}
-          disabled={loading}
-          className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 transition"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-          <span>Sync LLM Telemetry</span>
-        </button>
+        <div className="flex items-center gap-1.5 bg-[#F1F5F9] dark:bg-[#041827] p-1 rounded-xl border border-[#E2E8F0] dark:border-[#0e3554]">
+          <button
+            onClick={() => switchView("dashboard")}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+              view === "dashboard"
+                ? "bg-white dark:bg-[#062237] text-[#2087FE] shadow-xs"
+                : "text-[#717785] dark:text-[#94A3B8]"
+            }`}
+          >
+            <Cpu className="w-3.5 h-3.5" />
+            AI Dashboard &amp; Active Plans
+          </button>
+          <button
+            onClick={() => switchView("access-control")}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+              view === "access-control"
+                ? "bg-white dark:bg-[#062237] text-[#2087FE] shadow-xs"
+                : "text-[#717785] dark:text-[#94A3B8]"
+            }`}
+          >
+            <Sliders className="w-3.5 h-3.5" />
+            Candidate &amp; Karyakarta Access
+          </button>
+        </div>
       </div>
 
-      {/* Metrics Row */}
-      {stats && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
-            <div className="flex items-center justify-between">
-              <span className="text-xs text-slate-500 font-semibold">Monthly Tokens Consumed</span>
-              <Sparkles className="w-4 h-4 text-purple-500" />
-            </div>
-            <div className="text-2xl font-black text-slate-900 dark:text-white mt-2">
-              {stats.totalTokensConsumed}
-            </div>
-            <div className="text-[11px] text-emerald-600 font-medium mt-1">Gemini 2.0 Pro Inference</div>
+      {/* ================= VIEW 1: AI DASHBOARD & ACTIVE PLANS ================= */}
+      {view === "dashboard" && (
+        <div className="space-y-6">
+          {/* 6 KPI Cards */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            {[
+              {
+                label: "Active AI Plans",
+                val: kpis.totalActiveAiPlans,
+                sub: "Plan-enabled tenants",
+                accent: "text-[#2087FE]",
+              },
+              {
+                label: "Total Credits Allocated",
+                val: Number(kpis.totalCreditsAllocated || 0).toLocaleString("en-IN"),
+                sub: "Global tenant pool",
+                accent: "text-[#010627] dark:text-white",
+              },
+              {
+                label: "Credits Used",
+                val: Number(kpis.creditsUsed || 0).toLocaleString("en-IN"),
+                sub: "Tokens consumed",
+                accent: "text-indigo-600",
+              },
+              {
+                label: "Remaining Pool",
+                val: Number(kpis.remainingPool || 0).toLocaleString("en-IN"),
+                sub: "Available balance",
+                accent: "text-emerald-600",
+              },
+              {
+                label: "AI Users Enabled",
+                val: `${kpis.totalAiUsersEnabled} / ${kpis.totalAiSlotsAllowed}`,
+                sub: "Enabled / Allowed slots",
+                accent: "text-purple-600",
+              },
+              {
+                label: "Low-Balance / Alerts",
+                val: kpis.lowBalanceOrExpiringCount,
+                sub: ">= 80% used or paused",
+                accent:
+                  kpis.lowBalanceOrExpiringCount > 0
+                    ? "text-amber-600"
+                    : "text-emerald-600",
+              },
+            ].map((card) => (
+              <div
+                key={card.label}
+                className="p-4 rounded-xl bg-white dark:bg-[#062237] border border-[#ACB9D1] dark:border-[#0e3554] shadow-xs"
+              >
+                <p className="text-[10.5px] font-semibold text-[#717785] dark:text-[#94A3B8]">
+                  {card.label}
+                </p>
+                <p className={`text-lg font-extrabold mt-1 ${card.accent}`}>
+                  {card.val}
+                </p>
+                <p className="text-[10px] text-[#717785] mt-0.5">{card.sub}</p>
+              </div>
+            ))}
           </div>
 
-          <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
-            <div className="flex items-center justify-between">
-              <span className="text-xs text-slate-500 font-semibold">Sentiment Queries</span>
-              <Zap className="w-4 h-4 text-amber-500" />
+          {/* Active AI Plans Table */}
+          <div className="rounded-2xl bg-white dark:bg-[#062237] border border-[#ACB9D1] dark:border-[#0e3554] overflow-x-auto shadow-xs">
+            <div className="px-5 py-3.5 border-b border-[#E2E8F0] dark:border-[#0e3554] flex items-center justify-between">
+              <div>
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[#010627] dark:text-white">
+                  Active AI Plans ({activePlans.length})
+                </h3>
+                <p className="text-[11px] text-[#717785]">
+                  Showing only candidates whose subscription plan unlocks AI capabilities. Candidates without AI upgrade via Subscriptions &amp; Licences.
+                </p>
+              </div>
+              <button
+                onClick={() => void loadDashboard()}
+                className="text-xs font-semibold text-[#2087FE] flex items-center gap-1"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
+                Refresh
+              </button>
             </div>
-            <div className="text-2xl font-black text-slate-900 dark:text-white mt-2">
-              {stats.totalQueriesProcessed.toLocaleString()}
-            </div>
-            <div className="text-[11px] text-slate-400 mt-1">Voter issue NLP categorization</div>
-          </div>
 
-          <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
-            <div className="flex items-center justify-between">
-              <span className="text-xs text-slate-500 font-semibold">Allocated AI Seats</span>
-              <Cpu className="w-4 h-4 text-[#2087FE]" />
-            </div>
-            <div className="text-2xl font-black text-[#2087FE] mt-2">
-              {stats.activeSeats} Seats
-            </div>
-            <div className="text-[11px] text-slate-400 mt-1">Active war room researchers</div>
-          </div>
-
-          <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
-            <div className="flex items-center justify-between">
-              <span className="text-xs text-slate-500 font-semibold">Safety Violations Blocked</span>
-              <ShieldAlert className="w-4 h-4 text-rose-500" />
-            </div>
-            <div className="text-2xl font-black text-rose-600 mt-2">
-              {stats.safetyFiltersTriggered} Filtered
-            </div>
-            <div className="text-[11px] text-emerald-600 font-medium mt-1">100% Guardrail enforcement</div>
-          </div>
-        </div>
-      )}
-
-      {/* Tenant AI Allocation Table */}
-      {stats?.tenants && (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs">
-          <div className="p-4 border-b border-slate-100 dark:border-slate-800">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-              Candidate War Room AI Resource Allocations
-            </h3>
-          </div>
-          <table className="w-full text-left text-xs text-slate-600 dark:text-slate-300">
-            <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase text-[10px] font-bold border-b border-slate-200 dark:border-slate-800">
-              <tr>
-                <th className="p-4">Candidate &amp; War Room</th>
-                <th className="p-4">Election Category</th>
-                <th className="p-4">Seats Allocated</th>
-                <th className="p-4">Token Usage / Cap</th>
-                <th className="p-4">Sentiment Queries</th>
-                <th className="p-4">Health Status</th>
-                <th className="p-4 text-right">Quota Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {stats.tenants.map((t: AiTenantUsage) => {
-                const pct = ((t.tokensThisMonth / t.tokenCap) * 100).toFixed(0);
-                return (
-                  <tr key={t.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition">
-                    <td className="p-4">
-                      <div className="font-bold text-slate-900 dark:text-white">{t.candidateName}</div>
-                      <div className="text-[11px] text-slate-400">{t.warRoom}</div>
+            <table className="w-full text-left border-collapse min-w-[920px]">
+              <thead className="bg-[#F8FAFC] dark:bg-[#041827] border-b border-[#E2E8F0] dark:border-[#0e3554] text-[11px] font-bold uppercase text-[#717785]">
+                <tr>
+                  <th className="py-3 px-4">Candidate</th>
+                  <th className="py-3 px-4">Subscription Plan</th>
+                  <th className="py-3 px-4">Credit Pool Utilization</th>
+                  <th className="py-3 px-4 text-center">Karyakarta Slots</th>
+                  <th className="py-3 px-4">Status</th>
+                  <th className="py-3 px-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#0e3554] text-xs">
+                {activePlans.map((p) => (
+                  <tr
+                    key={p.id}
+                    className="hover:bg-[#F8FAFC] dark:hover:bg-[#041827]/60"
+                  >
+                    <td className="py-3.5 px-4">
+                      <p className="font-bold text-[#010627] dark:text-white">
+                        {p.candidateName}
+                      </p>
+                      <p className="text-[11px] text-[#717785]">
+                        {p.party} • {p.constituency} ({p.electionType})
+                      </p>
                     </td>
-                    <td className="p-4 font-semibold text-slate-800 dark:text-slate-200">{t.electionType}</td>
-                    <td className="p-4">
-                      <span className="font-extrabold text-sm text-[#2087FE]">{t.seatsUsed}</span>
-                      <span className="text-slate-400"> / {t.seatsAllocated} Seats</span>
+                    <td className="py-3.5 px-4">
+                      <span className="px-2.5 py-0.5 rounded-full bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300 text-[11px] font-bold">
+                        {p.planName}
+                      </span>
+                      <p className="text-[10.5px] text-[#717785] mt-1">
+                        Expires: {p.expiresAt}
+                      </p>
                     </td>
-                    <td className="p-4">
-                      <div className="font-bold text-slate-800 dark:text-slate-200">
-                        {(t.tokensThisMonth / 1000000).toFixed(2)}M / {(t.tokenCap / 1000000).toFixed(0)}M
+                    <td className="py-3.5 px-4 min-w-[200px]">
+                      <div className="flex justify-between text-[11px] font-semibold mb-1">
+                        <span>
+                          {p.aiCreditsUsed.toLocaleString("en-IN")} /{" "}
+                          {p.aiCreditsPool.toLocaleString("en-IN")}
+                        </span>
+                        <span className="font-bold">{p.utilizationPct}%</span>
                       </div>
-                      <div className="w-32 bg-slate-100 dark:bg-slate-800 h-1.5 rounded-full mt-1 overflow-hidden">
+                      <div className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-[#041827] overflow-hidden">
                         <div
                           className={`h-full rounded-full ${
-                            Number(pct) > 90 ? "bg-rose-500" : Number(pct) > 75 ? "bg-amber-500" : "bg-[#2087FE]"
+                            p.utilizationPct >= 80
+                              ? "bg-amber-500"
+                              : "bg-[#2087FE]"
                           }`}
-                          style={{ width: `${pct}%` }}
+                          style={{ width: `${Math.min(100, p.utilizationPct)}%` }}
                         />
                       </div>
                     </td>
-                    <td className="p-4 font-bold text-slate-900 dark:text-white">
-                      {t.sentimentQueries.toLocaleString()}
+                    <td className="py-3.5 px-4 text-center font-mono font-bold">
+                      {p.aiSeatsUsed} / {p.aiSeatsLimit}
                     </td>
-                    <td className="p-4">
-                      <span
-                        className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                          t.status === "Healthy"
-                            ? "bg-emerald-100 text-emerald-700"
-                            : "bg-amber-100 text-amber-700"
-                        }`}
-                      >
-                        {t.status}
-                      </span>
+                    <td className="py-3.5 px-4">
+                      {!p.hasAiMode ? (
+                        <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800">
+                          Revoked
+                        </span>
+                      ) : p.lowBalanceAlert ? (
+                        <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 inline-flex items-center gap-1">
+                          <AlertTriangle className="w-3 h-3" />
+                          Low Balance
+                        </span>
+                      ) : (
+                        <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 inline-flex items-center gap-1">
+                          <CheckCircle2 className="w-3 h-3" />
+                          Active
+                        </span>
+                      )}
                     </td>
-                    <td className="p-4 text-right">
-                      <div className="flex items-center justify-end gap-1.5">
+                    <td className="py-3.5 px-4 text-right">
+                      <div className="inline-flex items-center gap-1.5">
                         <button
-                          onClick={() => handleAdjustSeats(t.id, 2)}
-                          className="px-2.5 py-1 rounded-lg text-xs font-bold bg-[#2087FE] hover:bg-blue-600 text-white transition shadow-xs"
+                          type="button"
+                          onClick={() => setUtilizationModal(p)}
+                          className="px-2.5 py-1 rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] text-[11px] font-semibold inline-flex items-center gap-1"
                         >
-                          +2 Seats
+                          <Eye className="w-3 h-3" />
+                          View Utilization
                         </button>
                         <button
-                          onClick={() => handleAdjustSeats(t.id, 5)}
-                          className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 transition"
+                          type="button"
+                          onClick={() => {
+                            setSelectedCandidateId(p.id);
+                            switchView("access-control");
+                          }}
+                          className="px-2.5 py-1 rounded-lg bg-blue-50 text-[#2087FE] border border-[#2087FE]/30 text-[11px] font-bold"
                         >
-                          +5 Seats
+                          Manage Access
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setTopUpModal({
+                              candidateId: p.id,
+                              candidateName: p.candidateName,
+                              credits: "25000",
+                            })
+                          }
+                          className="px-2.5 py-1 rounded-lg bg-[#2087FE] text-white text-[11px] font-bold inline-flex items-center gap-1"
+                        >
+                          <Plus className="w-3 h-3" />
+                          Top-up
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busyAction}
+                          onClick={() =>
+                            handleToggleMasterAi(p.id, !p.hasAiMode)
+                          }
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-bold ${
+                            p.hasAiMode
+                              ? "bg-rose-50 text-rose-700 border border-rose-200"
+                              : "bg-emerald-600 text-white"
+                          }`}
+                        >
+                          {p.hasAiMode ? "Revoke" : "Restore"}
                         </button>
                       </div>
                     </td>
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                ))}
+                {activePlans.length === 0 && (
+                  <tr>
+                    <td colSpan={6} className="py-10 text-center text-xs text-[#717785]">
+                      No active AI subscription plans currently provisioned.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
-      {/* System-Wide Suggested AI Prompts Repository & Prompt Library */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-xs space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <MessageSquareText className="w-5 h-5 text-purple-600 dark:text-purple-400" />
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                System-Wide Suggested AI Prompts Repository &amp; Prompt Library
-              </h3>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300">
-                {SYSTEM_SUGGESTED_PROMPTS.length} Curated Prompts
-              </span>
-            </div>
-            <p className="text-xs text-slate-500 mt-1">
-              Bilingual (English &amp; Marathi) prompt templates accessible in AI fields across Candidate War Room, Karyakarta App, and Super Admin.
-            </p>
-          </div>
-
-          {/* Category Filter Pills */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            {categories.map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setSelectedPromptCategory(cat)}
-                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
-                  selectedPromptCategory === cat
-                    ? "bg-purple-600 text-white shadow-xs"
-                    : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
-                }`}
-              >
-                {cat === "ALL" ? "All Categories" : cat}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Prompt Cards Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-          {filteredPrompts.map((p) => (
-            <div
-              key={p.id}
-              className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 hover:border-purple-300 dark:hover:border-purple-700/60 transition space-y-2.5"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-purple-600 dark:text-purple-400">
-                    {p.category}
-                  </span>
-                  <h4 className="text-xs font-bold text-slate-900 dark:text-white mt-0.5">
-                    {p.title}
-                  </h4>
-                </div>
-
-                <div className="flex items-center gap-1">
-                  {p.targetPortals.map((portal) => (
-                    <span
-                      key={portal}
-                      className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-950/50 text-[#2087FE] dark:text-[#0D79FD] border border-blue-200/50 dark:border-blue-800/50"
-                    >
-                      {portal}
-                    </span>
+      {/* ================= VIEW 2: CANDIDATE & KARYAKARTA ACCESS CONTROL ================= */}
+      {view === "access-control" && (
+        <div className="space-y-6">
+          {/* Master Candidate AI Control Card */}
+          <div className="p-5 rounded-2xl bg-white dark:bg-[#062237] border border-[#ACB9D1] dark:border-[#0e3554] shadow-xs space-y-4">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="flex-1 max-w-md">
+                <label className="block text-[10.5px] font-bold uppercase text-[#717785] mb-1">
+                  Select Candidate Workspace
+                </label>
+                <select
+                  value={selectedCandidateId || selectedCand?.id || ""}
+                  onChange={(e) => {
+                    setSelectedCandidateId(e.target.value);
+                    void loadAccessControl(e.target.value);
+                  }}
+                  className="w-full px-3 py-2 text-xs rounded-xl border border-[#ACB9D1] dark:border-[#0e3554] bg-[#F8FAFC] dark:bg-[#041827] text-[#010627] dark:text-white font-semibold"
+                >
+                  {(accessData?.candidates || []).map((c: any) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name} — {c.constituency} ({c.planName})
+                    </option>
                   ))}
-                </div>
+                </select>
               </div>
 
-              {/* English Prompt */}
-              <div className="p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-xs">
-                <div className="flex items-center justify-between text-[10px] text-slate-400 font-bold mb-1">
-                  <span>English Prompt</span>
+              {selectedCand && (
+                <div className="flex flex-wrap items-center gap-3">
+                  {/* AI User Slot Meter */}
+                  <div className="px-4 py-2 rounded-xl bg-[#F8FAFC] dark:bg-[#041827] border border-[#E2E8F0] dark:border-[#0e3554] text-xs">
+                    <p className="text-[10px] font-bold uppercase text-[#717785]">
+                      AI User Slot Meter
+                    </p>
+                    <p className="font-extrabold text-[#2087FE]">
+                      {selectedCand.aiSeatsUsed} / {selectedCand.aiSeatsLimit}{" "}
+                      Karyakartas Enabled
+                    </p>
+                  </div>
+
+                  {/* Credit Pool Meter */}
+                  <div className="px-4 py-2 rounded-xl bg-[#F8FAFC] dark:bg-[#041827] border border-[#E2E8F0] dark:border-[#0e3554] text-xs">
+                    <p className="text-[10px] font-bold uppercase text-[#717785]">
+                      Candidate Credit Pool
+                    </p>
+                    <p className="font-extrabold text-[#010627] dark:text-white">
+                      {Math.max(
+                        0,
+                        selectedCand.aiCreditsPool - selectedCand.aiCreditsUsed,
+                      ).toLocaleString("en-IN")}{" "}
+                      / {selectedCand.aiCreditsPool.toLocaleString("en-IN")}
+                    </p>
+                  </div>
+
                   <button
-                    onClick={() => handleCopyPrompt(`${p.id}-en`, p.promptEn)}
-                    className="flex items-center gap-1 text-[#2087FE] hover:underline"
-                    title="Copy English prompt"
+                    type="button"
+                    onClick={() =>
+                      setTopUpModal({
+                        candidateId: selectedCand.id,
+                        candidateName: selectedCand.name,
+                        credits: "25000",
+                      })
+                    }
+                    className="px-3.5 py-2 rounded-xl border border-[#2087FE] text-[#2087FE] text-xs font-bold flex items-center gap-1.5"
                   >
-                    {copiedId === `${p.id}-en` ? (
+                    <Plus className="w-3.5 h-3.5" />
+                    Top-up Credits
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={busyAction}
+                    onClick={() =>
+                      handleToggleMasterAi(
+                        selectedCand.id,
+                        !selectedCand.hasAiMode,
+                      )
+                    }
+                    className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 ${
+                      selectedCand.hasAiMode
+                        ? "bg-emerald-600 text-white"
+                        : "bg-rose-600 text-white"
+                    }`}
+                  >
+                    {selectedCand.hasAiMode ? (
                       <>
-                        <Check className="w-3 h-3 text-emerald-500" />
-                        <span className="text-emerald-500 font-bold">Copied</span>
+                        <ShieldCheck className="w-4 h-4" />
+                        Master AI: Enabled
                       </>
                     ) : (
                       <>
-                        <Copy className="w-3 h-3" />
-                        <span>Copy</span>
+                        <ShieldAlert className="w-4 h-4" />
+                        Master AI: Revoked
                       </>
                     )}
                   </button>
                 </div>
-                <p className="text-slate-700 dark:text-slate-300 italic">
-                  &ldquo;{p.promptEn}&rdquo;
+              )}
+            </div>
+
+            {selectedCand && !selectedCand.planIncludesAi && (
+              <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-300 text-amber-800 dark:text-amber-300 text-xs flex flex-wrap items-center justify-between gap-3">
+                <span>
+                  <strong>AI not included in current subscription plan ({selectedCand.planName}).</strong>{" "}
+                  Upgrade candidate plan under Subscriptions &amp; Licences to unlock full AI features.
+                </span>
+                {onOpenSubscriptions && (
+                  <button
+                    type="button"
+                    onClick={onOpenSubscriptions}
+                    className="px-3 py-1.5 rounded-lg bg-amber-600 text-white font-bold text-[11px]"
+                  >
+                    Open Subscriptions &amp; Licences
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Karyakarta AI Access Table */}
+          {selectedCand && (
+            <div className="rounded-2xl bg-white dark:bg-[#062237] border border-[#ACB9D1] dark:border-[#0e3554] overflow-x-auto shadow-xs">
+              <div className="px-5 py-4 border-b border-[#E2E8F0] dark:border-[#0e3554] flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <Users className="w-4 h-4 text-[#2087FE]" />
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#010627] dark:text-white">
+                    Karyakarta AI Seat Matrix ({filteredKaryakartas.length})
+                  </h3>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="relative">
+                    <Search className="w-3.5 h-3.5 text-[#717785] absolute left-2.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={userSearch}
+                      onChange={(e) => setUserSearch(e.target.value)}
+                      placeholder="Search Karyakarta or booth..."
+                      className="pl-8 pr-3 py-1.5 text-xs rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] bg-[#F8FAFC] dark:bg-[#041827] text-[#010627] dark:text-white"
+                    />
+                  </div>
+
+                  {(["ALL", "ENABLED", "DISABLED"] as const).map((pill) => (
+                    <button
+                      key={pill}
+                      type="button"
+                      onClick={() => setAccessFilter(pill)}
+                      className={`px-3 py-1 rounded-full text-[11px] font-bold ${
+                        accessFilter === pill
+                          ? "bg-[#2087FE] text-white"
+                          : "bg-[#F1F5F9] dark:bg-[#041827] text-[#717785]"
+                      }`}
+                    >
+                      {pill === "ALL"
+                        ? "All"
+                        : pill === "ENABLED"
+                          ? "AI Enabled"
+                          : "AI Disabled"}
+                    </button>
+                  ))}
+
+                  <button
+                    type="button"
+                    disabled={busyAction}
+                    onClick={() => handleUpdateKaryakartas({ mode: "grant_all" })}
+                    className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-[11px] font-bold inline-flex items-center gap-1"
+                  >
+                    <Sparkles className="w-3 h-3" />
+                    Bulk Grant (Up to Plan Cap)
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busyAction}
+                    onClick={() => handleUpdateKaryakartas({ mode: "revoke_all" })}
+                    className="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-bold"
+                  >
+                    Bulk Revoke All
+                  </button>
+                </div>
+              </div>
+
+              <table className="w-full text-left border-collapse min-w-[780px]">
+                <thead className="bg-[#F8FAFC] dark:bg-[#041827] border-b border-[#E2E8F0] dark:border-[#0e3554] text-[11px] font-bold uppercase text-[#717785]">
+                  <tr>
+                    <th className="py-3 px-4">Karyakarta</th>
+                    <th className="py-3 px-4">Assigned Booths</th>
+                    <th className="py-3 px-4">Tokens Consumed</th>
+                    <th className="py-3 px-4">Daily Token Limit</th>
+                    <th className="py-3 px-4">AI Access</th>
+                    <th className="py-3 px-4 text-right">Toggle</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#0e3554] text-xs">
+                  {filteredKaryakartas.map((k) => (
+                    <tr key={k.id}>
+                      <td className="py-3.5 px-4">
+                        <p className="font-bold text-[#010627] dark:text-white">
+                          {k.name}
+                        </p>
+                        <p className="text-[11px] text-[#717785]">{k.phone}</p>
+                      </td>
+                      <td className="py-3.5 px-4 text-[#475569] dark:text-slate-300">
+                        {k.booths.length > 0
+                          ? `Booths: ${k.booths.join(", ")}`
+                          : "All Assigned Booths"}
+                      </td>
+                      <td className="py-3.5 px-4 font-mono">
+                        {k.aiTokensUsed.toLocaleString("en-IN")}
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <div className="inline-flex items-center gap-1.5">
+                          <input
+                            type="number"
+                            min={100}
+                            step={500}
+                            value={dailyLimitDrafts[k.id] ?? String(k.aiDailyLimit)}
+                            onChange={(e) =>
+                              setDailyLimitDrafts((prev) => ({
+                                ...prev,
+                                [k.id]: e.target.value,
+                              }))
+                            }
+                            className="w-24 px-2 py-1 text-xs rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] bg-[#F8FAFC] dark:bg-[#041827]"
+                          />
+                          <button
+                            type="button"
+                            disabled={busyAction}
+                            onClick={() =>
+                              handleUpdateKaryakartas({
+                                mode: "batch",
+                                updates: [
+                                  {
+                                    userId: k.id,
+                                    aiDailyLimit: Number(
+                                      dailyLimitDrafts[k.id] || k.aiDailyLimit,
+                                    ),
+                                  },
+                                ],
+                              })
+                            }
+                            className="px-2 py-1 rounded-lg bg-[#F1F5F9] dark:bg-[#041827] border border-[#ACB9D1] dark:border-[#0e3554] text-[10.5px] font-bold text-[#2087FE]"
+                          >
+                            Save
+                          </button>
+                        </div>
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                            k.hasAiSeat
+                              ? "bg-emerald-100 text-emerald-800"
+                              : "bg-slate-200 text-slate-700"
+                          }`}
+                        >
+                          {k.hasAiSeat ? "Enabled" : "Disabled"}
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-4 text-right">
+                        <button
+                          type="button"
+                          disabled={busyAction}
+                          onClick={() =>
+                            handleUpdateKaryakartas({
+                              mode: "batch",
+                              updates: [
+                                { userId: k.id, hasAiSeat: !k.hasAiSeat },
+                              ],
+                            })
+                          }
+                          className={`px-3 py-1 rounded-lg text-[11px] font-bold ${
+                            k.hasAiSeat
+                              ? "bg-rose-50 text-rose-700 border border-rose-200"
+                              : "bg-[#2087FE] text-white"
+                          }`}
+                        >
+                          {k.hasAiSeat ? "Turn OFF" : "Turn ON"}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                  {filteredKaryakartas.length === 0 && (
+                    <tr>
+                      <td colSpan={6} className="py-8 text-center text-xs text-[#717785]">
+                        No Karyakartas enrolled under this candidate workspace match your filters.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TOP-UP MODAL */}
+      {topUpModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/75 flex items-center justify-center p-4">
+          <form
+            onSubmit={handleTopUpSubmit}
+            className="bg-white dark:bg-[#062237] border border-[#ACB9D1] dark:border-[#0e3554] rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-[#010627] dark:text-white">
+                Top-up AI Credit Pool
+              </h3>
+              <button
+                type="button"
+                onClick={() => setTopUpModal(null)}
+                className="p-1 text-[#717785]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-xs text-[#717785]">
+              Add extra AI tokens/credits to <strong>{topUpModal.candidateName}</strong>.
+            </p>
+            <div>
+              <label className="block text-[11px] font-bold uppercase text-[#717785] mb-1">
+                Credits to Add
+              </label>
+              <input
+                type="number"
+                min={1000}
+                step={5000}
+                required
+                value={topUpModal.credits}
+                onChange={(e) =>
+                  setTopUpModal({ ...topUpModal, credits: e.target.value })
+                }
+                className="w-full px-3 py-2 text-xs rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] bg-[#F8FAFC] dark:bg-[#041827] text-[#010627] dark:text-white"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setTopUpModal(null)}
+                className="px-4 py-2 rounded-xl border border-[#ACB9D1] text-xs font-bold"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={busyAction}
+                className="px-4 py-2 rounded-xl bg-[#2087FE] text-white text-xs font-bold"
+              >
+                {busyAction ? "Applying..." : "Apply Top-up"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* UTILIZATION INSPECTION MODAL */}
+      {utilizationModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/75 flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-[#062237] border border-[#ACB9D1] dark:border-[#0e3554] rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 text-xs">
+            <div className="flex items-start justify-between">
+              <div>
+                <h3 className="text-base font-bold text-[#010627] dark:text-white">
+                  {utilizationModal.candidateName}
+                </h3>
+                <p className="text-[#717785]">
+                  {utilizationModal.planName} • {utilizationModal.constituency}
                 </p>
               </div>
-
-              {/* Marathi Prompt */}
-              <div className="p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-xs">
-                <div className="flex items-center justify-between text-[10px] text-slate-400 font-bold mb-1">
-                  <span>मराठी सूचना (Marathi Prompt)</span>
-                  <button
-                    onClick={() => handleCopyPrompt(`${p.id}-mr`, p.promptMr)}
-                    className="flex items-center gap-1 text-[#2087FE] hover:underline"
-                    title="Copy Marathi prompt"
-                  >
-                    {copiedId === `${p.id}-mr` ? (
-                      <>
-                        <Check className="w-3 h-3 text-emerald-500" />
-                        <span className="text-emerald-500 font-bold">Copied</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-3 h-3" />
-                        <span>Copy</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-                <p className="text-slate-700 dark:text-slate-300 font-medium">
-                  &ldquo;{p.promptMr}&rdquo;
+              <button
+                type="button"
+                onClick={() => setUtilizationModal(null)}
+                className="p-1 text-[#717785]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-3 p-4 rounded-xl bg-[#F8FAFC] dark:bg-[#041827] border border-[#E2E8F0] dark:border-[#0e3554]">
+              <div>
+                <p className="text-[10px] uppercase text-[#717785]">Pool Allocated</p>
+                <p className="font-bold text-sm">
+                  {utilizationModal.aiCreditsPool.toLocaleString("en-IN")}
+                </p>
+              </div>
+              <div>
+                <p className="text-[10px] uppercase text-[#717785]">Used</p>
+                <p className="font-bold text-sm text-indigo-600">
+                  {utilizationModal.aiCreditsUsed.toLocaleString("en-IN")}
+                </p>
+              </div>
+              <div>
+                <p className="text-[10px] uppercase text-[#717785]">Remaining</p>
+                <p className="font-bold text-sm text-emerald-600">
+                  {utilizationModal.remainingPool.toLocaleString("en-IN")}
+                </p>
+              </div>
+              <div>
+                <p className="text-[10px] uppercase text-[#717785]">Karyakarta Slots</p>
+                <p className="font-bold text-sm">
+                  {utilizationModal.aiSeatsUsed} / {utilizationModal.aiSeatsLimit}
                 </p>
               </div>
             </div>
-          ))}
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const id = utilizationModal.id;
+                  setUtilizationModal(null);
+                  setSelectedCandidateId(id);
+                  switchView("access-control");
+                }}
+                className="px-4 py-2 rounded-xl bg-[#2087FE] text-white font-bold"
+              >
+                Configure Karyakartas
+              </button>
+            </div>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

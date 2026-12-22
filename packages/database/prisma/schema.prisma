@@ -249,6 +249,7 @@ enum KnowledgeCategory {
   MCC_RULE
   COUNTING_RULE
   FAQ_PLAYBOOK
+  BLOG_ARTICLE
 }
 
 enum KnowledgeElectionTier {
@@ -350,6 +351,8 @@ model Organization {
   planType              PlanType               @default(TRIAL_5D)
   hasAiMode             Boolean                @default(false)
   aiSeatsLimit          Int                    @default(0)
+  aiCreditsPool         Int                    @default(50000)
+  aiCreditsUsed         Int                    @default(0)
   state                 String                 @db.VarChar(50)
   district              String                 @db.VarChar(100)
   constituencyName      String                 @db.VarChar(150)
@@ -402,6 +405,7 @@ model Organization {
   newVoterRegistrations     NewVoterRegistration[]
   newVoterRegistrationLink  NewVoterRegistrationLink?
   karyakartaVoterRegistrationLinks KaryakartaVoterRegistrationLink[]
+  channelConfig             OrganizationChannelConfig?
   
   createdAt             DateTime               @default(now())
   updatedAt             DateTime               @updatedAt
@@ -552,6 +556,8 @@ model User {
   
   distributorProfile    Distributor?           @relation("DistributorUser")
   hasAiSeat             Boolean                @default(false)
+  aiDailyLimit          Int                    @default(1000)
+  aiTokensUsed          Int                    @default(0)
   activationKey         String?                @db.VarChar(12)
   reactivationKey       String?                @db.VarChar(12)
   deviceUuid            String?                @db.VarChar(128)
@@ -2115,4 +2121,216 @@ model KaryakartaVoterRegistrationLink {
 
   @@index([organizationId, userId])
   @@map("karyakarta_voter_registration_links")
+}
+
+// =============================================================
+// SUPER ADMIN PHASE 5: CAMPAIGNS, CHANNELS & AI CREDITS
+// =============================================================
+
+model OrganizationChannelConfig {
+  id               String       @id @default(uuid()) @db.VarChar(36)
+  organizationId   String       @unique @db.VarChar(36)
+  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  whatsappEnabled  Boolean      @default(true)
+  smsEnabled       Boolean      @default(true)
+  voiceEnabled     Boolean      @default(true)
+  whatsappCredits  Int          @default(142500)
+  smsCredits       Int          @default(88200)
+  voiceMinutes     Int          @default(24000)
+  totalBalanceInr  Int          @default(42500)
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  @@map("organization_channel_configs")
+}
+
+model CampaignRecord {
+  id                  String   @id @db.VarChar(64)
+  organizationId      String   @db.VarChar(64)
+  name                String   @db.VarChar(220)
+  channel             String   @db.VarChar(32)
+  campaignType        String   @db.VarChar(100)
+  targetAudience      String   @db.VarChar(255)
+  recipientCount      Int      @default(0)
+  deliveredCount      Int      @default(0)
+  readCount           Int      @default(0)
+  answeredCount       Int      @default(0)
+  failedCount         Int      @default(0)
+  callDurationSeconds Int?
+  status              String   @db.VarChar(32)
+  scheduledTime       String   @db.VarChar(80)
+  createdDate         String   @db.VarChar(32)
+  messageTemplate     String   @db.Text
+  estimatedCostCredits Int     @default(0)
+  estimatedCostInr    Decimal  @default(0.00) @db.Decimal(12, 2)
+  boothsJson          String?  @db.Text
+  language            String?  @db.VarChar(64)
+  voiceModel          String?  @db.VarChar(120)
+  createdById         String?  @db.VarChar(36)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  @@index([organizationId, channel])
+  @@index([channel, status])
+  @@map("campaign_records")
+}
+
+model CampaignQuotaRequest {
+  id                 String    @id @db.VarChar(48)
+  organizationId     String    @db.VarChar(64)
+  candidateName      String    @db.VarChar(150)
+  constituencyName   String    @db.VarChar(180)
+  requestType        String    @db.VarChar(32)
+  planName           String    @db.VarChar(150)
+  whatsappCredits    Int       @default(0)
+  smsCredits         Int       @default(0)
+  voiceCredits       Int       @default(0)
+  estimatedAmountInr Decimal   @default(0.00) @db.Decimal(12, 2)
+  remarks            String?   @db.Text
+  status             String    @default("PENDING_SUPER_ADMIN") @db.VarChar(40)
+  approvedBy         String?   @db.VarChar(150)
+  decisionAt         DateTime?
+  rejectionReason    String?   @db.Text
+  submittedAt        DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@index([organizationId, status])
+  @@index([requestType, status])
+  @@map("campaign_quota_requests")
+}
+
+// =============================================================
+// SUPER ADMIN PHASE 6: SUBSCRIPTION PLAN CATALOG
+// =============================================================
+
+model SubscriptionPlan {
+  id             String   @id @default(uuid()) @db.VarChar(36)
+  code           String   @unique @db.VarChar(48)
+  name           String   @db.VarChar(120)
+  category       String   @db.VarChar(32)
+  planType       PlanType
+  durationDays   Int      @default(30)
+  priceInr       Decimal  @db.Decimal(12, 2)
+  maxKaryakartas Int      @default(250)
+  aiIncluded     Boolean  @default(false)
+  aiCreditsPool  Int      @default(0)
+  aiSeatsLimit   Int      @default(0)
+  featuresJson   String   @db.Text
+  isPopular      Boolean  @default(false)
+  isActive       Boolean  @default(true)
+  sortOrder      Int      @default(10)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([category, isActive])
+  @@map("subscription_plans")
+}
+
+// =============================================================
+// SUPER ADMIN PHASE 7: PLATFORM SETTINGS VAULT & NOTIFICATION CONTROL
+// =============================================================
+
+model SystemPlatformSetting {
+  id             String   @id @default(uuid()) @db.VarChar(36)
+  section        String   @db.VarChar(48)
+  settingKey     String   @unique @db.VarChar(100)
+  valueEncrypted String   @db.Text
+  isSecret       Boolean  @default(false)
+  description    String?  @db.VarChar(255)
+  updatedById    String?  @db.VarChar(36)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([section])
+  @@map("system_platform_settings")
+}
+
+enum PlatformNotificationChannel {
+  IN_APP_PUSH
+  EMAIL
+}
+
+model PlatformNotificationJob {
+  id               String                    @id @default(uuid()) @db.VarChar(36)
+  title            String                    @db.VarChar(200)
+  body             String                    @db.Text
+  notificationType String                    @db.VarChar(60)
+  priority         String                    @default("NORMAL") @db.VarChar(20)
+  targetScope      String                    @default("ALL") @db.VarChar(40)
+  targetIdsJson    String?                   @db.Text
+  channelsJson     String                    @db.Text
+  scheduleType     String                    @default("IMMEDIATE") @db.VarChar(24)
+  scheduledAt      DateTime?
+  cronExpression   String?                   @db.VarChar(80)
+  timezone         String                    @default("Asia/Kolkata") @db.VarChar(50)
+  status           String                    @default("SCHEDULED") @db.VarChar(24)
+  nextRunAt        DateTime?
+  lastRunAt        DateTime?
+  createdById      String?                   @db.VarChar(36)
+  logs             NotificationDeliveryLog[]
+  createdAt        DateTime                  @default(now())
+  updatedAt        DateTime                  @updatedAt
+
+  @@index([status, scheduleType])
+  @@index([notificationType])
+  @@map("platform_notification_jobs")
+}
+
+model NotificationRuleMatrix {
+  id                         String   @id @default(uuid()) @db.VarChar(36)
+  key                        String   @unique @db.VarChar(64)
+  matrixJson                 String   @db.Text
+  quietHoursEnabled          Boolean  @default(false)
+  quietHoursStart            String   @default("22:00") @db.VarChar(10)
+  quietHoursEnd              String   @default("07:00") @db.VarChar(10)
+  dailyPushCap               Int      @default(10)
+  dailyEmailCap              Int      @default(5)
+  killPush                   Boolean  @default(false)
+  killEmail                  Boolean  @default(false)
+  criticalOverrideQuietHours Boolean  @default(true)
+  updatedById                String?  @db.VarChar(36)
+  createdAt                  DateTime @default(now())
+  updatedAt                  DateTime @updatedAt
+
+  @@map("notification_rule_matrix")
+}
+
+model PlatformNotificationTemplate {
+  id               String                      @id @default(uuid()) @db.VarChar(36)
+  code             String                      @db.VarChar(80)
+  name             String                      @db.VarChar(150)
+  notificationType String                      @db.VarChar(60)
+  channel          PlatformNotificationChannel
+  language         String                      @default("en") @db.VarChar(10)
+  subject          String?                     @db.VarChar(220)
+  body             String                      @db.Text
+  variablesJson    String                      @db.Text
+  isActive         Boolean                     @default(true)
+  updatedById      String?                     @db.VarChar(36)
+  createdAt        DateTime                    @default(now())
+  updatedAt        DateTime                    @updatedAt
+
+  @@unique([code, language], map: "pnt_code_lang_key")
+  @@index([notificationType, channel])
+  @@map("platform_notification_templates")
+}
+
+model NotificationDeliveryLog {
+  id               String                      @id @default(uuid()) @db.VarChar(36)
+  jobId            String?                     @db.VarChar(36)
+  job              PlatformNotificationJob?    @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  channel          PlatformNotificationChannel
+  recipientUserId  String?                     @db.VarChar(36)
+  recipientName    String?                     @db.VarChar(150)
+  recipientTarget  String                      @db.VarChar(180)
+  recipientRole    String                      @db.VarChar(40)
+  notificationType String                      @db.VarChar(60)
+  status           String                      @db.VarChar(40)
+  errorMessage     String?                     @db.Text
+  sentAt           DateTime                    @default(now())
+  createdAt        DateTime                    @default(now())
+
+  @@index([jobId, status])
+  @@index([channel, sentAt])
+  @@map("notification_delivery_logs")
 }

@@ -35,6 +35,7 @@ export interface StoredCampaign {
   createdDate: string;
   messageTemplate: string;
   estimatedCostCredits: number;
+  estimatedCostInr?: number;
   booths: string[];
   language?: string;
   voiceModel?: string;
@@ -103,7 +104,6 @@ export interface StoredQuotaRequest {
 
 @Injectable()
 export class CampaignsService {
-  // In-memory persistent campaign & quota request storage scoped by organizationId
   private campaigns: StoredCampaign[] = [];
   private templates: StoredTemplate[] = [];
   private triggers: StoredTrigger[] = [];
@@ -111,8 +111,17 @@ export class CampaignsService {
   private quotaRequests: StoredQuotaRequest[] = [];
   private creditsByTenant: Record<
     string,
-    { whatsapp: number; sms: number; voice: number; totalBalanceInr: number }
+    {
+      whatsapp: number;
+      sms: number;
+      voice: number;
+      totalBalanceInr: number;
+      whatsappEnabled?: boolean;
+      smsEnabled?: boolean;
+      voiceEnabled?: boolean;
+    }
   > = {};
+  private dbSeedChecked = false;
 
   constructor(private readonly prisma: PrismaService) {
     this.seedDefaultStore();
@@ -140,6 +149,7 @@ export class CampaignsService {
         messageTemplate:
           "Namaskar {Name} ji! Here is your official voter slip for Booth #{Booth}. Vote for development on Election Day!",
         estimatedCostCredits: 4500,
+        estimatedCostInr: 2925,
         booths: ["101", "102", "103", "104", "105"],
       },
       {
@@ -160,6 +170,7 @@ export class CampaignsService {
         messageTemplate:
           "Your vote shapes Kasba Peth's future! Check your polling center online at Indata Portal or call 1800-INDATA.",
         estimatedCostCredits: 8200,
+        estimatedCostInr: 1230,
         booths: ["101", "102", "103", "104", "105", "106", "107", "108"],
       },
       {
@@ -181,6 +192,7 @@ export class CampaignsService {
         messageTemplate:
           "Personal voice message highlighting Ladki Bahin assistance, healthcare expansion, and metro line extensions in Pune.",
         estimatedCostCredits: 24000,
+        estimatedCostInr: 10200,
         booths: ["101", "102", "103", "104", "105"],
         language: "Marathi (Pune dialect)",
         voiceModel: "Anand Shinde (AI Cloned HD)",
@@ -248,7 +260,8 @@ export class CampaignsService {
         status: "ACTIVE",
         sentToday: 18,
         failedCount: 0,
-        templateSnippet: "Happy Birthday, {Voter Name} ji! Wishing you health and prosperity...",
+        templateSnippet:
+          "Happy Birthday, {Voter Name} ji! Wishing you health and prosperity...",
       },
       {
         id: "trg-02",
@@ -263,7 +276,8 @@ export class CampaignsService {
         status: "ACTIVE",
         sentToday: 142,
         failedCount: 4,
-        templateSnippet: "Namaskar {Name} ji! Your official digital voter slip is ready for download...",
+        templateSnippet:
+          "Namaskar {Name} ji! Your official digital voter slip is ready for download...",
       },
     ];
 
@@ -275,7 +289,8 @@ export class CampaignsService {
         mobile: "+91 98220 11234",
         campaign: "Voter Slip WhatsApp Broadcast",
         channel: CampaignChannel.WHATSAPP,
-        messageReceived: "Thank you Anand ji, we received the slip. 4 votes confirmed from our family!",
+        messageReceived:
+          "Thank you Anand ji, we received the slip. 4 votes confirmed from our family!",
         receivedDate: "Today, 11:42 AM",
         responseStatus: "ACTIONED",
       },
@@ -286,13 +301,145 @@ export class CampaignsService {
         mobile: "+91 98220 77889",
         campaign: "Senior Citizen Wheelchair Coordination",
         channel: CampaignChannel.AI_VOICE,
-        messageReceived: "Requested wheelchair van pickup at 10 AM for elderly mother.",
+        messageReceived:
+          "Requested wheelchair van pickup at 10 AM for elderly mother.",
         receivedDate: "Today, 10:15 AM",
         callDuration: "42s",
         summary: "Confirmed transportation van request for booth #108.",
         responseStatus: "NEW",
       },
     ];
+  }
+
+  private mapDbCampaign(row: any): StoredCampaign {
+    let booths: string[] = [];
+    if (row.boothsJson) {
+      try {
+        const parsed = JSON.parse(row.boothsJson);
+        if (Array.isArray(parsed)) booths = parsed.map(String);
+      } catch {
+        booths = [];
+      }
+    }
+    return {
+      id: row.id,
+      organizationId: row.organizationId,
+      name: row.name,
+      channel: row.channel as CampaignChannel,
+      campaignType: row.campaignType,
+      targetAudience: row.targetAudience,
+      recipientCount: row.recipientCount,
+      deliveredCount: row.deliveredCount,
+      readCount: row.readCount,
+      answeredCount: row.answeredCount,
+      failedCount: row.failedCount,
+      callDurationSeconds: row.callDurationSeconds ?? undefined,
+      status: row.status as CampaignStatus,
+      scheduledTime: row.scheduledTime,
+      createdDate: row.createdDate,
+      messageTemplate: row.messageTemplate,
+      estimatedCostCredits: row.estimatedCostCredits,
+      estimatedCostInr: Number(row.estimatedCostInr || 0),
+      booths,
+      language: row.language ?? undefined,
+      voiceModel: row.voiceModel ?? undefined,
+      createdById: row.createdById ?? undefined,
+    };
+  }
+
+  private mapDbQuota(row: any): StoredQuotaRequest {
+    return {
+      id: row.id,
+      organizationId: row.organizationId,
+      candidateName: row.candidateName,
+      constituencyName: row.constituencyName,
+      requestType: row.requestType as StoredQuotaRequest["requestType"],
+      planName: row.planName,
+      whatsappCredits: row.whatsappCredits,
+      smsCredits: row.smsCredits,
+      voiceCredits: row.voiceCredits,
+      estimatedAmountInr: Number(row.estimatedAmountInr || 0),
+      remarks: row.remarks ?? undefined,
+      submittedAt:
+        row.submittedAt instanceof Date
+          ? row.submittedAt.toISOString()
+          : String(row.submittedAt),
+      status: row.status as StoredQuotaRequest["status"],
+      approvedBy: row.approvedBy ?? undefined,
+      decisionAt:
+        row.decisionAt instanceof Date
+          ? row.decisionAt.toISOString()
+          : row.decisionAt ?? undefined,
+      rejectionReason: row.rejectionReason ?? undefined,
+    };
+  }
+
+  private async ensureDbSeeded() {
+    if (this.dbSeedChecked) return;
+    this.dbSeedChecked = true;
+    try {
+      const count = await this.prisma.campaignRecord.count();
+      if (count === 0) {
+        for (const c of this.campaigns) {
+          await this.prisma.campaignRecord.upsert({
+            where: { id: c.id },
+            create: {
+              id: c.id,
+              organizationId: c.organizationId,
+              name: c.name,
+              channel: c.channel,
+              campaignType: c.campaignType,
+              targetAudience: c.targetAudience,
+              recipientCount: c.recipientCount,
+              deliveredCount: c.deliveredCount,
+              readCount: c.readCount,
+              answeredCount: c.answeredCount,
+              failedCount: c.failedCount,
+              callDurationSeconds: c.callDurationSeconds ?? null,
+              status: c.status,
+              scheduledTime: c.scheduledTime,
+              createdDate: c.createdDate,
+              messageTemplate: c.messageTemplate,
+              estimatedCostCredits: c.estimatedCostCredits,
+              estimatedCostInr: c.estimatedCostInr ?? 0,
+              boothsJson: JSON.stringify(c.booths || []),
+              language: c.language ?? null,
+              voiceModel: c.voiceModel ?? null,
+              createdById: c.createdById ?? null,
+            },
+            update: {},
+          });
+        }
+      }
+    } catch {
+      // Fallback to in-memory seed if migration pending
+    }
+  }
+
+  private async loadCampaignList(tenantId?: string, includeAll = false): Promise<StoredCampaign[]> {
+    await this.ensureDbSeeded();
+    try {
+      const rows = await this.prisma.campaignRecord.findMany({
+        where: includeAll || !tenantId
+          ? undefined
+          : {
+              OR: [
+                { organizationId: tenantId },
+                { organizationId: "kasba-peth-2026" },
+              ],
+            },
+        orderBy: { createdAt: "desc" },
+      });
+      if (rows.length > 0) {
+        return rows.map((r) => this.mapDbCampaign(r));
+      }
+    } catch {
+      // Graceful fallback
+    }
+    if (includeAll || !tenantId) return [...this.campaigns];
+    return this.campaigns.filter(
+      (c) => c.organizationId === tenantId || c.organizationId === "kasba-peth-2026",
+    );
   }
 
   // ==========================================================================
@@ -302,9 +449,7 @@ export class CampaignsService {
   async findAllCampaigns(tenantId: string, query: QueryCampaignDto) {
     const { page = 1, limit = 20, channel, status, search } = query;
 
-    let filtered = this.campaigns.filter(
-      (c) => c.organizationId === tenantId || c.organizationId === "kasba-peth-2026",
-    );
+    let filtered = await this.loadCampaignList(tenantId);
 
     if (channel) {
       filtered = filtered.filter((c) => c.channel === channel);
@@ -340,9 +485,7 @@ export class CampaignsService {
   }
 
   async getCampaignStats(tenantId: string) {
-    const list = this.campaigns.filter(
-      (c) => c.organizationId === tenantId || c.organizationId === "kasba-peth-2026",
-    );
+    const list = await this.loadCampaignList(tenantId);
 
     let totalRecipients = 0;
     let totalDelivered = 0;
@@ -375,9 +518,13 @@ export class CampaignsService {
     }
 
     const deliveryRatePct =
-      totalRecipients > 0 ? Number(((totalDelivered / totalRecipients) * 100).toFixed(1)) : 0;
+      totalRecipients > 0
+        ? Number(((totalDelivered / totalRecipients) * 100).toFixed(1))
+        : 0;
     const readRatePct =
-      totalDelivered > 0 ? Number(((totalRead / totalDelivered) * 100).toFixed(1)) : 0;
+      totalDelivered > 0
+        ? Number(((totalRead / totalDelivered) * 100).toFixed(1))
+        : 0;
 
     return {
       totalCampaigns: list.length,
@@ -392,24 +539,63 @@ export class CampaignsService {
     };
   }
 
-  private getOrInitTenantCredits(tenantId: string) {
+  private async getOrInitTenantCredits(tenantId: string) {
+    try {
+      const cfg = await this.prisma.organizationChannelConfig.findUnique({
+        where: { organizationId: tenantId },
+      });
+      if (cfg) {
+        return {
+          whatsapp: cfg.whatsappCredits,
+          sms: cfg.smsCredits,
+          voice: cfg.voiceMinutes,
+          totalBalanceInr: cfg.totalBalanceInr,
+          whatsappEnabled: cfg.whatsappEnabled,
+          smsEnabled: cfg.smsEnabled,
+          voiceEnabled: cfg.voiceEnabled,
+        };
+      }
+      const org = await this.prisma.organization.findUnique({
+        where: { id: tenantId },
+        select: { id: true },
+      });
+      if (org) {
+        const created = await this.prisma.organizationChannelConfig.create({
+          data: { organizationId: org.id },
+        });
+        return {
+          whatsapp: created.whatsappCredits,
+          sms: created.smsCredits,
+          voice: created.voiceMinutes,
+          totalBalanceInr: created.totalBalanceInr,
+          whatsappEnabled: created.whatsappEnabled,
+          smsEnabled: created.smsEnabled,
+          voiceEnabled: created.voiceEnabled,
+        };
+      }
+    } catch {
+      // Fallback
+    }
+
     if (!this.creditsByTenant[tenantId]) {
       this.creditsByTenant[tenantId] = {
         whatsapp: 142500,
         sms: 88200,
         voice: 24000,
         totalBalanceInr: 42500,
+        whatsappEnabled: true,
+        smsEnabled: true,
+        voiceEnabled: true,
       };
     }
     return this.creditsByTenant[tenantId];
   }
 
   async getChannelCredits(tenantId: string) {
-    const bal = this.getOrInitTenantCredits(tenantId);
-    const pendingQuotaCount = this.quotaRequests.filter(
-      (r) =>
-        (r.organizationId === tenantId || r.organizationId === "kasba-peth-2026") &&
-        r.status === "PENDING_SUPER_ADMIN",
+    const bal = await this.getOrInitTenantCredits(tenantId);
+    const reqs = await this.findAllQuotaRequests(tenantId, false);
+    const pendingQuotaCount = reqs.filter(
+      (r) => r.status === "PENDING_SUPER_ADMIN",
     ).length;
 
     return {
@@ -417,6 +603,9 @@ export class CampaignsService {
       sms: bal.sms,
       voice: bal.voice,
       totalBalanceInr: bal.totalBalanceInr,
+      whatsappEnabled: bal.whatsappEnabled ?? true,
+      smsEnabled: bal.smsEnabled ?? true,
+      voiceEnabled: bal.voiceEnabled ?? true,
       pendingQuotaCount,
       currency: "INR",
       planType: "ELECTION_PRO_COMMUNICATIONS",
@@ -431,15 +620,57 @@ export class CampaignsService {
         voicePerCallInr: Number(process.env.QUOTA_RATE_VOICE_INR || 0.85),
       },
       comboPlans: [
-        { id: "combo-starter", name: "Starter Ward Combo", whatsapp: 25000, sms: 25000, voice: 5000, priceInr: 18500 },
-        { id: "combo-booster", name: "Constituency Booster Combo", whatsapp: 50000, sms: 50000, voice: 15000, priceInr: 35000, popular: true },
-        { id: "combo-blitz", name: "Mega Election Blitz Combo", whatsapp: 200000, sms: 200000, voice: 50000, priceInr: 115000 },
+        {
+          id: "combo-starter",
+          name: "Starter Ward Combo",
+          whatsapp: 25000,
+          sms: 25000,
+          voice: 5000,
+          priceInr: 18500,
+        },
+        {
+          id: "combo-booster",
+          name: "Constituency Booster Combo",
+          whatsapp: 50000,
+          sms: 50000,
+          voice: 15000,
+          priceInr: 35000,
+          popular: true,
+        },
+        {
+          id: "combo-blitz",
+          name: "Mega Election Blitz Combo",
+          whatsapp: 200000,
+          sms: 200000,
+          voice: 50000,
+          priceInr: 115000,
+        },
       ],
       slabs: [5000, 10000, 100000, 500000],
     };
   }
 
   async findAllQuotaRequests(tenantId?: string, includeAllTenants = false) {
+    try {
+      const rows = await this.prisma.campaignQuotaRequest.findMany({
+        where:
+          includeAllTenants || !tenantId
+            ? undefined
+            : {
+                OR: [
+                  { organizationId: tenantId },
+                  { organizationId: "kasba-peth-2026" },
+                ],
+              },
+        orderBy: { submittedAt: "desc" },
+      });
+      if (rows.length > 0 || includeAllTenants) {
+        return rows.map((r) => this.mapDbQuota(r));
+      }
+    } catch {
+      // Fallback
+    }
+
     if (includeAllTenants || !tenantId) {
       return this.quotaRequests;
     }
@@ -448,16 +679,25 @@ export class CampaignsService {
     );
   }
 
-  async createQuotaRequest(tenantId: string, actorName: string, dto: CreateQuotaRequestDto) {
+  async createQuotaRequest(
+    tenantId: string,
+    actorName: string,
+    dto: CreateQuotaRequestDto,
+  ) {
     if (dto.whatsappCredits + dto.smsCredits + dto.voiceCredits <= 0) {
-      throw new BadRequestException("Requested quota must include at least one channel credit allocation.");
+      throw new BadRequestException(
+        "Requested quota must include at least one channel credit allocation.",
+      );
     }
-    const reqNum = 104 + this.quotaRequests.length;
+    const existing = await this.findAllQuotaRequests(undefined, true);
+    const reqNum = 104 + existing.length;
+    const reqId = `REQ-${reqNum}-${Date.now().toString().slice(-3)}`;
+
     const reqRecord: StoredQuotaRequest = {
-      id: `REQ-${reqNum}`,
+      id: reqId,
       organizationId: tenantId,
-      candidateName: dto.candidateName || actorName || "Anand Shinde (Candidate)",
-      constituencyName: dto.constituencyName || "215 - Kasba Peth, Pune",
+      candidateName: dto.candidateName || actorName || "Candidate Admin",
+      constituencyName: dto.constituencyName || "Constituency Office",
       requestType: dto.requestType,
       planName: dto.planName,
       whatsappCredits: dto.whatsappCredits,
@@ -468,52 +708,150 @@ export class CampaignsService {
       submittedAt: new Date().toISOString(),
       status: "PENDING_SUPER_ADMIN",
     };
-    this.quotaRequests.unshift(reqRecord);
+
+    try {
+      await this.prisma.campaignQuotaRequest.create({
+        data: {
+          id: reqRecord.id,
+          organizationId: reqRecord.organizationId,
+          candidateName: reqRecord.candidateName,
+          constituencyName: reqRecord.constituencyName,
+          requestType: reqRecord.requestType,
+          planName: reqRecord.planName,
+          whatsappCredits: reqRecord.whatsappCredits,
+          smsCredits: reqRecord.smsCredits,
+          voiceCredits: reqRecord.voiceCredits,
+          estimatedAmountInr: reqRecord.estimatedAmountInr,
+          remarks: reqRecord.remarks ?? null,
+          status: reqRecord.status,
+        },
+      });
+    } catch {
+      this.quotaRequests.unshift(reqRecord);
+    }
     return reqRecord;
   }
 
   async approveQuotaRequest(id: string, adminName: string) {
-    const reqRecord = this.quotaRequests.find((r) => r.id === id);
+    let reqRecord: StoredQuotaRequest | undefined;
+    try {
+      const dbRow = await this.prisma.campaignQuotaRequest.findUnique({ where: { id } });
+      if (dbRow) reqRecord = this.mapDbQuota(dbRow);
+    } catch {
+      reqRecord = undefined;
+    }
+    if (!reqRecord) {
+      reqRecord = this.quotaRequests.find((r) => r.id === id);
+    }
     if (!reqRecord) {
       throw new NotFoundException(`Quota request '${id}' not found`);
     }
     if (reqRecord.status !== "PENDING_SUPER_ADMIN") {
-      throw new BadRequestException(`Quota request '${id}' has already been processed (${reqRecord.status}).`);
+      throw new BadRequestException(
+        `Quota request '${id}' has already been processed (${reqRecord.status}).`,
+      );
     }
 
-    const bal = this.getOrInitTenantCredits(reqRecord.organizationId);
+    const bal = await this.getOrInitTenantCredits(reqRecord.organizationId);
     bal.whatsapp += reqRecord.whatsappCredits;
     bal.sms += reqRecord.smsCredits;
     bal.voice += reqRecord.voiceCredits;
 
+    const decisionAt = new Date();
     reqRecord.status = "APPROVED_CREDITED";
     reqRecord.approvedBy = adminName;
-    reqRecord.decisionAt = new Date().toISOString();
+    reqRecord.decisionAt = decisionAt.toISOString();
+
+    try {
+      await this.prisma.campaignQuotaRequest.update({
+        where: { id },
+        data: {
+          status: "APPROVED_CREDITED",
+          approvedBy: adminName,
+          decisionAt,
+        },
+      });
+      await this.prisma.organizationChannelConfig.updateMany({
+        where: { organizationId: reqRecord.organizationId },
+        data: {
+          whatsappCredits: { increment: reqRecord.whatsappCredits },
+          smsCredits: { increment: reqRecord.smsCredits },
+          voiceMinutes: { increment: reqRecord.voiceCredits },
+        },
+      });
+    } catch {
+      // Updated in-memory above
+    }
 
     return {
       request: reqRecord,
-      updatedBalances: { whatsapp: bal.whatsapp, sms: bal.sms, voice: bal.voice },
+      updatedBalances: {
+        whatsapp: bal.whatsapp,
+        sms: bal.sms,
+        voice: bal.voice,
+      },
     };
   }
 
-  async rejectQuotaRequest(id: string, adminName: string, dto: RejectQuotaRequestDto) {
-    const reqRecord = this.quotaRequests.find((r) => r.id === id);
+  async rejectQuotaRequest(
+    id: string,
+    adminName: string,
+    dto: RejectQuotaRequestDto,
+  ) {
+    let reqRecord: StoredQuotaRequest | undefined;
+    try {
+      const dbRow = await this.prisma.campaignQuotaRequest.findUnique({ where: { id } });
+      if (dbRow) reqRecord = this.mapDbQuota(dbRow);
+    } catch {
+      reqRecord = undefined;
+    }
+    if (!reqRecord) {
+      reqRecord = this.quotaRequests.find((r) => r.id === id);
+    }
     if (!reqRecord) {
       throw new NotFoundException(`Quota request '${id}' not found`);
     }
     if (reqRecord.status !== "PENDING_SUPER_ADMIN") {
-      throw new BadRequestException(`Quota request '${id}' has already been processed (${reqRecord.status}).`);
+      throw new BadRequestException(
+        `Quota request '${id}' has already been processed (${reqRecord.status}).`,
+      );
     }
 
+    const decisionAt = new Date();
     reqRecord.status = "REJECTED";
     reqRecord.approvedBy = adminName;
-    reqRecord.decisionAt = new Date().toISOString();
+    reqRecord.decisionAt = decisionAt.toISOString();
     reqRecord.rejectionReason = dto.reason;
+
+    try {
+      await this.prisma.campaignQuotaRequest.update({
+        where: { id },
+        data: {
+          status: "REJECTED",
+          approvedBy: adminName,
+          decisionAt,
+          rejectionReason: dto.reason,
+        },
+      });
+    } catch {
+      // Fallback
+    }
 
     return { request: reqRecord };
   }
 
   async findCampaignById(tenantId: string, id: string) {
+    try {
+      const dbRow = await this.prisma.campaignRecord.findFirst({
+        where: {
+          id,
+          OR: [{ organizationId: tenantId }, { organizationId: "kasba-peth-2026" }],
+        },
+      });
+      if (dbRow) return this.mapDbCampaign(dbRow);
+    } catch {
+      // Fallback
+    }
     const campaign = this.campaigns.find(
       (c) =>
         c.id === id &&
@@ -528,7 +866,6 @@ export class CampaignsService {
   }
 
   async createCampaign(tenantId: string, actorId: string, dto: CreateCampaignDto) {
-    // Determine audience size dynamically based on DB voter count
     let recipientCount = 1000;
 
     const where: Prisma.VoterWhereInput = {
@@ -560,6 +897,13 @@ export class CampaignsService {
 
     const multiplier = dto.channel === CampaignChannel.AI_VOICE ? 2 : 1;
     const estimatedCostCredits = recipientCount * multiplier;
+    const unitCost =
+      dto.channel === CampaignChannel.AI_VOICE
+        ? 0.85
+        : dto.channel === CampaignChannel.SMS
+          ? 0.15
+          : 0.65;
+    const estimatedCostInr = Number((recipientCount * unitCost).toFixed(2));
 
     const newCampaign: StoredCampaign = {
       id: `cmp-${Date.now().toString().slice(-6)}`,
@@ -582,19 +926,60 @@ export class CampaignsService {
       createdDate: new Date().toISOString().split("T")[0] || "2026-11-25",
       messageTemplate: dto.messageTemplate,
       estimatedCostCredits,
+      estimatedCostInr,
       booths: dto.booths || [],
       language: dto.language,
       voiceModel: dto.voiceModel,
       createdById: actorId,
     };
 
-    this.campaigns.unshift(newCampaign);
+    try {
+      await this.prisma.campaignRecord.create({
+        data: {
+          id: newCampaign.id,
+          organizationId: newCampaign.organizationId,
+          name: newCampaign.name,
+          channel: newCampaign.channel,
+          campaignType: newCampaign.campaignType,
+          targetAudience: newCampaign.targetAudience,
+          recipientCount: newCampaign.recipientCount,
+          deliveredCount: newCampaign.deliveredCount,
+          readCount: newCampaign.readCount,
+          answeredCount: newCampaign.answeredCount,
+          failedCount: newCampaign.failedCount,
+          status: newCampaign.status,
+          scheduledTime: newCampaign.scheduledTime,
+          createdDate: newCampaign.createdDate,
+          messageTemplate: newCampaign.messageTemplate,
+          estimatedCostCredits: newCampaign.estimatedCostCredits,
+          estimatedCostInr: estimatedCostInr,
+          boothsJson: JSON.stringify(newCampaign.booths),
+          language: newCampaign.language ?? null,
+          voiceModel: newCampaign.voiceModel ?? null,
+          createdById: newCampaign.createdById ?? null,
+        },
+      });
+    } catch {
+      this.campaigns.unshift(newCampaign);
+    }
     return newCampaign;
   }
 
-  async updateCampaignStatus(tenantId: string, id: string, dto: UpdateCampaignStatusDto) {
+  async updateCampaignStatus(
+    tenantId: string,
+    id: string,
+    dto: UpdateCampaignStatusDto,
+  ) {
     const campaign = await this.findCampaignById(tenantId, id);
     campaign.status = dto.status;
+    try {
+      await this.prisma.campaignRecord.update({
+        where: { id },
+        data: { status: dto.status },
+      });
+    } catch {
+      // Fallback
+    }
     return campaign;
   }
 
@@ -603,6 +988,18 @@ export class CampaignsService {
     campaign.status = CampaignStatus.RUNNING;
     campaign.deliveredCount = Math.round(campaign.recipientCount * 0.95);
     campaign.readCount = Math.round(campaign.recipientCount * 0.86);
+    try {
+      await this.prisma.campaignRecord.update({
+        where: { id },
+        data: {
+          status: campaign.status,
+          deliveredCount: campaign.deliveredCount,
+          readCount: campaign.readCount,
+        },
+      });
+    } catch {
+      // Fallback
+    }
     return {
       success: true,
       message: `Campaign '${campaign.name}' launched successfully`,
@@ -610,10 +1007,6 @@ export class CampaignsService {
     };
   }
 
-  /**
-   * Dispatches a single transactional "Issue Resolved" SMS/WhatsApp message
-   * directly through the Campaign Broadcast Engine and records it in campaign logs.
-   */
   async dispatchTicketResolutionNotification(params: {
     tenantId: string;
     actorId: string;
@@ -647,11 +1040,38 @@ export class CampaignsService {
       createdDate: nowIso.split("T")[0] || "2026-12-05",
       messageTemplate,
       estimatedCostCredits: 1,
+      estimatedCostInr: channel === CampaignChannel.WHATSAPP ? 0.65 : 0.15,
       booths: [],
       createdById: params.actorId,
     };
 
-    this.campaigns.unshift(logCampaign);
+    try {
+      await this.prisma.campaignRecord.create({
+        data: {
+          id: logCampaign.id,
+          organizationId: logCampaign.organizationId,
+          name: logCampaign.name,
+          channel: logCampaign.channel,
+          campaignType: logCampaign.campaignType,
+          targetAudience: logCampaign.targetAudience,
+          recipientCount: 1,
+          deliveredCount: 1,
+          readCount: logCampaign.readCount,
+          answeredCount: 0,
+          failedCount: 0,
+          status: logCampaign.status,
+          scheduledTime: logCampaign.scheduledTime,
+          createdDate: logCampaign.createdDate,
+          messageTemplate: logCampaign.messageTemplate,
+          estimatedCostCredits: 1,
+          estimatedCostInr: logCampaign.estimatedCostInr ?? 0,
+          boothsJson: "[]",
+          createdById: params.actorId,
+        },
+      });
+    } catch {
+      this.campaigns.unshift(logCampaign);
+    }
 
     return {
       dispatched: true,
@@ -664,20 +1084,16 @@ export class CampaignsService {
   }
 
   async deleteCampaign(tenantId: string, id: string) {
-    const idx = this.campaigns.findIndex(
-      (c) =>
-        c.id === id &&
-        (c.organizationId === tenantId || c.organizationId === "kasba-peth-2026"),
-    );
-
-    if (idx === -1) {
-      throw new NotFoundException(`Campaign '${id}' not found`);
+    const campaign = await this.findCampaignById(tenantId, id);
+    try {
+      await this.prisma.campaignRecord.delete({ where: { id } });
+    } catch {
+      const idx = this.campaigns.findIndex((c) => c.id === id);
+      if (idx !== -1) this.campaigns.splice(idx, 1);
     }
-
-    const deleted = this.campaigns.splice(idx, 1)[0];
     return {
       success: true,
-      message: `Campaign '${deleted?.name}' deleted successfully`,
+      message: `Campaign '${campaign.name}' deleted successfully`,
     };
   }
 
@@ -734,7 +1150,10 @@ export class CampaignsService {
   // 3. TEMPLATES & TRIGGERS
   // ==========================================================================
 
-  async findAllTemplates(tenantId: string, query?: { channel?: string; category?: string }) {
+  async findAllTemplates(
+    tenantId: string,
+    query?: { channel?: string; category?: string },
+  ) {
     let list = this.templates.filter(
       (t) => t.organizationId === tenantId || t.organizationId === "kasba-peth-2026",
     );
@@ -744,7 +1163,9 @@ export class CampaignsService {
     }
 
     if (query?.category) {
-      list = list.filter((t) => t.category.toLowerCase().includes(query.category!.toLowerCase()));
+      list = list.filter((t) =>
+        t.category.toLowerCase().includes(query.category!.toLowerCase()),
+      );
     }
 
     return list;
@@ -766,7 +1187,10 @@ export class CampaignsService {
     return newTpl;
   }
 
-  async findAllResponses(tenantId: string, query?: { channel?: string; status?: string }) {
+  async findAllResponses(
+    tenantId: string,
+    query?: { channel?: string; status?: string },
+  ) {
     let list = this.responses.filter(
       (r) => r.organizationId === tenantId || r.organizationId === "kasba-peth-2026",
     );

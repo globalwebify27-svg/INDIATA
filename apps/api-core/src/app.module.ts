@@ -27,6 +27,8 @@ import { VoiceSyncModule } from "./modules/voice-sync/voice-sync.module";
 import { AiAssistantModule } from "./modules/ai-assistant/ai-assistant.module";
 import { NewVoterRegistrationsModule } from "./modules/new-voter-registrations/new-voter-registrations.module";
 import { SuperAdminModule } from "./modules/superadmin/superadmin.module";
+import { PlatformSettingsModule } from "./modules/platform-settings/platform-settings.module";
+import { NotificationsControlModule } from "./modules/notifications-control/notifications-control.module";
 import { JwtAuthGuard } from "./common/guards/jwt-auth.guard";
 import { RolesGuard } from "./common/guards/roles.guard";
 import { FeatureAccessGuard } from "./common/guards/feature-access.guard";
@@ -72,6 +74,8 @@ import { RequestIdMiddleware } from "./common/middleware/request-id.middleware";
     AiAssistantModule,
     NewVoterRegistrationsModule,
     SuperAdminModule,
+    PlatformSettingsModule,
+    NotificationsControlModule,
   ],
   providers: [
     // Deny-by-default global JWT authentication guard

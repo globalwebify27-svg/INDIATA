@@ -168,7 +168,7 @@ export function Header({
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search organizations, audits... (⌘K)"
+            placeholder="Search candidates, distributors, audits... (⌘K)"
             className="w-full pl-9 pr-12 py-1.5 text-xs rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] bg-[#F3F8FD] dark:bg-[#072439] text-[#010627] dark:text-[#F5F6F6] placeholder:text-[#717785] dark:placeholder:text-[#94A3B8] focus:outline-none focus:border-[#2087FE] focus:ring-2 focus:ring-[#2087FE]/10 transition-colors truncate"
           />
           <div className="absolute right-2 top-2 flex items-center gap-0.5 pointer-events-none text-[10px] text-[#717785] dark:text-[#94A3B8] font-mono bg-[#E0EDFE] dark:bg-[#062237] px-1.5 py-0.5 rounded border border-[#ACB9D1] dark:border-[#0e3554] flex-shrink-0">

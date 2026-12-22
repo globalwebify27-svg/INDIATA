@@ -42,3 +42,25 @@ export const UpdatePartnerStoreConfigSchema = z.object({
 export type UpdatePartnerStoreConfigDto = z.infer<
   typeof UpdatePartnerStoreConfigSchema
 >;
+
+export const CreateSubscriptionPlanSchema = z.object({
+  code: z.string().trim().min(2).max(48).optional(),
+  name: z.string().trim().min(2, "Plan name is required").max(120),
+  category: z.enum(["TRIAL", "OFFICE", "ELECTION"]),
+  planType: z.nativeEnum(PlanType).default(PlanType.OFFICE_1M),
+  durationDays: z.coerce.number().int().min(1).max(1825).default(30),
+  priceInr: z.coerce.number().min(0).default(0),
+  maxKaryakartas: z.coerce.number().int().min(1).max(50000).default(250),
+  aiIncluded: z.boolean().default(false),
+  aiCreditsPool: z.coerce.number().int().min(0).default(0),
+  aiSeatsLimit: z.coerce.number().int().min(0).default(0),
+  features: z.array(z.string().trim().min(1)).default([]),
+  isPopular: z.boolean().default(false),
+  isActive: z.boolean().default(true),
+  sortOrder: z.coerce.number().int().default(10),
+});
+
+export type CreateSubscriptionPlanDto = z.infer<typeof CreateSubscriptionPlanSchema>;
+
+export const UpdateSubscriptionPlanSchema = CreateSubscriptionPlanSchema.partial();
+export type UpdateSubscriptionPlanDto = z.infer<typeof UpdateSubscriptionPlanSchema>;
