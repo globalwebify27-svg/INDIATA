@@ -18,15 +18,18 @@ import {
 import { DistributorStatus } from "@rajtantra/common-types";
 import { useDistributorAuth } from "../context/distributor-auth-context";
 import { Badge } from "@rajtantra/ui/feedback";
+import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";
 
 interface DistributorSidebarProps {
   collapsed?: boolean;
+  counts: { activeCandidates: number | null; openEnquiries: number | null } | null;
   onToggleCollapse?: () => void;
   onCloseMobile?: () => void;
 }
 
 export function DistributorSidebar({
   collapsed = false,
+  counts,
   onToggleCollapse: _onToggleCollapse,
   onCloseMobile,
 }: DistributorSidebarProps) {
@@ -52,7 +55,7 @@ export function DistributorSidebar({
           label: "All Candidates",
           href: "/distributor/candidates",
           icon: Users,
-          badge: "4 Active",
+          badge: IS_DEV_PREVIEW ? "4 Active" : `${counts?.activeCandidates ?? "—"} Active`,
         },
         {
           label: "Add Candidate",
@@ -64,7 +67,7 @@ export function DistributorSidebar({
           label: "Generated Enquiries",
           href: "/distributor/enquiries",
           icon: FileQuestion,
-          badge: "3 Open",
+          badge: IS_DEV_PREVIEW ? "3 Open" : `${counts?.openEnquiries ?? "—"} Open`,
         },
       ],
     },
@@ -152,15 +155,15 @@ export function DistributorSidebar({
           {/* Distributor Franchise Identification Pill */}
           <div className="mt-3.5 p-2.5 rounded-xl bg-[#0B101A] border border-[#29364A] text-slate-300">
             <div className="flex items-center justify-between text-xs font-semibold text-slate-200 mb-1">
-              <span className="truncate">{distributor?.name || "Maharashtra Western"}</span>
+              <span className="truncate">{distributor?.name || "—"}</span>
               <span className="text-[10px] font-mono font-bold text-[#2087FE]">
-                {distributor?.distributorCode || "DIS-101"}
+                {distributor?.distributorCode || "—"}
               </span>
             </div>
             <div className="flex items-center justify-between text-[11px] text-slate-400">
-              <span>{distributor?.territory || "Pune Metro"}</span>
+              <span>{distributor?.territory || "—"}</span>
               <Badge variant="success" size="sm">
-                {distributor?.status || "ACTIVE"}
+                {distributor?.status || "—"}
               </Badge>
             </div>
           </div>
@@ -172,16 +175,16 @@ export function DistributorSidebar({
         <div className="py-2 flex justify-center border-b border-[#29364A]/40">
           <div className="relative group">
             <div className="w-9 h-9 rounded-xl bg-[#0B101A] border border-[#29364A] flex items-center justify-center font-mono font-bold text-[10px] text-[#2087FE] cursor-pointer">
-              {distributor?.distributorCode?.slice(-3) || "101"}
+              {distributor?.distributorCode?.slice(-3) || "—"}
             </div>
             {/* Tooltip */}
             <div
               role="tooltip"
               className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-3.5 z-50 whitespace-nowrap rounded-xl bg-[#0B101A] border border-[#29364A] text-white p-3 text-xs font-semibold shadow-xl opacity-0 transition-opacity duration-150 group-hover:opacity-100"
             >
-              <p className="font-bold text-slate-100">{distributor?.name || "Maharashtra Western"}</p>
+              <p className="font-bold text-slate-100">{distributor?.name || "—"}</p>
               <p className="text-[11px] text-slate-400 font-normal">
-                {distributor?.distributorCode || "DIS-101"} • {distributor?.territory || "Pune Metro"}
+                {distributor?.distributorCode || "—"} • {distributor?.territory || "—"}
               </p>
               <div className="absolute right-full top-1/2 -translate-y-1/2 border-4 border-transparent border-r-[#0B101A]" />
             </div>

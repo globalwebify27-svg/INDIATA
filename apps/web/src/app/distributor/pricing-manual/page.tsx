@@ -221,7 +221,7 @@ export default function PricingManualPage() {
   return (
     <DistributorLayout
       title="Commercial Pricing Manual & Catalog"
-      subtitle="Official Super Admin rate card and franchise margin planning guide (Strictly Read-Only)"
+      subtitle="Reference rate card and franchise margin planning guide (Strictly Read-Only)"
     >
       <div className="space-y-6">
         {/* Read-Only Governance Notice */}
@@ -229,9 +229,9 @@ export default function PricingManualPage() {
           <Lock className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
           <div className="text-xs text-amber-900 dark:text-amber-200 space-y-1">
             <div className="font-bold flex items-center gap-2">
-              <span>Central Super Admin Price Book (Read-Only Enforcement)</span>
+              <span>Distributor Pricing Reference (Read-Only)</span>
               <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300 font-medium">
-                Live Catalog Synced
+                Reference Pricing
               </span>
             </div>
             <p>

@@ -124,7 +124,7 @@ export default function DistributorDashboardPage() {
   return (
     <DistributorLayout
       title="Distributor Operations Center"
-      subtitle={`Franchise ID: ${distributor?.distributorCode || "DIS-101"}`}
+      subtitle={`Franchise ID: ${distributor?.distributorCode || "—"}`}
     >
       {(loading || error) && <p role="status" className="text-sm">{loading ? "Loading dashboard?" : error}</p>}
       <div className="space-y-6">
@@ -136,11 +136,11 @@ export default function DistributorDashboardPage() {
                 DISTRIBUTOR FRANCHISE ACTIVE
               </span>
               <span className="text-xs text-slate-400">
-                Tenant ID: {distributor?.distributorCode || "DIS-101"}
+                Tenant ID: {distributor?.distributorCode || "—"}
               </span>
             </div>
             <h2 className="text-xl font-bold">
-              Welcome, {distributor?.name || "Maharashtra Western Agency"}
+              Welcome, {distributor?.name || "—"}
             </h2>
             <p className="text-xs text-slate-300 mt-1 max-w-xl">
               You are managing candidates and service enquiries across any area without territorial restrictions.
@@ -205,7 +205,7 @@ export default function DistributorDashboardPage() {
                 Onboarded Candidates
               </h3>
               <p className="text-xs text-slate-600 dark:text-[#94A3B8] mt-0.5">
-                Candidates onboarded under distributor {distributor?.distributorCode || "DIS-101"} ({candidates.length} total)
+                Candidates onboarded under distributor {distributor?.distributorCode || "—"} ({candidates.length} total)
               </p>
             </div>
             <Link

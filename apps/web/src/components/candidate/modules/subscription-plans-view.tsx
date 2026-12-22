@@ -29,6 +29,8 @@ import {
 } from "lucide-react";
 import { useToast } from "@/context/toast-context";
 import { appendCandidateAuditEvent } from "@/lib/audit-sync";
+import { useAuth } from "@/context/auth-context";
+import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";
 import { apiFetch } from "@/lib/api-client";
 import {
   ELECTION_TYPE_OPTIONS,
@@ -45,6 +47,7 @@ import {
 
 interface PlanItem {
   id: string;
+  planType?: string;
   module: "ELECTION" | "OFFICE";
   name: string;
   durationLabel: string;
@@ -54,6 +57,30 @@ interface PlanItem {
   popular: boolean;
   pricingStatus: "CUSTOM_QUOTE" | "CONFIGURED_TERMS";
   features: string[];
+}
+
+interface CatalogPlan {
+  id: string;
+  category: string;
+  planType: string;
+  name: string;
+  durationDays: number;
+  aiIncluded: boolean;
+  isPopular: boolean;
+  isActive: boolean;
+  features: string[];
+}
+
+type LiveRequest = Omit<SubscriptionRequestRecord, "submittedAt"> & {
+  organizationId: string;
+  createdAt: string;
+};
+
+function displayRequest(request: LiveRequest): SubscriptionRequestRecord {
+  return {
+    ...request,
+    submittedAt: new Date(request.createdAt).toLocaleString("en-IN"),
+  };
 }
 
 interface TutorialItem {
@@ -183,19 +210,21 @@ function SearchableDropdown({
 
 export function SubscriptionPlansView() {
   const { showToast } = useToast();
+  const { user } = useAuth();
+  const organizationId = user?.organizationId;
   const supportPhone = "+91 98220 99000";
 
   // Editable 5-Field Cascading Context Bar State
-  const [candidateName, setCandidateName] = useState("Adv. Vikram Patil");
-  const [partyName, setPartyName] = useState("Rashtriya Vikas Morcha");
-  const [selectedState, setSelectedState] = useState<string>("Maharashtra");
-  const [selectedElection, setSelectedElection] = useState<string>("Lok Sabha General Elections");
+  const [candidateName, setCandidateName] = useState(IS_DEV_PREVIEW ? "Adv. Vikram Patil" : "");
+  const [partyName, setPartyName] = useState(IS_DEV_PREVIEW ? "Rashtriya Vikas Morcha" : "");
+  const [selectedState, setSelectedState] = useState<string>(IS_DEV_PREVIEW ? "Maharashtra" : "");
+  const [selectedElection, setSelectedElection] = useState<string>(IS_DEV_PREVIEW ? "Lok Sabha General Elections" : "");
   const [selectedConstituency, setSelectedConstituency] = useState<string>(
-    "34 - Pune Parliamentary Constituency"
+    IS_DEV_PREVIEW ? "34 - Pune Parliamentary Constituency" : ""
   );
 
   // Optional referral tag (pre-populated if candidate signed up via distributor)
-  const linkedReferral = {
+  const previewReferral = {
     distributorId: "DIS-101",
     distributorName: "MahaMedia Political Solutions Pvt Ltd",
     referralCode: "DIST-MH-101",
@@ -203,14 +232,21 @@ export function SubscriptionPlansView() {
 
   // Partner Store Config synced from Super Admin
   const [storeConfig, setStoreConfig] = useState<PartnerStoreConfig>(
-    DEFAULT_PARTNER_STORE_CONFIG
+    IS_DEV_PREVIEW ? DEFAULT_PARTNER_STORE_CONFIG : {
+      storeBaseUrl: "", evmDemoUrl: "", voterKioskUrl: "", merchandiseUrl: "", printerOrderPhone: "",
+    }
   );
 
   // Subscription State synced across portals
   const [subscriptionStatus, setSubscriptionStatus] = useState<
-    "PENDING" | "ACTIVE" | "DECLINED" | "EXPIRED" | "NO_REQUEST"
-  >("PENDING");
+    "PENDING" | "ACTIVE" | "DECLINED" | "EXPIRED" | "NO_REQUEST" | "UNAVAILABLE" | "LOADING"
+  >(IS_DEV_PREVIEW ? "NO_REQUEST" : "LOADING");
   const [currentRequest, setCurrentRequest] = useState<SubscriptionRequestRecord | null>(null);
+
+  const [catalog, setCatalog] = useState<CatalogPlan[] | null>(null);
+  const [catalogLoading, setCatalogLoading] = useState(!IS_DEV_PREVIEW);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const linkedReferral = IS_DEV_PREVIEW ? previewReferral : currentRequest;
 
   const [selectedModule, setSelectedModule] = useState<"ELECTION" | "OFFICE">("ELECTION");
   const [selectedPlanForReview, setSelectedPlanForReview] = useState<PlanItem | null>(null);
@@ -222,41 +258,67 @@ export function SubscriptionPlansView() {
   >("ALL");
   const [showComparisonMatrix, setShowComparisonMatrix] = useState(false);
 
-  // Sync from local cross-portal store + optional backend API
   useEffect(() => {
+    if (!IS_DEV_PREVIEW) return;
     const syncState = () => {
-      const list = loadSubscriptionRequests();
-      const own =
-        list.find((r) => r.candidateName.toLowerCase() === candidateName.toLowerCase()) ||
-        list[0] ||
-        null;
-      if (own) {
-        setCurrentRequest(own);
-        setSubscriptionStatus(own.status);
-      }
+      const own = loadSubscriptionRequests().find(
+        (request) => request.candidateName.toLowerCase() === candidateName.toLowerCase(),
+      );
+      setCurrentRequest(own ?? null);
+      setSubscriptionStatus(own?.status ?? "NO_REQUEST");
       setStoreConfig(loadPartnerStoreConfig());
     };
-
     syncState();
     window.addEventListener(SUBSCRIPTION_UPDATED_EVENT, syncState);
     window.addEventListener("storage", syncState);
-
-    // Non-blocking backend hydration when token is active
-    apiFetch<PartnerStoreConfig>("/subscriptions/store-config")
-      .then((res) => {
-        if (res?.success && res.data) {
-          setStoreConfig((prev) => ({ ...prev, ...res.data }));
-        }
-      })
-      .catch(() => {
-        // Offline / local fallback handled cleanly
-      });
-
     return () => {
       window.removeEventListener(SUBSCRIPTION_UPDATED_EVENT, syncState);
       window.removeEventListener("storage", syncState);
     };
   }, [candidateName]);
+
+  useEffect(() => {
+    if (IS_DEV_PREVIEW || !organizationId) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    setCurrentRequest(null);
+    setSubscriptionStatus("LOADING");
+    setCatalog(null);
+    setCatalogLoading(true);
+    void Promise.allSettled([
+      apiFetch<{ currentRequest: LiveRequest | null }>("/subscriptions/requests/current", { signal }),
+      apiFetch<CatalogPlan[]>("/subscriptions/plans", { signal }),
+      apiFetch<PartnerStoreConfig>("/subscriptions/store-config", { signal }),
+    ]).then(([requestResult, planResult, storeResult]) => {
+      if (signal.aborted) return;
+
+      const request = requestResult.status === "fulfilled" && requestResult.value.success
+        ? requestResult.value.data?.currentRequest
+        : undefined;
+      if (request === null) {
+        setSubscriptionStatus("NO_REQUEST");
+      } else if (request?.organizationId === organizationId) {
+        setCurrentRequest(displayRequest(request));
+        setSubscriptionStatus(request.status);
+      } else {
+        setSubscriptionStatus("UNAVAILABLE");
+      }
+
+      if (planResult.status === "fulfilled" && planResult.value.success && Array.isArray(planResult.value.data)) {
+        setCatalog(planResult.value.data.filter((plan) => plan.isActive && !plan.id.startsWith("default-")));
+      }
+      setCatalogLoading(false);
+
+      if (storeResult.status === "fulfilled" && storeResult.value.success && storeResult.value.data) {
+        setStoreConfig(storeResult.value.data);
+      }
+    });
+    return () => controller.abort();
+  }, [organizationId]);
+
+  useEffect(() => {
+    if (!IS_DEV_PREVIEW && user?.name) setCandidateName((value) => value || user.name);
+  }, [user?.name]);
 
   const availableConstituencies = useMemo(
     () => getConstituenciesForSelection(selectedState, selectedElection),
@@ -274,7 +336,7 @@ export function SubscriptionPlansView() {
   };
 
   // Available plans by module (Office Module updated to 1 Month and 12 Months)
-  const currentPlans: PlanItem[] =
+  const previewPlans: PlanItem[] =
     selectedModule === "ELECTION"
       ? [
           {
@@ -405,6 +467,23 @@ export function SubscriptionPlansView() {
           },
         ];
 
+  const currentPlans: PlanItem[] = IS_DEV_PREVIEW
+    ? previewPlans
+    : (catalog ?? [])
+        .filter((plan) => plan.category === selectedModule)
+        .map((plan) => ({
+          id: plan.id,
+          module: selectedModule,
+          planType: plan.planType,
+          name: plan.name,
+          durationLabel: `${plan.durationDays} days`,
+          hasAiMode: plan.aiIncluded,
+          tagline: plan.aiIncluded ? "AI Mode included" : "Without AI Mode",
+          popular: plan.isPopular,
+          pricingStatus: selectedModule === "ELECTION" ? "CUSTOM_QUOTE" : "CONFIGURED_TERMS",
+          features: plan.features,
+        }));
+
   // Tutorials data (1 intro demo + 5 module walkthroughs)
   const tutorials: TutorialItem[] = [
     {
@@ -522,64 +601,61 @@ export function SubscriptionPlansView() {
     setShowReviewModal(true);
   };
 
-  const handleConfirmSubmitRequest = () => {
-    if (!selectedPlanForReview) return;
-
-    const created = submitCandidateSubscriptionRequest({
-      candidateName,
-      partyName,
+  const handleConfirmSubmitRequest = async () => {
+    if (!selectedPlanForReview || isSubmitting) return;
+    const draft = {
+      candidateName: candidateName.trim(),
+      partyName: partyName.trim(),
       state: selectedState,
       electionType: selectedElection,
       constituency: selectedConstituency,
       module: selectedPlanForReview.module,
       planName: selectedPlanForReview.name,
+      planType: selectedPlanForReview.planType,
       durationLabel: selectedPlanForReview.durationLabel,
       durationMonths: selectedPlanForReview.durationMonths,
       hasAiMode: selectedPlanForReview.hasAiMode,
-      distributorId: linkedReferral.distributorId,
-      distributorName: linkedReferral.distributorName,
-      referralCode: linkedReferral.referralCode,
-    });
-
-    // Non-blocking backend sync
-    apiFetch("/subscriptions/requests", {
-      method: "POST",
-      body: JSON.stringify({
-        candidateName,
-        partyName,
-        state: selectedState,
-        electionType: selectedElection,
-        constituency: selectedConstituency,
-        module: selectedPlanForReview.module,
-        planName: selectedPlanForReview.name,
-        durationLabel: selectedPlanForReview.durationLabel,
-        durationMonths: selectedPlanForReview.durationMonths ?? null,
-        hasAiMode: selectedPlanForReview.hasAiMode,
-        distributorId: linkedReferral.distributorId,
-        distributorName: linkedReferral.distributorName,
-        referralCode: linkedReferral.referralCode,
-      }),
-    }).catch(() => {
-      // Cross-portal local sync remains active
-    });
+    };
+    let created: SubscriptionRequestRecord;
+    if (IS_DEV_PREVIEW) {
+      created = submitCandidateSubscriptionRequest({ ...draft, ...previewReferral });
+    } else {
+      if (!organizationId) return;
+      setIsSubmitting(true);
+      try {
+        const result = await apiFetch<LiveRequest>("/subscriptions/requests", {
+          method: "POST",
+          body: JSON.stringify(draft),
+        });
+        if (!result.success || !result.data?.referenceId || result.data.organizationId !== organizationId) {
+          throw new Error("The server did not confirm this subscription request.");
+        }
+        created = displayRequest(result.data);
+      } catch (error) {
+        showToast("error", "Request Submission Failed", error instanceof Error ? error.message : "Unable to submit the request.");
+        return;
+      } finally {
+        setIsSubmitting(false);
+      }
+    }
 
     appendCandidateAuditEvent({
       module: "Subscription Plans",
       action: "SUBMIT_SUBSCRIPTION_REQUEST",
-      operationDescription: `Submitted ${selectedPlanForReview.name} request (${created.referenceId})`,
+      operationDescription: `Submitted ${draft.planName} request (${created.referenceId})`,
       relatedRecord: `${selectedConstituency} (${selectedState})`,
       auditType: "LOGIN_SECURITY",
       feedTag: "SYSTEM",
-      details: `Election: ${selectedElection} • Referral: ${linkedReferral.referralCode}`,
+      details: `Election: ${selectedElection}`,
     });
 
     setCurrentRequest(created);
-    setSubscriptionStatus("PENDING");
+    setSubscriptionStatus(created.status);
     setShowReviewModal(false);
     showToast(
       "success",
       "Request Submitted to Super Admin",
-      `Subscription request (${created.referenceId}) for "${selectedPlanForReview.name}" is now awaiting Super Admin approval.`
+      `Subscription request (${created.referenceId}) for "${draft.planName}" is now awaiting Super Admin approval.`
     );
   };
 
@@ -633,6 +709,9 @@ export function SubscriptionPlansView() {
           <div className="flex flex-wrap items-center gap-2.5">
             <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#1B2638] text-xs">
               <span className="text-slate-500 dark:text-[#94A3B8] font-medium">Status:</span>
+              {(subscriptionStatus === "LOADING" || subscriptionStatus === "UNAVAILABLE") && (
+                <span role="status">{subscriptionStatus === "LOADING" ? "Loading request status" : "Request status unavailable"}</span>
+              )}
               {subscriptionStatus === "ACTIVE" && (
                 <span className="inline-flex items-center gap-1 font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-100/80 dark:bg-emerald-950/80 px-2 py-0.5 rounded-md">
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
@@ -1060,8 +1139,8 @@ export function SubscriptionPlansView() {
             </h2>
             <p className="text-xs text-slate-500 dark:text-[#94A3B8]">
               {selectedModule === "ELECTION"
-                ? "Valid from confirmed activation date up to Election End Date + 15 Days."
-                : "Choose your desired subscription duration (1 Month or 12 Months) with AI Mode choice."}
+                ? "Choose a plan for your election jurisdiction."
+                : "Choose an office subscription from the available plans."}
             </p>
           </div>
 
@@ -1094,6 +1173,11 @@ export function SubscriptionPlansView() {
             selectedModule === "ELECTION" ? "md:grid-cols-2" : "md:grid-cols-2 lg:grid-cols-4"
           } gap-4`}
         >
+          {!IS_DEV_PREVIEW && currentPlans.length === 0 && (
+            <p className="text-xs text-slate-500 dark:text-[#94A3B8]" role="status">
+              {catalogLoading ? "Loading plans…" : catalog ? "No active plans in this module." : "The plan catalog could not be loaded."}
+            </p>
+          )}
           {currentPlans.map((plan) => (
             <div
               key={plan.id}
@@ -1190,7 +1274,7 @@ export function SubscriptionPlansView() {
                 Comprehensive Feature Comparison
               </h3>
               <p className="text-xs text-slate-500 dark:text-[#94A3B8]">
-                Cross-module comparison between Election and Office (1M / 12M) suites.
+                Cross-module comparison of available Election and Office plans.
               </p>
             </div>
             <button
@@ -1202,6 +1286,7 @@ export function SubscriptionPlansView() {
             </button>
           </div>
 
+          {IS_DEV_PREVIEW ? (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
@@ -1243,6 +1328,32 @@ export function SubscriptionPlansView() {
               </tbody>
             </table>
           </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs text-left whitespace-nowrap">
+                <thead>
+                  <tr className="bg-slate-50 dark:bg-[#1B2638]">
+                    <th className="px-4 py-2.5">Plan</th>
+                    <th className="px-4 py-2.5">Module</th>
+                    <th className="px-4 py-2.5">Duration</th>
+                    <th className="px-4 py-2.5">AI Mode</th>
+                    <th className="px-4 py-2.5">Included Features</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-[#29364A]">
+                  {(catalog ?? []).filter((plan) => plan.category === "ELECTION" || plan.category === "OFFICE").map((plan) => (
+                    <tr key={plan.id}>
+                      <td className="px-4 py-2.5 font-semibold">{plan.name}</td>
+                      <td className="px-4 py-2.5">{plan.category}</td>
+                      <td className="px-4 py-2.5">{plan.durationDays} days</td>
+                      <td className="px-4 py-2.5">{plan.aiIncluded ? "Included" : "—"}</td>
+                      <td className="px-4 py-2.5">{plan.features.join(" • ") || "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       )}
 
@@ -1322,7 +1433,7 @@ export function SubscriptionPlansView() {
                   {isPhoneOnly ? (
                     <div className="flex items-center gap-1.5">
                       <a
-                        href={`tel:${storeConfig.printerOrderPhone.replace(/\s+/g, "")}`}
+                        href={storeConfig.printerOrderPhone ? `tel:${storeConfig.printerOrderPhone.replace(/\s+/g, "")}` : undefined}
                         className="flex-1 py-2 px-2.5 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-xl text-xs transition-colors shadow-xs flex items-center justify-center gap-1.5"
                       >
                         <Phone className="w-3.5 h-3.5 shrink-0" />
@@ -1333,6 +1444,7 @@ export function SubscriptionPlansView() {
                       <button
                         type="button"
                         onClick={() => handleCopyPhone(storeConfig.printerOrderPhone)}
+                        disabled={!storeConfig.printerOrderPhone}
                         title="Copy Order Phone Number"
                         className="p-2 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 hover:bg-amber-100 cursor-pointer shrink-0"
                       >
@@ -1362,7 +1474,7 @@ export function SubscriptionPlansView() {
             Looking for bulk campaign kits, volunteer caps, badges, or custom collateral?
           </div>
           <a
-            href={storeConfig.storeBaseUrl}
+            href={storeConfig.storeBaseUrl || undefined}
             target="_blank"
             rel="noopener noreferrer"
             className="flex items-center gap-1.5 px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition-colors shadow-xs shrink-0"
@@ -1578,11 +1690,11 @@ export function SubscriptionPlansView() {
                     {selectedConstituency}
                   </span>
                 </div>
-                {linkedReferral.referralCode && (
+                {linkedReferral?.referralCode && (
                   <div className="flex justify-between items-center gap-2 pt-1.5 border-t border-slate-200 dark:border-[#29364A]">
                     <span className="text-slate-500">Referral Tag:</span>
                     <span className="px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 font-bold text-[11px]">
-                      {linkedReferral.distributorName} ({linkedReferral.referralCode})
+                      {linkedReferral?.distributorName} ({linkedReferral?.referralCode})
                     </span>
                   </div>
                 )}
@@ -1590,7 +1702,7 @@ export function SubscriptionPlansView() {
 
               <div className="p-3 bg-blue-50/70 dark:bg-blue-950/30 rounded-xl border border-blue-100 dark:border-blue-900/50 text-[11px] text-blue-900 dark:text-blue-200 leading-relaxed">
                 <strong>Multi-Portal Routing:</strong> Submitting sends this request directly to the{" "}
-                <strong>Super Admin Queue</strong> for activation{linkedReferral.referralCode ? " and updates your linked Distributor's read-only tracker" : ""}.
+                <strong>Super Admin Queue</strong> for activation{linkedReferral?.referralCode ? " and updates your linked Distributor's read-only tracker" : ""}.
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-[#29364A]">
@@ -1604,9 +1716,10 @@ export function SubscriptionPlansView() {
                 <button
                   type="button"
                   onClick={handleConfirmSubmitRequest}
+                  disabled={isSubmitting}
                   className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs shadow-xs cursor-pointer"
                 >
-                  Confirm &amp; Submit Request
+                  {isSubmitting ? "Submitting…" : "Confirm & Submit Request"}
                 </button>
               </div>
             </div>

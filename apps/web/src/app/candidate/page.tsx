@@ -393,8 +393,8 @@ export default function CandidateWarRoomDashboard() {
 
   // Dynamic subscription-aware heading (Office Use vs Election Use)
   const [subscriptionPlanType, setSubscriptionPlanType] = useState<string>("ELECTION_MODULE");
-  const [orgDisplayName, setOrgDisplayName] = useState<string>(ELECTION_META.electionName);
-  const [orgConstituencyName, setOrgConstituencyName] = useState<string>(ELECTION_META.constituency);
+  const [orgDisplayName, setOrgDisplayName] = useState<string>(IS_DEV_PREVIEW ? ELECTION_META.electionName : "War Room");
+  const [orgConstituencyName, setOrgConstituencyName] = useState<string>(IS_DEV_PREVIEW ? ELECTION_META.constituency : "—");
 
   // Live database metrics (defaults to preview values ONLY in IS_DEV_PREVIEW mode; 0 for real empty orgs)
   const [liveVoterStats, setLiveVoterStats] = useState<any>(null);
@@ -402,6 +402,7 @@ export default function CandidateWarRoomDashboard() {
   const [liveBoothStats, setLiveBoothStats] = useState<any>(null);
   const [liveWorkforce, setLiveWorkforce] = useState<any[] | null>(null);
   const [liveTicketStats, setLiveTicketStats] = useState<any>(null);
+  const [pendingCorrections, setPendingCorrections] = useState<number | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -411,7 +412,7 @@ export default function CandidateWarRoomDashboard() {
       if (typeof window !== "undefined" && !localStorage.getItem("rajtantra_access_token")) {
         return;
       }
-      const [orgRes, voterStatsRes, boothsRes, boothStatsRes, workforceRes, ticketStatsRes] =
+      const [orgRes, voterStatsRes, boothsRes, boothStatsRes, workforceRes, ticketStatsRes, correctionRes] =
         await Promise.allSettled([
           apiFetch<any>("/organizations/current", { signal: ctrl.signal }),
           apiFetch<any>("/voters/stats", { signal: ctrl.signal }),
@@ -419,6 +420,9 @@ export default function CandidateWarRoomDashboard() {
           apiFetch<any>("/booths/stats", { signal: ctrl.signal }),
           apiFetch<any>("/booths/workforce", { signal: ctrl.signal }),
           apiFetch<any>("/tickets/stats", { signal: ctrl.signal }),
+          apiFetch<{ meta: { total: number } }>("/surveys/corrections/list?status=PENDING_WAR_ROOM&limit=1", {
+            signal: ctrl.signal,
+          }),
         ]);
 
       if (!active || ctrl.signal.aborted) return;
@@ -439,7 +443,7 @@ export default function CandidateWarRoomDashboard() {
           } else if (et.includes("LOK")) {
             setOrgDisplayName(`${org.constituencyName || ""} • Lok Sabha War Room`.trim());
           } else {
-            setOrgDisplayName(org.name || ELECTION_META.electionName);
+            setOrgDisplayName(org.name || "War Room");
           }
         }
       }
@@ -493,6 +497,10 @@ export default function CandidateWarRoomDashboard() {
         setLiveWorkforce(rawCadre);
       }
 
+      if (correctionRes.status === "fulfilled" && correctionRes.value.success) {
+        setPendingCorrections(correctionRes.value.data?.meta?.total ?? null);
+      }
+
       if (ticketStatsRes.status === "fulfilled" && ticketStatsRes.value?.data) {
         setLiveTicketStats(ticketStatsRes.value.data);
       }
@@ -532,13 +540,12 @@ export default function CandidateWarRoomDashboard() {
         : useDemo
           ? ELECTION_META.totalBooths
           : 0;
-    const assignedBooths = liveBoothStats
-      ? Number(liveBoothStats.assignedBooths || totalBooths)
-      : liveBoothList
-        ? liveBoothList.filter((b) => b.karyakartas > 0).length
-        : useDemo
-          ? 2038
-          : 0;
+    const assignedBooths = liveWorkforce
+      ? new Set(liveWorkforce
+          .filter((worker) => worker.status === "ACTIVE")
+          .flatMap((worker) => Array.isArray(worker.assignedBooths) ? worker.assignedBooths.map(String) : [])
+        ).size
+      : useDemo ? 2038 : 0;
     const unassignedBooths = Math.max(0, totalBooths - assignedBooths);
     const totalKaryakartas = liveWorkforce
       ? liveWorkforce.length
@@ -585,7 +592,7 @@ export default function CandidateWarRoomDashboard() {
     const resolvedPct =
       totalIssues > 0 ? Math.round((resolvedIssues / totalIssues) * 100) : useDemo ? 89 : 0;
     const boothCoveragePct =
-      totalBooths > 0 ? Math.round((assignedBooths / totalBooths) * 1000) / 10 : useDemo ? 99.6 : 0;
+      totalBooths > 0 ? Math.min(100, Math.round((assignedBooths / totalBooths) * 1000) / 10) : useDemo ? 99.6 : 0;
 
     return {
       totalVoters,
@@ -635,10 +642,11 @@ export default function CandidateWarRoomDashboard() {
 
   // Sync-Gated Recent Activity Feed (Karyakarta entries shown ONLY after DB sync & merge)
   const [recentAuditFeed, setRecentAuditFeed] = useState<AuditEventRecord[]>(() =>
-    SEED_SYNCED_AUDIT_LOGS.filter(isVisibleToCandidateAudit).slice(0, 6)
+    IS_DEV_PREVIEW ? SEED_SYNCED_AUDIT_LOGS.filter(isVisibleToCandidateAudit).slice(0, 6) : []
   );
 
   useEffect(() => {
+    if (!IS_DEV_PREVIEW) return;
     const refreshFeed = () => {
       setRecentAuditFeed(loadSyncedCandidateAuditLogs().slice(0, 6));
     };
@@ -684,7 +692,7 @@ export default function CandidateWarRoomDashboard() {
         badgeColor: "bg-amber-500/20 text-amber-300 border-amber-400/30",
         title: "Pending Voter Update Requests",
         description: "New information collected on-ground by field workers is waiting for candidate admin review.",
-        target: "Target Indicator: 1,240 records pending review",
+        target: `Target Indicator: ${IS_DEV_PREVIEW ? "1,240" : pendingCorrections?.toLocaleString("en-IN") ?? "—"} records pending review`,
         classification: "Classification: Awaiting sync approval",
         actionText: "Review Update Requests ->",
         actionHref: "/candidate/voters",
@@ -695,7 +703,7 @@ export default function CandidateWarRoomDashboard() {
         badgeColor: "bg-cyan-500/20 text-cyan-300 border-cyan-400/30",
         title: "Previous Campaign Coverage",
         description: "Review historical campaign activities and booth coverage recorded in the selected constituency.",
-        target: "Target Indicator: 18 booths covered in records",
+        target: IS_DEV_PREVIEW ? "Target Indicator: 18 booths covered in records" : "Historical coverage unavailable",
         classification: "Classification: Prior election blueprint",
         actionText: "View Historical Strategy ->",
         actionHref: "/candidate/strategy",
@@ -706,13 +714,13 @@ export default function CandidateWarRoomDashboard() {
         badgeColor: "bg-purple-500/20 text-purple-300 border-purple-400/30",
         title: "Voters Without Mobile Numbers",
         description: "Identify voter records where mobile contact information is missing across priority booths.",
-        target: "Target Indicator: 2,450 matching records",
+        target: IS_DEV_PREVIEW ? "Target Indicator: 2,450 matching records" : "Matching record count unavailable",
         classification: "Classification: Incomplete contact roll",
         actionText: "View Filtered Voters ->",
         actionHref: "/candidate/voters",
       },
     ],
-    []
+    [pendingCorrections]
   );
 
   useEffect(() => {
@@ -874,11 +882,28 @@ export default function CandidateWarRoomDashboard() {
     },
   };
 
-  const activeDemographicProfile = LEANING_PROFILES[selectedLeaning];
+  const showConstituencyDemographics = selectedLeaning === "ALL" && Boolean(liveVoterStats);
+  const demographicCount = (value: number | undefined) =>
+    showConstituencyDemographics && typeof value === "number" ? value.toLocaleString("en-IN") : "—";
+  const activeDemographicProfile = IS_DEV_PREVIEW ? LEANING_PROFILES[selectedLeaning] : {
+    label: LEANING_PROFILES[selectedLeaning].label,
+    totalLabel: `Total: ${demographicCount(liveVoterStats?.totalElectors)}`,
+    age: { youth: "—", youthPct: 0, working: "—", workingPct: 0, family: "—", familyPct: 0, senior: "—", seniorPct: 0 },
+    genderRatio: showConstituencyDemographics && liveVoterStats.maleCount > 0
+      ? `${Math.round(liveVoterStats.femaleCount / liveVoterStats.maleCount * 1000)} F/1000 M`
+      : "—",
+    maleCount: demographicCount(liveVoterStats?.maleCount),
+    maleSub: "—",
+    femaleCount: demographicCount(liveVoterStats?.femaleCount),
+    femaleSub: "—",
+    signalTitle: "Field insights",
+    signalText: "No verified demographic insights available.",
+    clusters: [],
+  };
 
   // Community Distribution categories (12 categories total; top 8 shown initially)
   const COMMUNITY_DISTRIBUTION_LIST = useMemo(
-    () => [
+    () => IS_DEV_PREVIEW ? [
       { id: "shg", name: "SHG Members (Bachat Gat)", count: 3, pct: 25, barColor: "bg-teal-500" },
       { id: "coop", name: "Cooperative Societies", count: 2, pct: 17, barColor: "bg-indigo-500" },
       { id: "local", name: "Local Stakeholders", count: 2, pct: 17, barColor: "bg-purple-500" },
@@ -891,7 +916,7 @@ export default function CandidateWarRoomDashboard() {
       { id: "rwa", name: "Housing Society / RWA Guilds", count: 0, pct: 0, barColor: "bg-sky-500" },
       { id: "youth", name: "Youth & Sports Mandals", count: 0, pct: 0, barColor: "bg-rose-500" },
       { id: "senior", name: "Senior Citizen Forums", count: 0, pct: 0, barColor: "bg-orange-500" },
-    ],
+    ] : [],
     []
   );
 
@@ -933,12 +958,14 @@ export default function CandidateWarRoomDashboard() {
 
   // Filtered tasks
   const filteredTasks = useMemo(() => {
+    if (!IS_DEV_PREVIEW) return [];
     if (taskFilter === "ALL") return WAR_ROOM_TASKS;
     return WAR_ROOM_TASKS.filter((t) => t.status === taskFilter);
   }, [taskFilter]);
 
   // Filtered alerts
   const filteredAlerts = useMemo(() => {
+    if (!IS_DEV_PREVIEW) return [];
     if (alertFilter === "ALL") return CRITICAL_ALERTS;
     return CRITICAL_ALERTS.filter((a) => a.severity === alertFilter);
   }, [alertFilter]);
@@ -969,7 +996,7 @@ export default function CandidateWarRoomDashboard() {
 
             <div className="flex items-center gap-2 mt-1 text-xs text-slate-500 dark:text-[#94A3B8] flex-wrap">
               <span className="text-blue-700 dark:text-blue-400 font-semibold">
-                User: {user?.name || "Anand Shinde (Candidate)"} ({user?.role ? user.role.toUpperCase() : "CANDIDATE_ADMIN"})
+                User: {user?.name || "—"} ({user?.role ? user.role.toUpperCase() : "CANDIDATE_ADMIN"})
               </span>
               {subscriptionPlanType.startsWith("OFFICE") && (
                 <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-indigo-950/50 dark:text-indigo-300 dark:border-indigo-800/60">
@@ -2411,7 +2438,7 @@ export default function CandidateWarRoomDashboard() {
           <div className="p-4 bg-slate-50 dark:bg-[#1B2638] rounded-xl border border-slate-200/80 dark:border-[#29364A] space-y-3">
             <div className="flex justify-between font-bold text-slate-900 dark:text-white">
               <span>Social &amp; Demographic Clusters</span>
-              <span className="text-slate-400 text-[11px]">{selectedLeaning === "ALL" ? "Sample Model" : activeDemographicProfile.label}</span>
+              <span className="text-slate-400 text-[11px]">{IS_DEV_PREVIEW && selectedLeaning === "ALL" ? "Sample Model" : activeDemographicProfile.label}</span>
             </div>
 
             <div className="space-y-2 font-medium text-slate-700 dark:text-slate-200">
@@ -2972,27 +2999,27 @@ export default function CandidateWarRoomDashboard() {
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-center text-xs">
             <div className="p-2.5 bg-slate-50 dark:bg-[#1B2638] rounded-xl border border-slate-200 dark:border-[#29364A]">
               <span className="text-[10px] font-bold text-slate-400 dark:text-[#94A3B8] uppercase block">TOTAL TASKS</span>
-              <span className="text-base font-black text-slate-900 dark:text-white block mt-0.5">6</span>
+              <span className="text-base font-black text-slate-900 dark:text-white block mt-0.5">{IS_DEV_PREVIEW ? 6 : "—"}</span>
             </div>
             <div className="p-2.5 bg-blue-50/60 dark:bg-blue-950/40 rounded-xl border border-blue-200 dark:border-blue-800/60">
               <span className="text-[10px] font-bold text-blue-700 dark:text-blue-400 uppercase block">ASSIGNED</span>
-              <span className="text-base font-black text-blue-900 dark:text-blue-300 block mt-0.5">6</span>
+              <span className="text-base font-black text-blue-900 dark:text-blue-300 block mt-0.5">{IS_DEV_PREVIEW ? 6 : "—"}</span>
             </div>
             <div className="p-2.5 bg-cyan-50/60 dark:bg-cyan-950/40 rounded-xl border border-cyan-200 dark:border-cyan-800/60">
               <span className="text-[10px] font-bold text-cyan-700 dark:text-cyan-400 uppercase block">IN PROGRESS</span>
-              <span className="text-base font-black text-cyan-900 dark:text-cyan-300 block mt-0.5">3</span>
+              <span className="text-base font-black text-cyan-900 dark:text-cyan-300 block mt-0.5">{IS_DEV_PREVIEW ? 3 : "—"}</span>
             </div>
             <div className="p-2.5 bg-yellow-50/60 dark:bg-yellow-950/40 rounded-xl border border-yellow-200 dark:border-yellow-800/60">
               <span className="text-[10px] font-bold text-yellow-700 dark:text-yellow-400 uppercase block">PENDING</span>
-              <span className="text-base font-black text-yellow-900 dark:text-yellow-300 block mt-0.5">1</span>
+              <span className="text-base font-black text-yellow-900 dark:text-yellow-300 block mt-0.5">{IS_DEV_PREVIEW ? 1 : "—"}</span>
             </div>
             <div className="p-2.5 bg-rose-50/60 dark:bg-rose-950/40 rounded-xl border border-rose-200 dark:border-rose-800/60">
               <span className="text-[10px] font-bold text-rose-700 dark:text-rose-400 uppercase block">OVERDUE</span>
-              <span className="text-base font-black text-rose-900 dark:text-rose-300 block mt-0.5">1</span>
+              <span className="text-base font-black text-rose-900 dark:text-rose-300 block mt-0.5">{IS_DEV_PREVIEW ? 1 : "—"}</span>
             </div>
             <div className="p-2.5 bg-purple-50/60 dark:bg-purple-950/40 rounded-xl border border-purple-200 dark:border-purple-800/60">
               <span className="text-[10px] font-bold text-purple-700 dark:text-purple-400 uppercase block">COMPLETED</span>
-              <span className="text-base font-black text-purple-900 dark:text-purple-300 block mt-0.5">1</span>
+              <span className="text-base font-black text-purple-900 dark:text-purple-300 block mt-0.5">{IS_DEV_PREVIEW ? 1 : "—"}</span>
             </div>
           </div>
 
@@ -3010,6 +3037,9 @@ export default function CandidateWarRoomDashboard() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-[#29364A] font-medium">
+                {!IS_DEV_PREVIEW && (
+                  <tr><td colSpan={6} className="px-4 py-3 text-xs">Task history is unavailable.</td></tr>
+                )}
                 {filteredTasks.map((t) => (
                   <tr key={t.id} className="hover:bg-slate-50/80 dark:hover:bg-[#1B2638]/60 transition-colors">
                     <td className="py-3 px-3">
@@ -3181,6 +3211,7 @@ export default function CandidateWarRoomDashboard() {
 
           {/* Stack of Alert Cards */}
           <div className="space-y-3">
+            {!IS_DEV_PREVIEW && <p className="text-xs">Dashboard alert history is unavailable.</p>}
             {filteredAlerts.map((alt) => (
               <div
                 key={alt.id}

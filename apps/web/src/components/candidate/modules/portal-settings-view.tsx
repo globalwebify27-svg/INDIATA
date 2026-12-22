@@ -13,6 +13,8 @@ import {
 } from "lucide-react";
 import { useToast } from "@/context/toast-context";
 import { appendCandidateAuditEvent } from "@/lib/audit-sync";
+import { useAuth } from "@/context/auth-context";
+import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";
 import { apiFetch } from "@/lib/api-client";
 import { ChangePasswordCard } from "@/components/auth/change-password-card";
 import {
@@ -33,22 +35,54 @@ import { TabKaryakartaMobileApp } from "./settings/tab-karyakarta-mobile-app";
 
 type ProfileSettingsTab = "general" | "notifications" | "slip_campaigns" | "mobile_app";
 
+const LIVE_SETTINGS_DEFAULTS: PortalProfileSettings = {
+  ...DEFAULT_PORTAL_SETTINGS,
+  candidateNameEn: "",
+  candidateNameLocal: "",
+  panelPersons: [],
+  partyNameEn: "",
+  partyNameLocal: "",
+  votingSymbolEn: "",
+  votingSymbolLocal: "",
+  primaryWhatsAppPhone: "",
+  isPhoneVerified: false,
+  supportHelplinePhone: "",
+  officialEmail: "",
+  headOfficeAddress: "",
+  facebookUrl: "",
+  instagramUrl: "",
+  electionType: "",
+  electionSubPart: "",
+  constituencyGeography: "",
+  electionNameEn: "",
+  electionNameLocal: "",
+  whatsappSettings: { ...DEFAULT_PORTAL_SETTINGS.whatsappSettings, businessNumber: "" },
+  smsSettings: { ...DEFAULT_PORTAL_SETTINGS.smsSettings, dltEntityId: "", senderId: "" },
+  voiceSettings: { ...DEFAULT_PORTAL_SETTINGS.voiceSettings, outboundCallerId: "" },
+  mobileApkConfig: { ...DEFAULT_PORTAL_SETTINGS.mobileApkConfig, applicationName: "", electionProject: "" },
+};
+
+type SettingsStatus = "PENDING" | "ACTIVE" | "DECLINED" | "EXPIRED" | "NO_REQUEST";
+
 export function PortalSettingsView() {
   const { showToast } = useToast();
+  const { user } = useAuth();
+  const organizationId = user?.organizationId;
 
   const [activeTab, setActiveTab] = useState<ProfileSettingsTab>("general");
   const [searchQuery, setSearchQuery] = useState("");
   const [formData, setFormData] = useState<PortalProfileSettings>(
-    DEFAULT_PORTAL_SETTINGS
+    IS_DEV_PREVIEW ? DEFAULT_PORTAL_SETTINGS : LIVE_SETTINGS_DEFAULTS
   );
   const [hasChanges, setHasChanges] = useState(false);
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
   const [isBuildingApk, setIsBuildingApk] = useState(false);
-  const [subscriptionStatus, setSubscriptionStatus] = useState<
-    "PENDING" | "ACTIVE" | "DECLINED" | "EXPIRED" | "NO_REQUEST"
-  >("PENDING");
+  const [subscriptionStatus, setSubscriptionStatus] = useState<SettingsStatus>("NO_REQUEST");
+  const [settingsLoadState, setSettingsLoadState] = useState(IS_DEV_PREVIEW ? "ready" : "loading");
+  const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
+    if (!IS_DEV_PREVIEW) return;
     const syncFromStores = () => {
       const saved = loadPortalSettings();
       const subs = loadSubscriptionRequests();
@@ -82,6 +116,53 @@ export function PortalSettingsView() {
     };
   }, []);
 
+  useEffect(() => {
+    if (IS_DEV_PREVIEW || !organizationId) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    setSettingsLoadState("loading");
+    setHasChanges(false);
+    void Promise.allSettled([
+      apiFetch<{ organizationId: string; configVersion: number; settings: Partial<PortalProfileSettings> | null }>(
+        "/settings/profile", { signal },
+      ),
+      apiFetch<{ currentRequest: { organizationId: string; status: SettingsStatus } | null }>(
+        "/subscriptions/requests/current", { signal },
+      ),
+    ]).then(([profile, subscription]) => {
+      if (signal.aborted) return;
+      const request = subscription.status === "fulfilled" && subscription.value.success
+        ? subscription.value.data?.currentRequest : null;
+      setSubscriptionStatus(request?.organizationId === organizationId ? request.status : "NO_REQUEST");
+      const data = profile.status === "fulfilled" && profile.value.success ? profile.value.data : null;
+      if (!data || data.organizationId !== organizationId) {
+        setSettingsLoadState("error");
+        return;
+      }
+      const saved = data.settings;
+      const defaults = LIVE_SETTINGS_DEFAULTS;
+      setFormData({
+        ...defaults,
+        candidateNameEn: user?.name ?? "",
+        constituencyGeography: user?.constituencyName ?? "",
+        ...saved,
+        slipConfig: { ...defaults.slipConfig, ...saved?.slipConfig },
+        whatsappSettings: { ...defaults.whatsappSettings, ...saved?.whatsappSettings },
+        smsSettings: { ...defaults.smsSettings, ...saved?.smsSettings },
+        voiceSettings: { ...defaults.voiceSettings, ...saved?.voiceSettings },
+        mobileApkConfig: { ...defaults.mobileApkConfig, ...saved?.mobileApkConfig },
+        mobileImageAssets: { ...defaults.mobileImageAssets, ...saved?.mobileImageAssets },
+        mobileCoreModules: { ...defaults.mobileCoreModules, ...saved?.mobileCoreModules },
+        mobileSlipTools: { ...defaults.mobileSlipTools, ...saved?.mobileSlipTools },
+        mobileSecurityPrivacy: { ...defaults.mobileSecurityPrivacy, ...saved?.mobileSecurityPrivacy },
+        mobileFieldPolling: { ...defaults.mobileFieldPolling, ...saved?.mobileFieldPolling },
+        configVersion: data.configVersion,
+      });
+      setSettingsLoadState("ready");
+    });
+    return () => controller.abort();
+  }, [organizationId, user?.name, user?.constituencyName]);
+
   const updateField = <K extends keyof PortalProfileSettings>(
     key: K,
     value: PortalProfileSettings[K]
@@ -90,19 +171,32 @@ export function PortalSettingsView() {
     setHasChanges(true);
   };
 
-  const handleSaveSettings = (e?: React.FormEvent) => {
+  const handleSaveSettings = async (e?: React.FormEvent) => {
     e?.preventDefault();
-    const saved = savePortalSettings(formData);
+    if (settingsLoadState !== "ready" || isSaving) return;
+    let saved: PortalProfileSettings;
+    if (IS_DEV_PREVIEW) {
+      saved = savePortalSettings(formData);
+    } else {
+      setIsSaving(true);
+      try {
+        const result = await apiFetch<{ organizationId: string; configVersion: number }>("/settings/profile", {
+          method: "PUT",
+          body: JSON.stringify({ settings: formData }),
+        });
+        if (!result.success || !result.data || result.data.organizationId !== organizationId) {
+          throw new Error("The server did not confirm these settings.");
+        }
+        saved = { ...formData, configVersion: result.data.configVersion };
+      } catch (error) {
+        showToast("error", "Settings Save Failed", error instanceof Error ? error.message : "Unable to save settings.");
+        return;
+      } finally {
+        setIsSaving(false);
+      }
+    }
     setFormData(saved);
     setHasChanges(false);
-
-    // Non-blocking backend profile settings sync (increments server config_version)
-    apiFetch("/settings/profile", {
-      method: "PUT",
-      body: JSON.stringify({ settings: saved }),
-    }).catch(() => {
-      // Client persistence & event sync remain active offline
-    });
 
     appendCandidateAuditEvent({
       module: "Profile Settings",
@@ -122,7 +216,7 @@ export function PortalSettingsView() {
   };
 
   const handleResetDefaults = () => {
-    setFormData(DEFAULT_PORTAL_SETTINGS);
+    setFormData(IS_DEV_PREVIEW ? DEFAULT_PORTAL_SETTINGS : LIVE_SETTINGS_DEFAULTS);
     setHasChanges(true);
     showToast(
       "info",
@@ -208,6 +302,11 @@ export function PortalSettingsView() {
 
   return (
     <div className="max-w-5xl mx-auto space-y-5 pb-20 animate-fade-in text-slate-800 dark:text-slate-100">
+      {settingsLoadState !== "ready" && (
+        <p className="text-xs text-slate-500 dark:text-[#94A3B8]" role="status">
+          {settingsLoadState === "loading" ? "Loading profile settings…" : "Profile settings could not be loaded."}
+        </p>
+      )}
       {/* Header Card */}
       <div className="bg-white dark:bg-[#151E2D] rounded-2xl border border-slate-200 dark:border-[#29364A] p-5 shadow-xs space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -263,6 +362,7 @@ export function PortalSettingsView() {
             <button
               type="button"
               onClick={() => handleSaveSettings()}
+              disabled={isSaving || settingsLoadState !== "ready"}
               className="px-4 py-2 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-xs cursor-pointer"
             >
               <Save className="w-3.5 h-3.5" />
@@ -357,6 +457,7 @@ export function PortalSettingsView() {
             <button
               type="button"
               onClick={() => handleSaveSettings()}
+              disabled={isSaving || settingsLoadState !== "ready"}
               className="px-4 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 font-bold inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Save className="w-3.5 h-3.5" /> Save Settings

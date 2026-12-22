@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { Search, Phone, Plus, X } from "lucide-react";
 import { useToast } from "@/context/toast-context";
+import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";
 import { apiFetch } from "@/lib/api-client";
 
 export interface BloOfficer {
@@ -11,7 +12,7 @@ export interface BloOfficer {
   phone: string;
   designation: string;
   department: string;
-  boothNumber: number;
+  boothNumber: number | string;
   pollingStation: string;
   constituency: string;
   status: "ACTIVE" | "ON_LEAVE" | "REPLACED";
@@ -130,41 +131,35 @@ export const SEED_BLOS: BloOfficer[] = [
 
 export function BloDirectoryView() {
   const { showToast } = useToast();
-  const [blos, setBlos] = useState<BloOfficer[]>(SEED_BLOS);
+  const [blos, setBlos] = useState<BloOfficer[]>(IS_DEV_PREVIEW ? SEED_BLOS : []);
+  const [loadStatus, setLoadStatus] = useState(IS_DEV_PREVIEW ? "ready" : "loading");
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [showModal, setShowModal] = useState(false);
 
   useEffect(() => {
-    let isMounted = true;
-    async function loadLiveBlos() {
-      try {
-        const res = await apiFetch<any>("/booths/blo/directory");
-        const list = res?.data ?? res;
-        if (Array.isArray(list) && list.length > 0 && isMounted) {
-          setBlos(
-            list.map((item: any, idx: number) => ({
-              id: item.id || `blo-${item.boothNumber || idx}`,
-              name: item.name || item.bloName || "Not Assigned",
-              phone: item.phone || item.bloPhone || "N/A",
-              designation: item.designation || "Booth Level Officer (ECI)",
-              department: item.department || "Revenue / Education Board",
-              boothNumber: Number(item.boothNumber) || 101,
-              pollingStation: item.pollingStation || item.boothName || `Polling Booth #${item.boothNumber}`,
-              constituency: item.constituency || "215 - Kasba Peth",
-              status: (item.status || "ACTIVE") as any,
-              lastVerifiedDate: item.lastVerifiedDate || new Date().toISOString().split("T")[0],
-            }))
-          );
-        }
-      } catch {
-        // Fallback to initial seed state gracefully if server not running
+    if (IS_DEV_PREVIEW) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    void apiFetch<Array<Omit<BloOfficer, "designation" | "department">>>(
+      "/booths/blo/directory",
+      { signal },
+    ).then((response) => {
+      if (signal.aborted) return;
+      if (!response.success || !Array.isArray(response.data)) {
+        setLoadStatus("error");
+        return;
       }
-    }
-    loadLiveBlos();
-    return () => {
-      isMounted = false;
-    };
+      setBlos(response.data.map((officer) => ({
+        ...officer,
+        designation: "—",
+        department: "—",
+      })));
+      setLoadStatus("ready");
+    }).catch(() => {
+      if (!signal.aborted) setLoadStatus("error");
+    });
+    return () => controller.abort();
   }, []);
 
   // Form states for new BLO
@@ -199,6 +194,10 @@ export function BloDirectoryView() {
   const handleRegisterBlo = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !phone.trim()) return;
+    if (!IS_DEV_PREVIEW) {
+      showToast("warning", "BLO Registration Unavailable", "The live directory does not support saving all fields on this form.");
+      return;
+    }
 
     const newRecord: BloOfficer = {
       id: `blo-${Date.now().toString().slice(-4)}`,
@@ -334,7 +333,11 @@ export function BloDirectoryView() {
               {filteredBlos.length === 0 && (
                 <tr>
                   <td colSpan={6} className="py-12 text-center text-slate-400">
-                    No Booth Level Officers match your current filter or search criteria.
+                    {loadStatus === "loading"
+                      ? "Loading Booth Level Officers…"
+                      : loadStatus === "error"
+                        ? "The Booth Level Officer directory could not be loaded."
+                        : "No Booth Level Officers match your current filter or search criteria."}
                   </td>
                 </tr>
               )}

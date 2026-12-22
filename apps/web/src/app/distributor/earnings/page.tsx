@@ -22,165 +22,85 @@ import { useDistributorAuth } from "../../../distributor/context/distributor-aut
 import { useToast } from "@/context/toast-context";
 import { apiFetch, type ApiResponse } from "@/lib/api-client";
 
-interface CandidateEarningRecord {
+interface LedgerSummary {
+  grossTurnover: number;
+  totalCommission: number;
+  settledPayouts: number;
+  pendingPayouts: number;
+  availableBalance: number;
+  commissionRatePct: number;
+  bankDetails: {
+    bankName: string | null;
+    bankAccountName: string | null;
+    bankAccountNumber: string | null;
+    bankIfsc: string | null;
+  };
+}
+
+interface LedgerTransaction {
+  id: string;
+  transactionRef: string;
+  organizationId: string | null;
+  planType: string;
+  grossAmount: number;
+  commissionAmount: number;
+  commissionRatePct: number;
+  status: string;
+  paymentMethod: string | null;
+  utrNumber: string | null;
+  createdAt: string;
+}
+
+interface LedgerPayout {
+  id: string;
+  payoutNumber: string;
+  amount: number;
+  status: string;
+  requestedAt: string;
+  settledAt: string | null;
+  utrNumber: string | null;
+}
+
+interface ScopedCandidateIdentity {
   id: string;
   candidateName: string;
-  candidateCode: string;
-  constituency: string;
-  planName: string;
-  planCode: string;
-  activationDate: string;
-  grossAmount: number;
-  commissionRate: number; // e.g. 0.20
-  commissionEarned: number;
-  paymentStatus: "PAID" | "PENDING" | "PROCESSING";
-  referenceEnquiryId?: string;
+  code: string;
+  constituency: string | null;
 }
 
-interface FinancialTransaction {
-  id: string;
-  txnRef: string;
-  date: string;
-  description: string;
-  type: "COMMISSION_PAYOUT" | "ADDON_MARGIN" | "INCENTIVE";
-  grossTurnover: number;
-  netPayout: number;
-  paymentMethod: "NEFT" | "RTGS" | "IMPS" | "UPI";
-  bankReferenceUtr: string;
-  status: "COMPLETED" | "PROCESSING" | "SCHEDULED";
+const revenueGroups = [
+  { label: "Election Module", plans: ["ELECTION_MODULE"], barClass: "h-full bg-blue-600 rounded-full" },
+  { label: "Constituency Office", plans: ["OFFICE_1M", "OFFICE_6M", "OFFICE_12M"], barClass: "h-full bg-indigo-600 rounded-full" },
+  { label: "Trial Demo", plans: ["TRIAL_5D"], barClass: "h-full bg-purple-600 rounded-full" },
+];
+
+function formatAmount(amount: number | null | undefined) {
+  return amount == null ? "—" : `₹ ${amount.toLocaleString("en-IN")}`;
 }
 
-const MOCK_CANDIDATE_EARNINGS: CandidateEarningRecord[] = [
-  {
-    id: "earning-001",
-    candidateName: "Anand Shinde",
-    candidateCode: "CAN-2026-001",
-    constituency: "215 - Kasba Peth Assembly",
-    planName: "Election Suite with AI Mode",
-    planCode: "PLAN-EL-AI",
-    activationDate: "12 Jan 2026",
-    grossAmount: 150000,
-    commissionRate: 0.20,
-    commissionEarned: 30000,
-    paymentStatus: "PAID",
-  },
-  {
-    id: "earning-002",
-    candidateName: "Adv. Vikram Patil",
-    candidateCode: "CAN-2026-002",
-    constituency: "214 - Pune Cantonment",
-    planName: "Election Suite Standard",
-    planCode: "PLAN-EL-STD",
-    activationDate: "18 Jan 2026",
-    grossAmount: 95000,
-    commissionRate: 0.20,
-    commissionEarned: 19000,
-    paymentStatus: "PAID",
-  },
-  {
-    id: "earning-003",
-    candidateName: "Rameshwar P. Mane",
-    candidateCode: "CAN-2026-003",
-    constituency: "210 - Kothrud Assembly",
-    planName: "Constituency Office 12-Month",
-    planCode: "PLAN-OFF-12M",
-    activationDate: "05 Feb 2026",
-    grossAmount: 120000,
-    commissionRate: 0.20,
-    commissionEarned: 24000,
-    paymentStatus: "PAID",
-  },
-  {
-    id: "earning-004",
-    candidateName: "Sanjay K. Kulkarni",
-    candidateCode: "CAN-2026-004",
-    constituency: "208 - Shivajinagar",
-    planName: "Election Suite with AI Mode",
-    planCode: "PLAN-EL-AI",
-    activationDate: "14 Feb 2026",
-    grossAmount: 150000,
-    commissionRate: 0.20,
-    commissionEarned: 30000,
-    paymentStatus: "PENDING",
-  },
-  {
-    id: "earning-005",
-    candidateName: "Dattatraya Shinde",
-    candidateCode: "CAN-2026-005",
-    constituency: "212 - Parvati Assembly",
-    planName: "Election Suite Standard",
-    planCode: "PLAN-EL-STD",
-    activationDate: "19 Feb 2026",
-    grossAmount: 95000,
-    commissionRate: 0.20,
-    commissionEarned: 19000,
-    paymentStatus: "PENDING",
-  },
-  {
-    id: "earning-006",
-    candidateName: "Geeta N. Salunkhe",
-    candidateCode: "CAN-2026-006",
-    constituency: "216 - Hadapsar Assembly",
-    planName: "Constituency Office 6-Month",
-    planCode: "PLAN-OFF-6M",
-    activationDate: "20 Feb 2026",
-    grossAmount: 40000,
-    commissionRate: 0.20,
-    commissionEarned: 8000,
-    paymentStatus: "PENDING",
-  },
-];
+function formatDate(date: string) {
+  return new Date(date).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+}
 
-const MOCK_TRANSACTIONS: FinancialTransaction[] = [
-  {
-    id: "txn-001",
-    txnRef: "TXN-2026-0891",
-    date: "15 Feb 2026",
-    description: "Bi-Weekly Franchise Commission Payout (Pune Metro)",
-    type: "COMMISSION_PAYOUT",
-    grossTurnover: 250000,
-    netPayout: 50000,
-    paymentMethod: "NEFT",
-    bankReferenceUtr: "HDFCN26046182901",
-    status: "COMPLETED",
-  },
-  {
-    id: "txn-002",
-    txnRef: "TXN-2026-0812",
-    date: "01 Feb 2026",
-    description: "January 2026 Candidate Subscriptions Settlement",
-    type: "COMMISSION_PAYOUT",
-    grossTurnover: 600000,
-    netPayout: 120000,
-    paymentMethod: "RTGS",
-    bankReferenceUtr: "SBIN00291048123",
-    status: "COMPLETED",
-  },
-  {
-    id: "txn-003",
-    txnRef: "TXN-2026-0744",
-    date: "15 Jan 2026",
-    description: "Initial Onboarding Advance & Campaign Commission",
-    type: "COMMISSION_PAYOUT",
-    grossTurnover: 250000,
-    netPayout: 50000,
-    paymentMethod: "IMPS",
-    bankReferenceUtr: "IMPS2601150091",
-    status: "COMPLETED",
-  },
-  {
-    id: "txn-004",
-    txnRef: "TXN-2026-0922",
-    date: "24 Feb 2026",
-    description: "February Second Half Cycle Payout (Under Processing)",
-    type: "COMMISSION_PAYOUT",
-    grossTurnover: 380000,
-    netPayout: 76000,
-    paymentMethod: "NEFT",
-    bankReferenceUtr: "UTR_BATCH_PENDING",
-    status: "PROCESSING",
-  },
-];
+async function readScopedList<T>(endpoint: string, field: string, signal: AbortSignal) {
+  const records: T[] = [];
+  let page = 1;
+  let totalPages = 1;
+  do {
+    const result = await apiFetch<Record<string, unknown> & { meta: { totalPages: number } }>(
+      `${endpoint}?page=${page}&limit=100`,
+      { signal },
+    );
+    const items = result.data?.[field];
+    if (!result.success || !Array.isArray(items) || !Number.isInteger(result.data?.meta?.totalPages)) {
+      throw new Error("The server did not return the requested distributor records.");
+    }
+    records.push(...items);
+    totalPages = result.data.meta.totalPages;
+    page += 1;
+  } while (page <= totalPages);
+  return records;
+}
 
 export default function DistributorEarningsDashboardPage() {
   const { distributor } = useDistributorAuth();
@@ -189,12 +109,14 @@ export default function DistributorEarningsDashboardPage() {
   const [activeTab, setActiveTab] = useState<"overview" | "candidates" | "pricing" | "transactions">("overview");
   const [searchTerm, setSearchTerm] = useState("");
   const [isPayoutModalOpen, setIsPayoutModalOpen] = useState(false);
-  const [payoutAmount, setPayoutAmount] = useState("76000");
+  const [payoutAmount, setPayoutAmount] = useState("");
   const [isRequestingPayout, setIsRequestingPayout] = useState(false);
-
-  const [ledgerSummary, setLedgerSummary] = useState<any>(null);
-  const candidateEarnings = MOCK_CANDIDATE_EARNINGS;
-  const [transactions, setTransactions] = useState<FinancialTransaction[]>(MOCK_TRANSACTIONS);
+  const [ledgerSummary, setLedgerSummary] = useState<LedgerSummary | null>(null);
+  const [transactions, setTransactions] = useState<LedgerTransaction[] | null>(null);
+  const [payouts, setPayouts] = useState<LedgerPayout[] | null>(null);
+  const [candidateIdentities, setCandidateIdentities] = useState<ScopedCandidateIdentity[] | null>(null);
+  const [ledgerLoading, setLedgerLoading] = useState(true);
+  const [ledgerError, setLedgerError] = useState(false);
   const ledgerLoad = useRef<AbortController | null>(null);
 
   const loadLedgerData = useCallback(async () => {
@@ -202,33 +124,25 @@ export default function DistributorEarningsDashboardPage() {
     const controller = new AbortController();
     ledgerLoad.current = controller;
     const { signal } = controller;
-    const [sumRes, txnRes] = await Promise.allSettled([
-      apiFetch<any>("/distributor/ledger/summary", { signal }),
-      apiFetch<any>("/distributor/ledger/transactions", { signal }),
+    setLedgerLoading(true);
+    setLedgerError(false);
+    const [sumRes, transactionRes, payoutRes, candidateRes] = await Promise.allSettled([
+      apiFetch<LedgerSummary>("/distributor/ledger/summary", { signal }),
+      readScopedList<LedgerTransaction>("/distributor/ledger/transactions", "transactions", signal),
+      readScopedList<LedgerPayout>("/distributor/payouts", "payouts", signal),
+      readScopedList<ScopedCandidateIdentity>("/distributor/candidates", "candidates", signal),
     ]);
     if (signal.aborted) return false;
 
     const summary = sumRes.status === "fulfilled" && sumRes.value.success ? sumRes.value.data : null;
-    const ledgerTransactions = txnRes.status === "fulfilled" && txnRes.value.success
-      ? txnRes.value.data?.transactions
-      : null;
-    if (summary) setLedgerSummary(summary);
-
-    if (Array.isArray(ledgerTransactions)) {
-      setTransactions(ledgerTransactions.map((t): FinancialTransaction => ({
-        id: t.id,
-        txnRef: t.transactionRef,
-        date: new Date(t.createdAt).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }),
-        description: `${t.planType} - ${t.candidateName}`,
-        type: "COMMISSION_PAYOUT",
-        grossTurnover: t.grossAmount,
-        netPayout: t.commissionAmount,
-        paymentMethod: t.paymentMethod || "NEFT",
-        bankReferenceUtr: t.utrNumber || "UTR_PENDING",
-        status: t.status,
-      })));
-    }
-    return Boolean(summary) && Array.isArray(ledgerTransactions);
+    setLedgerSummary(summary);
+    setTransactions(transactionRes.status === "fulfilled" ? transactionRes.value : null);
+    setPayouts(payoutRes.status === "fulfilled" ? payoutRes.value : null);
+    setCandidateIdentities(candidateRes.status === "fulfilled" ? candidateRes.value : null);
+    const complete = Boolean(summary) && [transactionRes, payoutRes, candidateRes].every((result) => result.status === "fulfilled");
+    setLedgerError(!complete);
+    setLedgerLoading(false);
+    return complete;
   }, []);
 
   useEffect(() => {
@@ -236,32 +150,87 @@ export default function DistributorEarningsDashboardPage() {
     return () => ledgerLoad.current?.abort();
   }, [loadLedgerData]);
 
-  // Financial Aggregations
-  const totalTurnover = useMemo(() => {
-    return ledgerSummary?.grossTurnover ?? candidateEarnings.reduce((sum, c) => sum + c.grossAmount, 0);
-  }, [ledgerSummary, candidateEarnings]);
+  const bankDetails = ledgerSummary?.bankDetails;
+  const maskedAccount = bankDetails?.bankAccountNumber
+    ? `•••• •••• ${bankDetails.bankAccountNumber.slice(-4)}`
+    : "—";
+  const commissionRate = ledgerSummary ? `${ledgerSummary.commissionRatePct}%` : "—";
+  const pendingPayoutBalance = ledgerSummary?.availableBalance;
 
-  const totalCommission = useMemo(() => {
-    return ledgerSummary?.totalCommission ?? candidateEarnings.reduce((sum, c) => sum + c.commissionEarned, 0);
-  }, [ledgerSummary, candidateEarnings]);
+  const candidatesById = useMemo(
+    () => new Map((candidateIdentities ?? []).map((candidate) => [candidate.id, candidate])),
+    [candidateIdentities],
+  );
+  const candidateEarnings = (transactions ?? []).flatMap((txn) => {
+    const candidate = txn.organizationId ? candidatesById.get(txn.organizationId) : undefined;
+    if (!candidate) return [];
+    return [{
+      ...txn,
+      candidateId: candidate.id,
+      candidateName: candidate.candidateName,
+      candidateCode: candidate.code,
+      constituency: candidate.constituency || "—",
+      planName: txn.planType.replaceAll("_", " "),
+    }];
+  });
+  const search = searchTerm.trim().toLowerCase();
+  const filteredCandidateEarnings = candidateEarnings.filter((candidate) =>
+    [candidate.candidateName, candidate.candidateCode, candidate.constituency]
+      .some((value) => value.toLowerCase().includes(search)),
+  );
+  const candidateCount = new Set(candidateEarnings.map((candidate) => candidate.candidateId)).size;
+  const recentCandidates = new Map<string, (typeof candidateEarnings)[number]>();
+  for (const earning of candidateEarnings) {
+    if (!recentCandidates.has(earning.candidateId)) recentCandidates.set(earning.candidateId, earning);
+    if (recentCandidates.size === 4) break;
+  }
+  const recentCandidateEarnings = Array.from(recentCandidates.values());
 
-  const disbursedPayouts = useMemo(() => {
-    return (
-      ledgerSummary?.settledPayouts ??
-      candidateEarnings
-        .filter((c) => c.paymentStatus === "PAID")
-        .reduce((sum, c) => sum + c.commissionEarned, 0)
-    );
-  }, [ledgerSummary, candidateEarnings]);
+  const completedTransactions = (transactions ?? []).filter((txn) => txn.status === "COMPLETED");
+  const now = new Date();
+  const monthStart = (offset: number) => Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + offset, 1);
+  const monthlyTurnover = (start: number, end: number) =>
+    completedTransactions.reduce((total, txn) => {
+      const date = Date.parse(txn.createdAt);
+      return date >= start && date < end ? total + txn.grossAmount : total;
+    }, 0);
+  const currentMonthTurnover = monthlyTurnover(monthStart(0), monthStart(1));
+  const previousMonthTurnover = monthlyTurnover(monthStart(-1), monthStart(0));
+  const turnoverChange = previousMonthTurnover > 0
+    ? ((currentMonthTurnover - previousMonthTurnover) / previousMonthTurnover) * 100
+    : null;
 
-  const pendingPayoutBalance = useMemo(() => {
-    return (
-      ledgerSummary?.availableBalance ??
-      candidateEarnings
-        .filter((c) => c.paymentStatus === "PENDING")
-        .reduce((sum, c) => sum + c.commissionEarned, 0)
-    );
-  }, [ledgerSummary, candidateEarnings]);
+  const ledgerRows = [
+    ...(transactions ?? []).map((txn) => {
+      const candidate = txn.organizationId ? candidatesById.get(txn.organizationId) : undefined;
+      const plan = txn.planType.replaceAll("_", " ");
+      return {
+        key: `transaction-${txn.id}`,
+        reference: txn.transactionRef,
+        date: txn.createdAt,
+        description: candidate ? `${plan} — ${candidate.candidateName}` : plan,
+        method: txn.paymentMethod,
+        utr: txn.utrNumber,
+        amount: txn.commissionAmount,
+        status: txn.status,
+      };
+    }),
+    ...(payouts ?? []).map((payout) => ({
+      key: `payout-${payout.id}`,
+      reference: payout.payoutNumber,
+      date: payout.settledAt || payout.requestedAt,
+      description: "Commission payout",
+      method: null,
+      utr: payout.utrNumber,
+      amount: payout.amount,
+      status: payout.status,
+    })),
+  ].sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
+
+  const openPayoutModal = () => {
+    setPayoutAmount(pendingPayoutBalance ? String(pendingPayoutBalance) : "");
+    setIsPayoutModalOpen(true);
+  };
 
   const handleRequestPayout = async () => {
     if (isRequestingPayout) return;
@@ -301,12 +270,8 @@ export default function DistributorEarningsDashboardPage() {
     }
   };
 
-  const handleDownloadInvoice = (txnRef: string) => {
-    showToast(
-      "info",
-      "Voucher Generated",
-      `Statutory tax invoice and payout voucher for ${txnRef} downloaded.`
-    );
+  const handleDownloadInvoice = () => {
+    showToast("info", "Download Unavailable", "A verified document is currently unavailable for download.");
   };
 
   return (
@@ -315,6 +280,9 @@ export default function DistributorEarningsDashboardPage() {
       subtitle="Comprehensive revenue oversight, pricing matrix, candidate commission breakdowns, and transaction settlements."
     >
       <div className="space-y-6">
+        <div role="status" hidden={!ledgerLoading && !ledgerError}>
+          {ledgerLoading ? "Loading earnings…" : "Some earnings records could not be loaded."}
+        </div>
         {/* =================================================================== */}
         {/* TOP HERO KPI OVERVIEW CARDS                                         */}
         {/* =================================================================== */}
@@ -326,11 +294,11 @@ export default function DistributorEarningsDashboardPage() {
               <Building className="w-4 h-4 text-blue-600 dark:text-blue-400" />
             </div>
             <div className="text-2xl font-black text-slate-900 dark:text-[#F8FAFC] font-tabular">
-              ₹ {totalTurnover.toLocaleString("en-IN")}
+              {formatAmount(ledgerSummary?.grossTurnover)}
             </div>
             <div className="text-[11px] text-slate-500 dark:text-[#94A3B8] flex items-center gap-1">
               <ArrowUpRight className="w-3.5 h-3.5 text-emerald-600" />
-              <span className="font-semibold text-emerald-600">+18.4%</span>
+              <span className="font-semibold text-emerald-600">{turnoverChange == null ? "—" : `${turnoverChange > 0 ? "+" : ""}${turnoverChange.toFixed(1)}%`}</span>
               <span>vs previous month</span>
             </div>
           </div>
@@ -338,13 +306,13 @@ export default function DistributorEarningsDashboardPage() {
           {/* Card 2: Total Commission Earned (20%) */}
           <div className="p-5 rounded-2xl bg-white dark:bg-[#151E2D] border border-blue-200 dark:border-blue-900/50 shadow-xs space-y-2 bg-gradient-to-br from-blue-500/5 to-transparent">
             <div className="flex items-center justify-between text-blue-600 dark:text-blue-400">
-              <span className="text-xs font-semibold">Distributor Share (20%)</span>
+              <span className="text-xs font-semibold">Distributor Share ({commissionRate})</span>
               <IndianRupee className="w-4 h-4" />
             </div>
             <div className="text-2xl font-black text-blue-600 dark:text-blue-400 font-tabular">
-              ₹ {totalCommission.toLocaleString("en-IN")}
+              {formatAmount(ledgerSummary?.totalCommission)}
             </div>
-            <div className="text-[11px] text-blue-600/80 dark:text-blue-400/80 font-bold">Standard 20% franchise revenue cut</div>
+            <div className="text-[11px] text-blue-600/80 dark:text-blue-400/80 font-bold">Current franchise commission rate</div>
           </div>
 
           {/* Card 3: Disbursed Settled Amount */}
@@ -354,7 +322,7 @@ export default function DistributorEarningsDashboardPage() {
               <CheckCircle2 className="w-4 h-4" />
             </div>
             <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400 font-tabular">
-              ₹ {disbursedPayouts.toLocaleString("en-IN")}
+              {formatAmount(ledgerSummary?.settledPayouts)}
             </div>
             <div className="text-[11px] text-emerald-600/80 dark:text-emerald-400/80 font-bold">Transferred directly to bank account</div>
           </div>
@@ -366,12 +334,12 @@ export default function DistributorEarningsDashboardPage() {
               <Wallet className="w-4 h-4" />
             </div>
             <div className="text-2xl font-black text-amber-600 dark:text-amber-400 font-tabular">
-              ₹ {pendingPayoutBalance.toLocaleString("en-IN")}
+              {formatAmount(pendingPayoutBalance)}
             </div>
             <div className="flex items-center justify-between pt-1">
-              <span className="text-[10px] text-slate-400 dark:text-[#94A3B8]">3 un-settled candidates</span>
+              <span className="text-[10px] text-slate-400 dark:text-[#94A3B8]">{formatAmount(ledgerSummary?.pendingPayouts)} pending payout</span>
               <button
-                onClick={() => setIsPayoutModalOpen(true)}
+                onClick={openPayoutModal}
                 className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 dark:text-amber-300 hover:underline cursor-pointer"
               >
                 <span>Request Payout</span>
@@ -384,7 +352,7 @@ export default function DistributorEarningsDashboardPage() {
         {/* =================================================================== */}
         {/* NAVIGATION TABS BAR                                                 */}
         {/* =================================================================== */}
-        <div className="flex items-center gap-2 p-1 bg-slate-100 dark:bg-[#1B2638] rounded-2xl border border-slate-200 dark:border-[#29364A] max-w-fit">
+        <div className="flex flex-wrap items-center gap-2 p-1 bg-slate-100 dark:bg-[#1B2638] rounded-2xl border border-slate-200 dark:border-[#29364A] max-w-fit">
           <button
             onClick={() => setActiveTab("overview")}
             className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
@@ -406,7 +374,7 @@ export default function DistributorEarningsDashboardPage() {
             }`}
           >
             <Users className="w-3.5 h-3.5" />
-            <span>Earnings by Candidate ({MOCK_CANDIDATE_EARNINGS.length})</span>
+            <span>Earnings by Candidate ({transactions && candidateIdentities ? candidateCount : "—"})</span>
           </button>
 
           <button
@@ -445,50 +413,40 @@ export default function DistributorEarningsDashboardPage() {
                 <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-[#29364A]">
                   <div>
                     <h3 className="text-sm font-bold text-slate-900 dark:text-[#F8FAFC]">Active Franchise Performance</h3>
-                    <p className="text-xs text-slate-500 dark:text-[#94A3B8]">Revenue split across enrolled election packages and constituency licenses.</p>
+                    <p className="text-xs text-slate-500 dark:text-[#94A3B8]">Completed ledger revenue split by subscription type.</p>
                   </div>
                   <span className="text-xs font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/60 px-2.5 py-1 rounded-lg border border-emerald-200 dark:border-emerald-800">
-                    Territory: {distributor?.territory || "Pune Metro"}
+                    Territory: {distributor?.territory || "—"}
                   </span>
                 </div>
 
                 <div className="space-y-3">
-                  <div>
-                    <div className="flex justify-between text-xs font-semibold mb-1">
-                      <span className="text-slate-700 dark:text-slate-300">Election Suite with AI Mode (2 Accounts)</span>
-                      <span className="text-slate-900 dark:text-[#F8FAFC] font-bold font-tabular">₹ 3,00,000 (Earned: ₹ 60,000)</span>
-                    </div>
-                    <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-[#0B101A] overflow-hidden">
-                      <div className="h-full bg-blue-600 rounded-full" style={{ width: "45%" }} />
-                    </div>
-                  </div>
-
-                  <div>
-                    <div className="flex justify-between text-xs font-semibold mb-1">
-                      <span className="text-slate-700 dark:text-slate-300">Election Suite Standard (2 Accounts)</span>
-                      <span className="text-slate-900 dark:text-[#F8FAFC] font-bold font-tabular">₹ 1,90,000 (Earned: ₹ 38,000)</span>
-                    </div>
-                    <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-[#0B101A] overflow-hidden">
-                      <div className="h-full bg-indigo-600 rounded-full" style={{ width: "30%" }} />
-                    </div>
-                  </div>
-
-                  <div>
-                    <div className="flex justify-between text-xs font-semibold mb-1">
-                      <span className="text-slate-700 dark:text-slate-300">Constituency Office 12M / 6M (2 Accounts)</span>
-                      <span className="text-slate-900 dark:text-[#F8FAFC] font-bold font-tabular">₹ 1,60,000 (Earned: ₹ 32,000)</span>
-                    </div>
-                    <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-[#0B101A] overflow-hidden">
-                      <div className="h-full bg-purple-600 rounded-full" style={{ width: "25%" }} />
-                    </div>
-                  </div>
+                  {revenueGroups.map((group) => {
+                    const entries = completedTransactions.filter((txn) => group.plans.includes(txn.planType));
+                    const accounts = new Set(entries.flatMap((txn) => txn.organizationId ? [txn.organizationId] : [])).size;
+                    const gross = entries.reduce((total, txn) => total + txn.grossAmount, 0);
+                    const commission = entries.reduce((total, txn) => total + txn.commissionAmount, 0);
+                    const turnover = ledgerSummary?.grossTurnover;
+                    const share = turnover ? Math.min(100, gross / turnover * 100) : 0;
+                    return (
+                      <div key={group.label}>
+                        <div className="flex justify-between text-xs font-semibold mb-1">
+                          <span className="text-slate-700 dark:text-slate-300">{group.label} ({transactions ? `${accounts} Accounts` : "—"})</span>
+                          <span className="text-slate-900 dark:text-[#F8FAFC] font-bold font-tabular">{transactions ? `${formatAmount(gross)} (Earned: ${formatAmount(commission)})` : "—"}</span>
+                        </div>
+                        <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-[#0B101A] overflow-hidden">
+                          <div className={group.barClass} style={{ width: `${share}%` }} />
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
 
               {/* Quick candidate list */}
               <div className="p-5 rounded-2xl bg-white dark:bg-[#151E2D] border border-slate-200 dark:border-[#29364A] shadow-xs space-y-3">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-[#F8FAFC]">Recent Enrolled Candidates</h3>
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-[#F8FAFC]">Recent Candidate Earnings</h3>
                   <button
                     onClick={() => setActiveTab("candidates")}
                     className="text-xs font-bold text-blue-600 dark:text-[#2087FE] hover:underline"
@@ -498,20 +456,23 @@ export default function DistributorEarningsDashboardPage() {
                 </div>
 
                 <div className="divide-y divide-slate-100 dark:divide-[#29364A]">
-                  {MOCK_CANDIDATE_EARNINGS.slice(0, 4).map((c) => (
+                  {transactions && candidateIdentities && candidateEarnings.length === 0 && (
+                    <p className="text-xs text-slate-500 dark:text-[#94A3B8]">No candidate earnings recorded.</p>
+                  )}
+                  {recentCandidateEarnings.map((c) => (
                     <div key={c.id} className="py-3 flex items-center justify-between text-xs">
                       <div>
                         <div className="font-bold text-slate-900 dark:text-[#F8FAFC]">{c.candidateName}</div>
                         <div className="text-[11px] text-slate-400 dark:text-[#94A3B8]">{c.constituency} • {c.planName}</div>
                       </div>
                       <div className="text-right">
-                        <div className="font-bold text-emerald-600 dark:text-emerald-400 font-tabular">+ ₹ {c.commissionEarned.toLocaleString("en-IN")}</div>
+                        <div className="font-bold text-emerald-600 dark:text-emerald-400 font-tabular">+ ₹ {c.commissionAmount.toLocaleString("en-IN")}</div>
                         <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded uppercase ${
-                          c.paymentStatus === "PAID"
+                          c.status === "COMPLETED"
                             ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border dark:border-emerald-800"
                             : "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 dark:border dark:border-amber-800"
                         }`}>
-                          {c.paymentStatus}
+                          {c.status}
                         </span>
                       </div>
                     </div>
@@ -522,6 +483,9 @@ export default function DistributorEarningsDashboardPage() {
 
             {/* Right 1 Col: Payout Information & Bank Vitals */}
             <div className="space-y-6">
+        <div role="status" hidden={!ledgerLoading && !ledgerError}>
+          {ledgerLoading ? "Loading earnings…" : "Some earnings records could not be loaded."}
+        </div>
               <div className="p-5 rounded-2xl bg-white dark:bg-[#151E2D] border border-slate-200 dark:border-[#29364A] shadow-xs space-y-4">
                 <div className="flex items-center gap-2 pb-2 border-b border-slate-100 dark:border-[#29364A]">
                   <CreditCard className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
@@ -531,19 +495,19 @@ export default function DistributorEarningsDashboardPage() {
                 <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#1B2638] border border-slate-200 dark:border-[#29364A] text-xs space-y-2">
                   <div className="flex justify-between">
                     <span className="text-slate-500 dark:text-[#94A3B8]">Bank Name:</span>
-                    <span className="font-bold text-slate-900 dark:text-[#F8FAFC]">HDFC Bank Ltd.</span>
+                    <span className="font-bold text-slate-900 dark:text-[#F8FAFC]">{bankDetails?.bankName || "—"}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-slate-500 dark:text-[#94A3B8]">Account No:</span>
-                    <span className="font-mono font-bold text-slate-900 dark:text-[#F8FAFC]">•••• •••• 8291</span>
+                    <span className="font-mono font-bold text-slate-900 dark:text-[#F8FAFC]">{maskedAccount}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-slate-500 dark:text-[#94A3B8]">IFSC Code:</span>
-                    <span className="font-mono font-bold text-slate-900 dark:text-[#F8FAFC]">HDFC0001824</span>
+                    <span className="font-mono font-bold text-slate-900 dark:text-[#F8FAFC]">{bankDetails?.bankIfsc || "—"}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-slate-500 dark:text-[#94A3B8]">Beneficiary:</span>
-                    <span className="font-bold text-slate-900 dark:text-[#F8FAFC]">{distributor?.contactPerson || "Suresh Patil"}</span>
+                    <span className="font-bold text-slate-900 dark:text-[#F8FAFC]">{bankDetails?.bankAccountName || "—"}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-slate-500 dark:text-[#94A3B8]">Settlement Cycle:</span>
@@ -552,11 +516,11 @@ export default function DistributorEarningsDashboardPage() {
                 </div>
 
                 <button
-                  onClick={() => setIsPayoutModalOpen(true)}
+                  onClick={openPayoutModal}
                   className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs transition-colors cursor-pointer flex items-center justify-center gap-1.5"
                 >
                   <Wallet className="w-4 h-4" />
-                  <span>Request Instant Payout (₹ {pendingPayoutBalance.toLocaleString("en-IN")})</span>
+                  <span>Request Instant Payout ({formatAmount(pendingPayoutBalance)})</span>
                 </button>
               </div>
 
@@ -567,7 +531,7 @@ export default function DistributorEarningsDashboardPage() {
                   <span>Franchise Commercial Guarantee</span>
                 </div>
                 <p className="text-slate-600 dark:text-slate-300 text-[11px] leading-relaxed">
-                  Every candidate account provisioned in your allocated territory automatically locks in your 20% franchise margin. Commission is credited upon Super Admin clearance.
+                  Every candidate account provisioned in your allocated territory is subject to your franchise commission rate. Commission is credited upon Super Admin clearance.
                 </p>
               </div>
             </div>
@@ -604,14 +568,19 @@ export default function DistributorEarningsDashboardPage() {
                     <th className="py-3 px-3.5">Candidate / Code</th>
                     <th className="py-3 px-3.5">Constituency</th>
                     <th className="py-3 px-3.5">Package Enrolled</th>
-                    <th className="py-3 px-3.5">Activation Date</th>
+                    <th className="py-3 px-3.5">Transaction Date</th>
                     <th className="py-3 px-3.5">Gross Billing</th>
-                    <th className="py-3 px-3.5">Commission (20%)</th>
-                    <th className="py-3 px-3.5 text-right">Settlement Status</th>
+                    <th className="py-3 px-3.5">Commission</th>
+                    <th className="py-3 px-3.5 text-right">Transaction Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-transparent">
-                  {MOCK_CANDIDATE_EARNINGS.map((c) => (
+                  {transactions && candidateIdentities && filteredCandidateEarnings.length === 0 && (
+                    <tr><td colSpan={7} className="text-xs text-slate-500 dark:text-[#94A3B8] px-4 py-3">
+                      {candidateEarnings.length ? "No matching candidate earnings." : "No candidate earnings recorded."}
+                    </td></tr>
+                  )}
+                  {filteredCandidateEarnings.map((c) => (
                     <tr key={c.id} className="hover:bg-slate-50/60 dark:hover:bg-[#202D40] transition-colors border-b border-slate-100 dark:border-white/[0.18]">
                       <td className="py-3 px-3.5">
                         <div className="font-bold text-slate-900 dark:text-[#F8FAFC]">{c.candidateName}</div>
@@ -622,25 +591,25 @@ export default function DistributorEarningsDashboardPage() {
                       </td>
                       <td className="py-3 px-3.5">
                         <span className="font-semibold text-slate-900 dark:text-[#F8FAFC]">{c.planName}</span>
-                        <div className="font-mono text-[10px] text-blue-600 dark:text-blue-400">{c.planCode}</div>
+                        <div className="font-mono text-[10px] text-blue-600 dark:text-blue-400">{c.planType}</div>
                       </td>
                       <td className="py-3 px-3.5 text-slate-600 dark:text-slate-400">
-                        {c.activationDate}
+                        {formatDate(c.createdAt)}
                       </td>
                       <td className="py-3 px-3.5 font-bold font-tabular text-slate-900 dark:text-[#F8FAFC]">
                         ₹ {c.grossAmount.toLocaleString("en-IN")}
                       </td>
                       <td className="py-3 px-3.5 font-black font-tabular text-emerald-600 dark:text-emerald-400">
-                        ₹ {c.commissionEarned.toLocaleString("en-IN")}
+                        {formatAmount(c.commissionAmount)} ({c.commissionRatePct}%)
                       </td>
                       <td className="py-3 px-3.5 text-right">
                         <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
-                          c.paymentStatus === "PAID"
+                          c.status === "COMPLETED"
                             ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800"
                             : "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-300 dark:border-amber-800"
                         }`}>
-                          {c.paymentStatus === "PAID" ? <Check className="w-3 h-3" /> : <Clock className="w-3 h-3" />}
-                          <span>{c.paymentStatus}</span>
+                          {c.status === "COMPLETED" ? <Check className="w-3 h-3" /> : <Clock className="w-3 h-3" />}
+                          <span>{c.status}</span>
                         </span>
                       </td>
                     </tr>
@@ -658,7 +627,7 @@ export default function DistributorEarningsDashboardPage() {
           <div className="p-5 rounded-2xl bg-white dark:bg-[#151E2D] border border-slate-200 dark:border-[#29364A] shadow-xs space-y-4">
             <div className="pb-3 border-b border-slate-100 dark:border-[#29364A]">
               <h3 className="text-sm font-bold text-slate-900 dark:text-[#F8FAFC]">Commercial Pricing & Margins Schedule</h3>
-              <p className="text-xs text-slate-500 dark:text-[#94A3B8]">Official distributor purchase price, client suggested retail price, and net distributor margin per package.</p>
+              <p className="text-xs text-slate-500 dark:text-[#94A3B8]">Reference purchase prices, suggested retail prices, and example margins per package.</p>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -756,11 +725,11 @@ export default function DistributorEarningsDashboardPage() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-[#29364A]">
               <div>
                 <h3 className="text-sm font-bold text-slate-900 dark:text-[#F8FAFC]">Financial Transactions & Payouts Ledger</h3>
-                <p className="text-xs text-slate-500 dark:text-[#94A3B8]">Official bank settlement records, UTR tracking numbers, and statutory payout receipts.</p>
+                <p className="text-xs text-slate-500 dark:text-[#94A3B8]">Recorded ledger transactions, payout requests, and UTR tracking numbers.</p>
               </div>
 
               <button
-                onClick={() => handleDownloadInvoice("FULL_LEDGER_2026")}
+                onClick={handleDownloadInvoice}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-[#3E4F68] bg-white dark:bg-[#243247] text-xs font-semibold text-slate-700 dark:text-[#F8FAFC] hover:bg-slate-50 dark:hover:bg-[#1B2638] cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5 text-slate-500 dark:text-[#94A3B8]" />
@@ -776,33 +745,38 @@ export default function DistributorEarningsDashboardPage() {
                     <th className="py-3 px-3.5">Date</th>
                     <th className="py-3 px-3.5">Description</th>
                     <th className="py-3 px-3.5">Method & UTR</th>
-                    <th className="py-3 px-3.5">Payout Amount</th>
+                    <th className="py-3 px-3.5">Commission / Payout Amount</th>
                     <th className="py-3 px-3.5">Status</th>
                     <th className="py-3 px-3.5 text-right">Receipt</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-white/[0.18]">
-                  {transactions.map((txn) => (
-                    <tr key={txn.id} className="border-b border-slate-100 dark:border-white/[0.18] hover:bg-slate-50/60 dark:hover:bg-[#202D40] transition-colors">
+                  {transactions && payouts && ledgerRows.length === 0 && (
+                    <tr><td colSpan={7} className="text-xs text-slate-500 dark:text-[#94A3B8] px-4 py-3">
+                      No transactions or payouts recorded.
+                    </td></tr>
+                  )}
+                  {ledgerRows.map((txn) => (
+                    <tr key={txn.key} className="border-b border-slate-100 dark:border-white/[0.18] hover:bg-slate-50/60 dark:hover:bg-[#202D40] transition-colors">
                       <td className="py-3 px-3.5 font-mono font-bold text-blue-600 dark:text-[#38BDF8]">
-                        {txn.txnRef}
+                        {txn.reference}
                       </td>
                       <td className="py-3 px-3.5 text-slate-600 dark:text-[#94A3B8] whitespace-nowrap">
-                        {txn.date}
+                        {formatDate(txn.date)}
                       </td>
                       <td className="py-3 px-3.5 font-medium text-slate-900 dark:text-[#F8FAFC] max-w-xs truncate">
                         {txn.description}
                       </td>
                       <td className="py-3 px-3.5">
-                        <span className="font-bold text-slate-800 dark:text-[#F8FAFC]">{txn.paymentMethod}</span>
-                        <div className="font-mono text-[10px] text-slate-400 dark:text-[#94A3B8]">{txn.bankReferenceUtr}</div>
+                        <span className="font-bold text-slate-800 dark:text-[#F8FAFC]">{txn.method || "—"}</span>
+                        <div className="font-mono text-[10px] text-slate-400 dark:text-[#94A3B8]">{txn.utr || "—"}</div>
                       </td>
                       <td className="py-3 px-3.5 font-black font-tabular text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
-                        ₹ {txn.netPayout.toLocaleString("en-IN")}
+                        {formatAmount(txn.amount)}
                       </td>
                       <td className="py-3 px-3.5">
                         <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
-                          txn.status === "COMPLETED"
+                          ["COMPLETED", "SETTLED"].includes(txn.status)
                             ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
                             : "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300"
                         }`}>
@@ -812,7 +786,7 @@ export default function DistributorEarningsDashboardPage() {
                       <td className="py-3 px-3.5 text-right">
                         <button
                           type="button"
-                          onClick={() => handleDownloadInvoice(txn.txnRef)}
+                          onClick={handleDownloadInvoice}
                           className="p-1 hover:bg-slate-100 dark:hover:bg-[#243247] rounded-lg text-slate-500 dark:text-[#94A3B8] hover:text-blue-600 dark:hover:text-[#38BDF8] cursor-pointer"
                           title="Download Receipt"
                         >
@@ -841,14 +815,15 @@ export default function DistributorEarningsDashboardPage() {
             <div className="space-y-1">
               <h3 className="text-base font-bold text-slate-900 dark:text-[#F8FAFC]">Request Commission Payout</h3>
               <p className="text-xs text-slate-500 dark:text-[#94A3B8]">
-                Eligible funds will be transferred to your verified franchise bank account (HDFC Bank •••• 8291).
+                Eligible funds will be transferred to your verified franchise bank account
+                {bankDetails?.bankName && maskedAccount !== "—" ? ` (${bankDetails.bankName} ${maskedAccount})` : ""}.
               </p>
             </div>
 
             <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0B101A] border border-slate-200 dark:border-[#29364A] text-xs space-y-1.5">
               <div className="flex justify-between">
                 <span className="text-slate-500 dark:text-[#94A3B8]">Available Balance:</span>
-                <span className="font-bold text-emerald-600 font-tabular">₹ {pendingPayoutBalance.toLocaleString("en-IN")}</span>
+                <span className="font-bold text-emerald-600 font-tabular">{formatAmount(pendingPayoutBalance)}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-500 dark:text-[#94A3B8]">Transfer Time:</span>

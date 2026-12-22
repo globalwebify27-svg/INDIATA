@@ -3,6 +3,18 @@
 import React, { useState, useEffect } from "react";
 import { DistributorSidebar } from "./distributor-sidebar";
 import { DistributorHeader } from "./distributor-header";
+import { useDistributorAuth } from "../context/distributor-auth-context";
+import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";
+import { apiFetch } from "@/lib/api-client";
+
+async function readCount(endpoint: string, status: string, signal: AbortSignal) {
+  const result = await apiFetch<{ meta: { total: number } }>(
+    `${endpoint}?status=${status}&limit=1`,
+    { signal },
+  );
+  const total = result.data?.meta?.total;
+  return result.success && typeof total === "number" ? total : null;
+}
 
 interface DistributorLayoutProps {
   children: React.ReactNode;
@@ -17,6 +29,37 @@ export function DistributorLayout({
 }: DistributorLayoutProps) {
   const [collapsed, setCollapsed] = useState<boolean>(false);
   const [mobileOpen, setMobileOpen] = useState<boolean>(false);
+
+  const { distributor } = useDistributorAuth();
+  const distributorId = distributor?.id;
+  const [counts, setCounts] = useState<{
+    distributorId: string;
+    activeCandidates: number | null;
+    openEnquiries: number | null;
+  } | null>(null);
+
+  useEffect(() => {
+    if (IS_DEV_PREVIEW || !distributorId) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    void Promise.allSettled([
+      readCount("/distributor/candidates", "ACTIVE", signal),
+      readCount("/distributor/enquiries", "PENDING", signal),
+      readCount("/distributor/enquiries", "REVIEWED", signal),
+    ]).then(([active, pending, reviewed]) => {
+      if (signal.aborted) return;
+      const pendingCount = pending.status === "fulfilled" ? pending.value : null;
+      const reviewedCount = reviewed.status === "fulfilled" ? reviewed.value : null;
+      setCounts({
+        distributorId,
+        activeCandidates: active.status === "fulfilled" ? active.value : null,
+        openEnquiries: pendingCount == null || reviewedCount == null ? null : pendingCount + reviewedCount,
+      });
+    });
+    return () => controller.abort();
+  }, [distributorId]);
+
+  const sidebarCounts = counts && counts.distributorId === distributorId ? counts : null;
 
   // Initialize and persist sidebar collapse preference
   useEffect(() => {
@@ -47,6 +90,7 @@ export function DistributorLayout({
       >
         <DistributorSidebar
           collapsed={collapsed}
+          counts={sidebarCounts}
           onToggleCollapse={handleToggleCollapse}
         />
       </div>
@@ -61,6 +105,7 @@ export function DistributorLayout({
           <div className="fixed inset-y-0 left-0 w-64 bg-[#080D16] border-r border-[#29364A]/60 shadow-2xl z-50 flex flex-col">
             <DistributorSidebar
               collapsed={false}
+              counts={sidebarCounts}
               onCloseMobile={() => setMobileOpen(false)}
             />
           </div>
