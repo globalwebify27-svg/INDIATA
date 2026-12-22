@@ -923,7 +923,7 @@ export function BroadcastCampaignsView({
                     </td>
                     <td className="py-3 px-4">
                       {view === "voice"
-                        ? `${Math.round((c.answeredCount * (c.callDurationSeconds || 30)) / 60)} mins • ${c.answeredCount} answered`
+                        ? `${Math.round((c.answeredCount * c.callDurationSeconds) / 60)} mins • ${c.answeredCount} answered`
                         : `${c.deliveredCount.toLocaleString("en-IN")} ok / ${c.failedCount} fail`}
                     </td>
                     <td className="py-3 px-4 font-bold">

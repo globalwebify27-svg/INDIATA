@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import {
   Inbox,
   RefreshCw,
@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { superAdminApi } from "../../services/superadmin-api";
 import { useToast } from "@/context/toast-context";
+import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";
 import { CandidateRequestItem, EnquiryRecord } from "../../types/superadmin.types";
 import {
   loadQuotaRequests,
@@ -17,6 +18,11 @@ import {
   QUOTA_UPDATED_EVENT,
   type QuotaRequestRecord,
 } from "@/lib/quota-requests";
+
+type LiveQuotaRequest = Omit<QuotaRequestRecord, "planOrChannelLabel"> & {
+  channelLabel: string;
+  planName: string | null;
+};
 
 export function CandidateRequestsView({
   initialTab = "leads",
@@ -32,30 +38,48 @@ export function CandidateRequestsView({
   const [searchTerm, setSearchTerm] = useState("");
   const [rejectModalReq, setRejectModalReq] = useState<QuotaRequestRecord | null>(null);
   const [rejectReason, setRejectReason] = useState("");
+  const [quotaDecisionPending, setQuotaDecisionPending] = useState(false);
 
   useEffect(() => {
     setActiveTab(initialTab);
   }, [initialTab]);
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     setLoading(true);
-    setQuotaRequests(loadQuotaRequests());
+    if (IS_DEV_PREVIEW) setQuotaRequests(loadQuotaRequests());
     try {
-      const [leadsRes, enqRes] = await Promise.all([
+      const [leadsRes, enqRes, quotaRes] = await Promise.allSettled([
         superAdminApi.getCandidateRequests(),
         superAdminApi.getEnquiries(),
+        IS_DEV_PREVIEW ? Promise.resolve(null) : superAdminApi.getCampaignTelemetry(),
       ]);
-      if (leadsRes.success) setLeads(leadsRes.data);
-      if (enqRes.success) setEnquiries(enqRes.data);
+      if (leadsRes.status === "fulfilled" && leadsRes.value.success) setLeads(leadsRes.value.data);
+      if (enqRes.status === "fulfilled" && enqRes.value.success) setEnquiries(enqRes.value.data);
+      if (!IS_DEV_PREVIEW) {
+        if (quotaRes.status === "fulfilled" && quotaRes.value?.success && Array.isArray(quotaRes.value.data?.quotaRequests)) {
+          const liveRequests: LiveQuotaRequest[] = quotaRes.value.data.quotaRequests;
+          setQuotaRequests(liveRequests.map((request) => ({
+            ...request,
+            planOrChannelLabel: request.planName || request.channelLabel,
+          })));
+        } else {
+          setQuotaRequests([]);
+          toast("Failed to load channel quota requests.", "error");
+        }
+      }
+      if (leadsRes.status === "rejected" || !leadsRes.value.success || enqRes.status === "rejected" || !enqRes.value.success) {
+        toast("Some candidate requests could not be loaded.", "error");
+      }
     } catch {
       toast("Failed to load candidate requests.", "error");
     } finally {
       setLoading(false);
     }
-  };
+  }, [toast]);
 
   useEffect(() => {
     loadData();
+    if (!IS_DEV_PREVIEW) return;
     const sync = () => setQuotaRequests(loadQuotaRequests());
     window.addEventListener(QUOTA_UPDATED_EVENT, sync);
     window.addEventListener("storage", sync);
@@ -63,13 +87,43 @@ export function CandidateRequestsView({
       window.removeEventListener(QUOTA_UPDATED_EVENT, sync);
       window.removeEventListener("storage", sync);
     };
-  }, []);
+  }, [loadData]);
+
+  const reviewQuotaRequest = async (request: QuotaRequestRecord, decision: "approve" | "reject") => {
+    setQuotaDecisionPending(true);
+    try {
+      const reason = rejectReason.trim() || "Rejected by Super Admin";
+      if (IS_DEV_PREVIEW) {
+        const updated = decision === "approve"
+          ? approveQuotaRequestAsSuperAdmin(request.id)
+          : rejectQuotaRequestAsSuperAdmin(request.id, reason);
+        if (!updated) return;
+        setQuotaRequests(loadQuotaRequests());
+      } else {
+        const response = decision === "approve"
+          ? await superAdminApi.approveCampaignQuotaRequest(request.id)
+          : await superAdminApi.rejectCampaignQuotaRequest(request.id, reason);
+        if (!response.success) throw new Error("Quota decision could not be confirmed.");
+        await loadData();
+      }
+      if (decision === "approve") {
+        toast(`Approved ${request.id} & credited ${formatQuotaBreakdown(request)}.`, "success");
+      } else {
+        toast(`Rejected quota request ${request.id}.`, "info");
+        setRejectModalReq(null);
+      }
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "Quota review failed.", "error");
+    } finally {
+      setQuotaDecisionPending(false);
+    }
+  };
 
   const handleLeadAction = async (id: string, action: "approve" | "decline") => {
     try {
       const res = await superAdminApi.handleCandidateRequest(id, action);
       if (res.success) {
-        toast(`Lead ${action === "approve" ? "Approved & Onboarded" : "Declined"}.`, "success");
+        toast(`Lead ${action === "approve" ? "Approved" : "Declined"}.`, "success");
         loadData();
       }
     } catch {
@@ -312,16 +366,8 @@ export function CandidateRequestsView({
                           <div className="flex items-center justify-end gap-1.5">
                             <button
                               type="button"
-                              onClick={() => {
-                                const res = approveQuotaRequestAsSuperAdmin(req.id);
-                                if (res) {
-                                  setQuotaRequests(loadQuotaRequests());
-                                  toast(
-                                    `Approved ${req.id} & credited ${formatQuotaBreakdown(req)}.`,
-                                    "success"
-                                  );
-                                }
-                              }}
+                              disabled={quotaDecisionPending}
+                              onClick={() => reviewQuotaRequest(req, "approve")}
                               className="px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition shadow-xs cursor-pointer"
                             >
                               Approve Quota
@@ -444,15 +490,8 @@ export function CandidateRequestsView({
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  rejectQuotaRequestAsSuperAdmin(
-                    rejectModalReq.id,
-                    rejectReason || "Rejected by Super Admin"
-                  );
-                  setQuotaRequests(loadQuotaRequests());
-                  toast(`Rejected quota request ${rejectModalReq.id}.`, "info");
-                  setRejectModalReq(null);
-                }}
+                disabled={quotaDecisionPending}
+                onClick={() => reviewQuotaRequest(rejectModalReq, "reject")}
                 className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer"
               >
                 Confirm Reject

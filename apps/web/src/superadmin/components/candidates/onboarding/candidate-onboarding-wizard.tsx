@@ -282,18 +282,16 @@ export function CandidateOnboardingWizard({
   const [uploadingSlot, setUploadingSlot] = useState<Partial<Record<BrandingImageField, boolean>>>({});
   const [uploadNames, setUploadNames] = useState<Partial<Record<BrandingImageField, string>>>({});
   const [isProvisioning, setIsProvisioning] = useState(false);
-  const [plans, setPlans] = useState<OnboardingPlanOption[]>(ONBOARDING_PLANS);
+  const [plans, setPlans] = useState<OnboardingPlanOption[]>(IS_DEV_PREVIEW ? ONBOARDING_PLANS : []);
 
   useEffect(() => {
     let active = true;
     superAdminApi
       .getSubscriptionPlans()
       .then((res) => {
-        if (!active || !res.success || !Array.isArray(res.data) || res.data.length === 0) {
-          return;
-        }
+        if (!active) return;
+        if (!res.success || !Array.isArray(res.data)) throw new Error("Subscription plans could not be loaded.");
         const activeRows = res.data.filter((r: any) => r.isActive !== false);
-        if (activeRows.length === 0) return;
         const mapped: OnboardingPlanOption[] = activeRows.map((p: any) => ({
           id: p.code || p.id,
           group:
@@ -304,7 +302,7 @@ export function CandidateOnboardingWizard({
                 : "ELECTION",
           title: p.name,
           price: `₹${Number(p.priceInr || 0).toLocaleString("en-IN")}`,
-          duration: `${p.durationDays || 30} Days Validity`,
+          duration: `${p.durationDays} Days Validity`,
           description: Array.isArray(p.features)
             ? p.features.join(" • ")
             : "Platform subscription plan",
@@ -312,17 +310,17 @@ export function CandidateOnboardingWizard({
           hasAi: Boolean(p.aiIncluded),
           planType: p.planType as OrganizationPlanType,
           aiSeats: Number(p.aiSeatsLimit || 0),
-          usersAllowed: Number(p.maxKaryakartas || 250),
+          usersAllowed: Number(p.maxKaryakartas),
         }));
         setPlans(mapped);
       })
       .catch(() => {
-        // Keep default fallback catalog
+        if (active && !IS_DEV_PREVIEW) toast("Subscription plans could not be loaded.", "error");
       });
     return () => {
       active = false;
     };
-  }, []);
+  }, [toast]);
 
   const selectedLanguageMeta = useMemo(
     () => getLanguageOptionByCode(formData.nativeLanguage),
@@ -352,7 +350,7 @@ export function CandidateOnboardingWizard({
   );
 
   const selectedPlan = useMemo(
-    () => plans.find((p) => p.id === formData.selectedPlanId) || plans[0] || ONBOARDING_PLANS[0]!,
+    () => plans.find((p) => p.id === formData.selectedPlanId) ?? plans[0],
     [plans, formData.selectedPlanId],
   );
 
@@ -504,6 +502,10 @@ export function CandidateOnboardingWizard({
   };
 
   const handleFinalActivation = () => {
+    if (!selectedPlan) {
+      toast("An active subscription plan is required to provision this account.", "error");
+      return;
+    }
     setIsProvisioning(true);
     const geographySummary = buildGeographySummary();
     const isDemo =
@@ -1547,7 +1549,7 @@ export function CandidateOnboardingWizard({
                 <div className="flex justify-between pb-2 border-b border-[#ACB9D1]/30">
                   <span className="text-[#717785]">Selected Plan</span>
                   <span className="font-bold text-[#2087FE]">
-                    {selectedPlan.title} ({selectedPlan.price})
+                    {selectedPlan ? `${selectedPlan.title} (${selectedPlan.price})` : "—"}
                   </span>
                 </div>
                 <div className="flex justify-between">
@@ -1572,7 +1574,7 @@ export function CandidateOnboardingWizard({
                 Ready to Provision Candidate Account
               </h2>
               <p className="text-xs text-[#717785] dark:text-[#94A3B8] max-w-md mx-auto">
-                Confirming will provision the workspace, assign the {selectedPlan.title} plan, and dispatch the activation link to:
+                Confirming will provision the workspace, assign the {selectedPlan?.title ?? "—"} plan, and dispatch the activation link to:
               </p>
 
               <div className="p-3.5 rounded-lg bg-[#F3F8FD] dark:bg-[#072439] border border-[#ACB9D1] dark:border-[#0e3554] text-xs font-mono max-w-sm mx-auto">

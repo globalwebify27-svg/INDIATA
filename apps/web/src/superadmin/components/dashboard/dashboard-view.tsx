@@ -176,6 +176,93 @@ interface KaryakartaDrawerItem {
   assignedBooths: string[];
 }
 
+const EMPTY_OVERVIEW: CommandOverviewData = {
+  candidateOverview: { totalCandidates: 0, totalEnquiries: 0, candidates: [], enquiries: [] },
+  distributorOverview: { total: 0, active: 0, pendingRequests: 0, distributors: [], requests: [] },
+  campaignOverview: {
+    kpis: {
+      totalCampaignsRunning: 0, whatsappSent: 0, whatsappDeliveryRate: 0,
+      smsSent: 0, smsDeliveryRate: 0, voiceCallsConnected: 0, voiceMinutesUsed: 0,
+    },
+    rows: [],
+  },
+  aiOverview: { totalCreditsAllocated: 0, creditsUsed: 0, remainingBalance: 0, rows: [] },
+  auditLogs: [],
+};
+
+interface DashboardCampaignRecord {
+  organizationId: string;
+  candidateName: string;
+  channel: "WHATSAPP" | "SMS" | "AI_VOICE";
+  status: string;
+  audienceCount: number;
+  deliveredCount: number;
+  answeredCount: number;
+  callDurationSeconds: number;
+}
+
+interface DashboardAiPlan {
+  id: string;
+  candidateName: string;
+  party: string;
+  hasAiMode: boolean;
+  aiCreditsPool: number;
+  aiCreditsUsed: number;
+  remainingPool: number;
+  aiSeatsUsed: number;
+  aiSeatsLimit: number;
+}
+
+function summarizeCampaigns(
+  campaigns: DashboardCampaignRecord[],
+  candidates: CommandOverviewCandidate[],
+): CommandOverviewData["campaignOverview"] {
+  const kpis = { ...EMPTY_OVERVIEW.campaignOverview.kpis };
+  const rows = new Map<string, CommandOverviewCampaignRow>();
+  const parties = new Map(candidates.map((candidate) => [candidate.id, candidate.party]));
+  let whatsappDelivered = 0;
+  let smsDelivered = 0;
+  let voiceSeconds = 0;
+  for (const campaign of campaigns) {
+    const row = rows.get(campaign.organizationId) ?? {
+      candidateId: campaign.organizationId,
+      candidateName: campaign.candidateName,
+      party: parties.get(campaign.organizationId) ?? "—",
+      activeCampaigns: 0,
+      whatsappSent: 0,
+      smsSent: 0,
+      voiceMinutes: 0,
+      status: "—",
+    };
+    rows.set(campaign.organizationId, row);
+    if (campaign.status === "Active") {
+      row.activeCampaigns += 1;
+      row.status = "Running";
+      kpis.totalCampaignsRunning += 1;
+    } else if (row.status === "—") {
+      row.status = campaign.status;
+    }
+    if (campaign.channel === "WHATSAPP") {
+      row.whatsappSent += campaign.audienceCount;
+      kpis.whatsappSent += campaign.audienceCount;
+      whatsappDelivered += campaign.deliveredCount;
+    } else if (campaign.channel === "SMS") {
+      row.smsSent += campaign.audienceCount;
+      kpis.smsSent += campaign.audienceCount;
+      smsDelivered += campaign.deliveredCount;
+    } else {
+      const seconds = campaign.answeredCount * campaign.callDurationSeconds;
+      row.voiceMinutes += seconds / 60;
+      kpis.voiceCallsConnected += campaign.answeredCount;
+      voiceSeconds += seconds;
+    }
+  }
+  kpis.whatsappDeliveryRate = kpis.whatsappSent ? Number((100 * whatsappDelivered / kpis.whatsappSent).toFixed(1)) : 0;
+  kpis.smsDeliveryRate = kpis.smsSent ? Number((100 * smsDelivered / kpis.smsSent).toFixed(1)) : 0;
+  kpis.voiceMinutesUsed = Math.round(voiceSeconds / 60);
+  return { kpis, rows: Array.from(rows.values(), (row) => ({ ...row, voiceMinutes: Math.round(row.voiceMinutes) })) };
+}
+
 const AUDIT_SECTIONS = [
   "All",
   "Candidates",
@@ -349,22 +436,61 @@ export function DashboardView({
     }
     setLoading(true);
     try {
-      const res = await superAdminApi.getCommandOverview();
-      if (res.success && res.data?.candidateOverview) {
-        setOverview(res.data);
+      const [core, telemetry, ai] = await Promise.allSettled([
+        superAdminApi.getCommandOverview(),
+        superAdminApi.getCampaignTelemetry(),
+        superAdminApi.getAiDashboard(),
+      ]);
+      const next: CommandOverviewData = { ...EMPTY_OVERVIEW };
+      let incomplete = false;
+      if (core.status === "fulfilled" && core.value.success && core.value.data?.candidateOverview) {
+        next.candidateOverview = core.value.data.candidateOverview;
+        next.distributorOverview = core.value.data.distributorOverview;
+        next.auditLogs = core.value.data.auditLogs;
+      } else {
+        incomplete = true;
       }
+      if (telemetry.status === "fulfilled" && telemetry.value.success && Array.isArray(telemetry.value.data?.campaigns)) {
+        next.campaignOverview = summarizeCampaigns(telemetry.value.data.campaigns, next.candidateOverview.candidates);
+      } else {
+        incomplete = true;
+      }
+      if (ai.status === "fulfilled" && ai.value.success && ai.value.data?.kpis && Array.isArray(ai.value.data?.activePlans)) {
+        const { kpis, activePlans } = ai.value.data;
+        next.aiOverview = {
+          totalCreditsAllocated: kpis.totalCreditsAllocated,
+          creditsUsed: kpis.creditsUsed,
+          remainingBalance: kpis.remainingPool,
+          rows: (activePlans as DashboardAiPlan[]).map((plan) => ({
+            id: plan.id,
+            name: plan.candidateName,
+            party: plan.party,
+            aiAccess: plan.hasAiMode,
+            allocatedCredits: plan.aiCreditsPool,
+            usedCredits: plan.aiCreditsUsed,
+            remainingCredits: plan.remainingPool,
+            activeAiUsers: plan.aiSeatsUsed,
+            allowedAiUsers: plan.aiSeatsLimit,
+          })),
+        };
+      } else {
+        incomplete = true;
+      }
+      setOverview(next);
+      if (incomplete) toast("Some platform overview records could not be loaded.", "error");
     } catch {
-      // Keep fallback state if backend unreachable
+      setOverview(EMPTY_OVERVIEW);
+      toast("Platform overview records could not be loaded.", "error");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [toast]);
 
   useEffect(() => {
     loadCommandOverview();
   }, [loadCommandOverview]);
 
-  const data = overview || fallbackOverview;
+  const data = IS_DEV_PREVIEW ? fallbackOverview : overview ?? EMPTY_OVERVIEW;
 
   // Handlers
   const handleManageCandidate = (candidateId: string) => {

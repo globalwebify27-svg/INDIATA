@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import {
   CreditCard,
   Key,
@@ -27,6 +27,7 @@ import { superAdminApi } from "../../services/superadmin-api";
 import { useToast } from "@/context/toast-context";
 import { LicenseRecord } from "@/app/api/superadmin/store";
 import { apiFetch } from "@/lib/api-client";
+import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";
 import {
   loadSubscriptionRequests,
   decideSubscriptionRequestAsSuperAdmin,
@@ -39,6 +40,11 @@ import {
 } from "@/lib/subscription-requests";
 
 type SubAdminTab = "requests" | "plans" | "store" | "licenses";
+
+type LiveSubscriptionRequest = Omit<SubscriptionRequestRecord, "submittedAt" | "decisionAt"> & {
+  createdAt: string;
+  reviewedAt: string | null;
+};
 
 interface SubscriptionPlanItem {
   id: string;
@@ -76,6 +82,7 @@ export function SubscriptionsView() {
   const [statusFilter, setStatusFilter] = useState<"ALL" | "PENDING" | "ACTIVE" | "DECLINED">("ALL");
   const [declineTarget, setDeclineTarget] = useState<SubscriptionRequestRecord | null>(null);
   const [declineReason, setDeclineReason] = useState("");
+  const [decidingRequest, setDecidingRequest] = useState(false);
 
   // Partner Store & Promotional Links Settings Card
   const [storeForm, setStoreForm] = useState<PartnerStoreConfig>(DEFAULT_PARTNER_STORE_CONFIG);
@@ -102,16 +109,19 @@ export function SubscriptionsView() {
     isActive: true,
   });
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     setLoading(true);
-    setSubRequests(loadSubscriptionRequests());
-    setStoreForm(loadPartnerStoreConfig());
+    if (IS_DEV_PREVIEW) {
+      setSubRequests(loadSubscriptionRequests());
+      setStoreForm(loadPartnerStoreConfig());
+    }
     try {
-      const [subRes, plansRes] = await Promise.allSettled([
+      const [subRes, plansRes, storeRes] = await Promise.allSettled([
         superAdminApi.getSubscriptions(),
         superAdminApi.getSubscriptionPlans(),
+        IS_DEV_PREVIEW ? Promise.resolve(null) : apiFetch<PartnerStoreConfig>("/subscriptions/store-config"),
       ]);
-      if (subRes.status === "fulfilled" && subRes.value.success) {
+      if (IS_DEV_PREVIEW && subRes.status === "fulfilled" && subRes.value.success) {
         const raw = Array.isArray(subRes.value.data) ? subRes.value.data : [];
         const normalized = raw.map((item: any, idx: number) => ({
           id: item.id || `lic-${idx}`,
@@ -139,18 +149,40 @@ export function SubscriptionsView() {
         }));
         setLicenses(normalized);
       }
-      if (plansRes.status === "fulfilled" && plansRes.value.success) {
+      if (!IS_DEV_PREVIEW) {
+        if (subRes.status === "fulfilled" && subRes.value.success && Array.isArray(subRes.value.data)) {
+          const liveRequests: LiveSubscriptionRequest[] = subRes.value.data;
+          setSubRequests(liveRequests.map(({ createdAt, reviewedAt, ...request }) => ({
+            ...request,
+            submittedAt: new Date(createdAt).toLocaleString("en-IN"),
+            decisionAt: reviewedAt ? new Date(reviewedAt).toLocaleString("en-IN") : undefined,
+          })));
+        } else {
+          setSubRequests([]);
+          toast("Failed to load subscription requests.", "error");
+        }
+        if (storeRes.status === "fulfilled" && storeRes.value?.success && storeRes.value.data) {
+          setStoreForm(storeRes.value.data);
+        } else {
+          toast("Failed to load partner store settings.", "error");
+        }
+      }
+      if (plansRes.status === "fulfilled" && plansRes.value.success && Array.isArray(plansRes.value.data)) {
         setPlans(plansRes.value.data || []);
+      } else if (!IS_DEV_PREVIEW) {
+        setPlans([]);
+        toast("Failed to load subscription plans.", "error");
       }
     } catch {
       toast("Failed to load subscription catalog & licenses.", "error");
     } finally {
       setLoading(false);
     }
-  };
+  }, [toast]);
 
   useEffect(() => {
     loadData();
+    if (!IS_DEV_PREVIEW) return;
     const sync = () => {
       setSubRequests(loadSubscriptionRequests());
       setStoreForm(loadPartnerStoreConfig());
@@ -161,7 +193,7 @@ export function SubscriptionsView() {
       window.removeEventListener(SUBSCRIPTION_UPDATED_EVENT, sync);
       window.removeEventListener("storage", sync);
     };
-  }, []);
+  }, [loadData]);
 
   const handleGenerate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -183,6 +215,10 @@ export function SubscriptionsView() {
   };
 
   const handleApproveRequest = async (req: SubscriptionRequestRecord) => {
+    if (!IS_DEV_PREVIEW) {
+      await decideLiveRequest(req, "APPROVE");
+      return;
+    }
     const updated = decideSubscriptionRequestAsSuperAdmin(req.id, "APPROVE");
     if (updated) {
       setSubRequests(loadSubscriptionRequests());
@@ -203,9 +239,49 @@ export function SubscriptionsView() {
     }
   };
 
-  const handleConfirmDecline = (e: React.FormEvent) => {
+  const decideLiveRequest = async (
+    request: SubscriptionRequestRecord,
+    decision: "APPROVE" | "DECLINE",
+    reason?: string,
+  ) => {
+    if (decidingRequest) return false;
+    setDecidingRequest(true);
+    try {
+      const response = await apiFetch<LiveSubscriptionRequest>(
+        `/subscriptions/admin/requests/${encodeURIComponent(request.id)}/decision`,
+        { method: "PATCH", body: JSON.stringify({ decision, reason }) },
+      );
+      const status = decision === "APPROVE" ? "ACTIVE" : "DECLINED";
+      if (!response.success || response.data?.id !== request.id || response.data.status !== status) {
+        throw new Error("The server did not confirm the subscription decision.");
+      }
+      toast(
+        `${decision === "APPROVE" ? "Approved" : "Declined"} subscription request ${request.referenceId}.`,
+        decision === "APPROVE" ? "success" : "info",
+      );
+      await loadData();
+      return true;
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "Subscription decision failed.", "error");
+      return false;
+    } finally {
+      setDecidingRequest(false);
+    }
+  };
+
+  const handleConfirmDecline = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!declineTarget) return;
+    if (!IS_DEV_PREVIEW) {
+      const confirmed = await decideLiveRequest(
+        declineTarget, "DECLINE", declineReason.trim() || "Declined by Super Admin review",
+      );
+      if (confirmed) {
+        setDeclineTarget(null);
+        setDeclineReason("");
+      }
+      return;
+    }
     const updated = decideSubscriptionRequestAsSuperAdmin(
       declineTarget.id,
       "DECLINE",
@@ -227,9 +303,26 @@ export function SubscriptionsView() {
     setDeclineReason("");
   };
 
-  const handleSaveStoreConfig = (e: React.FormEvent) => {
+  const handleSaveStoreConfig = async (e: React.FormEvent) => {
     e.preventDefault();
     setSavingStore(true);
+    if (!IS_DEV_PREVIEW) {
+      try {
+        const { storeBaseUrl, evmDemoUrl, voterKioskUrl, merchandiseUrl, printerOrderPhone } = storeForm;
+        const response = await apiFetch<PartnerStoreConfig>("/subscriptions/store-config", {
+          method: "PUT",
+          body: JSON.stringify({ storeBaseUrl, evmDemoUrl, voterKioskUrl, merchandiseUrl, printerOrderPhone }),
+        });
+        if (!response.success || !response.data) throw new Error("The server did not confirm the store settings.");
+        setStoreForm(response.data);
+        toast("Partner Store settings updated.", "success");
+      } catch (error) {
+        toast(error instanceof Error ? error.message : "Failed to save partner store settings.", "error");
+      } finally {
+        setSavingStore(false);
+      }
+      return;
+    }
     const saved = savePartnerStoreConfig({
       ...storeForm,
       updatedBy: "Super Admin",
