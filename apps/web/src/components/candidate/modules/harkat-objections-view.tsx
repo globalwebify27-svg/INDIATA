@@ -112,7 +112,7 @@ export function HarkatObjectionsView({
     const timer = setTimeout(async () => {
       setIsSearchingVoters(true);
       try {
-        const res = await apiFetch<any>(`/voters?search=${encodeURIComponent(q)}&limit=8`);
+        const res = await apiFetch<any>(`/voters?q=${encodeURIComponent(q)}&limit=8`);
         const raw = res as any;
         const list = raw?.data?.voters ?? raw?.voters ?? (Array.isArray(raw?.data) ? raw.data : []);
         setVoterSearchResults(Array.isArray(list) ? list : []);

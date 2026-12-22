@@ -2793,14 +2793,6 @@ export function VoterManagementView({
         kutumbPramukhLocked={Boolean(selectedVoter.kutumbPramukhLocked)}
         familyMembers={derivedFamilyMembers}
         onToggleKutumbPramukh={async (vId, nextVal) => {
-          try {
-            await apiFetch(`/households/${vId}/head`, {
-              method: "PATCH",
-              body: JSON.stringify({ isKutumbPramukh: nextVal, lockOverride: nextVal }),
-            });
-          } catch {
-            // Keep optimistic state if offline
-          }
           setElectors((prev) =>
             prev.map((row) =>
               row.id === vId

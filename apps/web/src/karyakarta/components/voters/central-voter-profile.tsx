@@ -3,6 +3,7 @@
 import React, { useMemo } from "react";
 import { X } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
+import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";
 import {
   VoterProfileDetailView,
   type LinkedFamilyMemberItem,
@@ -170,7 +171,7 @@ export function CentralVoterProfile({
     if (manualLocked) return manualLocked.id;
     const explicitHead = linkedVoters.find((m) => m.familyHead);
     if (explicitHead) return explicitHead.id;
-    if (linkedVoters.length < 2) return "";
+    if (!IS_DEV_PREVIEW || linkedVoters.length < 2) return "";
 
     const relCounts = new Map<string, number>();
     for (const m of linkedVoters) {
@@ -218,16 +219,7 @@ export function CentralVoterProfile({
   const currentSource: "AUTO" | "MANUAL" | null =
     voter.kutumbPramukhSource ?? (isCurrentKutumbPramukh ? "AUTO" : null);
 
-  const handleToggleKutumbPramukh = async (voterId: string, nextValue: boolean) => {
-    try {
-      await apiFetch(`/households/${voterId}/head`, {
-        method: "PATCH",
-        body: JSON.stringify({ isKutumbPramukh: nextValue, lockOverride: nextValue }),
-      });
-    } catch {
-      // Offline/demo state continues seamlessly via local callbacks
-    }
-
+  const handleToggleKutumbPramukh = (voterId: string, nextValue: boolean) => {
     if (onBulkUpdateVoters && linkedVoters.length > 0) {
       const updatedFamily = linkedVoters.map((m) => {
         if (m.id === voterId) {
@@ -239,7 +231,7 @@ export function CentralVoterProfile({
             kutumbPramukhLocked: nextValue,
           };
         }
-        return nextValue
+        return nextValue && (IS_DEV_PREVIEW || (voter.familyId && m.familyId === voter.familyId))
           ? { ...m, familyHead: false, isImportant: false }
           : m;
       });

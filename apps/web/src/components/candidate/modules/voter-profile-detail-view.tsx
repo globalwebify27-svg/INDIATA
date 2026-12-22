@@ -42,6 +42,7 @@ import {
 import { useToast } from "@/context/toast-context";
 import { useAuth } from "@/context/auth-context";
 import { apiFetch } from "@/lib/api-client";
+import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";
 import { appendCandidateAuditEvent } from "@/lib/audit-sync";
 import { useMasterFilterOptions } from "@/lib/master-options";
 import type { ElectorRecord, CommunityAllocation } from "./voter-management-view";
@@ -418,18 +419,23 @@ export function VoterProfileDetailView({
   const handleToggleKutumbPramukhSwitch = async () => {
     const nextValue = !kutumbPramukhState;
     setIsUpdatingKutumb(true);
-    setKutumbPramukhState(nextValue);
-    setKutumbSourceState(nextValue ? "MANUAL" : null);
-    setKutumbLockedState(nextValue);
     try {
-      if (onToggleKutumbPramukh) {
-        await onToggleKutumbPramukh(voter.id, nextValue);
-      } else {
-        await apiFetch(`/households/${voter.id}/head`, {
-          method: "PATCH",
-          body: JSON.stringify({ isKutumbPramukh: nextValue, lockOverride: nextValue }),
-        }).catch(() => null);
+      if (!IS_DEV_PREVIEW) {
+        const response = await apiFetch<{ id: string; familyHead: boolean }>(
+          `/voters/${encodeURIComponent(voter.id)}/kutumb-pramukh`,
+          {
+            method: "PATCH",
+            body: JSON.stringify({ isKutumbPramukh: nextValue, lockOverride: nextValue }),
+          },
+        );
+        if (!response.success || response.data?.id !== voter.id || response.data.familyHead !== nextValue) {
+          throw new Error("The server did not confirm the household head update.");
+        }
       }
+      await onToggleKutumbPramukh?.(voter.id, nextValue);
+      setKutumbPramukhState(nextValue);
+      setKutumbSourceState(nextValue ? "MANUAL" : null);
+      setKutumbLockedState(nextValue);
       onVoterUpdated?.({ id: voter.id, familyHead: nextValue });
       showToast(
         "success",
@@ -438,6 +444,8 @@ export function VoterProfileDetailView({
           ? "Voter marked as Household Head (Kutumb Pramukh) & locked."
           : "Household Head assignment released.",
       );
+    } catch (error) {
+      showToast("error", "Household Head Update Failed", error instanceof Error ? error.message : "Unable to update the household head.");
     } finally {
       setIsUpdatingKutumb(false);
     }

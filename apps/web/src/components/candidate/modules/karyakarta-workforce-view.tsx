@@ -143,6 +143,84 @@ export interface VoterUpdateRequest {
   reviewedAt?: string;
   rejectionReason?: string;
   syncError?: string;
+  proposalMatchesVoter?: boolean;
+}
+
+type CorrectionDecision = "APPROVED" | "REJECTED";
+
+interface LiveCorrection {
+  id: string;
+  voterId: string;
+  karyakartaId: string | null;
+  proposedDataJson: string;
+  reason: string;
+  status: "PENDING_WAR_ROOM" | CorrectionDecision;
+  reviewedAt: string | null;
+  createdAt: string;
+  voter: ({ name: string; epicId: string | null; boothNumber: string | null; address: string | null } & Record<string, unknown>) | null;
+  karyakarta?: { name: string; phone: string | null } | null;
+}
+
+const CORRECTION_FIELDS: Record<string, string> = {
+  name: "Voter Name",
+  marathiName: "Marathi Name",
+  phone: "Mobile Number",
+  email: "Email",
+  address: "Residential Address",
+  houseNo: "House No",
+  age: "Age",
+  dob: "DOB",
+  classification: "Voter Sentiment",
+  scheme: "Government Scheme",
+  isDeceased: "Deceased Status",
+  isOutside: "Outstation / Relocated",
+  isKeyInfluencer: "Influencer Marker",
+};
+
+function mapLiveCorrection(row: LiveCorrection): VoterUpdateRequest {
+  let proposedFields: Array<[string, unknown]> = [];
+  try {
+    const proposed: unknown = JSON.parse(row.proposedDataJson);
+    if (proposed && typeof proposed === "object" && !Array.isArray(proposed)) {
+      proposedFields = Object.entries(proposed);
+    }
+  } catch {
+    // Keep the request visible if legacy proposed data cannot be parsed.
+  }
+
+  const displayValue = (value: unknown) => typeof value === "boolean" ? (value ? "Yes" : "No") : String(value ?? "");
+  const diffs = proposedFields.map(([field, value]): UpdatedFieldDiff => {
+    const previous = row.voter?.[field];
+    const isNew = previous === undefined || previous === null || previous === "";
+    return {
+      field,
+      label: CORRECTION_FIELDS[field] ?? field,
+      oldValue: isNew ? "Not recorded" : displayValue(previous),
+      newValue: displayValue(value),
+      isNew,
+    };
+  });
+
+  return {
+    id: row.id,
+    voterId: row.voterId,
+    voterName: row.voter?.name || "Voter",
+    epicNumber: row.voter?.epicId || "N/A",
+    boothNumber: Number(row.voter?.boothNumber) || 101,
+    locality: row.voter?.address || `Booth #${row.voter?.boothNumber || 101}`,
+    karyakartaId: row.karyakartaId ?? "",
+    karyakartaName: row.karyakarta?.name || "Karyakarta",
+    karyakartaPhone: row.karyakarta?.phone || "—",
+    field: diffs[0]?.label || "Voter Update",
+    currentValue: diffs[0]?.oldValue || "N/A",
+    proposedValue: diffs[0]?.newValue || "Updated Value",
+    updatedFields: diffs,
+    reason: row.reason || "Field verification update",
+    requestedAt: new Date(row.createdAt).toLocaleString("en-IN"),
+    status: row.status === "PENDING_WAR_ROOM" ? "PENDING" : row.status,
+    reviewedAt: row.reviewedAt ? new Date(row.reviewedAt).toLocaleString("en-IN") : undefined,
+    proposalMatchesVoter: proposedFields.length > 0 && proposedFields.every(([field, value]) => row.voter?.[field] === value),
+  };
 }
 
 // ============================================================================
@@ -661,13 +739,25 @@ export function KaryakartaWorkforceView({ initialSubView }: KaryakartaWorkforceV
   const [isRotatingKeys, setIsRotatingKeys] = useState(false);
   const { showToast } = useToast();
 
-  // Sync live karyakartas, shared keys & update requests from backend API
+  const loadLiveCorrections = useCallback(async (signal?: AbortSignal) => {
+    const response = await apiFetch<{ corrections: LiveCorrection[] }>(
+      "/surveys/corrections/list?limit=50",
+      { signal },
+    );
+    if (!response.success || !Array.isArray(response.data?.corrections)) {
+      throw new Error(response.message || "Unable to load voter update requests.");
+    }
+    const requests = response.data.corrections.map(mapLiveCorrection);
+    if (!signal?.aborted) setUpdateRequests(requests);
+    return requests;
+  }, []);
+
+  // Sync live karyakartas and shared keys from the backend.
   const loadLiveWorkforce = useCallback(async () => {
     try {
-      const [workforceRes, keysRes, correctionsRes] = await Promise.allSettled([
+      const [workforceRes, keysRes] = await Promise.allSettled([
         apiFetch<any>("/booths/workforce"),
         apiFetch<any>("/booths/workforce/keys"),
-        apiFetch<any>("/surveys/corrections?limit=50"),
       ]);
 
       if (keysRes.status === "fulfilled" && keysRes.value) {
@@ -720,80 +810,6 @@ export function KaryakartaWorkforceView({ initialSubView }: KaryakartaWorkforceV
         setUsers(livePortalUsers);
       }
 
-      if (correctionsRes.status === "fulfilled" && correctionsRes.value) {
-        const cPayload = correctionsRes.value?.data ?? correctionsRes.value;
-        const cList = cPayload?.corrections;
-        if (Array.isArray(cList)) {
-          const FIELD_LABELS: Record<string, string> = {
-            name: "Voter Name",
-            marathiName: "Marathi Name",
-            phone: "Mobile Number",
-            email: "Email",
-            address: "Residential Address",
-            houseNo: "House No",
-            age: "Age",
-            dob: "DOB",
-            classification: "Voter Sentiment",
-            scheme: "Government Scheme",
-            isDeceased: "Deceased Status",
-            isOutside: "Outstation / Relocated",
-            isKeyInfluencer: "Influencer Marker",
-          };
-          const mappedReqs: VoterUpdateRequest[] = cList.map((c: any) => {
-            let parsedProposed: Record<string, any> = {};
-            try {
-              parsedProposed = c.proposedDataJson ? JSON.parse(c.proposedDataJson) : {};
-            } catch {
-              parsedProposed = {};
-            }
-            const diffs: UpdatedFieldDiff[] = Object.entries(parsedProposed).map(([k, val]) => {
-              const oldRaw = c.voter?.[k];
-              return {
-                field: k,
-                label: FIELD_LABELS[k] || k,
-                oldValue:
-                  oldRaw === undefined || oldRaw === null || oldRaw === ""
-                    ? "Not recorded"
-                    : typeof oldRaw === "boolean"
-                    ? oldRaw
-                      ? "Yes"
-                      : "No"
-                    : String(oldRaw),
-                newValue:
-                  typeof val === "boolean" ? (val ? "Yes" : "No") : String(val ?? ""),
-                isNew: oldRaw === undefined || oldRaw === null || oldRaw === "",
-              };
-            });
-            const statusMap: Record<string, VoterUpdateRequest["status"]> = {
-              PENDING_WAR_ROOM: "PENDING",
-              APPROVED_AND_COMMITTED: "APPROVED",
-              REJECTED: "REJECTED",
-            };
-            return {
-              id: c.id,
-              voterId: c.voterId,
-              voterName: c.voter?.name || "Voter",
-              epicNumber: c.voter?.epicId || "N/A",
-              boothNumber: Number(c.voter?.boothNumber) || 101,
-              locality: c.voter?.address || `Booth #${c.voter?.boothNumber || 101}`,
-              karyakartaId: c.karyakartaId,
-              karyakartaName: c.karyakarta?.name || "Karyakarta",
-              karyakartaPhone: c.karyakarta?.phone || "—",
-              field: diffs[0]?.label || "Voter Update",
-              currentValue: diffs[0]?.oldValue || "N/A",
-              proposedValue: diffs[0]?.newValue || "Updated Value",
-              updatedFields: diffs,
-              reason: c.reason || "Field verification update",
-              requestedAt: c.createdAt
-                ? new Date(c.createdAt).toLocaleString("en-IN")
-                : "Recently",
-              status: statusMap[c.status] || "PENDING",
-              rejectionReason: c.reviewComment || undefined,
-            };
-          });
-          setUpdateRequests(mappedReqs);
-        }
-      }
     } catch {
       // Fallback gracefully
     }
@@ -842,6 +858,17 @@ export function KaryakartaWorkforceView({ initialSubView }: KaryakartaWorkforceV
   useEffect(() => {
     loadLiveWorkforce();
   }, [loadLiveWorkforce]);
+
+  useEffect(() => {
+    if (IS_DEV_PREVIEW) return;
+    const controller = new AbortController();
+    void loadLiveCorrections(controller.signal).catch((error: unknown) => {
+      if (!controller.signal.aborted) {
+        showToast("error", "Unable to Load Update Requests", error instanceof Error ? error.message : undefined);
+      }
+    });
+    return () => controller.abort();
+  }, [loadLiveCorrections, showToast]);
 
   // Filter requests when user clicks "View Updates" from worker table
   const [selectedWorkerFilter, setSelectedWorkerFilter] = useState<string>("ALL");
@@ -996,6 +1023,7 @@ export function KaryakartaWorkforceView({ initialSubView }: KaryakartaWorkforceV
         <UpdateRequestsView
           updateRequests={updateRequests}
           setUpdateRequests={setUpdateRequests}
+          reloadUpdateRequests={loadLiveCorrections}
           karyakartas={karyakartas}
           workerFilter={selectedWorkerFilter}
           setWorkerFilter={setSelectedWorkerFilter}
@@ -2501,6 +2529,7 @@ function MembersRosterView({ karyakartas, setKaryakartas, onNavigateToAdd }: Mem
 interface UpdateRequestsViewProps {
   updateRequests: VoterUpdateRequest[];
   setUpdateRequests: React.Dispatch<React.SetStateAction<VoterUpdateRequest[]>>;
+  reloadUpdateRequests: () => Promise<VoterUpdateRequest[]>;
   karyakartas: KaryakartaCadre[];
   workerFilter: string;
   setWorkerFilter: (worker: string) => void;
@@ -2509,6 +2538,7 @@ interface UpdateRequestsViewProps {
 function UpdateRequestsView({
   updateRequests,
   setUpdateRequests,
+  reloadUpdateRequests,
   karyakartas,
   workerFilter,
   setWorkerFilter,
@@ -2524,6 +2554,7 @@ function UpdateRequestsView({
   const [reviewDrawerReq, setReviewDrawerReq] = useState<VoterUpdateRequest | null>(null);
   const [isRejectModalOpen, setIsRejectModalOpen] = useState(false);
   const [rejectionReasonText, setRejectionReasonText] = useState("");
+  const [isUpdatingQueue, setIsUpdatingQueue] = useState(false);
 
   // Counts
   const stats = useMemo(
@@ -2633,8 +2664,86 @@ function UpdateRequestsView({
     });
   }, [updateRequests, statusTab, workerFilter, boothFilter, updateTypeFilter, searchTerm]);
 
-  // Actions
-  const handleApprove = (id: string, voterName?: string) => {
+  const handleRefreshQueue = async () => {
+    if (isUpdatingQueue) return;
+    setIsUpdatingQueue(true);
+    try {
+      if (IS_DEV_PREVIEW) setUpdateRequests(SEED_UPDATE_REQUESTS);
+      else await reloadUpdateRequests();
+      setSelectedIds([]);
+      showToast("info", "Queue Refreshed", "Refreshed latest incoming voter update queue.");
+    } catch (error) {
+      showToast("error", "Queue Refresh Failed", error instanceof Error ? error.message : undefined);
+    } finally {
+      setIsUpdatingQueue(false);
+    }
+  };
+
+  const reviewLiveRequests = async (ids: string[], status: CorrectionDecision, reviewNote?: string) => {
+    if (isUpdatingQueue) return [];
+    const pending = updateRequests.filter((request) => ids.includes(request.id) && request.status === "PENDING");
+    if (pending.length === 0) {
+      showToast("error", "No Pending Requests", "Refresh the queue and select requests awaiting review.");
+      return [];
+    }
+
+    const reviewed = new Map<string, string | null>();
+    const errors: string[] = [];
+    setIsUpdatingQueue(true);
+    try {
+      for (const request of pending) {
+        try {
+          const { success, data } = await apiFetch<Pick<LiveCorrection, "id" | "status" | "reviewedAt">>(
+            `/surveys/corrections/${encodeURIComponent(request.id)}/review`,
+            { method: "PATCH", body: JSON.stringify({ status, reviewNote }) },
+          );
+          if (!success || data?.id !== request.id || data.status !== status) {
+            throw new Error("The server did not confirm the review decision.");
+          }
+          reviewed.set(data.id, data.reviewedAt);
+        } catch (error) {
+          errors.push(error instanceof Error ? error.message : "Unable to confirm the review decision.");
+        }
+      }
+
+      // Keep confirmed decisions visible if the queue refresh fails.
+      setUpdateRequests((current) => current.map((request) => {
+        if (!reviewed.has(request.id)) return request;
+        const reviewedAt = reviewed.get(request.id);
+        return { ...request, status, reviewedAt: reviewedAt ? new Date(reviewedAt).toLocaleString("en-IN") : undefined };
+      }));
+
+      const refreshed = await reloadUpdateRequests().catch(() => null);
+      if (errors.length > 0) {
+        showToast(
+          reviewed.size > 0 ? "warning" : "error",
+          reviewed.size > 0 ? "Some Reviews Could Not Be Confirmed" : "Review Failed",
+          `${reviewed.size} of ${pending.length} decisions confirmed. ${errors[0]}`,
+        );
+      } else {
+        const decision = status === "APPROVED" ? "approved" : "rejected";
+        showToast("success", "Review Saved", `${reviewed.size} update request(s) ${decision}.`);
+      }
+
+      if (!refreshed) {
+        showToast("warning", "Queue Refresh Failed", "Refresh the queue to check the latest review and voter records.");
+      } else if (status === "APPROVED" && [...reviewed.keys()].some((id) =>
+        !refreshed.some((request) => request.id === id && request.status === "APPROVED" && request.proposalMatchesVoter),
+      )) {
+        showToast("warning", "Voter Update Unconfirmed", "Approval was recorded. Some proposed changes could not be verified against the voter record.");
+      }
+      return [...reviewed.keys()];
+    } finally {
+      setIsUpdatingQueue(false);
+    }
+  };
+
+  const handleApprove = async (id: string, voterName?: string) => {
+    if (!IS_DEV_PREVIEW) {
+      const confirmed = await reviewLiveRequests([id], "APPROVED");
+      if (confirmed.includes(id)) setReviewDrawerReq((request) => request?.id === id ? null : request);
+      return;
+    }
     setUpdateRequests((prev) =>
       prev.map((r) =>
         r.id === id
@@ -2651,10 +2760,21 @@ function UpdateRequestsView({
     showToast("success", "Update Approved", `Approved update for ${voterName || "voter"}. Synchronized into primary voter registry.`);
   };
 
-  const handleConfirmReject = () => {
+  const handleConfirmReject = async () => {
     if (!reviewDrawerReq) return;
     if (!rejectionReasonText.trim()) {
       showToast("error", "Reason Required", "Please provide a reason for rejection.");
+      return;
+    }
+
+    if (!IS_DEV_PREVIEW) {
+      const id = reviewDrawerReq.id;
+      const confirmed = await reviewLiveRequests([id], "REJECTED", rejectionReasonText.trim());
+      if (confirmed.includes(id)) {
+        setIsRejectModalOpen(false);
+        setRejectionReasonText("");
+        setReviewDrawerReq((request) => request?.id === id ? null : request);
+      }
       return;
     }
 
@@ -2708,7 +2828,12 @@ function UpdateRequestsView({
     );
   };
 
-  const handleBulkApprove = () => {
+  const handleBulkApprove = async () => {
+    if (!IS_DEV_PREVIEW) {
+      const confirmed = await reviewLiveRequests(selectedIds, "APPROVED");
+      setSelectedIds((current) => current.filter((id) => !confirmed.includes(id)));
+      return;
+    }
     setUpdateRequests((prev) =>
       prev.map((r) =>
         selectedIds.includes(r.id)
@@ -2725,7 +2850,12 @@ function UpdateRequestsView({
     setSelectedIds([]);
   };
 
-  const handleBulkReject = () => {
+  const handleBulkReject = async () => {
+    if (!IS_DEV_PREVIEW) {
+      const confirmed = await reviewLiveRequests(selectedIds, "REJECTED", "Bulk rejected by Administrator during batch audit review.");
+      setSelectedIds((current) => current.filter((id) => !confirmed.includes(id)));
+      return;
+    }
     setUpdateRequests((prev) =>
       prev.map((r) =>
         selectedIds.includes(r.id)
@@ -2768,11 +2898,8 @@ function UpdateRequestsView({
 
         <div className="flex items-center gap-2.5">
           <button
-            onClick={() => {
-              setUpdateRequests(SEED_UPDATE_REQUESTS);
-              setSelectedIds([]);
-              showToast("info", "Queue Refreshed", "Refreshed latest incoming voter update queue.");
-            }}
+            onClick={handleRefreshQueue}
+            disabled={isUpdatingQueue}
             className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200 transition"
           >
             <RefreshCw className="w-3.5 h-3.5" />
@@ -3123,6 +3250,7 @@ function UpdateRequestsView({
             <div className="flex items-center gap-2">
               <button
                 onClick={handleBulkApprove}
+                disabled={isUpdatingQueue}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 shadow-xs transition"
               >
                 <Check className="w-3.5 h-3.5" />
@@ -3130,6 +3258,7 @@ function UpdateRequestsView({
               </button>
               <button
                 onClick={handleBulkReject}
+                disabled={isUpdatingQueue}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition"
               >
                 <X className="w-3.5 h-3.5" />
@@ -3267,7 +3396,7 @@ function UpdateRequestsView({
                           {req.status === "APPROVED" && (
                             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
                               <CheckCircle2 className="w-3 h-3" />
-                              Approved &amp; Synced
+                              {IS_DEV_PREVIEW ? "Approved & Synced" : "Approved"}
                             </span>
                           )}
                           {req.status === "REJECTED" && (
@@ -3289,6 +3418,7 @@ function UpdateRequestsView({
                               <>
                                 <button
                                   onClick={() => handleApprove(req.id, req.voterName)}
+                                  disabled={isUpdatingQueue}
                                   title="Accept Update"
                                   className="p-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-600 hover:text-white border border-blue-200 transition"
                                 >
@@ -3300,6 +3430,7 @@ function UpdateRequestsView({
                                     setIsRejectModalOpen(true);
                                   }}
                                   title="Reject Update"
+                                  disabled={isUpdatingQueue}
                                   className="p-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-600 hover:text-white border border-rose-200 transition"
                                 >
                                   <X className="w-3.5 h-3.5" />
@@ -3493,14 +3624,17 @@ function UpdateRequestsView({
               </div>
 
               {/* Audit History (if reviewed) */}
-              {reviewDrawerReq.reviewedBy && (
+              {(reviewDrawerReq.reviewedBy || reviewDrawerReq.reviewedAt) && (
                 <div className="p-4 rounded-xl bg-blue-50/50 border border-blue-200">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-blue-700 block mb-1">
                     Audit Review History
                   </span>
                   <div className="text-xs text-slate-700">
-                    <span className="font-bold">Reviewed By:</span> {reviewDrawerReq.reviewedBy} on{" "}
-                    {reviewDrawerReq.reviewedAt}
+                    {reviewDrawerReq.reviewedBy ? (
+                      <><span className="font-bold">Reviewed By:</span> {reviewDrawerReq.reviewedBy} on {reviewDrawerReq.reviewedAt}</>
+                    ) : (
+                      <><span className="font-bold">Reviewed On:</span> {reviewDrawerReq.reviewedAt}</>
+                    )}
                   </div>
                   {reviewDrawerReq.rejectionReason && (
                     <div className="text-xs text-rose-700 mt-1">
@@ -3525,6 +3659,7 @@ function UpdateRequestsView({
                 <div className="flex items-center gap-2">
                   <button
                     onClick={() => setIsRejectModalOpen(true)}
+                    disabled={isUpdatingQueue}
                     className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition"
                   >
                     <X className="w-4 h-4" />
@@ -3532,6 +3667,7 @@ function UpdateRequestsView({
                   </button>
                   <button
                     onClick={() => handleApprove(reviewDrawerReq.id, reviewDrawerReq.voterName)}
+                    disabled={isUpdatingQueue}
                     className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 shadow-sm transition"
                   >
                     <Check className="w-4 h-4" />
@@ -3574,8 +3710,9 @@ function UpdateRequestsView({
 
             <p className="text-xs text-slate-600">
               Provide a clear reason for rejecting the update for{" "}
-              <span className="font-bold text-slate-900">{reviewDrawerReq.voterName}</span>. This explanation will be logged and returned to Karyakarta{" "}
-              <span className="font-bold text-slate-900">{reviewDrawerReq.karyakartaName}</span>.
+              <span className="font-bold text-slate-900">{reviewDrawerReq.voterName}</span>.
+              {IS_DEV_PREVIEW && <> This explanation will be logged and returned to Karyakarta{" "}
+                <span className="font-bold text-slate-900">{reviewDrawerReq.karyakartaName}</span>.</>}
             </p>
 
             <div>
@@ -3602,6 +3739,7 @@ function UpdateRequestsView({
               <button
                 type="button"
                 onClick={handleConfirmReject}
+                disabled={isUpdatingQueue}
                 className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 transition"
               >
                 Confirm Rejection

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import {
   IndianRupee,
   TrendingUp,
@@ -20,7 +20,7 @@ import {
 import { DistributorLayout } from "../../../distributor/components/distributor-layout";
 import { useDistributorAuth } from "../../../distributor/context/distributor-auth-context";
 import { useToast } from "@/context/toast-context";
-import { apiFetch } from "@/lib/api-client";
+import { apiFetch, type ApiResponse } from "@/lib/api-client";
 
 interface CandidateEarningRecord {
   id: string;
@@ -190,51 +190,51 @@ export default function DistributorEarningsDashboardPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [isPayoutModalOpen, setIsPayoutModalOpen] = useState(false);
   const [payoutAmount, setPayoutAmount] = useState("76000");
+  const [isRequestingPayout, setIsRequestingPayout] = useState(false);
 
   const [ledgerSummary, setLedgerSummary] = useState<any>(null);
   const candidateEarnings = MOCK_CANDIDATE_EARNINGS;
   const [transactions, setTransactions] = useState<FinancialTransaction[]>(MOCK_TRANSACTIONS);
+  const ledgerLoad = useRef<AbortController | null>(null);
 
-  // Sync real ledger and transactions from backend
-  useEffect(() => {
-    let isMounted = true;
-    async function loadLedgerData() {
-      try {
-        const [sumRes, txnRes] = await Promise.allSettled([
-          apiFetch<any>("/distributor/ledger/summary"),
-          apiFetch<any>("/distributor/ledger/transactions"),
-        ]);
+  const loadLedgerData = useCallback(async () => {
+    ledgerLoad.current?.abort();
+    const controller = new AbortController();
+    ledgerLoad.current = controller;
+    const { signal } = controller;
+    const [sumRes, txnRes] = await Promise.allSettled([
+      apiFetch<any>("/distributor/ledger/summary", { signal }),
+      apiFetch<any>("/distributor/ledger/transactions", { signal }),
+    ]);
+    if (signal.aborted) return false;
 
-        if (sumRes.status === "fulfilled" && sumRes.value?.data && isMounted) {
-          setLedgerSummary(sumRes.value.data);
-        }
+    const summary = sumRes.status === "fulfilled" && sumRes.value.success ? sumRes.value.data : null;
+    const ledgerTransactions = txnRes.status === "fulfilled" && txnRes.value.success
+      ? txnRes.value.data?.transactions
+      : null;
+    if (summary) setLedgerSummary(summary);
 
-        if (txnRes.status === "fulfilled" && Array.isArray(txnRes.value?.data?.transactions) && isMounted) {
-          if (txnRes.value.data.transactions.length > 0) {
-            const apiTxns: FinancialTransaction[] = txnRes.value.data.transactions.map((t: any) => ({
-              id: t.id,
-              txnRef: t.transactionRef,
-              date: new Date(t.createdAt).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }),
-              description: `${t.planType} - ${t.candidateName}`,
-              type: "COMMISSION_PAYOUT",
-              grossTurnover: t.grossAmount,
-              netPayout: t.commissionAmount,
-              paymentMethod: (t.paymentMethod as any) || "NEFT",
-              bankReferenceUtr: t.utrNumber || "UTR_PENDING",
-              status: t.status,
-            }));
-            setTransactions(apiTxns);
-          }
-        }
-      } catch {
-        // Fallback seamlessly to mock data
-      }
+    if (Array.isArray(ledgerTransactions)) {
+      setTransactions(ledgerTransactions.map((t): FinancialTransaction => ({
+        id: t.id,
+        txnRef: t.transactionRef,
+        date: new Date(t.createdAt).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }),
+        description: `${t.planType} - ${t.candidateName}`,
+        type: "COMMISSION_PAYOUT",
+        grossTurnover: t.grossAmount,
+        netPayout: t.commissionAmount,
+        paymentMethod: t.paymentMethod || "NEFT",
+        bankReferenceUtr: t.utrNumber || "UTR_PENDING",
+        status: t.status,
+      })));
     }
-    loadLedgerData();
-    return () => {
-      isMounted = false;
-    };
+    return Boolean(summary) && Array.isArray(ledgerTransactions);
   }, []);
+
+  useEffect(() => {
+    void loadLedgerData();
+    return () => ledgerLoad.current?.abort();
+  }, [loadLedgerData]);
 
   // Financial Aggregations
   const totalTurnover = useMemo(() => {
@@ -264,24 +264,41 @@ export default function DistributorEarningsDashboardPage() {
   }, [ledgerSummary, candidateEarnings]);
 
   const handleRequestPayout = async () => {
-    const amt = parseInt(payoutAmount, 10);
+    if (isRequestingPayout) return;
+    const amount = Number(payoutAmount);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      showToast("error", "Payout Request Failed", "Enter a valid withdrawal amount.");
+      return;
+    }
+
+    setIsRequestingPayout(true);
     try {
-      await apiFetch("/distributor/payouts/request", {
+      const response = await apiFetch<never>("/distributor/payouts/request", {
         method: "POST",
         body: JSON.stringify({
-          amount: amt,
+          amount,
           remarks: "Franchise commission payout withdrawal",
         }),
-      });
-    } catch {
-      // Local state already updated
+      }) as ApiResponse<never> & { payout?: { id: string; amount: number } };
+      if (!response.success || !response.payout?.id || typeof response.payout.amount !== "number") {
+        throw new Error("The server did not confirm the payout request.");
+      }
+
+      showToast(
+        "success",
+        "Payout Request Submitted",
+        `Withdrawal request for ₹ ${response.payout.amount.toLocaleString("en-IN")} submitted to Super Admin Treasury.`,
+      );
+      setIsPayoutModalOpen(false);
+      const ledgerRefreshed = await loadLedgerData().catch(() => false);
+      if (!ledgerRefreshed) {
+        showToast("warning", "Ledger Refresh Failed", "The payout request was submitted. Reload the page to see the updated balance.");
+      }
+    } catch (error) {
+      showToast("error", "Payout Request Failed", error instanceof Error ? error.message : "Unable to submit the payout request.");
+    } finally {
+      setIsRequestingPayout(false);
     }
-    showToast(
-      "success",
-      "Payout Request Submitted",
-      `Withdrawal request for ₹ ${amt.toLocaleString("en-IN")} submitted to Super Admin Treasury.`
-    );
-    setIsPayoutModalOpen(false);
   };
 
   const handleDownloadInvoice = (txnRef: string) => {
@@ -863,6 +880,8 @@ export default function DistributorEarningsDashboardPage() {
               <button
                 type="button"
                 onClick={handleRequestPayout}
+                disabled={isRequestingPayout}
+                aria-busy={isRequestingPayout}
                 className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs cursor-pointer"
               >
                 Confirm Withdrawal

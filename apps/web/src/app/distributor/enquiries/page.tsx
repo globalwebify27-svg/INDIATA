@@ -13,6 +13,7 @@ import { DistributorLayout } from "../../../distributor/components/distributor-l
 import { useDistributorAuth } from "../../../distributor/context/distributor-auth-context";
 import { type ScopedCandidate, type ScopedEnquiry } from "../../../distributor/data/mock-distributor-data";
 import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";
+import { apiFetch } from "@/lib/api-client";
 import { useDistributorLiveData } from "../../../distributor/hooks/use-distributor-live-data";
 import {
   loadSubscriptionRequests,
@@ -31,6 +32,8 @@ const VALID_ENQUIRY_STATUS_FILTERS = [
   "Rejected",
 ] as const;
 
+type ReferredSubscriptionResponse = Omit<SubscriptionRequestRecord, "submittedAt"> & { createdAt: string };
+
 function resolveInitialEnquiryFilter(searchParams: ReturnType<typeof useSearchParams>): string {
   const statusGroup = searchParams.get("statusGroup")?.toUpperCase();
   if (statusGroup === "APPROVED_FULFILLED") return "APPROVED_FULFILLED";
@@ -47,9 +50,13 @@ function GeneratedEnquiriesContent() {
   const { distributor } = useDistributorAuth();
   const searchParams = useSearchParams();
   const router = useRouter();
+  const referredDistributorId = distributor?.id ?? (IS_DEV_PREVIEW ? "DIS-101" : undefined);
 
   const [activeTab, setActiveTab] = useState<"ENQUIRIES" | "REFERRED_SUBSCRIPTIONS">("ENQUIRIES");
-  const [referredRequests, setReferredRequests] = useState<SubscriptionRequestRecord[]>([]);
+  const [referredList, setReferredList] = useState<{ distributorId: string; requests: SubscriptionRequestRecord[] } | null>(null);
+  const referredRequests = referredList?.distributorId === referredDistributorId ? referredList?.requests ?? [] : [];
+  const [referredLoading, setReferredLoading] = useState(false);
+  const [referredError, setReferredError] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
   const [enquiryStatusFilter, setEnquiryStatusFilter] = useState<string>(() =>
     resolveInitialEnquiryFilter(searchParams)
@@ -67,11 +74,10 @@ function GeneratedEnquiriesContent() {
 
   // Sync strictly referred candidate subscription requests (read-only)
   useEffect(() => {
-    if (!IS_DEV_PREVIEW) return;
-    const myDistId = distributor?.id || "DIS-101";
+    if (!IS_DEV_PREVIEW || !referredDistributorId) return;
     const sync = () => {
       const all = loadSubscriptionRequests();
-      setReferredRequests(all.filter((req) => req.distributorId === myDistId));
+      setReferredList({ distributorId: referredDistributorId, requests: all.filter((req) => req.distributorId === referredDistributorId) });
     };
     sync();
     window.addEventListener(SUBSCRIPTION_UPDATED_EVENT, sync);
@@ -80,7 +86,38 @@ function GeneratedEnquiriesContent() {
       window.removeEventListener(SUBSCRIPTION_UPDATED_EVENT, sync);
       window.removeEventListener("storage", sync);
     };
-  }, [distributor?.id]);
+  }, [referredDistributorId]);
+
+  useEffect(() => {
+    if (IS_DEV_PREVIEW || !referredDistributorId) return;
+    const controller = new AbortController();
+    setReferredLoading(true);
+    setReferredError("");
+
+    apiFetch<ReferredSubscriptionResponse[]>("/subscriptions/distributor/referred", {
+      signal: controller.signal,
+    }).then(({ data, success, message }) => {
+      if (controller.signal.aborted) return;
+      if (!success || !Array.isArray(data)) {
+        throw new Error(message || "Unable to load referred candidate requests.");
+      }
+      setReferredList({
+        distributorId: referredDistributorId,
+        requests: data.map(({ createdAt, ...request }) => ({
+          ...request,
+          submittedAt: new Date(createdAt).toLocaleDateString("en-IN"),
+        })),
+      });
+    }).catch((error: unknown) => {
+      if (controller.signal.aborted) return;
+      setReferredList(null);
+      setReferredError(error instanceof Error ? error.message : "Unable to load referred candidate requests.");
+    }).finally(() => {
+      if (!controller.signal.aborted) setReferredLoading(false);
+    });
+
+    return () => controller.abort();
+  }, [activeTab, referredDistributorId]);
 
   const { candidates: liveCandidates, enquiries: liveEnquiries, createEnquiry, error: loadError, loading } = useDistributorLiveData(distributor?.id);
   const [newCandidateId, setNewCandidateId] = useState("");
@@ -286,10 +323,12 @@ function GeneratedEnquiriesContent() {
                       </td>
                     </tr>
                   ))}
-                  {referredRequests.length === 0 && (
+                  {(referredRequests.length === 0 || referredError) && (
                     <tr>
-                      <td colSpan={6} className="p-8 text-center text-slate-400">
-                        No referred candidate subscription requests recorded yet.
+                      <td colSpan={6} className="p-8 text-center text-slate-400" role="status">
+                        {referredError || (referredLoading
+                          ? "Loading referred candidate requests…"
+                          : "No referred candidate subscription requests recorded yet.")}
                       </td>
                     </tr>
                   )}
