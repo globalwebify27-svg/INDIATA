@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";
 import {
   FileText,
   Download,
@@ -42,13 +43,14 @@ export default function ReportsPage() {
   const [downloadSuccessToast, setDownloadSuccessToast] = useState<string | null>(null);
 
   // Filtered voters based on selected booth
-  const scopedVoters = MOCK_SCOPED_VOTERS.filter((v) => {
+  const scopedVoters = (IS_DEV_PREVIEW ? MOCK_SCOPED_VOTERS : []).filter((v) => {
     if (selectedBoothFilter !== "ALL" && v.boothNumber !== selectedBoothFilter) return false;
     if (assignedBooths?.length && !assignedBooths.includes(v.boothNumber)) return false;
     return true;
   });
 
   const triggerDownload = (fileName: string, content: string) => {
+    if (!IS_DEV_PREVIEW) return;
     // UTF-8 BOM (\uFEFF) ensures Excel properly displays Marathi & Hindi text!
     const blob = new Blob(["\uFEFF" + content], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
@@ -227,7 +229,7 @@ export default function ReportsPage() {
       marathiTitle: "बूथनिहाय मतदार यादी",
       description: "Complete register of electors with Part numbers, Serial numbers, and contact availability.",
       icon: Users,
-      badge: `${scopedVoters.length} Electors`,
+      badge: IS_DEV_PREVIEW ? `${scopedVoters.length} Electors` : "—",
       badgeColor: "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300",
       format: "CSV",
       onGenerate: handleExportVoterRoll,
@@ -249,7 +251,7 @@ export default function ReportsPage() {
       marathiTitle: "भेट न दिलेले मतदार संपर्क सूची",
       description: "Focused fieldwork calling sheet of pending electors with addresses and mobile numbers.",
       icon: Clock,
-      badge: `${scopedVoters.filter((v) => !v.isVisited).length} Pending`,
+      badge: IS_DEV_PREVIEW ? `${scopedVoters.filter((v) => !v.isVisited).length} Pending` : "—",
       badgeColor: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
       format: "PRINT",
       onGenerate: handleExportUnvisitedSheet,
@@ -260,7 +262,7 @@ export default function ReportsPage() {
       marathiTitle: "स्थानिक नागरिक तक्रार नोंदवही",
       description: "Log of civic issues (water, drainage, road repair) for Candidate War Room review.",
       icon: AlertCircle,
-      badge: `${MOCK_ISSUES.length} Tickets`,
+      badge: IS_DEV_PREVIEW ? `${MOCK_ISSUES.length} Tickets` : "—",
       badgeColor: "bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300",
       format: "CSV",
       onGenerate: handleExportGrievances,
@@ -271,7 +273,7 @@ export default function ReportsPage() {
       marathiTitle: "मतदार स्लिप वाटप ऑडिट",
       description: "Audit register of thermal printed slips and digital WhatsApp dispatch receipts.",
       icon: Printer,
-      badge: `${MOCK_SLIPS.length} Dispatched`,
+      badge: IS_DEV_PREVIEW ? `${MOCK_SLIPS.length} Dispatched` : "—",
       badgeColor: "bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-300",
       format: "CSV",
       onGenerate: handleExportSlips,
@@ -291,6 +293,8 @@ export default function ReportsPage() {
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12">
+      {!IS_DEV_PREVIEW && <p role="status" className="text-sm text-slate-500">Live report exports are unavailable for this portal.</p>}
+
       {/* Toast */}
       {downloadSuccessToast && (
         <div className="fixed top-5 right-5 z-50 bg-emerald-600 text-white px-4 py-3 rounded-xl shadow-xl flex items-center gap-3 animate-in slide-in-from-top-4">
@@ -307,7 +311,7 @@ export default function ReportsPage() {
               Constituency Reports Desk
             </span>
             <span className="text-xs text-slate-500 font-medium">
-              Candidate: {user?.candidateName || "Anand Shinde"}
+              Candidate: {user?.candidateName || (IS_DEV_PREVIEW ? "Anand Shinde" : "—")}
             </span>
           </div>
           <h1 className="text-2xl font-black text-slate-900 dark:text-white flex items-center gap-2">
@@ -376,6 +380,7 @@ export default function ReportsPage() {
                 <button
                   type="button"
                   onClick={report.onGenerate}
+                  disabled={!IS_DEV_PREVIEW}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl bg-[#2087fe] hover:bg-blue-600 text-white shadow-xs transition-transform active:scale-95"
                 >
                   <Download className="w-3.5 h-3.5" />

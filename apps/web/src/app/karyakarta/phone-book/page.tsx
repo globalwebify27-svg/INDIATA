@@ -166,7 +166,7 @@ export default function PhoneBookPage() {
   const { t } = useKaryakartaLanguage();
   const { showToast } = useToast();
 
-  const currentOwnerId = user?.id || "KAR-2026-001";
+  const currentOwnerId = user?.id || (IS_DEV_PREVIEW ? "KAR-2026-001" : "");
 
   // Booth-scoped voters for profile linking and offline phone matching
   const scopedVoters = useMemo(() => {
@@ -187,7 +187,7 @@ export default function PhoneBookPage() {
   } | null>(IS_DEV_PREVIEW ? { deviceType: "ANDROID", syncedAt: "Mobile App Auto-Sync Active" } : null);
 
   // Filters
-  const [phoneBookStatus, setPhoneBookStatus] = useState(IS_DEV_PREVIEW ? "" : "Loading contacts?");
+  const [phoneBookStatus, setPhoneBookStatus] = useState(IS_DEV_PREVIEW ? "" : "Loading contacts…");
   const [searchQuery, setSearchQuery] = useState("");
   const debouncedSearch = useDebouncedValue(searchQuery, 350);
   const [selectedBooth, setSelectedBooth] = useState<string>("ALL");
@@ -203,7 +203,7 @@ export default function PhoneBookPage() {
   const [newPhone, setNewPhone] = useState("");
   const [newEpicId, setNewEpicId] = useState("");
   const [newBooth, setNewBooth] = useState(
-    assignedBooths?.[0]?.replace(/^#/, "") || "101",
+    assignedBooths?.[0]?.replace(/^#/, "") || (IS_DEV_PREVIEW ? "101" : ""),
   );
 
   // Voter Profile & WhatsApp Modal
@@ -217,59 +217,60 @@ export default function PhoneBookPage() {
 
   // Load real contacts scoped strictly to the logged-in Karyakarta when JWT exists
   const loadMyContacts = useCallback(async (signal?: AbortSignal) => {
-    if (IS_DEV_PREVIEW) {
-      return;
-    }
+    if (IS_DEV_PREVIEW || !currentOwnerId) return;
     try {
-      const res = await apiFetch<any>("/phone-book?limit=200", { signal });
+      const query = new URLSearchParams({ ownerUserId: currentOwnerId, limit: "200" });
+      const res = await apiFetch<any>(`/phone-book?${query}`, { signal });
       if (signal?.aborted) return;
+      const data = res.success ? res.data : null;
+      if (!Array.isArray(data?.contacts)) throw new Error("Invalid contact list.");
       setPhoneBookStatus("");
-      const data = res?.data ?? res;
-      if (Array.isArray(data?.contacts)) {
-        const mapped: KaryakartaPhoneBookEntry[] = data.contacts.map((c: any) => ({
-          id: c.id,
-          ownerUserId: c.ownerUserId,
-          name: c.name,
-          marathiName: c.linkedVoter?.marathiName || undefined,
-          phone: c.phone,
-          normalizedPhone: c.normalizedPhone || normalizePhoneLast10Digits(c.phone),
-          source: c.source === "MANUAL_ADD" ? "MANUAL_ADD" : "MOBILE_SYNC",
-          matchStatus: c.linkedVoterId || c.matchStatus === "MATCHED" ? "MATCHED" : "UNMAPPED",
-          linkedVoterId: c.linkedVoterId || null,
-          linkedEpicId: c.linkedEpicId || c.linkedVoter?.epicId || null,
-          boothNumber: (c.boothNumber || c.linkedVoter?.boothNumber || "").replace(/^#/, "") || null,
-          politicalLeaning: c.linkedVoter?.classification
-            ? normalizeVoterClassification(c.linkedVoter.classification)
-            : null,
-          syncedAt: c.syncedAt
-            ? new Date(c.syncedAt).toLocaleString("en-IN", {
-                day: "2-digit",
-                month: "short",
-                hour: "2-digit",
-                minute: "2-digit",
-              })
-            : "Synced",
-          linkedVoterRecord: c.linkedVoter ? mapDbVoterToRecord(c.linkedVoter) : null,
-        }));
-        setContacts(mapped);
-        if (data.lastSync) {
-          setLastSyncInfo({
-            deviceType: data.lastSync.deviceType || "MOBILE",
-            syncedAt: new Date(data.lastSync.syncedAt).toLocaleString("en-IN", {
+      const ownedContacts = data.contacts.filter((contact: any) => contact.ownerUserId === currentOwnerId);
+      const mapped: KaryakartaPhoneBookEntry[] = ownedContacts.map((c: any) => ({
+        id: c.id,
+        ownerUserId: c.ownerUserId,
+        name: c.name,
+        marathiName: c.linkedVoter?.marathiName || undefined,
+        phone: c.phone,
+        normalizedPhone: c.normalizedPhone || normalizePhoneLast10Digits(c.phone),
+        source: c.source === "MANUAL_ADD" ? "MANUAL_ADD" : "MOBILE_SYNC",
+        matchStatus: c.linkedVoterId || c.matchStatus === "MATCHED" ? "MATCHED" : "UNMAPPED",
+        linkedVoterId: c.linkedVoterId || null,
+        linkedEpicId: c.linkedEpicId || c.linkedVoter?.epicId || null,
+        boothNumber: String(c.boothNumber || c.linkedVoter?.boothNumber || "").replace(/^#/, "") || null,
+        politicalLeaning: c.linkedVoter?.classification
+          ? normalizeVoterClassification(c.linkedVoter.classification)
+          : null,
+        syncedAt: c.syncedAt
+          ? new Date(c.syncedAt).toLocaleString("en-IN", {
               day: "2-digit",
               month: "short",
               hour: "2-digit",
               minute: "2-digit",
-            }),
-          });
-        }
+            })
+          : "Synced",
+        linkedVoterRecord: c.linkedVoter ? mapDbVoterToRecord(c.linkedVoter) : null,
+      }));
+      setContacts(mapped);
+      if (data.lastSync) {
+        setLastSyncInfo({
+          deviceType: data.lastSync.deviceType || "MOBILE",
+          syncedAt: new Date(data.lastSync.syncedAt).toLocaleString("en-IN", {
+            day: "2-digit",
+            month: "short",
+            hour: "2-digit",
+            minute: "2-digit",
+          }),
+        });
+      } else {
+        setLastSyncInfo(null);
       }
     } catch {
       if (signal?.aborted) return;
       setContacts([]);
       setPhoneBookStatus("Unable to load contacts.");
     }
-  }, []);
+  }, [currentOwnerId]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -279,7 +280,7 @@ export default function PhoneBookPage() {
 
   // Strict RBAC guard on frontend state: show ONLY contacts owned by current Karyakarta
   const myOwnedContacts = useMemo(() => {
-    return contacts.filter((c) => !c.ownerUserId || c.ownerUserId === currentOwnerId || typeof window !== "undefined" && Boolean(localStorage.getItem("rajtantra_access_token")));
+    return contacts.filter((contact) => contact.ownerUserId === currentOwnerId);
   }, [contacts, currentOwnerId]);
 
   const filteredContacts = useMemo(() => {
@@ -357,7 +358,7 @@ export default function PhoneBookPage() {
 
     if (hasToken) {
       try {
-        await apiFetch("/phone-book", {
+        const result = await apiFetch("/phone-book", {
           method: "POST",
           body: JSON.stringify({
             name: newName.trim(),
@@ -366,6 +367,7 @@ export default function PhoneBookPage() {
             boothNumber: newBooth.trim() || undefined,
           }),
         });
+        if (!result.success) throw new Error("The server did not confirm the contact.");
         await loadMyContacts();
         showToast("success", "Contact Added", `"${newName.trim()}" saved to your phone book.`);
         setIsSavingContact(false);
@@ -452,8 +454,22 @@ export default function PhoneBookPage() {
     showToast("success", "Export Downloaded", `Exported ${rowsToExport.length} contacts to ${filename}.`);
   };
 
-  const handleOpenVoterProfile = (entry: KaryakartaPhoneBookEntry) => {
-    if (entry.linkedVoterRecord) {
+  const handleOpenVoterProfile = async (entry: KaryakartaPhoneBookEntry) => {
+    if (!IS_DEV_PREVIEW && entry.linkedEpicId) {
+      try {
+        const query = new URLSearchParams({ q: entry.linkedEpicId, limit: "20" });
+        const result = await apiFetch<{ voters: Array<{ id: string; epicId: string }> }>(`/voters?${query}`);
+        const voter = result.success && result.data?.voters?.find((row) =>
+          row.epicId === entry.linkedEpicId && (!entry.linkedVoterId || row.id === entry.linkedVoterId),
+        );
+        if (!voter) throw new Error("The linked voter is unavailable in your assigned roll.");
+        setSelectedVoterForProfile(mapDbVoterToRecord(voter));
+      } catch (error) {
+        showToast("error", "Voter Profile Unavailable", error instanceof Error ? error.message : "Unable to load the linked voter.");
+      }
+      return;
+    }
+    if (IS_DEV_PREVIEW && entry.linkedVoterRecord) {
       setSelectedVoterForProfile(entry.linkedVoterRecord);
       return;
     }

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import {
   Radio,
   Clock,
@@ -17,6 +17,10 @@ import {
   X,
 } from "lucide-react";
 import { useKaryakartaAuth } from "@/karyakarta/context/karyakarta-auth-context";
+import { apiFetch } from "@/lib/api-client";
+import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";
+import { readScopedPages } from "@/karyakarta/services/scoped-live-data";
+import { mapDbVoterToRecord } from "@/karyakarta/utils/map-db-voter";
 import { useToast } from "@/context/toast-context";
 import { MOCK_SCOPED_VOTERS } from "@/karyakarta/data/mock-karyakarta-data";
 import { VoterRecord } from "@/karyakarta/types/karyakarta.types";
@@ -36,7 +40,32 @@ export default function KaryakartaLivePollingPage() {
   const { user, assignedBooths } = useKaryakartaAuth();
   const { showToast } = useToast();
 
-  const [voters, setVoters] = useState<VoterRecord[]>(MOCK_SCOPED_VOTERS);
+  const [voters, setVoters] = useState<VoterRecord[]>(IS_DEV_PREVIEW ? MOCK_SCOPED_VOTERS : []);
+  const [loadStatus, setLoadStatus] = useState(IS_DEV_PREVIEW ? "" : "Loading assigned voters…");
+  const [isSavingTurnout, setIsSavingTurnout] = useState(false);
+  const userId = user?.id;
+
+  useEffect(() => {
+    if (IS_DEV_PREVIEW || !userId) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    setVoters([]);
+    setLoadStatus("Loading assigned voters…");
+    void readScopedPages<Parameters<typeof mapDbVoterToRecord>[0]>("/voters?limit=500", "voters", signal)
+      .then((rows) => {
+        if (signal.aborted) return;
+        setVoters(rows.map((raw) => ({
+          ...mapDbVoterToRecord(raw),
+          votedAt: raw.votedAt ?? undefined,
+          votedBy: raw.votedBy ?? undefined,
+        })));
+        setLoadStatus("");
+      })
+      .catch(() => {
+        if (!signal.aborted) setLoadStatus("Unable to load assigned voters.");
+      });
+    return () => controller.abort();
+  }, [userId]);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedBoothFilter, setSelectedBoothFilter] = useState("all");
   const [turnoutFilter, setTurnoutFilter] = useState<"all" | "voted" | "unvoted">("all");
@@ -55,7 +84,7 @@ export default function KaryakartaLivePollingPage() {
 
   // Base electors scoped to karyakarta assigned booths
   const scopedVoters = useMemo(() => {
-    if (!assignedBooths || assignedBooths.length === 0) return voters;
+    if (!assignedBooths?.length) return IS_DEV_PREVIEW ? voters : [];
     const normalized = new Set(assignedBooths.map((b) => String(b).replace(/^#/, "").trim()));
     return voters.filter((v) =>
       normalized.has(String(v.boothNumber).replace(/^#/, "").trim())
@@ -103,31 +132,36 @@ export default function KaryakartaLivePollingPage() {
     });
   }, [scopedVoters, selectedBoothFilter, turnoutFilter, searchQuery]);
 
-  const handleConfirmVote = () => {
-    if (!confirmVoteVoter) return;
-    const now = new Date();
-    const timeStr = now.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
-
-    setVoters((prev) =>
-      prev.map((v) => {
-        if (v.id === confirmVoteVoter.id) {
-          return {
-            ...v,
-            isVoted: true,
-            hasVoted: true,
-            votedAt: timeStr + ", Today",
-            votedBy: user ? `${user.name} (Booth Agent #${v.boothNumber})` : "Booth Field Agent",
-          };
+  const handleConfirmVote = async () => {
+    if (!confirmVoteVoter || isSavingTurnout) return;
+    const voter = confirmVoteVoter;
+    if (IS_DEV_PREVIEW) {
+      const votedAt = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
+      setVoters((previous) => previous.map((row) => row.id === voter.id
+        ? { ...row, isVoted: true, hasVoted: true, votedAt, votedBy: user?.name }
+        : row));
+    } else {
+      setIsSavingTurnout(true);
+      try {
+        const result = await apiFetch<{ id: string; isVoted: boolean; votedAt?: string; votedBy?: string }>(
+          `/voters/${encodeURIComponent(voter.id)}/turnout`,
+          { method: "PATCH", body: JSON.stringify({ isVoted: true }) },
+        );
+        if (!result.success || result.data?.id !== voter.id || result.data.isVoted !== true) {
+          throw new Error("The server did not confirm voter turnout.");
         }
-        return v;
-      })
-    );
-
-    showToast(
-      "success",
-      "Voter Turnout Recorded",
-      `${confirmVoteVoter.name} (${confirmVoteVoter.epicId}) marked as VOTED at ${timeStr}.`
-    );
+        const { votedAt, votedBy } = result.data;
+        setVoters((previous) => previous.map((row) => row.id === voter.id
+          ? { ...row, isVoted: true, hasVoted: true, votedAt, votedBy }
+          : row));
+      } catch (error) {
+        showToast("error", "Turnout Update Failed", error instanceof Error ? error.message : "Unable to record turnout.");
+        return;
+      } finally {
+        setIsSavingTurnout(false);
+      }
+    }
+    showToast("success", "Voter Turnout Recorded", `${voter.name} marked as VOTED.`);
     setConfirmVoteVoter(null);
   };
 
@@ -137,27 +171,14 @@ export default function KaryakartaLivePollingPage() {
       showToast("error", "Reason Mandatory", "Please enter a justification note to correct voting status.");
       return;
     }
-
-    setVoters((prev) =>
-      prev.map((v) => {
-        if (v.id === correctStatusVoter.id) {
-          return {
-            ...v,
-            isVoted: false,
-            hasVoted: false,
-            votedAt: undefined,
-            votedBy: undefined,
-          };
-        }
-        return v;
-      })
-    );
-
-    showToast(
-      "info",
-      "Turnout Status Reverted",
-      `Status for ${correctStatusVoter.name} reverted to Not Voted. Audit note logged.`
-    );
+    if (!IS_DEV_PREVIEW) {
+      showToast("warning", "Turnout Correction Unavailable", "The current service cannot record the required correction reason.");
+      return;
+    }
+    setVoters((previous) => previous.map((row) => row.id === correctStatusVoter.id
+      ? { ...row, isVoted: false, hasVoted: false, votedAt: undefined, votedBy: undefined }
+      : row));
+    showToast("info", "Turnout Status Reverted", `Status for ${correctStatusVoter.name} reverted to Not Voted.`);
     setCorrectStatusVoter(null);
     setCorrectionReason("");
   };
@@ -565,7 +586,7 @@ export default function KaryakartaLivePollingPage() {
               {displayQueue.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="py-8 text-center text-slate-400">
-                    No voters found matching your search or filters.
+                    {loadStatus || "No voters found matching your search or filters."}
                   </td>
                 </tr>
               ) : (
@@ -615,7 +636,7 @@ export default function KaryakartaLivePollingPage() {
                             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300">
                               <Check className="w-3 h-3" /> Voted
                             </span>
-                            <div className="text-[10px] text-slate-400 mt-0.5">{v.votedAt || "Today"}</div>
+                            <div className="text-[10px] text-slate-400 mt-0.5">{v.votedAt || "—"}</div>
                           </div>
                         ) : (
                           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-300">
@@ -770,6 +791,7 @@ export default function KaryakartaLivePollingPage() {
               <button
                 type="button"
                 onClick={handleConfirmVote}
+                disabled={isSavingTurnout}
                 className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs cursor-pointer"
               >
                 Confirm Vote

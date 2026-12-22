@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
+import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";
 import {
   History,
   Search,
@@ -21,7 +22,7 @@ export default function ActivityHistoryPage() {
   const { user } = useKaryakartaAuth();
   const { t } = useKaryakartaLanguage();
 
-  const [activities] = useState<ActivityLogRecord[]>(MOCK_ACTIVITIES);
+  const [activities] = useState<ActivityLogRecord[]>(IS_DEV_PREVIEW ? MOCK_ACTIVITIES : []);
   const [searchQuery, setSearchQuery] = useState("");
   const [actionFilter, setActionFilter] = useState<string>("ALL");
 
@@ -73,6 +74,7 @@ export default function ActivityHistoryPage() {
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12">
+      {!IS_DEV_PREVIEW && <p role="status" className="text-sm text-slate-500">Live activity history is unavailable.</p>}
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
         <div>

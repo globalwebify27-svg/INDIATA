@@ -4,6 +4,7 @@ import React, { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import { apiFetch } from "@/lib/api-client";
 import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";
+import { normalizeBoothNumber, readOwnSlipDispatches, readScopedPages, type OwnSlipDispatch } from "@/karyakarta/services/scoped-live-data";
 import { mapDbVoterToRecord } from "@/karyakarta/utils/map-db-voter";
 import {
   Users,
@@ -21,7 +22,7 @@ import {
   MOCK_ACTIVITIES,
   computeKaryakartaKpiStats,
 } from "@/karyakarta/data/mock-karyakarta-data";
-import { VoterRecord } from "@/karyakarta/types/karyakarta.types";
+import { VoterRecord, PollingBooth, IssueTicket } from "@/karyakarta/types/karyakarta.types";
 import { KaryakartaKpiGrid } from "@/karyakarta/components/dashboard/karyakarta-kpi-grid";
 import { KaryakartaCharts } from "@/karyakarta/components/dashboard/karyakarta-charts";
 import { RecentActivityFeed } from "@/karyakarta/components/dashboard/recent-activity-feed";
@@ -32,71 +33,119 @@ import { BulkSurveyModal } from "@/karyakarta/components/surveys/bulk-survey-mod
 import { FamilyTreeModal } from "@/karyakarta/components/voters/family-tree-modal";
 import { VoterUpdateRequestModal } from "@/karyakarta/components/voters/voter-update-request-modal";
 
+interface ScopedVoterStats {
+  totalElectors: number;
+  visitedCount: number;
+  surveysCompleted: number;
+  surveysRemaining: number;
+  kutumbPramukhCount: number;
+  mobileAvailable: number;
+  mobileMissing: number;
+  strongSupportersCount: number;
+  leaningSupportersCount: number;
+  neutralCount: number;
+  leaningOppositionCount: number;
+  strongOppositionCount: number;
+  supportersCount: number;
+  doubtfulCount: number;
+  opponentsCount: number;
+  reachPercentage: number;
+}
+
 export default function KaryakartaDashboardPage() {
   const { user, assignedBooths } = useKaryakartaAuth();
 
-  // Dynamic voters & booths state (live API when authenticated, graceful mock fallback)
+  const userId = user?.id;
+  const boothKey = assignedBooths.join(",");
   const [allVoterRecords, setAllVoterRecords] = useState<VoterRecord[]>(IS_DEV_PREVIEW ? MOCK_SCOPED_VOTERS : []);
-  const [liveBooths, setLiveBooths] = useState(IS_DEV_PREVIEW ? MOCK_BOOTHS : []);
-  const [liveIssues, setLiveIssues] = useState(IS_DEV_PREVIEW ? MOCK_ISSUES : []);
+  const [liveBooths, setLiveBooths] = useState<PollingBooth[]>(IS_DEV_PREVIEW ? MOCK_BOOTHS : []);
+  const [liveIssues, setLiveIssues] = useState<IssueTicket[]>(IS_DEV_PREVIEW ? MOCK_ISSUES : []);
+  const [liveStats, setLiveStats] = useState<ScopedVoterStats | null>(null);
+  const [liveSlips, setLiveSlips] = useState<OwnSlipDispatch[]>([]);;
 
-  const [dataStatus, setDataStatus] = useState(IS_DEV_PREVIEW ? "" : "Loading dashboard?");
+  const [dataStatus, setDataStatus] = useState(IS_DEV_PREVIEW ? "" : "Loading dashboard…");
   const activities = IS_DEV_PREVIEW ? MOCK_ACTIVITIES : [];
   useEffect(() => {
-    if (IS_DEV_PREVIEW) {
-      return;
-    }
-    const ctrl = new AbortController();
-    Promise.allSettled([
-      apiFetch<any>("/voters?limit=200", { signal: ctrl.signal }),
-      apiFetch<any>("/booths", { signal: ctrl.signal }),
-      apiFetch<any>("/tickets?limit=100", { signal: ctrl.signal }),
-    ]).then((results) => {
-      const [votersRes, boothsRes, ticketsRes] = results;
-      if (ctrl.signal.aborted) return;
-      if (votersRes.status === "fulfilled") {
-        const list = votersRes.value.data?.voters || votersRes.value.data;
-        if (Array.isArray(list)) {
-          setAllVoterRecords(list.map(mapDbVoterToRecord));
-        }
-      }
-      if (boothsRes.status === "fulfilled") {
-        const list = boothsRes.value.data?.booths || boothsRes.value.data;
-        if (Array.isArray(list)) {
-          setLiveBooths(list);
-        }
-      }
-      if (ticketsRes.status === "fulfilled") {
-        const list = ticketsRes.value.data?.tickets || ticketsRes.value.data;
-        if (Array.isArray(list)) {
-          setLiveIssues(list);
-        }
-      }
-      setDataStatus(results.some((result) => result.status === "rejected") ? "Some dashboard records could not be loaded." : "");
+    if (IS_DEV_PREVIEW || !userId) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const booths = boothKey.split(",").filter(Boolean);
+    setAllVoterRecords([]);
+    setLiveStats(null);
+    setLiveBooths([]);
+    setLiveIssues([]);
+    setLiveSlips([]);
+    setDataStatus("Loading dashboard…");
+    void Promise.allSettled([
+      apiFetch<{ voters: Array<Parameters<typeof mapDbVoterToRecord>[0]> }>("/voters?limit=200", { signal }),
+      readScopedPages<PollingBooth>("/booths?limit=100", "booths", signal),
+      readScopedPages<IssueTicket>(`/tickets?karyakartaId=${encodeURIComponent(userId)}&limit=100`, "tickets", signal),
+      apiFetch<ScopedVoterStats>("/voters/stats", { signal }),
+      readOwnSlipDispatches(userId, booths, signal),
+    ]).then(([voters, boothsResult, tickets, totals, slips]) => {
+      if (signal.aborted) return;
+      const voterRows = voters.status === "fulfilled" && voters.value.success ? voters.value.data?.voters : null;
+      const voterStats = totals.status === "fulfilled" && totals.value.success ? totals.value.data : null;
+      if (Array.isArray(voterRows)) setAllVoterRecords(voterRows.map(mapDbVoterToRecord));
+      if (boothsResult.status === "fulfilled") setLiveBooths(boothsResult.value);
+      if (tickets.status === "fulfilled") setLiveIssues(tickets.value);
+      if (voterStats) setLiveStats(voterStats);
+      if (slips.status === "fulfilled") setLiveSlips(slips.value);
+      const complete = Array.isArray(voterRows) && voterStats &&
+        [boothsResult, tickets, slips].every((result) => result.status === "fulfilled");
+      setDataStatus(complete ? "" : "Some dashboard records could not be loaded.");
     });
-    return () => ctrl.abort();
-  }, []);
+    return () => controller.abort();
+  }, [userId, boothKey]);
 
   // Active Karyakarta's scoped data
   const scopedVoters = useMemo(() => {
-    if (!assignedBooths || assignedBooths.length === 0) return allVoterRecords;
-    return allVoterRecords.filter((v) => assignedBooths.some((b) => String(b).replace(/^#/, "") === v.boothNumber.replace(/^#/, "")));
+    if (!assignedBooths?.length) return IS_DEV_PREVIEW ? allVoterRecords : [];
+    return allVoterRecords.filter((v) => assignedBooths.some((b) => normalizeBoothNumber(b) === normalizeBoothNumber(v.boothNumber)));
   }, [assignedBooths, allVoterRecords]);
 
   const scopedBooths = useMemo(() => {
-    if (!assignedBooths || assignedBooths.length === 0) return liveBooths;
-    return liveBooths.filter((b: any) => assignedBooths.some((assigned) => String(assigned).replace(/^#/, "") === String(b.boothNumber).replace(/^#/, "")));
+    if (!assignedBooths?.length) return IS_DEV_PREVIEW ? liveBooths : [];
+    return liveBooths.filter((b: any) => assignedBooths.some((assigned) => normalizeBoothNumber(assigned) === normalizeBoothNumber(b.boothNumber)));
   }, [assignedBooths, liveBooths]);
 
   // Dynamic KPI Stats
   const stats = useMemo(() => {
-    return computeKaryakartaKpiStats(
+    const base = computeKaryakartaKpiStats(
       scopedVoters,
       scopedBooths,
       liveIssues,
-      IS_DEV_PREVIEW ? MOCK_SLIPS : []
+      IS_DEV_PREVIEW ? MOCK_SLIPS : [],
     );
-  }, [scopedVoters, scopedBooths, liveIssues]);
+    if (IS_DEV_PREVIEW) return base;
+    const recorded = liveStats && assignedBooths.length ? {
+      totalAssignedVoters: liveStats.totalElectors,
+      visitedVoters: liveStats.visitedCount,
+      unvisitedVoters: liveStats.surveysRemaining,
+      surveysCompleted: liveStats.surveysCompleted,
+      surveysRemaining: liveStats.surveysRemaining,
+      kutumbPramukhCount: liveStats.kutumbPramukhCount,
+      mobileAvailable: liveStats.mobileAvailable,
+      mobileMissing: liveStats.mobileMissing,
+      strongSupportersCount: liveStats.strongSupportersCount,
+      leaningSupportersCount: liveStats.leaningSupportersCount,
+      neutralCount: liveStats.neutralCount,
+      leaningOppositionCount: liveStats.leaningOppositionCount,
+      strongOppositionCount: liveStats.strongOppositionCount,
+      supportersCount: liveStats.supportersCount,
+      doubtfulCount: liveStats.doubtfulCount,
+      opponentsCount: liveStats.opponentsCount,
+      visitPercentage: liveStats.reachPercentage,
+      surveyPercentage: liveStats.reachPercentage,
+    } : {};
+    return {
+      ...base,
+      ...recorded,
+      slipsGenerated: liveSlips.length,
+      slipsPrinted: liveSlips.filter((slip) => slip.channel === "THERMAL_58MM" && ["PRINTED", "DELIVERED"].includes(slip.status)).length,
+      digitalSlipsSent: liveSlips.filter((slip) => slip.channel === "WHATSAPP_DIGITAL" && slip.status === "DELIVERED").length,
+    };
+  }, [scopedVoters, scopedBooths, liveIssues, liveStats, liveSlips, assignedBooths.length]);
 
   // Modals state
   const [activeKpiFilter, setActiveKpiFilter] = useState<string>("all");
@@ -205,7 +254,7 @@ export default function KaryakartaDashboardPage() {
             </h1>
             <p className="text-xs sm:text-sm text-slate-300 mt-1 max-w-xl">
               Constituency: <strong className="text-white">{user?.constituencyName || "215 - Kasba Peth"}</strong> • 
-              Assigned Area: <span className="text-slate-200">{user?.assignedArea || "Shaniwar Peth Central"}</span>
+              Assigned Area: <span className="text-slate-200">{user?.assignedArea || "—"}</span>
             </p>
 
             {/* Assigned Booths Pills */}

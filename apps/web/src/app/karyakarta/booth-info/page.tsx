@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { apiFetch } from "@/lib/api-client";
+import { normalizeBoothNumber, readScopedPages } from "@/karyakarta/services/scoped-live-data";
 import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";
 import {
   MapPin,
@@ -21,35 +21,41 @@ import { PollingBooth } from "../../../karyakarta/types/karyakarta.types";
 
 export default function BoothInfoPage() {
   const { user } = useKaryakartaAuth();
+  const userId = user?.id;
+  const boothKey = user?.assignedBooths.join(",") ?? "";
   const { t } = useKaryakartaLanguage();
 
   const [booths, setBooths] = useState<PollingBooth[]>(IS_DEV_PREVIEW ? MOCK_BOOTHS : []);
 
-  const [loadStatus, setLoadStatus] = useState(IS_DEV_PREVIEW ? "" : "Loading records?");
+  const [loadStatus, setLoadStatus] = useState(IS_DEV_PREVIEW ? "" : "Loading records…");
   useEffect(() => {
-    if (IS_DEV_PREVIEW) {
+    if (IS_DEV_PREVIEW || !userId) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const scope = new Set(boothKey.split(",").map(normalizeBoothNumber).filter(Boolean));
+    setBooths([]);
+    if (scope.size === 0) {
+      setLoadStatus("");
       return;
     }
-    const ctrl = new AbortController();
-    apiFetch<any>("/booths", { signal: ctrl.signal })
-      .then((res) => {
-        const list = res.data?.booths || res.data;
-        if (Array.isArray(list) && !ctrl.signal.aborted) {
-          setBooths(list);
-        }
-        if (!ctrl.signal.aborted) setLoadStatus("");
+    setLoadStatus("Loading records…");
+    void readScopedPages<PollingBooth>("/booths?limit=100", "booths", signal)
+      .then((records) => {
+        if (signal.aborted) return;
+        setBooths(records.filter((record) => scope.has(normalizeBoothNumber(record.boothNumber))));
+        setLoadStatus("");
       })
       .catch(() => {
-        if (!ctrl.signal.aborted) setLoadStatus("Unable to load records.");
+        if (!signal.aborted) setLoadStatus("Unable to load booth records.");
       });
-    return () => ctrl.abort();
-  }, []);
+    return () => controller.abort();
+  }, [userId, boothKey]);
 
-  // Filter booths assigned to the current Karyakarta
-  const assignedBooths = booths.filter((b) => {
-    if (!user?.assignedBooths?.length) return IS_DEV_PREVIEW;
-    return user.assignedBooths.some((assigned) => String(assigned).replace(/^#/, "") === String(b.boothNumber).replace(/^#/, ""));
-  });
+  const assignedBooths = booths.filter((booth) =>
+    user?.assignedBooths?.length
+      ? user.assignedBooths.some((number) => normalizeBoothNumber(number) === normalizeBoothNumber(booth.boothNumber))
+      : IS_DEV_PREVIEW,
+  );
 
   const boothScroll = useRef<HTMLDivElement>(null);
   const virtualized = assignedBooths.length > 25;
@@ -105,7 +111,7 @@ export default function BoothInfoPage() {
             Assigned Field Sector:
           </div>
           <div className="text-sm font-bold text-slate-900 dark:text-white">
-            {user?.assignedArea || "Shaniwar Peth & Raviwar Peth"}
+            {user?.assignedArea || "—"}
           </div>
         </div>
       </div>
@@ -252,23 +258,23 @@ export default function BoothInfoPage() {
                     <div>
                       <div className="flex justify-between text-[11px] mb-1">
                         <span className="text-blue-600 font-semibold">
-                          Male: {booth.maleVoters} ({Math.round((booth.maleVoters / booth.totalVoters) * 100)}%)
+                          Male: {booth.maleVoters} ({(booth.totalVoters ? Math.round((booth.maleVoters / booth.totalVoters) * 100) : 0)}%)
                         </span>
                         <span className="text-purple-600 font-semibold">
-                          Female: {booth.femaleVoters} ({Math.round((booth.femaleVoters / booth.totalVoters) * 100)}%)
+                          Female: {booth.femaleVoters} ({(booth.totalVoters ? Math.round((booth.femaleVoters / booth.totalVoters) * 100) : 0)}%)
                         </span>
                       </div>
                       <div className="w-full h-2 rounded-full bg-purple-200 dark:bg-purple-950 overflow-hidden flex">
                         <div
                           className="h-full bg-blue-500"
                           style={{
-                            width: `${Math.round((booth.maleVoters / booth.totalVoters) * 100)}%`,
+                            width: `${(booth.totalVoters ? Math.round((booth.maleVoters / booth.totalVoters) * 100) : 0)}%`,
                           }}
                         />
                         <div
                           className="h-full bg-purple-500"
                           style={{
-                            width: `${Math.round((booth.femaleVoters / booth.totalVoters) * 100)}%`,
+                            width: `${(booth.totalVoters ? Math.round((booth.femaleVoters / booth.totalVoters) * 100) : 0)}%`,
                           }}
                         />
                       </div>
@@ -277,7 +283,7 @@ export default function BoothInfoPage() {
                     <div className="pt-2 border-t border-slate-200/60 dark:border-slate-700/60 flex items-center justify-between text-xs text-slate-500">
                       <span>Assigned Field Cadre:</span>
                       <span className="font-semibold text-slate-800 dark:text-slate-200">
-                        {booth.assignedKaryakartas.join(", ")}
+                        {booth.assignedKaryakartas?.join(", ") || "—"}
                       </span>
                     </div>
                   </div>
@@ -297,23 +303,23 @@ export default function BoothInfoPage() {
                         </div>
                         <div>
                           <div className="text-sm font-bold text-slate-900 dark:text-white">
-                            {booth.bloName}
+                            {booth.bloName || "—"}
                           </div>
                           <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                            {booth.bloDesignation}
+                            {booth.bloDesignation || "—"}
                           </div>
                         </div>
                       </div>
 
                       <div className="mt-2 text-xs font-mono font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
                         <Phone className="w-3.5 h-3.5" />
-                        {booth.bloPhone}
+                        {booth.bloPhone || "—"}
                       </div>
                     </div>
 
                     <div className="pt-3 mt-3 border-t border-emerald-100 dark:border-emerald-900/40 grid grid-cols-2 gap-2">
                       <a
-                        href={`tel:${booth.bloPhone.replace(/[^0-9+]/g, "")}`}
+                        href={`tel:${(booth.bloPhone || "").replace(/[^0-9+]/g, "")}`}
                         className="py-1.5 px-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors shadow-xs"
                       >
                         <Phone className="w-3.5 h-3.5" />

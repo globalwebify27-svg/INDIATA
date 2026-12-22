@@ -63,34 +63,35 @@ export function KaryakartaAuthProvider({ children }: { children: ReactNode }) {
       const userData = (res as any)?.data || res;
       if (userData && userData.id) {
         setUser((prev) => {
-          const rawBooths = userData.assignedBooths || prev?.assignedBooths || ["101"];
+          const previousProfile = prev?.id === userData.id ? prev : null;
+          const rawBooths = userData.assignedBooths;
           const formattedBooths = Array.isArray(rawBooths)
             ? rawBooths.map((b: any) => String(b).trim().replace(/^Booth\s*#?/i, "")).filter(Boolean)
-            : ["101"];
+            : [];
 
           const updated: KaryakartaUser = {
             id: userData.id,
-            name: userData.name || prev?.name || "Karyakarta",
-            phone: userData.phone || prev?.phone || "",
-            email: userData.email || prev?.email || "",
-            organizationId: userData.organizationId || prev?.organizationId || "org-kasba-peth-2026",
-            candidateName: prev?.candidateName || "Anand Shinde",
+            name: userData.name || previousProfile?.name || "Karyakarta",
+            phone: userData.phone || previousProfile?.phone || "",
+            email: userData.email || previousProfile?.email || "",
+            organizationId: userData.organizationId || "",
+            candidateName: previousProfile?.candidateName || "",
             constituencyName:
               userData.constituencyName ||
               userData.organizationName ||
-              prev?.constituencyName ||
-              "215 - Kasba Peth Assembly",
-            assignedBooths: formattedBooths.length > 0 ? formattedBooths : ["101"],
-            assignedArea: prev?.assignedArea || `Booth #${formattedBooths.join(", #")} Jurisdiction`,
+              previousProfile?.constituencyName ||
+              "",
+            assignedBooths: formattedBooths,
+            assignedArea: formattedBooths.length ? `Booth #${formattedBooths.join(", #")} Jurisdiction` : "",
             status: "ACTIVE",
             hasAiSeat: userData.hasAiSeat ?? false,
-            hasAiMode: userData.hasAiMode ?? prev?.hasAiMode ?? false,
+            hasAiMode: userData.hasAiMode ?? previousProfile?.hasAiMode ?? false,
             extraPermissions: Array.isArray(userData.extraPermissions)
               ? userData.extraPermissions
-              : prev?.extraPermissions || [],
-            featureEntitlements: userData.featureEntitlements ?? prev?.featureEntitlements,
-            deviceUuid: prev?.deviceUuid || "web-client",
-            createdAt: prev?.createdAt || "Active",
+              : previousProfile?.extraPermissions || [],
+            featureEntitlements: userData.featureEntitlements ?? previousProfile?.featureEntitlements,
+            deviceUuid: previousProfile?.deviceUuid || "web-client",
+            createdAt: previousProfile?.createdAt || "Active",
           };
           localStorage.setItem("karyakarta_user", JSON.stringify(updated));
           return updated;
