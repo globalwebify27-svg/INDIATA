@@ -53,6 +53,7 @@ describe("ElectoralRollsService", () => {
       update: jest.Mock;
       count: jest.Mock;
     };
+    voterImportChunkReceipt: { create: jest.Mock; findUnique: jest.Mock };
     $transaction: jest.Mock;
   };
 
@@ -103,6 +104,7 @@ describe("ElectoralRollsService", () => {
         update: jest.fn(),
         count: jest.fn(),
       },
+      voterImportChunkReceipt: { create: jest.fn(), findUnique: jest.fn() },
       $transaction: jest.fn(),
     };
 
@@ -291,6 +293,35 @@ describe("ElectoralRollsService", () => {
       expect(prisma.voter.createMany).toHaveBeenCalledTimes(1);
       expect(prisma.electoralRollEntry.createMany).toHaveBeenCalledTimes(1);
       expect(prisma.voterImportError.createMany).toHaveBeenCalledTimes(1);
+    });
+
+    it("uses the committed receipt to replay an async chunk containing a skipped row", async () => {
+      const batch = {
+        id: "batch-01",
+        organizationId: orgId,
+        electoralRollId: "roll-2026",
+        status: VoterImportBatchStatus.PROCESSING,
+        totalRows: 1,
+        processedRows: 0,
+        electoralRoll: { id: "roll-2026", constituencyId: "const-162", isCurrent: true },
+      };
+      const updatedBatch = { ...batch, processedRows: 1, errorCount: 1, updatedAt: new Date() };
+      prisma.voterImportBatch.findFirst.mockResolvedValueOnce(batch).mockResolvedValue(updatedBatch);
+      prisma.voterImportBatch.update.mockResolvedValue(updatedBatch);
+      prisma.pollingBooth.findMany.mockResolvedValue([{ id: "booth-101", boothNumber: "101" }]);
+      prisma.electoralRollEntry.findMany.mockResolvedValue([]);
+      prisma.voterImportChunkReceipt.findUnique.mockResolvedValueOnce(null).mockResolvedValue({ batchId: batch.id });
+      const dto = { rows: [{ sourceRowNumber: 2, acNo: 162, partNo: 101, slnoInPart: 1 }] };
+
+      await service.ingestQueuedImportChunk(orgId, userId, batch.id, dto);
+      const replay = await service.ingestQueuedImportChunk(orgId, userId, batch.id, dto);
+
+      expect(prisma.voterImportChunkReceipt.create).toHaveBeenCalledWith({
+        data: { batchId: batch.id, firstSourceRow: 2, lastSourceRow: 2 },
+      });
+      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+      expect(prisma.voterImportError.createMany).toHaveBeenCalledTimes(1);
+      expect(replay.batchProgress).toMatchObject({ processedRows: 1, totalErrors: 1 });
     });
   });
 

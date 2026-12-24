@@ -221,11 +221,42 @@ export class ElectoralRollsService {
     });
   }
 
+  async ingestQueuedImportChunk(
+    organizationId: string,
+    userId: string,
+    batchId: string,
+    dto: IngestImportChunkDto,
+  ) {
+    const firstSourceRow = dto.rows[0]?.sourceRowNumber;
+    const lastSourceRow = dto.rows[dto.rows.length - 1]?.sourceRowNumber;
+    if (firstSourceRow === undefined || lastSourceRow === undefined) {
+      throw new BadRequestException("The import chunk is empty.");
+    }
+    const receipt = { batchId, firstSourceRow, lastSourceRow };
+    const findReceipt = () => this.prisma.voterImportChunkReceipt.findUnique({
+      where: { batchId_firstSourceRow_lastSourceRow: receipt },
+      select: { batchId: true },
+    });
+
+    if (!(await findReceipt())) {
+      try {
+        return await this.ingestImportChunk(organizationId, userId, batchId, dto, receipt);
+      } catch (error) {
+        // Another attempt may have committed between the receipt lookup and this transaction.
+        const possibleReplay = error instanceof BadRequestException ||
+          (error instanceof Prisma.PrismaClientKnownRequestError && ["P2002", "P2025"].includes(error.code));
+        if (!possibleReplay || !(await findReceipt())) throw error;
+      }
+    }
+    return { batchProgress: await this.getImportBatchProgress(organizationId, batchId) };
+  }
+
   async ingestImportChunk(
     organizationId: string,
     userId: string,
     batchId: string,
     dto: IngestImportChunkDto,
+    receipt?: Prisma.VoterImportChunkReceiptUncheckedCreateInput,
   ) {
     const batch = await this.prisma.voterImportBatch.findFirst({
       where: { id: batchId, organizationId },
@@ -242,6 +273,12 @@ export class ElectoralRollsService {
 
     if (batch.status === VoterImportBatchStatus.FAILED) {
       throw new BadRequestException("Cannot ingest chunks into a failed import batch.");
+    }
+    if (receipt && (
+      batch.status === VoterImportBatchStatus.COMPLETED ||
+      batch.status === VoterImportBatchStatus.COMPLETED_WITH_WARNINGS
+    )) {
+      throw new BadRequestException("Cannot ingest chunks into a completed import batch.");
     }
 
     const rollId = batch.electoralRollId;
@@ -561,6 +598,19 @@ export class ElectoralRollsService {
     }
 
     const updatedBatch = await this.prisma.$transaction(async (tx) => {
+      // Acquire the batch row lock before inserting any rows that reference it.
+      const batchProgress = await tx.voterImportBatch.update({
+        where: { id: batchId, status: batch.status },
+        data: {
+          processedRows: { increment: dto.rows.length },
+          insertedCount: { increment: insertedCount },
+          updatedCount: { increment: updatedCount },
+          warningCount: { increment: warningCount },
+          errorCount: { increment: errorCount },
+        },
+      });
+      if (receipt) await tx.voterImportChunkReceipt.create({ data: receipt });
+
       if (votersToCreate.length > 0) {
         await tx.voter.createMany({ data: votersToCreate });
       }
@@ -597,16 +647,7 @@ export class ElectoralRollsService {
         }
       }
 
-      return tx.voterImportBatch.update({
-        where: { id: batchId },
-        data: {
-          processedRows: { increment: dto.rows.length },
-          insertedCount: { increment: insertedCount },
-          updatedCount: { increment: updatedCount },
-          warningCount: { increment: warningCount },
-          errorCount: { increment: errorCount },
-        },
-      });
+      return batchProgress;
     });
 
     void this.redis?.invalidatePrefix(`stats:${organizationId}:`);

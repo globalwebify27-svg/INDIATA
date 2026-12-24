@@ -1103,6 +1103,7 @@ model VoterImportBatch {
 
   errors          VoterImportError[]
   rollEntries     ElectoralRollEntry[]
+  chunkReceipts   VoterImportChunkReceipt[]
 
   createdAt       DateTime               @default(now())
   updatedAt       DateTime               @updatedAt
@@ -1110,6 +1111,16 @@ model VoterImportBatch {
   @@index([organizationId, status, createdAt])
   @@index([electoralRollId])
   @@map("voter_import_batches")
+}
+
+model VoterImportChunkReceipt {
+  batchId        String           @db.VarChar(36)
+  batch          VoterImportBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  firstSourceRow Int
+  lastSourceRow  Int
+
+  @@id([batchId, firstSourceRow, lastSourceRow])
+  @@map("voter_import_chunk_receipts")
 }
 
 model VoterImportError {

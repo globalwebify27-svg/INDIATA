@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { MAX_ELECTORAL_IMPORT_CHUNK_ROWS } from "@rajtantra/common-types";
+import { MAX_ELECTORAL_IMPORT_CHUNK_ROWS, type ExcelVoterRowDto } from "@rajtantra/common-types";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   AlertTriangle,
@@ -11,39 +11,9 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import { apiFetch, getApiBaseUrl } from "@/lib/api-client";
+import { ApiError, apiFetch, getApiBaseUrl } from "@/lib/api-client";
 import { useToast } from "@/context/toast-context";
-
-interface ParsedExcelRow {
-  sourceRowNumber: number;
-  acNo: number;
-  partNo: number;
-  slnoInPart: number;
-  sectionNo?: number;
-  epicId?: string | null;
-  firstName?: string | null;
-  firstNameLocal?: string | null;
-  lastName?: string | null;
-  lastNameLocal?: string | null;
-  name?: string | null;
-  marathiName?: string | null;
-  relation?: string | null;
-  relativeName?: string | null;
-  relativeNameLocal?: string | null;
-  relativeLastName?: string | null;
-  relativeLastNameLocal?: string | null;
-  age?: number | null;
-  gender?: string | null;
-  houseNo?: string | null;
-  address?: string | null;
-  marathiAddress?: string | null;
-  boothName?: string | null;
-  boothNameMarathi?: string | null;
-  pollingAddress?: string | null;
-  ward?: string | null;
-  prabhaag?: string | null;
-  phone?: string | null;
-}
+import type { ElectoralWorkbookMessage } from "./electoral-roll-workbook.worker";
 
 interface BatchProgressState {
   batchId: string;
@@ -63,74 +33,16 @@ interface BulkElectoralImportModalProps {
   onImportCompleted: () => void;
 }
 
-const CHUNK_SIZE = Math.min(500, MAX_ELECTORAL_IMPORT_CHUNK_ROWS);
+const CHUNK_SIZE = MAX_ELECTORAL_IMPORT_CHUNK_ROWS;
+const UPLOAD_CONCURRENCY = 3;
+const REQUEST_TIMEOUT_MS = 45_000;
+const RATE_LIMIT_RETRY_MS = 10_000;
+const MAX_RATE_LIMIT_RETRIES = 6;
+const POLL_INTERVAL_MS = 2_000;
+const PROCESSING_IDLE_TIMEOUT_MS = 10 * 60_000;
 const ERROR_PAGE_SIZE = 100;
 
-function pickCol(raw: Record<string, unknown>, keys: string[]): string {
-  for (const k of keys) {
-    const val = raw[k];
-    if (val !== undefined && val !== null && String(val).trim() !== "") {
-      return String(val).trim();
-    }
-  }
-  return "";
-}
-
-function mapRawSheetRow(raw: Record<string, unknown>, idx: number): ParsedExcelRow {
-  const acNo = Number(pickCol(raw, ["AC_NO", "acNo", "ac_no"]) || 162) || 162;
-  const partNo = Number(pickCol(raw, ["PART_NO", "partNo", "part_no", "BoothNo"]) || 1) || 1;
-  const slnoInPart =
-    Number(pickCol(raw, ["SLNOINPART", "slnoInPart", "serialNo", "SrNo"]) || idx + 1) ||
-    idx + 1;
-  const sectionRaw = pickCol(raw, ["section_no", "SECTION_NO", "sectionNo"]);
-  const firstName = pickCol(raw, ["APPLICANT_FIRST_NAME", "firstName", "FirstName"]);
-  const lastName = pickCol(raw, ["APPLICANT_LAST_NAME", "lastName", "LastName"]);
-  const fullName =
-    pickCol(raw, ["fullName", "name", "VoterName", "ENGLISH_NAME"]) ||
-    [firstName, lastName].filter(Boolean).join(" ").trim() ||
-    null;
-
-  const firstNameLocal = pickCol(raw, ["APPLICANT_FIRST_NAME_L1", "firstNameLocal"]);
-  const lastNameLocal = pickCol(raw, ["APPLICANT_LAST_NAME_L1", "lastNameLocal"]);
-  const marathiName =
-    pickCol(raw, ["marathiName", "MARATHI_NAME", "LOCAL_NAME"]) ||
-    [firstNameLocal, lastNameLocal].filter(Boolean).join(" ").trim() ||
-    null;
-
-  const ageRaw = pickCol(raw, ["AGE", "age", "Age"]);
-  const parsedAge = ageRaw ? Number(ageRaw) : null;
-
-  return {
-    sourceRowNumber: idx + 2,
-    acNo,
-    partNo,
-    slnoInPart,
-    ...(sectionRaw ? { sectionNo: Number(sectionRaw) || 0 } : {}),
-    epicId: pickCol(raw, ["EPIC_NUMBER", "epicId", "EPIC_NO", "epicNo"]) || null,
-    firstName: firstName || null,
-    firstNameLocal: firstNameLocal || null,
-    lastName: lastName || null,
-    lastNameLocal: lastNameLocal || null,
-    name: fullName,
-    marathiName,
-    relation: pickCol(raw, ["RELATION_TYPE", "relation"]) || null,
-    relativeName: pickCol(raw, ["RELATION_NAME", "relativeName"]) || null,
-    relativeNameLocal: pickCol(raw, ["RELATION_NAME_L1", "relativeNameLocal"]) || null,
-    relativeLastName: pickCol(raw, ["RELATION_L_NAME", "relativeLastName"]) || null,
-    relativeLastNameLocal: pickCol(raw, ["RLN_L_NM_V1", "relativeLastNameLocal"]) || null,
-    age: parsedAge && Number.isFinite(parsedAge) ? parsedAge : null,
-    gender: pickCol(raw, ["GENDER", "gender", "SEX"]) || null,
-    houseNo: pickCol(raw, ["hno", "HOUSE_NO", "houseNo"]) || null,
-    address: pickCol(raw, ["v_address_en", "address", "ADDRESS_EN"]) || null,
-    marathiAddress: pickCol(raw, ["v_address", "marathiAddress", "ADDRESS_L1"]) || null,
-    boothName: pickCol(raw, ["EnglishBoothAddress", "boothName", "BOOTH_NAME"]) || null,
-    boothNameMarathi: pickCol(raw, ["BoothName", "boothNameMarathi"]) || null,
-    pollingAddress: pickCol(raw, ["EnglishBoothAddress", "pollingAddress"]) || null,
-    ward: pickCol(raw, ["ward", "WARD"]) || null,
-    prabhaag: pickCol(raw, ["prabhaag", "PRABHAAG"]) || null,
-    phone: pickCol(raw, ["phone", "mobile", "MOBILE"]) || null,
-  };
-}
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 export function BulkElectoralImportModal({
   open,
@@ -140,13 +52,15 @@ export function BulkElectoralImportModal({
   const { showToast } = useToast();
   const [fileName, setFileName] = useState<string>("");
   const [sheetName, setSheetName] = useState<string>("");
-  const [parsedRows, setParsedRows] = useState<ParsedExcelRow[]>([]);
+  const [parsedRows, setParsedRows] = useState<ExcelVoterRowDto[]>([]);
   const [isParsing, setIsParsing] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [progress, setProgress] = useState<BatchProgressState | null>(null);
   const [importErrors, setImportErrors] = useState<any[]>([]);
   const [queuedBatchId, setQueuedBatchId] = useState<string | null>(null);
-  const [dispatchOffset, setDispatchOffset] = useState(0);
+  const [uploadedRows, setUploadedRows] = useState(0);
+  const acknowledgedOffsets = useRef(new Set<number>());
+  const parserRef = useRef<Worker | null>(null);
   const [errorPage, setErrorPage] = useState(0);
   const [hasMoreErrors, setHasMoreErrors] = useState(false);
   const [loadingErrors, setLoadingErrors] = useState(false);
@@ -166,76 +80,69 @@ export function BulkElectoralImportModal({
     overscan: 8,
   });
 
-  useEffect(() => {
-    if (!open) {
-      setIsParsing(false);
-    }
-  }, [open]);
+  useEffect(() => () => parserRef.current?.terminate(), []);
 
   const previewSummary = useMemo(() => {
-    const booths = new Set(parsedRows.map((r) => r.partNo));
-    const missingEpic = parsedRows.filter((r) => !r.epicId).length;
-    return {
-      total: parsedRows.length,
-      boothsCount: booths.size,
-      missingEpic,
-    };
+    const booths = new Set<number>();
+    let missingEpic = 0;
+    for (const row of parsedRows) {
+      booths.add(row.partNo);
+      if (!row.epicId) missingEpic++;
+    }
+    return { total: parsedRows.length, boothsCount: booths.size, missingEpic };
   }, [parsedRows]);
 
-  const handleFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    e.target.value = "";
     setIsParsing(true);
     setProgress(null);
     setImportErrors([]);
     setQueuedBatchId(null);
-    setDispatchOffset(0);
+    acknowledgedOffsets.current.clear();
+    setUploadedRows(0);
     setErrorPage(0);
     setHasMoreErrors(false);
     setParsedRows([]);
     setFileName("");
 
-    try {
-      const XLSX = await import("xlsx");
-      const buf = await file.arrayBuffer();
-      const workbook = XLSX.read(buf, { type: "array" });
-      const targetSheet =
-        workbook.SheetNames.find((s) => s.toLowerCase() === "query3") ||
-        workbook.SheetNames[0];
-
-      if (!targetSheet) {
-        showToast("error", "Empty Workbook", "No worksheet found in the selected file.");
-        setIsParsing(false);
-        return;
-      }
-
-      const sheet = targetSheet ? workbook.Sheets[targetSheet] : undefined;
-      if (!sheet) {
-        showToast("error", "Empty Worksheet", "Selected worksheet contains no readable cells.");
-        setIsParsing(false);
-        return;
-      }
-      const rawJson = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, {
-        defval: "",
-      });
-      const mapped = rawJson.map(mapRawSheetRow);
-      if (!mapped.length) throw new Error("The selected worksheet has no voter rows.");
-      if (new Set(mapped.map((row) => row.acNo)).size > 1) {
-        throw new Error("Upload one assembly constituency per import.");
-      }
-
-      setFileName(file.name);
-      setSheetName(targetSheet);
-      setParsedRows(mapped);
-      showToast(
-        "success",
-        "Excel Parsed",
-        `Loaded ${mapped.length.toLocaleString()} rows from "${targetSheet}".`,
-      );
-    } catch (err: any) {
-      showToast("error", "Parse Failed", err?.message || "Could not read Excel/CSV file.");
-    } finally {
+    const finishParsing = () => {
+      parserRef.current?.terminate();
+      parserRef.current = null;
       setIsParsing(false);
+    };
+    const failParsing = (message: string) => {
+      finishParsing();
+      showToast("error", "Parse Failed", message);
+    };
+
+    try {
+      const parser = new Worker(new URL("./electoral-roll-workbook.worker.ts", import.meta.url));
+      parserRef.current = parser;
+      const rows: ExcelVoterRowDto[] = [];
+      parser.onmessage = ({ data }: MessageEvent<ElectoralWorkbookMessage>) => {
+        if (data.type === "rows") {
+          rows.push(...data.rows);
+          return;
+        }
+        if (data.type === "error") {
+          failParsing(data.message);
+          return;
+        }
+
+        finishParsing();
+        setFileName(file.name);
+        setSheetName(data.sheetName);
+        setParsedRows(rows);
+        showToast("success", "Excel Parsed",
+          `Loaded ${rows.length.toLocaleString()} rows from "${data.sheetName}".`);
+      };
+      parser.onerror = () => failParsing("Could not read Excel/CSV file.");
+      parser.onmessageerror = () => failParsing("Could not read rows from the workbook parser.");
+      parser.postMessage(file);
+    } catch (error) {
+      failParsing(error instanceof Error ? error.message : "Could not start the workbook parser.");
     }
   };
 
@@ -303,7 +210,7 @@ export function BulkElectoralImportModal({
         const sampleAc = parsedRows[0]?.acNo || 162;
         const electoralRollId = await resolveOrCreateElectoralRollId(sampleAc);
 
-        const batchRes = await apiFetch<any>("/electoral-rolls/import-batches", {
+        const batchRes = await apiFetch<{ id: string }>("/electoral-rolls/import-batches", {
           method: "POST",
           body: JSON.stringify({
             electoralRollId,
@@ -327,77 +234,154 @@ export function BulkElectoralImportModal({
           totalWarnings: 0,
           totalErrors: 0,
         });
-
-      }
-      for (let offset = dispatchOffset; offset < parsedRows.length; offset += CHUNK_SIZE) {
-        const chunk = parsedRows.slice(offset, offset + CHUNK_SIZE);
-        await apiFetch(`/electoral-rolls/import-batches/${batchId}/chunks/async`, {
-          method: "POST",
-          idempotencyKey: `roll-${batchId}-${offset}`,
-          body: JSON.stringify({ rows: chunk }),
-        });
-        setDispatchOffset(offset + chunk.length);
       }
 
-      let readyToComplete = false;
-      for (let attempt = 0; attempt < 120; attempt++) {
-        const progRes = await apiFetch<BatchProgressState>(
-          `/electoral-rolls/import-batches/${batchId}/progress`,
-        );
-        const p = progRes.data;
-        setProgress(p);
+      const batchPath = `/electoral-rolls/import-batches/${batchId}`;
+      const acknowledged = acknowledgedOffsets.current;
+      let nextOffset = 0;
+      let stopDispatch = false;
+      let dispatchFailure: Error | undefined;
 
-        if (p.status === "FAILED") throw new Error("The import batch failed.");
-        if (p.processedRows > parsedRows.length) throw new Error("The batch processed more rows than expected.");
-        if (p.processedRows === parsedRows.length) {
-          readyToComplete = true;
-          break;
+      const postChunk = async (offset: number, chunk: ExcelVoterRowDto[]) => {
+        const body = JSON.stringify({ rows: chunk });
+        for (let attempt = 0; !stopDispatch && !dispatchFailure; attempt++) {
+          try {
+            const { data } = await apiFetch<{ batchId: string; chunkSize: number }>(`${batchPath}/chunks/async`, {
+              method: "POST",
+              idempotencyKey: `roll-${batchId}-${offset}`,
+              body,
+              signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+            });
+            if (data?.batchId !== batchId || data.chunkSize !== chunk.length) {
+              throw new Error("The server did not confirm receipt of this chunk.");
+            }
+            acknowledged.add(offset);
+            setUploadedRows((count) => count + chunk.length);
+            return;
+          } catch (error) {
+            if (!(error instanceof ApiError) || error.statusCode !== 429 || attempt >= MAX_RATE_LIMIT_RETRIES) {
+              throw error;
+            }
+            await wait(RATE_LIMIT_RETRY_MS);
+          }
         }
-        await new Promise((r) => setTimeout(r, 800));
-      }
-      if (!readyToComplete) {
-        showToast("info", "Import still processing", "Check this batch again to continue tracking its progress.");
-        return;
+      };
+
+      const dispatchWorker = async () => {
+        while (!stopDispatch && !dispatchFailure && nextOffset < parsedRows.length) {
+          const offset = nextOffset;
+          nextOffset += CHUNK_SIZE;
+          if (acknowledged.has(offset)) continue;
+
+          const chunk = parsedRows.slice(offset, offset + CHUNK_SIZE);
+          const firstRow = chunk[0];
+          if (!firstRow) return;
+          try {
+            await postChunk(offset, chunk);
+          } catch (error) {
+            const message = error instanceof Error ? error.message : "The upload request failed.";
+            const lastRow = chunk[chunk.length - 1] ?? firstRow;
+            dispatchFailure ??= new Error(
+              `Worksheet rows ${firstRow.sourceRowNumber}–${lastRow.sourceRowNumber}: ${message}`,
+            );
+          }
+        }
+      };
+
+      let dispatchFinished = false;
+      const dispatch = Promise.all(Array.from({ length: UPLOAD_CONCURRENCY }, dispatchWorker))
+        .then(() => { dispatchFinished = true; });
+
+      let finalProgress: BatchProgressState;
+      try {
+        let lastActivityAt = Date.now();
+        let processedRows = 0;
+        for (;;) {
+          if (dispatchFailure) throw dispatchFailure;
+          if (!dispatchFinished) lastActivityAt = Date.now();
+
+          let batchProgress: BatchProgressState | undefined;
+          let pollError: unknown;
+          try {
+            const response = await apiFetch<BatchProgressState>(`${batchPath}/progress`, {
+              signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+            });
+            batchProgress = response.data;
+          } catch (error) {
+            if (
+              error instanceof ApiError && error.statusCode < 500 &&
+              ![408, 429, 499].includes(error.statusCode)
+            ) throw error;
+            pollError = error;
+          }
+
+          if (dispatchFailure) throw dispatchFailure;
+          if (batchProgress) {
+            setProgress(batchProgress);
+            if (batchProgress.status === "FAILED") throw new Error("The import batch failed.");
+            if (batchProgress.processedRows > parsedRows.length) {
+              throw new Error("The batch processed more rows than expected.");
+            }
+            if (batchProgress.processedRows > processedRows) {
+              processedRows = batchProgress.processedRows;
+              lastActivityAt = Date.now();
+            }
+            if (dispatchFinished && batchProgress.processedRows === parsedRows.length) {
+              finalProgress = batchProgress;
+              break;
+            }
+          }
+
+          if (dispatchFinished && Date.now() - lastActivityAt >= PROCESSING_IDLE_TIMEOUT_MS) {
+            if (pollError) throw pollError;
+            showToast("info", "Import progress paused", "No new rows were processed for 10 minutes. Check this batch again to continue tracking it.");
+            return;
+          }
+          await wait(POLL_INTERVAL_MS);
+        }
+      } finally {
+        // Preserve acknowledgements from requests already in flight before offering Resume.
+        stopDispatch = true;
+        await dispatch;
       }
 
-      const completed = await apiFetch<any>(
-        `/electoral-rolls/import-batches/${batchId}/complete`,
-        { method: "POST" },
-      );
-      if (
-        !["COMPLETED", "COMPLETED_WITH_WARNINGS"].includes(completed.data?.status) ||
-        completed.data.processedRows !== parsedRows.length
-      ) {
-        throw new Error("The server has not confirmed completion for every row.");
+      if (!["COMPLETED", "COMPLETED_WITH_WARNINGS"].includes(finalProgress.status)) {
+        const { data } = await apiFetch<{
+          status: string;
+          processedRows: number;
+          insertedCount: number;
+          updatedCount: number;
+          warningCount: number;
+          errorCount: number;
+        }>(`${batchPath}/complete`, { method: "POST", signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+        if (
+          !["COMPLETED", "COMPLETED_WITH_WARNINGS"].includes(data?.status) ||
+          data.processedRows !== parsedRows.length
+        ) {
+          throw new Error("The server has not confirmed completion for every row.");
+        }
+        finalProgress = {
+          ...finalProgress,
+          status: data.status,
+          percent: 100,
+          processedRows: data.processedRows,
+          totalInserted: data.insertedCount,
+          totalUpdated: data.updatedCount,
+          totalWarnings: data.warningCount,
+          totalErrors: data.errorCount,
+        };
       }
 
-      setProgress((prev) => ({
-        ...(prev || {
-          batchId,
-          totalRows: parsedRows.length,
-          processedRows: parsedRows.length,
-          totalInserted: 0,
-          totalUpdated: 0,
-          totalWarnings: 0,
-          totalErrors: 0,
-        }),
-        status: completed.data.status,
-        percent: 100,
-        processedRows: completed.data?.processedRows ?? parsedRows.length,
-        totalInserted: completed.data?.insertedCount ?? prev?.totalInserted ?? 0,
-        totalUpdated: completed.data?.updatedCount ?? prev?.totalUpdated ?? 0,
-        totalWarnings: completed.data?.warningCount ?? prev?.totalWarnings ?? 0,
-        totalErrors: completed.data?.errorCount ?? prev?.totalErrors ?? 0,
-      }));
+      setProgress(finalProgress);
 
-      if ((completed.data?.warningCount || 0) + (completed.data?.errorCount || 0) > 0) {
+      if (finalProgress.totalWarnings + finalProgress.totalErrors > 0) {
         void loadErrorPage(batchId, 1);
       }
 
       showToast(
         "success",
         "Bulk Import Completed",
-        `Processed ${completed.data.processedRows.toLocaleString()} voter rows.`,
+        `Processed ${finalProgress.processedRows.toLocaleString()} voter rows.`,
       );
       onImportCompleted();
     } catch (err: any) {
@@ -413,6 +397,11 @@ export function BulkElectoralImportModal({
 
   if (!open) return null;
 
+  const uploadPercent = parsedRows.length > 0
+    ? Math.floor(uploadedRows / parsedRows.length * 1_000) / 10
+    : 0;
+  const batchFinished = progress?.status.startsWith("COMPLETED") || progress?.status === "FAILED";
+
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
       <div className="w-full max-w-4xl bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
@@ -423,7 +412,7 @@ export function BulkElectoralImportModal({
             </div>
             <div>
               <h3 className="text-sm font-black text-slate-900 dark:text-white">
-                Bulk Electoral Roll Upload (1,000–2,000 Rows/Batch)
+                Bulk Electoral Roll Upload
               </h3>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
                 Virtualized preview + BullMQ async queue with automatic duplicate &amp; error detection
@@ -452,7 +441,7 @@ export function BulkElectoralImportModal({
                   : "Click to select ECI Electoral Roll (.xlsx / .csv)"}
             </div>
             <div className="text-[11px] text-slate-500 dark:text-slate-400">
-              Chunks automatically into {CHUNK_SIZE.toLocaleString()}-row BullMQ background batches
+              Uploads up to {CHUNK_SIZE.toLocaleString()} rows per request
             </div>
             <input
               type="file"
@@ -494,21 +483,35 @@ export function BulkElectoralImportModal({
                 <span className="flex items-center gap-2 text-slate-900 dark:text-white">
                   {progress.status.startsWith("COMPLETED") ? (
                     <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                  ) : (
+                  ) : isUploading ? (
                     <Loader2 className="w-4 h-4 text-blue-600 animate-spin" />
-                  )}
+                  ) : null}
                   Batch {progress.batchId.slice(0, 8)} • {progress.status}
                 </span>
-                <span className="text-blue-600 font-black">{progress.percent}%</span>
               </div>
-              <div className="w-full h-2.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+              <div className="flex justify-between gap-2">
+                <span>Uploaded {uploadedRows.toLocaleString()} / {parsedRows.length.toLocaleString()} rows</span>
+                <span className="text-blue-600 font-black">{uploadPercent}%</span>
+              </div>
+              <div role="progressbar" aria-label="Rows uploaded" aria-valuenow={uploadPercent}
+                className="w-full h-2.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
                 <div
                   className="h-full bg-blue-600 transition-all duration-300"
+                  style={{ width: `${uploadPercent}%` }}
+                />
+              </div>
+              <div className="flex justify-between gap-2">
+                <span>Processed {progress.processedRows.toLocaleString()} / {progress.totalRows.toLocaleString()} rows</span>
+                <span className="text-emerald-700 dark:text-emerald-400 font-black">{progress.percent}%</span>
+              </div>
+              <div role="progressbar" aria-label="Rows processed" aria-valuenow={progress.percent}
+                className="w-full h-2.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                <div
+                  className="h-full bg-emerald-600 transition-all duration-300"
                   style={{ width: `${progress.percent}%` }}
                 />
               </div>
-              <div className="grid grid-cols-4 gap-2 text-[11px] pt-1">
-                <div>Processed: <b>{progress.processedRows.toLocaleString()}</b></div>
+              <div className="grid grid-cols-3 gap-2 text-[11px] pt-1">
                 <div className="text-emerald-700 dark:text-emerald-400">Inserted: <b>{progress.totalInserted.toLocaleString()}</b></div>
                 <div className="text-blue-700 dark:text-blue-400">Updated: <b>{progress.totalUpdated.toLocaleString()}</b></div>
                 <div className="text-amber-700 dark:text-amber-400">Warnings/Errors: <b>{(progress.totalWarnings + progress.totalErrors).toLocaleString()}</b></div>
@@ -623,16 +626,16 @@ export function BulkElectoralImportModal({
           </button>
           <button
             type="button"
-            disabled={parsedRows.length === 0 || isParsing || isUploading || Boolean(progress?.status.startsWith("COMPLETED"))}
+            disabled={parsedRows.length === 0 || isParsing || isUploading || batchFinished}
             onClick={handleStartAsyncImport}
             className="px-5 py-2 rounded-xl text-xs font-bold bg-[#2563EB] hover:bg-blue-700 disabled:opacity-50 text-white shadow-xs cursor-pointer flex items-center gap-2"
           >
             {isUploading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
             <span>
               {isUploading
-                ? "Processing import…"
+                ? !queuedBatchId ? "Starting import…" : uploadedRows < parsedRows.length ? "Uploading rows…" : "Processing import…"
                 : queuedBatchId
-                  ? dispatchOffset < parsedRows.length ? "Resume upload" : "Check batch progress"
+                  ? uploadedRows < parsedRows.length ? "Resume upload" : "Check batch progress"
                   : `Start Bulk Import (${parsedRows.length.toLocaleString()} Rows)`}
             </span>
           </button>

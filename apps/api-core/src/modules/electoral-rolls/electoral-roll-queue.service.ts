@@ -20,7 +20,7 @@ export interface VoterImportChunkJobData {
 export const VOTER_IMPORT_QUEUE_NAME = "voter-import-chunks";
 
 /**
- * BullMQ async chunk processor for 1,000-2,000+ row electoral roll uploads.
+ * BullMQ async chunk processor for electoral roll uploads.
  * Each job commits one API chunk and can run synchronously when Redis is unavailable.
  */
 @Injectable()
@@ -126,7 +126,7 @@ export class ElectoralRollQueueService
     job?: Job<VoterImportChunkJobData>,
   ): Promise<void> {
     const { organizationId, userId, batchId, dto } = data;
-    const { batchProgress } = await this.electoralRollsService.ingestImportChunk(
+    const { batchProgress } = await this.electoralRollsService.ingestQueuedImportChunk(
       organizationId, userId, batchId, dto,
     );
     if (job) {
