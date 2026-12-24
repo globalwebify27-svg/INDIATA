@@ -2,8 +2,9 @@
 
 import React, { useMemo } from "react";
 import { X } from "lucide-react";
+import { householdHeadChange, useHouseholdProfile } from "@/hooks/use-household-profile";
+import { mapDbVoterToRecord } from "../../utils/map-db-voter";
 import { apiFetch } from "@/lib/api-client";
-import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";
 import {
   VoterProfileDetailView,
   type LinkedFamilyMemberItem,
@@ -13,7 +14,6 @@ import {
   ActivityLogRecord,
   IssueTicket,
   PollingBooth,
-  VoterClassification,
   VoterRecord,
   normalizeVoterClassification,
 } from "../../types/karyakarta.types";
@@ -37,16 +37,6 @@ interface CentralVoterProfileProps {
   onToggleTurnout?: (voterId: string, customTimestamp?: string, reason?: string) => void;
   onUpdateVoter?: (updated: VoterRecord) => void;
   onBulkUpdateVoters?: (updatedList: VoterRecord[]) => void;
-}
-
-function normalizeSurname(fullName: string): string {
-  const parts = (fullName || "").trim().split(/\s+/).filter(Boolean);
-  const last = parts.length > 1 ? parts[parts.length - 1] : parts[0];
-  return (last ?? "").toUpperCase();
-}
-
-function normalizeHouse(houseNo?: string | null): string {
-  return (houseNo || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
 }
 
 function normalizeBooth(booth?: string | null): string {
@@ -77,6 +67,11 @@ function mapVoterToElector(voter: VoterRecord, boothInfo?: PollingBooth): Electo
     partNo,
     serialNo: voter.serialNumber ?? 1,
     fullName: voter.name,
+    lastName: voter.lastName,
+    familyId: voter.familyId || undefined,
+    familyHead: voter.familyHead,
+    kutumbPramukhSource: voter.kutumbPramukhSource,
+    kutumbPramukhLocked: voter.kutumbPramukhLocked,
     hindiName: voter.marathiName,
     relativeName: voter.relativeName,
     relationType,
@@ -118,7 +113,7 @@ function mapVoterToElector(voter: VoterRecord, boothInfo?: PollingBooth): Electo
 }
 
 export function CentralVoterProfile({
-  voter,
+  voter: selectedVoter,
   isOpen,
   onClose,
   embedded = false,
@@ -127,66 +122,19 @@ export function CentralVoterProfile({
   onOpenSurvey,
   onPrintSlip,
   onRaiseIssue,
-  onToggleImportant,
   onSelectFamilyMember,
   onToggleTurnout,
   onUpdateVoter,
   onBulkUpdateVoters,
 }: CentralVoterProfileProps) {
+  const profile = useHouseholdProfile(isOpen ? selectedVoter : null, allVoters, mapDbVoterToRecord);
+  const { voter, members: linkedVoters } = profile;
   const boothInfo = useMemo(() => {
     if (!voter) return undefined;
     return allBooths.find(
       (b) => normalizeBooth(b.boothNumber) === normalizeBooth(voter.boothNumber),
     );
   }, [allBooths, voter]);
-
-  // Match linked family members by familyId OR (same booth + normalized houseNo + surname)
-  const linkedVoters = useMemo(() => {
-    if (!voter) return [];
-    const targetHouse = normalizeHouse(voter.houseNo);
-    const targetSurname = normalizeSurname(voter.name);
-    const targetBooth = normalizeBooth(voter.boothNumber);
-
-    const matched = allVoters.filter((v) => {
-      if (voter.familyId && v.familyId === voter.familyId) return true;
-      if (
-        targetHouse &&
-        targetSurname &&
-        normalizeBooth(v.boothNumber) === targetBooth &&
-        normalizeHouse(v.houseNo) === targetHouse &&
-        normalizeSurname(v.name) === targetSurname
-      ) {
-        return true;
-      }
-      return v.id === voter.id;
-    });
-
-    return matched.length > 0 ? matched : [voter];
-  }, [allVoters, voter]);
-
-  // Identify Kutumb Pramukh in household (preserving locked/manual overrides, otherwise auto most-frequent relativeName)
-  const resolvedHeadId = useMemo(() => {
-    if (!voter) return "";
-    const manualLocked = linkedVoters.find((m) => m.kutumbPramukhLocked && m.familyHead);
-    if (manualLocked) return manualLocked.id;
-    const explicitHead = linkedVoters.find((m) => m.familyHead);
-    if (explicitHead) return explicitHead.id;
-    if (!IS_DEV_PREVIEW || linkedVoters.length < 2) return "";
-
-    const relCounts = new Map<string, number>();
-    for (const m of linkedVoters) {
-      const rel = (m.relativeName || "").trim().toUpperCase();
-      if (rel) relCounts.set(rel, (relCounts.get(rel) ?? 0) + 1);
-    }
-    const topRel = Array.from(relCounts.entries()).sort((a, b) => b[1] - a[1])[0]?.[0];
-    if (topRel) {
-      const match = linkedVoters.find((m) =>
-        m.name.trim().toUpperCase().includes(topRel.split(" ")[0] || topRel),
-      );
-      if (match) return match.id;
-    }
-    return [...linkedVoters].sort((a, b) => b.age - a.age)[0]?.id || "";
-  }, [linkedVoters, voter]);
 
   const familyMemberItems: LinkedFamilyMemberItem[] = useMemo(() => {
     return linkedVoters.map((m) => ({
@@ -200,12 +148,12 @@ export function CentralVoterProfile({
       relation: m.relation,
       phone: m.phone,
       boothNumber: normalizeBooth(m.boothNumber),
-      familyHead: m.id === resolvedHeadId || m.familyHead,
-      kutumbPramukhSource: m.kutumbPramukhSource ?? (m.familyHead ? "AUTO" : null),
+      familyHead: m.familyHead,
+      kutumbPramukhSource: m.kutumbPramukhSource ?? null,
       kutumbPramukhLocked: m.kutumbPramukhLocked,
       classification: m.classification,
     }));
-  }, [linkedVoters, resolvedHeadId]);
+  }, [linkedVoters]);
 
   const electorRecord = useMemo(() => {
     if (!voter) return null;
@@ -214,71 +162,27 @@ export function CentralVoterProfile({
 
   if (!isOpen || !voter || !electorRecord) return null;
 
-  const isCurrentKutumbPramukh =
-    voter.familyHead || (voter.id === resolvedHeadId && !voter.kutumbPramukhLocked);
-  const currentSource: "AUTO" | "MANUAL" | null =
-    voter.kutumbPramukhSource ?? (isCurrentKutumbPramukh ? "AUTO" : null);
-
-  const handleToggleKutumbPramukh = (voterId: string, nextValue: boolean) => {
-    if (onBulkUpdateVoters && linkedVoters.length > 0) {
-      const updatedFamily = linkedVoters.map((m) => {
-        if (m.id === voterId) {
-          return {
-            ...m,
-            familyHead: nextValue,
-            isImportant: nextValue,
-            kutumbPramukhSource: (nextValue ? "MANUAL" : null) as "MANUAL" | null,
-            kutumbPramukhLocked: nextValue,
-          };
-        }
-        return nextValue && (IS_DEV_PREVIEW || (voter.familyId && m.familyId === voter.familyId))
-          ? { ...m, familyHead: false, isImportant: false }
-          : m;
-      });
-      onBulkUpdateVoters(updatedFamily);
-    }
-
-    if (onUpdateVoter) {
-      onUpdateVoter({
-        ...voter,
-        familyHead: nextValue,
-        isImportant: nextValue,
-        kutumbPramukhSource: nextValue ? "MANUAL" : null,
-        kutumbPramukhLocked: nextValue,
-      });
-    } else if (onToggleImportant && voter.isImportant !== nextValue) {
-      onToggleImportant(voter.id);
-    }
+  const updateHousehold = (change: (row: VoterRecord) => VoterRecord) => {
+    const updated = profile.updateMembers(change);
+    const visible = new Map(allVoters.map((member) => [member.id, member]));
+    onBulkUpdateVoters?.(updated.map((member) => {
+      const row = visible.get(member.id);
+      return row ? change({ ...row, familyId: member.familyId }) : member;
+    }));
+    const current = updated.find((m) => m.id === voter.id);
+    if (current) onUpdateVoter?.(current);
   };
 
-  const handleApplyFamilySentiment = async (familyId: string, nextCls: string) => {
-    const normalized = normalizeVoterClassification(nextCls) as VoterClassification;
-    try {
-      await apiFetch(`/households/${encodeURIComponent(familyId)}/sentiment`, {
-        method: "PATCH",
-        body: JSON.stringify({ classification: normalized }),
-      });
-    } catch {
-      // Fallback to local update in demo mode
-    }
-
-    if (onBulkUpdateVoters && linkedVoters.length > 0) {
-      onBulkUpdateVoters(
-        linkedVoters.map((m) => ({
-          ...m,
-          classification: normalized,
-        })),
-      );
-    }
-    if (onUpdateVoter) {
-      onUpdateVoter({
-        ...voter,
-        classification: normalized,
-      });
-    }
+  const handleToggleKutumbPramukh = (voterId: string, nextValue: boolean) => {
+    updateHousehold((row) => householdHeadChange(row, voterId, nextValue, Boolean(voter.familyId)));
   };
 
   const handleVoterUpdated = async (partial: Partial<ElectorRecord> & { id: string }) => {
+    profile.updateMembers((row) => row.id === partial.id ? {
+      ...row,
+      ...(partial.politicalLeaning ? { classification: normalizeVoterClassification(partial.politicalLeaning) } : {}),
+      ...(partial.houseNo !== undefined ? { houseNo: partial.houseNo } : {}),
+    } : row);
     if (partial.politicalLeaning) {
       const nextCls = normalizeVoterClassification(partial.politicalLeaning);
       try {
@@ -298,14 +202,18 @@ export function CentralVoterProfile({
 
   const profileContent = (
     <VoterProfileDetailView
+      key={voter.id}
+      householdLoading={profile.loading}
+      householdError={profile.failed}
+      householdNeedsRegrouping={profile.needsRegrouping}
       voter={electorRecord}
       portalMode="KARYAKARTA"
       onBack={onClose}
       backLabel={embedded ? "Back to Search Voter" : "Close Profile"}
       familyId={voter.familyId}
       familyMembers={familyMemberItems}
-      isKutumbPramukh={isCurrentKutumbPramukh}
-      kutumbPramukhSource={currentSource}
+      isKutumbPramukh={voter.familyHead}
+      kutumbPramukhSource={voter.kutumbPramukhSource}
       kutumbPramukhLocked={Boolean(voter.kutumbPramukhLocked)}
       onToggleKutumbPramukh={handleToggleKutumbPramukh}
       onSelectFamilyMember={(memberId) => {
@@ -316,7 +224,10 @@ export function CentralVoterProfile({
           onSelectFamilyMember(target);
         }
       }}
-      onApplyFamilySentiment={handleApplyFamilySentiment}
+      onApplyFamilySentiment={(_id, classification, memberIds) => {
+        const ids = new Set(memberIds);
+        updateHousehold((row) => ids.has(row.id) ? { ...row, classification } : row);
+      }}
       onToggleTurnout={onToggleTurnout}
       onVoterUpdated={handleVoterUpdated}
       onOpenExternalSurvey={onOpenSurvey ? () => onOpenSurvey(voter) : undefined}

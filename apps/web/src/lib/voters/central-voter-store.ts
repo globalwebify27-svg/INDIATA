@@ -273,9 +273,11 @@ class CentralVoterStore {
         minute: "2-digit",
       }),
       assignedKaryakartaId: context?.karyakartaId || input.assignedKaryakartaId || "KAR-2026-001",
-      familyId: input.familyId?.trim() || `fam-${Date.now().toString().slice(-4)}`,
+      familyId: "",
       familyHead: !!input.familyHead,
-      familyMembersCount: input.familyMembersCount || 1,
+      familyMembersCount: 1,
+      kutumbPramukhSource: input.familyHead ? "MANUAL" : null,
+      kutumbPramukhLocked: Boolean(input.familyHead),
       organizationId: context?.organizationId || input.organizationId || "org-kasba-peth-2026",
       createdById: context?.karyakartaId || "KAR-2026-001",
     };

@@ -1,5 +1,7 @@
 "use client";
 
+import { extractSurname as getSurname, householdAddress } from "@rajtantra/common-types";
+import { householdHeadChange, useHouseholdProfile } from "@/hooks/use-household-profile";
 import React, { useState, useMemo, useRef, useEffect } from "react";
 import {
   Search,
@@ -68,6 +70,9 @@ export interface ElectorRecord {
   partNo: number;
   serialNo: number;
   fullName: string;
+  lastName?: string;
+  householdBooth?: string;
+  sectionNo?: number;
   hindiName?: string;
   relativeName: string;
   relativeHindiName?: string;
@@ -1124,27 +1129,30 @@ function mapDbVoterToElector(db: any): ElectorRecord {
   };
 
   const id = String(db.id || Math.random());
-  const serialNo = Number(db.serialNumber) || 1;
-  const boothNum = parseInt(String(db.boothNumber || "101").replace(/\D/g, "") || "101", 10);
+  const serialNo = Number(db.serialNumber) || 0;
+  const boothNum = parseInt(String(db.boothNumber ?? "").replace(/\D/g, ""), 10) || 0;
   const partNo = parseInt(String(db.electoralPart || "101").replace(/\D/g, "") || "101", 10);
 
   return {
     id,
     voterCode: id,
-    epicNumber: db.epicId || `MH/12/215/${String(serialNo).padStart(6, "0")}`,
+    epicNumber: db.epicId || "—",
     partNo,
     serialNo,
     fullName: db.name || "Elector",
+    lastName: db.lastName?.trim() || undefined,
+    householdBooth: String(db.boothNumber ?? "").trim(),
+    sectionNo: db.sectionNo ?? db.rollEntries?.[0]?.sectionNo,
     hindiName: db.marathiName || db.name || "",
-    relativeName: db.relativeName || "N/A",
+    relativeName: db.relativeName?.trim() || "",
     relativeHindiName: db.relativeName || "N/A",
-    relationType: (db.relation || "Father") as any,
-    gender: (String(db.gender || "M").toUpperCase().startsWith("F") ? "FEMALE" : String(db.gender || "M").toUpperCase().startsWith("O") ? "OTHER" : "MALE"),
-    age: Number(db.age) || 35,
+    relationType: (db.relation || "Other") as ElectorRecord["relationType"],
+    gender: /^F/i.test(db.gender ?? "") ? "FEMALE" : /^M/i.test(db.gender ?? "") ? "MALE" : "OTHER",
+    age: Number(db.age) || 0,
     dob: db.dob || "1985-01-01",
     mobile: db.phone || "",
     email: db.email || "",
-    address: db.address || `${db.houseNo || ""}, ${db.area || ""}, Pune 411030`,
+    address: householdAddress(db),
     houseNo: db.houseNo || "",
     constituency: "Kasba Peth",
     constituencyNo: "215",
@@ -1169,7 +1177,7 @@ function mapDbVoterToElector(db: any): ElectorRecord {
     employmentStatus: db.employmentStatus || undefined,
     incomeTier: db.incomeTier || undefined,
     schemeBeneficiary: db.scheme ? String(db.scheme).split(",").map((s: string) => s.trim()).filter(Boolean) : [],
-    politicalLeaning: leaningMap[db.classification] || "NEUTRAL",
+    politicalLeaning: leaningMap[db.classification] || db.classification || "NEUTRAL",
     isInfluencer: !!db.isKeyInfluencer,
     influencerScope: db.strategyNotes || "",
     voterSlipStatus: Array.isArray(db.slipDispatches) && db.slipDispatches.length > 0 ? "PRINTED" : "DELIVERED",
@@ -1429,7 +1437,9 @@ export function VoterManagementView({
   const [isElectionDayActive, setIsElectionDayActive] = useState<boolean>(true);
 
   // Selected Voter for Profile View (Continuous full-page view)
-  const [selectedVoter, setSelectedVoter] = useState<ElectorRecord | null>(null);
+  const [selectedRow, setSelectedVoter] = useState<ElectorRecord | null>(null);
+  const profile = useHouseholdProfile(selectedRow, electors, mapDbVoterToElector);
+  const selectedVoter = profile.voter;
 
   // Open voter profile and ensure it scrolls directly to the top
   const handleOpenVoterProfile = (elector: ElectorRecord) => {
@@ -1868,12 +1878,6 @@ export function VoterManagementView({
     return null;
   };
 
-  const getSurname = (fullName: string): string => {
-    const cleaned = fullName.replace(/^Late\s+/i, "").trim();
-    const tokens = cleaned.split(/\s+/).filter(Boolean);
-    return tokens.length > 0 ? (tokens[tokens.length - 1] ?? "") : "";
-  };
-
   // Dynamic Option Counts for Sub-Panels & Advanced Filters
   const prabhaagOptions = useMemo(() => {
     const map = new Map<string, number>();
@@ -1937,7 +1941,7 @@ export function VoterManagementView({
   const surnameOptions = useMemo(() => {
     const map = new Map<string, number>();
     scopedElectors.forEach((e) => {
-      const s = getSurname(e.fullName);
+      const s = getSurname(e);
       if (s) map.set(s, (map.get(s) || 0) + 1);
     });
     return Array.from(map.entries())
@@ -2150,7 +2154,7 @@ export function VoterManagementView({
         if (!cleanedName.startsWith(filters.nameAlphabet.toUpperCase())) return false;
       }
       if (filters.surname && filters.surname !== "ALL") {
-        const s = getSurname(e.fullName).toLowerCase();
+        const s = getSurname(e).toLowerCase();
         if (s !== filters.surname.toLowerCase()) return false;
       }
 
@@ -2236,7 +2240,7 @@ export function VoterManagementView({
     });
 
     if (filters.surname === "ALL") {
-      return [...list].sort((a, b) => getSurname(a.fullName).localeCompare(getSurname(b.fullName)));
+      return [...list].sort((a, b) => getSurname(a).localeCompare(getSurname(b)));
     }
     if (filters.nameAlphabet) {
       return [...list].sort((a, b) =>
@@ -2748,24 +2752,7 @@ export function VoterManagementView({
 
   // Render continuous profile if an elector is selected
   if (selectedVoter) {
-    const selSurname = getSurname(selectedVoter.fullName).toLowerCase();
-    const selAddr = (selectedVoter.address || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
-    const selHouse = (selectedVoter.houseNo || "").trim().toLowerCase();
-    const derivedFamilyMembers = electors
-      .filter((m) => {
-        if (m.id === selectedVoter.id) return true;
-        if (selectedVoter.familyId && m.familyId === selectedVoter.familyId) return true;
-        if (selHouse && m.houseNo?.trim().toLowerCase() === selHouse && m.boothNumber === selectedVoter.boothNumber) {
-          return true;
-        }
-        const mAddr = (m.address || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
-        if (selAddr.length >= 6 && mAddr === selAddr) return true;
-        if (selSurname && selSurname.length >= 2 && getSurname(m.fullName).toLowerCase() === selSurname && m.boothNumber === selectedVoter.boothNumber) {
-          return true;
-        }
-        return false;
-      })
-      .slice(0, 15)
+    const derivedFamilyMembers = profile.members
       .map((m) => ({
         id: m.id,
         name: m.fullName,
@@ -2783,8 +2770,22 @@ export function VoterManagementView({
         classification: m.politicalLeaning,
       }));
 
+    const updateHousehold = (change: (row: ElectorRecord) => ElectorRecord) => {
+      const updated = profile.updateMembers(change);
+      const byId = new Map(updated.map((member) => [member.id, member]));
+      setElectors((prev) => prev.map((row) => {
+        const member = byId.get(row.id);
+        return member ? change({ ...row, familyId: member.familyId }) : row;
+      }));
+      setSelectedVoter((prev) => prev && prev.id === selectedVoter.id ? change(selectedVoter) : prev);
+    };
+
     return (
       <ContinuousVoterProfileView
+        key={selectedVoter.id}
+        householdLoading={profile.loading}
+        householdError={profile.failed}
+        householdNeedsRegrouping={profile.needsRegrouping}
         voter={selectedVoter}
         portalMode={portalMode}
         familyId={selectedVoter.familyId}
@@ -2792,31 +2793,16 @@ export function VoterManagementView({
         kutumbPramukhSource={selectedVoter.kutumbPramukhSource}
         kutumbPramukhLocked={Boolean(selectedVoter.kutumbPramukhLocked)}
         familyMembers={derivedFamilyMembers}
-        onToggleKutumbPramukh={async (vId, nextVal) => {
-          setElectors((prev) =>
-            prev.map((row) =>
-              row.id === vId
-                ? {
-                    ...row,
-                    familyHead: nextVal,
-                    kutumbPramukhSource: nextVal ? "MANUAL" : null,
-                    kutumbPramukhLocked: nextVal,
-                  }
-                : nextVal && selectedVoter.familyId && row.familyId === selectedVoter.familyId
-                ? { ...row, familyHead: false }
-                : row
-            )
-          );
-          setSelectedVoter((prev) =>
-            prev && prev.id === vId
-              ? {
-                  ...prev,
-                  familyHead: nextVal,
-                  kutumbPramukhSource: nextVal ? "MANUAL" : null,
-                  kutumbPramukhLocked: nextVal,
-                }
-              : prev
-          );
+        onToggleKutumbPramukh={(targetId, enabled) => {
+          updateHousehold((row) => householdHeadChange(row, targetId, enabled, Boolean(selectedVoter.familyId)));
+        }}
+        onApplyFamilySentiment={(_familyId, classification, memberIds) => {
+          const ids = new Set(memberIds);
+          updateHousehold((row) => ids.has(row.id) ? { ...row, politicalLeaning: classification } : row);
+        }}
+        onSelectFamilyMember={(memberId) => {
+          const member = profile.members.find((row) => row.id === memberId);
+          if (member) handleOpenVoterProfile(member);
         }}
         onBack={() => {
           setSelectedVoter(null);
@@ -2832,6 +2818,7 @@ export function VoterManagementView({
         onToggleTurnout={handleToggleTurnout}
         onToggleElectionActive={() => setIsElectionDayActive((prev) => !prev)}
         onVoterUpdated={(updated) => {
+          profile.updateMembers((row) => row.id === updated.id ? { ...row, ...updated } : row);
           setElectors((prev) =>
             prev.map((row) => (row.id === updated.id ? { ...row, ...updated } : row))
           );
@@ -3092,7 +3079,7 @@ export function VoterManagementView({
                   Close
                 </button>
               </div>
-              <HouseholdInfluencersView portalMode={portalMode} />
+              <HouseholdInfluencersView portalMode={portalMode} onHouseholdChanged={handleSyncRoll} />
             </div>
           )}
 

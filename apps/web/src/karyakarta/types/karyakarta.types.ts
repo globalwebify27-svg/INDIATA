@@ -118,6 +118,8 @@ export interface VoterRecord {
   epicId: string;
   serialNumber?: number;
   name: string;
+  lastName?: string;
+  sectionNo?: number;
   marathiName: string;
   relativeName: string;
   relation: "S/o" | "D/o" | "W/o" | "Other";

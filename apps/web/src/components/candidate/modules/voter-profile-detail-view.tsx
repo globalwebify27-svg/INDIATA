@@ -102,13 +102,20 @@ export interface VoterProfileDetailViewProps {
   portalMode?: "CANDIDATE" | "KARYAKARTA";
   onVoterUpdated?: (updated: Partial<ElectorRecord> & { id: string }) => void;
   familyMembers?: LinkedFamilyMemberItem[];
+  householdLoading?: boolean;
+  householdError?: boolean;
+  householdNeedsRegrouping?: boolean;
   familyId?: string;
   isKutumbPramukh?: boolean;
   kutumbPramukhSource?: "AUTO" | "MANUAL" | null;
   kutumbPramukhLocked?: boolean;
   onToggleKutumbPramukh?: (voterId: string, nextValue: boolean) => Promise<void> | void;
   onSelectFamilyMember?: (memberId: string) => void;
-  onApplyFamilySentiment?: (familyId: string, nextClassification: string) => Promise<void> | void;
+  onApplyFamilySentiment?: (
+    familyId: string,
+    nextClassification: ElectorRecord["politicalLeaning"],
+    memberIds: string[],
+  ) => Promise<void> | void;
   onOpenExternalSurvey?: () => void;
   onOpenExternalIssue?: () => void;
   onOpenExternalSlip?: () => void;
@@ -126,6 +133,9 @@ export function VoterProfileDetailView({
   portalMode = "CANDIDATE",
   onVoterUpdated,
   familyMembers,
+  householdLoading,
+  householdError,
+  householdNeedsRegrouping,
   familyId,
   isKutumbPramukh,
   kutumbPramukhSource,
@@ -336,7 +346,10 @@ export function VoterProfileDetailView({
         setPoliticalLeaning(voiceParsed.classification);
       }
       if (voiceParsed.familyHead !== undefined) {
+        await onToggleKutumbPramukh?.(voter.id, voiceParsed.familyHead);
         setKutumbPramukhState(Boolean(voiceParsed.familyHead));
+        setKutumbSourceState(voiceParsed.familyHead ? "MANUAL" : null);
+        setKutumbLockedState(Boolean(voiceParsed.familyHead));
       }
       if (voiceParsed.scheme && !welfareSchemes.includes(voiceParsed.scheme)) {
         setWelfareSchemes((prev) => [voiceParsed.scheme, ...prev]);
@@ -348,7 +361,7 @@ export function VoterProfileDetailView({
         id: voter.id,
         ...(voiceParsed.phone ? { mobile: voiceParsed.phone } : {}),
         ...(voiceParsed.classification ? { politicalLeaning: voiceParsed.classification } : {}),
-        ...(voiceParsed.familyHead !== undefined ? { familyHead: voiceParsed.familyHead } : {}),
+
         ...(voiceParsed.houseNo ? { houseNo: voiceParsed.houseNo } : {}),
         ...(voiceParsed.occupation ? { occupation: voiceParsed.occupation } : {}),
       });
@@ -416,7 +429,10 @@ export function VoterProfileDetailView({
     );
   }, [voter.id, voter.politicalLeaning, voter.familyHead, isKutumbPramukh, kutumbPramukhSource, kutumbPramukhLocked]);
 
+  const savedFamily = familyId?.trim();
+  const householdReady = Boolean(savedFamily && !householdLoading && !householdError && !householdNeedsRegrouping);
   const handleToggleKutumbPramukhSwitch = async () => {
+    if (householdLoading || householdError || householdNeedsRegrouping) return;
     const nextValue = !kutumbPramukhState;
     setIsUpdatingKutumb(true);
     try {
@@ -425,7 +441,9 @@ export function VoterProfileDetailView({
           `/voters/${encodeURIComponent(voter.id)}/kutumb-pramukh`,
           {
             method: "PATCH",
-            body: JSON.stringify({ isKutumbPramukh: nextValue, lockOverride: nextValue }),
+            body: JSON.stringify({
+              isKutumbPramukh: nextValue, lockOverride: nextValue, expectedFamilyId: savedFamily ?? null,
+            }),
           },
         );
         if (!response.success || response.data?.id !== voter.id || response.data.familyHead !== nextValue) {
@@ -436,7 +454,7 @@ export function VoterProfileDetailView({
       setKutumbPramukhState(nextValue);
       setKutumbSourceState(nextValue ? "MANUAL" : null);
       setKutumbLockedState(nextValue);
-      onVoterUpdated?.({ id: voter.id, familyHead: nextValue });
+
       showToast(
         "success",
         nextValue ? "Marked as Household Head" : "Household Head Removed",
@@ -452,24 +470,33 @@ export function VoterProfileDetailView({
   };
 
   const handleBulkApplyFamilySentiment = async () => {
-    const targetFamilyId = familyId || voter.houseNo || voter.id;
+    if (!householdReady || !savedFamily || !familyMembers || familyMembers.length < 2) {
+      showToast("warning", "No saved household", "Group this booth before applying a family sentiment.");
+      return;
+    }
     setIsApplyingFamilySentiment(true);
     try {
-      if (onApplyFamilySentiment) {
-        await onApplyFamilySentiment(targetFamilyId, bulkFamilySentiment);
-      } else {
-        await apiFetch(`/households/${encodeURIComponent(targetFamilyId)}/sentiment`, {
-          method: "PATCH",
-          body: JSON.stringify({ classification: bulkFamilySentiment }),
-        }).catch(() => null);
+      let memberIds = familyMembers.map((m) => m.id);
+      if (!IS_DEV_PREVIEW) {
+        const { data } = await apiFetch<{ familyId: string; memberIds: string[]; updatedCount: number }>(
+          `/households/${encodeURIComponent(savedFamily)}/sentiment`, {
+            method: "PATCH",
+            body: JSON.stringify({ classification: bulkFamilySentiment, voterId: voter.id }),
+          },
+        );
+        if (data.familyId !== savedFamily || !data.memberIds.includes(voter.id) ||
+          data.updatedCount !== data.memberIds.length) {
+          throw new Error("Household membership changed. Reopen this profile to refresh it.");
+        }
+        memberIds = data.memberIds;
       }
+      await onApplyFamilySentiment?.(savedFamily, bulkFamilySentiment, memberIds);
       setPoliticalLeaning(bulkFamilySentiment);
-      onVoterUpdated?.({ id: voter.id, politicalLeaning: bulkFamilySentiment });
-      showToast(
-        "success",
-        "Family Sentiment Updated",
-        `Applied ${bulkFamilySentiment.replace(/_/g, " ")} to household members.`,
-      );
+      showToast("success", "Family Sentiment Updated",
+        `Applied ${bulkFamilySentiment.replace(/_/g, " ")} to ${memberIds.length} household members.`);
+    } catch (error) {
+      showToast("error", "Family Sentiment Update Failed",
+        error instanceof Error ? error.message : "Unable to update the household.");
     } finally {
       setIsApplyingFamilySentiment(false);
     }
@@ -1473,7 +1500,7 @@ export function VoterProfileDetailView({
                         </>
                       ) : (
                         <span>
-                          Auto-tagged: Kutumb Pramukh ({Math.max(1, familyMembers?.length ?? 1)} Votes)
+                          Auto-selected Kutumb Pramukh ({familyMembers?.length ?? 1} members)
                         </span>
                       )}
                     </span>
@@ -1486,10 +1513,12 @@ export function VoterProfileDetailView({
                   )}
                 </div>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  House #{voter.houseNo || "N/A"} • Shared Booth #{boothNumber} •{" "}
-                  {kutumbLockedState
-                    ? "Protected from future automated roll re-tagging."
-                    : "Clustered automatically when 2+ voters share house number & surname."}
+                  {householdLoading ? "Loading household members…"
+                    : householdError ? "Unable to verify household membership. Reopen this profile to retry."
+                    : householdNeedsRegrouping ? "This household needs regrouping before it can be updated."
+                    : !savedFamily ? "No saved household. The head switch applies only to this voter."
+                    : kutumbLockedState ? "Manual head selection is protected during auto-grouping."
+                    : "Grouped by booth, address, surname and available house number."}
                 </p>
               </div>
             </div>
@@ -1499,7 +1528,7 @@ export function VoterProfileDetailView({
               <input
                 type="checkbox"
                 checked={kutumbPramukhState}
-                disabled={isUpdatingKutumb}
+                disabled={isUpdatingKutumb || isApplyingFamilySentiment || householdLoading || householdError || householdNeedsRegrouping}
                 onChange={handleToggleKutumbPramukhSwitch}
                 className="w-4 h-4 rounded text-amber-600 focus:ring-amber-500 cursor-pointer"
               />
@@ -1515,15 +1544,16 @@ export function VoterProfileDetailView({
               <span className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
                 <Users className="w-3.5 h-3.5 text-[#1D61E0]" />
                 <span>
-                  Linked Family Members ({familyMembers?.length ?? 1} in Household)
+                  {householdLoading ? "Loading family…" : savedFamily ? "Linked Family Members" : "Possible Matches"} ({familyMembers?.length ?? 1})
                 </span>
               </span>
 
-              {familyMembers && familyMembers.length > 0 && (
+              {householdReady && familyMembers && familyMembers.length >= 2 && (
                 <div className="flex items-center gap-2 flex-wrap">
                   <select
                     value={bulkFamilySentiment}
-                    onChange={(e) => setBulkFamilySentiment(e.target.value as any)}
+                    disabled={isApplyingFamilySentiment || isUpdatingKutumb}
+                    onChange={(e) => setBulkFamilySentiment(e.target.value as ElectorRecord["politicalLeaning"])}
                     aria-label="Apply sentiment to whole family"
                     className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200"
                   >
@@ -1535,7 +1565,7 @@ export function VoterProfileDetailView({
                   </select>
                   <button
                     type="button"
-                    disabled={isApplyingFamilySentiment}
+                    disabled={isApplyingFamilySentiment || isUpdatingKutumb}
                     onClick={handleBulkApplyFamilySentiment}
                     className="px-3 py-1.5 rounded-xl bg-[#1D61E0] hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition cursor-pointer disabled:opacity-60"
                   >
@@ -1585,7 +1615,7 @@ export function VoterProfileDetailView({
                           )}
                         </div>
                         <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
-                          {member.relation} • {member.age} Yrs • {member.gender}
+                          {member.relation} • {member.age || "—"} Yrs • {member.gender}
                         </div>
                       </div>
                       <div className="text-right shrink-0">
@@ -1604,7 +1634,7 @@ export function VoterProfileDetailView({
               </div>
             ) : (
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 text-xs text-slate-500">
-                Single household record detected for House #{voter.houseNo || "N/A"} in Booth #{boothNumber}.
+                No linked members are available.
               </div>
             )}
           </div>
@@ -2463,23 +2493,22 @@ export function VoterProfileDetailView({
             </div>
             <div>
               <h3 className="font-black text-slate-900 dark:text-white text-base">
-                Family &amp; Household Linkage ({familyMembers && familyMembers.length > 0 ? `${familyMembers.length} Members` : "3 Members"})
+                {savedFamily ? "Family & Household Linkage" : "Possible household matches"} ({familyMembers?.length ?? 1})
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Mapped based on shared residential address, part sequence, and family head linkage
+                {savedFamily ? "Saved household members" : "Matching booth, address and surname"}
               </p>
             </div>
           </div>
           <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-blue-50 dark:bg-blue-950 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
             Head of Family:{" "}
-            {familyMembers?.find((m) => m.familyHead)?.name || voter.fullName}
+            {familyMembers?.find((m) => m.familyHead)?.name || "Unassigned"}
           </span>
         </div>
 
         {/* Family Member Cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-          {(familyMembers && familyMembers.length > 0
-            ? familyMembers.map((m) => ({
+          {(familyMembers ?? []).map((m) => ({
                 id: m.id,
                 name: m.name,
                 role: m.familyHead ? `${m.relation} (Kutumb Pramukh ★)` : m.relation,
@@ -2494,48 +2523,9 @@ export function VoterProfileDetailView({
                   : m.classification.includes("OPPOSITION")
                     ? "text-rose-600"
                     : "text-amber-600",
-              }))
-            : [
-                {
-                  id: undefined as string | undefined,
-                  name: "Ramesh Vasantrao Deshmukh",
-                  role: "Husband",
-                  epic: "MH34089212",
-                  sr: 43,
-                  age: 52,
-                  gender: "Male",
-                  booth: boothNumber,
-                  leaning: "STRONG SUPPORTER",
-                  color: "text-emerald-600",
-                },
-                {
-                  id: undefined as string | undefined,
-                  name: "Aditya Ramesh Deshmukh",
-                  role: "Son",
-                  epic: "MH34089213",
-                  sr: 44,
-                  age: 21,
-                  gender: "Male",
-                  booth: boothNumber,
-                  leaning: "LEANING SUPPORTER",
-                  color: "text-blue-600",
-                },
-                {
-                  id: undefined as string | undefined,
-                  name: "Shreya Ramesh Deshmukh",
-                  role: "Daughter",
-                  epic: "MH34089214",
-                  sr: 45,
-                  age: 19,
-                  gender: "Female",
-                  booth: boothNumber,
-                  leaning: "NEUTRAL",
-                  color: "text-slate-500",
-                },
-              ]
-          ).map((mem) => (
+              })).map((mem) => (
             <div
-              key={mem.epic + mem.name}
+              key={mem.id}
               className="p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-2 flex flex-col justify-between"
             >
               <div>
@@ -2549,7 +2539,7 @@ export function VoterProfileDetailView({
                   EPIC: {mem.epic} • Sr #{mem.sr}
                 </div>
                 <div className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-                  {mem.age} Yrs • {mem.gender} • Booth #{mem.booth}
+                  {mem.age || "—"} Yrs • {mem.gender} • Booth #{mem.booth}
                 </div>
               </div>
               <div className="pt-2 border-t border-slate-200 dark:border-slate-700 flex items-center justify-between">

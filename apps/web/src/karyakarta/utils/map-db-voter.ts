@@ -1,3 +1,4 @@
+import { householdAddress } from "@rajtantra/common-types";
 import { normalizeVoterClassification, type VoterRecord } from "../types/karyakarta.types";
 
 export function mapDbVoterToRecord(raw: any): VoterRecord {
@@ -7,6 +8,8 @@ export function mapDbVoterToRecord(raw: any): VoterRecord {
     epicId: raw.epicId || raw.epicNumber || "",
     serialNumber: raw.serialNumber ?? raw.serialNo ?? undefined,
     name: raw.name || raw.fullName || "",
+    lastName: raw.lastName?.trim() || undefined,
+    sectionNo: raw.sectionNo ?? raw.rollEntries?.[0]?.sectionNo,
     marathiName: raw.marathiName || raw.hindiName || "",
     relativeName: raw.relativeName || "",
     relation: "S/o",
@@ -14,7 +17,7 @@ export function mapDbVoterToRecord(raw: any): VoterRecord {
     gender: raw.gender === "FEMALE" || raw.gender === "F" ? "F" : raw.gender === "MALE" || raw.gender === "M" ? "M" : "Other",
     dob: raw.dob || "",
     houseNo: raw.houseNo || "",
-    address: raw.address || "",
+    address: householdAddress(raw),
     village: raw.village || "",
     ward: raw.ward || "",
     prabhaag: raw.prabhaag || "",

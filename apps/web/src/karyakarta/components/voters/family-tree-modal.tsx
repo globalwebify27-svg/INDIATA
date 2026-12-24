@@ -1,6 +1,9 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
+import { apiFetch } from "@/lib/api-client";
+import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";
+import { mapDbVoterToRecord } from "../../utils/map-db-voter";
 import {
   X,
   Home,
@@ -26,13 +29,42 @@ export function FamilyTreeModal({
   onSelectVoter,
   onOpenSurvey,
 }: FamilyTreeModalProps) {
-  if (!isOpen || !familyId) return null;
+  const [detail, setDetail] = useState<{ familyId: string; members: VoterRecord[] } | null>(null);
+  const [failed, setFailed] = useState(false);
 
-  const members = allVoters.filter((v) => v.familyId === familyId);
+  useEffect(() => {
+    setDetail(null);
+    setFailed(false);
+    if (!isOpen || !familyId || IS_DEV_PREVIEW) return;
+    const controller = new AbortController();
+    apiFetch<{ familyId: string; members: VoterRecord[] }>(`/households/${encodeURIComponent(familyId)}`, {
+      signal: controller.signal,
+    }).then(({ data }) => {
+      if (controller.signal.aborted) return;
+      if (data.familyId !== familyId || !data.members.length) throw new Error("Unable to verify this family.");
+      setDetail({ familyId, members: data.members.map(mapDbVoterToRecord) });
+    }).catch(() => {
+      if (!controller.signal.aborted) setFailed(true);
+    });
+    return () => controller.abort();
+  }, [familyId, isOpen]);
+
+  if (!isOpen || !familyId) return null;
+  const members = IS_DEV_PREVIEW ? allVoters.filter((v) => v.familyId === familyId)
+    : detail?.familyId === familyId ? detail.members : [];
   const head = members.find((m) => m.familyHead) || members[0];
   const otherMembers = members.filter((m) => m.id !== head?.id);
 
-  if (!head) return null;
+  if (!head) {
+    return (
+      <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/70 p-3">
+        <div role="status" className="space-y-3 rounded-xl bg-white p-5 text-slate-900">
+          <p>{failed || IS_DEV_PREVIEW ? "Household unavailable. Refresh the roll or regroup this booth." : "Loading household…"}</p>
+          <button type="button" className="font-semibold text-blue-700" onClick={onClose}>Close</button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/70 backdrop-blur-xs overflow-y-auto">
@@ -73,7 +105,7 @@ export function FamilyTreeModal({
             <div className="p-4 rounded-2xl bg-gradient-to-b from-blue-50 to-indigo-50/60 dark:from-blue-950/40 dark:to-slate-800/80 border-2 border-blue-400 dark:border-blue-700 shadow-md max-w-md w-full relative">
               <span className="absolute -top-3 left-4 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#2087FE] text-white flex items-center gap-1 shadow-xs">
                 <Crown className="w-3 h-3 text-amber-300" />
-                <span>Head of Household</span>
+                <span>{head.familyHead ? "Head of Household" : "Member • head unassigned"}</span>
               </span>
 
               <div className="flex items-start justify-between gap-3 pt-1">

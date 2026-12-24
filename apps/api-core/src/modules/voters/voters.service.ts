@@ -19,7 +19,19 @@ import {
   SetKutumbPramukhDto,
   VoterClassification,
 } from "@rajtantra/common-types";
-import { KutumbPramukhSource, Prisma, SlipChannel, TicketPriority, TicketStatus } from "@prisma/client";
+import { assignManualHead, householdFields, householdScope, isValidHousehold } from "../households/household-members";
+import { Prisma, SlipChannel, TicketPriority, TicketStatus } from "@prisma/client";
+
+// New records cannot join a family through a caller-supplied legacy ID.
+function initialHousehold(manualHead: boolean) {
+  return {
+    familyId: null,
+    familyMembersCount: 1,
+    familyHead: manualHead,
+    kutumbPramukhSource: manualHead ? "MANUAL" as const : null,
+    kutumbPramukhLocked: manualHead,
+  };
+}
 
 export interface VoterStatsSummary {
   totalElectors: number;
@@ -511,6 +523,14 @@ export class VotersService {
       this.prisma.voter.findMany({
         where,
         orderBy,
+        include: {
+          rollEntries: {
+            where: { organizationId: orgId, isCurrent: true },
+            orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
+            select: { sectionNo: true },
+            take: 1,
+          },
+        },
         ...(query.cursorId
           ? { cursor: { id: query.cursorId }, skip: 1 }
           : { skip }),
@@ -736,16 +756,18 @@ export class VotersService {
     explicitTenantId?: string,
   ) {
     const orgId = await this.resolveTargetOrgId(user, explicitTenantId);
-    const karyakartaScope = await this.resolveKaryakartaScope(user);
+    const scope = await householdScope(this.prisma, user);
 
     const voter = await this.prisma.voter.findFirst({
-      where: {
-        id,
-        organizationId: orgId,
-        ...(karyakartaScope !== null ? { boothNumber: { in: karyakartaScope.booths } } : {}),
-      },
+      where: { id, organizationId: orgId, ...scope },
       include: {
         booth: true,
+        rollEntries: {
+          where: { organizationId: orgId, isCurrent: true },
+          select: { sectionNo: true },
+          orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
+          take: 1,
+        },
         tickets: {
           orderBy: { createdAt: "desc" },
           take: 5,
@@ -757,38 +779,25 @@ export class VotersService {
       throw new NotFoundException(`Voter record with ID '${id}' not found.`);
     }
 
-    // Fetch related household electors living in the same family dwelling
-    let householdMembers: any[] = [];
-    if (voter.familyId) {
-      householdMembers = await this.prisma.voter.findMany({
-        where: {
-          organizationId: orgId,
-          familyId: voter.familyId,
-          id: { not: voter.id },
-        },
-        select: {
-          id: true,
-          name: true,
-          marathiName: true,
-          relation: true,
-          age: true,
-          gender: true,
-          epicId: true,
-          phone: true,
-          classification: true,
-          isVoted: true,
-          isVisited: true,
-          familyHead: true,
-          isImportant: true,
-          kutumbPramukhSource: true,
-          kutumbPramukhLocked: true,
-        },
-      });
-    }
-
+    const members = voter.familyId
+      ? await this.prisma.voter.findMany({
+          where: { organizationId: orgId, familyId: voter.familyId, ...scope },
+          select: {
+            ...householdFields, marathiName: true, relation: true, age: true, gender: true,
+            epicId: true, phone: true, classification: true, isVoted: true, isVisited: true,
+          },
+          orderBy: [{ familyHead: "desc" }, { serialNumber: "asc" }, { id: "asc" }],
+        })
+      : [];
+    const valid = members.some((member) => member.id === voter.id) && isValidHousehold(members);
     return {
       ...voter,
-      householdMembers,
+      ...(!valid && voter.kutumbPramukhSource === "AUTO"
+        ? { familyHead: false, kutumbPramukhSource: null, kutumbPramukhLocked: false }
+        : {}),
+      familyId: valid ? voter.familyId : null,
+      householdMembers: valid ? members : [],
+      householdNeedsRegrouping: Boolean(voter.familyId && !valid),
     };
   }
 
@@ -804,6 +813,7 @@ export class VotersService {
 
     const data: Prisma.VoterCreateInput = {
       name: dto.name,
+      lastName: dto.lastName,
       marathiName: dto.marathiName,
       relativeName: dto.relativeName,
       relation: dto.relation,
@@ -838,9 +848,7 @@ export class VotersService {
       votingLikelihoodPct: dto.votingLikelihoodPct || 80,
       strategyNotes: dto.strategyNotes,
       remarks: dto.remarks,
-      familyId: dto.familyId,
-      familyHead: dto.familyHead || false,
-      familyMembersCount: dto.familyMembersCount || 1,
+      ...initialHousehold(dto.familyHead),
       isVisited: dto.isVisited || false,
       lastVisitDate: dto.lastVisitDate,
       scheme: dto.scheme,
@@ -888,6 +896,12 @@ export class VotersService {
 
     const data: Prisma.VoterUpdateInput = {
       ...dto,
+      // Grouping owns membership and counts. Both head endpoints enforce the lock transaction.
+      familyId: undefined,
+      familyMembersCount: undefined,
+      familyHead: undefined,
+      kutumbPramukhSource: undefined,
+      kutumbPramukhLocked: undefined,
       classification: dto.classification
         ? (dto.classification as VoterClassification)
         : undefined,
@@ -958,63 +972,16 @@ export class VotersService {
     explicitTenantId?: string,
   ) {
     const orgId = await this.resolveTargetOrgId(user, explicitTenantId);
-    const karyakartaScope = await this.resolveKaryakartaScope(user);
-
+    const scope = await householdScope(this.prisma, user);
     const existing = await this.prisma.voter.findFirst({
-      where: {
-        id,
-        organizationId: orgId,
-        ...(karyakartaScope !== null ? { boothNumber: { in: karyakartaScope.booths } } : {}),
-      },
-      select: { id: true, name: true, familyId: true },
+      where: { id, organizationId: orgId, ...scope, familyId: dto.expectedFamilyId },
+      select: { id: true, familyId: true },
     });
+    if (!existing) throw new NotFoundException(`Voter record with ID '${id}' not found.`);
 
-    if (!existing) {
-      throw new NotFoundException(`Voter record with ID '${id}' not found.`);
-    }
-
-    if (dto.isKutumbPramukh) {
-      const updates: Prisma.PrismaPromise<unknown>[] = [];
-      if (existing.familyId) {
-        updates.push(
-          this.prisma.voter.updateMany({
-            where: {
-              organizationId: orgId,
-              familyId: existing.familyId,
-              id: { not: existing.id },
-            },
-            data: {
-              familyHead: false,
-              isImportant: false,
-            },
-          }),
-        );
-      }
-      updates.push(
-        this.prisma.voter.update({
-          where: { id: existing.id },
-          data: {
-            familyHead: true,
-            isImportant: true,
-            kutumbPramukhSource: KutumbPramukhSource.MANUAL,
-            kutumbPramukhLocked: dto.lockOverride !== false,
-          },
-        }),
-      );
-      const results = await this.prisma.$transaction(updates);
-      void this.redis?.invalidatePrefix(`stats:${orgId}:`);
-      return results[results.length - 1];
-    }
-
-    const updated = await this.prisma.voter.update({
-      where: { id: existing.id },
-      data: {
-        familyHead: false,
-        isImportant: false,
-        kutumbPramukhSource: null,
-        kutumbPramukhLocked: false,
-      },
-    });
+    const updated = await this.prisma.$transaction((tx) =>
+      assignManualHead(tx, orgId, existing, scope, dto.isKutumbPramukh, dto.lockOverride !== false),
+    );
     void this.redis?.invalidatePrefix(`stats:${orgId}:`);
     return updated;
   }
@@ -1070,6 +1037,7 @@ export class VotersService {
 
     const rows = dto.voters.map((v) => ({
       ...v,
+      ...initialHousehold(v.familyHead),
       organizationId: orgId,
       createdById: user.id,
       classification: v.classification as VoterClassification,

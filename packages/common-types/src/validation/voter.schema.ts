@@ -103,6 +103,7 @@ export const CreateVoterDtoSchema = z.object({
   epicId: z.string().trim().min(3).max(20).optional(),
   serialNumber: z.number().int().positive().optional(),
   name: z.string().trim().min(2, "Full name is required").max(150),
+  lastName: z.string().trim().max(100).optional(),
   marathiName: z.string().trim().max(150).optional(),
   relativeName: z.string().trim().max(150).optional(),
   relation: z.string().trim().max(20).optional(),
@@ -185,12 +186,14 @@ export const BulkImportVoterDtoSchema = z.object({
 export type BulkImportVoterDto = z.infer<typeof BulkImportVoterDtoSchema>;
 
 export const SetKutumbPramukhDtoSchema = z.object({
+  expectedFamilyId: z.string().trim().min(1).max(50).nullable().optional(),
   isKutumbPramukh: z.boolean(),
   lockOverride: z.boolean().default(true),
 });
 export type SetKutumbPramukhDto = z.infer<typeof SetKutumbPramukhDtoSchema>;
 
 export const ApplyFamilySentimentDtoSchema = z.object({
+  voterId: z.string().trim().min(1).max(64).optional(),
   classification: z.nativeEnum(VoterClassification),
   remarks: z.string().trim().max(500).optional(),
 });

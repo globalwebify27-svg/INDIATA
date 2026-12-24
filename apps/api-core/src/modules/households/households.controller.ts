@@ -10,6 +10,7 @@ import {
   Query,
   UseGuards,
 } from "@nestjs/common";
+import { SkipTimeout } from "../../common/interceptors/timeout.interceptor";
 import { HouseholdsService } from "./households.service";
 import { TenantIsolationGuard } from "../../common/guards/tenant-isolation.guard";
 import { TenantId } from "../../common/decorators/tenant.decorator";
@@ -43,6 +44,7 @@ export class HouseholdsController {
   constructor(private readonly householdsService: HouseholdsService) {}
 
   @Post("auto-group")
+  @SkipTimeout()
   @HttpCode(HttpStatus.OK)
   @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN)
   async autoGroup(

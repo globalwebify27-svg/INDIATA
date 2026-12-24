@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Users,
   UserCheck,
@@ -96,7 +96,9 @@ const CATEGORY_LABELS: Record<string, string> = {
 
 export function HouseholdInfluencersView({
   portalMode = "CANDIDATE",
+  onHouseholdChanged,
 }: {
+  onHouseholdChanged?: () => void;
   portalMode?: "CANDIDATE" | "KARYAKARTA";
 }) {
   const { showToast } = useToast();
@@ -105,10 +107,15 @@ export function HouseholdInfluencersView({
   // Household state
   const [households, setHouseholds] = useState<HouseholdCard[]>([]);
   const [householdsLoading, setHouseholdsLoading] = useState(true);
+  const [householdPage, setHouseholdPage] = useState(1);
+  const [householdPages, setHouseholdPages] = useState(1);
+  const householdRequest = useRef<AbortController | null>(null);
   const [householdSearch, setHouseholdSearch] = useState("");
   const [householdBooth, setHouseholdBooth] = useState("");
   const [expandedFamilyId, setExpandedFamilyId] = useState<string | null>(null);
   const [isGrouping, setIsGrouping] = useState(false);
+  const [scanned, setScanned] = useState(0);
+  const [savingHead, setSavingHead] = useState(false);
 
   // Influencer state
   const [influencers, setInfluencers] = useState<InfluencerItem[]>([]);
@@ -140,23 +147,31 @@ export function HouseholdInfluencersView({
   const [historyLoading, setHistoryLoading] = useState(false);
 
   const loadHouseholds = useCallback(async () => {
+    householdRequest.current?.abort();
+    const controller = new AbortController();
+    householdRequest.current = controller;
     setHouseholdsLoading(true);
     try {
-      const params = new URLSearchParams({ page: "1", limit: "30" });
+      const params = new URLSearchParams({ page: String(householdPage), limit: "30" });
       if (householdSearch.trim()) params.set("q", householdSearch.trim());
       if (householdBooth.trim()) params.set("boothNumber", householdBooth.trim());
 
-      const res = await apiFetch<{ households: HouseholdCard[] }>(
-        `/households?${params.toString()}`,
+      const { data } = await apiFetch<{ households: HouseholdCard[]; meta: { totalPages: number } }>(
+        `/households?${params}`, { signal: controller.signal },
       );
-      setHouseholds(res.data?.households || []);
+      if (controller.signal.aborted) return;
+      const pages = Math.max(1, data.meta.totalPages);
+      setHouseholds(data.households);
+      setHouseholdPages(pages);
+      if (householdPage > pages) setHouseholdPage(pages);
     } catch (err) {
+      if (controller.signal.aborted) return;
       const msg = err instanceof Error ? err.message : "Failed to load households";
       showToast("error", "Households Error", msg);
     } finally {
-      setHouseholdsLoading(false);
+      if (!controller.signal.aborted) setHouseholdsLoading(false);
     }
-  }, [householdSearch, householdBooth, showToast]);
+  }, [householdSearch, householdBooth, householdPage, showToast]);
 
   const loadInfluencers = useCallback(async () => {
     setInfluencersLoading(true);
@@ -183,7 +198,11 @@ export function HouseholdInfluencersView({
   }, [influencerSearch, influencerCategory, uncontactedOnly, showToast]);
 
   useEffect(() => {
-    loadHouseholds();
+    const timer = setTimeout(() => void loadHouseholds(), 200);
+    return () => {
+      clearTimeout(timer);
+      householdRequest.current?.abort();
+    };
   }, [loadHouseholds]);
 
   useEffect(() => {
@@ -192,41 +211,55 @@ export function HouseholdInfluencersView({
 
   const handleAutoGroup = async () => {
     setIsGrouping(true);
+    setScanned(0);
+    const boothNumber = householdBooth.trim();
+    let boothCursor: string | null = "";
+    let scannedVoters = 0;
+    let familiesFormed = 0;
     try {
-      const res = await apiFetch<{
-        scannedVoters: number;
-        familiesFormed: number;
-        votersUpdated: number;
-      }>("/households/auto-group", {
-        method: "POST",
-        body: JSON.stringify({
-          ...(householdBooth.trim() ? { boothNumber: householdBooth.trim() } : {}),
-          dryRun: false,
-        }),
-      });
-      showToast(
-        "success",
-        "Household Graph Built",
-        `Grouped ${res.data.votersUpdated} voters into ${res.data.familiesFormed} Family Cards.`,
-      );
-      await loadHouseholds();
+      do {
+        const { data }: { data: { scannedVoters: number; familiesFormed: number; nextBoothCursor: string | null } } =
+          await apiFetch("/households/auto-group", {
+            method: "POST",
+            body: JSON.stringify(boothNumber ? { boothNumber, dryRun: false } : { boothCursor, dryRun: false }),
+          });
+        scannedVoters += data.scannedVoters;
+        familiesFormed += data.familiesFormed;
+        setScanned(scannedVoters);
+        if (data.nextBoothCursor === boothCursor) throw new Error("Grouping cursor did not advance.");
+        boothCursor = data.nextBoothCursor;
+      } while (boothCursor);
+      setExpandedFamilyId(null);
+      showToast("success", "Households regrouped",
+        `Scanned ${scannedVoters.toLocaleString()} voters and found ${familiesFormed.toLocaleString()} households.`);
     } catch (err) {
       showToast("error", "Auto-Group Failed", err instanceof Error ? err.message : "Error");
     } finally {
       setIsGrouping(false);
+      if (scannedVoters) {
+        onHouseholdChanged?.();
+        await loadHouseholds();
+      }
     }
   };
 
   const handleSetHead = async (familyId: string, voterId: string) => {
     try {
-      await apiFetch("/households/set-head", {
+      setSavingHead(true);
+      const { data } = await apiFetch<{ familyId: string; headVoterId: string }>("/households/set-head", {
         method: "PATCH",
         body: JSON.stringify({ familyId, voterId }),
       });
+      if (data.familyId !== familyId || data.headVoterId !== voterId) {
+        throw new Error("The server did not confirm the new household head.");
+      }
+      onHouseholdChanged?.();
       showToast("success", "Head of Household Updated", "Primary decision-maker updated.");
       await loadHouseholds();
     } catch (err) {
       showToast("error", "Update Failed", err instanceof Error ? err.message : "Error");
+    } finally {
+      setSavingHead(false);
     }
   };
 
@@ -351,14 +384,15 @@ export function HouseholdInfluencersView({
                 <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   value={householdSearch}
-                  onChange={(e) => setHouseholdSearch(e.target.value)}
+                  onChange={(e) => { setHouseholdPage(1); setHouseholdSearch(e.target.value); }}
                   placeholder="Search surname, house no, family ID..."
                   className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
                 />
               </div>
               <input
                 value={householdBooth}
-                onChange={(e) => setHouseholdBooth(e.target.value)}
+                disabled={isGrouping}
+                onChange={(e) => { setHouseholdPage(1); setHouseholdBooth(e.target.value); }}
                 placeholder="Booth # (e.g. 101)"
                 className="w-36 px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
               />
@@ -375,15 +409,29 @@ export function HouseholdInfluencersView({
             {portalMode === "CANDIDATE" && (
               <button
                 type="button"
-                disabled={isGrouping}
+                disabled={isGrouping || savingHead}
                 onClick={handleAutoGroup}
                 className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs disabled:opacity-60 cursor-pointer"
               >
                 <Sparkles className="w-4 h-4" />
-                {isGrouping ? "Grouping Families..." : "Auto-Group Households"}
+                {isGrouping ? `Grouping… ${scanned.toLocaleString()} scanned` : "Auto-Group Households"}
               </button>
             )}
           </div>
+
+          {householdPages > 1 && (
+            <nav aria-label="Household pages" className="flex items-center justify-end gap-3 text-xs">
+              <button type="button" disabled={householdPage <= 1 || householdsLoading}
+                className="font-semibold disabled:opacity-40" onClick={() => setHouseholdPage((page) => page - 1)}>
+                Previous
+              </button>
+              <span>Page {householdPage.toLocaleString()} of {householdPages.toLocaleString()}</span>
+              <button type="button" disabled={householdPage >= householdPages || householdsLoading}
+                className="font-semibold disabled:opacity-40" onClick={() => setHouseholdPage((page) => page + 1)}>
+                Next
+              </button>
+            </nav>
+          )}
 
           {householdsLoading ? (
             <div className="p-10 text-center text-xs text-slate-500 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800">
@@ -393,7 +441,7 @@ export function HouseholdInfluencersView({
             <div className="p-10 text-center text-xs text-slate-500 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800">
               No grouped households found yet.{" "}
               {portalMode === "CANDIDATE"
-                ? 'Click "Auto-Group Households" to link voters by House No & Surname.'
+                ? 'Click "Auto-Group Households" to match booth, address, surname and available house number.'
                 : "Ask your Candidate War Room to run Auto-Group Households."}
             </div>
           ) : (
@@ -490,6 +538,7 @@ export function HouseholdInfluencersView({
                             {!m.familyHead && (
                               <button
                                 type="button"
+                                disabled={savingHead || isGrouping}
                                 onClick={() => handleSetHead(card.familyId, m.id)}
                                 className="px-2 py-1 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[10px] font-bold text-slate-700 dark:text-slate-200 hover:border-indigo-400 cursor-pointer shrink-0"
                               >

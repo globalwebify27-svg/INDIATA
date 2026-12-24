@@ -84,9 +84,7 @@ export function CreateVoterProfileModal({
   const [prabhaag, setPrabhaag] = useState("Prabhaag 18");
 
   // 4. Household & Family
-  const [familyId, setFamilyId] = useState("");
   const [familyHead, setFamilyHead] = useState(false);
-  const [familyMembersCount, setFamilyMembersCount] = useState<string>("1");
 
   // 5. Cadre Intelligence & Tagging
   const [classification, setClassification] = useState<VoterClassification>("NEUTRAL");
@@ -200,9 +198,7 @@ export function CreateVoterProfileModal({
         village: village.trim() || undefined,
         ward: ward.trim() || undefined,
         prabhaag: prabhaag.trim() || undefined,
-        familyId: familyId.trim() || undefined,
         familyHead,
-        familyMembersCount: familyMembersCount.trim() ? parseInt(familyMembersCount, 10) : 1,
         classification,
         isImportant,
         isFavourite,
@@ -749,36 +745,8 @@ export function CreateVoterProfileModal({
                 <div>
                   <p className="font-bold">Unified Household Linkage</p>
                   <p className="text-[11px] text-purple-800 dark:text-purple-400">
-                    Group electors sharing the same home under a common Family ID to sync voter slips and doorstep outreach.
+                    Auto-Group Households matches booth, address and surname. House numbers separate flats at the same address.
                   </p>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Family / Ration ID <span className="text-slate-400 font-normal">(Optional)</span>
-                  </label>
-                  <input
-                    type="text"
-                    value={familyId}
-                    onChange={(e) => setFamilyId(e.target.value)}
-                    placeholder="e.g. fam-kulkarni-01 (auto if empty)"
-                    className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-[#2087fe]"
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Family Members Count <span className="text-slate-400 font-normal">(Optional)</span>
-                  </label>
-                  <input
-                    type="number"
-                    value={familyMembersCount}
-                    onChange={(e) => setFamilyMembersCount(e.target.value)}
-                    min="1"
-                    className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-[#2087fe]"
-                  />
                 </div>
               </div>
 

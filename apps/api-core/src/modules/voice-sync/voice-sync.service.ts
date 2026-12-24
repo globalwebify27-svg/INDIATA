@@ -12,7 +12,8 @@ import {
   VoiceParseVoterDto,
   VoterClassification,
 } from "@rajtantra/common-types";
-import { KutumbPramukhSource, TicketPriority, TicketStatus } from "@prisma/client";
+import { assignManualHead, householdScope } from "../households/household-members";
+import { TicketPriority, TicketStatus } from "@prisma/client";
 import { PrismaService } from "../../prisma/prisma.service";
 import {
   getKaryakartaExtraPermissions,
@@ -406,17 +407,16 @@ export class VoiceSyncService {
       }
     }
 
-    if (dto.familyHead !== undefined) {
-      updateData.familyHead = dto.familyHead;
-      updateData.kutumbPramukhSource = KutumbPramukhSource.MANUAL;
-      updateData.kutumbPramukhLocked = dto.familyHead;
-      appliedFields.push("familyHead");
-    }
+    const scope = dto.familyHead === undefined ? {} : await householdScope(this.prisma, user);
+    if (dto.familyHead !== undefined) appliedFields.push("familyHead");
 
     const hasIssue = Boolean(dto.grievanceCategory?.trim());
     const result = await this.prisma.$transaction(async (tx) => {
+      if (dto.familyHead !== undefined) {
+        await assignManualHead(tx, organizationId, voter, scope, dto.familyHead, true);
+      }
       const updatedVoter = await tx.voter.update({
-        where: { id: voter.id },
+        where: { ...scope, id: voter.id, organizationId },
         data: updateData,
       });
 

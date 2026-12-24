@@ -11,6 +11,7 @@ import { VoterClassification } from "../enums/voter.enum";
 
 export const AutoGroupHouseholdsDtoSchema = z.object({
   boothNumber: z.string().trim().max(50).optional(),
+  boothCursor: z.string().max(50).optional(),
   dryRun: z.boolean().default(false),
 });
 export type AutoGroupHouseholdsDto = z.infer<typeof AutoGroupHouseholdsDtoSchema>;

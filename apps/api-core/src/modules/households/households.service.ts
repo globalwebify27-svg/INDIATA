@@ -1,13 +1,18 @@
 import {
   BadRequestException,
-  ForbiddenException,
+  ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from "@nestjs/common";
-import { randomUUID } from "crypto";
+import { createHash, randomUUID } from "crypto";
 import { PrismaService } from "../../prisma/prisma.service";
+import { RedisService } from "../../redis/redis.service";
 import {
   ApplyFamilySentimentDto,
+  groupHouseholds,
+  householdIdentity,
+  normalizeHouseholdText,
   AuthenticatedUser,
   AutoGroupHouseholdsDto,
   CreateInfluencerDto,
@@ -16,33 +21,29 @@ import {
   QueryInfluencersDto,
   SetHouseholdHeadDto,
   UpdateInfluencerDto,
-  UserRole,
   VoterClassification,
 } from "@rajtantra/common-types";
 import { KutumbPramukhSource, Prisma } from "@prisma/client";
 
+import { assignManualHead, householdFields, householdScope, isValidHousehold, requireHousehold } from "./household-members";
+
+interface HouseholdChange {
+  id: string;
+  updatedAt: Date;
+  familyId: string | null;
+  count: number;
+  isHead: boolean;
+  source: KutumbPramukhSource | null;
+  locked: boolean;
+  important: boolean;
+}
+
 @Injectable()
 export class HouseholdsService {
-  constructor(private readonly prisma: PrismaService) {}
-
-  private normalizeHouseToken(houseNo?: string | null): string {
-    return (houseNo || "")
-      .trim()
-      .toUpperCase()
-      .replace(/[^A-Z0-9]/g, "");
-  }
-
-  private extractSurname(voter: {
-    lastName?: string | null;
-    name: string;
-  }): string {
-    if (voter.lastName && voter.lastName.trim()) {
-      return voter.lastName.trim().toUpperCase();
-    }
-    const parts = voter.name.trim().split(/\s+/).filter(Boolean);
-    const lastPart = parts.length > 1 ? parts[parts.length - 1] : parts[0];
-    return (lastPart || "FAMILY").toUpperCase();
-  }
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly redis?: RedisService,
+  ) {}
 
   private scoreDecisionMaker(voter: {
     age?: number | null;
@@ -67,15 +68,6 @@ export class HouseholdsService {
     return score;
   }
 
-  private normalizePersonName(name?: string | null): string {
-    return (name || "")
-      .trim()
-      .toUpperCase()
-      .replace(/[^A-Z0-9\s]/g, " ")
-      .replace(/\s+/g, " ")
-      .trim();
-  }
-
   private pickAutoKutumbPramukh<
     T extends {
       id: string;
@@ -95,49 +87,29 @@ export class HouseholdsService {
     if (lockedHead) {
       return { headVoter: lockedHead, isManuallyLocked: true, matchedViaRelativeName: false };
     }
-    const anyLocked = members.some((m) => m.kutumbPramukhLocked);
-    if (anyLocked) {
-      const manualOrExisting =
-        members.find((m) => m.familyHead) || members.find((m) => m.kutumbPramukhLocked)!;
-      return {
-        headVoter: manualOrExisting,
-        isManuallyLocked: true,
-        matchedViaRelativeName: false,
-      };
+    // Count exact full-name or given-name references, never substrings or self-references.
+    const relativeCounts = new Map<string, number>();
+    for (const member of members) {
+      const relative = normalizeHouseholdText(member.relativeName);
+      if (relative) relativeCounts.set(relative, (relativeCounts.get(relative) ?? 0) + 1);
     }
-
-    // Primary heuristic for 2+ voters: most frequent `relativeName` inside the household cluster
-    if (members.length >= 2) {
-      const relCounts = new Map<string, number>();
-      for (const m of members) {
-        const rel = this.normalizePersonName(m.relativeName);
-        if (rel.length >= 2) {
-          relCounts.set(rel, (relCounts.get(rel) ?? 0) + 1);
-        }
+    let mostReferences = 0;
+    let referenced: T | undefined;
+    for (const member of members) {
+      const name = normalizeHouseholdText(member.name);
+      const tokens = new Set([name, ...name.split(" ")]);
+      const ownRelative = normalizeHouseholdText(member.relativeName);
+      let count = 0;
+      for (const token of tokens) {
+        count += (relativeCounts.get(token) ?? 0) - (token === ownRelative && token ? 1 : 0);
       }
-
-      const sortedRels = Array.from(relCounts.entries()).sort((a, b) => b[1] - a[1]);
-      for (const [relTarget] of sortedRels) {
-        const relTokens = relTarget.split(" ").filter(Boolean);
-        const matchedMember = members.find((m) => {
-          const memberName = this.normalizePersonName(m.name);
-          if (!memberName) return false;
-          if (memberName === relTarget || memberName.includes(relTarget)) return true;
-          if (relTokens.length >= 2 && relTokens.every((t) => memberName.includes(t))) {
-            return true;
-          }
-          const memberFirst = memberName.split(" ")[0];
-          return Boolean(memberFirst && relTokens[0] === memberFirst);
-        });
-
-        if (matchedMember) {
-          return {
-            headVoter: matchedMember,
-            isManuallyLocked: false,
-            matchedViaRelativeName: true,
-          };
-        }
+      if (count > mostReferences) {
+        mostReferences = count;
+        referenced = member;
       }
+    }
+    if (referenced) {
+      return { headVoter: referenced, isManuallyLocked: false, matchedViaRelativeName: true };
     }
 
     // Deterministic fallback: decision-maker score -> age desc -> id asc
@@ -164,199 +136,173 @@ export class HouseholdsService {
   // ==========================================================================
 
   async autoGroupHouseholds(organizationId: string, dto: AutoGroupHouseholdsDto) {
-    const where: Prisma.VoterWhereInput = {
-      organizationId,
-      ...(dto.boothNumber ? { boothNumber: dto.boothNumber } : {}),
-    };
-
-    const voters = await this.prisma.voter.findMany({
-      where,
-      select: {
-        id: true,
-        name: true,
-        lastName: true,
-        relativeName: true,
-        houseNo: true,
-        address: true,
-        buildingChawl: true,
-        street: true,
-        boothNumber: true,
-        age: true,
-        gender: true,
-        relation: true,
-        phone: true,
-        isKeyInfluencer: true,
-        isImportant: true,
-        familyId: true,
-        familyHead: true,
-        kutumbPramukhSource: true,
-        kutumbPramukhLocked: true,
-      },
-      take: 10000, // Bounded batch per invocation for 22L-30L safety
-    });
-
-    const normalizeAddressToken = (addr?: string | null): string =>
-      (addr || "")
-        .trim()
-        .toUpperCase()
-        .replace(/[^A-Z0-9]/g, "");
-
-    const groups = new Map<
-      string,
-      { members: typeof voters; labelHouse: string; booth: string; surname: string; groupKey: string }
-    >();
-
-    for (const v of voters) {
-      const houseToken = this.normalizeHouseToken(v.houseNo);
-      const composedAddress =
-        v.address || [v.buildingChawl, v.street].filter(Boolean).join(" ");
-      const addressToken = normalizeAddressToken(composedAddress);
-      const surname = this.extractSurname(v);
-      const booth = (v.boothNumber || "0").trim();
-
-      let key: string | null = null;
-      let labelHouse = v.houseNo || "";
-      if (houseToken) {
-        key = `${booth}__H_${houseToken}__${surname}`;
-        labelHouse = v.houseNo || houseToken;
-      } else if (addressToken.length >= 4) {
-        key = `${booth}__A_${addressToken.slice(0, 18)}__${surname}`;
-        labelHouse = composedAddress.slice(0, 40) || addressToken.slice(0, 12);
-      } else if (surname && surname !== "FAMILY") {
-        key = `${booth}__S_${surname}`;
-        labelHouse = "Surname Match";
-      }
-      if (!key) continue;
-
-      const bucket = groups.get(key) || {
-        members: [],
-        labelHouse,
-        booth,
-        surname,
-        groupKey: houseToken || addressToken.slice(0, 12) || surname.slice(0, 12),
-      };
-      bucket.members.push(v);
-      groups.set(key, bucket);
-    }
-
+    // Finish whole booths before advancing the cursor. Splitting a booth at a row limit
+    // would hide relatives on the next page and change the size of large localities.
+    const paged = dto.boothCursor !== undefined && !dto.boothNumber;
+    const pageSize = 5;
+    const booths = dto.boothNumber
+      ? [{ boothNumber: dto.boothNumber }]
+      : await this.prisma.voter.groupBy({
+          by: ["boothNumber"],
+          where: {
+            organizationId,
+            ...(dto.boothCursor ? { boothNumber: { gt: dto.boothCursor } } : {}),
+          },
+          orderBy: { boothNumber: "asc" },
+          ...(paged ? { take: pageSize + 1 } : {}),
+        });
+    const page = paged ? booths.slice(0, pageSize) : booths;
+    const nextBoothCursor = booths.length > page.length ? page[page.length - 1]!.boothNumber : null;
+    let scannedVoters = 0;
     let familiesFormed = 0;
     let votersUpdated = 0;
     let lockedPreserved = 0;
-    const previewFamilies: Array<{
+    const preview: Array<{
       familyId: string;
       boothNumber: string;
       houseNo: string;
       surname: string;
       membersCount: number;
       headVoterName: string;
-      kutumbPramukhSource: "AUTO" | "MANUAL" | "NONE";
+      kutumbPramukhSource: "AUTO" | "MANUAL";
       kutumbPramukhLocked: boolean;
     }> = [];
 
-    for (const [key, bucket] of groups.entries()) {
-      const members = bucket.members;
-      const firstMember = members[0];
-      if (!firstMember) continue;
-      // Only group surname-only clusters when multiple voters share the surname
-      if (key.includes("__S_") && members.length < 2) continue;
-
-      const familyId = `FAM-${bucket.booth}-${bucket.groupKey.slice(0, 12)}-${bucket.surname.slice(0, 10)}`.slice(0, 50);
-
-      const { headVoter, isManuallyLocked } = this.pickAutoKutumbPramukh(members);
-      const qualifiesKutumbPramukh = members.length >= 2;
-
-      familiesFormed += 1;
-      if (isManuallyLocked) {
-        lockedPreserved += 1;
-      }
-
-      if (previewFamilies.length < 25) {
-        previewFamilies.push({
-          familyId,
-          boothNumber: bucket.booth,
-          houseNo: bucket.labelHouse || bucket.groupKey,
-          surname: bucket.surname,
-          membersCount: members.length,
-          headVoterName: headVoter.name,
-          kutumbPramukhSource: isManuallyLocked
-            ? "MANUAL"
-            : qualifiesKutumbPramukh
-              ? "AUTO"
-              : "NONE",
-          kutumbPramukhLocked: isManuallyLocked,
-        });
-      }
-
-      if (!dto.dryRun) {
-        if (isManuallyLocked) {
-          // Never overwrite MANUAL lock or familyHead / isImportant on locked households
-          const unlockedIds = members
-            .filter((m) => !m.kutumbPramukhLocked)
-            .map((m) => m.id);
-          if (unlockedIds.length > 0) {
-            await this.prisma.voter.updateMany({
-              where: { organizationId, id: { in: unlockedIds } },
-              data: {
-                familyId,
-                familyMembersCount: members.length,
-              },
-            });
-            votersUpdated += unlockedIds.length;
-          }
+    for (const { boothNumber } of page) {
+      const voters = await this.prisma.voter.findMany({
+        where: { organizationId, boothNumber },
+        select: {
+          ...householdFields,
+          age: true, relation: true, phone: true, isKeyInfluencer: true,
+          rollEntries: {
+            where: { organizationId, isCurrent: true },
+            orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
+            take: 1,
+            select: { sectionNo: true },
+          },
+        },
+        orderBy: { id: "asc" },
+      });
+      scannedVoters += voters.length;
+      const rows = voters.map((row) => ({ ...row, sectionNo: row.rollEntries?.[0]?.sectionNo }));
+      const assignments = new Map<string, { familyId: string; count: number; headId: string }>();
+      for (const { key, members } of groupHouseholds(rows)) {
+        const locked = members.filter((member) => member.familyHead && member.kutumbPramukhLocked);
+        const clusters: { token: string; subset: typeof members }[] = [];
+        if (locked.length <= 1) {
+          clusters.push({ token: key, subset: members });
         } else {
-          const memberIds = members.map((m) => m.id);
-          await this.prisma.$transaction([
-            this.prisma.voter.updateMany({
-              where: { organizationId, id: { in: memberIds }, kutumbPramukhLocked: false },
-              data: {
-                familyId,
-                familyMembersCount: members.length,
-                familyHead: false,
-                isImportant: false,
-                kutumbPramukhSource: null,
-              },
-            }),
-            ...(qualifiesKutumbPramukh
-              ? [
-                  this.prisma.voter.update({
-                    where: { id: headVoter.id },
-                    data: {
-                      familyHead: true,
-                      isImportant: true,
-                      kutumbPramukhSource: KutumbPramukhSource.AUTO,
-                    },
-                  }),
-                ]
-              : []),
-          ]);
-          votersUpdated += members.length;
+          // Keep compatible co-members only where the old ID identifies one locked head.
+          const protectedGroups = new Map<string, typeof members>();
+          for (const member of members) {
+            if (!member.familyId) continue;
+            const subset = protectedGroups.get(member.familyId);
+            if (subset) subset.push(member);
+            else protectedGroups.set(member.familyId, [member]);
+          }
+          for (const subset of protectedGroups.values()) {
+            const heads = subset.filter((m) => m.familyHead && m.kutumbPramukhLocked);
+            if (heads.length === 1 && subset.length >= 2) {
+              clusters.push({ token: JSON.stringify([key, heads[0]!.id]), subset });
+            }
+          }
+        }
+
+        for (const { token, subset } of clusters) {
+          const first = subset[0]!;
+          const identity = householdIdentity(first)!;
+          const familyId = "FAM2-" + createHash("sha256")
+            .update(JSON.stringify([organizationId, token])).digest("hex").slice(0, 40);
+          const { headVoter, isManuallyLocked } = this.pickAutoKutumbPramukh(subset);
+          const assignment = { familyId, count: subset.length, headId: headVoter.id };
+          for (const member of subset) assignments.set(member.id, assignment);
+          familiesFormed++;
+          if (isManuallyLocked) lockedPreserved++;
+          if (preview.length < 25) {
+            preview.push({
+              familyId,
+              boothNumber: identity.booth,
+              houseNo: identity.house ? first.houseNo! : "N/A",
+              surname: identity.surname,
+              membersCount: subset.length,
+              headVoterName: headVoter.name,
+              kutumbPramukhSource: isManuallyLocked ? "MANUAL" : "AUTO",
+              kutumbPramukhLocked: isManuallyLocked,
+            });
+          }
         }
       }
-    }
 
-    return {
-      dryRun: dto.dryRun,
-      scannedVoters: voters.length,
-      familiesFormed,
-      votersUpdated,
-      lockedPreserved,
-      preview: previewFamilies,
-    };
+      const changes: HouseholdChange[] = [];
+      for (const voter of rows) {
+        const assignment = assignments.get(voter.id);
+        const lockedHead = voter.kutumbPramukhLocked && voter.familyHead;
+        if (lockedHead && !assignment) lockedPreserved++;
+        const isHead = lockedHead || assignment?.headId === voter.id;
+        const source = isHead
+          ? lockedHead ? KutumbPramukhSource.MANUAL : KutumbPramukhSource.AUTO
+          : null;
+        const familyId = assignment?.familyId ?? null;
+        const count = assignment?.count ?? 1;
+        const important = lockedHead ? voter.isImportant : isHead || (!voter.familyHead && voter.isImportant);
+        if (voter.familyId === familyId && voter.familyMembersCount === count &&
+          voter.familyHead === isHead && voter.kutumbPramukhSource === source &&
+          voter.kutumbPramukhLocked === lockedHead && voter.isImportant === important) continue;
+
+        changes.push({
+          id: voter.id, updatedAt: voter.updatedAt, familyId, count,
+          isHead, source, locked: lockedHead, important,
+        });
+      }
+      if (!dto.dryRun && changes.length) {
+        await this.saveBooth(organizationId, changes);
+        votersUpdated += changes.length;
+      }
+    }
+    if (votersUpdated) void this.redis?.invalidatePrefix(`stats:${organizationId}:`);
+    return { dryRun: dto.dryRun, scannedVoters, familiesFormed, votersUpdated, lockedPreserved, preview, nextBoothCursor };
+  }
+
+  private async saveBooth(organizationId: string, changes: HouseholdChange[]) {
+    // One atomic transaction per booth. A parameterized derived table keeps writes
+    // proportional to chunks of voters rather than the number of individual families.
+    await this.prisma.$transaction(async (tx) => {
+      for (let start = 0; start < changes.length; start += 250) {
+        const rows = changes.slice(start, start + 250);
+        const values = rows.map((row) => Prisma.sql`SELECT
+          ${row.id} AS voterId, ${row.updatedAt} AS versionAt, ${row.familyId} AS familyId,
+          ${row.count} AS memberCount, ${row.isHead} AS isHead, ${row.source} AS headSource,
+          ${row.locked} AS lockedHead, ${row.important} AS important`);
+        const affected = await tx.$executeRaw(Prisma.sql`
+          UPDATE voters AS v
+          JOIN (${Prisma.join(values, " UNION ALL ")}) AS g ON v.id = g.voterId
+          SET v.familyId = g.familyId, v.familyMembersCount = g.memberCount,
+              v.familyHead = g.isHead, v.kutumbPramukhSource = g.headSource,
+              v.kutumbPramukhLocked = g.lockedHead, v.isImportant = g.important,
+              v.updatedAt = CURRENT_TIMESTAMP(3)
+          WHERE v.organizationId = ${organizationId} AND v.updatedAt = g.versionAt
+        `);
+        if (affected !== rows.length) {
+          throw new ConflictException("Voter records changed during grouping. Retry this booth.");
+        }
+      }
+    }, { timeout: 20_000 });
   }
 
   async listHouseholds(user: AuthenticatedUser, organizationId: string, query: QueryHouseholdsDto) {
-    const boothFilter = await this.resolveKaryakartaBoothFilter(user, query.boothNumber);
-
+    const scope = await householdScope(this.prisma, user);
     const where: Prisma.VoterWhereInput = {
       organizationId,
       familyId: { not: null },
+      familyMembersCount: { gte: Math.max(2, query.minMembers) },
       NOT: { familyId: "" },
-      ...(boothFilter ? { boothNumber: boothFilter } : {}),
+      AND: [scope, ...(query.boothNumber ? [{ boothNumber: query.boothNumber }] : [])],
       ...(query.ward ? { ward: query.ward } : {}),
       ...(query.q
         ? {
             OR: [
               { name: { contains: query.q } },
+              { address: { contains: query.q } },
               { houseNo: { contains: query.q } },
               { familyId: { contains: query.q } },
               { lastName: { contains: query.q } },
@@ -365,33 +311,28 @@ export class HouseholdsService {
         : {}),
     };
 
-    const voters = await this.prisma.voter.findMany({
+    // Page family IDs first so search and page boundaries never cut a card in half.
+    const ids = await this.prisma.voter.groupBy({
+      by: ["familyId"],
       where,
+      orderBy: { familyId: "asc" },
+    });
+    const start = (query.page - 1) * query.limit;
+    const pageIds = ids.slice(start, start + query.limit).map((row) => row.familyId!);
+    const voters = await this.prisma.voter.findMany({
+      where: { organizationId, ...scope, familyId: { in: pageIds } },
       select: {
-        id: true,
-        name: true,
+        ...householdFields,
         marathiName: true,
-        relativeName: true,
         epicId: true,
         age: true,
         gender: true,
         phone: true,
-        houseNo: true,
-        address: true,
         ward: true,
-        boothNumber: true,
-        serialNumber: true,
         classification: true,
         isKeyInfluencer: true,
-        isImportant: true,
-        familyId: true,
-        familyHead: true,
-        familyMembersCount: true,
-        kutumbPramukhSource: true,
-        kutumbPramukhLocked: true,
       },
       orderBy: [{ boothNumber: "asc" }, { houseNo: "asc" }, { serialNumber: "asc" }],
-      take: 2500,
     });
 
     const familyMap = new Map<
@@ -458,20 +399,13 @@ export class HouseholdsService {
         card.strongOppositionCount += 1;
         card.opponentsCount += 1;
       }
-      if (v.familyHead || !card.headVoter) {
-        if (v.familyHead || this.scoreDecisionMaker(v) > this.scoreDecisionMaker(card.headVoter || {})) {
-          card.headVoter = v;
-        }
-      }
+      if (v.familyHead) card.headVoter = v;
     }
 
-    const allCards = Array.from(familyMap.values()).filter(
-      (c) => c.membersCount >= query.minMembers,
+    const households = Array.from(familyMap.values()).filter((card) =>
+      card.membersCount >= query.minMembers && isValidHousehold(card.members),
     );
-    const totalRecords = allCards.length;
-    const start = (query.page - 1) * query.limit;
-    const households = allCards.slice(start, start + query.limit);
-
+    const totalRecords = ids.length;
     return {
       households,
       meta: {
@@ -484,18 +418,14 @@ export class HouseholdsService {
   }
 
   async getHouseholdDetail(organizationId: string, familyId: string, user?: AuthenticatedUser) {
-    const boothFilter = user ? await this.resolveKaryakartaBoothFilter(user) : undefined;
+    const scope = await householdScope(this.prisma, user);
     const members = await this.prisma.voter.findMany({
-      where: {
-        organizationId,
-        familyId,
-        ...(boothFilter !== undefined ? { boothNumber: boothFilter } : {}),
-      },
+      where: { organizationId, familyId, ...scope },
       orderBy: [{ familyHead: "desc" }, { age: "desc" }, { serialNumber: "asc" }],
     });
 
-    if (members.length === 0) {
-      throw new NotFoundException(`Household '${familyId}' not found.`);
+    if (!isValidHousehold(members)) {
+      throw new NotFoundException(`Household '${familyId}' not found or needs regrouping.`);
     }
 
     const firstMember = members[0]!;
@@ -512,13 +442,13 @@ export class HouseholdsService {
       orderBy: { estimatedReach: "desc" },
     });
 
-    const headVoter = members.find((m) => m.familyHead) || firstMember;
+    const headVoter = members.find((m) => m.familyHead) ?? null;
     return {
       familyId,
-      boothNumber: headVoter.boothNumber,
-      ward: headVoter.ward,
-      houseNo: headVoter.houseNo,
-      address: headVoter.address,
+      boothNumber: firstMember.boothNumber,
+      ward: firstMember.ward,
+      houseNo: firstMember.houseNo,
+      address: firstMember.address,
       membersCount: members.length,
       headVoter,
       members,
@@ -531,42 +461,18 @@ export class HouseholdsService {
     dto: SetHouseholdHeadDto,
     user?: AuthenticatedUser,
   ) {
-    const boothFilter = user ? await this.resolveKaryakartaBoothFilter(user) : undefined;
+    const scope = await householdScope(this.prisma, user);
     const target = await this.prisma.voter.findFirst({
-      where: {
-        id: dto.voterId,
-        organizationId,
-        familyId: dto.familyId,
-        ...(boothFilter !== undefined ? { boothNumber: boothFilter } : {}),
-      },
-      select: { id: true, name: true, boothNumber: true },
+      where: { organizationId, ...scope, familyId: dto.familyId, id: dto.voterId },
+      select: { id: true, name: true, familyId: true },
     });
+    if (!target) throw new NotFoundException("Voter is outside this household or your assigned scope.");
 
-    if (!target) {
-      throw new NotFoundException(
-        `Voter '${dto.voterId}' is not a member of household '${dto.familyId}'.`,
-      );
-    }
+    await this.prisma.$transaction((tx) =>
+      assignManualHead(tx, organizationId, { id: dto.voterId, familyId: dto.familyId }, scope, true, true),
+    );
 
-    await this.prisma.$transaction([
-      this.prisma.voter.updateMany({
-        where: { organizationId, familyId: dto.familyId },
-        data: {
-          familyHead: false,
-          isImportant: false,
-        },
-      }),
-      this.prisma.voter.update({
-        where: { id: dto.voterId },
-        data: {
-          familyHead: true,
-          isImportant: true,
-          kutumbPramukhSource: KutumbPramukhSource.MANUAL,
-          kutumbPramukhLocked: true,
-        },
-      }),
-    ]);
-
+    void this.redis?.invalidatePrefix(`stats:${organizationId}:`);
     return {
       familyId: dto.familyId,
       headVoterId: target.id,
@@ -582,37 +488,22 @@ export class HouseholdsService {
     dto: ApplyFamilySentimentDto,
     user?: AuthenticatedUser,
   ) {
-    const boothFilter = user ? await this.resolveKaryakartaBoothFilter(user) : undefined;
-    const members = await this.prisma.voter.findMany({
-      where: {
-        organizationId,
-        familyId,
-        ...(boothFilter !== undefined ? { boothNumber: boothFilter } : {}),
-      },
-      select: { id: true },
+    const scope = await householdScope(this.prisma, user);
+    const result = await this.prisma.$transaction(async (tx) => {
+      const members = await requireHousehold(tx, organizationId, familyId, scope);
+      const memberIds = members.map((m) => m.id);
+      if (dto.voterId && !memberIds.includes(dto.voterId)) {
+        throw new ConflictException("The selected voter has moved to a different household.");
+      }
+      const updated = await tx.voter.updateMany({
+        where: { organizationId, familyId, ...scope, id: { in: memberIds } },
+        data: { classification: dto.classification },
+      });
+      if (updated.count !== members.length) throw new ConflictException("Household membership changed.");
+      return { familyId, classification: dto.classification, updatedCount: updated.count, memberIds };
     });
-
-    if (members.length === 0) {
-      throw new NotFoundException(`Household '${familyId}' not found or outside assigned booths.`);
-    }
-
-    const updated = await this.prisma.voter.updateMany({
-      where: {
-        organizationId,
-        familyId,
-        id: { in: members.map((m) => m.id) },
-      },
-      data: {
-        classification: dto.classification,
-      },
-    });
-
-    return {
-      familyId,
-      classification: dto.classification,
-      updatedCount: updated.count,
-      memberIds: members.map((m) => m.id),
-    };
+    void this.redis?.invalidatePrefix(`stats:${organizationId}:`);
+    return result;
   }
 
   // ==========================================================================
@@ -833,33 +724,5 @@ export class HouseholdsService {
     return { log, influencer };
   }
 
-  private async resolveKaryakartaBoothFilter(
-    user: AuthenticatedUser,
-    requestedBooth?: string,
-  ): Promise<string | Prisma.StringNullableFilter | undefined> {
-    if (user.role !== UserRole.KARYAKARTA) {
-      return requestedBooth;
-    }
 
-    const dbUser = await this.prisma.user.findUnique({
-      where: { id: user.id },
-      select: { assignedBooths: true },
-    });
-
-    const booths = (dbUser?.assignedBooths || "")
-      .split(",")
-      .map((b) => b.trim())
-      .filter(Boolean);
-
-    if (booths.length === 0) {
-      return { in: [] };
-    }
-    if (requestedBooth) {
-      if (!booths.includes(requestedBooth)) {
-        throw new ForbiddenException(`Booth ${requestedBooth} is not assigned to you.`);
-      }
-      return requestedBooth;
-    }
-    return { in: booths };
-  }
 }

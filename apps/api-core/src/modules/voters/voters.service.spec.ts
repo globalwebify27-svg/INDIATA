@@ -69,6 +69,7 @@ describe("VotersService", () => {
         findUnique: jest.fn(),
       },
       $transaction: jest.fn().mockImplementation(async (arg: unknown) => {
+        if (typeof arg === "function") return arg(prisma);
         if (Array.isArray(arg)) return Promise.all(arg);
         return arg;
       }),
@@ -202,11 +203,14 @@ describe("VotersService", () => {
         id: "voter-001",
         name: "Suresh Patil",
         familyId: "FAM-101",
+        boothNumber: "101",
+        address: "Market Road",
         organizationId: "org-kasba-01",
         tickets: [],
       };
       const mockHousehold = [
-        { id: "voter-002", name: "Sunita Patil", relation: "Wife" },
+        mockElector,
+        { id: "voter-002", name: "Sunita Patil", relation: "Wife", boothNumber: "101", address: "Market Road" },
       ];
 
       prisma.voter.findFirst.mockResolvedValue(mockElector);
@@ -216,6 +220,27 @@ describe("VotersService", () => {
 
       expect(dossier.id).toBe("voter-001");
       expect(dossier.householdMembers).toEqual(mockHousehold);
+    });
+
+    it("hides mixed legacy households and restricts both profile queries to assigned serials", async () => {
+      prisma.user.findUnique.mockResolvedValue({ assignedBooths: JSON.stringify({
+        booths: ["101"], serialFrom: 5, serialTo: 20,
+      }) });
+      const voter = { id: "self", name: "Ravi Gupta", boothNumber: "101", address: "Market Road", familyId: "OLD" };
+      prisma.voter.findFirst.mockResolvedValue(voter);
+      prisma.voter.findMany.mockResolvedValue([voter, { ...voter, id: "other", name: "Shyam Ansari" }]);
+      const dossier = await service.findById("self", mockKaryakartaUser);
+      expect(dossier.householdMembers).toEqual([]);
+      expect(dossier.familyId).toBeNull();
+      expect(dossier.householdNeedsRegrouping).toBe(true);
+      for (const lookup of [prisma.voter.findFirst, prisma.voter.findMany]) {
+        expect(lookup).toHaveBeenCalledWith(expect.objectContaining({
+          where: expect.objectContaining({
+            organizationId: mockKaryakartaUser.organizationId,
+            boothNumber: { in: ["101"] }, serialNumber: { gte: 5, lte: 20 },
+          }),
+        }));
+      }
     });
 
     it("should throw NotFoundException if voter not in organization", async () => {
@@ -290,12 +315,29 @@ describe("VotersService", () => {
       expect(andJson).toContain("WHATSAPP_DIGITAL");
     });
 
+    it("can manually mark one ungrouped voter without touching anyone else", async () => {
+      prisma.voter.findFirst.mockResolvedValue({ id: "voter-001", familyId: null });
+      prisma.voter.update.mockResolvedValue({ id: "voter-001", familyHead: true });
+      await service.setKutumbPramukh("voter-001", {
+        isKutumbPramukh: true, lockOverride: true, expectedFamilyId: null,
+      }, mockCandidateUser);
+      expect(prisma.voter.updateMany).not.toHaveBeenCalled();
+      expect(prisma.voter.update).toHaveBeenCalledWith(expect.objectContaining({
+        where: { organizationId: mockCandidateUser.organizationId, familyId: null, id: "voter-001" },
+        data: expect.objectContaining({ familyHead: true, kutumbPramukhSource: "MANUAL", kutumbPramukhLocked: true }),
+      }));
+    });
+
     it("should toggle manual Kutumb Pramukh lock via setKutumbPramukh", async () => {
       prisma.voter.findFirst.mockResolvedValue({
         id: "voter-001",
         name: "Ramesh Patil",
         familyId: "FAM-101",
       });
+      prisma.voter.findMany.mockResolvedValue([
+        { id: "voter-001", name: "Ramesh Patil", boothNumber: "101", address: "Market Road" },
+        { id: "voter-002", name: "Aditya Patil", boothNumber: "101", address: "Market Road" },
+      ]);
       prisma.voter.updateMany.mockResolvedValue({ count: 2 });
       prisma.voter.update.mockResolvedValue({
         id: "voter-001",
@@ -312,7 +354,7 @@ describe("VotersService", () => {
 
       expect(prisma.voter.update).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: "voter-001" },
+          where: { id: "voter-001", familyId: "FAM-101", organizationId: mockCandidateUser.organizationId },
           data: {
             familyHead: true,
             isImportant: true,
@@ -321,6 +363,10 @@ describe("VotersService", () => {
           },
         }),
       );
+      expect(prisma.voter.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+        where: { organizationId: mockCandidateUser.organizationId, familyId: "FAM-101", id: { in: ["voter-001", "voter-002"] } },
+        data: expect.objectContaining({ familyHead: false, kutumbPramukhLocked: false, kutumbPramukhSource: null }),
+      }));
       expect((res as any).kutumbPramukhLocked).toBe(true);
     });
   });
