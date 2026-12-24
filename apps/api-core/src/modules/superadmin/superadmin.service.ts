@@ -217,11 +217,11 @@ export class SuperAdminService {
       }),
       this.prisma.registrationEnquiry.findMany({
         orderBy: { createdAt: "desc" },
-        take: 40,
+        take: 200,
       }),
       this.prisma.subscriptionRequest.findMany({
         orderBy: { createdAt: "desc" },
-        take: 40,
+        take: 200,
       }),
       this.prisma.distributor.findMany({
         include: { _count: { select: { organizations: true } } },
@@ -315,6 +315,8 @@ export class SuperAdminService {
       })),
     ].sort((a, b) => b.submittedAt.localeCompare(a.submittedAt));
 
+    const recentEnquiries = enquiries.slice(0, 40);
+
     const visibleDistributors = distributors.filter((d) => d.isVisibleInDirectory);
     const pendingDistributorRequests = distributors.filter(
       (d) =>
@@ -402,12 +404,99 @@ export class SuperAdminService {
       };
     });
 
+    const nowMs = Date.now();
+    const sevenDaysMs = 7 * 86400000;
+    const getPlanDurationDays = (planType: PlanType): number => {
+      if (planType === PlanType.TRIAL_5D) return 14;
+      if (planType === PlanType.OFFICE_1M) return 30;
+      if (planType === PlanType.OFFICE_6M) return 180;
+      return 365;
+    };
+
+    const activeOrgsCount = orgs.filter((o) => o.status === OrganizationStatus.ACTIVE).length;
+    const inactiveOrgsCount = orgs.length - activeOrgsCount;
+    const demoAccountsCount = orgs.filter((o) => o.planType === PlanType.TRIAL_5D).length;
+    const saleAccountsCount = orgs.length - demoAccountsCount;
+
+    const expiringIn7DaysCount = orgs.filter((o) => {
+      if (o.status !== OrganizationStatus.ACTIVE) return false;
+      const expiresAtMs = o.createdAt.getTime() + getPlanDurationDays(o.planType) * 86400000;
+      const remainingMs = expiresAtMs - nowMs;
+      return remainingMs >= 0 && remainingMs <= sevenDaysMs;
+    }).length;
+
+    const expiredSubscriptionsCount = orgs.filter((o) => {
+      if (o.status === OrganizationStatus.EXPIRED) return true;
+      if (o.status !== OrganizationStatus.ACTIVE) return false;
+      const expiresAtMs = o.createdAt.getTime() + getPlanDurationDays(o.planType) * 86400000;
+      return expiresAtMs < nowMs;
+    }).length;
+
+    const upgradeRequestsCount = subRequests.filter(
+      (s) => String(s.status).toUpperCase() === "PENDING",
+    ).length;
+
+    const suspendedDistributorsCount = distributors.filter((d) =>
+      ["SUSPENDED", "INACTIVE", "REJECTED"].includes(String(d.status).toUpperCase()),
+    ).length;
+
+    const weekAgoMs = nowMs - sevenDaysMs;
+    const enquiriesPendingReview =
+      regEnquiries.filter((e) => e.status === EnquiryStatus.PENDING).length +
+      subRequests.filter((s) => String(s.status).toUpperCase() === "PENDING").length;
+    const enquiriesUnderProcessing =
+      regEnquiries.filter((e) => e.status === EnquiryStatus.REVIEWED).length +
+      subRequests.filter((s) =>
+        ["UNDER_REVIEW", "PROCESSING"].includes(String(s.status).toUpperCase()),
+      ).length;
+    const enquiriesApprovedThisWeek =
+      regEnquiries.filter(
+        (e) => e.status === EnquiryStatus.APPROVED && e.updatedAt.getTime() >= weekAgoMs,
+      ).length +
+      subRequests.filter(
+        (s) =>
+          String(s.status).toUpperCase() === "ACTIVE" &&
+          (s.reviewedAt ?? s.updatedAt).getTime() >= weekAgoMs,
+      ).length;
+
+    const commandSummary = {
+      candidateFootprint: {
+        total: orgs.length,
+        active: activeOrgsCount,
+        inactive: inactiveOrgsCount,
+        demo: demoAccountsCount,
+        sale: saleAccountsCount,
+      },
+      distributors: {
+        total: distributorRows.length,
+        active: distributorRows.filter((d) => d.status === "Active").length,
+        pendingApprovals: distributorApprovalQueue.length,
+        suspended: suspendedDistributorsCount,
+      },
+      subscriptions: {
+        active: activeOrgsCount,
+        expiringIn7Days: expiringIn7DaysCount,
+        upgradeRequests: upgradeRequestsCount,
+        expired: expiredSubscriptionsCount,
+      },
+      enquiriesPipeline: {
+        pendingReview: enquiriesPendingReview,
+        underProcessing: enquiriesUnderProcessing,
+        approvedThisWeek: enquiriesApprovedThisWeek,
+        totalLogged: regEnquiries.length + subRequests.length,
+      },
+      pendingReviewRequestsCount:
+        distributorApprovalQueue.length +
+        orgs.filter((o) => o.status === OrganizationStatus.PENDING).length,
+    };
+
     return {
+      commandSummary,
       candidateOverview: {
         totalCandidates: candidates.length,
         totalEnquiries: enquiries.length,
         candidates,
-        enquiries,
+        enquiries: recentEnquiries,
       },
       distributorOverview: {
         total: distributorRows.length,

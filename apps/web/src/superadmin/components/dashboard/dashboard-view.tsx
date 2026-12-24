@@ -22,6 +22,10 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { DashboardHeader } from "./dashboard-header";
+import {
+  PlatformCommandSummary,
+  PlatformCommandSummaryData,
+} from "./platform-command-summary";
 import { superAdminApi } from "../../services/superadmin-api";
 import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";
 import { useToast } from "@/context/toast-context";
@@ -447,6 +451,9 @@ export function DashboardView({
         next.candidateOverview = core.value.data.candidateOverview;
         next.distributorOverview = core.value.data.distributorOverview;
         next.auditLogs = core.value.data.auditLogs;
+        if (core.value.data.commandSummary) {
+          Object.assign(next, { commandSummary: core.value.data.commandSummary });
+        }
       } else {
         incomplete = true;
       }
@@ -725,6 +732,22 @@ export function DashboardView({
         onOpenAddCandidate={onOpenAddCandidate}
         onNavigateToCandidates={() => onNavigate("all-candidates")}
         onExportSummary={handleExportAuditCsv}
+      />
+
+      {/* Page 1: Platform Command Dashboard (Candidate Footprint + Distributors/Subscriptions/Enquiries Pipeline) */}
+      <PlatformCommandSummary
+        commandSummary={
+          (data as CommandOverviewData & { commandSummary?: PlatformCommandSummaryData })
+            .commandSummary
+        }
+        candidateOverview={data.candidateOverview}
+        distributorOverview={data.distributorOverview}
+        candidates={candidates}
+        distributors={distributors}
+        enquiries={enquiries}
+        loading={loading}
+        onOpenAddCandidate={onOpenAddCandidate}
+        onNavigate={onNavigate}
       />
 
       {/* ================================================================
