@@ -8,6 +8,7 @@ export interface BullMqConnectionConfig {
   port: number;
   password?: string;
   db: number;
+  tls?: { rejectUnauthorized: false };
   maxRetriesPerRequest: null;
 }
 
@@ -38,6 +39,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
         port: Number(parsed.port || 6379),
         ...(parsed.password ? { password: decodeURIComponent(parsed.password) } : {}),
         db: dbPath ? Number(dbPath) || 0 : 0,
+        ...(parsed.protocol === "rediss:" ? { tls: { rejectUnauthorized: false } } : {}),
         maxRetriesPerRequest: null,
       };
     } catch {
@@ -55,17 +57,20 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
       return;
     }
 
+    const useTls = env.REDIS_URL.startsWith("rediss://");
     const options: RedisOptions = {
       lazyConnect: true,
       maxRetriesPerRequest: 1,
       enableOfflineQueue: false,
       connectTimeout: 2500,
+      ...(useTls ? { tls: { rejectUnauthorized: false } } : {}),
       retryStrategy: (times) => {
         if (times > 3) return null;
         return Math.min(times * 500, 2000);
       },
     };
 
+    let timer: NodeJS.Timeout | undefined;
     try {
       this.client = new Redis(env.REDIS_URL, options);
 
@@ -89,11 +94,24 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
         this.isReady = false;
       });
 
-      await this.client.connect().catch(() => {
+      const connectPromise = this.client.connect().catch(() => {
         // Error listener handles logging; allow app startup without Redis
       });
+
+      // Never block NestJS port binding if Redis handshake stalls or times out
+      await Promise.race([
+        connectPromise,
+        new Promise<void>((resolve) => {
+          timer = setTimeout(resolve, 2500);
+          timer.unref();
+        }),
+      ]);
     } catch {
       this.isReady = false;
+    } finally {
+      if (timer) {
+        clearTimeout(timer);
+      }
     }
   }
 

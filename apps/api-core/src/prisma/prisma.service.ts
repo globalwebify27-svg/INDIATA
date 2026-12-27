@@ -49,15 +49,37 @@ export class PrismaService
   }
 
   async onModuleInit(): Promise<void> {
+    const STARTUP_CONNECT_TIMEOUT_MS = 5000;
+    let timer: NodeJS.Timeout | undefined;
     try {
-      await this.$connect();
-      this.logger.log("Successfully connected to MySQL database");
+      const connectPromise = this.$connect().then(() => "connected" as const);
+      connectPromise.catch(() => undefined);
+
+      const outcome = await Promise.race([
+        connectPromise,
+        new Promise<"timeout">((resolve) => {
+          timer = setTimeout(() => resolve("timeout"), STARTUP_CONNECT_TIMEOUT_MS);
+          timer.unref();
+        }),
+      ]);
+
+      if (outcome === "connected") {
+        this.logger.log("Successfully connected to MySQL database");
+      } else {
+        this.logger.warn(
+          `MySQL initial connection exceeded ${STARTUP_CONNECT_TIMEOUT_MS}ms during startup; continuing boot in lazy-connect mode`,
+        );
+      }
     } catch (error) {
       this.logger.error(
         "Failed to connect to MySQL database during startup",
         error,
       );
       // We don't crash the entire app here to allow health check to report database status
+    } finally {
+      if (timer) {
+        clearTimeout(timer);
+      }
     }
   }
 

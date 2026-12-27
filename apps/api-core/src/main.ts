@@ -104,11 +104,15 @@ async function bootstrap(): Promise<void> {
   // Versioned API Prefix: /api/v1
   app.setGlobalPrefix(env.API_PREFIX);
 
-  await app.listen(env.PORT);
+  logger.log(`Binding Rajtantra Core API to 0.0.0.0:${env.PORT}...`);
+  await app.listen(env.PORT, "0.0.0.0");
   logger.log(
-    `Rajtantra Core API successfully started on port ${env.PORT} with prefix ${env.API_PREFIX}`,
+    `Rajtantra Core API successfully started on 0.0.0.0:${env.PORT} with prefix ${env.API_PREFIX}`,
   );
   logger.log(`Environment: ${env.NODE_ENV}`);
 }
 
-void bootstrap();
+bootstrap().catch((err) => {
+  console.error("Fatal error during NestJS bootstrap:", err);
+  process.exit(1);
+});
