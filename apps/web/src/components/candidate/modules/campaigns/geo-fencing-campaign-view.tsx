@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import {
@@ -128,6 +129,7 @@ const INITIAL_GEO_CAMPAIGNS: GeoFenceCampaignItem[] = [
 ];
 
 export function GeoFencingCampaignView() {
+  const ui = useUiText("candidateDashboard");
   const { showToast } = useToast();
 
   const [geoCampaigns, setGeoCampaigns] =
@@ -181,8 +183,8 @@ export function GeoFencingCampaignView() {
     if (!campaignName.trim()) {
       showToast(
         "error",
-        "Campaign Name Required",
-        "Please enter a name for this Geo-Fencing campaign."
+        ui("Campaign Name Required"),
+        ui("Please enter a name for this Geo-Fencing campaign.")
       );
       return;
     }
@@ -243,7 +245,7 @@ export function GeoFencingCampaignView() {
       status === "ACTIVE"
         ? "Geo-Fence Campaign Saved"
         : "Geo-Fence Draft Saved",
-      `"${newItem.name}" configured for ${newItem.zoneLabel} (${radiusMeters}m radius).`
+      "\"" + String(newItem.name) + ui("\" configured for") + " " + String(newItem.zoneLabel) + " (" + String(radiusMeters) + ui("m radius).")
     );
     setCampaignName("");
   };
@@ -260,7 +262,7 @@ export function GeoFencingCampaignView() {
 
   const removeCampaign = (id: string) => {
     setGeoCampaigns((prev) => prev.filter((c) => c.id !== id));
-    showToast("info", "Campaign Removed", "Geo-fencing rule removed from list.");
+    showToast("info", ui("Campaign Removed"), ui("Geo-fencing rule removed from list."));
   };
 
   const activeCount = geoCampaigns.filter((c) => c.status === "ACTIVE").length;
@@ -277,20 +279,20 @@ export function GeoFencingCampaignView() {
               className="inline-flex items-center gap-1 font-bold text-slate-600 dark:text-slate-300 hover:text-blue-600 transition-colors"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Campaign Control</span>
+              <span>{ui("Campaign Control")}</span>
             </Link>
             <span className="text-slate-300">/</span>
-            <span className="font-bold text-blue-600">Geo Fencing Campaign</span>
+            <span className="font-bold text-blue-600">{ui("Geo Fencing Campaign")}</span>
             <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-              Zone Builder &bull; Trigger Engine Ready
+              {ui("Zone Builder • Trigger Engine Ready")}
             </span>
           </div>
           <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
             <Radar className="w-6 h-6 text-blue-600" />
-            <span>Geo-Fencing Campaign Studio</span>
+            <span>{ui("Geo-Fencing Campaign Studio")}</span>
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 max-w-3xl leading-relaxed">
-            Define virtual GPS boundaries around Polling Booths, Wards, or Sabha venues to target nearby voters via WhatsApp, SMS, or AI Voice. Live automated GPS geofence dispatch triggers can be connected when the background location service is enabled.
+            {ui("Define virtual GPS boundaries around Polling Booths, Wards, or Sabha venues to target nearby voters via WhatsApp, SMS, or AI Voice. Live automated GPS geofence dispatch triggers can be connected when the background location service is enabled.")}
           </p>
         </div>
 
@@ -299,7 +301,7 @@ export function GeoFencingCampaignView() {
           className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 text-xs font-bold text-slate-700 dark:text-slate-200 shrink-0"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Back to Campaign Control</span>
+          <span>{ui("Back to Campaign Control")}</span>
         </Link>
       </div>
 
@@ -307,7 +309,7 @@ export function GeoFencingCampaignView() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
           <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-            Configured Geo-Fences
+            {ui("Configured Geo-Fences")}
           </span>
           <span className="text-2xl font-black text-slate-900 dark:text-white mt-1 block">
             {geoCampaigns.length}
@@ -315,7 +317,7 @@ export function GeoFencingCampaignView() {
         </div>
         <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
           <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-            Active Fence Rules
+            {ui("Active Fence Rules")}
           </span>
           <span className="text-2xl font-black text-emerald-600 mt-1 block">
             {activeCount}
@@ -323,7 +325,7 @@ export function GeoFencingCampaignView() {
         </div>
         <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
           <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-            Combined Target Reach
+            {ui("Combined Target Reach")}
           </span>
           <span className="text-2xl font-black text-blue-600 mt-1 block">
             {totalReach.toLocaleString()}
@@ -331,7 +333,7 @@ export function GeoFencingCampaignView() {
         </div>
         <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
           <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-            Selected Zone Estimate
+            {ui("Selected Zone Estimate")}
           </span>
           <span className="text-2xl font-black text-indigo-600 mt-1 block">
             ~{estimatedReach.toLocaleString()}
@@ -346,30 +348,30 @@ export function GeoFencingCampaignView() {
           <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
             <h2 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
               <Plus className="w-4 h-4 text-blue-600" />
-              <span>Create Geo-Fencing Campaign Rule</span>
+              <span>{ui("Create Geo-Fencing Campaign Rule")}</span>
             </h2>
             <span className="text-[10px] font-bold text-slate-400 uppercase">
-              Phase-Ready Blueprint
+              {ui("Phase-Ready Blueprint")}
             </span>
           </div>
 
           <div className="space-y-3 text-xs">
             <div>
               <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                Campaign Name *
+                {ui("Campaign Name *")}
               </label>
               <input
                 type="text"
                 value={campaignName}
                 onChange={(e) => setCampaignName(e.target.value)}
-                placeholder="e.g., Booth #101 Polling Day 500m Turnout Alert"
+                placeholder={ui("e.g., Booth #101 Polling Day 500m Turnout Alert")}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-medium focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>
 
             <div>
               <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                Geo-Fence Zone Type
+                {ui("Geo-Fence Zone Type")}
               </label>
               <div className="grid grid-cols-3 gap-2">
                 {[
@@ -387,7 +389,7 @@ export function GeoFencingCampaignView() {
                         : "bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300"
                     }`}
                   >
-                    {z.label}
+                    {ui(z.label)}
                   </button>
                 ))}
               </div>
@@ -396,7 +398,7 @@ export function GeoFencingCampaignView() {
             {zoneType !== "CUSTOM_PIN" && (
               <div>
                 <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Target Booth / Ward
+                  {ui("Target Booth / Ward")}
                 </label>
                 <select
                   value={selectedPresetId}
@@ -405,7 +407,7 @@ export function GeoFencingCampaignView() {
                 >
                   {PRESET_ZONES.map((z) => (
                     <option key={z.id} value={z.id}>
-                      {z.label}
+                      {ui(z.label)}
                     </option>
                   ))}
                 </select>
@@ -415,7 +417,7 @@ export function GeoFencingCampaignView() {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Center Latitude
+                  {ui("Center Latitude")}
                 </label>
                 <input
                   type="text"
@@ -426,7 +428,7 @@ export function GeoFencingCampaignView() {
               </div>
               <div>
                 <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Center Longitude
+                  {ui("Center Longitude")}
                 </label>
                 <input
                   type="text"
@@ -437,18 +439,18 @@ export function GeoFencingCampaignView() {
               </div>
               <div>
                 <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Fence Radius
+                  {ui("Fence Radius")}
                 </label>
                 <select
                   value={radiusMeters}
                   onChange={(e) => setRadiusMeters(Number(e.target.value))}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold text-xs"
                 >
-                  <option value={250}>250 meters</option>
-                  <option value={500}>500 meters</option>
-                  <option value={1000}>1 km (1,000m)</option>
-                  <option value={2000}>2 km (2,000m)</option>
-                  <option value={5000}>5 km (5,000m)</option>
+                  <option value={250}>{ui("250 meters")}</option>
+                  <option value={500}>{ui("500 meters")}</option>
+                  <option value={1000}>{ui("1 km (1,000m)")}</option>
+                  <option value={2000}>{ui("2 km (2,000m)")}</option>
+                  <option value={5000}>{ui("5 km (5,000m)")}</option>
                 </select>
               </div>
             </div>
@@ -456,39 +458,39 @@ export function GeoFencingCampaignView() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Trigger Event
+                  {ui("Trigger Event")}
                 </label>
                 <select
                   value={triggerRule}
                   onChange={(e) => setTriggerRule(e.target.value as GeoTriggerType)}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-semibold text-xs"
                 >
-                  <option value="POLLING_PROXIMITY">Polling Booth Proximity</option>
-                  <option value="ENTRY_ALERT">Geo-Zone Entry Alert</option>
-                  <option value="RALLY_INVITE">Sabha / Rally Nearby Invite</option>
-                  <option value="LOW_TURNOUT_SURGE">Low-Turnout Booth Mobilization</option>
+                  <option value="POLLING_PROXIMITY">{ui("Polling Booth Proximity")}</option>
+                  <option value="ENTRY_ALERT">{ui("Geo-Zone Entry Alert")}</option>
+                  <option value="RALLY_INVITE">{ui("Sabha / Rally Nearby Invite")}</option>
+                  <option value="LOW_TURNOUT_SURGE">{ui("Low-Turnout Booth Mobilization")}</option>
                 </select>
               </div>
               <div>
                 <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Audience Segment Inside Fence
+                  {ui("Audience Segment Inside Fence")}
                 </label>
                 <select
                   value={audienceSegment}
                   onChange={(e) => setAudienceSegment(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-semibold text-xs"
                 >
-                  <option value="All Electors in Zone">All Electors in Zone</option>
-                  <option value="Supporters">Strong &amp; Leaning Supporters</option>
-                  <option value="Doubtful / Swing Voters">Doubtful / Swing Voters</option>
-                  <option value="Unvoted Supporters">Unvoted Voters (Polling Day)</option>
+                  <option value="All Electors in Zone">{ui("All Electors in Zone")}</option>
+                  <option value="Supporters">{ui("Strong & Leaning Supporters")}</option>
+                  <option value="Doubtful / Swing Voters">{ui("Doubtful / Swing Voters")}</option>
+                  <option value="Unvoted Supporters">{ui("Unvoted Voters (Polling Day)")}</option>
                 </select>
               </div>
             </div>
 
             <div>
               <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                Delivery Channel
+                {ui("Delivery Channel")}
               </label>
               <div className="grid grid-cols-3 gap-2">
                 {[
@@ -509,7 +511,7 @@ export function GeoFencingCampaignView() {
                       }`}
                     >
                       <Icon className="w-3.5 h-3.5" />
-                      <span>{ch.label}</span>
+                      <span>{ui(ch.label)}</span>
                     </button>
                   );
                 })}
@@ -518,7 +520,7 @@ export function GeoFencingCampaignView() {
 
             <div>
               <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                Broadcast Message Template
+                {ui("Broadcast Message Template")}
               </label>
               <textarea
                 rows={3}
@@ -535,7 +537,7 @@ export function GeoFencingCampaignView() {
                 onClick={() => handleSaveGeoCampaign("DRAFT")}
                 className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold hover:bg-slate-50 cursor-pointer"
               >
-                Save as Draft
+                {ui("Save as Draft")}
               </button>
               <button
                 type="button"
@@ -544,7 +546,7 @@ export function GeoFencingCampaignView() {
                 className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold shadow-xs inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <CheckCircle2 className="w-4 h-4" />
-                <span>Save &amp; Arm Geo-Fence</span>
+                <span>{ui("Save & Arm Geo-Fence")}</span>
               </button>
             </div>
           </div>
@@ -556,7 +558,7 @@ export function GeoFencingCampaignView() {
             <div className="flex items-center justify-between">
               <span className="text-xs font-black text-slate-900 dark:text-white flex items-center gap-1.5">
                 <Navigation className="w-4 h-4 text-blue-600" />
-                <span>Geo-Fence Coverage Preview</span>
+                <span>{ui("Geo-Fence Coverage Preview")}</span>
               </span>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
                 {radiusMeters >= 1000
@@ -593,16 +595,16 @@ export function GeoFencingCampaignView() {
               </div>
 
               <div className="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-slate-950/80 border border-slate-700 text-[10px] font-mono text-cyan-300">
-                LAT {latitude} &bull; LNG {longitude}
+                {ui("LAT")} {latitude} {ui("• LNG")} {longitude}
               </div>
               <div className="absolute bottom-3 left-3 right-3 px-3 py-2 rounded-xl bg-slate-950/85 border border-slate-700 flex items-center justify-between text-[11px] text-white">
                 <span className="font-semibold truncate">
                   {zoneType === "CUSTOM_PIN"
-                    ? "Custom Pin Boundary"
+                    ? ui("Custom Pin Boundary")
                     : selectedPreset.boothOrWard}
                 </span>
                 <span className="font-bold text-emerald-400 shrink-0 flex items-center gap-1">
-                  <Users className="w-3.5 h-3.5" />~{estimatedReach.toLocaleString()} electors
+                  <Users className="w-3.5 h-3.5" />~{estimatedReach.toLocaleString()} {ui("electors")}
                 </span>
               </div>
             </div>
@@ -611,10 +613,10 @@ export function GeoFencingCampaignView() {
           <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-[11px] space-y-1.5">
             <div className="font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5 text-violet-600" />
-              <span>Upcoming Live Geo-Fence Capabilities</span>
+              <span>{ui("Upcoming Live Geo-Fence Capabilities")}</span>
             </div>
             <p className="text-slate-500 dark:text-slate-400 leading-relaxed">
-              Saved rules here will plug directly into the live GPS telemetry &amp; Karyakarta mobile geofence engine (automatic radius entry notifications, cooldown protection, and polygon drawing) in the next phase.
+              {ui("Saved rules here will plug directly into the live GPS telemetry & Karyakarta mobile geofence engine (automatic radius entry notifications, cooldown protection, and polygon drawing) in the next phase.")}
             </p>
           </div>
         </div>
@@ -624,22 +626,22 @@ export function GeoFencingCampaignView() {
       <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xs">
         <div className="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
           <h3 className="text-sm font-black text-slate-900 dark:text-white">
-            Configured Geo-Fencing Campaigns ({geoCampaigns.length})
+            {ui("Configured Geo-Fencing Campaigns (")}{geoCampaigns.length})
           </h3>
           <span className="text-[11px] text-slate-400">
-            Ready for automated location-based execution
+            {ui("Ready for automated location-based execution")}
           </span>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                <th className="py-3 px-4">Campaign Name</th>
-                <th className="py-3 px-4">Zone &amp; Radius</th>
-                <th className="py-3 px-4">Channel</th>
-                <th className="py-3 px-4">Est. Reach</th>
-                <th className="py-3 px-4">Status</th>
-                <th className="py-3 px-4 text-right">Actions</th>
+                <th className="py-3 px-4">{ui("Campaign Name")}</th>
+                <th className="py-3 px-4">{ui("Zone & Radius")}</th>
+                <th className="py-3 px-4">{ui("Channel")}</th>
+                <th className="py-3 px-4">{ui("Est. Reach")}</th>
+                <th className="py-3 px-4">{ui("Status")}</th>
+                <th className="py-3 px-4 text-right">{ui("Actions")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -650,7 +652,7 @@ export function GeoFencingCampaignView() {
                     <div className="text-[10px] text-slate-400 flex items-center gap-1 mt-0.5">
                       <Clock className="w-3 h-3" />
                       <span>{item.createdAt}</span>
-                      <span>&bull;</span>
+                      <span>{ui("•")}</span>
                       <span>{item.audienceSegment}</span>
                     </div>
                   </td>
@@ -685,7 +687,7 @@ export function GeoFencingCampaignView() {
                         type="button"
                         onClick={() => toggleStatus(item.id)}
                         className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 cursor-pointer"
-                        title={item.status === "ACTIVE" ? "Pause Rule" : "Activate Rule"}
+                        title={item.status === "ACTIVE" ? ui("Pause Rule") : ui("Activate Rule")}
                       >
                         {item.status === "ACTIVE" ? (
                           <Pause className="w-3.5 h-3.5" />
@@ -697,7 +699,7 @@ export function GeoFencingCampaignView() {
                         type="button"
                         onClick={() => removeCampaign(item.id)}
                         className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-rose-600 hover:bg-rose-50 cursor-pointer"
-                        title="Delete Rule"
+                        title={ui("Delete Rule")}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>

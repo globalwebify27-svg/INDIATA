@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState } from "react";
 import {
   X,
@@ -35,6 +36,7 @@ export function VoterUpdateRequestModal({
   onClose,
   onSubmit,
 }: VoterUpdateRequestModalProps) {
+  const ui = useUiText("karyakarta");
   const { user } = useKaryakartaAuth();
 
   const [selectedFieldId, setSelectedFieldId] = useState<string>("name");
@@ -96,10 +98,10 @@ export function VoterUpdateRequestModal({
             </div>
             <div>
               <h3 className="text-base sm:text-lg font-bold leading-tight">
-                Submit Roll Update Request
+                {ui("Submit Roll Update Request")}
               </h3>
               <p className="text-xs text-amber-200 mt-0.5">
-                Quarantine Queue Submission for {voter.name} ({voter.epicId})
+                {ui("Quarantine Queue Submission for")} {voter.name} ({voter.epicId})
               </p>
             </div>
           </div>
@@ -116,7 +118,7 @@ export function VoterUpdateRequestModal({
         <div className="p-3.5 bg-amber-50 dark:bg-amber-950/30 border-b border-amber-200 dark:border-amber-900/40 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2.5">
           <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
           <p className="leading-relaxed">
-            <strong>Write-Protection Active:</strong> Master electoral rolls cannot be modified directly. Your correction will be audited and reviewed by Candidate Admin before applying.
+            <strong>{ui("Write-Protection Active:")}</strong> {ui("Master electoral rolls cannot be modified directly. Your correction will be audited and reviewed by Candidate Admin before applying.")}
           </p>
         </div>
 
@@ -126,10 +128,10 @@ export function VoterUpdateRequestModal({
               <CheckCircle2 className="w-6 h-6" />
             </div>
             <h4 className="font-bold text-slate-900 dark:text-white text-sm">
-              Update Request Submitted Successfully!
+              {ui("Update Request Submitted Successfully!")}
             </h4>
             <p className="text-xs text-slate-500">
-              Assigned to Candidate War Room Quarantine Review Queue.
+              {ui("Assigned to Candidate War Room Quarantine Review Queue.")}
             </p>
           </div>
         ) : (
@@ -137,7 +139,7 @@ export function VoterUpdateRequestModal({
             {/* Field Picker */}
             <div>
               <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                Select Field to Correct
+                {ui("Select Field to Correct")}
               </label>
               <select
                 value={selectedFieldId}
@@ -149,7 +151,7 @@ export function VoterUpdateRequestModal({
               >
                 {EDITABLE_FIELDS.map((f) => (
                   <option key={f.id} value={f.id}>
-                    {f.label}
+                    {ui(f.label)}
                   </option>
                 ))}
               </select>
@@ -158,7 +160,7 @@ export function VoterUpdateRequestModal({
             {/* Current Value Display */}
             <div>
               <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">
-                Current Registered Value:
+                {ui("Current Registered Value:")}
               </label>
               <div className="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-medium text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
                 {currentValue}
@@ -168,7 +170,7 @@ export function VoterUpdateRequestModal({
             {/* Proposed Value Input */}
             <div>
               <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                Proposed Corrected Value <span className="text-rose-500">*</span>
+                {ui("Proposed Corrected Value")} <span className="text-rose-500">*</span>
               </label>
               <input
                 type="text"
@@ -183,14 +185,14 @@ export function VoterUpdateRequestModal({
             {/* Reason & Evidence */}
             <div>
               <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                Reason &amp; Document Evidence <span className="text-rose-500">*</span>
+                {ui("Reason & Document Evidence")} <span className="text-rose-500">*</span>
               </label>
               <textarea
                 required
                 rows={3}
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
-                placeholder="State verified document (e.g. Aadhaar card, electricity bill, ration card seen during door visit)..."
+                placeholder={ui("State verified document (e.g. Aadhaar card, electricity bill, ration card seen during door visit)...")}
                 className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 focus:ring-2 focus:ring-amber-500 focus:outline-none"
               />
             </div>
@@ -203,7 +205,7 @@ export function VoterUpdateRequestModal({
                 disabled={isSubmitting}
                 className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50"
               >
-                Cancel
+                {ui("Cancel")}
               </button>
               <button
                 type="submit"
@@ -211,7 +213,7 @@ export function VoterUpdateRequestModal({
                 className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 text-white font-bold text-xs shadow-md cursor-pointer disabled:opacity-50"
               >
                 <Send className="w-3.5 h-3.5" />
-                <span>{isSubmitting ? "Submitting Request..." : "Submit to Quarantine Queue"}</span>
+                <span>{isSubmitting ? ui("Submitting Request...") : ui("Submit to Quarantine Queue")}</span>
               </button>
             </div>
           </form>

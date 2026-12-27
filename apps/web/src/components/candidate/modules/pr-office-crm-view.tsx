@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useCallback, useEffect, useState } from "react";
 import {
   Award,
@@ -137,6 +138,7 @@ export function PrOfficeCrmView({
 }: {
   portalMode?: "CANDIDATE" | "KARYAKARTA";
 }) {
+  const ui = useUiText("candidateDashboard");
   const { showToast } = useToast();
   const isCandidate = portalMode === "CANDIDATE";
 
@@ -198,11 +200,11 @@ export function PrOfficeCrmView({
         setSelectedSchemeId((prev) => prev || res.data?.schemes?.[0]?.id || "");
       }
     } catch (err: any) {
-      showToast("error", "Failed to Load PR Office CRM", err?.message || "Please retry.");
+      showToast("error", ui("Failed to Load PR Office CRM"), err?.message || "Please retry.");
     } finally {
       setLoading(false);
     }
-  }, [showToast]);
+  }, [showToast, ui]);
 
   useEffect(() => {
     loadOverview();
@@ -211,7 +213,7 @@ export function PrOfficeCrmView({
   async function handleRunMatcher(e: React.FormEvent) {
     e.preventDefault();
     if (!selectedSchemeId) {
-      showToast("error", "Select Scheme", "Choose a government welfare scheme first.");
+      showToast("error", ui("Select Scheme"), ui("Choose a government welfare scheme first."));
       return;
     }
     setSubmitting(true);
@@ -233,12 +235,12 @@ export function PrOfficeCrmView({
       });
       showToast(
         "success",
-        `Eligibility Scan Complete (${res.data?.schemeName})`,
-        `Scanned ${res.data?.candidatesScanned ?? 0} voters -> ${res.data?.qualifiedCount ?? 0} qualified (${res.data?.newlyMatchedCount ?? 0} newly added).`,
+        ui("Eligibility Scan Complete (") + String(res.data?.schemeName) + ")",
+        ui("Scanned") + " " + String(res.data?.candidatesScanned ?? 0) + " " + ui("voters ->") + " " + String(res.data?.qualifiedCount ?? 0) + " " + ui("qualified (") + String(res.data?.newlyMatchedCount ?? 0) + " " + ui("newly added)."),
       );
       await loadOverview();
     } catch (err: any) {
-      showToast("error", "Scan Failed", err?.message || "Could not match eligible voters.");
+      showToast("error", ui("Scan Failed"), err?.message || "Could not match eligible voters.");
     } finally {
       setSubmitting(false);
     }
@@ -264,7 +266,7 @@ export function PrOfficeCrmView({
           requiredDocs: ["Aadhaar Card", "EPIC Voter ID", "Income Certificate"],
         }),
       });
-      showToast("success", "Scheme Created", `${newName} added to PR Office catalog.`);
+      showToast("success", ui("Scheme Created"), String(newName) + " " + ui("added to PR Office catalog."));
       setShowNewSchemeForm(false);
       setNewCode("");
       setNewName("");
@@ -274,7 +276,7 @@ export function PrOfficeCrmView({
       if (created.data?.id) setSelectedSchemeId(created.data.id);
       await loadOverview();
     } catch (err: any) {
-      showToast("error", "Scheme Creation Failed", err?.message || "Check fields.");
+      showToast("error", ui("Scheme Creation Failed"), err?.message || "Check fields.");
     } finally {
       setSubmitting(false);
     }
@@ -295,10 +297,10 @@ export function PrOfficeCrmView({
               : undefined,
         }),
       });
-      showToast("success", "Beneficiary Status Updated", `Moved to ${status}.`);
+      showToast("success", ui("Beneficiary Status Updated"), ui("Moved to") + " " + String(status) + ".");
       await loadOverview();
     } catch (err: any) {
-      showToast("error", "Update Failed", err?.message || "Could not update beneficiary.");
+      showToast("error", ui("Update Failed"), err?.message || "Could not update beneficiary.");
     }
   }
 
@@ -307,7 +309,7 @@ export function PrOfficeCrmView({
       (m) => schemeFilterId === "ALL" || m.schemeId === schemeFilterId,
     );
     if (!rowsToExport.length) {
-      showToast("error", "No Eligible Records", "Run a scheme match scan first.");
+      showToast("error", ui("No Eligible Records"), ui("Run a scheme match scan first."));
       return;
     }
     const headers = [
@@ -348,13 +350,13 @@ export function PrOfficeCrmView({
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    showToast("success", "Beneficiary List Exported", "CSV downloaded for Seva Kendra camp.");
+    showToast("success", ui("Beneficiary List Exported"), ui("CSV downloaded for Seva Kendra camp."));
   }
 
   async function handleCreateGrievance(e: React.FormEvent) {
     e.preventDefault();
     if (!grCitizenName.trim() || !grCitizenPhone.trim() || !grSubject.trim() || !grDesc.trim()) {
-      showToast("error", "Validation Error", "Citizen name, phone, subject, and details are required.");
+      showToast("error", ui("Validation Error"), ui("Citizen name, phone, subject, and details are required."));
       return;
     }
     setSubmitting(true);
@@ -375,8 +377,8 @@ export function PrOfficeCrmView({
       });
       showToast(
         "success",
-        `Grievance Logged (${res.data?.grievanceNumber || "NEW"})`,
-        "Citizen grievance queued for department routing.",
+        ui("Grievance Logged (") + String(res.data?.grievanceNumber || "NEW") + ")",
+        ui("Citizen grievance queued for department routing."),
       );
       setGrCitizenName("");
       setGrCitizenPhone("");
@@ -387,7 +389,7 @@ export function PrOfficeCrmView({
       setGrDesc("");
       await loadOverview();
     } catch (err: any) {
-      showToast("error", "Failed to Log Grievance", err?.message || "Check fields.");
+      showToast("error", ui("Failed to Log Grievance"), err?.message || "Check fields.");
     } finally {
       setSubmitting(false);
     }
@@ -410,13 +412,13 @@ export function PrOfficeCrmView({
       });
       showToast(
         "success",
-        "Forwarded to Official",
-        `${forwardTarget.grievanceNumber} escalated to ${fwdOfficialName} (${fwdDept}).`,
+        ui("Forwarded to Official"),
+        String(forwardTarget.grievanceNumber) + " " + ui("escalated to") + " " + String(fwdOfficialName) + " (" + String(fwdDept) + ").",
       );
       setForwardTarget(null);
       await loadOverview();
     } catch (err: any) {
-      showToast("error", "Forward Failed", err?.message || "Could not forward grievance.");
+      showToast("error", ui("Forward Failed"), err?.message || "Could not forward grievance.");
     } finally {
       setSubmitting(false);
     }
@@ -440,14 +442,14 @@ export function PrOfficeCrmView({
       );
       showToast(
         "success",
-        `Grievance Resolved${res.data?.autoSmsSent ? " & SMS Dispatched" : ""}`,
+        ui("Grievance Resolved") + String(res.data?.autoSmsSent ? " & SMS Dispatched" : ""),
         res.data?.smsNotificationText || "Resolution recorded in PR CRM.",
       );
       setResolveTarget(null);
       setResSummary("");
       await loadOverview();
     } catch (err: any) {
-      showToast("error", "Resolution Failed", err?.message || "Could not resolve grievance.");
+      showToast("error", ui("Resolution Failed"), err?.message || "Could not resolve grievance.");
     } finally {
       setSubmitting(false);
     }
@@ -464,13 +466,13 @@ export function PrOfficeCrmView({
         <div>
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
             <Landmark className="w-4 h-4" />
-            5-Year Public Service CRM • MLA / Ward Councilor PR Office
+            {ui("5-Year Public Service CRM • MLA / Ward Councilor PR Office")}
           </div>
           <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white mt-1">
-            Constituency PR Office CRM &amp; Scheme Matcher
+            {ui("Constituency PR Office CRM & Scheme Matcher")}
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-            Match voters to Ladki Bahin, PM-Kisan &amp; pension schemes using demographic rolls, and track citizen grievances forwarded to officials with automated SMS/WhatsApp resolution alerts.
+            {ui("Match voters to Ladki Bahin, PM-Kisan & pension schemes using demographic rolls, and track citizen grievances forwarded to officials with automated SMS/WhatsApp resolution alerts.")}
           </p>
         </div>
 
@@ -481,14 +483,14 @@ export function PrOfficeCrmView({
             className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-            Refresh
+            {ui("Refresh")}
           </button>
           <button
             onClick={handleExportEligibleCsv}
             className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-900 dark:bg-indigo-600 text-white text-xs font-semibold hover:opacity-90"
           >
             <Download className="w-3.5 h-3.5" />
-            Export Beneficiaries CSV
+            {ui("Export Beneficiaries CSV")}
           </button>
         </div>
       </div>
@@ -498,52 +500,52 @@ export function PrOfficeCrmView({
         <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800">
           <div className="text-xs font-semibold text-slate-500 flex items-center gap-1.5">
             <Award className="w-3.5 h-3.5 text-indigo-500" />
-            Scheme-Eligible Citizens
+            {ui("Scheme-Eligible Citizens")}
           </div>
           <div className="text-2xl font-black text-slate-900 dark:text-white mt-1">
             {data?.stats.totalMatched ?? 0}
           </div>
           <div className="text-[11px] text-slate-500 mt-1">
-            Across {data?.stats.totalSchemes ?? 0} active welfare schemes
+            {ui("Across")} {data?.stats.totalSchemes ?? 0} {ui("active welfare schemes")}
           </div>
         </div>
 
         <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800">
           <div className="text-xs font-semibold text-slate-500 flex items-center gap-1.5">
             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-            Benefits Applied / Sanctioned
+            {ui("Benefits Applied / Sanctioned")}
           </div>
           <div className="text-2xl font-black text-emerald-600 mt-1">
             {data?.stats.sanctionedCount ?? 0}
           </div>
           <div className="text-[11px] text-slate-500 mt-1">
-            + {data?.stats.appliedCount ?? 0} submitted at Maha-e-Seva Kendra
+            + {data?.stats.appliedCount ?? 0} {ui("submitted at Maha-e-Seva Kendra")}
           </div>
         </div>
 
         <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800">
           <div className="text-xs font-semibold text-slate-500 flex items-center gap-1.5">
             <Building2 className="w-3.5 h-3.5 text-amber-500" />
-            Active Citizen Grievances
+            {ui("Active Citizen Grievances")}
           </div>
           <div className="text-2xl font-black text-amber-600 mt-1">
             {(data?.stats.openGrievances ?? 0) + (data?.stats.forwardedGrievances ?? 0)}
           </div>
           <div className="text-[11px] text-slate-500 mt-1">
-            {data?.stats.openGrievances ?? 0} Open • {data?.stats.forwardedGrievances ?? 0} With Govt Officials
+            {data?.stats.openGrievances ?? 0} {ui("Open •")} {data?.stats.forwardedGrievances ?? 0} {ui("With Govt Officials")}
           </div>
         </div>
 
         <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800">
           <div className="text-xs font-semibold text-slate-500 flex items-center gap-1.5">
             <MessageSquareCheck className="w-3.5 h-3.5 text-cyan-500" />
-            Resolved + Auto-SMS Sent
+            {ui("Resolved + Auto-SMS Sent")}
           </div>
           <div className="text-2xl font-black text-cyan-600 mt-1">
             {data?.stats.resolvedGrievances ?? 0}
           </div>
           <div className="text-[11px] text-slate-500 mt-1">
-            {data?.stats.autoSmsSentCount ?? 0} automated citizen alerts delivered
+            {data?.stats.autoSmsSentCount ?? 0} {ui("automated citizen alerts delivered")}
           </div>
         </div>
       </div>
@@ -559,7 +561,7 @@ export function PrOfficeCrmView({
           }`}
         >
           <Sparkles className="w-4 h-4" />
-          Govt Scheme Eligibility Check ({data?.stats.totalMatched ?? 0})
+          {ui("Govt Scheme Eligibility Check (")}{data?.stats.totalMatched ?? 0})
         </button>
         <button
           onClick={() => setActiveTab("grievances")}
@@ -570,7 +572,7 @@ export function PrOfficeCrmView({
           }`}
         >
           <Send className="w-4 h-4" />
-          Grievance Redressal &amp; Auto-SMS ({data?.grievances.length ?? 0})
+          {ui("Grievance Redressal & Auto-SMS (")}{data?.grievances.length ?? 0})
         </button>
       </div>
 
@@ -581,14 +583,14 @@ export function PrOfficeCrmView({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <SearchCheck className="w-4 h-4 text-indigo-600" />
-                Run Government Scheme Eligibility Matcher on Voter Roll
+                {ui("Run Government Scheme Eligibility Matcher on Voter Roll")}
               </h2>
               {isCandidate && (
                 <button
                   onClick={() => setShowNewSchemeForm((v) => !v)}
                   className="text-xs font-bold text-indigo-600 hover:underline inline-flex items-center gap-1"
                 >
-                  <Plus className="w-3.5 h-3.5" /> Add Custom Welfare Scheme
+                  <Plus className="w-3.5 h-3.5" /> {ui("Add Custom Welfare Scheme")}
                 </button>
               )}
             </div>
@@ -600,34 +602,34 @@ export function PrOfficeCrmView({
               >
                 <input
                   required
-                  placeholder="Code (e.g. MAHA-SCHOLAR)"
+                  placeholder={ui("Code (e.g. MAHA-SCHOLAR)")}
                   value={newCode}
                   onChange={(e) => setNewCode(e.target.value)}
                   className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
                 />
                 <input
                   required
-                  placeholder="Scheme Name"
+                  placeholder={ui("Scheme Name")}
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
                   className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
                 />
                 <input
-                  placeholder="Marathi Name (optional)"
+                  placeholder={ui("Marathi Name (optional)")}
                   value={newNameLocal}
                   onChange={(e) => setNewNameLocal(e.target.value)}
                   className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
                 />
                 <input
                   required
-                  placeholder="Department (e.g. Social Justice)"
+                  placeholder={ui("Department (e.g. Social Justice)")}
                   value={newDept}
                   onChange={(e) => setNewDept(e.target.value)}
                   className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
                 />
                 <input
                   required
-                  placeholder="Benefit Summary (e.g. ₹1,500/month DBT)"
+                  placeholder={ui("Benefit Summary (e.g. ₹1,500/month DBT)")}
                   value={newBenefit}
                   onChange={(e) => setNewBenefit(e.target.value)}
                   className="md:col-span-2 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
@@ -635,14 +637,14 @@ export function PrOfficeCrmView({
                 <div className="flex gap-2">
                   <input
                     type="number"
-                    placeholder="Min Age"
+                    placeholder={ui("Min Age")}
                     value={newMinAge}
                     onChange={(e) => setNewMinAge(e.target.value)}
                     className="w-1/2 px-2.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
                   />
                   <input
                     type="number"
-                    placeholder="Max Age"
+                    placeholder={ui("Max Age")}
                     value={newMaxAge}
                     onChange={(e) => setNewMaxAge(e.target.value)}
                     className="w-1/2 px-2.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
@@ -654,20 +656,20 @@ export function PrOfficeCrmView({
                     onChange={(e) => setNewGender(e.target.value as "ALL" | "F" | "M")}
                     className="px-2.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
                   >
-                    <option value="ALL">All Genders</option>
-                    <option value="F">Women (F)</option>
-                    <option value="M">Men (M)</option>
+                    <option value="ALL">{ui("All Genders")}</option>
+                    <option value="F">{ui("Women (F)")}</option>
+                    <option value="M">{ui("Men (M)")}</option>
                   </select>
                   <input
                     type="number"
-                    placeholder="Max Income ₹"
+                    placeholder={ui("Max Income ₹")}
                     value={newIncomeCap}
                     onChange={(e) => setNewIncomeCap(e.target.value)}
                     className="flex-1 px-2.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
                   />
                 </div>
                 <input
-                  placeholder="Occupation keywords (comma-sep, e.g. farmer,student)"
+                  placeholder={ui("Occupation keywords (comma-sep, e.g. farmer,student)")}
                   value={newKeywords}
                   onChange={(e) => setNewKeywords(e.target.value)}
                   className="md:col-span-3 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
@@ -677,7 +679,7 @@ export function PrOfficeCrmView({
                   disabled={submitting}
                   className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700"
                 >
-                  Save Scheme
+                  {ui("Save Scheme")}
                 </button>
               </form>
             )}
@@ -685,7 +687,7 @@ export function PrOfficeCrmView({
             <form onSubmit={handleRunMatcher} className="grid grid-cols-1 md:grid-cols-5 gap-3 items-end">
               <div className="md:col-span-1">
                 <label className="block text-xs font-semibold text-slate-600 mb-1">
-                  Target Government Scheme
+                  {ui("Target Government Scheme")}
                 </label>
                 <select
                   value={selectedSchemeId}
@@ -701,7 +703,7 @@ export function PrOfficeCrmView({
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1">
-                  Filter Booth # (optional)
+                  {ui("Filter Booth # (optional)")}
                 </label>
                 <input
                   placeholder="e.g., 101"
@@ -712,10 +714,10 @@ export function PrOfficeCrmView({
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1">
-                  Filter Ward (optional)
+                  {ui("Filter Ward (optional)")}
                 </label>
                 <input
-                  placeholder="e.g., Ward 12"
+                  placeholder={ui("e.g., Ward 12")}
                   value={scanWard}
                   onChange={(e) => setScanWard(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
@@ -723,7 +725,7 @@ export function PrOfficeCrmView({
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1">
-                  Survey Income Ceiling (₹)
+                  {ui("Survey Income Ceiling (₹)")}
                 </label>
                 <input
                   type="number"
@@ -738,7 +740,7 @@ export function PrOfficeCrmView({
                 className="inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold"
               >
                 <Users className="w-4 h-4" />
-                Scan Eligible Voters
+                {ui("Scan Eligible Voters")}
               </button>
             </form>
           </div>
@@ -747,14 +749,14 @@ export function PrOfficeCrmView({
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
             <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-                Eligible Beneficiaries Facilitation Pipeline
+                {ui("Eligible Beneficiaries Facilitation Pipeline")}
               </h2>
               <select
                 value={schemeFilterId}
                 onChange={(e) => setSchemeFilterId(e.target.value)}
                 className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
               >
-                <option value="ALL">All Welfare Schemes</option>
+                <option value="ALL">{ui("All Welfare Schemes")}</option>
                 {(data?.schemes || []).map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name}
@@ -767,19 +769,19 @@ export function PrOfficeCrmView({
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase text-[10px] tracking-wider">
-                    <th className="py-3 px-4">Voter / Contact</th>
-                    <th className="py-3 px-4">Scheme</th>
-                    <th className="py-3 px-4">Eligibility Signals</th>
-                    <th className="py-3 px-4">Booth / Ward</th>
-                    <th className="py-3 px-4">Status / Ref</th>
-                    <th className="py-3 px-4 text-right">Facilitation</th>
+                    <th className="py-3 px-4">{ui("Voter / Contact")}</th>
+                    <th className="py-3 px-4">{ui("Scheme")}</th>
+                    <th className="py-3 px-4">{ui("Eligibility Signals")}</th>
+                    <th className="py-3 px-4">{ui("Booth / Ward")}</th>
+                    <th className="py-3 px-4">{ui("Status / Ref")}</th>
+                    <th className="py-3 px-4 text-right">{ui("Facilitation")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {filteredMatches.length === 0 ? (
                     <tr>
                       <td colSpan={6} className="py-8 text-center text-slate-400">
-                        No matched beneficiaries yet. Run an Eligibility Scan above.
+                        {ui("No matched beneficiaries yet. Run an Eligibility Scan above.")}
                       </td>
                     </tr>
                   ) : (
@@ -805,7 +807,7 @@ export function PrOfficeCrmView({
                             {m.matchReasons}
                           </div>
                           <div className="text-[10px] font-bold text-emerald-600">
-                            Fit Score: {m.matchScore}%
+                            {ui("Fit Score:")} {m.matchScore}%
                           </div>
                         </td>
                         <td className="py-3 px-4 text-[11px] text-slate-500">
@@ -821,7 +823,7 @@ export function PrOfficeCrmView({
                             {m.status}
                           </span>
                           {m.applicationRefNo && (
-                            <div className="text-[10px] text-slate-500 mt-1">Ref: {m.applicationRefNo}</div>
+                            <div className="text-[10px] text-slate-500 mt-1">{ui("Ref:")} {m.applicationRefNo}</div>
                           )}
                         </td>
                         <td className="py-3 px-4 text-right whitespace-nowrap space-x-1">
@@ -830,7 +832,7 @@ export function PrOfficeCrmView({
                               onClick={() => handleBeneficiaryStatus(m.id, "DOCUMENTS_COLLECTED")}
                               className="px-2 py-1 rounded-lg bg-indigo-50 text-indigo-700 font-semibold hover:bg-indigo-100"
                             >
-                              Docs Collected
+                              {ui("Docs Collected")}
                             </button>
                           )}
                           {(m.status === "ELIGIBLE_UNAPPLIED" || m.status === "DOCUMENTS_COLLECTED") && (
@@ -838,7 +840,7 @@ export function PrOfficeCrmView({
                               onClick={() => handleBeneficiaryStatus(m.id, "APPLIED")}
                               className="px-2 py-1 rounded-lg bg-cyan-50 text-cyan-700 font-semibold hover:bg-cyan-100"
                             >
-                              Mark Applied
+                              {ui("Mark Applied")}
                             </button>
                           )}
                           {m.status !== "BENEFIT_SANCTIONED" && (
@@ -846,7 +848,7 @@ export function PrOfficeCrmView({
                               onClick={() => handleBeneficiaryStatus(m.id, "BENEFIT_SANCTIONED")}
                               className="px-2 py-1 rounded-lg bg-emerald-50 text-emerald-700 font-semibold hover:bg-emerald-100"
                             >
-                              Sanctioned
+                              {ui("Sanctioned")}
                             </button>
                           )}
                         </td>
@@ -867,32 +869,32 @@ export function PrOfficeCrmView({
           >
             <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <Plus className="w-4 h-4 text-emerald-600" />
-              Log Citizen Grievance at PR Office Helpdesk
+              {ui("Log Citizen Grievance at PR Office Helpdesk")}
             </h2>
 
             <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
               <input
                 required
-                placeholder="Citizen Full Name *"
+                placeholder={ui("Citizen Full Name *")}
                 value={grCitizenName}
                 onChange={(e) => setGrCitizenName(e.target.value)}
                 className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
               />
               <input
                 required
-                placeholder="Mobile Number * (for SMS)"
+                placeholder={ui("Mobile Number * (for SMS)")}
                 value={grCitizenPhone}
                 onChange={(e) => setGrCitizenPhone(e.target.value)}
                 className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
               />
               <input
-                placeholder="Ward / Area (e.g. Ward 12)"
+                placeholder={ui("Ward / Area (e.g. Ward 12)")}
                 value={grWard}
                 onChange={(e) => setGrWard(e.target.value)}
                 className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
               />
               <input
-                placeholder="Booth # / EPIC ID"
+                placeholder={ui("Booth # / EPIC ID")}
                 value={grBooth}
                 onChange={(e) => setGrBooth(e.target.value)}
                 className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
@@ -905,17 +907,17 @@ export function PrOfficeCrmView({
                 onChange={(e) => setGrCategory(e.target.value)}
                 className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
               >
-                <option value="WATER_PIPELINE">Water Supply &amp; Pipeline</option>
-                <option value="DRAINAGE_SANITATION">Drainage &amp; Sanitation</option>
-                <option value="ROADS_POTHOLES">Roads &amp; Streetlights</option>
-                <option value="RATION_CARD">Ration Card / Food Supply</option>
-                <option value="PENSION_WELFARE">Pension &amp; Scheme KYC</option>
-                <option value="ELECTRICITY_MSEB">MSEDCL / Electricity</option>
-                <option value="HEALTHCARE">Hospital / MJPJAY Referral</option>
+                <option value="WATER_PIPELINE">{ui("Water Supply & Pipeline")}</option>
+                <option value="DRAINAGE_SANITATION">{ui("Drainage & Sanitation")}</option>
+                <option value="ROADS_POTHOLES">{ui("Roads & Streetlights")}</option>
+                <option value="RATION_CARD">{ui("Ration Card / Food Supply")}</option>
+                <option value="PENSION_WELFARE">{ui("Pension & Scheme KYC")}</option>
+                <option value="ELECTRICITY_MSEB">{ui("MSEDCL / Electricity")}</option>
+                <option value="HEALTHCARE">{ui("Hospital / MJPJAY Referral")}</option>
               </select>
               <input
                 required
-                placeholder="Complaint Subject *"
+                placeholder={ui("Complaint Subject *")}
                 value={grSubject}
                 onChange={(e) => setGrSubject(e.target.value)}
                 className="sm:col-span-2 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
@@ -925,9 +927,9 @@ export function PrOfficeCrmView({
                 onChange={(e) => setGrNotifyChannel(e.target.value as "SMS" | "WHATSAPP" | "BOTH")}
                 className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
               >
-                <option value="SMS">Notify via SMS</option>
-                <option value="WHATSAPP">Notify via WhatsApp</option>
-                <option value="BOTH">Notify via SMS + WhatsApp</option>
+                <option value="SMS">{ui("Notify via SMS")}</option>
+                <option value="WHATSAPP">{ui("Notify via WhatsApp")}</option>
+                <option value="BOTH">{ui("Notify via SMS + WhatsApp")}</option>
               </select>
             </div>
 
@@ -935,7 +937,7 @@ export function PrOfficeCrmView({
               <textarea
                 required
                 rows={2}
-                placeholder="Describe grievance details, exact lane/building & relief requested..."
+                placeholder={ui("Describe grievance details, exact lane/building & relief requested...")}
                 value={grDesc}
                 onChange={(e) => setGrDesc(e.target.value)}
                 className="flex-1 w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
@@ -945,7 +947,7 @@ export function PrOfficeCrmView({
                 disabled={submitting}
                 className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shrink-0"
               >
-                Log Grievance Ticket
+                {ui("Log Grievance Ticket")}
               </button>
             </div>
           </form>
@@ -978,7 +980,7 @@ export function PrOfficeCrmView({
                     </h3>
                     <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">{g.description}</p>
                     <div className="text-[11px] text-slate-500 mt-1.5">
-                      Citizen: <strong>{g.citizenName}</strong> ({g.citizenPhone}) • Recorded by{" "}
+                      {ui("Citizen:")} <strong>{g.citizenName}</strong> ({g.citizenPhone}{ui(") • Recorded by")}{" "}
                       {g.handledByName}
                     </div>
                   </div>
@@ -997,7 +999,7 @@ export function PrOfficeCrmView({
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-xs font-bold"
                       >
                         <Forward className="w-3.5 h-3.5" />
-                        Forward to Official
+                        {ui("Forward to Official")}
                       </button>
                       <button
                         onClick={() => {
@@ -1009,7 +1011,7 @@ export function PrOfficeCrmView({
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 text-xs font-bold"
                       >
                         <CheckCircle2 className="w-3.5 h-3.5" />
-                        Resolve &amp; Auto-SMS
+                        {ui("Resolve & Auto-SMS")}
                       </button>
                     </div>
                   )}
@@ -1017,8 +1019,8 @@ export function PrOfficeCrmView({
 
                 {g.officialName && (
                   <div className="p-3 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/70 dark:border-indigo-800 text-xs text-indigo-900 dark:text-indigo-200">
-                    <strong>Forwarded to Official:</strong> {g.officialName}
-                    {g.officialDesignation ? ` (${g.officialDesignation})` : ""} • Dept:{" "}
+                    <strong>{ui("Forwarded to Official:")}</strong> {g.officialName}
+                    {g.officialDesignation ? ` (${g.officialDesignation})` : ""} {ui("• Dept:")}{" "}
                     {g.departmentName}
                     {g.officialRefNo ? ` • Docket Ref: ${g.officialRefNo}` : ""}
                   </div>
@@ -1027,14 +1029,14 @@ export function PrOfficeCrmView({
                 {g.status === "RESOLVED" && (
                   <div className="p-3 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-900 dark:text-emerald-200 space-y-1">
                     <div>
-                      <strong>Resolution:</strong> {g.resolutionSummary}
+                      <strong>{ui("Resolution:")}</strong> {g.resolutionSummary}
                     </div>
                     {g.autoSmsSent && g.smsNotificationText && (
                       <div className="text-[11px] flex items-start gap-1.5 text-emerald-700 dark:text-emerald-300">
                         <MessageSquareCheck className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                         <span>
-                          <strong>Auto-SMS Dispatched ({g.notifyChannel}):</strong> &ldquo;
-                          {g.smsNotificationText}&rdquo;
+                          <strong>{ui("Auto-SMS Dispatched (")}{g.notifyChannel}):</strong> {ui("“")}
+                          {g.smsNotificationText}{ui("”")}
                         </span>
                       </div>
                     )}
@@ -1054,38 +1056,38 @@ export function PrOfficeCrmView({
             className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 max-w-md w-full p-5 space-y-4"
           >
             <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-              Forward {forwardTarget.grievanceNumber} to Government Official
+              {ui("Forward")} {forwardTarget.grievanceNumber} {ui("to Government Official")}
             </h3>
             <input
               required
-              placeholder="Department Name (e.g. PMC Water Supply Dept)"
+              placeholder={ui("Department Name (e.g. PMC Water Supply Dept)")}
               value={fwdDept}
               onChange={(e) => setFwdDept(e.target.value)}
               className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
             />
             <input
               required
-              placeholder="Official Full Name (e.g. Shri V. K. Sawant)"
+              placeholder={ui("Official Full Name (e.g. Shri V. K. Sawant)")}
               value={fwdOfficialName}
               onChange={(e) => setFwdOfficialName(e.target.value)}
               className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
             />
             <div className="grid grid-cols-2 gap-2">
               <input
-                placeholder="Designation (e.g. Exec. Engineer)"
+                placeholder={ui("Designation (e.g. Exec. Engineer)")}
                 value={fwdDesignation}
                 onChange={(e) => setFwdDesignation(e.target.value)}
                 className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
               />
               <input
-                placeholder="Govt File / Docket Ref #"
+                placeholder={ui("Govt File / Docket Ref #")}
                 value={fwdRefNo}
                 onChange={(e) => setFwdRefNo(e.target.value)}
                 className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
               />
             </div>
             <input
-              placeholder="Official Mobile / Helpline (optional)"
+              placeholder={ui("Official Mobile / Helpline (optional)")}
               value={fwdPhone}
               onChange={(e) => setFwdPhone(e.target.value)}
               className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
@@ -1096,14 +1098,14 @@ export function PrOfficeCrmView({
                 onClick={() => setForwardTarget(null)}
                 className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold"
               >
-                Cancel
+                {ui("Cancel")}
               </button>
               <button
                 type="submit"
                 disabled={submitting}
                 className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold"
               >
-                Confirm Forward
+                {ui("Confirm Forward")}
               </button>
             </div>
           </form>
@@ -1118,12 +1120,12 @@ export function PrOfficeCrmView({
             className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 max-w-md w-full p-5 space-y-4"
           >
             <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-              Resolve {resolveTarget.grievanceNumber} &amp; Notify {resolveTarget.citizenName}
+              {ui("Resolve")} {resolveTarget.grievanceNumber} {ui("& Notify")} {resolveTarget.citizenName}
             </h3>
             <textarea
               required
               rows={3}
-              placeholder="Work completed / official action taken summary (sent in citizen notification)..."
+              placeholder={ui("Work completed / official action taken summary (sent in citizen notification)...")}
               value={resSummary}
               onChange={(e) => setResSummary(e.target.value)}
               className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
@@ -1135,16 +1137,16 @@ export function PrOfficeCrmView({
                   checked={resSendSms}
                   onChange={(e) => setResSendSms(e.target.checked)}
                 />
-                Auto-send Resolution Alert
+                {ui("Auto-send Resolution Alert")}
               </label>
               <select
                 value={resChannel}
                 onChange={(e) => setResChannel(e.target.value as "SMS" | "WHATSAPP" | "BOTH")}
                 className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
               >
-                <option value="SMS">SMS</option>
-                <option value="WHATSAPP">WhatsApp</option>
-                <option value="BOTH">SMS + WhatsApp</option>
+                <option value="SMS">{ui("SMS")}</option>
+                <option value="WHATSAPP">{ui("WhatsApp")}</option>
+                <option value="BOTH">{ui("SMS + WhatsApp")}</option>
               </select>
             </div>
             <div className="flex justify-end gap-2">
@@ -1153,14 +1155,14 @@ export function PrOfficeCrmView({
                 onClick={() => setResolveTarget(null)}
                 className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold"
               >
-                Cancel
+                {ui("Cancel")}
               </button>
               <button
                 type="submit"
                 disabled={submitting}
                 className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold"
               >
-                Resolve &amp; Notify Citizen
+                {ui("Resolve & Notify Citizen")}
               </button>
             </div>
           </form>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState, useEffect } from "react";
 import {
   User,
@@ -65,6 +66,7 @@ const LIVE_SETTINGS_DEFAULTS: PortalProfileSettings = {
 type SettingsStatus = "PENDING" | "ACTIVE" | "DECLINED" | "EXPIRED" | "NO_REQUEST";
 
 export function PortalSettingsView() {
+  const ui = useUiText("settings");
   const { showToast } = useToast();
   const { user } = useAuth();
   const organizationId = user?.organizationId;
@@ -189,7 +191,7 @@ export function PortalSettingsView() {
         }
         saved = { ...formData, configVersion: result.data.configVersion };
       } catch (error) {
-        showToast("error", "Settings Save Failed", error instanceof Error ? error.message : "Unable to save settings.");
+        showToast("error", ui("Settings Save Failed"), error instanceof Error ? error.message : "Unable to save settings.");
         return;
       } finally {
         setIsSaving(false);
@@ -210,8 +212,8 @@ export function PortalSettingsView() {
 
     showToast(
       "success",
-      "Profile Settings Saved",
-      `Synced across Candidate Portal, Voter Slips & Karyakarta Mobile App (Config v${saved.configVersion}).`
+      ui("Profile Settings Saved"),
+      ui("Synced across Candidate Portal, Voter Slips & Karyakarta Mobile App (Config v") + String(saved.configVersion) + ")."
     );
   };
 
@@ -220,8 +222,8 @@ export function PortalSettingsView() {
     setHasChanges(true);
     showToast(
       "info",
-      "Restored Default Values",
-      "Click Save Settings to publish default configuration."
+      ui("Restored Default Values"),
+      ui("Click Save Settings to publish default configuration.")
     );
   };
 
@@ -230,8 +232,8 @@ export function PortalSettingsView() {
     if (!appName || !/^[a-zA-Z0-9\s\-_.]+$/.test(appName)) {
       showToast(
         "error",
-        "Invalid Application Name",
-        "Application Name should be in English letters/numbers only."
+        ui("Invalid Application Name"),
+        ui("Application Name should be in English letters/numbers only.")
       );
       return;
     }
@@ -287,8 +289,8 @@ export function PortalSettingsView() {
 
       showToast(
         "success",
-        "Karyakarta APK Ready",
-        `Compiled branded .apk package (${slug}-v${nextSettings.configVersion}.apk).`
+        ui("Karyakarta APK Ready"),
+        ui("Compiled branded .apk package (") + String(slug) + "-v" + String(nextSettings.configVersion) + ui(".apk).")
       );
     }, 450);
   };
@@ -304,7 +306,7 @@ export function PortalSettingsView() {
     <div className="max-w-5xl mx-auto space-y-5 pb-20 animate-fade-in text-slate-800 dark:text-slate-100">
       {settingsLoadState !== "ready" && (
         <p className="text-xs text-slate-500 dark:text-[#94A3B8]" role="status">
-          {settingsLoadState === "loading" ? "Loading profile settings…" : "Profile settings could not be loaded."}
+          {settingsLoadState === "loading" ? ui("Loading profile settings…") : ui("Profile settings could not be loaded.")}
         </p>
       )}
       {/* Header Card */}
@@ -313,19 +315,19 @@ export function PortalSettingsView() {
           <div>
             <div className="flex items-center gap-2">
               <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 px-2.5 py-0.5 rounded-full">
-                Candidate &amp; Karyakarta Configuration
+                {ui("Candidate & Karyakarta Configuration")}
               </span>
               {hasChanges && (
                 <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800 border border-amber-300">
-                  Unsaved Changes
+                  {ui("Unsaved Changes")}
                 </span>
               )}
             </div>
             <h1 className="text-xl md:text-2xl font-black text-slate-900 dark:text-white tracking-tight mt-1">
-              Profile Settings
+              {ui("Profile Settings")}
             </h1>
             <p className="text-xs text-slate-500 dark:text-[#94A3B8] mt-0.5">
-              Unified single-source configuration for Candidate identity, Notifications, Voter Slip layouts &amp; Karyakarta Mobile App.
+              {ui("Unified single-source configuration for Candidate identity, Notifications, Voter Slip layouts & Karyakarta Mobile App.")}
             </p>
           </div>
 
@@ -336,7 +338,7 @@ export function PortalSettingsView() {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search settings..."
+                placeholder={ui("Search settings...")}
                 className="w-full pl-8 pr-7 py-2 rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-xs"
               />
               {searchQuery && (
@@ -356,7 +358,7 @@ export function PortalSettingsView() {
               className="px-3 py-2 rounded-xl border border-slate-200 dark:border-[#29364A] text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-1.5 cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              Reset
+              {ui("Reset")}
             </button>
 
             <button
@@ -366,7 +368,7 @@ export function PortalSettingsView() {
               className="px-4 py-2 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-xs cursor-pointer"
             >
               <Save className="w-3.5 h-3.5" />
-              Save Settings
+              {ui("Save Settings")}
             </button>
           </div>
         </div>
@@ -388,7 +390,7 @@ export function PortalSettingsView() {
                 }`}
               >
                 <Icon className="w-4 h-4 shrink-0" />
-                <span className="truncate">{tab.label}</span>
+                <span className="truncate">{ui(tab.label)}</span>
               </button>
             );
           })}
@@ -440,10 +442,10 @@ export function PortalSettingsView() {
         <div className="sticky bottom-4 z-30 bg-slate-900 text-white rounded-2xl px-5 py-3 shadow-2xl border border-slate-700 flex flex-wrap items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-2">
             <span className="px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 font-black text-[10px]">
-              Unsaved Changes
+              {ui("Unsaved Changes")}
             </span>
             <span className="text-slate-300">
-              Save to sync updates across Voter Slips, Portal &amp; Karyakarta Mobile App.
+              {ui("Save to sync updates across Voter Slips, Portal & Karyakarta Mobile App.")}
             </span>
           </div>
           <div className="flex items-center gap-2">
@@ -452,7 +454,7 @@ export function PortalSettingsView() {
               onClick={handleResetDefaults}
               className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 font-bold cursor-pointer"
             >
-              Reset
+              {ui("Reset")}
             </button>
             <button
               type="button"
@@ -460,7 +462,7 @@ export function PortalSettingsView() {
               disabled={isSaving || settingsLoadState !== "ready"}
               className="px-4 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 font-bold inline-flex items-center gap-1.5 cursor-pointer"
             >
-              <Save className="w-3.5 h-3.5" /> Save Settings
+              <Save className="w-3.5 h-3.5" /> {ui("Save Settings")}
             </button>
           </div>
         </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React from "react";
 import {
   Plus,
@@ -227,6 +228,7 @@ export function PlatformCommandSummary({
   onOpenAddCandidate,
   onNavigate,
 }: PlatformCommandSummaryProps) {
+  const ui = useUiText("superadmin");
   const summary =
     commandSummary ??
     deriveFallbackSummary({
@@ -309,10 +311,10 @@ export function PlatformCommandSummary({
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 border-b border-[#F1F5F9] dark:border-[#0e3554]">
         <div>
           <h2 className="text-[16px] sm:text-[18px] font-bold text-[#010627] dark:text-[#F5F6F6] tracking-tight">
-            Platform Command Dashboard
+            {ui("Platform Command Dashboard")}
           </h2>
           <p className="text-xs text-[#717785] dark:text-[#94A3B8] mt-0.5">
-            High-level telemetry across candidate deployments, distributor pipelines, and core engines.
+            {ui("High-level telemetry across candidate deployments, distributor pipelines, and core engines.")}
           </p>
         </div>
 
@@ -323,7 +325,7 @@ export function PlatformCommandSummary({
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#2087FE] hover:bg-[#1A77E8] active:bg-[#1267D8] text-white text-xs font-semibold shadow-sm transition-all active:scale-95 cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>Add Candidate</span>
+            <span>{ui("Add Candidate")}</span>
           </button>
 
           <button
@@ -332,7 +334,7 @@ export function PlatformCommandSummary({
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-[#072439] border border-[#ACB9D1] dark:border-[#0e3554] hover:border-[#2087FE]/50 hover:bg-[#F3F8FD] dark:hover:bg-[#0a2f4a] text-[#010627] dark:text-[#F5F6F6] text-xs font-semibold transition-all active:scale-95 cursor-pointer"
           >
             <ClipboardList className="w-3.5 h-3.5 text-[#717785] dark:text-[#94A3B8]" />
-            <span>Review Requests ({reviewRequestsCount})</span>
+            <span>{ui("Review Requests (")}{reviewRequestsCount})</span>
           </button>
 
           <button
@@ -341,7 +343,7 @@ export function PlatformCommandSummary({
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-[#072439] border border-[#ACB9D1] dark:border-[#0e3554] hover:border-[#2087FE]/50 hover:bg-[#F3F8FD] dark:hover:bg-[#0a2f4a] text-[#010627] dark:text-[#F5F6F6] text-xs font-semibold transition-all active:scale-95 cursor-pointer"
           >
             <Inbox className="w-3.5 h-3.5 text-[#717785] dark:text-[#94A3B8]" />
-            <span>Enquiries ({enquiriesCount})</span>
+            <span>{ui("Enquiries (")}{enquiriesCount})</span>
           </button>
         </div>
       </div>
@@ -350,11 +352,11 @@ export function PlatformCommandSummary({
       <div className="space-y-2.5">
         <div className="flex items-center justify-between">
           <span className="text-[10.5px] font-bold uppercase tracking-wider text-[#717785] dark:text-[#94A3B8]">
-            CANDIDATE FOOTPRINT
+            {ui("CANDIDATE FOOTPRINT")}
           </span>
           {loading && (
             <span className="text-[10.5px] text-[#717785] dark:text-[#94A3B8] animate-pulse">
-              Syncing live telemetry...
+              {ui("Syncing live telemetry...")}
             </span>
           )}
         </div>
@@ -371,7 +373,7 @@ export function PlatformCommandSummary({
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[11.5px] font-semibold text-[#717785] dark:text-[#94A3B8]">
-                    {card.label}
+                    {ui(card.label)}
                   </span>
                   <span className={`w-6 h-6 rounded-lg flex items-center justify-center ${card.iconBg}`}>
                     <Icon className="w-3.5 h-3.5" />
@@ -381,7 +383,7 @@ export function PlatformCommandSummary({
                   {card.value}
                 </div>
                 <div className={`mt-0.5 text-[11px] font-medium ${card.subColor}`}>
-                  {card.sublabel}
+                  {ui(card.sublabel)}
                 </div>
               </button>
             );
@@ -397,7 +399,7 @@ export function PlatformCommandSummary({
             <div className="flex items-center gap-2">
               <Briefcase className="w-3.5 h-3.5 text-[#717785] dark:text-[#94A3B8]" />
               <span className="text-[10.5px] font-bold uppercase tracking-wider text-[#010627] dark:text-[#F5F6F6]">
-                DISTRIBUTORS
+                {ui("DISTRIBUTORS")}
               </span>
             </div>
             <button
@@ -405,7 +407,7 @@ export function PlatformCommandSummary({
               onClick={() => onNavigate("all-distributors")}
               className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-[#2087FE] dark:text-[#38BDF8] hover:underline cursor-pointer"
             >
-              <span>View All</span>
+              <span>{ui("View All")}</span>
               <ArrowUpRight className="w-3 h-3" />
             </button>
           </div>
@@ -417,7 +419,7 @@ export function PlatformCommandSummary({
               className="text-left rounded-lg bg-white dark:bg-[#062237] border border-[#E2E8F0] dark:border-[#0e3554] p-2.5 hover:border-[#2087FE]/40 transition-colors cursor-pointer"
             >
               <div className="text-[10.5px] text-[#717785] dark:text-[#94A3B8] font-medium">
-                Total Channel Partners
+                {ui("Total Channel Partners")}
               </div>
               <div className="text-lg font-bold text-[#010627] dark:text-[#F5F6F6] mt-0.5">
                 {summary.distributors.total}
@@ -430,7 +432,7 @@ export function PlatformCommandSummary({
               className="text-left rounded-lg bg-white dark:bg-[#062237] border border-[#E2E8F0] dark:border-[#0e3554] p-2.5 hover:border-emerald-400/50 transition-colors cursor-pointer"
             >
               <div className="text-[10.5px] text-[#717785] dark:text-[#94A3B8] font-medium">
-                Active Network
+                {ui("Active Network")}
               </div>
               <div className="text-lg font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">
                 {summary.distributors.active}
@@ -443,7 +445,7 @@ export function PlatformCommandSummary({
               className="text-left rounded-lg bg-white dark:bg-[#062237] border border-[#E2E8F0] dark:border-[#0e3554] p-2.5 hover:border-amber-400/50 transition-colors cursor-pointer"
             >
               <div className="text-[10.5px] text-[#717785] dark:text-[#94A3B8] font-medium">
-                Pending Approvals
+                {ui("Pending Approvals")}
               </div>
               <div className="text-lg font-bold text-amber-600 dark:text-amber-400 mt-0.5">
                 {summary.distributors.pendingApprovals}
@@ -456,7 +458,7 @@ export function PlatformCommandSummary({
               className="text-left rounded-lg bg-white dark:bg-[#062237] border border-[#E2E8F0] dark:border-[#0e3554] p-2.5 hover:border-rose-400/50 transition-colors cursor-pointer"
             >
               <div className="text-[10.5px] text-[#717785] dark:text-[#94A3B8] font-medium">
-                Suspended
+                {ui("Suspended")}
               </div>
               <div className="text-lg font-bold text-rose-600 dark:text-rose-400 mt-0.5">
                 {summary.distributors.suspended}
@@ -471,7 +473,7 @@ export function PlatformCommandSummary({
             <div className="flex items-center gap-2">
               <CreditCard className="w-3.5 h-3.5 text-[#717785] dark:text-[#94A3B8]" />
               <span className="text-[10.5px] font-bold uppercase tracking-wider text-[#010627] dark:text-[#F5F6F6]">
-                SUBSCRIPTIONS
+                {ui("SUBSCRIPTIONS")}
               </span>
             </div>
             <button
@@ -479,7 +481,7 @@ export function PlatformCommandSummary({
               onClick={() => onNavigate("subscriptions")}
               className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-[#2087FE] dark:text-[#38BDF8] hover:underline cursor-pointer"
             >
-              <span>Manage Plans</span>
+              <span>{ui("Manage Plans")}</span>
               <ArrowUpRight className="w-3 h-3" />
             </button>
           </div>
@@ -491,7 +493,7 @@ export function PlatformCommandSummary({
               className="text-left rounded-lg bg-white dark:bg-[#062237] border border-[#E2E8F0] dark:border-[#0e3554] p-2.5 hover:border-[#2087FE]/50 transition-colors cursor-pointer"
             >
               <div className="text-[10.5px] text-[#717785] dark:text-[#94A3B8] font-medium">
-                Active Subscriptions
+                {ui("Active Subscriptions")}
               </div>
               <div className="text-lg font-bold text-[#2087FE] dark:text-[#38BDF8] mt-0.5">
                 {summary.subscriptions.active}
@@ -504,7 +506,7 @@ export function PlatformCommandSummary({
               className="text-left rounded-lg bg-white dark:bg-[#062237] border border-[#E2E8F0] dark:border-[#0e3554] p-2.5 hover:border-rose-400/50 transition-colors cursor-pointer"
             >
               <div className="text-[10.5px] text-[#717785] dark:text-[#94A3B8] font-medium">
-                Expiring in 7 Days
+                {ui("Expiring in 7 Days")}
               </div>
               <div className="text-lg font-bold text-rose-600 dark:text-rose-400 mt-0.5">
                 {summary.subscriptions.expiringIn7Days}
@@ -517,7 +519,7 @@ export function PlatformCommandSummary({
               className="text-left rounded-lg bg-white dark:bg-[#062237] border border-[#E2E8F0] dark:border-[#0e3554] p-2.5 hover:border-[#2087FE]/50 transition-colors cursor-pointer"
             >
               <div className="text-[10.5px] text-[#717785] dark:text-[#94A3B8] font-medium">
-                Upgrade Requests
+                {ui("Upgrade Requests")}
               </div>
               <div className="text-lg font-bold text-[#2087FE] dark:text-[#38BDF8] mt-0.5">
                 {summary.subscriptions.upgradeRequests}
@@ -530,7 +532,7 @@ export function PlatformCommandSummary({
               className="text-left rounded-lg bg-white dark:bg-[#062237] border border-[#E2E8F0] dark:border-[#0e3554] p-2.5 hover:border-slate-400/50 transition-colors cursor-pointer"
             >
               <div className="text-[10.5px] text-[#717785] dark:text-[#94A3B8] font-medium">
-                Concluded / Expired
+                {ui("Concluded / Expired")}
               </div>
               <div className="text-lg font-bold text-[#010627] dark:text-[#F5F6F6] mt-0.5">
                 {summary.subscriptions.expired}
@@ -545,7 +547,7 @@ export function PlatformCommandSummary({
             <div className="flex items-center gap-2">
               <MessageSquareMore className="w-3.5 h-3.5 text-[#717785] dark:text-[#94A3B8]" />
               <span className="text-[10.5px] font-bold uppercase tracking-wider text-[#010627] dark:text-[#F5F6F6]">
-                ENQUIRIES PIPELINE
+                {ui("ENQUIRIES PIPELINE")}
               </span>
             </div>
             <button
@@ -553,7 +555,7 @@ export function PlatformCommandSummary({
               onClick={() => onNavigate("enquiries")}
               className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-[#2087FE] dark:text-[#38BDF8] hover:underline cursor-pointer"
             >
-              <span>Resolve</span>
+              <span>{ui("Resolve")}</span>
               <ArrowUpRight className="w-3 h-3" />
             </button>
           </div>
@@ -565,7 +567,7 @@ export function PlatformCommandSummary({
               className="text-left rounded-lg bg-white dark:bg-[#062237] border border-[#E2E8F0] dark:border-[#0e3554] p-2.5 hover:border-amber-400/50 transition-colors cursor-pointer"
             >
               <div className="text-[10.5px] text-[#717785] dark:text-[#94A3B8] font-medium">
-                Pending Review
+                {ui("Pending Review")}
               </div>
               <div className="text-lg font-bold text-amber-600 dark:text-amber-400 mt-0.5">
                 {summary.enquiriesPipeline.pendingReview}
@@ -578,7 +580,7 @@ export function PlatformCommandSummary({
               className="text-left rounded-lg bg-white dark:bg-[#062237] border border-[#E2E8F0] dark:border-[#0e3554] p-2.5 hover:border-[#2087FE]/50 transition-colors cursor-pointer"
             >
               <div className="text-[10.5px] text-[#717785] dark:text-[#94A3B8] font-medium">
-                Under Processing
+                {ui("Under Processing")}
               </div>
               <div className="text-lg font-bold text-[#2087FE] dark:text-[#38BDF8] mt-0.5">
                 {summary.enquiriesPipeline.underProcessing}
@@ -591,7 +593,7 @@ export function PlatformCommandSummary({
               className="text-left rounded-lg bg-white dark:bg-[#062237] border border-[#E2E8F0] dark:border-[#0e3554] p-2.5 hover:border-emerald-400/50 transition-colors cursor-pointer"
             >
               <div className="text-[10.5px] text-[#717785] dark:text-[#94A3B8] font-medium">
-                Approved This Wk
+                {ui("Approved This Wk")}
               </div>
               <div className="text-lg font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">
                 {summary.enquiriesPipeline.approvedThisWeek}
@@ -604,7 +606,7 @@ export function PlatformCommandSummary({
               className="text-left rounded-lg bg-white dark:bg-[#062237] border border-[#E2E8F0] dark:border-[#0e3554] p-2.5 hover:border-slate-400/50 transition-colors cursor-pointer"
             >
               <div className="text-[10.5px] text-[#717785] dark:text-[#94A3B8] font-medium">
-                Total Logged
+                {ui("Total Logged")}
               </div>
               <div className="text-lg font-bold text-[#010627] dark:text-[#F5F6F6] mt-0.5">
                 {summary.enquiriesPipeline.totalLogged}

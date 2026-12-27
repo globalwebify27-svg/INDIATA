@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState, useEffect, useRef } from "react";
 import { ClipboardCheck, HelpCircle, MapPin, Plus, X, WifiOff, CloudUpload } from "lucide-react";
 import type { ElectorRecord } from "../voter-management-view";
@@ -93,6 +94,7 @@ export function ConductSurveyModal({
   initialCommunityGroups,
   onSubmitSurvey,
 }: ConductSurveyModalProps) {
+  const ui = useUiText("voters");
   const { getActiveNames } = useMasterFilterOptions();
 
   const residencyOptions = getActiveNames("Residency Status");
@@ -251,10 +253,10 @@ export function ConductSurveyModal({
             </div>
             <div>
               <h3 className="font-black text-slate-900 dark:text-white text-base">
-                Conduct Voter Survey
+                {ui("Conduct Voter Survey")}
               </h3>
               <p className="text-[11px] text-slate-500">
-                Dropdown options synced live from Sidebar &rarr; Filters &amp; Master Options
+                {ui("Dropdown options synced live from Sidebar → Filters & Master Options")}
               </p>
             </div>
           </div>
@@ -274,7 +276,7 @@ export function ConductSurveyModal({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                  Target Voter
+                  {ui("Target Voter")}
                 </span>
                 <span className="font-black text-sm text-slate-900 dark:text-white">
                   {voter.fullName}
@@ -285,24 +287,24 @@ export function ConductSurveyModal({
               </div>
               <div className="flex items-center gap-2 flex-wrap font-mono text-[11px] font-bold text-slate-600 dark:text-slate-300">
                 <span className="px-2 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
-                  Booth #{voter.boothNumber}
+                  {ui("Booth #")}{voter.boothNumber}
                 </span>
                 <span className="px-2 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
-                  Part {voter.partNo}
+                  {ui("Part")} {voter.partNo}
                 </span>
                 <span className="px-2 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
-                  Sr #{voter.serialNo}
+                  {ui("Sr #")}{voter.serialNo}
                 </span>
               </div>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/80 dark:border-slate-700 text-[11px] text-slate-500">
               <span>
-                Surveyor: <strong className="text-slate-700 dark:text-slate-200">{surveyorName}</strong> &bull;{" "}
+                {ui("Surveyor:")} <strong className="text-slate-700 dark:text-slate-200">{surveyorName}</strong> {ui("•")}{" "}
                 <span className="font-mono font-bold text-purple-600 dark:text-purple-400">{surveyId}</span>
               </span>
               <span className="inline-flex items-center gap-1 font-mono">
                 <MapPin className="w-3 h-3 text-emerald-500" />
-                {timestamp} &bull; 18.5089° N, 73.8152° E
+                {timestamp} {ui("• 18.5089° N, 73.8152° E")}
               </span>
             </div>
           </div>
@@ -310,12 +312,12 @@ export function ConductSurveyModal({
           {/* Section A: Contact & Household Status */}
           <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-3">
             <h4 className="font-black text-[11px] uppercase tracking-wider text-slate-500">
-              A. Contact &amp; Household Status
+              {ui("A. Contact & Household Status")}
             </h4>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
                 <FieldLabelWithTooltip
-                  label="Mobile No."
+                  label={ui("Mobile No.")}
                   tip="Pre-filled from electoral roll; updating this modifies the voter's primary phone number."
                 />
                 <input
@@ -328,7 +330,7 @@ export function ConductSurveyModal({
 
               <div>
                 <FieldLabelWithTooltip
-                  label="Residency Status"
+                  label={ui("Residency Status")}
                   tip="Selecting Shifted/Outside or Deceased updates Outside and Deceased voter counts."
                 />
                 <select
@@ -346,7 +348,7 @@ export function ConductSurveyModal({
 
               <div>
                 <FieldLabelWithTooltip
-                  label="Confirmed Family Votes"
+                  label={ui("Confirmed Family Votes")}
                   tip="Total confirmed votes from this voter's household."
                 />
                 <input
@@ -364,12 +366,12 @@ export function ConductSurveyModal({
           {/* Section B: Occupation & Welfare Schemes */}
           <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-3">
             <h4 className="font-black text-[11px] uppercase tracking-wider text-slate-500">
-              B. Occupation &amp; Welfare Schemes
+              {ui("B. Occupation & Welfare Schemes")}
             </h4>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
                 <FieldLabelWithTooltip
-                  label="Primary Occupation"
+                  label={ui("Primary Occupation")}
                   tip="Managed centrally under Sidebar → Filters & Master Options."
                 />
                 <select
@@ -387,7 +389,7 @@ export function ConductSurveyModal({
 
               <div>
                 <FieldLabelWithTooltip
-                  label="Employment Status"
+                  label={ui("Employment Status")}
                   tip="Managed centrally under Sidebar → Filters & Master Options."
                 />
                 <select
@@ -405,7 +407,7 @@ export function ConductSurveyModal({
 
               <div>
                 <FieldLabelWithTooltip
-                  label="Estimated Income Tier"
+                  label={ui("Estimated Income Tier")}
                   tip="Managed centrally under Sidebar → Filters & Master Options."
                 />
                 <select
@@ -424,7 +426,7 @@ export function ConductSurveyModal({
 
             <div className="pt-1">
               <FieldLabelWithTooltip
-                label="Availing Government Welfare Schemes"
+                label={ui("Availing Government Welfare Schemes")}
                 tip="Select all welfare schemes currently received by this voter/household."
               />
               <div className="flex flex-wrap gap-2">
@@ -454,7 +456,7 @@ export function ConductSurveyModal({
                   onChange={(e) => setNeedsSchemeHelp(e.target.checked)}
                   className="w-4 h-4 text-blue-600 rounded"
                 />
-                Needs Scheme Help (flag household for Karyakarta scheme assistance desk)
+                {ui("Needs Scheme Help (flag household for Karyakarta scheme assistance desk)")}
               </label>
             </div>
           </div>
@@ -462,10 +464,10 @@ export function ConductSurveyModal({
           {/* Section C: Community & Stakeholder Groups */}
           <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-3">
             <h4 className="font-black text-[11px] uppercase tracking-wider text-slate-500">
-              C. Community &amp; Stakeholder Groups
+              {ui("C. Community & Stakeholder Groups")}
             </h4>
             <FieldLabelWithTooltip
-              label="Community & Stakeholder Groups"
+              label={ui("Community & Stakeholder Groups")}
               tip="Voluntarily declared or directly validated memberships only; never inferred from elector name, caste, religion, or address."
             />
             <div className="flex flex-wrap gap-2">
@@ -493,7 +495,7 @@ export function ConductSurveyModal({
                 onChange={(e) => handleAddCommunity(e.target.value)}
                 className="flex-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold cursor-pointer"
               >
-                <option value="">+ Select Community / Stakeholder Group...</option>
+                <option value="">{ui("+ Select Community / Stakeholder Group...")}</option>
                 {communityOptions.map((cg) => (
                   <option key={cg} value={cg}>
                     {cg}
@@ -505,7 +507,7 @@ export function ConductSurveyModal({
                 onClick={() => communityToAdd && handleAddCommunity(communityToAdd)}
                 className="px-3 py-2 rounded-xl bg-teal-600 text-white font-bold inline-flex items-center gap-1 cursor-pointer"
               >
-                <Plus className="w-3.5 h-3.5" /> Add
+                <Plus className="w-3.5 h-3.5" /> {ui("Add")}
               </button>
             </div>
           </div>
@@ -514,13 +516,13 @@ export function ConductSurveyModal({
           <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-3">
             <div className="flex items-center gap-1.5">
               <h4 className="font-black text-[11px] uppercase tracking-wider text-slate-600 dark:text-slate-300">
-                D. Political Interest &amp; Grassroots Orientation{" "}
+                {ui("D. Political Interest & Grassroots Orientation")}{" "}
                 <span className="font-semibold normal-case text-slate-400">
-                  (Role-Restricted)
+                  {ui("(Role-Restricted)")}
                 </span>
               </h4>
               <span
-                title="Role-restricted field recorded only from explicit field survey interactions."
+                title={ui("Role-restricted field recorded only from explicit field survey interactions.")}
                 className="inline-flex items-center text-slate-400 hover:text-blue-600 cursor-help"
               >
                 <HelpCircle className="w-3.5 h-3.5" />
@@ -530,7 +532,7 @@ export function ConductSurveyModal({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
                 <FieldLabelWithTooltip
-                  label="Political Orientation"
+                  label={ui("Political Orientation")}
                   tip="Role-restricted field recorded only from explicit field survey interactions."
                 />
                 <select
@@ -547,7 +549,7 @@ export function ConductSurveyModal({
               </div>
               <div>
                 <FieldLabelWithTooltip
-                  label="Estimated Vote Influence Count"
+                  label={ui("Estimated Vote Influence Count")}
                   tip="Estimated number of household or neighborhood votes this voter can influence."
                 />
                 <input
@@ -563,14 +565,14 @@ export function ConductSurveyModal({
 
             <div>
               <FieldLabelWithTooltip
-                label="Personality & Voter Psychology Note"
+                label={ui("Personality & Voter Psychology Note")}
                 tip="Field observation on voter influence, civic priorities, and local sentiment."
               />
               <textarea
                 rows={2}
                 value={psychologyNote}
                 onChange={(e) => setPsychologyNote(e.target.value)}
-                placeholder="Respected elder in society block. Values civic delivery and water pipeline maintenance. Direct influence on 20-25 shopkeeper families in lane 3."
+                placeholder={ui("Respected elder in society block. Values civic delivery and water pipeline maintenance. Direct influence on 20-25 shopkeeper families in lane 3.")}
                 className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium resize-y"
               />
             </div>
@@ -584,7 +586,7 @@ export function ConductSurveyModal({
             onClick={onClose}
             className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-bold hover:bg-white dark:hover:bg-slate-800 cursor-pointer"
           >
-            Cancel
+            {ui("Cancel")}
           </button>
           <button
             type="button"
@@ -592,7 +594,7 @@ export function ConductSurveyModal({
             className="px-4 py-2 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold inline-flex items-center gap-1.5 cursor-pointer"
           >
             <WifiOff className="w-3.5 h-3.5" />
-            Save Offline
+            {ui("Save Offline")}
           </button>
           <button
             type="button"
@@ -600,7 +602,7 @@ export function ConductSurveyModal({
             className="px-5 py-2 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white font-bold inline-flex items-center gap-1.5 shadow-xs cursor-pointer"
           >
             <CloudUpload className="w-3.5 h-3.5" />
-            Save &amp; Sync to Master DB
+            {ui("Save & Sync to Master DB")}
           </button>
         </div>
       </div>

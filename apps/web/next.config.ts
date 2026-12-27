@@ -1,6 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  images: { remotePatterns: [
+    { protocol: "https", hostname: "res.cloudinary.com" },
+    ...(process.env.S3_PUBLIC_BASE_URL ? [{ protocol: "https" as const, hostname: new URL(process.env.S3_PUBLIC_BASE_URL).hostname }] : []),
+  ] },
   reactStrictMode: true,
   transpilePackages: [
     "@rajtantra/common-types",
@@ -10,6 +14,7 @@ const nextConfig: NextConfig = {
   ],
   async rewrites() {
     return [
+      { source: "/uploads/:path*", destination: `${new URL(process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").origin}/uploads/:path*` },
       { source: "/dashboard", destination: "/candidate" },
       { source: "/field-map", destination: "/candidate/field-map" },
       { source: "/voters", destination: "/candidate/voters" },

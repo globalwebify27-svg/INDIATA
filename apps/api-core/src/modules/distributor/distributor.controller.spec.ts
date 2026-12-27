@@ -187,7 +187,7 @@ describe("DistributorController", () => {
           buffer: Buffer.from("<svg></svg>"),
           size: 100,
         }),
-      ).rejects.toThrow("Only PNG, JPG, or WEBP branding images are allowed.");
+      ).rejects.toThrow("File type or signature is invalid.");
     });
 
     it("rejects spoofed PNG magic bytes", async () => {
@@ -198,7 +198,7 @@ describe("DistributorController", () => {
           buffer: Buffer.from("not-a-real-png-header-bytes"),
           size: 100,
         }),
-      ).rejects.toThrow("Uploaded image content does not match its declared file type.");
+      ).rejects.toThrow("File type or signature is invalid.");
     });
 
     it("stores valid PNG branding image under distributor directory", async () => {
@@ -211,7 +211,7 @@ describe("DistributorController", () => {
       });
 
       expect(res.fileName).toBe("splash.png");
-      expect(res.url).toMatch(/^\/uploads\/branding\/dist-001\/.+\.png$/);
+      expect(res.url).toMatch(/^\/uploads\/rajtantra\/test\/distributors\/dist-001\/branding\/.+\.png$/);
 
       const { unlinkSync, existsSync } = await import("fs");
       const { join } = await import("path");

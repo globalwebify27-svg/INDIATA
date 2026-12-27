@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useMemo } from "react";
 import { X } from "lucide-react";
 import { householdHeadChange, useHouseholdProfile } from "@/hooks/use-household-profile";
@@ -127,6 +128,7 @@ export function CentralVoterProfile({
   onUpdateVoter,
   onBulkUpdateVoters,
 }: CentralVoterProfileProps) {
+  const ui = useUiText("karyakarta");
   const profile = useHouseholdProfile(isOpen ? selectedVoter : null, allVoters, mapDbVoterToRecord);
   const { voter, members: linkedVoters } = profile;
   const boothInfo = useMemo(() => {
@@ -252,7 +254,7 @@ export function CentralVoterProfile({
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close voter profile"
+          aria-label={ui("Close voter profile")}
           className="fixed top-6 right-6 z-40 p-2 rounded-full bg-slate-900/80 text-white hover:bg-slate-800 shadow-lg cursor-pointer"
         >
           <X className="w-4 h-4" />

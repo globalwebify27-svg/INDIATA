@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React from "react";
 import Link from "next/link";
 import { X, Check, Bell, Shield, Users, CreditCard, ExternalLink } from "lucide-react";
@@ -20,6 +21,7 @@ export function NotificationDrawer({
   onMarkAllRead,
   onSelectNotification,
 }: NotificationDrawerProps) {
+  const ui = useUiText("superadmin");
   if (!isOpen) return null;
 
   const unreadCount = notifications.filter((n) => !n.read).length;
@@ -49,11 +51,11 @@ export function NotificationDrawer({
           <div className="flex items-center gap-2">
             <Bell className="w-4 h-4 text-[#2087FE] dark:text-[#0D79FD]" />
             <h4 className="text-xs font-semibold uppercase tracking-wider text-[#010627] dark:text-[#F5F6F6]">
-              Administrative Alerts
+              {ui("Administrative Alerts")}
             </h4>
             {unreadCount > 0 && (
               <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-[#E0EDFE] text-[#2087FE] dark:bg-[#0D79FD]/15 dark:text-[#0D79FD]">
-                {unreadCount} new
+                {unreadCount} {ui("new")}
               </span>
             )}
           </div>
@@ -64,7 +66,7 @@ export function NotificationDrawer({
                 onClick={onMarkAllRead}
                 className="text-[11px] font-medium text-[#2087FE] hover:text-[#2087FE]/80 dark:text-[#0D79FD] flex items-center gap-1 mr-2"
               >
-                <Check className="w-3 h-3" /> Mark read
+                <Check className="w-3 h-3" /> {ui("Mark read")}
               </button>
             )}
             <button
@@ -80,7 +82,7 @@ export function NotificationDrawer({
         <div className="divide-y divide-[#ACB9D1]/30 dark:divide-[#0e3554]/50 max-h-96 overflow-y-auto">
           {notifications.length === 0 ? (
             <div className="p-6 text-center text-xs text-[#717785] dark:text-[#94A3B8]">
-              No recent administrative alerts.
+              {ui("No recent administrative alerts.")}
             </div>
           ) : (
             notifications.map((item) => (
@@ -114,13 +116,13 @@ export function NotificationDrawer({
 
         {/* Footer Link to Notification Management */}
         <div className="p-3 border-t border-[#ACB9D1] dark:border-[#0e3554] bg-[#E0EDFE]/30 dark:bg-[#072439]/50 flex items-center justify-between text-xs">
-          <span className="text-[10.5px] text-[#717785] dark:text-[#94A3B8]">Telecom DLT &amp; Routing Active</span>
+          <span className="text-[10.5px] text-[#717785] dark:text-[#94A3B8]">{ui("Telecom DLT & Routing Active")}</span>
           <Link
             href="/super-admin/settings"
             onClick={onClose}
             className="flex items-center gap-1 text-[11px] font-bold text-[#2087FE] dark:text-[#0D79FD] hover:underline"
           >
-            <span>Configure Delivery &amp; Redirections</span>
+            <span>{ui("Configure Delivery & Redirections")}</span>
             <ExternalLink className="w-3 h-3" />
           </Link>
         </div>

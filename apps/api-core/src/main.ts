@@ -1,3 +1,5 @@
+import { binaryFreeBodySchema } from "@rajtantra/common-types";
+import { UnprocessableEntityException } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { Logger } from "@nestjs/common";
 import helmet from "helmet";
@@ -11,6 +13,13 @@ import { env } from "./config/env.config";
 async function bootstrap(): Promise<void> {
   const logger = new Logger("Bootstrap");
   const app = await NestFactory.create(AppModule);
+
+  app.useGlobalPipes({ transform(value, metadata) {
+    if (metadata.type === "body" && !binaryFreeBodySchema.safeParse(value).success) {
+      throw new UnprocessableEntityException("Upload binary files before saving.");
+    }
+    return value;
+  } });
 
   // Security Headers & HTTP Gzip/Deflate Compression (skips SSE streams)
   app.use(helmet());

@@ -1,3 +1,4 @@
+import { AppLanguageProvider } from "@/context/app-language";
 import type { Metadata } from "next";
 import "./globals.css";
 import { ThemeProvider } from "@/context/theme-context";
@@ -22,7 +23,7 @@ export default function RootLayout({
       <body className="antialiased">
         <ThemeProvider>
           <ToastProvider>
-            <AuthProvider>{children}</AuthProvider>
+            <AuthProvider><AppLanguageProvider>{children}</AppLanguageProvider></AuthProvider>
           </ToastProvider>
         </ThemeProvider>
       </body>

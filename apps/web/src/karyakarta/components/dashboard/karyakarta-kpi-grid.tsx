@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React from "react";
 import {
   Users,
@@ -29,6 +30,7 @@ export const KaryakartaKpiGrid = React.memo(function KaryakartaKpiGrid({
   onFilterClick,
   activeFilter,
 }: KaryakartaKpiGridProps) {
+  const ui = useUiText("karyakarta");
   const { t } = useKaryakartaLanguage();
   const totalVoters = stats.totalAssignedVoters || 0;
   const mobilePct =
@@ -227,11 +229,11 @@ export const KaryakartaKpiGrid = React.memo(function KaryakartaKpiGrid({
             <TrendingUp className="w-4 h-4" />
           </div>
           <h3 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">
-            FIELD PERFORMANCE TELEMETRY (15 METRICS)
+            {ui("FIELD PERFORMANCE TELEMETRY (15 METRICS)")}
           </h3>
         </div>
         <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
-          Updated Real-Time • Scoped to Assigned Booths
+          {ui("Updated Real-Time • Scoped to Assigned Booths")}
         </span>
       </div>
 
@@ -299,10 +301,10 @@ export const KaryakartaKpiGrid = React.memo(function KaryakartaKpiGrid({
       <div className="rounded-2xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 p-3.5 sm:p-4 space-y-3">
         <div className="flex items-center justify-between">
           <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
-            VOTER SENTIMENT (5-POINT SPECTRUM)
+            {ui("VOTER SENTIMENT (5-POINT SPECTRUM)")}
           </span>
           <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
-            Click a stance card to filter voter list
+            {ui("Click a stance card to filter voter list")}
           </span>
         </div>
 
@@ -335,7 +337,7 @@ export const KaryakartaKpiGrid = React.memo(function KaryakartaKpiGrid({
                 </div>
 
                 <div className="mt-1 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
-                  <span className="truncate">{s.subtitle}</span>
+                  <span className="truncate">{ui(s.subtitle)}</span>
                   <span className="font-mono text-[10px] font-semibold">{pct}%</span>
                 </div>
 

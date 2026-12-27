@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/auth-context";
@@ -11,6 +12,7 @@ export default function CandidateLayout({
 }: {
   children: React.ReactNode;
 }) {
+  const ui = useUiText("candidateDashboard");
   const { isAuthenticated, isLoading } = useAuth();
   const router = useRouter();
 
@@ -45,7 +47,7 @@ export default function CandidateLayout({
         <div className="flex flex-col items-center gap-3">
           <div className="w-8 h-8 border-3 border-brand-600 border-t-transparent rounded-full animate-spin" />
           <p className="text-xs text-slate-500 font-medium">
-            Connecting to INDATA Election OS...
+            {ui("Connecting to INDATA Election OS...")}
           </p>
         </div>
       </div>

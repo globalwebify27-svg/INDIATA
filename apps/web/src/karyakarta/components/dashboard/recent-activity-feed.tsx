@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React from "react";
 import {
   Clock,
@@ -20,6 +21,7 @@ interface RecentActivityFeedProps {
 }
 
 export function RecentActivityFeed({ activities, maxItems = 5 }: RecentActivityFeedProps) {
+  const ui = useUiText("karyakarta");
   const displayed = activities.slice(0, maxItems);
 
   const getActionIcon = (action: string) => {
@@ -51,10 +53,10 @@ export function RecentActivityFeed({ activities, maxItems = 5 }: RecentActivityF
           </div>
           <div>
             <h4 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
-              Recent Field Log
+              {ui("Recent Field Log")}
             </h4>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              Audited Karyakarta chronological dispatches
+              {ui("Audited Karyakarta chronological dispatches")}
             </p>
           </div>
         </div>
@@ -62,7 +64,7 @@ export function RecentActivityFeed({ activities, maxItems = 5 }: RecentActivityF
           href="/karyakarta/activity-history"
           className="text-xs font-semibold text-[#2087FE] hover:underline flex items-center gap-1"
         >
-          <span>View All</span>
+          <span>{ui("View All")}</span>
           <ChevronRight className="w-3.5 h-3.5" />
         </Link>
       </div>

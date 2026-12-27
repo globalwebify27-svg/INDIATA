@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState, useEffect } from "react";
 import {
   LayoutDashboard,
@@ -65,6 +66,7 @@ export function Sidebar({
   mobileOpen,
   onCloseMobile,
 }: SidebarProps) {
+  const ui = useUiText("nav");
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({
     candidates: false,
     distributors: false,
@@ -305,7 +307,7 @@ export function Sidebar({
       {/* Main Sidebar Element: Obsidian Dark Navy Theme (#080D16) matching Candidate & Distributor Portals */}
       <aside
         id="superadmin-sidebar"
-        aria-label="Super Admin Primary Navigation"
+        aria-label={ui("Super Admin Primary Navigation")}
         className={`fixed top-0 inset-y-0 left-0 z-50 md:z-40 flex flex-col h-screen h-[100dvh] bg-[#080D16] border-r border-[#29364A]/60 text-slate-300 transition-all duration-200 ease-in-out motion-reduce:transition-none select-none shadow-xl ${
           collapsed ? "w-[68px]" : "w-[270px]"
         } ${mobileOpen ? "translate-x-0 !w-[270px]" : "-translate-x-full md:translate-x-0"}`}
@@ -320,14 +322,14 @@ export function Sidebar({
                 onCloseMobile();
               }}
               className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 via-indigo-600 to-purple-600 text-white font-black text-xs flex items-center justify-center flex-shrink-0 shadow-lg shadow-indigo-500/20 hover:scale-105 transition-transform cursor-pointer relative group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2087FE]"
-              aria-label="INDIATA Super Admin Overview"
+              aria-label={ui("INDIATA Super Admin Overview")}
             >
-              IN
+              {ui("IN")}
               <div
                 role="tooltip"
                 className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-3 z-50 whitespace-nowrap rounded-lg bg-[#0F172A] border border-[#29364A] text-white px-3 py-1.5 text-xs font-semibold shadow-xl opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
               >
-                <span>INDIATA Super Admin</span>
+                <span>{ui("INDIATA Super Admin")}</span>
                 <div className="absolute right-full top-1/2 -translate-y-1/2 border-4 border-transparent border-r-[#0F172A]" />
               </div>
             </button>
@@ -357,7 +359,7 @@ export function Sidebar({
                 type="button"
                 onClick={onCloseMobile}
                 className="md:hidden p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 cursor-pointer"
-                aria-label="Close menu"
+                aria-label={ui("Close menu")}
               >
                 <X className="w-4 h-4" />
               </button>
@@ -396,7 +398,7 @@ export function Sidebar({
                         ? "bg-[#2087FE] text-white font-bold shadow-md shadow-blue-500/25"
                         : "text-slate-400 hover:bg-white/10 hover:text-white"
                     }`}
-                    aria-label={item.label}
+                    aria-label={ui(item.label)}
                   >
                     {item.icon}
 
@@ -413,7 +415,7 @@ export function Sidebar({
                       className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-3 z-50 whitespace-nowrap rounded-lg bg-[#0F172A] border border-[#29364A] text-white px-3 py-1.5 text-xs font-semibold shadow-xl opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
                     >
                       <div className="flex items-center gap-2">
-                        <span>{item.label}</span>
+                        <span>{ui(item.label)}</span>
                         {item.badge && (
                           <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300">
                             {item.badge}
@@ -461,7 +463,7 @@ export function Sidebar({
                     >
                       {item.icon}
                     </span>
-                    <span className="truncate">{item.label}</span>
+                    <span className="truncate">{ui(item.label)}</span>
                   </div>
 
                   <div className="flex items-center gap-2 flex-shrink-0">
@@ -520,7 +522,7 @@ export function Sidebar({
                             <span className={isSubActive ? "text-[#38BDF8]" : "text-slate-400"}>
                               {sub.icon}
                             </span>
-                            <span className="truncate">{sub.label}</span>
+                            <span className="truncate">{ui(sub.label)}</span>
                           </div>
                           {sub.badge && (
                             <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-[#2087FE]/20 text-[#38BDF8]">
@@ -545,14 +547,14 @@ export function Sidebar({
                 type="button"
                 onClick={() => onNavigate("audit")}
                 className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 transition-colors relative group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2087FE]"
-                aria-label="Security Audit: Active"
+                aria-label={ui("Security Audit: Active")}
               >
                 <ShieldCheck className="w-4 h-4" />
                 <div
                   role="tooltip"
                   className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-3 z-50 whitespace-nowrap rounded-lg bg-[#0F172A] border border-[#29364A] text-white px-3 py-1.5 text-xs font-semibold shadow-xl opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
                 >
-                  <span>Security Audit: Active (L0)</span>
+                  <span>{ui("Security Audit: Active (L0)")}</span>
                   <div className="absolute right-full top-1/2 -translate-y-1/2 border-4 border-transparent border-r-[#0F172A]" />
                 </div>
               </button>
@@ -560,14 +562,14 @@ export function Sidebar({
               <button
                 type="button"
                 className="w-10 h-10 rounded-xl bg-white/5 border border-[#29364A] flex items-center justify-center text-emerald-400 transition-colors relative group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2087FE]"
-                aria-label="System Health: 99.98% Operational"
+                aria-label={ui("System Health: 99.98% Operational")}
               >
                 <Activity className="w-4 h-4 animate-pulse text-emerald-400" />
                 <div
                   role="tooltip"
                   className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-3 z-50 whitespace-nowrap rounded-lg bg-[#0F172A] border border-[#29364A] text-white px-3 py-1.5 text-xs font-semibold shadow-xl opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
                 >
-                  <span>System Health: 99.98% SLA</span>
+                  <span>{ui("System Health: 99.98% SLA")}</span>
                   <div className="absolute right-full top-1/2 -translate-y-1/2 border-4 border-transparent border-r-[#0F172A]" />
                 </div>
               </button>
@@ -576,17 +578,17 @@ export function Sidebar({
                 type="button"
                 onClick={() => onNavigate("settings")}
                 className="w-10 h-10 rounded-xl bg-[#2087FE] text-white font-bold text-xs flex items-center justify-center shadow-xs relative group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2087FE]"
-                aria-label="Root Super Admin (admin@indiata.gov.in)"
+                aria-label={ui("Root Super Admin (admin@indiata.gov.in)")}
               >
-                SA
+                {ui("SA")}
                 <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 border-[#080D16]" />
                 <div
                   role="tooltip"
                   className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-3 z-50 whitespace-nowrap rounded-lg bg-[#0F172A] border border-[#29364A] text-white px-3 py-1.5 text-xs font-semibold shadow-xl opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
                 >
                   <div>
-                    <div className="font-bold">Root Super Admin</div>
-                    <div className="text-[10px] opacity-80 font-mono">admin@indiata.gov.in (L0)</div>
+                    <div className="font-bold">{ui("Root Super Admin")}</div>
+                    <div className="text-[10px] opacity-80 font-mono">{ui("admin@indiata.gov.in (L0)")}</div>
                   </div>
                   <div className="absolute right-full top-1/2 -translate-y-1/2 border-4 border-transparent border-r-[#0F172A]" />
                 </div>
@@ -598,15 +600,15 @@ export function Sidebar({
                 <div className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-white/5 text-slate-300 text-xs">
                   <div className="flex items-center gap-2">
                     <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                    <span>Security Audit</span>
+                    <span>{ui("Security Audit")}</span>
                   </div>
-                  <span className="text-[11px] text-emerald-400 font-bold">Active</span>
+                  <span className="text-[11px] text-emerald-400 font-bold">{ui("Active")}</span>
                 </div>
 
                 <div className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-white/5 text-slate-300 text-xs">
                   <div className="flex items-center gap-2">
                     <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                    <span>System Health</span>
+                    <span>{ui("System Health")}</span>
                   </div>
                   <span className="text-[11px] text-emerald-400 font-bold font-mono">
                     99.98%
@@ -616,17 +618,17 @@ export function Sidebar({
 
               <div className="p-2.5 rounded-xl bg-white/5 border border-[#29364A]/80 flex items-center gap-2.5">
                 <div className="w-9 h-9 rounded-lg bg-[#2087FE] text-white font-bold text-xs flex items-center justify-center flex-shrink-0">
-                  SA
+                  {ui("SA")}
                 </div>
                 <div className="min-w-0 flex-1 leading-tight">
                   <div className="flex items-center gap-1.5">
                     <span className="text-xs font-bold text-white truncate">
-                      Root Super Admin
+                      {ui("Root Super Admin")}
                     </span>
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
                   </div>
                   <p className="text-[10px] text-slate-400 truncate font-mono mt-0.5">
-                    admin@indiata.gov.in
+                    {ui("admin@indiata.gov.in")}
                   </p>
                 </div>
               </div>

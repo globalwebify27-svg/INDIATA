@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState } from "react";
 import {
   Sparkles,
@@ -53,6 +54,7 @@ export function CandidateEntitlementsEditor({
   onChangeDefaultKaryakartaPermissions,
   candidateName,
 }: CandidateEntitlementsEditorProps) {
+  const ui = useUiText("distributor");
   const [karyakartaSearch, setKaryakartaSearch] = useState("");
   const [expandedModule, setExpandedModule] = useState<string>("AI_MODE");
 
@@ -144,11 +146,11 @@ export function CandidateEntitlementsEditor({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h4 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-[#F8FAFC]">
-              1. Candidate Portal Feature Entitlements
+              {ui("1. Candidate Portal Feature Entitlements")}
             </h4>
             <p className="text-[11px] text-slate-500 dark:text-[#94A3B8]">
-              Enable or restrict core campaign modules and export tools for{" "}
-              {candidateName || "this candidate"}.
+              {ui("Enable or restrict core campaign modules and export tools for")}{" "}
+              {candidateName || ui("this candidate")}.
             </p>
           </div>
         </div>
@@ -162,10 +164,10 @@ export function CandidateEntitlementsEditor({
               </div>
               <div>
                 <div className="text-xs font-bold text-slate-900 dark:text-[#F8FAFC]">
-                  AI Mode Suite
+                  {ui("AI Mode Suite")}
                 </div>
                 <div className="text-[11px] text-slate-600 dark:text-[#94A3B8]">
-                  Controls Strategic AI, AI Mode (Header), Central Voter Voice Information Autofill, and AI Family Mapping
+                  {ui("Controls Strategic AI, AI Mode (Header), Central Voter Voice Information Autofill, and AI Family Mapping")}
                 </div>
               </div>
             </div>
@@ -210,10 +212,10 @@ export function CandidateEntitlementsEditor({
               >
                 <div>
                   <div className="text-[11.5px] font-bold text-slate-900 dark:text-[#F8FAFC]">
-                    {item.label}
+                    {ui(item.label)}
                   </div>
                   <div className="text-[10.5px] text-slate-500 dark:text-[#94A3B8]">
-                    {item.hint}
+                    {ui(item.hint)}
                   </div>
                 </div>
                 <input
@@ -235,10 +237,10 @@ export function CandidateEntitlementsEditor({
               <History className="w-4 h-4 text-fuchsia-600 shrink-0 mt-0.5" />
               <div>
                 <div className="text-xs font-bold text-slate-900 dark:text-[#F8FAFC]">
-                  Previous Election &amp; Strategy
+                  {ui("Previous Election & Strategy")}
                 </div>
                 <div className="text-[10.5px] text-slate-500 dark:text-[#94A3B8]">
-                  Historical results &amp; booth strategy
+                  {ui("Historical results & booth strategy")}
                 </div>
               </div>
             </div>
@@ -260,10 +262,10 @@ export function CandidateEntitlementsEditor({
               <MapPin className="w-4 h-4 text-cyan-600 shrink-0 mt-0.5" />
               <div>
                 <div className="text-xs font-bold text-slate-900 dark:text-[#F8FAFC]">
-                  Live Field Map
+                  {ui("Live Field Map")}
                 </div>
                 <div className="text-[10.5px] text-slate-500 dark:text-[#94A3B8]">
-                  GIS ward tracking &amp; micro-briefings
+                  {ui("GIS ward tracking & micro-briefings")}
                 </div>
               </div>
             </div>
@@ -285,10 +287,10 @@ export function CandidateEntitlementsEditor({
               <Building2 className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
               <div>
                 <div className="text-xs font-bold text-slate-900 dark:text-[#F8FAFC]">
-                  Office &amp; Issues
+                  {ui("Office & Issues")}
                 </div>
                 <div className="text-[10.5px] text-slate-500 dark:text-[#94A3B8]">
-                  Citizen grievance tickets &amp; helpdesk
+                  {ui("Citizen grievance tickets & helpdesk")}
                 </div>
               </div>
             </div>
@@ -311,17 +313,17 @@ export function CandidateEntitlementsEditor({
           <div className="flex items-center gap-2">
             <FileSpreadsheet className="w-4 h-4 text-[#1D61E0]" />
             <span className="text-xs font-bold text-slate-900 dark:text-[#F8FAFC]">
-              Reports Export Options
+              {ui("Reports Export Options")}
             </span>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <label className="flex items-center justify-between gap-2.5 p-3 rounded-xl border border-slate-200 dark:border-[#29364A] bg-white dark:bg-[#151E2D] cursor-pointer">
               <div>
                 <div className="text-xs font-bold text-slate-900 dark:text-[#F8FAFC]">
-                  Voter Roll &amp; Reports PDF Export
+                  {ui("Voter Roll & Reports PDF Export")}
                 </div>
                 <div className="text-[10.5px] text-slate-500 dark:text-[#94A3B8]">
-                  Allow printing polling-booth voter lists, family chits, and PDF reports
+                  {ui("Allow printing polling-booth voter lists, family chits, and PDF reports")}
                 </div>
               </div>
               <input
@@ -335,10 +337,10 @@ export function CandidateEntitlementsEditor({
             <label className="flex items-center justify-between gap-2.5 p-3 rounded-xl border border-slate-200 dark:border-[#29364A] bg-white dark:bg-[#151E2D] cursor-pointer">
               <div>
                 <div className="text-xs font-bold text-slate-900 dark:text-[#F8FAFC]">
-                  Raw Excel / CSV Data Export
+                  {ui("Raw Excel / CSV Data Export")}
                 </div>
                 <div className="text-[10.5px] text-slate-500 dark:text-[#94A3B8]">
-                  Allow exporting filtered voter &amp; analytics subsets to Excel/CSV
+                  {ui("Allow exporting filtered voter & analytics subsets to Excel/CSV")}
                 </div>
               </div>
               <input
@@ -358,10 +360,10 @@ export function CandidateEntitlementsEditor({
           <div>
             <h4 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-[#F8FAFC] flex items-center gap-1.5">
               <Users className="w-4 h-4 text-[#1D61E0]" />
-              <span>2. Candidate-Specific Karyakarta Portal Access</span>
+              <span>{ui("2. Candidate-Specific Karyakarta Portal Access")}</span>
             </h4>
             <p className="text-[11px] text-slate-500 dark:text-[#94A3B8]">
-              Select which Karyakartas under {candidateName || "this candidate"} can access delegated modules on the candidate&apos;s behalf.
+              {ui("Select which Karyakartas under")} {candidateName || ui("this candidate")} {ui("can access delegated modules on the candidate's behalf.")}
             </p>
           </div>
 
@@ -372,7 +374,7 @@ export function CandidateEntitlementsEditor({
                 type="text"
                 value={karyakartaSearch}
                 onChange={(e) => setKaryakartaSearch(e.target.value)}
-                placeholder="Filter candidate karyakartas..."
+                placeholder={ui("Filter candidate karyakartas...")}
                 className="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A]"
               />
             </div>
@@ -384,9 +386,9 @@ export function CandidateEntitlementsEditor({
             <div className="p-3.5 rounded-2xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/60 text-xs text-blue-900 dark:text-blue-200 flex items-start gap-2.5">
               <Info className="w-4 h-4 text-[#1D61E0] shrink-0 mt-0.5" />
               <div>
-                <span className="font-bold block">No Karyakartas added yet.</span>
+                <span className="font-bold block">{ui("No Karyakartas added yet.")}</span>
                 <span>
-                  Once this candidate is created and Karyakartas are added under them, you can select individual Karyakartas for each module in the Candidate Control Panel (<code>/distributor/candidates/[id]</code>). Optionally, select default permissions below to auto-apply when new Karyakartas join:
+                  {ui("Once this candidate is created and Karyakartas are added under them, you can select individual Karyakartas for each module in the Candidate Control Panel (")}<code>/distributor/candidates/[id]</code>{ui("). Optionally, select default permissions below to auto-apply when new Karyakartas join:")}
                 </span>
               </div>
             </div>
@@ -427,10 +429,10 @@ export function CandidateEntitlementsEditor({
             <ShieldCheck className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
             <div>
               <span className="font-bold text-slate-800 dark:text-slate-200 block">
-                No Karyakartas registered under this candidate yet.
+                {ui("No Karyakartas registered under this candidate yet.")}
               </span>
               <span>
-                Only Karyakartas belonging to {candidateName || "this candidate"} appear here once provisioned in the War Room Workforce.
+                {ui("Only Karyakartas belonging to")} {candidateName || ui("this candidate")} {ui("appear here once provisioned in the War Room Workforce.")}
               </span>
             </div>
           </div>
@@ -477,7 +479,7 @@ export function CandidateEntitlementsEditor({
                     <div className="px-4 pb-4 pt-2 border-t border-slate-100 dark:border-[#29364A] bg-slate-50/50 dark:bg-[#0B101A] space-y-2.5">
                       <div className="flex items-center justify-between text-[11px]">
                         <span className="font-semibold text-slate-600 dark:text-[#94A3B8]">
-                          Karyakartas under {candidateName || "Candidate"}:
+                          {ui("Karyakartas under")} {candidateName || ui("Candidate")}:
                         </span>
                         <div className="flex items-center gap-2">
                           <button
@@ -485,7 +487,7 @@ export function CandidateEntitlementsEditor({
                             onClick={() => setAllForModule(mod.code, true)}
                             className="text-[#1D61E0] font-bold hover:underline cursor-pointer"
                           >
-                            Select All
+                            {ui("Select All")}
                           </button>
                           <span className="text-slate-300">|</span>
                           <button
@@ -493,7 +495,7 @@ export function CandidateEntitlementsEditor({
                             onClick={() => setAllForModule(mod.code, false)}
                             className="text-slate-500 font-bold hover:underline cursor-pointer"
                           >
-                            Clear
+                            {ui("Clear")}
                           </button>
                         </div>
                       </div>

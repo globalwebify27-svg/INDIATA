@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState } from "react";
 import Link from "next/link";
 import {
@@ -21,6 +22,7 @@ import { UserRole } from "@rajtantra/common-types";
 const API_BASE_URL = getApiBaseUrl();
 
 export default function DistributorLoginPage() {
+  const ui = useUiText("distributor");
   const { login } = useAuth();
   const { showToast } = useToast();
 
@@ -62,16 +64,16 @@ export default function DistributorLoginPage() {
       if (session.requiresAction && session.distributorGate) {
         const st = session.distributorGate.status;
         if (st === "MORE_INFO_REQUIRED") {
-          showToast("info", "Additional Info Required", "Please re-upload the flagged eKYC documents.");
+          showToast("info", ui("Additional Info Required"), ui("Please re-upload the flagged eKYC documents."));
           window.location.replace("/distributor/reupload");
           return;
         }
         if (st === "REJECTED" || st === "SUSPENDED" || st === "INACTIVE" || st === "BLOCKED") {
-          showToast("error", "Access Restricted", session.distributorGate.message);
+          showToast("error", ui("Access Restricted"), session.distributorGate.message);
           window.location.replace("/distributor/blocked");
           return;
         }
-        showToast("info", "Application Under Review", session.distributorGate.message);
+        showToast("info", ui("Application Under Review"), session.distributorGate.message);
         window.location.replace("/distributor/pending-approval");
         return;
       }
@@ -81,12 +83,12 @@ export default function DistributorLoginPage() {
         return;
       }
 
-      showToast("success", "Welcome Back", "Opening your Distributor Portal...");
+      showToast("success", ui("Welcome Back"), ui("Opening your Distributor Portal..."));
       window.location.replace("/distributor/dashboard");
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Invalid distributor credentials.";
       setErrorMessage(msg);
-      showToast("error", "Sign In Failed", msg);
+      showToast("error", ui("Sign In Failed"), msg);
     } finally {
       setIsSubmitting(false);
     }
@@ -114,7 +116,7 @@ export default function DistributorLoginPage() {
           setForgotDevOtp(devOtp);
           setForgotOtp(devOtp);
         }
-        showToast("info", "OTP Dispatched", "Enter the 6-digit verification code sent to your contact.");
+        showToast("info", ui("OTP Dispatched"), ui("Enter the 6-digit verification code sent to your contact."));
       } else {
         setForgotError(data?.message || "Unable to find registered distributor account.");
       }
@@ -149,7 +151,7 @@ export default function DistributorLoginPage() {
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
-        showToast("success", "Password Updated", "You can now sign in with your new password.");
+        showToast("success", ui("Password Updated"), ui("You can now sign in with your new password."));
         setShowForgotModal(false);
       } else {
         setForgotError(data?.message || "Invalid or expired OTP.");
@@ -180,13 +182,13 @@ export default function DistributorLoginPage() {
             </div>
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-800 text-[11px] font-bold">
               <ShieldCheck className="w-3.5 h-3.5" />
-              <span>INDIATA DISTRIBUTOR PORTAL</span>
+              <span>{ui("INDIATA DISTRIBUTOR PORTAL")}</span>
             </div>
             <h1 className="text-xl sm:text-2xl font-black text-slate-900">
-              Distributor Sign In
+              {ui("Distributor Sign In")}
             </h1>
             <p className="text-xs text-slate-500">
-              Access your partner workspace, candidate onboarding, and commission ledger
+              {ui("Access your partner workspace, candidate onboarding, and commission ledger")}
             </p>
           </div>
 
@@ -200,7 +202,7 @@ export default function DistributorLoginPage() {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                Registered Email / Mobile / Username
+                {ui("Registered Email / Mobile / Username")}
               </label>
               <div className="relative">
                 <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -208,7 +210,7 @@ export default function DistributorLoginPage() {
                   type="text"
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
-                  placeholder="e.g., partner@indiata.in, +919822099881, or dist-req-2026-0001"
+                  placeholder={ui("e.g., partner@indiata.in, +919822099881, or dist-req-2026-0001")}
                   className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#2087FE]"
                   required
                 />
@@ -217,7 +219,7 @@ export default function DistributorLoginPage() {
 
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="block text-xs font-bold text-slate-700">Password</label>
+                <label className="block text-xs font-bold text-slate-700">{ui("Password")}</label>
                 <button
                   type="button"
                   onClick={() => {
@@ -228,7 +230,7 @@ export default function DistributorLoginPage() {
                   }}
                   className="text-xs font-semibold text-[#2087FE] hover:underline cursor-pointer"
                 >
-                  Forgot Password?
+                  {ui("Forgot Password?")}
                 </button>
               </div>
               <div className="relative">
@@ -237,7 +239,7 @@ export default function DistributorLoginPage() {
                   type={showPassword ? "text" : "password"}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter your password"
+                  placeholder={ui("Enter your password")}
                   className="w-full pl-10 pr-10 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#2087FE]"
                   required
                 />
@@ -245,7 +247,7 @@ export default function DistributorLoginPage() {
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
-                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-label={showPassword ? ui("Hide password") : ui("Show password")}
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
@@ -257,23 +259,23 @@ export default function DistributorLoginPage() {
               disabled={isSubmitting}
               className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#010627] to-[#2087FE] hover:opacity-95 text-white text-sm font-bold flex items-center justify-center gap-2 shadow-md transition disabled:opacity-60 cursor-pointer"
             >
-              <span>{isSubmitting ? "Verifying Account Status..." : "Sign In to Distributor Portal"}</span>
+              <span>{isSubmitting ? ui("Verifying Account Status...") : ui("Sign In to Distributor Portal")}</span>
               <ArrowRight className="w-4 h-4" />
             </button>
           </form>
 
           <div className="pt-4 border-t border-slate-100 text-center space-y-2.5">
-            <p className="text-xs text-slate-500">New to the INDIATA Distributor Network?</p>
+            <p className="text-xs text-slate-500">{ui("New to the INDIATA Distributor Network?")}</p>
             <Link
               href="/distributor/register"
               className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl border border-blue-200 bg-blue-50/70 hover:bg-blue-100 text-blue-800 text-xs font-bold transition"
             >
               <UserPlus className="w-4 h-4" />
-              <span>Register as a New Distributor</span>
+              <span>{ui("Register as a New Distributor")}</span>
             </Link>
             <div>
               <Link href="/login" className="text-[11px] font-semibold text-slate-400 hover:text-slate-600">
-                Switch to Central Platform Login
+                {ui("Switch to Central Platform Login")}
               </Link>
             </div>
           </div>
@@ -284,7 +286,7 @@ export default function DistributorLoginPage() {
         <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="text-base font-bold text-slate-900">Reset Distributor Password</h3>
+              <h3 className="text-base font-bold text-slate-900">{ui("Reset Distributor Password")}</h3>
               <button
                 type="button"
                 onClick={() => setShowForgotModal(false)}
@@ -304,13 +306,13 @@ export default function DistributorLoginPage() {
               <form onSubmit={handleForgotRequest} className="space-y-4">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Registered Email / Mobile / Username
+                    {ui("Registered Email / Mobile / Username")}
                   </label>
                   <input
                     type="text"
                     value={forgotIdentifier}
                     onChange={(e) => setForgotIdentifier(e.target.value)}
-                    placeholder="Enter registered email or mobile"
+                    placeholder={ui("Enter registered email or mobile")}
                     className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm text-slate-900"
                     required
                   />
@@ -320,45 +322,45 @@ export default function DistributorLoginPage() {
                   disabled={forgotLoading}
                   className="w-full py-2.5 rounded-xl bg-[#2087FE] text-white text-xs font-bold hover:bg-blue-700 disabled:opacity-60"
                 >
-                  {forgotLoading ? "Sending Verification OTP..." : "Send OTP / Reset Link"}
+                  {forgotLoading ? ui("Sending Verification OTP...") : ui("Send OTP / Reset Link")}
                 </button>
               </form>
             ) : (
               <form onSubmit={handleForgotReset} className="space-y-3">
                 {forgotDevOtp && (
                   <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs">
-                    Dev Mode OTP: <span className="font-mono font-bold">{forgotDevOtp}</span>
+                    {ui("Dev Mode OTP:")} <span className="font-mono font-bold">{forgotDevOtp}</span>
                   </div>
                 )}
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">6-Digit OTP</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">{ui("6-Digit OTP")}</label>
                   <input
                     type="text"
                     value={forgotOtp}
                     onChange={(e) => setForgotOtp(e.target.value)}
-                    placeholder="Enter 6-digit OTP"
+                    placeholder={ui("Enter 6-digit OTP")}
                     className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm font-mono"
                     required
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">New Password</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">{ui("New Password")}</label>
                   <input
                     type="password"
                     value={forgotNewPassword}
                     onChange={(e) => setForgotNewPassword(e.target.value)}
-                    placeholder="Min 8 characters"
+                    placeholder={ui("Min 8 characters")}
                     className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm"
                     required
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Confirm Password</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">{ui("Confirm Password")}</label>
                   <input
                     type="password"
                     value={forgotConfirmPassword}
                     onChange={(e) => setForgotConfirmPassword(e.target.value)}
-                    placeholder="Re-enter password"
+                    placeholder={ui("Re-enter password")}
                     className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm"
                     required
                   />
@@ -368,7 +370,7 @@ export default function DistributorLoginPage() {
                   disabled={forgotLoading}
                   className="w-full py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 disabled:opacity-60"
                 >
-                  {forgotLoading ? "Updating Password..." : "Verify OTP & Update Password"}
+                  {forgotLoading ? ui("Updating Password...") : ui("Verify OTP & Update Password")}
                 </button>
               </form>
             )}

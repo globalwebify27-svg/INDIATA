@@ -1,10 +1,12 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useKaryakartaAuth } from "../../karyakarta/context/karyakarta-auth-context";
 
 export default function KaryakartaEntryPage() {
+  const ui = useUiText("karyakarta");
   const router = useRouter();
   const { isAuthenticated, status } = useKaryakartaAuth();
 
@@ -25,7 +27,7 @@ export default function KaryakartaEntryPage() {
       <div className="flex flex-col items-center gap-3">
         <div className="w-8 h-8 rounded-full border-2 border-[#6256d9] border-t-transparent animate-spin" />
         <span className="text-xs font-semibold text-slate-500">
-          Entering INDIATA Karyakarta Field Portal...
+          {ui("Entering INDIATA Karyakarta Field Portal...")}
         </span>
       </div>
     </div>

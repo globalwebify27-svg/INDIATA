@@ -1,3 +1,4 @@
+import { StorageModule } from "./modules/storage/storage.module";
 import { Module, NestModule, MiddlewareConsumer } from "@nestjs/common";
 import { APP_GUARD, APP_INTERCEPTOR, APP_FILTER } from "@nestjs/core";
 import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
@@ -41,6 +42,7 @@ import { RequestIdMiddleware } from "./common/middleware/request-id.middleware";
 
 @Module({
   imports: [
+    StorageModule,
     PrismaModule,
     RedisModule,
     ThrottlerModule.forRoot([

@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -78,6 +79,7 @@ function buildModuleAccessMap(
 }
 
 export default function CandidateControlPanelPage() {
+  const ui = useUiText("distributor");
   const params = useParams();
   const candidateId = params.id as string;
 
@@ -185,7 +187,7 @@ export default function CandidateControlPanelPage() {
 
     return (
       <DistributorLayout
-        title={liveCandidate?.name || "Candidate Profile"}
+        title={liveCandidate?.name || ui("Candidate Profile")}
         subtitle={
           liveCandidate
             ? `ID: ${liveCandidate.code} • ${liveCandidate.constituency} (${liveCandidate.electionType})`
@@ -194,10 +196,10 @@ export default function CandidateControlPanelPage() {
       >
         <Link href="/distributor/candidates" className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 dark:text-[#94A3B8] hover:text-slate-900 dark:hover:text-white transition">
           <ArrowLeft className="w-4 h-4" />
-          <span>Back to Candidates</span>
+          <span>{ui("Back to Candidates")}</span>
         </Link>
         {loadError && <p className="py-4 text-sm text-red-600" role="alert">{loadError}</p>}
-        {!loadError && !liveCandidate && <p className="py-4 text-sm" role="status">Loading candidate…</p>}
+        {!loadError && !liveCandidate && <p className="py-4 text-sm" role="status">{ui("Loading candidate…")}</p>}
         {liveCandidate && (
           <div className="mt-5 space-y-5">
             <div className="flex items-center gap-2 border-b border-slate-200 dark:border-[#29364A] text-xs font-bold">
@@ -211,7 +213,7 @@ export default function CandidateControlPanelPage() {
                 }`}
               >
                 <Users className="w-3.5 h-3.5" />
-                <span>Candidate Overview</span>
+                <span>{ui("Candidate Overview")}</span>
               </button>
               <button
                 type="button"
@@ -223,7 +225,7 @@ export default function CandidateControlPanelPage() {
                 }`}
               >
                 <Lock className="w-3.5 h-3.5" />
-                <span>Access Control &amp; Karyakarta Permissions</span>
+                <span>{ui("Access Control & Karyakarta Permissions")}</span>
               </button>
             </div>
 
@@ -240,7 +242,7 @@ export default function CandidateControlPanelPage() {
                   ))}
                 </dl>
                 <section className="rounded-2xl border border-slate-200 bg-white p-5 text-sm dark:border-[#29364A] dark:bg-[#151E2D]">
-                  <h2 className="font-semibold text-slate-900 dark:text-[#F8FAFC]">Assigned users</h2>
+                  <h2 className="font-semibold text-slate-900 dark:text-[#F8FAFC]">{ui("Assigned users")}</h2>
                   {liveCandidate.users.length ? (
                     <ul className="mt-3 space-y-2 text-xs">
                       {liveCandidate.users.map((user) => (
@@ -250,7 +252,7 @@ export default function CandidateControlPanelPage() {
                         </li>
                       ))}
                     </ul>
-                  ) : <p className="mt-3 text-slate-500 text-xs">No users assigned.</p>}
+                  ) : <p className="mt-3 text-slate-500 text-xs">{ui("No users assigned.")}</p>}
                 </section>
               </>
             )}
@@ -261,10 +263,10 @@ export default function CandidateControlPanelPage() {
                   <div>
                     <h3 className="text-sm font-bold text-slate-900 dark:text-[#F8FAFC] flex items-center gap-2">
                       <ShieldCheck className="w-4 h-4 text-[#1D61E0]" />
-                      <span>Feature Entitlements &amp; Candidate-Specific Karyakarta Access</span>
+                      <span>{ui("Feature Entitlements & Candidate-Specific Karyakarta Access")}</span>
                     </h3>
                     <p className="text-xs text-slate-500 dark:text-[#94A3B8] mt-0.5">
-                      Manage candidate-level feature access and assign individual Karyakartas under {liveCandidate.name} to delegated modules.
+                      {ui("Manage candidate-level feature access and assign individual Karyakartas under")} {liveCandidate.name} {ui("to delegated modules.")}
                     </p>
                   </div>
                 </div>
@@ -272,7 +274,7 @@ export default function CandidateControlPanelPage() {
                 {permissionsSaved && (
                   <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-800 dark:text-emerald-300 flex items-center gap-2">
                     <Check className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <span className="font-bold">Entitlements and Karyakarta permissions saved!</span>
+                    <span className="font-bold">{ui("Entitlements and Karyakarta permissions saved!")}</span>
                   </div>
                 )}
 
@@ -308,7 +310,7 @@ export default function CandidateControlPanelPage() {
                     className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-[#1D61E0] hover:bg-blue-600 disabled:opacity-60 shadow-premium-xs transition cursor-pointer"
                   >
                     <Check className="w-4 h-4" />
-                    <span>{liveSavingPermissions ? "Saving..." : "Save Permissions"}</span>
+                    <span>{liveSavingPermissions ? ui("Saving...") : ui("Save Permissions")}</span>
                   </button>
                 </div>
               </div>
@@ -321,9 +323,9 @@ export default function CandidateControlPanelPage() {
 
   if (!candidate) {
     return (
-      <DistributorLayout title="Candidate Not Found">
+      <DistributorLayout title={ui("Candidate Not Found")}>
         <div className="p-8 text-center text-xs text-slate-500">
-          The requested candidate could not be found or is not assigned to your franchise.
+          {ui("The requested candidate could not be found or is not assigned to your franchise.")}
         </div>
       </DistributorLayout>
     );
@@ -346,7 +348,7 @@ export default function CandidateControlPanelPage() {
             className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 dark:text-[#94A3B8] hover:text-slate-900 dark:hover:text-white transition"
           >
             <ArrowLeft className="w-4 h-4" />
-            <span>Back to Candidates Directory</span>
+            <span>{ui("Back to Candidates Directory")}</span>
           </Link>
 
           <div className="flex items-center gap-2">
@@ -357,7 +359,7 @@ export default function CandidateControlPanelPage() {
                   : "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300"
               }`}
             >
-              {candidate.accountType} ACCOUNT
+              {candidate.accountType} {ui("ACCOUNT")}
             </span>
             <Badge
               variant={
@@ -389,10 +391,10 @@ export default function CandidateControlPanelPage() {
             {/* Quick Slogan Tag */}
             <div className="absolute bottom-3 left-6 right-6 flex items-center justify-between text-white/90">
               <span className="text-xs font-marathi font-bold tracking-wide truncate max-w-xl">
-                &ldquo;{candidate.slogan}&rdquo;
+                {ui("“")}{candidate.slogan}{ui("”")}
               </span>
               <span className="text-[10px] uppercase font-bold tracking-widest px-2.5 py-0.5 rounded-full bg-white/20 backdrop-blur-md hidden sm:inline-block">
-                Franchise Managed
+                {ui("Franchise Managed")}
               </span>
             </div>
           </div>
@@ -461,7 +463,7 @@ export default function CandidateControlPanelPage() {
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-white dark:bg-[#1B2638] text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-[#29364A] shadow-sm transition cursor-pointer"
               >
                 <Edit className="w-3.5 h-3.5 text-blue-600" />
-                <span>Edit Profile</span>
+                <span>{ui("Edit Profile")}</span>
               </button>
 
               {/* Manage Images Hub Button */}
@@ -475,7 +477,7 @@ export default function CandidateControlPanelPage() {
                 }`}
               >
                 <ImageIcon className="w-3.5 h-3.5" />
-                <span>Manage Images</span>
+                <span>{ui("Manage Images")}</span>
               </button>
 
               {/* Live App Preview Shortcut */}
@@ -489,7 +491,7 @@ export default function CandidateControlPanelPage() {
                 }`}
               >
                 <Smartphone className="w-3.5 h-3.5" />
-                <span>Candidate App Preview</span>
+                <span>{ui("Candidate App Preview")}</span>
               </button>
             </div>
           </div>
@@ -557,10 +559,10 @@ export default function CandidateControlPanelPage() {
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-bold text-slate-900 dark:text-[#F8FAFC]">
-                  Central Candidate Profile Information
+                  {ui("Central Candidate Profile Information")}
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Synchronized with Candidate Admin credentials and public campaign channels
+                  {ui("Synchronized with Candidate Admin credentials and public campaign channels")}
                 </p>
               </div>
 
@@ -570,7 +572,7 @@ export default function CandidateControlPanelPage() {
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#1D61E0] hover:bg-blue-600 text-white shadow-premium-xs transition cursor-pointer"
               >
                 <Edit className="w-3.5 h-3.5" />
-                <span>Edit Information</span>
+                <span>{ui("Edit Information")}</span>
               </button>
             </div>
 
@@ -580,28 +582,28 @@ export default function CandidateControlPanelPage() {
               <div className="bg-white dark:bg-[#151E2D] rounded-3xl p-5 border border-slate-200 dark:border-[#29364A] shadow-premium-xs space-y-3">
                 <h4 className="font-bold text-xs uppercase tracking-wider text-slate-500 flex items-center gap-2 border-b border-slate-100 dark:border-[#29364A] pb-2">
                   <Users className="w-4 h-4 text-blue-600" />
-                  <span>1. Personal Information</span>
+                  <span>{ui("1. Personal Information")}</span>
                 </h4>
                 <div className="space-y-2">
                   <div className="flex justify-between py-1 border-b border-slate-100 dark:border-[#29364A]">
-                    <span className="text-slate-500">Official English Name:</span>
+                    <span className="text-slate-500">{ui("Official English Name:")}</span>
                     <strong className="text-slate-900 dark:text-[#F8FAFC] font-bold">{candidate.name}</strong>
                   </div>
                   <div className="flex justify-between py-1 border-b border-slate-100 dark:border-[#29364A]">
-                    <span className="text-slate-500">Marathi / Devnagari Name:</span>
+                    <span className="text-slate-500">{ui("Marathi / Devnagari Name:")}</span>
                     <strong className="text-slate-900 dark:text-[#F8FAFC] font-marathi font-bold">{candidate.marathiName}</strong>
                   </div>
                   <div className="flex justify-between py-1 border-b border-slate-100 dark:border-[#29364A]">
-                    <span className="text-slate-500">Gender / Age:</span>
-                    <span className="text-slate-700 dark:text-[#94A3B8] font-semibold">{candidate.gender} • {candidate.age || 48} Years</span>
+                    <span className="text-slate-500">{ui("Gender / Age:")}</span>
+                    <span className="text-slate-700 dark:text-[#94A3B8] font-semibold">{candidate.gender} • {candidate.age || 48} {ui("Years")}</span>
                   </div>
                   <div className="flex justify-between py-1 border-b border-slate-100 dark:border-[#29364A]">
-                    <span className="text-slate-500">Education:</span>
-                    <span className="text-slate-700 dark:text-[#94A3B8]">{candidate.education || "Post Graduate"}</span>
+                    <span className="text-slate-500">{ui("Education:")}</span>
+                    <span className="text-slate-700 dark:text-[#94A3B8]">{candidate.education || ui("Post Graduate")}</span>
                   </div>
                   <div className="flex justify-between py-1">
-                    <span className="text-slate-500">Profession / Occupation:</span>
-                    <span className="text-slate-700 dark:text-[#94A3B8]">{candidate.occupation || "Social Reformer"}</span>
+                    <span className="text-slate-500">{ui("Profession / Occupation:")}</span>
+                    <span className="text-slate-700 dark:text-[#94A3B8]">{candidate.occupation || ui("Social Reformer")}</span>
                   </div>
                 </div>
               </div>
@@ -610,23 +612,23 @@ export default function CandidateControlPanelPage() {
               <div className="bg-white dark:bg-[#151E2D] rounded-3xl p-5 border border-slate-200 dark:border-[#29364A] shadow-premium-xs space-y-3">
                 <h4 className="font-bold text-xs uppercase tracking-wider text-slate-500 flex items-center gap-2 border-b border-slate-100 dark:border-[#29364A] pb-2">
                   <Phone className="w-4 h-4 text-emerald-600" />
-                  <span>2. Contact &amp; Helpline</span>
+                  <span>{ui("2. Contact & Helpline")}</span>
                 </h4>
                 <div className="space-y-2">
                   <div className="flex justify-between py-1 border-b border-slate-100 dark:border-[#29364A]">
-                    <span className="text-slate-500">Direct Contact Mobile:</span>
+                    <span className="text-slate-500">{ui("Direct Contact Mobile:")}</span>
                     <strong className="font-mono text-slate-900 dark:text-[#F8FAFC] font-bold">{candidate.mobile}</strong>
                   </div>
                   <div className="flex justify-between py-1 border-b border-slate-100 dark:border-[#29364A]">
-                    <span className="text-slate-500">Campaign Email:</span>
+                    <span className="text-slate-500">{ui("Campaign Email:")}</span>
                     <span className="text-blue-600 font-mono">{candidate.email}</span>
                   </div>
                   <div className="flex justify-between py-1 border-b border-slate-100 dark:border-[#29364A]">
-                    <span className="text-slate-500">WhatsApp Citizen Helpline:</span>
+                    <span className="text-slate-500">{ui("WhatsApp Citizen Helpline:")}</span>
                     <span className="font-mono text-emerald-600 font-bold">{candidate.whatsappHelpline}</span>
                   </div>
                   <div className="flex justify-between py-1">
-                    <span className="text-slate-500">Office Phone:</span>
+                    <span className="text-slate-500">{ui("Office Phone:")}</span>
                     <span className="font-mono text-slate-700 dark:text-[#94A3B8]">{candidate.officePhone || "020-25448899"}</span>
                   </div>
                 </div>
@@ -636,19 +638,19 @@ export default function CandidateControlPanelPage() {
               <div className="bg-white dark:bg-[#151E2D] rounded-3xl p-5 border border-slate-200 dark:border-[#29364A] shadow-premium-xs space-y-3">
                 <h4 className="font-bold text-xs uppercase tracking-wider text-slate-500 flex items-center gap-2 border-b border-slate-100 dark:border-[#29364A] pb-2">
                   <Building className="w-4 h-4 text-purple-600" />
-                  <span>3. Political Party &amp; Symbol</span>
+                  <span>{ui("3. Political Party & Symbol")}</span>
                 </h4>
                 <div className="space-y-2">
                   <div className="flex justify-between py-1 border-b border-slate-100 dark:border-[#29364A]">
-                    <span className="text-slate-500">Party Name:</span>
+                    <span className="text-slate-500">{ui("Party Name:")}</span>
                     <strong className="text-slate-900 dark:text-[#F8FAFC] font-bold">{candidate.party}</strong>
                   </div>
                   <div className="flex justify-between py-1 border-b border-slate-100 dark:border-[#29364A]">
-                    <span className="text-slate-500">Party Acronym:</span>
+                    <span className="text-slate-500">{ui("Party Acronym:")}</span>
                     <span className="font-mono font-bold text-blue-600">{candidate.partyAcronym}</span>
                   </div>
                   <div className="flex justify-between items-center py-1 border-b border-slate-100 dark:border-[#29364A]">
-                    <span className="text-slate-500">ECI Election Symbol:</span>
+                    <span className="text-slate-500">{ui("ECI Election Symbol:")}</span>
                     <div className="flex items-center gap-1.5">
                       <div className="w-6 h-6 rounded bg-white p-0.5 border border-slate-200">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -658,13 +660,13 @@ export default function CandidateControlPanelPage() {
                           className="w-full h-full object-contain"
                         />
                       </div>
-                      <span className="font-semibold text-slate-800 dark:text-slate-200">Allocated</span>
+                      <span className="font-semibold text-slate-800 dark:text-slate-200">{ui("Allocated")}</span>
                     </div>
                   </div>
                   <div className="flex justify-between py-1">
-                    <span className="text-slate-500">Candidate Role:</span>
+                    <span className="text-slate-500">{ui("Candidate Role:")}</span>
                     <span className="font-semibold text-slate-700 dark:text-[#94A3B8]">
-                      {candidate.candidateType === "MAIN" ? "Lead Principal Candidate" : candidate.candidateType}
+                      {candidate.candidateType === "MAIN" ? ui("Lead Principal Candidate") : candidate.candidateType}
                     </span>
                   </div>
                 </div>
@@ -674,23 +676,23 @@ export default function CandidateControlPanelPage() {
               <div className="bg-white dark:bg-[#151E2D] rounded-3xl p-5 border border-slate-200 dark:border-[#29364A] shadow-premium-xs space-y-3">
                 <h4 className="font-bold text-xs uppercase tracking-wider text-slate-500 flex items-center gap-2 border-b border-slate-100 dark:border-[#29364A] pb-2">
                   <Vote className="w-4 h-4 text-blue-600" />
-                  <span>4. Election &amp; Schedule</span>
+                  <span>{ui("4. Election & Schedule")}</span>
                 </h4>
                 <div className="space-y-2">
                   <div className="flex justify-between py-1 border-b border-slate-100 dark:border-[#29364A]">
-                    <span className="text-slate-500">Election Type:</span>
+                    <span className="text-slate-500">{ui("Election Type:")}</span>
                     <span className="font-bold text-slate-900 dark:text-[#F8FAFC]">{candidate.electionType}</span>
                   </div>
                   <div className="flex justify-between py-1 border-b border-slate-100 dark:border-[#29364A]">
-                    <span className="text-slate-500">Seat Category:</span>
-                    <span className="font-semibold text-slate-700 dark:text-[#94A3B8]">{candidate.seatCategory || "GENERAL"}</span>
+                    <span className="text-slate-500">{ui("Seat Category:")}</span>
+                    <span className="font-semibold text-slate-700 dark:text-[#94A3B8]">{candidate.seatCategory || ui("GENERAL")}</span>
                   </div>
                   <div className="flex justify-between py-1 border-b border-slate-100 dark:border-[#29364A]">
-                    <span className="text-slate-500">Polling Date:</span>
-                    <strong className="text-emerald-600 dark:text-emerald-400 font-bold">{candidate.pollingDate || "20 Nov 2026"}</strong>
+                    <span className="text-slate-500">{ui("Polling Date:")}</span>
+                    <strong className="text-emerald-600 dark:text-emerald-400 font-bold">{candidate.pollingDate || ui("20 Nov 2026")}</strong>
                   </div>
                   <div className="flex justify-between py-1">
-                    <span className="text-slate-500">Election Year:</span>
+                    <span className="text-slate-500">{ui("Election Year:")}</span>
                     <span className="font-mono text-slate-700 dark:text-[#94A3B8]">{candidate.electionYear || "2026"}</span>
                   </div>
                 </div>
@@ -700,23 +702,23 @@ export default function CandidateControlPanelPage() {
               <div className="bg-white dark:bg-[#151E2D] rounded-3xl p-5 border border-slate-200 dark:border-[#29364A] shadow-premium-xs space-y-3">
                 <h4 className="font-bold text-xs uppercase tracking-wider text-slate-500 flex items-center gap-2 border-b border-slate-100 dark:border-[#29364A] pb-2">
                   <MapPin className="w-4 h-4 text-rose-600" />
-                  <span>5. Constituency Geography</span>
+                  <span>{ui("5. Constituency Geography")}</span>
                 </h4>
                 <div className="space-y-2">
                   <div className="flex justify-between py-1 border-b border-slate-100 dark:border-[#29364A]">
-                    <span className="text-slate-500">Constituency:</span>
+                    <span className="text-slate-500">{ui("Constituency:")}</span>
                     <strong className="text-slate-900 dark:text-[#F8FAFC] font-bold">{candidate.constituency}</strong>
                   </div>
                   <div className="flex justify-between py-1 border-b border-slate-100 dark:border-[#29364A]">
-                    <span className="text-slate-500">District &amp; State:</span>
+                    <span className="text-slate-500">{ui("District & State:")}</span>
                     <span className="text-slate-700 dark:text-[#94A3B8]">{candidate.district}, {candidate.state}</span>
                   </div>
                   <div className="flex justify-between py-1 border-b border-slate-100 dark:border-[#29364A]">
-                    <span className="text-slate-500">Mapped Polling Booths:</span>
-                    <span className="font-bold text-slate-900 dark:text-[#F8FAFC]">{candidate.totalBooths || 284} Polling Stations</span>
+                    <span className="text-slate-500">{ui("Mapped Polling Booths:")}</span>
+                    <span className="font-bold text-slate-900 dark:text-[#F8FAFC]">{candidate.totalBooths || 284} {ui("Polling Stations")}</span>
                   </div>
                   <div className="flex justify-between py-1">
-                    <span className="text-slate-500">Total Registered Electors:</span>
+                    <span className="text-slate-500">{ui("Total Registered Electors:")}</span>
                     <span className="font-mono font-bold text-slate-900 dark:text-[#F8FAFC]">
                       {candidate.totalVoters ? candidate.totalVoters.toLocaleString() : "342,150"}
                     </span>
@@ -728,23 +730,23 @@ export default function CandidateControlPanelPage() {
               <div className="bg-white dark:bg-[#151E2D] rounded-3xl p-5 border border-slate-200 dark:border-[#29364A] shadow-premium-xs space-y-3">
                 <h4 className="font-bold text-xs uppercase tracking-wider text-slate-500 flex items-center gap-2 border-b border-slate-100 dark:border-[#29364A] pb-2">
                   <Sparkles className="w-4 h-4 text-amber-500" />
-                  <span>6. Campaign Office &amp; Slogan</span>
+                  <span>{ui("6. Campaign Office & Slogan")}</span>
                 </h4>
                 <div className="space-y-2">
                   <div className="py-1 border-b border-slate-100 dark:border-[#29364A]">
-                    <span className="text-slate-500 block mb-0.5">Campaign Head Office Address:</span>
+                    <span className="text-slate-500 block mb-0.5">{ui("Campaign Head Office Address:")}</span>
                     <p className="text-slate-800 dark:text-slate-200 font-medium">
                       {candidate.officeAddress}, {candidate.city} - {candidate.pincode}
                     </p>
                   </div>
                   <div className="py-1 border-b border-slate-100 dark:border-[#29364A]">
-                    <span className="text-slate-500 block mb-0.5">Campaign Slogan:</span>
+                    <span className="text-slate-500 block mb-0.5">{ui("Campaign Slogan:")}</span>
                     <p className="text-amber-600 dark:text-amber-400 font-marathi font-bold">
-                      &ldquo;{candidate.slogan}&rdquo;
+                      {ui("“")}{candidate.slogan}{ui("”")}
                     </p>
                   </div>
                   <div className="flex justify-between py-1">
-                    <span className="text-slate-500">Public Slip Download:</span>
+                    <span className="text-slate-500">{ui("Public Slip Download:")}</span>
                     <a
                       href={candidate.publicSlipUrl}
                       target="_blank"
@@ -779,14 +781,14 @@ export default function CandidateControlPanelPage() {
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-bold text-slate-900 dark:text-[#F8FAFC]">
-                  Campaign Staff &amp; War Room Seats
+                  {ui("Campaign Staff & War Room Seats")}
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Users authorized to access this candidate&apos;s mobile and desktop portal
+                  {ui("Users authorized to access this candidate's mobile and desktop portal")}
                 </p>
               </div>
               <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-blue-50 text-[#1D61E0]">
-                4 of 10 Seats Used
+                {ui("4 of 10 Seats Used")}
               </span>
             </div>
 
@@ -800,10 +802,10 @@ export default function CandidateControlPanelPage() {
                 <div key={idx} className="py-3 flex items-center justify-between">
                   <div>
                     <div className="font-bold text-slate-900 dark:text-[#F8FAFC]">{user.name}</div>
-                    <div className="text-[11px] text-slate-500">{user.role} • {user.mobile}</div>
+                    <div className="text-[11px] text-slate-500">{ui(user.role)} • {user.mobile}</div>
                   </div>
                   <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700">
-                    {user.status}
+                    {ui(user.status)}
                   </span>
                 </div>
               ))}
@@ -816,25 +818,25 @@ export default function CandidateControlPanelPage() {
           <div className="bg-white dark:bg-[#151E2D] rounded-3xl p-6 border border-slate-200 dark:border-[#29364A] shadow-premium-xs space-y-6 text-xs">
             <div>
               <h3 className="text-sm font-bold text-slate-900 dark:text-[#F8FAFC]">
-                Electoral Geography &amp; Territorial Mapping
+                {ui("Electoral Geography & Territorial Mapping")}
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                Administrative constituency boundaries and enforced data partition scope
+                {ui("Administrative constituency boundaries and enforced data partition scope")}
               </p>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#0B101A] border border-slate-200 dark:border-[#29364A]">
-                <span className="text-slate-400 block text-[10.5px]">Assembly Constituency</span>
+                <span className="text-slate-400 block text-[10.5px]">{ui("Assembly Constituency")}</span>
                 <strong className="text-slate-900 dark:text-[#F8FAFC] text-sm block mt-0.5">{candidate.constituency}</strong>
               </div>
               <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#0B101A] border border-slate-200 dark:border-[#29364A]">
-                <span className="text-slate-400 block text-[10.5px]">Parent Parliamentary (PC)</span>
-                <strong className="text-slate-900 dark:text-[#F8FAFC] text-sm block mt-0.5">{candidate.pcName || "34 - Pune"}</strong>
+                <span className="text-slate-400 block text-[10.5px]">{ui("Parent Parliamentary (PC)")}</span>
+                <strong className="text-slate-900 dark:text-[#F8FAFC] text-sm block mt-0.5">{candidate.pcName || ui("34 - Pune")}</strong>
               </div>
               <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#0B101A] border border-slate-200 dark:border-[#29364A]">
-                <span className="text-slate-400 block text-[10.5px]">Mapped Booth Stations</span>
-                <strong className="text-slate-900 dark:text-[#F8FAFC] text-sm block mt-0.5">{candidate.totalBooths || 284} Polling Booths</strong>
+                <span className="text-slate-400 block text-[10.5px]">{ui("Mapped Booth Stations")}</span>
+                <strong className="text-slate-900 dark:text-[#F8FAFC] text-sm block mt-0.5">{candidate.totalBooths || 284} {ui("Polling Booths")}</strong>
               </div>
             </div>
 
@@ -847,60 +849,60 @@ export default function CandidateControlPanelPage() {
                   </div>
                   <div>
                     <h4 className="text-xs font-bold text-slate-900 dark:text-[#F8FAFC]">
-                      Electoral Data Partition &amp; Segregation Boundary
+                      {ui("Electoral Data Partition & Segregation Boundary")}
                     </h4>
                     <p className="text-[11px] text-slate-500">
-                      Enforced structured isolation preventing cross-constituency data leakage
+                      {ui("Enforced structured isolation preventing cross-constituency data leakage")}
                     </p>
                   </div>
                 </div>
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
                   <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                  {candidate.dataPartitioning?.isolationBoundaryStatus || "ENFORCED"}
+                  {candidate.dataPartitioning?.isolationBoundaryStatus || ui("ENFORCED")}
                 </span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs">
                 <div className="p-3 rounded-xl bg-white dark:bg-[#151E2D] border border-slate-200 dark:border-[#29364A]">
-                  <span className="text-slate-500 text-[11px]">Constituency Partition Key</span>
+                  <span className="text-slate-500 text-[11px]">{ui("Constituency Partition Key")}</span>
                   <div className="font-mono font-bold text-[#1D61E0] text-sm mt-0.5">
-                    {candidate.dataPartitioning?.constituencyPartitionKey || "MH-AC214-KOTHRUD"}
+                    {candidate.dataPartitioning?.constituencyPartitionKey || ui("MH-AC214-KOTHRUD")}
                   </div>
                 </div>
 
                 <div className="p-3 rounded-xl bg-white dark:bg-[#151E2D] border border-slate-200 dark:border-[#29364A]">
-                  <span className="text-slate-500 text-[11px]">Assigned Booth Range</span>
+                  <span className="text-slate-500 text-[11px]">{ui("Assigned Booth Range")}</span>
                   <div className="font-bold text-slate-900 dark:text-[#F8FAFC] text-sm mt-0.5">
-                    Booth #{candidate.dataPartitioning?.boothStart || 1} – #{candidate.dataPartitioning?.boothEnd || 284}
+                    {ui("Booth #")}{candidate.dataPartitioning?.boothStart || 1} – #{candidate.dataPartitioning?.boothEnd || 284}
                   </div>
                   <span className="text-[10px] text-emerald-600 font-bold">
-                    {candidate.dataPartitioning?.totalAssignedBooths || 284} Total Booths
+                    {candidate.dataPartitioning?.totalAssignedBooths || 284} {ui("Total Booths")}
                   </span>
                 </div>
 
                 <div className="p-3 rounded-xl bg-white dark:bg-[#151E2D] border border-slate-200 dark:border-[#29364A]">
-                  <span className="text-slate-500 text-[11px]">Partitioning Strategy</span>
+                  <span className="text-slate-500 text-[11px]">{ui("Partitioning Strategy")}</span>
                   <div className="font-bold text-slate-900 dark:text-[#F8FAFC] text-xs mt-0.5">
                     {candidate.dataPartitioning?.partitionStrategy === "FULL_CONSTITUENCY"
-                      ? "Full Constituency Roll"
+                      ? ui("Full Constituency Roll")
                       : candidate.dataPartitioning?.partitionStrategy === "CLUSTERED_BY_WARD"
-                      ? "Clustered by Ward"
-                      : "Prabhaag Segmented"}
+                      ? ui("Clustered by Ward")
+                      : ui("Prabhaag Segmented")}
                   </div>
                 </div>
 
                 <div className="p-3 rounded-xl bg-white dark:bg-[#151E2D] border border-slate-200 dark:border-[#29364A]">
-                  <span className="text-slate-500 text-[11px]">Electoral Roll Cap</span>
+                  <span className="text-slate-500 text-[11px]">{ui("Electoral Roll Cap")}</span>
                   <div className="font-bold text-slate-900 dark:text-[#F8FAFC] text-sm mt-0.5">
                     {(candidate.dataPartitioning?.electoralRollCap || 342150).toLocaleString()}
                   </div>
-                  <span className="text-[10px] text-slate-500">Max Voters Ingest</span>
+                  <span className="text-[10px] text-slate-500">{ui("Max Voters Ingest")}</span>
                 </div>
               </div>
 
               <div className="pt-1">
                 <span className="text-xs font-bold text-slate-700 dark:text-[#94A3B8] block mb-2">
-                  Designated Campaign Segments &amp; Access Wings:
+                  {ui("Designated Campaign Segments & Access Wings:")}
                 </span>
                 <div className="flex flex-wrap gap-2">
                   {(
@@ -930,17 +932,17 @@ export default function CandidateControlPanelPage() {
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-bold text-slate-900 dark:text-[#F8FAFC]">
-                  Franchise Subscription &amp; Add-on Modules
+                  {ui("Franchise Subscription & Add-on Modules")}
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Official commercial license parameters published on central price book
+                  {ui("Official commercial license parameters published on central price book")}
                 </p>
               </div>
               <div className="flex items-center gap-2">
                 {candidate.hasAi && (
                   <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-purple-100 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300 flex items-center gap-1">
                     <Sparkles className="w-3 h-3" />
-                    AI Mode Active
+                    {ui("AI Mode Active")}
                   </span>
                 )}
                 <Badge variant="success" size="md">
@@ -952,58 +954,58 @@ export default function CandidateControlPanelPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#0B101A] border border-slate-200 dark:border-[#29364A] space-y-2">
                 <span className="text-slate-400 block font-bold uppercase tracking-wider text-[10px]">
-                  Subscription Status &amp; License
+                  {ui("Subscription Status & License")}
                 </span>
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Plan Code:</span>
+                  <span className="text-slate-500">{ui("Plan Code:")}</span>
                   <span className="font-mono font-bold text-[#1D61E0]">{candidate.subscriptionPlan}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Validity Period:</span>
+                  <span className="text-slate-500">{ui("Validity Period:")}</span>
                   <span className="font-medium text-slate-800 dark:text-slate-200 flex items-center gap-1">
                     <Calendar className="w-3 h-3 text-[#1D61E0]" />
                     <span>
                       {candidate.subscriptionPlan.startsWith("ELECTION")
-                        ? "Election End Date + 15 Days Grace Period"
+                        ? ui("Election End Date + 15 Days Grace Period")
                         : candidate.subscriptionPlan.startsWith("OFFICE_12M")
-                        ? "12 Months Continuous Office License"
+                        ? ui("12 Months Continuous Office License")
                         : candidate.subscriptionPlan.startsWith("OFFICE_6M")
-                        ? "6 Months Continuous Office License"
-                        : "Strict 5-Day Evaluation Window"}
+                        ? ui("6 Months Continuous Office License")
+                        : ui("Strict 5-Day Evaluation Window")}
                     </span>
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Expires At:</span>
+                  <span className="text-slate-500">{ui("Expires At:")}</span>
                   <strong className="text-emerald-600 font-semibold">{candidate.subscriptionExpiresAt}</strong>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Account Type:</span>
+                  <span className="text-slate-500">{ui("Account Type:")}</span>
                   <span className="font-bold text-slate-800 dark:text-slate-200">{candidate.accountType}</span>
                 </div>
               </div>
 
               <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#0B101A] border border-slate-200 dark:border-[#29364A] space-y-2">
                 <span className="text-slate-400 block font-bold uppercase tracking-wider text-[10px]">
-                  Enabled Modules &amp; Entitlements
+                  {ui("Enabled Modules & Entitlements")}
                 </span>
                 <div className="space-y-1.5 text-slate-700 dark:text-[#94A3B8]">
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-                    <span>Voter Roll PDF Generation &amp; Family Chits</span>
+                    <span>{ui("Voter Roll PDF Generation & Family Chits")}</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-                    <span>Excel Export &amp; Custom Demographic Filters</span>
+                    <span>{ui("Excel Export & Custom Demographic Filters")}</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-                    <span>Structured Electoral Data Segregation by Booth Range</span>
+                    <span>{ui("Structured Electoral Data Segregation by Booth Range")}</span>
                   </div>
                   {candidate.hasAi && (
                     <div className="flex items-center gap-2 text-purple-700 dark:text-purple-300 font-medium">
                       <Sparkles className="w-4 h-4 text-purple-600 shrink-0" />
-                      <span>AI Family Grouping, Voice Caller DID &amp; Predictive Sentiment</span>
+                      <span>{ui("AI Family Grouping, Voice Caller DID & Predictive Sentiment")}</span>
                     </div>
                   )}
                 </div>
@@ -1016,10 +1018,10 @@ export default function CandidateControlPanelPage() {
         {activeTab === "enquiries" && (
           <div className="bg-white dark:bg-[#151E2D] rounded-3xl p-6 border border-slate-200 dark:border-[#29364A] shadow-premium-xs space-y-4 text-xs">
             <h3 className="text-sm font-bold text-slate-900 dark:text-[#F8FAFC]">
-              Generated Service Enquiries ({candidateEnquiries.length})
+              {ui("Generated Service Enquiries (")}{candidateEnquiries.length})
             </h3>
             {candidateEnquiries.length === 0 ? (
-              <p className="text-slate-400 italic">No enquiries logged for this candidate.</p>
+              <p className="text-slate-400 italic">{ui("No enquiries logged for this candidate.")}</p>
             ) : (
               <div className="divide-y divide-slate-100 dark:divide-slate-800">
                 {candidateEnquiries.map((enq) => (
@@ -1046,21 +1048,21 @@ export default function CandidateControlPanelPage() {
               <div>
                 <h3 className="text-sm font-bold text-slate-900 dark:text-[#F8FAFC] flex items-center gap-2">
                   <ShieldCheck className="w-4 h-4 text-[#1D61E0]" />
-                  <span>Candidate &amp; Staff Access Control</span>
+                  <span>{ui("Candidate & Staff Access Control")}</span>
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-[#94A3B8] mt-0.5">
-                  Toggle module permissions for {candidate.name}&apos;s candidate admin and war room staff accounts
+                  {ui("Toggle module permissions for")} {candidate.name}{ui("'s candidate admin and war room staff accounts")}
                 </p>
               </div>
               <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold bg-blue-50 dark:bg-blue-950/50 text-[#1D61E0] dark:text-[#38BDF8] border border-blue-200 dark:border-blue-900 self-start sm:self-auto">
-                {Object.values(accessPermissions).filter(Boolean).length} of 6 Permissions Enabled
+                {Object.values(accessPermissions).filter(Boolean).length} {ui("of 6 Permissions Enabled")}
               </span>
             </div>
 
             {permissionsSaved && (
               <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-800 dark:text-emerald-300 flex items-center gap-2">
                 <Check className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span className="font-bold">Access permissions saved and applied for {candidate.name}!</span>
+                <span className="font-bold">{ui("Access permissions saved and applied for")} {candidate.name}!</span>
               </div>
             )}
 
@@ -1133,7 +1135,7 @@ export default function CandidateControlPanelPage() {
                               : "bg-slate-200/80 text-slate-600 dark:bg-[#1B2638] dark:text-[#94A3B8]"
                           }`}
                         >
-                          {enabled ? "Allowed" : "Restricted"}
+                          {enabled ? ui("Allowed") : ui("Restricted")}
                         </span>
                       </div>
                       <p className="text-[11px] text-slate-500 dark:text-[#94A3B8] mt-1">
@@ -1147,7 +1149,7 @@ export default function CandidateControlPanelPage() {
 
             <div className="pt-3 border-t border-slate-100 dark:border-[#29364A] flex flex-wrap items-center justify-between gap-3">
               <span className="text-[11px] text-slate-500 dark:text-[#94A3B8]">
-                Changes apply to candidate ID <strong className="font-mono text-slate-700 dark:text-slate-200">{candidate.id}</strong> upon saving.
+                {ui("Changes apply to candidate ID")} <strong className="font-mono text-slate-700 dark:text-slate-200">{candidate.id}</strong> {ui("upon saving.")}
               </span>
               <button
                 type="button"
@@ -1162,7 +1164,7 @@ export default function CandidateControlPanelPage() {
                 className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-[#1D61E0] hover:bg-blue-600 dark:hover:bg-[#2563EB] shadow-premium-xs transition cursor-pointer active:scale-[0.98]"
               >
                 <Check className="w-4 h-4" />
-                <span>Save Permissions</span>
+                <span>{ui("Save Permissions")}</span>
               </button>
             </div>
           </div>

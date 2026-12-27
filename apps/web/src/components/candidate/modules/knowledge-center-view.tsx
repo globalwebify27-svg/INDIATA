@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useCallback, useEffect, useState } from "react";
 import {
   BookOpen,
@@ -53,6 +54,7 @@ export function KnowledgeCenterView({
 }: {
   portalMode?: "CANDIDATE" | "KARYAKARTA" | "SUPER_ADMIN";
 }) {
+  const ui = useUiText("candidateDashboard");
   const { showToast } = useToast();
   const [resources, setResources] = useState<KnowledgeResourceItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -92,13 +94,13 @@ export function KnowledgeCenterView({
     } catch (err) {
       showToast(
         "error",
-        "Knowledge Center Error",
+        ui("Knowledge Center Error"),
         err instanceof Error ? err.message : "Failed to load legal guides",
       );
     } finally {
       setLoading(false);
     }
-  }, [tier, category, officialOnly, search, showToast]);
+  }, [tier, category, officialOnly, search, showToast, ui]);
 
   useEffect(() => {
     loadResources();
@@ -169,7 +171,7 @@ export function KnowledgeCenterView({
           method: "PATCH",
           body: JSON.stringify(payload),
         });
-        showToast("success", "Resource Updated", "Knowledge Center entry updated across portals.");
+        showToast("success", ui("Resource Updated"), ui("Knowledge Center entry updated across portals."));
       } else {
         await apiFetch("/knowledge-center", {
           method: "POST",
@@ -177,7 +179,7 @@ export function KnowledgeCenterView({
         });
         showToast(
           "success",
-          "Resource Added",
+          ui("Resource Added"),
           portalMode === "SUPER_ADMIN"
             ? "Published globally to all Candidate portals."
             : "Guide/form added to Knowledge Center.",
@@ -187,24 +189,24 @@ export function KnowledgeCenterView({
       setEditingResourceId(null);
       await loadResources();
     } catch (err) {
-      showToast("error", "Save Failed", err instanceof Error ? err.message : "Error");
+      showToast("error", ui("Save Failed"), err instanceof Error ? err.message : "Error");
     }
   };
 
   const handleDeleteResource = async (item: KnowledgeResourceItem) => {
     if (typeof window !== "undefined") {
-      const ok = window.confirm(`Remove "${item.title}" from the Knowledge Center?`);
+      const ok = window.confirm(ui("Remove \"") + String(item.title) + ui("\" from the Knowledge Center?"));
       if (!ok) return;
     }
     try {
       await apiFetch(`/knowledge-center/${encodeURIComponent(item.id)}`, {
         method: "DELETE",
       });
-      showToast("info", "Resource Removed", `"${item.title}" removed from Knowledge Center.`);
+      showToast("info", ui("Resource Removed"), "\"" + String(item.title) + ui("\" removed from Knowledge Center."));
       if (selectedResource?.id === item.id) setSelectedResource(null);
       await loadResources();
     } catch (err) {
-      showToast("error", "Delete Failed", err instanceof Error ? err.message : "Error");
+      showToast("error", ui("Delete Failed"), err instanceof Error ? err.message : "Error");
     }
   };
 
@@ -216,13 +218,13 @@ export function KnowledgeCenterView({
           <div className="flex items-center gap-2">
             <BookOpen className="w-5 h-5 text-indigo-500" />
             <h1 className="text-xl font-extrabold text-slate-900 dark:text-white">
-              Candidate Knowledge Center & Official ECI Forms Hub
+              {ui("Candidate Knowledge Center & Official ECI Forms Hub")}
             </h1>
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
             {portalMode === "SUPER_ADMIN"
-              ? "Publish, edit, or remove Official ECI Forms, Circulars, and Election Blogs. All Super Admin entries are visible to every Candidate office."
-              : "One-click access to Nomination papers, Affidavits, Form 6/7/8, Booth Agent letters, Rally/Vehicle permissions, MCC rules & Counting checklists."}
+              ? ui("Publish, edit, or remove Official ECI Forms, Circulars, and Election Blogs. All Super Admin entries are visible to every Candidate office.")
+              : ui("One-click access to Nomination papers, Affidavits, Form 6/7/8, Booth Agent letters, Rally/Vehicle permissions, MCC rules & Counting checklists.")}
           </p>
         </div>
 
@@ -233,7 +235,7 @@ export function KnowledgeCenterView({
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer self-start shrink-0"
           >
             <Plus className="w-4 h-4" />
-            Add Form / Blog / Circular
+            {ui("Add Form / Blog / Circular")}
           </button>
         )}
       </div>
@@ -251,7 +253,7 @@ export function KnowledgeCenterView({
                 : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-indigo-400"
             }`}
           >
-            {t.label}
+            {ui(t.label)}
           </button>
         ))}
       </div>
@@ -263,7 +265,7 @@ export function KnowledgeCenterView({
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search Form 26, Form 7, MCC, counting, rally permission..."
+            placeholder={ui("Search Form 26, Form 7, MCC, counting, rally permission...")}
             className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
           />
         </div>
@@ -272,7 +274,7 @@ export function KnowledgeCenterView({
           onChange={(e) => setCategory(e.target.value)}
           className="px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
         >
-          <option value="">All Categories</option>
+          <option value="">{ui("All Categories")}</option>
           {Object.entries(CATEGORIES).map(([k, label]) => (
             <option key={k} value={k}>
               {label}
@@ -285,18 +287,18 @@ export function KnowledgeCenterView({
             checked={officialOnly}
             onChange={(e) => setOfficialOnly(e.target.checked)}
           />
-          Official Forms Only
+          {ui("Official Forms Only")}
         </label>
       </div>
 
       {/* Cards Grid */}
       {loading ? (
         <div className="p-10 text-center text-xs text-slate-500 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800">
-          Loading Knowledge Center repository...
+          {ui("Loading Knowledge Center repository...")}
         </div>
       ) : resources.length === 0 ? (
         <div className="p-10 text-center text-xs text-slate-500 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800">
-          No forms or playbooks match your current filter.
+          {ui("No forms or playbooks match your current filter.")}
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -333,7 +335,7 @@ export function KnowledgeCenterView({
               <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
                 <span className="text-[10px] font-bold text-slate-500 inline-flex items-center gap-1">
                   <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-                  {item.electionTier === "ALL" ? "All Tiers" : item.electionTier}
+                  {item.electionTier === "ALL" ? ui("All Tiers") : item.electionTier}
                 </span>
 
                 <div className="flex items-center gap-1.5">
@@ -342,7 +344,7 @@ export function KnowledgeCenterView({
                       <button
                         type="button"
                         onClick={() => openEditModal(item)}
-                        title="Edit resource"
+                        title={ui("Edit resource")}
                         className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
                       >
                         <Edit3 className="w-3.5 h-3.5" />
@@ -350,7 +352,7 @@ export function KnowledgeCenterView({
                       <button
                         type="button"
                         onClick={() => handleDeleteResource(item)}
-                        title="Remove resource"
+                        title={ui("Remove resource")}
                         className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-rose-200 dark:border-rose-800/40 text-[11px] font-bold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -363,7 +365,7 @@ export function KnowledgeCenterView({
                     className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5" />
-                    Form/Guide
+                    {ui("Form/Guide")}
                   </button>
                   <button
                     type="button"
@@ -371,7 +373,7 @@ export function KnowledgeCenterView({
                     className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold cursor-pointer"
                   >
                     <FileText className="w-3.5 h-3.5" />
-                    Open
+                    {ui("Open")}
                   </button>
                 </div>
               </div>
@@ -418,7 +420,7 @@ export function KnowledgeCenterView({
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold"
                 >
                   <ExternalLink className="w-3.5 h-3.5" />
-                  Official Portal Link
+                  {ui("Official Portal Link")}
                 </a>
               )}
               <button
@@ -427,7 +429,7 @@ export function KnowledgeCenterView({
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
-                Download Playbook / Form
+                {ui("Download Playbook / Form")}
               </button>
             </div>
           </div>
@@ -444,8 +446,8 @@ export function KnowledgeCenterView({
             <div className="flex items-center justify-between">
               <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
                 {editingResourceId
-                  ? "Edit Form / Blog / Circular"
-                  : "Add Election Form, Blog or Circular"}
+                  ? ui("Edit Form / Blog / Circular")
+                  : ui("Add Election Form, Blog or Circular")}
               </h3>
               <button type="button" onClick={() => setShowAddModal(false)}>
                 <X className="w-4 h-4 text-slate-400" />
@@ -453,14 +455,14 @@ export function KnowledgeCenterView({
             </div>
             {portalMode === "SUPER_ADMIN" && (
               <p className="text-[11px] px-3 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 font-semibold">
-                Published globally — visible across all Candidate portals.
+                {ui("Published globally — visible across all Candidate portals.")}
               </p>
             )}
             <input
               required
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
-              placeholder="Title (e.g. Form 2B or Booth Strategy Blog) *"
+              placeholder={ui("Title (e.g. Form 2B or Booth Strategy Blog) *")}
               className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
             />
             <div className="grid grid-cols-2 gap-3 text-xs">
@@ -482,7 +484,7 @@ export function KnowledgeCenterView({
               >
                 {TIERS.map((t) => (
                   <option key={t.key} value={t.key}>
-                    {t.label}
+                    {ui(t.label)}
                   </option>
                 ))}
               </select>
@@ -491,7 +493,7 @@ export function KnowledgeCenterView({
               <input
                 value={newFormCode}
                 onChange={(e) => setNewFormCode(e.target.value)}
-                placeholder="Form / Blog Code (e.g. FORM-2B)"
+                placeholder={ui("Form / Blog Code (e.g. FORM-2B)")}
                 className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
               />
               <label className="inline-flex items-center gap-2 font-semibold">
@@ -500,20 +502,20 @@ export function KnowledgeCenterView({
                   checked={newIsOfficial}
                   onChange={(e) => setNewIsOfficial(e.target.checked)}
                 />
-                Mark as Official Form
+                {ui("Mark as Official Form")}
               </label>
             </div>
             <input
               value={newFileUrl}
               onChange={(e) => setNewFileUrl(e.target.value)}
-              placeholder="Optional PDF / External Attachment URL"
+              placeholder={ui("Optional PDF / External Attachment URL")}
               className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
             />
             <input
               required
               value={newSummary}
               onChange={(e) => setNewSummary(e.target.value)}
-              placeholder="Short summary *"
+              placeholder={ui("Short summary *")}
               className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
             />
             <textarea
@@ -521,7 +523,7 @@ export function KnowledgeCenterView({
               rows={4}
               value={newContent}
               onChange={(e) => setNewContent(e.target.value)}
-              placeholder="Step-by-step instructions, blog body, or checklist text *"
+              placeholder={ui("Step-by-step instructions, blog body, or checklist text *")}
               className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
             />
             <div className="flex justify-end gap-2">
@@ -530,13 +532,13 @@ export function KnowledgeCenterView({
                 onClick={() => setShowAddModal(false)}
                 className="px-4 py-2 text-xs font-bold rounded-xl border border-slate-200 dark:border-slate-700"
               >
-                Cancel
+                {ui("Cancel")}
               </button>
               <button
                 type="submit"
                 className="px-4 py-2 text-xs font-bold rounded-xl bg-indigo-600 text-white hover:bg-indigo-700"
               >
-                {editingResourceId ? "Save Changes" : "Publish Resource"}
+                {editingResourceId ? ui("Save Changes") : ui("Publish Resource")}
               </button>
             </div>
           </form>

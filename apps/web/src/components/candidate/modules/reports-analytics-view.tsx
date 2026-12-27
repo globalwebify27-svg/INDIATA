@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState, useMemo } from "react";
 import {
   Search,
@@ -350,6 +351,7 @@ const REPORT_MODULES: ReportModuleGroup[] = [
 ];
 
 export function ReportsAnalyticsView() {
+  const ui = useUiText("candidateDashboard");
   const { showToast } = useToast();
   const { user } = useAuth();
   const allowExcelExport =
@@ -412,7 +414,7 @@ export function ReportsAnalyticsView() {
     setDateRangeFilter("All Time");
     setDefaultFormat("EXCEL");
     setSelectedModule("ALL");
-    showToast("info", "Filters Reset", "All global report filters restored to defaults.");
+    showToast("info", ui("Filters Reset"), ui("All global report filters restored to defaults."));
   };
 
   const handlePreview = (rep: ReportRowConfig) => {
@@ -466,8 +468,8 @@ export function ReportsAnalyticsView() {
 
     showToast(
       "success",
-      `${format} Downloaded`,
-      `Saved ${fileName} with active filters (${dataset.rows.length} rows).`
+      String(format) + " " + ui("Downloaded"),
+      ui("Saved") + " " + String(fileName) + " " + ui("with active filters (") + String(dataset.rows.length) + " " + ui("rows).")
     );
   };
 
@@ -477,10 +479,10 @@ export function ReportsAnalyticsView() {
       <div className="bg-white dark:bg-[#151E2D] rounded-2xl border border-slate-200 dark:border-[#29364A] p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="text-xl md:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-            Reports &amp; Exports
+            {ui("Reports & Exports")}
           </h1>
           <p className="text-xs text-slate-500 dark:text-[#94A3B8] mt-0.5">
-            Select global filters below and download any portal report in PDF, Excel, or Word (.docx) in one click.
+            {ui("Select global filters below and download any portal report in PDF, Excel, or Word (.docx) in one click.")}
           </p>
         </div>
 
@@ -490,7 +492,7 @@ export function ReportsAnalyticsView() {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search report name..."
+            placeholder={ui("Search report name...")}
             className="w-full pl-10 pr-8 py-2.5 rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50/70 dark:bg-[#0B101A] text-xs font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
           {searchQuery && (
@@ -510,7 +512,7 @@ export function ReportsAnalyticsView() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end text-xs">
           <div className="lg:col-span-2">
             <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-              Prabhaag / Ward
+              {ui("Prabhaag / Ward")}
             </label>
             <select
               value={prabhaagFilter}
@@ -519,7 +521,7 @@ export function ReportsAnalyticsView() {
             >
               {PRABHAAG_OPTIONS.map((opt) => (
                 <option key={opt} value={opt}>
-                  {opt}
+                  {ui(opt)}
                 </option>
               ))}
             </select>
@@ -527,7 +529,7 @@ export function ReportsAnalyticsView() {
 
           <div className="lg:col-span-2">
             <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-              Polling Booth
+              {ui("Polling Booth")}
             </label>
             <select
               value={boothFilter}
@@ -536,7 +538,7 @@ export function ReportsAnalyticsView() {
             >
               {BOOTH_OPTIONS.map((opt) => (
                 <option key={opt} value={opt}>
-                  {opt}
+                  {ui(opt)}
                 </option>
               ))}
             </select>
@@ -544,7 +546,7 @@ export function ReportsAnalyticsView() {
 
           <div className="lg:col-span-2">
             <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-              Karyakarta / User
+              {ui("Karyakarta / User")}
             </label>
             <select
               value={karyakartaFilter}
@@ -553,7 +555,7 @@ export function ReportsAnalyticsView() {
             >
               {KARYAKARTA_OPTIONS.map((opt) => (
                 <option key={opt} value={opt}>
-                  {opt}
+                  {ui(opt)}
                 </option>
               ))}
             </select>
@@ -561,7 +563,7 @@ export function ReportsAnalyticsView() {
 
           <div className="lg:col-span-2">
             <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-              Date / Time Range
+              {ui("Date / Time Range")}
             </label>
             <select
               value={dateRangeFilter}
@@ -570,7 +572,7 @@ export function ReportsAnalyticsView() {
             >
               {DATE_RANGE_OPTIONS.map((opt) => (
                 <option key={opt} value={opt}>
-                  {opt}
+                  {ui(opt)}
                 </option>
               ))}
             </select>
@@ -579,7 +581,7 @@ export function ReportsAnalyticsView() {
           <div className="lg:col-span-4 flex flex-wrap items-end justify-between gap-2">
             <div className="flex-1 min-w-[240px]">
               <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-                Default Export Format
+                {ui("Default Export Format")}
               </label>
               <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-[#0B101A] border border-slate-200 dark:border-[#29364A] w-full">
                 {(
@@ -612,7 +614,7 @@ export function ReportsAnalyticsView() {
               className="px-3 py-2 rounded-xl text-xs font-bold text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 inline-flex items-center gap-1.5 cursor-pointer shrink-0"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              <span>Reset Filters</span>
+              <span>{ui("Reset Filters")}</span>
             </button>
           </div>
         </div>
@@ -629,7 +631,7 @@ export function ReportsAnalyticsView() {
               : "bg-white dark:bg-[#151E2D] text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-[#29364A] hover:bg-slate-50"
           }`}
         >
-          All Modules ({REPORT_MODULES.length})
+          {ui("All Modules (")}{REPORT_MODULES.length})
         </button>
 
         {REPORT_MODULES.map((grp) => (
@@ -643,7 +645,7 @@ export function ReportsAnalyticsView() {
                 : "bg-white dark:bg-[#151E2D] text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-[#29364A] hover:bg-slate-50"
             }`}
           >
-            {grp.pillLabel}
+            {ui(grp.pillLabel)}
           </button>
         ))}
       </div>
@@ -665,7 +667,7 @@ export function ReportsAnalyticsView() {
                 </p>
               </div>
               <span className="text-[11px] font-bold text-slate-400 shrink-0">
-                {group.reports.length} {group.reports.length === 1 ? "Report" : "Reports"}
+                {group.reports.length} {group.reports.length === 1 ? ui("Report") : ui("Reports")}
               </span>
             </div>
 
@@ -705,7 +707,7 @@ export function ReportsAnalyticsView() {
                     <button
                       type="button"
                       onClick={() => handlePreview(rep)}
-                      title="Preview filtered report"
+                      title={ui("Preview filtered report")}
                       className="p-2 rounded-lg border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-slate-600 dark:text-slate-300 hover:bg-slate-100 hover:text-blue-600 cursor-pointer transition-colors"
                     >
                       <Eye className="w-3.5 h-3.5" />
@@ -724,7 +726,7 @@ export function ReportsAnalyticsView() {
                         }`}
                       >
                         <FileSpreadsheet className="w-3.5 h-3.5" />
-                        <span>{defaultFormat === "CSV" ? "CSV" : "Excel"}</span>
+                        <span>{defaultFormat === "CSV" ? ui("CSV") : ui("Excel")}</span>
                       </button>
                     )}
 
@@ -739,7 +741,7 @@ export function ReportsAnalyticsView() {
                         }`}
                       >
                         <FileText className="w-3.5 h-3.5" />
-                        <span>PDF</span>
+                        <span>{ui("PDF")}</span>
                       </button>
                     )}
 
@@ -753,7 +755,7 @@ export function ReportsAnalyticsView() {
                       }`}
                     >
                       <FileType2 className="w-3.5 h-3.5" />
-                      <span>Doc</span>
+                      <span>{ui("Doc")}</span>
                     </button>
                   </div>
                 </div>
@@ -764,7 +766,7 @@ export function ReportsAnalyticsView() {
 
         {visibleModuleGroups.length === 0 && (
           <div className="bg-white dark:bg-[#151E2D] rounded-2xl border border-slate-200 dark:border-[#29364A] p-10 text-center text-xs text-slate-500">
-            No reports matched &ldquo;{searchQuery}&rdquo;. Try clearing your search or resetting filters.
+            {ui("No reports matched “")}{searchQuery}{ui("”. Try clearing your search or resetting filters.")}
           </div>
         )}
       </div>
@@ -821,7 +823,7 @@ export function ReportsAnalyticsView() {
                         colSpan={previewDataset.headers.length}
                         className="py-8 text-center text-slate-400"
                       >
-                        No records match the currently selected Prabhaag / Booth / Karyakarta filters.
+                        {ui("No records match the currently selected Prabhaag / Booth / Karyakarta filters.")}
                       </td>
                     </tr>
                   )}
@@ -831,7 +833,7 @@ export function ReportsAnalyticsView() {
 
             <div className="px-6 py-3.5 border-t border-slate-100 dark:border-[#29364A] bg-slate-50/70 dark:bg-[#0B101A] flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="text-slate-500">
-                Showing {previewDataset.rows.length} filtered record(s) &bull; Audit logged on export
+                {ui("Showing")} {previewDataset.rows.length} {ui("filtered record(s) • Audit logged on export")}
               </span>
               <div className="flex items-center gap-2">
                 <button
@@ -840,7 +842,7 @@ export function ReportsAnalyticsView() {
                   className="px-4 py-2 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white font-bold inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  <span>Download {defaultFormat}</span>
+                  <span>{ui("Download")} {defaultFormat}</span>
                 </button>
               </div>
             </div>

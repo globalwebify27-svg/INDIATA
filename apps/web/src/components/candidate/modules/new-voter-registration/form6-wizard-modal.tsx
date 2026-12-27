@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useEffect, useState } from "react";
 import {
   X,
@@ -291,6 +292,7 @@ export function Form6WizardModal({
   onClose,
   onSubmit,
 }: Form6WizardModalProps) {
+  const ui = useUiText("voters");
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [form, setForm] = useState<Form6WizardPayload>(() =>
     emptyPayload(initialDraft)
@@ -462,10 +464,10 @@ export function Form6WizardModal({
       <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900 flex items-center justify-between gap-3">
         <div>
           <h2 className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
-            Add New Voter &mdash; Form 6
+            {ui("Add New Voter — Form 6")}
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Complete Indian Voter Registration Form 6
+            {ui("Complete Indian Voter Registration Form 6")}
           </p>
         </div>
         {!embedded && onClose && (
@@ -483,15 +485,15 @@ export function Form6WizardModal({
       <div className="px-6 py-3.5 border-b border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900">
         <div className="flex items-center justify-between text-xs font-bold mb-2">
           <span className="text-blue-600">
-            Step {step} of 3:{" "}
+            {ui("Step")} {step} {ui("of 3:")}{" "}
             {step === 1
-              ? "Personal & Contact Information"
+              ? ui("Personal & Contact Information")
               : step === 2
-              ? "Residential Address & Additional Details"
-              : "Document Uploads"}
+              ? ui("Residential Address & Additional Details")
+              : ui("Document Uploads")}
           </span>
           <span className="text-[11px] text-slate-400">
-            {Math.round((step / 3) * 100)}% complete
+            {Math.round((step / 3) * 100)}{ui("% complete")}
           </span>
         </div>
         <div className="grid grid-cols-3 gap-2">
@@ -524,7 +526,7 @@ export function Form6WizardModal({
                     : "text-slate-400"
                 }`}
               >
-                {s.label}
+                {ui(s.label)}
               </span>
             </button>
           ))}
@@ -546,7 +548,7 @@ export function Form6WizardModal({
             <div>
               <div className="flex items-center justify-between mb-1.5">
                 <label className="font-bold text-slate-700 dark:text-slate-300">
-                  Full Name (English) *
+                  {ui("Full Name (English) *")}
                 </label>
                 <button
                   type="button"
@@ -554,27 +556,27 @@ export function Form6WizardModal({
                   className="inline-flex items-center gap-1 text-[11px] font-bold text-violet-600 hover:underline cursor-pointer"
                 >
                   <Sparkles className="w-3 h-3" />
-                  <span>Auto-Transliterate to Official Language</span>
+                  <span>{ui("Auto-Transliterate to Official Language")}</span>
                 </button>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 <input
                   type="text"
-                  placeholder="First Name *"
+                  placeholder={ui("First Name *")}
                   value={form.firstNameEn}
                   onChange={(e) => updateField("firstNameEn", e.target.value)}
                   className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-medium"
                 />
                 <input
                   type="text"
-                  placeholder="Middle Name"
+                  placeholder={ui("Middle Name")}
                   value={form.middleNameEn}
                   onChange={(e) => updateField("middleNameEn", e.target.value)}
                   className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-medium"
                 />
                 <input
                   type="text"
-                  placeholder="Surname *"
+                  placeholder={ui("Surname *")}
                   value={form.lastNameEn}
                   onChange={(e) => updateField("lastNameEn", e.target.value)}
                   className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-medium"
@@ -585,7 +587,7 @@ export function Form6WizardModal({
             {/* Full Name State Official Language */}
             <div>
               <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                Full Name (State Official Language &mdash; मराठी / हिन्दी)
+                {ui("Full Name (State Official Language — मराठी / हिन्दी)")}
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 <input
@@ -615,7 +617,7 @@ export function Form6WizardModal({
             {/* Relative's Details */}
             <div>
               <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                Relative&apos;s Details *
+                {ui("Relative's Details *")}
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 <select
@@ -623,21 +625,21 @@ export function Form6WizardModal({
                   onChange={(e) => updateField("relativeType", e.target.value)}
                   className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-semibold"
                 >
-                  <option value="Father">Father</option>
-                  <option value="Mother">Mother</option>
-                  <option value="Husband">Husband</option>
-                  <option value="Legal Guardian">Legal Guardian</option>
+                  <option value="Father">{ui("Father")}</option>
+                  <option value="Mother">{ui("Mother")}</option>
+                  <option value="Husband">{ui("Husband")}</option>
+                  <option value="Legal Guardian">{ui("Legal Guardian")}</option>
                 </select>
                 <input
                   type="text"
-                  placeholder="Relative's Full Name *"
+                  placeholder={ui("Relative's Full Name *")}
                   value={form.relativeName}
                   onChange={(e) => updateField("relativeName", e.target.value)}
                   className="sm:col-span-2 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-medium"
                 />
               </div>
               <p className="text-[11px] text-slate-400 mt-1">
-                Husband&apos;s name preferred for married female applicants.
+                {ui("Husband's name preferred for married female applicants.")}
               </p>
             </div>
 
@@ -645,7 +647,7 @@ export function Form6WizardModal({
             <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
               <div>
                 <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Date of Birth (Age &ge; 18) *
+                  {ui("Date of Birth (Age ≥ 18) *")}
                 </label>
                 <input
                   type="date"
@@ -656,11 +658,11 @@ export function Form6WizardModal({
               </div>
               <div>
                 <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Birth Village / Town
+                  {ui("Birth Village / Town")}
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g., Pune"
+                  placeholder={ui("e.g., Pune")}
                   value={form.birthVillage}
                   onChange={(e) => updateField("birthVillage", e.target.value)}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
@@ -668,11 +670,11 @@ export function Form6WizardModal({
               </div>
               <div>
                 <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Birth District
+                  {ui("Birth District")}
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g., Pune"
+                  placeholder={ui("e.g., Pune")}
                   value={form.birthDistrict}
                   onChange={(e) => updateField("birthDistrict", e.target.value)}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
@@ -680,11 +682,11 @@ export function Form6WizardModal({
               </div>
               <div>
                 <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Birth State
+                  {ui("Birth State")}
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g., Maharashtra"
+                  placeholder={ui("e.g., Maharashtra")}
                   value={form.birthState}
                   onChange={(e) => updateField("birthState", e.target.value)}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
@@ -695,7 +697,7 @@ export function Form6WizardModal({
             {/* Gender */}
             <div>
               <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                Gender *
+                {ui("Gender *")}
               </label>
               <div className="grid grid-cols-3 gap-2.5">
                 {["Male", "Female", "Third Gender"].map((g) => (
@@ -714,7 +716,7 @@ export function Form6WizardModal({
                       onChange={() => updateField("gender", g)}
                       className="accent-blue-600"
                     />
-                    <span>{g}</span>
+                    <span>{ui(g)}</span>
                   </label>
                 ))}
               </div>
@@ -724,7 +726,7 @@ export function Form6WizardModal({
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <div>
                 <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Mobile Number (10 digits) *
+                  {ui("Mobile Number (10 digits) *")}
                 </label>
                 <input
                   type="tel"
@@ -736,11 +738,11 @@ export function Form6WizardModal({
               </div>
               <div>
                 <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Email ID
+                  {ui("Email ID")}
                 </label>
                 <input
                   type="email"
-                  placeholder="applicant@email.com"
+                  placeholder={ui("applicant@email.com")}
                   value={form.email}
                   onChange={(e) => updateField("email", e.target.value)}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
@@ -748,7 +750,7 @@ export function Form6WizardModal({
               </div>
               <div>
                 <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Contact Belongs To
+                  {ui("Contact Belongs To")}
                 </label>
                 <div className="grid grid-cols-2 gap-2">
                   {["Self", "Relative"].map((who) => (
@@ -762,7 +764,7 @@ export function Form6WizardModal({
                           : "border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600"
                       }`}
                     >
-                      {who}
+                      {ui(who)}
                     </button>
                   ))}
                 </div>
@@ -776,33 +778,33 @@ export function Form6WizardModal({
             {/* Present Residential Address */}
             <div>
               <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                Present Residential Address *
+                {ui("Present Residential Address *")}
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <input
                   type="text"
-                  placeholder="House / Flat No. *"
+                  placeholder={ui("House / Flat No. *")}
                   value={form.houseNo}
                   onChange={(e) => updateField("houseNo", e.target.value)}
                   className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
                 />
                 <input
                   type="text"
-                  placeholder="Street / Locality"
+                  placeholder={ui("Street / Locality")}
                   value={form.streetLocality}
                   onChange={(e) => updateField("streetLocality", e.target.value)}
                   className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
                 />
                 <input
                   type="text"
-                  placeholder="Town / Village *"
+                  placeholder={ui("Town / Village *")}
                   value={form.townVillage}
                   onChange={(e) => updateField("townVillage", e.target.value)}
                   className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
                 />
                 <input
                   type="text"
-                  placeholder="PIN Code (6 digits)"
+                  placeholder={ui("PIN Code (6 digits)")}
                   maxLength={6}
                   value={form.pincode}
                   onChange={(e) => updateField("pincode", e.target.value)}
@@ -810,14 +812,14 @@ export function Form6WizardModal({
                 />
                 <input
                   type="text"
-                  placeholder="District"
+                  placeholder={ui("District")}
                   value={form.addressDistrict}
                   onChange={(e) => updateField("addressDistrict", e.target.value)}
                   className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
                 />
                 <input
                   type="text"
-                  placeholder="State"
+                  placeholder={ui("State")}
                   value={form.addressState}
                   onChange={(e) => updateField("addressState", e.target.value)}
                   className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
@@ -829,7 +831,7 @@ export function Form6WizardModal({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Residing Since (Month &amp; Year)
+                  {ui("Residing Since (Month & Year)")}
                 </label>
                 <div className="grid grid-cols-2 gap-2">
                   <select
@@ -841,7 +843,7 @@ export function Form6WizardModal({
                   >
                     {MONTHS.map((m) => (
                       <option key={m} value={m}>
-                        {m}
+                        {ui(m)}
                       </option>
                     ))}
                   </select>
@@ -863,13 +865,13 @@ export function Form6WizardModal({
 
               <div>
                 <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Aadhaar Number (Optional)
+                  {ui("Aadhaar Number (Optional)")}
                 </label>
                 <input
                   type="text"
                   disabled={!form.hasAadhaar}
                   maxLength={14}
-                  placeholder="XXXX-XXXX-9012"
+                  placeholder={ui("XXXX-XXXX-9012")}
                   value={form.hasAadhaar ? form.aadhaarMasked : ""}
                   onChange={(e) => updateField("aadhaarMasked", e.target.value)}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono disabled:opacity-50"
@@ -882,7 +884,7 @@ export function Form6WizardModal({
                     className="rounded accent-blue-600"
                   />
                   <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
-                    Applicant does not have an Aadhaar card
+                    {ui("Applicant does not have an Aadhaar card")}
                   </span>
                 </label>
               </div>
@@ -895,7 +897,7 @@ export function Form6WizardModal({
                 onClick={() => setOptionalOpen((p) => !p)}
                 className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800/60 flex items-center justify-between font-bold text-slate-700 dark:text-slate-200 cursor-pointer"
               >
-                <span>Optional Details (Disability &amp; Family EPIC)</span>
+                <span>{ui("Optional Details (Disability & Family EPIC)")}</span>
                 {optionalOpen ? (
                   <ChevronUp className="w-4 h-4" />
                 ) : (
@@ -908,7 +910,7 @@ export function Form6WizardModal({
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-slate-700 dark:text-slate-300">
-                        Disability Details
+                        {ui("Disability Details")}
                       </span>
                       <div className="flex gap-2">
                         {[
@@ -925,7 +927,7 @@ export function Form6WizardModal({
                                 : "border-slate-200 text-slate-500"
                             }`}
                           >
-                            {opt.label}
+                            {ui(opt.label)}
                           </button>
                         ))}
                       </div>
@@ -942,7 +944,7 @@ export function Form6WizardModal({
                         >
                           {DISABILITY_CATEGORIES.map((c) => (
                             <option key={c} value={c}>
-                              {c}
+                              {ui(c)}
                             </option>
                           ))}
                         </select>
@@ -950,7 +952,7 @@ export function Form6WizardModal({
                           type="number"
                           min={0}
                           max={100}
-                          placeholder="Percentage (%)"
+                          placeholder={ui("Percentage (%)")}
                           value={form.disabilityPercentage}
                           onChange={(e) =>
                             updateField(
@@ -966,12 +968,12 @@ export function Form6WizardModal({
 
                   <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
                     <span className="font-bold text-slate-700 dark:text-slate-300 block">
-                      Family Member Already Enrolled
+                      {ui("Family Member Already Enrolled")}
                     </span>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                       <input
                         type="text"
-                        placeholder="Family Member's Name"
+                        placeholder={ui("Family Member's Name")}
                         value={form.familyMemberName}
                         onChange={(e) =>
                           updateField("familyMemberName", e.target.value)
@@ -980,7 +982,7 @@ export function Form6WizardModal({
                       />
                       <input
                         type="text"
-                        placeholder="Family Member EPIC Number"
+                        placeholder={ui("Family Member EPIC Number")}
                         value={form.familyMemberEpic}
                         onChange={(e) =>
                           updateField(
@@ -1005,10 +1007,10 @@ export function Form6WizardModal({
               <div className="flex items-center justify-between">
                 <div>
                   <span className="font-bold text-slate-800 dark:text-slate-100 block">
-                    1. Passport-Size Photograph
+                    {ui("1. Passport-Size Photograph")}
                   </span>
                   <span className="text-[11px] text-slate-500">
-                    4.5 cm &times; 3.5 cm, recent color photo, white background (JPG/PNG, max 5 MB)
+                    {ui("4.5 cm × 3.5 cm, recent color photo, white background (JPG/PNG, max 5 MB)")}
                   </span>
                 </div>
                 {form.photoFileName && (
@@ -1021,7 +1023,7 @@ export function Form6WizardModal({
                     className="text-rose-600 hover:underline font-bold inline-flex items-center gap-1 cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
-                    Remove
+                    {ui("Remove")}
                   </button>
                 )}
               </div>
@@ -1041,7 +1043,7 @@ export function Form6WizardModal({
               >
                 {uploadingSlot === "photoUrl" ? (
                   <div className="text-xs font-bold text-blue-600">
-                    Uploading photo...
+                    {ui("Uploading photo...")}
                   </div>
                 ) : form.photoUrl ? (
                   <div className="flex items-center gap-3">
@@ -1056,7 +1058,7 @@ export function Form6WizardModal({
                         <span>{form.photoFileName}</span>
                       </div>
                       <span className="text-[11px] text-slate-400">
-                        Click or drag to replace photo
+                        {ui("Click or drag to replace photo")}
                       </span>
                     </div>
                   </div>
@@ -1064,7 +1066,7 @@ export function Form6WizardModal({
                   <div className="text-center space-y-1">
                     <Upload className="w-5 h-5 text-blue-600 mx-auto" />
                     <div className="font-bold text-slate-700 dark:text-slate-200">
-                      Drag &amp; drop passport photo or click to browse
+                      {ui("Drag & drop passport photo or click to browse")}
                     </div>
                   </div>
                 )}
@@ -1088,7 +1090,7 @@ export function Form6WizardModal({
             <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/30 space-y-2.5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <span className="font-bold text-slate-800 dark:text-slate-100">
-                  2. Proof of Age / Date of Birth
+                  {ui("2. Proof of Age / Date of Birth")}
                 </span>
                 <select
                   value={form.ageProofType}
@@ -1097,7 +1099,7 @@ export function Form6WizardModal({
                 >
                   {AGE_PROOF_TYPES.map((t) => (
                     <option key={t} value={t}>
-                      {t}
+                      {ui(t)}
                     </option>
                   ))}
                 </select>
@@ -1120,12 +1122,12 @@ export function Form6WizardModal({
                   <div>
                     <div className="font-bold text-slate-700 dark:text-slate-200">
                       {uploadingSlot === "ageProofUrl"
-                        ? "Uploading Age Proof..."
+                        ? ui("Uploading Age Proof...")
                         : form.ageProofFileName ||
-                          "Upload Age Proof (JPG, PNG, PDF • max 5 MB)"}
+                          ui("Upload Age Proof (JPG, PNG, PDF • max 5 MB)")}
                     </div>
                     <div className="text-[10px] text-slate-400">
-                      Selected Type: {form.ageProofType}
+                      {ui("Selected Type:")} {form.ageProofType}
                     </div>
                   </div>
                 </div>
@@ -1139,11 +1141,11 @@ export function Form6WizardModal({
                     }}
                     className="text-rose-600 font-bold text-[11px] hover:underline"
                   >
-                    Remove
+                    {ui("Remove")}
                   </button>
                 ) : (
                   <span className="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 font-bold text-[11px]">
-                    Choose File
+                    {ui("Choose File")}
                   </span>
                 )}
                 <input
@@ -1166,10 +1168,10 @@ export function Form6WizardModal({
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
                   <span className="font-bold text-slate-800 dark:text-slate-100 block">
-                    3. Proof of Address / Ordinary Residence
+                    {ui("3. Proof of Address / Ordinary Residence")}
                   </span>
                   <span className="text-[10px] text-slate-500">
-                    May be in the name of the applicant, parent, spouse, or adult child enrolled at the same address.
+                    {ui("May be in the name of the applicant, parent, spouse, or adult child enrolled at the same address.")}
                   </span>
                 </div>
                 <select
@@ -1179,7 +1181,7 @@ export function Form6WizardModal({
                 >
                   {ADDRESS_PROOF_TYPES.map((t) => (
                     <option key={t} value={t}>
-                      {t}
+                      {ui(t)}
                     </option>
                   ))}
                 </select>
@@ -1202,12 +1204,12 @@ export function Form6WizardModal({
                   <div>
                     <div className="font-bold text-slate-700 dark:text-slate-200">
                       {uploadingSlot === "addressProofUrl"
-                        ? "Uploading Address Proof..."
+                        ? ui("Uploading Address Proof...")
                         : form.addressProofFileName ||
-                          "Upload Address Proof (JPG, PNG, PDF • max 5 MB)"}
+                          ui("Upload Address Proof (JPG, PNG, PDF • max 5 MB)")}
                     </div>
                     <div className="text-[10px] text-slate-400">
-                      Selected Type: {form.addressProofType}
+                      {ui("Selected Type:")} {form.addressProofType}
                     </div>
                   </div>
                 </div>
@@ -1221,11 +1223,11 @@ export function Form6WizardModal({
                     }}
                     className="text-rose-600 font-bold text-[11px] hover:underline"
                   >
-                    Remove
+                    {ui("Remove")}
                   </button>
                 ) : (
                   <span className="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 font-bold text-[11px]">
-                    Choose File
+                    {ui("Choose File")}
                   </span>
                 )}
                 <input
@@ -1255,7 +1257,7 @@ export function Form6WizardModal({
               onClick={() => setStep((s) => (s - 1) as 1 | 2 | 3)}
               className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold hover:bg-slate-100 cursor-pointer"
             >
-              Back
+              {ui("Back")}
             </button>
           ) : !embedded && onClose ? (
             <button
@@ -1263,7 +1265,7 @@ export function Form6WizardModal({
               onClick={onClose}
               className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 font-bold hover:bg-slate-100 cursor-pointer"
             >
-              Cancel
+              {ui("Cancel")}
             </button>
           ) : (
             <div />
@@ -1278,7 +1280,7 @@ export function Form6WizardModal({
               onClick={() => handleSubmitAction("DRAFT")}
               className="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold hover:bg-slate-100 cursor-pointer"
             >
-              Save as Draft
+              {ui("Save as Draft")}
             </button>
           )}
 
@@ -1288,7 +1290,7 @@ export function Form6WizardModal({
               onClick={handleNext}
               className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold shadow-xs cursor-pointer"
             >
-              Next
+              {ui("Next")}
             </button>
           ) : (
             <button
@@ -1298,7 +1300,7 @@ export function Form6WizardModal({
               className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white font-bold shadow-xs inline-flex items-center gap-1.5 cursor-pointer"
             >
               <UserCheck className="w-4 h-4" />
-              <span>Submit Registration</span>
+              <span>{ui("Submit Registration")}</span>
             </button>
           )}
         </div>

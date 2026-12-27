@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React from "react";
 import Link from "next/link";
 import { ChevronRight, ShieldCheck } from "lucide-react";
@@ -16,23 +17,24 @@ export interface BreadcrumbsProps {
 }
 
 export function Breadcrumbs({ items, currentPage }: BreadcrumbsProps) {
+  const ui = useUiText("candidateDashboard");
   return (
-    <nav aria-label="Breadcrumb" className="flex items-center text-xs text-[#667085] dark:text-[#94A3B8]">
+    <nav aria-label={ui("Breadcrumb")} className="flex items-center text-xs text-[#667085] dark:text-[#94A3B8]">
       <div className="flex items-center gap-1.5 flex-wrap">
         <Link
           href="/candidate"
           className="flex items-center gap-1 font-bold text-[#5146D8] dark:text-[#8B7CEF] hover:opacity-80 transition-opacity"
         >
           <ShieldCheck className="w-3.5 h-3.5" />
-          <span>INDIATA</span>
+          <span>{ui("INDIATA")}</span>
         </Link>
 
         <ChevronRight className="w-3 h-3 text-[#98A2B3] shrink-0" />
-        <span className="text-[#667085] dark:text-[#94A3B8]">Candidate Portal</span>
+        <span className="text-[#667085] dark:text-[#94A3B8]">{ui("Candidate Portal")}</span>
 
         <ChevronRight className="w-3 h-3 text-[#98A2B3] shrink-0" />
         <span className="font-semibold text-[#17243B] dark:text-[#F8FAFC]">
-          {currentPage || "War Room Overview"}
+          {currentPage || ui("War Room Overview")}
         </span>
 
         {items &&

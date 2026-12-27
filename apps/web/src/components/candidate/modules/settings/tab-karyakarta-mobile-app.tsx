@@ -1,5 +1,7 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
+import { useImageUpload, imageSource } from "@/hooks/use-image-upload";
 import React from "react";
 import {
   Smartphone,
@@ -38,6 +40,7 @@ function ToggleRow({
   checked: boolean;
   onChange: (next: boolean) => void;
 }) {
+  const ui = useUiText("settings");
   return (
     <div className="flex items-center justify-between gap-3 py-2.5 border-b border-slate-100 dark:border-[#29364A] last:border-none">
       <div>
@@ -55,7 +58,7 @@ function ToggleRow({
             : "bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400"
         }`}
       >
-        {checked ? "ON" : "OFF"}
+        {checked ? ui("ON") : ui("OFF")}
       </button>
     </div>
   );
@@ -68,6 +71,7 @@ export function TabKaryakartaMobileApp({
   onUpdate,
   onTriggerApkBuild,
 }: TabKaryakartaMobileAppProps) {
+  const ui = useUiText("settings");
   const q = searchQuery.trim().toLowerCase();
   const matches = (keywords: string) =>
     !q || keywords.toLowerCase().includes(q);
@@ -81,53 +85,51 @@ export function TabKaryakartaMobileApp({
 
   const isAppNameEnglishValid = /^[a-zA-Z0-9\s\-_.]*$/.test(apk.applicationName);
 
-  const handleAssetUpload = (
+  const images = useImageUpload();
+  const [uploadError, setUploadError] = React.useState("");
+  const handleAssetUpload = async (
     assetKey: keyof PortalProfileSettings["mobileImageAssets"],
     e: React.ChangeEvent<HTMLInputElement>
   ) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        onUpdate("mobileImageAssets", {
-          ...assets,
-          [assetKey]: reader.result,
-        });
-      }
-    };
-    reader.readAsDataURL(file);
+    setUploadError("");
+    try {
+      const url = await images.upload(assetKey, file, "branding");
+      if (url) onUpdate("mobileImageAssets", { ...assets, [assetKey]: url });
+    } catch (error) { setUploadError(error instanceof Error ? error.message : "Upload failed."); }
   };
 
   return (
     <div className="space-y-5 text-xs">
+      {uploadError && <p role="alert">{uploadError}</p>}
       {/* Inherited Single-Source-of-Truth Identity Banner */}
       <div className="p-4 rounded-2xl bg-blue-50/80 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/50 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="font-black text-blue-900 dark:text-blue-200 flex items-center gap-1.5">
             <Link2 className="w-4 h-4 text-blue-600" />
-            Single Source of Truth — Auto-Synced from Tabs 1 &amp; 3
+            {ui("Single Source of Truth — Auto-Synced from Tabs 1 & 3")}
           </span>
           <span className="font-mono text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-blue-600 text-white">
-            Config v{settings.configVersion}
+            {ui("Config v")}{settings.configVersion}
           </span>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-[11px] text-blue-950 dark:text-blue-100">
           <div>
-            <span className="text-blue-600 dark:text-blue-400 font-bold block">Candidate</span>
+            <span className="text-blue-600 dark:text-blue-400 font-bold block">{ui("Candidate")}</span>
             {settings.candidateNameEn} ({settings.candidateNameLocal})
           </div>
           <div>
-            <span className="text-blue-600 dark:text-blue-400 font-bold block">Party &amp; Symbol</span>
-            {settings.partyNameEn} &bull; {settings.votingSymbolEn}
+            <span className="text-blue-600 dark:text-blue-400 font-bold block">{ui("Party & Symbol")}</span>
+            {settings.partyNameEn} {ui("•")} {settings.votingSymbolEn}
           </div>
           <div>
-            <span className="text-blue-600 dark:text-blue-400 font-bold block">Election &amp; Constituency</span>
-            {settings.electionNameEn} &bull; {settings.constituencyGeography}
+            <span className="text-blue-600 dark:text-blue-400 font-bold block">{ui("Election & Constituency")}</span>
+            {settings.electionNameEn} {ui("•")} {settings.constituencyGeography}
           </div>
           <div>
-            <span className="text-blue-600 dark:text-blue-400 font-bold block">Helpline &amp; Slip URL</span>
-            {settings.supportHelplinePhone} &bull; {settings.slipConfig.slipUrl || "Default"}
+            <span className="text-blue-600 dark:text-blue-400 font-bold block">{ui("Helpline & Slip URL")}</span>
+            {settings.supportHelplinePhone} {ui("•")} {settings.slipConfig.slipUrl || ui("Default")}
           </div>
         </div>
       </div>
@@ -142,16 +144,16 @@ export function TabKaryakartaMobileApp({
             <div>
               <h3 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
                 <Smartphone className="w-4 h-4 text-blue-600" />
-                White-Label Karyakarta App Identity &amp; APK Build
+                {ui("White-Label Karyakarta App Identity & APK Build")}
               </h3>
               <p className="text-[11px] text-slate-500 dark:text-[#94A3B8]">
-                Configure branded Karyakarta mobile APK package settings and compile downloadable builds.
+                {ui("Configure branded Karyakarta mobile APK package settings and compile downloadable builds.")}
               </p>
             </div>
             {apk.lastBuildStatus === "READY" && apk.lastApkDownloadUrl && (
               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
                 <CheckCircle2 className="w-3.5 h-3.5" />
-                APK Ready ({apk.lastApkBuiltAt})
+                {ui("APK Ready (")}{apk.lastApkBuiltAt})
               </span>
             )}
           </div>
@@ -159,7 +161,7 @@ export function TabKaryakartaMobileApp({
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             <div>
               <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                Application Name * (English Only)
+                {ui("Application Name * (English Only)")}
               </label>
               <input
                 type="text"
@@ -181,13 +183,13 @@ export function TabKaryakartaMobileApp({
                   isAppNameEnglishValid ? "text-slate-500" : "text-rose-600 font-bold"
                 }`}
               >
-                Name should be in English
+                {ui("Name should be in English")}
               </span>
             </div>
 
             <div>
               <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                Theme *
+                {ui("Theme *")}
               </label>
               <select
                 value={apk.theme}
@@ -199,17 +201,17 @@ export function TabKaryakartaMobileApp({
                 }
                 className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] font-bold cursor-pointer"
               >
-                <option value="Blue">Blue</option>
-                <option value="Orange">Orange</option>
-                <option value="Green">Green</option>
-                <option value="Saffron">Saffron</option>
-                <option value="Purple">Purple</option>
+                <option value="Blue">{ui("Blue")}</option>
+                <option value="Orange">{ui("Orange")}</option>
+                <option value="Green">{ui("Green")}</option>
+                <option value="Saffron">{ui("Saffron")}</option>
+                <option value="Purple">{ui("Purple")}</option>
               </select>
             </div>
 
             <div>
               <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                Account Type *
+                {ui("Account Type *")}
               </label>
               <select
                 value={apk.accountType}
@@ -221,14 +223,14 @@ export function TabKaryakartaMobileApp({
                 }
                 className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] font-bold cursor-pointer"
               >
-                <option value="SALE">Sale (Permanent Account)</option>
-                <option value="DEMO">Demo / Trial Account</option>
+                <option value="SALE">{ui("Sale (Permanent Account)")}</option>
+                <option value="DEMO">{ui("Demo / Trial Account")}</option>
               </select>
             </div>
 
             <div>
               <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                Election Project *
+                {ui("Election Project *")}
               </label>
               <select
                 value={apk.electionProject}
@@ -240,13 +242,13 @@ export function TabKaryakartaMobileApp({
                 }
                 className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] font-bold cursor-pointer"
               >
-                <option value="Maharashtra Election">Maharashtra Election</option>
-                <option value="Gujarat Election">Gujarat Election</option>
-                <option value="Karnataka Election">Karnataka Election</option>
-                <option value="Uttar Pradesh Election">Uttar Pradesh Election</option>
+                <option value="Maharashtra Election">{ui("Maharashtra Election")}</option>
+                <option value="Gujarat Election">{ui("Gujarat Election")}</option>
+                <option value="Karnataka Election">{ui("Karnataka Election")}</option>
+                <option value="Uttar Pradesh Election">{ui("Uttar Pradesh Election")}</option>
               </select>
               <span className="text-[10px] text-slate-500 block mt-1">
-                Select the project root for APK builds
+                {ui("Select the project root for APK builds")}
               </span>
             </div>
           </div>
@@ -265,7 +267,7 @@ export function TabKaryakartaMobileApp({
                   }
                   className="w-4 h-4 rounded text-blue-600"
                 />
-                PDF/Excel Import
+                {ui("PDF/Excel Import")}
               </label>
               <label className="inline-flex items-center gap-2 font-bold cursor-pointer">
                 <input
@@ -279,7 +281,7 @@ export function TabKaryakartaMobileApp({
                   }
                   className="w-4 h-4 rounded text-blue-600"
                 />
-                Allow Image
+                {ui("Allow Image")}
               </label>
               <label className="inline-flex items-center gap-2 font-bold cursor-pointer">
                 <input
@@ -293,7 +295,7 @@ export function TabKaryakartaMobileApp({
                   }
                   className="w-4 h-4 rounded text-blue-600"
                 />
-                Build APK
+                {ui("Build APK")}
               </label>
             </div>
 
@@ -308,7 +310,7 @@ export function TabKaryakartaMobileApp({
               ) : (
                 <Download className="w-3.5 h-3.5" />
               )}
-              <span>{isBuildingApk ? "Compiling Signed APK..." : "Generate & Build APK"}</span>
+              <span>{isBuildingApk ? ui("Compiling Signed APK...") : ui("Generate & Build APK")}</span>
             </button>
           </div>
 
@@ -316,7 +318,7 @@ export function TabKaryakartaMobileApp({
             <div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <span className="font-bold text-emerald-900 dark:text-emerald-200 block">
-                  Signed Karyakarta APK Package Built Successfully
+                  {ui("Signed Karyakarta APK Package Built Successfully")}
                 </span>
                 <span className="font-mono text-[11px] text-emerald-700 dark:text-emerald-300">
                   {apk.lastApkDownloadUrl}
@@ -324,7 +326,7 @@ export function TabKaryakartaMobileApp({
               </div>
               <div className="flex items-center gap-2">
                 <span className="p-2 rounded-lg bg-white border border-emerald-200 text-slate-900 inline-flex items-center gap-1 font-bold">
-                  <QrCode className="w-4 h-4 text-emerald-700" /> QR Ready
+                  <QrCode className="w-4 h-4 text-emerald-700" /> {ui("QR Ready")}
                 </span>
                 <a
                   href={apk.lastApkDownloadUrl}
@@ -332,7 +334,7 @@ export function TabKaryakartaMobileApp({
                   rel="noopener noreferrer"
                   className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold inline-flex items-center gap-1.5"
                 >
-                  <Download className="w-3.5 h-3.5" /> Download APK
+                  <Download className="w-3.5 h-3.5" /> {ui("Download APK")}
                 </a>
               </div>
             </div>
@@ -348,10 +350,10 @@ export function TabKaryakartaMobileApp({
         >
           <div className="border-b border-slate-100 dark:border-[#29364A] pb-3">
             <h3 className="text-sm font-black text-slate-900 dark:text-white">
-              Upload Images — 4-Slot App &amp; Print Asset Grid
+              {ui("Upload Images — 4-Slot App & Print Asset Grid")}
             </h3>
             <p className="text-[11px] text-slate-500 dark:text-[#94A3B8]">
-              Branded splash screens, launcher icon, WhatsApp slip header, and monochrome thermal print graphic.
+              {ui("Branded splash screens, launcher icon, WhatsApp slip header, and monochrome thermal print graphic.")}
             </p>
           </div>
 
@@ -384,7 +386,7 @@ export function TabKaryakartaMobileApp({
                 },
               ] as const
             ).map((slot) => {
-              const previewUrl = assets[slot.key];
+              const previewUrl = images.previews[slot.key] || imageSource(assets[slot.key] || "");
               return (
                 <div
                   key={slot.key}
@@ -411,7 +413,7 @@ export function TabKaryakartaMobileApp({
 
                   <div className="flex items-center gap-1.5">
                     <label className="flex-1 py-1.5 px-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-center cursor-pointer">
-                      {previewUrl ? "Replace" : "Upload"}
+                      {previewUrl ? ui("Replace") : ui("Upload")}
                       <input
                         type="file"
                         accept="image/*"
@@ -427,7 +429,7 @@ export function TabKaryakartaMobileApp({
                         }
                         className="py-1.5 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 text-rose-600 font-bold cursor-pointer"
                       >
-                        Clear
+                        {ui("Clear")}
                       </button>
                     )}
                   </div>
@@ -448,49 +450,49 @@ export function TabKaryakartaMobileApp({
           >
             <h4 className="font-black text-sm text-slate-900 dark:text-white flex items-center gap-2 border-b border-slate-100 dark:border-[#29364A] pb-2">
               <Sliders className="w-4 h-4 text-blue-600" />
-              Mobile App Modules &amp; Data Scope
+              {ui("Mobile App Modules & Data Scope")}
             </h4>
 
             <ToggleRow
-              label="War Room Dashboard"
+              label={ui("War Room Dashboard")}
               checked={modules.warRoomDashboard}
               onChange={(v) => onUpdate("mobileCoreModules", { ...modules, warRoomDashboard: v })}
             />
             <ToggleRow
-              label="Total Voters & Search"
+              label={ui("Total Voters & Search")}
               checked={modules.totalVotersSearch}
               onChange={(v) => onUpdate("mobileCoreModules", { ...modules, totalVotersSearch: v })}
             />
             <ToggleRow
-              label="Field Survey Entry"
+              label={ui("Field Survey Entry")}
               checked={modules.fieldSurveyEntry}
               onChange={(v) => onUpdate("mobileCoreModules", { ...modules, fieldSurveyEntry: v })}
             />
             <ToggleRow
-              label="Voter Slip Delivery & Print"
+              label={ui("Voter Slip Delivery & Print")}
               checked={modules.voterSlipDeliveryPrint}
               onChange={(v) =>
                 onUpdate("mobileCoreModules", { ...modules, voterSlipDeliveryPrint: v })
               }
             />
             <ToggleRow
-              label="Office Grievance & Visitors"
+              label={ui("Office Grievance & Visitors")}
               checked={modules.officeGrievanceVisitors}
               onChange={(v) =>
                 onUpdate("mobileCoreModules", { ...modules, officeGrievanceVisitors: v })
               }
             />
             <ToggleRow
-              label="Strict Booth & Serial Number Range Enforcement"
-              hint="Restricts Karyakartas strictly to assigned Polling Booth(s) and Serial Range."
+              label={ui("Strict Booth & Serial Number Range Enforcement")}
+              hint={ui("Restricts Karyakartas strictly to assigned Polling Booth(s) and Serial Range.")}
               checked={modules.strictBoothSerialEnforcement}
               onChange={(v) =>
                 onUpdate("mobileCoreModules", { ...modules, strictBoothSerialEnforcement: v })
               }
             />
             <ToggleRow
-              label="Offline Booth Mode & Local Roll Caching"
-              hint="Encrypted local SQLite voter roll cache for zero-network booths."
+              label={ui("Offline Booth Mode & Local Roll Caching")}
+              hint={ui("Encrypted local SQLite voter roll cache for zero-network booths.")}
               checked={modules.offlineBoothCaching}
               onChange={(v) =>
                 onUpdate("mobileCoreModules", { ...modules, offlineBoothCaching: v })
@@ -499,7 +501,7 @@ export function TabKaryakartaMobileApp({
 
             <div className="pt-2">
               <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                Auto-Sync Interval
+                {ui("Auto-Sync Interval")}
               </label>
               <select
                 value={modules.autoSyncInterval}
@@ -511,10 +513,10 @@ export function TabKaryakartaMobileApp({
                 }
                 className="w-full p-2 rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] font-bold"
               >
-                <option value="Real-Time">Real-Time</option>
-                <option value="Every 5 Mins">Every 5 Mins</option>
-                <option value="Every 15 Mins">Every 15 Mins</option>
-                <option value="Manual Only">Manual Only</option>
+                <option value="Real-Time">{ui("Real-Time")}</option>
+                <option value="Every 5 Mins">{ui("Every 5 Mins")}</option>
+                <option value="Every 15 Mins">{ui("Every 15 Mins")}</option>
+                <option value="Manual Only">{ui("Manual Only")}</option>
               </select>
             </div>
           </div>
@@ -528,28 +530,28 @@ export function TabKaryakartaMobileApp({
           >
             <h4 className="font-black text-sm text-slate-900 dark:text-white flex items-center gap-2 border-b border-slate-100 dark:border-[#29364A] pb-2">
               <Printer className="w-4 h-4 text-purple-600" />
-              Mobile Voter Slip &amp; Printer Controls
+              {ui("Mobile Voter Slip & Printer Controls")}
             </h4>
 
             <ToggleRow
-              label="Bluetooth Thermal Printer (58mm / 80mm)"
-              hint="Enable ESC/POS Bluetooth thermal printing on Karyakarta phones."
+              label={ui("Bluetooth Thermal Printer (58mm / 80mm)")}
+              hint={ui("Enable ESC/POS Bluetooth thermal printing on Karyakarta phones.")}
               checked={slipTools.bluetoothThermalPrinter}
               onChange={(v) =>
                 onUpdate("mobileSlipTools", { ...slipTools, bluetoothThermalPrinter: v })
               }
             />
             <ToggleRow
-              label="Direct WhatsApp Slip Sharing"
-              hint="Enable 1-tap WhatsApp slip sharing from the Karyakarta mobile app."
+              label={ui("Direct WhatsApp Slip Sharing")}
+              hint={ui("Enable 1-tap WhatsApp slip sharing from the Karyakarta mobile app.")}
               checked={slipTools.directWhatsAppSlipShare}
               onChange={(v) =>
                 onUpdate("mobileSlipTools", { ...slipTools, directWhatsAppSlipShare: v })
               }
             />
             <ToggleRow
-              label="Allow Karyakarta to Switch Language in App"
-              hint="Default language syncs automatically from Tab 1."
+              label={ui("Allow Karyakarta to Switch Language in App")}
+              hint={ui("Default language syncs automatically from Tab 1.")}
               checked={slipTools.allowKaryakartaLanguageSwitch}
               onChange={(v) =>
                 onUpdate("mobileSlipTools", { ...slipTools, allowKaryakartaLanguageSwitch: v })
@@ -558,7 +560,7 @@ export function TabKaryakartaMobileApp({
 
             <div className="pt-2">
               <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                Max Slip Reprints per Voter
+                {ui("Max Slip Reprints per Voter")}
               </label>
               <select
                 value={slipTools.maxReprintsPerVoter}
@@ -570,9 +572,9 @@ export function TabKaryakartaMobileApp({
                 }
                 className="w-full p-2 rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] font-bold"
               >
-                <option value="Unlimited">Unlimited</option>
-                <option value="Max 1 Reprint">Max 1 Reprint</option>
-                <option value="Max 2 Reprints">Max 2 Reprints</option>
+                <option value="Unlimited">{ui("Unlimited")}</option>
+                <option value="Max 1 Reprint">{ui("Max 1 Reprint")}</option>
+                <option value="Max 2 Reprints">{ui("Max 2 Reprints")}</option>
               </select>
             </div>
           </div>
@@ -586,36 +588,36 @@ export function TabKaryakartaMobileApp({
           >
             <h4 className="font-black text-sm text-slate-900 dark:text-white flex items-center gap-2 border-b border-slate-100 dark:border-[#29364A] pb-2">
               <Shield className="w-4 h-4 text-rose-600" />
-              Device Security &amp; Voter Privacy Controls
+              {ui("Device Security & Voter Privacy Controls")}
             </h4>
 
             <ToggleRow
-              label="Instant Deactivation Kick-Out (Recommended ON)"
-              hint="Immediately revokes session token when Karyakarta status becomes Inactive."
+              label={ui("Instant Deactivation Kick-Out (Recommended ON)")}
+              hint={ui("Immediately revokes session token when Karyakarta status becomes Inactive.")}
               checked={security.instantDeactivationKickOut}
               onChange={(v) =>
                 onUpdate("mobileSecurityPrivacy", { ...security, instantDeactivationKickOut: v })
               }
             />
             <ToggleRow
-              label="Single-Phone Device Lock"
-              hint="Binds Unique Key to first phone; requires Reactivation Key to switch."
+              label={ui("Single-Phone Device Lock")}
+              hint={ui("Binds Unique Key to first phone; requires Reactivation Key to switch.")}
               checked={security.singlePhoneDeviceLock}
               onChange={(v) =>
                 onUpdate("mobileSecurityPrivacy", { ...security, singlePhoneDeviceLock: v })
               }
             />
             <ToggleRow
-              label="Mask Voter Mobile Numbers (98XXXXXX42)"
-              hint="Allows 1-tap masked Call/WhatsApp without exposing raw numbers."
+              label={ui("Mask Voter Mobile Numbers (98XXXXXX42)")}
+              hint={ui("Allows 1-tap masked Call/WhatsApp without exposing raw numbers.")}
               checked={security.maskVoterMobiles}
               onChange={(v) =>
                 onUpdate("mobileSecurityPrivacy", { ...security, maskVoterMobiles: v })
               }
             />
             <ToggleRow
-              label="Screenshot & Screen-Recording Blocker"
-              hint="Blocks screenshots of voter rolls on Android/iOS."
+              label={ui("Screenshot & Screen-Recording Blocker")}
+              hint={ui("Blocks screenshots of voter rolls on Android/iOS.")}
               checked={security.screenshotBlocker}
               onChange={(v) =>
                 onUpdate("mobileSecurityPrivacy", { ...security, screenshotBlocker: v })
@@ -624,7 +626,7 @@ export function TabKaryakartaMobileApp({
 
             <div className="pt-2">
               <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                Auto-Logout Idle Session
+                {ui("Auto-Logout Idle Session")}
               </label>
               <select
                 value={security.autoLogoutIdle}
@@ -636,10 +638,10 @@ export function TabKaryakartaMobileApp({
                 }
                 className="w-full p-2 rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] font-bold"
               >
-                <option value="12 Hours">12 Hours</option>
-                <option value="24 Hours">24 Hours</option>
-                <option value="Every Midnight">Every Midnight</option>
-                <option value="Never">Never</option>
+                <option value="12 Hours">{ui("12 Hours")}</option>
+                <option value="24 Hours">{ui("24 Hours")}</option>
+                <option value="Every Midnight">{ui("Every Midnight")}</option>
+                <option value="Never">{ui("Never")}</option>
               </select>
             </div>
           </div>
@@ -653,36 +655,36 @@ export function TabKaryakartaMobileApp({
           >
             <h4 className="font-black text-sm text-slate-900 dark:text-white flex items-center gap-2 border-b border-slate-100 dark:border-[#29364A] pb-2">
               <MapPin className="w-4 h-4 text-emerald-600" />
-              Field Survey &amp; Polling-Day Controls
+              {ui("Field Survey & Polling-Day Controls")}
             </h4>
 
             <ToggleRow
-              label="Mandatory GPS Geo-Tagging"
-              hint="Requires GPS coordinates when saving Field Surveys or Slip Deliveries."
+              label={ui("Mandatory GPS Geo-Tagging")}
+              hint={ui("Requires GPS coordinates when saving Field Surveys or Slip Deliveries.")}
               checked={fieldPolling.mandatoryGpsGeoTagging}
               onChange={(v) =>
                 onUpdate("mobileFieldPolling", { ...fieldPolling, mandatoryGpsGeoTagging: v })
               }
             />
             <ToggleRow
-              label="Live Field Map Location Tracking"
-              hint="Pings Karyakarta location every 5 minutes during active campaign hours."
+              label={ui("Live Field Map Location Tracking")}
+              hint={ui("Pings Karyakarta location every 5 minutes during active campaign hours.")}
               checked={fieldPolling.liveFieldMapTracking}
               onChange={(v) =>
                 onUpdate("mobileFieldPolling", { ...fieldPolling, liveFieldMapTracking: v })
               }
             />
             <ToggleRow
-              label="Household Bulk-Survey Mode"
-              hint="Lets Karyakartas apply survey tags/status to an entire house in one tap."
+              label={ui("Household Bulk-Survey Mode")}
+              hint={ui("Lets Karyakartas apply survey tags/status to an entire house in one tap.")}
               checked={fieldPolling.householdBulkSurveyMode}
               onChange={(v) =>
                 onUpdate("mobileFieldPolling", { ...fieldPolling, householdBulkSurveyMode: v })
               }
             />
             <ToggleRow
-              label="Polling-Day Mark Voted & Booth SOS Alert"
-              hint="Enables rapid booth turnout marking, unvoted reminders & emergency Booth SOS alert."
+              label={ui("Polling-Day Mark Voted & Booth SOS Alert")}
+              hint={ui("Enables rapid booth turnout marking, unvoted reminders & emergency Booth SOS alert.")}
               checked={fieldPolling.pollingDayMarkVotedSos}
               onChange={(v) =>
                 onUpdate("mobileFieldPolling", { ...fieldPolling, pollingDayMarkVotedSos: v })

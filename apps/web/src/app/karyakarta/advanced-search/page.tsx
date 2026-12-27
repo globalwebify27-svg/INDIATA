@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState, useMemo, useEffect, useCallback } from "react";
 import {
   SlidersHorizontal,
@@ -107,11 +108,16 @@ const INITIAL_FILTERS: FilterState = {
 };
 
 export default function AdvancedSearchPage() {
+  const ui = useUiText("karyakarta");
   const { user, assignedBooths } = useKaryakartaAuth();
   const { showToast } = useToast();
 
   const [allVoterRecords, setAllVoterRecords] = useState<VoterRecord[]>(IS_DEV_PREVIEW ? MOCK_SCOPED_VOTERS : []);
   const [filters, setFilters] = useState<FilterState>(INITIAL_FILTERS);
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
+  const [sort, setSort] = useState({ field: "epicId", order: "asc" });
+  const [matches, setMatches] = useState(0);
   const settledFilters = useDebouncedValue(filters, 350);
   const [searchStatus, setSearchStatus] = useState("");
   const [liveBooths, setLiveBooths] = useState(IS_DEV_PREVIEW ? MOCK_BOOTHS : []);
@@ -139,8 +145,18 @@ export default function AdvancedSearchPage() {
   const syncVotersFromBackend = useCallback(async (currentFilters: FilterState, signal: AbortSignal) => {
     setSearchStatus("Loading voters?");
     try {
-      const params = new URLSearchParams({ limit: "200" });
-      if (currentFilters.searchQuery.trim()) params.set("q", currentFilters.searchQuery.trim());
+      const params = new URLSearchParams({ limit: String(limit), page: String(page), sortBy: sort.field, sortOrder: sort.order });
+      for (const [key, value] of Object.entries({
+        boothNumber: currentFilters.boothNumber?.replace(/^#/, ""), ward: currentFilters.ward,
+        village: currentFilters.village, prabhaag: currentFilters.prabhaag, scheme: currentFilters.scheme,
+        houseNo: currentFilters.houseNo, classification: currentFilters.classification,
+      })) if (value && value !== "all") params.set(key, value);
+      if (currentFilters.serialNo) { params.set("serialFrom", currentFilters.serialNo); params.set("serialTo", currentFilters.serialNo); }
+      if (currentFilters.visitedStatus !== "all") params.set("isVisited", String(currentFilters.visitedStatus === "visited"));
+      if (currentFilters.isVerifiedCheck) params.set("rollVerificationStatus", "FINAL_VERIFIED");
+      if (currentFilters.deceasedStatus && currentFilters.deceasedStatus !== "all") params.set("isDeceased", String(currentFilters.deceasedStatus === "deceased"));
+      if (currentFilters.communityAssociation && currentFilters.communityAssociation !== "all") params.set("hasCommunity", String(currentFilters.communityAssociation === "associated"));
+      if (currentFilters.searchQuery.trim()) params.set(/^[a-z]{3}\d{3,}$/i.test(currentFilters.searchQuery.trim()) ? "epicId" : "q", currentFilters.searchQuery.trim());
       if (currentFilters.assemblySegment && currentFilters.assemblySegment !== "all") {
         params.set("assemblySegment", currentFilters.assemblySegment);
       }
@@ -148,7 +164,7 @@ export default function AdvancedSearchPage() {
         params.set("prabhaags", currentFilters.prabhaags!.join(","));
       }
       if ((currentFilters.boothNumbers?.length || 0) > 0) {
-        params.set("boothNumbers", currentFilters.boothNumbers!.join(","));
+        params.set("boothNumbers", currentFilters.boothNumbers!.map(value => value.replace(/^#/, "")).join(","));
       }
       if (currentFilters.serialFrom) params.set("serialFrom", currentFilters.serialFrom);
       if (currentFilters.serialTo) params.set("serialTo", currentFilters.serialTo);
@@ -214,7 +230,8 @@ export default function AdvancedSearchPage() {
         params.set("ticketPriority", currentFilters.ticketPriority);
       }
       if (currentFilters.officeInteraction && currentFilters.officeInteraction !== "all") {
-        params.set(
+        if (currentFilters.officeInteraction === "follow_up") params.set("followUp", "true");
+        else params.set(
           "officeVisited",
           currentFilters.officeInteraction === "never" ? "NEVER" : "VISITED"
         );
@@ -225,7 +242,7 @@ export default function AdvancedSearchPage() {
       if (currentFilters.votedStatus === "voted") params.set("isVoted", "true");
       if (currentFilters.votedStatus === "non_voted") params.set("isVoted", "false");
       if (currentFilters.slipDeliveryStatus && currentFilters.slipDeliveryStatus !== "all") {
-        params.set("slipDeliveryStatus", currentFilters.slipDeliveryStatus.toUpperCase());
+        params.set("slipDeliveryStatus", ({ delivered_whatsapp: "WHATSAPP_DELIVERED", pending: "NOT_DELIVERED", printed: "PRINTED" })[currentFilters.slipDeliveryStatus]);
       }
       if ((currentFilters.historicalElections?.length || 0) > 0) {
         params.set("historicalElections", currentFilters.historicalElections!.join(","));
@@ -236,14 +253,19 @@ export default function AdvancedSearchPage() {
 
       const res = await apiFetch<{ voters: any[] }>(`/voters?${params}`, { signal });
       if (signal.aborted) return;
+      setMatches(res.meta?.totalRecords ?? 0);
+      if (res.meta && page > Math.max(1, res.meta.totalPages)) setPage(Math.max(1, res.meta.totalPages));
       setAllVoterRecords(res.data.voters.map(mapDbVoterToRecord));
       setSearchStatus("");
     } catch (error) {
       if (signal.aborted) return;
+      setMatches(0);
       setAllVoterRecords([]);
       setSearchStatus(error instanceof Error ? error.message : "Unable to load voters.");
     }
-  }, []);
+  }, [limit, page, sort]);
+
+  useEffect(() => { setPage(1); }, [settledFilters, limit, sort]);
 
   useEffect(() => {
     if (IS_DEV_PREVIEW) return;
@@ -296,6 +318,7 @@ export default function AdvancedSearchPage() {
 
   // 7-Group client-side filtering (matches all fields uniformly)
   const filteredVoters = useMemo(() => {
+    if (!IS_DEV_PREVIEW) return scopedBaseVoters;
     return scopedBaseVoters.filter((voter) => {
       // GROUP 1: Electoral Roll & Booth Identification
       if (IS_DEV_PREVIEW && settledFilters.searchQuery.trim()) {
@@ -559,8 +582,8 @@ export default function AdvancedSearchPage() {
     setIsExportMenuOpen(false);
     showToast(
       "success",
-      "Export Downloaded",
-      `Exported ${dataset.length} voter(s) to ${filename} (Caste field omitted per RBAC).`
+      ui("Export Downloaded"),
+      ui("Exported") + " " + String(dataset.length) + " " + ui("voter(s) to") + " " + String(filename) + " " + ui("(Caste field omitted per RBAC).")
     );
   };
 
@@ -573,12 +596,12 @@ export default function AdvancedSearchPage() {
       setIsSendingAlert(false);
       setAlertBanner(res);
       if (res.skippedMissingMobile > 0) {
-        showToast("warning", "Missing Mobile", "1 voter skipped due to missing mobile number.");
+        showToast("warning", ui("Missing Mobile"), ui("1 voter skipped due to missing mobile number."));
       } else {
         showToast(
           "success",
-          "WhatsApp Redirect Opened",
-          `Opened 1-on-1 WhatsApp alert for ${targets[0]!.name}.`
+          ui("WhatsApp Redirect Opened"),
+          ui("Opened 1-on-1 WhatsApp alert for") + " " + String(targets[0]!.name) + "."
         );
       }
       return;
@@ -597,17 +620,15 @@ export default function AdvancedSearchPage() {
     if (res.confirmed && res.sentCount > 0) {
       showToast(
         "success",
-        "Low Crowd Alerts Sent",
-        `Confirmed delivery to ${res.sentCount} voter(s).${
-          res.skippedMissingMobile > 0
+        ui("Low Crowd Alerts Sent"),
+        ui("Confirmed delivery to") + " " + String(res.sentCount) + " " + ui("voter(s).") + String(res.skippedMissingMobile > 0
             ? ` ${res.skippedMissingMobile} voter(s) skipped due to missing mobile number.`
-            : ""
-        }`
+            : "")
       );
     } else {
       showToast(
         "error",
-        "WhatsApp Business API Not Confirmed",
+        ui("WhatsApp Business API Not Confirmed"),
         res.errors[0] || "Delivery failed or provider unconfigured."
       );
     }
@@ -620,8 +641,8 @@ export default function AdvancedSearchPage() {
     if (eligible.length === 0) {
       showToast(
         "warning",
-        "Missing Mobile Numbers",
-        `${skipped.length} voter(s) skipped due to missing mobile number.`
+        ui("Missing Mobile Numbers"),
+        String(skipped.length) + " " + ui("voter(s) skipped due to missing mobile number.")
       );
       return;
     }
@@ -633,16 +654,14 @@ export default function AdvancedSearchPage() {
         const msg = `Namaskar ${v.name} ji, your Digital Voter Slip: EPIC ${v.epicId}, Booth ${v.boothNumber} (${v.boothName}).`;
         window.open(buildWhatsAppRedirectUrl(d10, msg), "_blank", "noopener,noreferrer");
       }
-      showToast("success", "Digital Slip WhatsApp Opened", `Prepared slip for ${v.name}.`);
+      showToast("success", ui("Digital Slip WhatsApp Opened"), ui("Prepared slip for") + " " + String(v.name) + ".");
       return;
     }
 
     showToast(
       "warning",
-      "WhatsApp Business API Required for Bulk Slips",
-      `${eligible.length} voter(s) queued; connect Meta WhatsApp Business API credentials for confirmed multi-voter slip dispatch.${
-        skipped.length > 0 ? ` ${skipped.length} voter(s) skipped due to missing mobile number.` : ""
-      }`
+      ui("WhatsApp Business API Required for Bulk Slips"),
+      String(eligible.length) + " " + ui("voter(s) queued; connect Meta WhatsApp Business API credentials for confirmed multi-voter slip dispatch.") + String(skipped.length > 0 ? ` ${skipped.length} voter(s) skipped due to missing mobile number.` : "")
     );
   };
 
@@ -754,10 +773,10 @@ export default function AdvancedSearchPage() {
         <div>
           <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
             <SlidersHorizontal className="w-6 h-6 text-[#2087FE]" />
-            <span>Advanced Search &amp; 7-Group Filter</span>
+            <span>{ui("Advanced Search & 7-Group Filter")}</span>
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Combine roll identity, 5-point sentiment, Kutumb Pramukh, demographics, schemes, grievances, and polling history.
+            {ui("Combine roll identity, 5-point sentiment, Kutumb Pramukh, demographics, schemes, grievances, and polling history.")}
           </p>
         </div>
 
@@ -772,7 +791,7 @@ export default function AdvancedSearchPage() {
             >
               <Download className="w-3.5 h-3.5 text-slate-500" />
               <span>
-                Export {selectedRows.length > 0 ? `(${selectedRows.length})` : "Filtered List"}
+                {ui("Export")} {selectedRows.length > 0 ? `(${selectedRows.length})` : ui("Filtered List")}
               </span>
               <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
             </button>
@@ -784,7 +803,7 @@ export default function AdvancedSearchPage() {
                   className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 cursor-pointer"
                 >
                   <FileText className="w-3.5 h-3.5 text-blue-600" />
-                  <span>Download CSV (.csv)</span>
+                  <span>{ui("Download CSV (.csv)")}</span>
                 </button>
                 <button
                   type="button"
@@ -792,7 +811,7 @@ export default function AdvancedSearchPage() {
                   className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 cursor-pointer"
                 >
                   <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>Download Excel (.xls)</span>
+                  <span>{ui("Download Excel (.xls)")}</span>
                 </button>
                 <button
                   type="button"
@@ -800,7 +819,7 @@ export default function AdvancedSearchPage() {
                   className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5 text-rose-600" />
-                  <span>Download PDF (.pdf)</span>
+                  <span>{ui("Download PDF (.pdf)")}</span>
                 </button>
               </div>
             )}
@@ -812,7 +831,7 @@ export default function AdvancedSearchPage() {
             className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#2087FE] hover:bg-blue-600 text-white font-bold text-xs shadow-md shadow-blue-600/20 cursor-pointer transition-all"
           >
             <Filter className="w-4 h-4" />
-            <span>Open 7-Group Filters</span>
+            <span>{ui("Open 7-Group Filters")}</span>
             {activeChips.length > 0 && (
               <span className="px-1.5 py-0.5 rounded-full bg-white/20 text-white text-[10px] font-mono">
                 {activeChips.length}
@@ -840,10 +859,10 @@ export default function AdvancedSearchPage() {
             <div className="space-y-0.5">
               <div className="font-bold">
                 {alertBanner.status === "REDIRECTED"
-                  ? "1-on-1 WhatsApp Alert Redirected"
+                  ? ui("1-on-1 WhatsApp Alert Redirected")
                   : alertBanner.confirmed
                   ? `Bulk WhatsApp Alert Sent (${alertBanner.sentCount}/${alertBanner.eligibleCount})`
-                  : "Bulk WhatsApp Business API Not Confirmed"}
+                  : ui("Bulk WhatsApp Business API Not Confirmed")}
               </div>
               {alertBanner.errors.map((err, idx) => (
                 <div key={idx} className="text-[11px]">
@@ -852,7 +871,7 @@ export default function AdvancedSearchPage() {
               ))}
               {alertBanner.skippedMissingMobile > 0 && (
                 <div className="text-[11px] font-semibold">
-                  {alertBanner.skippedMissingMobile} voter(s) skipped due to missing mobile number.
+                  {alertBanner.skippedMissingMobile} {ui("voter(s) skipped due to missing mobile number.")}
                 </div>
               )}
             </div>
@@ -877,7 +896,7 @@ export default function AdvancedSearchPage() {
             type="text"
             value={filters.searchQuery}
             onChange={(e) => setFilters((f) => ({ ...f, searchQuery: e.target.value }))}
-            placeholder="Search by Name (English/Marathi), Father/Husband Name, EPIC ID, House No., or Phone..."
+            placeholder={ui("Search by Name (English/Marathi), Father/Husband Name, EPIC ID, House No., or Phone...")}
             className="w-full pl-10 pr-9 py-2.5 text-xs bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none"
           />
           {filters.searchQuery && (
@@ -894,11 +913,11 @@ export default function AdvancedSearchPage() {
         <div className="flex items-center justify-between flex-wrap gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
           <div className="flex items-center gap-1.5 flex-wrap">
             <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mr-1">
-              Active Filters:
+              {ui("Active Filters:")}
             </span>
             {activeChips.length === 0 ? (
               <span className="text-xs text-slate-500 italic">
-                No custom filters active (showing all scoped voters)
+                {ui("No custom filters active (showing all scoped voters)")}
               </span>
             ) : (
               activeChips.map((chip) => (
@@ -911,7 +930,7 @@ export default function AdvancedSearchPage() {
                     type="button"
                     onClick={chip.onRemove}
                     className="hover:text-rose-600 cursor-pointer ml-0.5"
-                    title="Remove filter"
+                    title={ui("Remove filter")}
                   >
                     <X className="w-3 h-3" />
                   </button>
@@ -928,13 +947,13 @@ export default function AdvancedSearchPage() {
                 }}
                 className="text-xs font-semibold text-rose-600 hover:underline cursor-pointer ml-1"
               >
-                Clear All
+                {ui("Clear All")}
               </button>
             )}
           </div>
 
           <span className="text-[11px] font-mono font-bold text-slate-700 dark:text-slate-300">
-            {filteredVoters.length.toLocaleString()} Voters Matching
+            {(IS_DEV_PREVIEW ? filteredVoters.length : matches).toLocaleString()} {ui("Voters Matching")}
           </span>
         </div>
       </div>
@@ -959,7 +978,7 @@ export default function AdvancedSearchPage() {
             >
               <MessageSquare className="w-3.5 h-3.5" />
               <span>
-                Send Low Crowd Alert ({selected.length === 1 ? "1-on-1" : `${selected.length}`})
+                {ui("Send Low Crowd Alert (")}{selected.length === 1 ? ui("1-on-1") : `${selected.length}`})
               </span>
             </button>
             <button
@@ -968,7 +987,7 @@ export default function AdvancedSearchPage() {
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white text-blue-900 font-bold hover:bg-blue-50 shadow-xs cursor-pointer transition-colors"
             >
               <Send className="w-3.5 h-3.5 text-blue-600" />
-              <span>WhatsApp Voter Slips</span>
+              <span>{ui("WhatsApp Voter Slips")}</span>
             </button>
             <button
               type="button"
@@ -976,11 +995,14 @@ export default function AdvancedSearchPage() {
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white text-slate-900 font-bold hover:bg-slate-100 shadow-xs cursor-pointer transition-colors"
             >
               <Download className="w-3.5 h-3.5 text-rose-600" />
-              <span>Export PDF</span>
+              <span>{ui("Export PDF")}</span>
             </button>
           </>
         )}
         pageSizeDefault={10}
+        server={IS_DEV_PREVIEW ? undefined : { page, limit, matches, setPage, setLimit,
+          sort: (field, order) => setSort({ field: field === "epic" ? "epicId" : field === "booth" ? "boothNumber" : field, order }),
+        }}
         showBatchActions={true}
       />
 
@@ -990,14 +1012,14 @@ export default function AdvancedSearchPage() {
           <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xl space-y-4">
             <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <MessageSquare className="w-5 h-5 text-emerald-600" />
-              <span>Confirm Bulk Low Crowd Alert</span>
+              <span>{ui("Confirm Bulk Low Crowd Alert")}</span>
             </h3>
             <p className="text-xs text-slate-600 dark:text-slate-300">
-              Send Low Crowd Alert via WhatsApp to{" "}
-              <strong>{bulkLowCrowdTargets.length}</strong> selected voters?
+              {ui("Send Low Crowd Alert via WhatsApp to")}{" "}
+              <strong>{bulkLowCrowdTargets.length}</strong> {ui("selected voters?")}
             </p>
             <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800 text-[11px] font-mono text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-              Template: &quot;Booth &#123;&#123;booth_no&#125;&#125; crowd is low, come and vote!&quot;
+              {ui("Template: \"Booth {{booth_no}} crowd is low, come and vote!\"")}
             </div>
             <div className="flex items-center justify-end gap-2 pt-2">
               <button
@@ -1005,7 +1027,7 @@ export default function AdvancedSearchPage() {
                 onClick={() => setBulkLowCrowdTargets([])}
                 className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold cursor-pointer"
               >
-                Cancel
+                {ui("Cancel")}
               </button>
               <button
                 type="button"
@@ -1013,7 +1035,7 @@ export default function AdvancedSearchPage() {
                 onClick={confirmBulkLowCrowdDispatch}
                 className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer disabled:opacity-60"
               >
-                {isSendingAlert ? "Dispatching..." : "Confirm & Dispatch"}
+                {isSendingAlert ? ui("Dispatching...") : ui("Confirm & Dispatch")}
               </button>
             </div>
           </div>

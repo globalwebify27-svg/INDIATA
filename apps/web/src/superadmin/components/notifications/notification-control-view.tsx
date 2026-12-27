@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
@@ -71,6 +72,7 @@ export function NotificationControlView({
   activeView = "create",
   onNavigateView,
 }: NotificationControlViewProps) {
+  const ui = useUiText("superadmin");
   const { toast } = useToast();
   const [view, setView] = useState<NotificationViewMode>(activeView);
   const [loading, setLoading] = useState(false);
@@ -158,11 +160,11 @@ export function NotificationControlView({
       const res = await superAdminApi.getNotificationJobs();
       if (res.success) setJobs(res.data || []);
     } catch {
-      toast("Failed to load scheduled notification jobs.", "error");
+      toast(ui("Failed to load scheduled notification jobs."), "error");
     } finally {
       setLoading(false);
     }
-  }, [toast]);
+  }, [toast, ui]);
 
   const loadMatrix = useCallback(async () => {
     setLoading(true);
@@ -170,11 +172,11 @@ export function NotificationControlView({
       const res = await superAdminApi.getNotificationMatrixSettings();
       if (res.success) setMatrixConfig(res.data);
     } catch {
-      toast("Failed to load Role × Type notification matrix.", "error");
+      toast(ui("Failed to load Role × Type notification matrix."), "error");
     } finally {
       setLoading(false);
     }
-  }, [toast]);
+  }, [toast, ui]);
 
   const loadTemplates = useCallback(async () => {
     setLoading(true);
@@ -182,11 +184,11 @@ export function NotificationControlView({
       const res = await superAdminApi.getNotificationTemplates();
       if (res.success) setTemplates(res.data || []);
     } catch {
-      toast("Failed to load notification templates.", "error");
+      toast(ui("Failed to load notification templates."), "error");
     } finally {
       setLoading(false);
     }
-  }, [toast]);
+  }, [toast, ui]);
 
   const loadLogs = useCallback(async () => {
     setLoading(true);
@@ -194,11 +196,11 @@ export function NotificationControlView({
       const res = await superAdminApi.getNotificationLogs(logFilters);
       if (res.success) setLogs(res.data || []);
     } catch {
-      toast("Failed to load delivery logs.", "error");
+      toast(ui("Failed to load delivery logs."), "error");
     } finally {
       setLoading(false);
     }
-  }, [logFilters, toast]);
+  }, [logFilters, toast, ui]);
 
   useEffect(() => {
     if (view === "schedules") void loadJobs();
@@ -238,15 +240,15 @@ export function NotificationControlView({
     const resolvedBody =
       composer.enBody.trim() || composer.mrBody.trim() || composer.hiBody.trim();
     if (!resolvedTitle || !resolvedBody) {
-      toast("Enter a Title/Subject and Message Body.", "error");
+      toast(ui("Enter a Title/Subject and Message Body."), "error");
       return;
     }
     if (composer.targetRoles.length === 0) {
-      toast("Select at least one target role.", "error");
+      toast(ui("Select at least one target role."), "error");
       return;
     }
     if (composer.channels.length === 0) {
-      toast("Select In-App / Push, Email, or Both.", "error");
+      toast(ui("Select In-App / Push, Email, or Both."), "error");
       return;
     }
 
@@ -295,20 +297,20 @@ export function NotificationControlView({
       const res = await superAdminApi.createNotificationJob(payload);
       if (res.success) {
         if (mode === "draft") {
-          toast("Notification saved as Draft.", "info");
+          toast(ui("Notification saved as Draft."), "info");
         } else if (mode === "test") {
           toast(
-            `Test notification dispatched to your Super Admin account (${res.data?.deliverySummary?.sentCount || 1} channel(s)).`,
+            ui("Test notification dispatched to your Super Admin account (") + String(res.data?.deliverySummary?.sentCount || 1) + " " + ui("channel(s))."),
             "success",
           );
         } else if (composer.scheduleType === "IMMEDIATE") {
           const sum = res.data?.deliverySummary;
           toast(
-            `Broadcast sent! Delivered: ${sum?.sentCount ?? 0}, Skipped: ${sum?.skippedCount ?? 0}, Failed: ${sum?.failedCount ?? 0}.`,
+            ui("Broadcast sent! Delivered:") + " " + String(sum?.sentCount ?? 0) + ui(", Skipped:") + " " + String(sum?.skippedCount ?? 0) + ui(", Failed:") + " " + String(sum?.failedCount ?? 0) + ".",
             "success",
           );
         } else {
-          toast("Notification schedule saved to BullMQ & database.", "success");
+          toast(ui("Notification schedule saved to BullMQ & database."), "success");
           switchView("schedules");
         }
       }
@@ -344,7 +346,7 @@ export function NotificationControlView({
       });
       if (res.success) {
         setMatrixConfig(res.data);
-        toast("Notification matrix, guardrails & kill switches saved.", "success");
+        toast(ui("Notification matrix, guardrails & kill switches saved."), "success");
       }
     } catch (err: unknown) {
       toast(err instanceof Error ? err.message : "Failed to save policy.", "error");
@@ -405,14 +407,14 @@ export function NotificationControlView({
           <div className="flex flex-wrap items-center gap-2">
             <BellRing className="w-5 h-5 text-[#2087FE]" />
             <h2 className="text-base font-bold text-[#010627] dark:text-[#F5F6F6]">
-              Notification Control Center (Push &amp; Email Only)
+              {ui("Notification Control Center (Push & Email Only)")}
             </h2>
             <span className="px-2.5 py-0.5 rounded-full text-[10.5px] font-bold bg-blue-50 text-[#2087FE] dark:bg-[#2087FE]/15 dark:text-blue-300 border border-[#2087FE]/30">
-              In-App Push + Email Only
+              {ui("In-App Push + Email Only")}
             </span>
           </div>
           <p className="text-xs text-[#717785] dark:text-[#94A3B8] mt-1">
-            Strictly routes Web Push, Mobile FCM &amp; SMTP Email notifications in Asia/Kolkata (IST). WhatsApp &amp; SMS remain exclusive to Broadcast Campaigns.
+            {ui("Strictly routes Web Push, Mobile FCM & SMTP Email notifications in Asia/Kolkata (IST). WhatsApp & SMS remain exclusive to Broadcast Campaigns.")}
           </p>
         </div>
 
@@ -453,7 +455,7 @@ export function NotificationControlView({
             {/* 1. Notification Type + Priority */}
             <div className="space-y-2">
               <label className="text-[11px] font-bold uppercase text-[#717785] block">
-                1. Notification Type *
+                {ui("1. Notification Type *")}
               </label>
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                 {NOTIF_TYPES.map((t) => {
@@ -486,7 +488,7 @@ export function NotificationControlView({
             {/* 2. Target Audience & Narrowing Filters */}
             <div className="p-4 rounded-xl bg-[#F8FAFC] dark:bg-[#041827] border border-[#E2E8F0] dark:border-[#0e3554] space-y-3">
               <label className="text-[11px] font-bold uppercase text-[#717785] block">
-                2. Target Audience Roles (Multi-Select) *
+                {ui("2. Target Audience Roles (Multi-Select) *")}
               </label>
               <div className="flex flex-wrap gap-2">
                 {(
@@ -533,7 +535,7 @@ export function NotificationControlView({
                   }
                   className="px-2.5 py-1.5 rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] bg-white dark:bg-[#062237]"
                 >
-                  <option value="">All States / UTs</option>
+                  <option value="">{ui("All States / UTs")}</option>
                   {INDIA_STATES_AND_UTS.map((s) => (
                     <option key={s.name} value={s.name}>
                       {s.name}
@@ -547,7 +549,7 @@ export function NotificationControlView({
                   }
                   className="px-2.5 py-1.5 rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] bg-white dark:bg-[#062237]"
                 >
-                  <option value="">All Districts</option>
+                  <option value="">{ui("All Districts")}</option>
                   {(selectedStateObj?.districts || []).map((d) => (
                     <option key={d} value={d}>
                       {d}
@@ -564,11 +566,11 @@ export function NotificationControlView({
                   }
                   className="px-2.5 py-1.5 rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] bg-white dark:bg-[#062237]"
                 >
-                  <option value="">All Election Tiers</option>
-                  <option value="LOK_SABHA">Lok Sabha</option>
-                  <option value="VIDHAN_SABHA">Vidhan Sabha</option>
-                  <option value="MUNICIPAL">Municipal Corp</option>
-                  <option value="ZILLA_PARISHAD">Zilla Parishad</option>
+                  <option value="">{ui("All Election Tiers")}</option>
+                  <option value="LOK_SABHA">{ui("Lok Sabha")}</option>
+                  <option value="VIDHAN_SABHA">{ui("Vidhan Sabha")}</option>
+                  <option value="MUNICIPAL">{ui("Municipal Corp")}</option>
+                  <option value="ZILLA_PARISHAD">{ui("Zilla Parishad")}</option>
                 </select>
                 <select
                   value={composer.planTierFilter}
@@ -577,11 +579,11 @@ export function NotificationControlView({
                   }
                   className="px-2.5 py-1.5 rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] bg-white dark:bg-[#062237]"
                 >
-                  <option value="">All Plan Tiers</option>
-                  <option value="TRIAL_5D">Trial 5D</option>
-                  <option value="OFFICE_1M">Office 1M</option>
-                  <option value="OFFICE_12M">Office 12M</option>
-                  <option value="ELECTION_MODULE">Election Module</option>
+                  <option value="">{ui("All Plan Tiers")}</option>
+                  <option value="TRIAL_5D">{ui("Trial 5D")}</option>
+                  <option value="OFFICE_1M">{ui("Office 1M")}</option>
+                  <option value="OFFICE_12M">{ui("Office 12M")}</option>
+                  <option value="ELECTION_MODULE">{ui("Election Module")}</option>
                 </select>
               </div>
             </div>
@@ -590,7 +592,7 @@ export function NotificationControlView({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <label className="text-[11px] font-bold uppercase text-[#717785] block">
-                  3. Delivery Channels (Push &amp; Email Only) *
+                  {ui("3. Delivery Channels (Push & Email Only) *")}
                 </label>
                 <div className="flex items-center gap-3">
                   {(
@@ -632,7 +634,7 @@ export function NotificationControlView({
 
               <div>
                 <label className="text-[11px] font-bold uppercase text-[#717785] block mb-2">
-                  Delivery Priority
+                  {ui("Delivery Priority")}
                 </label>
                 <select
                   value={composer.priority}
@@ -644,9 +646,9 @@ export function NotificationControlView({
                   }
                   className="w-full px-3 py-2.5 rounded-xl border border-[#ACB9D1] dark:border-[#0e3554] bg-[#F8FAFC] dark:bg-[#041827]"
                 >
-                  <option value="NORMAL">Normal (Respects Quiet Hours &amp; Caps)</option>
-                  <option value="HIGH">High Priority</option>
-                  <option value="CRITICAL">Critical / System Override</option>
+                  <option value="NORMAL">{ui("Normal (Respects Quiet Hours & Caps)")}</option>
+                  <option value="HIGH">{ui("High Priority")}</option>
+                  <option value="CRITICAL">{ui("Critical / System Override")}</option>
                 </select>
               </div>
             </div>
@@ -655,7 +657,7 @@ export function NotificationControlView({
             <div className="space-y-3 pt-2 border-t border-[#E2E8F0] dark:border-[#0e3554]">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <label className="text-[11px] font-bold uppercase text-[#717785]">
-                  4. Content Builder (English / मराठी / हिन्दी)
+                  {ui("4. Content Builder (English / मराठी / हिन्दी)")}
                 </label>
                 <div className="flex items-center gap-1 bg-[#F1F5F9] dark:bg-[#041827] p-0.5 rounded-lg">
                   {(
@@ -685,7 +687,7 @@ export function NotificationControlView({
                 type="text"
                 value={currentLangTitle}
                 onChange={(e) => setLangTitle(e.target.value)}
-                placeholder="Notification Title / Email Subject *"
+                placeholder={ui("Notification Title / Email Subject *")}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-[#ACB9D1] dark:border-[#0e3554] bg-[#F8FAFC] dark:bg-[#041827]"
               />
 
@@ -693,13 +695,13 @@ export function NotificationControlView({
                 rows={4}
                 value={currentLangBody}
                 onChange={(e) => setLangBody(e.target.value)}
-                placeholder="Write notification message... Click variable pills below to insert dynamic fields *"
+                placeholder={ui("Write notification message... Click variable pills below to insert dynamic fields *")}
                 className="w-full p-3.5 rounded-xl border border-[#ACB9D1] dark:border-[#0e3554] bg-[#F8FAFC] dark:bg-[#041827]"
               />
 
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="text-[11px] text-[#717785] font-semibold mr-1">
-                  Insert Variable:
+                  {ui("Insert Variable:")}
                 </span>
                 {DYNAMIC_VARIABLES.map((v) => (
                   <button
@@ -708,7 +710,7 @@ export function NotificationControlView({
                     onClick={() => setLangBody(`${currentLangBody} ${v}`.trimStart())}
                     className="px-2 py-0.5 rounded-md bg-blue-50 dark:bg-[#2087FE]/15 text-[#2087FE] font-mono text-[11px] font-bold hover:bg-blue-100"
                   >
-                    {v}
+                    {ui(v)}
                   </button>
                 ))}
               </div>
@@ -720,7 +722,7 @@ export function NotificationControlView({
                   onChange={(e) =>
                     setComposer((p) => ({ ...p, bannerUrl: e.target.value }))
                   }
-                  placeholder="Optional Banner Image URL"
+                  placeholder={ui("Optional Banner Image URL")}
                   className="px-3 py-2 rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] bg-[#F8FAFC] dark:bg-[#041827]"
                 />
                 <input
@@ -729,7 +731,7 @@ export function NotificationControlView({
                   onChange={(e) =>
                     setComposer((p) => ({ ...p, ctaLabel: e.target.value }))
                   }
-                  placeholder="Optional CTA Label (e.g. Renew Now)"
+                  placeholder={ui("Optional CTA Label (e.g. Renew Now)")}
                   className="px-3 py-2 rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] bg-[#F8FAFC] dark:bg-[#041827]"
                 />
                 <input
@@ -738,7 +740,7 @@ export function NotificationControlView({
                   onChange={(e) =>
                     setComposer((p) => ({ ...p, ctaUrl: e.target.value }))
                   }
-                  placeholder="CTA Deep Link or URL"
+                  placeholder={ui("CTA Deep Link or URL")}
                   className="px-3 py-2 rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] bg-[#F8FAFC] dark:bg-[#041827]"
                 />
               </div>
@@ -749,7 +751,7 @@ export function NotificationControlView({
           <div className="rounded-2xl bg-white dark:bg-[#062237] border border-[#ACB9D1] dark:border-[#0e3554] p-6 shadow-xs space-y-5 text-xs flex flex-col justify-between">
             <div className="space-y-4">
               <label className="text-[11px] font-bold uppercase text-[#717785] block">
-                5. Delivery Timing &amp; Repeat Interval (Asia/Kolkata IST)
+                {ui("5. Delivery Timing & Repeat Interval (Asia/Kolkata IST)")}
               </label>
 
               <div className="grid grid-cols-3 gap-1.5 bg-[#F1F5F9] dark:bg-[#041827] p-1 rounded-xl">
@@ -780,7 +782,7 @@ export function NotificationControlView({
               {composer.scheduleType === "ONCE" && (
                 <div>
                   <label className="block font-semibold mb-1">
-                    Scheduled Date &amp; Time (IST)
+                    {ui("Scheduled Date & Time (IST)")}
                   </label>
                   <input
                     type="datetime-local"
@@ -796,7 +798,7 @@ export function NotificationControlView({
               {composer.scheduleType === "RECURRING" && (
                 <div className="space-y-3 p-3.5 rounded-xl bg-[#F8FAFC] dark:bg-[#041827] border border-[#E2E8F0] dark:border-[#0e3554]">
                   <div>
-                    <label className="block font-semibold mb-1">Repeat Frequency</label>
+                    <label className="block font-semibold mb-1">{ui("Repeat Frequency")}</label>
                     <select
                       value={composer.repeatFrequency}
                       onChange={(e) =>
@@ -807,17 +809,17 @@ export function NotificationControlView({
                       }
                       className="w-full px-3 py-2 rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] bg-white dark:bg-[#062237]"
                     >
-                      <option value="HOURLY">Every X Hours</option>
-                      <option value="DAILY">Daily</option>
-                      <option value="WEEKLY">Weekly (Select Days)</option>
-                      <option value="MONTHLY">Monthly (Select Date)</option>
-                      <option value="CUSTOM_CRON">Custom Cron Expression</option>
+                      <option value="HOURLY">{ui("Every X Hours")}</option>
+                      <option value="DAILY">{ui("Daily")}</option>
+                      <option value="WEEKLY">{ui("Weekly (Select Days)")}</option>
+                      <option value="MONTHLY">{ui("Monthly (Select Date)")}</option>
+                      <option value="CUSTOM_CRON">{ui("Custom Cron Expression")}</option>
                     </select>
                   </div>
 
                   {composer.repeatFrequency === "HOURLY" && (
                     <div>
-                      <label className="block font-semibold mb-1">Every X Hours</label>
+                      <label className="block font-semibold mb-1">{ui("Every X Hours")}</label>
                       <input
                         type="number"
                         min={1}
@@ -833,7 +835,7 @@ export function NotificationControlView({
 
                   {composer.repeatFrequency === "WEEKLY" && (
                     <div>
-                      <label className="block font-semibold mb-1">Select Days</label>
+                      <label className="block font-semibold mb-1">{ui("Select Days")}</label>
                       <div className="flex flex-wrap gap-1">
                         {WEEKDAYS.map((d) => {
                           const on = composer.weeklyDays.includes(d.idx);
@@ -855,7 +857,7 @@ export function NotificationControlView({
                                   : "bg-white dark:bg-[#062237] border border-[#ACB9D1]"
                               }`}
                             >
-                              {d.label}
+                              {ui(d.label)}
                             </button>
                           );
                         })}
@@ -866,7 +868,7 @@ export function NotificationControlView({
                   {composer.repeatFrequency === "MONTHLY" && (
                     <div>
                       <label className="block font-semibold mb-1">
-                        Day of Month (1-28)
+                        {ui("Day of Month (1-28)")}
                       </label>
                       <input
                         type="number"
@@ -883,7 +885,7 @@ export function NotificationControlView({
 
                   {composer.repeatFrequency === "CUSTOM_CRON" && (
                     <div>
-                      <label className="block font-semibold mb-1">Cron Expression</label>
+                      <label className="block font-semibold mb-1">{ui("Cron Expression")}</label>
                       <input
                         type="text"
                         value={composer.cronExpression}
@@ -897,7 +899,7 @@ export function NotificationControlView({
                   )}
 
                   <div>
-                    <label className="block font-semibold mb-1">Run Time (IST)</label>
+                    <label className="block font-semibold mb-1">{ui("Run Time (IST)")}</label>
                     <input
                       type="time"
                       value={composer.repeatTimeIst}
@@ -909,7 +911,7 @@ export function NotificationControlView({
                   </div>
 
                   <div>
-                    <label className="block font-semibold mb-1">End Condition</label>
+                    <label className="block font-semibold mb-1">{ui("End Condition")}</label>
                     <select
                       value={composer.endCondition}
                       onChange={(e) =>
@@ -917,9 +919,9 @@ export function NotificationControlView({
                       }
                       className="w-full px-3 py-1.5 rounded-lg border border-[#ACB9D1] bg-white dark:bg-[#062237]"
                     >
-                      <option value="NEVER">Never Ends</option>
-                      <option value="ON_DATE">End On Date</option>
-                      <option value="AFTER_COUNT">End After X Occurrences</option>
+                      <option value="NEVER">{ui("Never Ends")}</option>
+                      <option value="ON_DATE">{ui("End On Date")}</option>
+                      <option value="AFTER_COUNT">{ui("End After X Occurrences")}</option>
                     </select>
                   </div>
                 </div>
@@ -935,10 +937,10 @@ export function NotificationControlView({
               >
                 <Send className="w-4 h-4" />
                 {submittingJob
-                  ? "Processing..."
+                  ? ui("Processing...")
                   : composer.scheduleType === "IMMEDIATE"
-                    ? "Launch Now"
-                    : "Launch / Schedule Job"}
+                    ? ui("Launch Now")
+                    : ui("Launch / Schedule Job")}
               </button>
               <div className="grid grid-cols-2 gap-2">
                 <button
@@ -947,7 +949,7 @@ export function NotificationControlView({
                   onClick={() => handleDispatchOrSchedule("test")}
                   className="py-2 rounded-xl border border-[#2087FE] text-[#2087FE] font-bold"
                 >
-                  Send Test to Admin
+                  {ui("Send Test to Admin")}
                 </button>
                 <button
                   type="button"
@@ -955,7 +957,7 @@ export function NotificationControlView({
                   onClick={() => handleDispatchOrSchedule("draft")}
                   className="py-2 rounded-xl border border-[#ACB9D1] dark:border-[#0e3554] font-bold"
                 >
-                  Save as Draft
+                  {ui("Save as Draft")}
                 </button>
               </div>
             </div>
@@ -968,7 +970,7 @@ export function NotificationControlView({
         <div className="rounded-2xl bg-white dark:bg-[#062237] border border-[#ACB9D1] dark:border-[#0e3554] overflow-x-auto shadow-xs">
           <div className="px-5 py-3.5 border-b border-[#E2E8F0] dark:border-[#0e3554] flex items-center justify-between">
             <h3 className="text-xs font-bold uppercase tracking-wider text-[#010627] dark:text-white">
-              Scheduled &amp; Recurring Notification Jobs ({jobs.length})
+              {ui("Scheduled & Recurring Notification Jobs (")}{jobs.length})
             </h3>
             <button
               type="button"
@@ -976,20 +978,20 @@ export function NotificationControlView({
               className="text-xs font-semibold text-[#2087FE] flex items-center gap-1"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-              Refresh
+              {ui("Refresh")}
             </button>
           </div>
           <table className="w-full text-left border-collapse min-w-[920px] text-xs">
             <thead className="bg-[#F8FAFC] dark:bg-[#041827] border-b border-[#E2E8F0] dark:border-[#0e3554] text-[11px] font-bold uppercase text-[#717785]">
               <tr>
-                <th className="py-3 px-4">Job Name</th>
-                <th className="py-3 px-4">Type</th>
-                <th className="py-3 px-4">Channels</th>
-                <th className="py-3 px-4">Audience</th>
-                <th className="py-3 px-4">Repeat Interval</th>
-                <th className="py-3 px-4">Next Run</th>
-                <th className="py-3 px-4">Status</th>
-                <th className="py-3 px-4 text-right">Actions</th>
+                <th className="py-3 px-4">{ui("Job Name")}</th>
+                <th className="py-3 px-4">{ui("Type")}</th>
+                <th className="py-3 px-4">{ui("Channels")}</th>
+                <th className="py-3 px-4">{ui("Audience")}</th>
+                <th className="py-3 px-4">{ui("Repeat Interval")}</th>
+                <th className="py-3 px-4">{ui("Next Run")}</th>
+                <th className="py-3 px-4">{ui("Status")}</th>
+                <th className="py-3 px-4 text-right">{ui("Actions")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#0e3554]">
@@ -998,7 +1000,7 @@ export function NotificationControlView({
                   <td className="py-3.5 px-4 font-bold text-[#010627] dark:text-white">
                     {j.title}
                     <p className="text-[10.5px] font-normal text-[#717785]">
-                      Deliveries: {j.deliveriesCount}
+                      {ui("Deliveries:")} {j.deliveriesCount}
                     </p>
                   </td>
                   <td className="py-3.5 px-4 font-semibold">{j.notificationType}</td>
@@ -1009,7 +1011,7 @@ export function NotificationControlView({
                           key={ch}
                           className="px-2 py-0.5 rounded bg-blue-50 text-[#2087FE] text-[10px] font-bold"
                         >
-                          {ch === "IN_APP_PUSH" ? "Push" : "Email"}
+                          {ch === "IN_APP_PUSH" ? ui("Push") : ui("Email")}
                         </span>
                       ))}
                     </div>
@@ -1037,7 +1039,7 @@ export function NotificationControlView({
                       <button
                         type="button"
                         onClick={() => setEditingJob(j)}
-                        title="Edit Schedule"
+                        title={ui("Edit Schedule")}
                         className="p-1.5 rounded-lg border border-[#ACB9D1] dark:border-[#0e3554]"
                       >
                         <Edit3 className="w-3.5 h-3.5" />
@@ -1046,10 +1048,10 @@ export function NotificationControlView({
                         type="button"
                         onClick={async () => {
                           await superAdminApi.toggleNotificationJobPause(j.id);
-                          toast("Toggled job status.", "info");
+                          toast(ui("Toggled job status."), "info");
                           void loadJobs();
                         }}
-                        title={j.status === "PAUSED" ? "Resume" : "Pause"}
+                        title={j.status === "PAUSED" ? ui("Resume") : ui("Pause")}
                         className="p-1.5 rounded-lg border border-[#ACB9D1] dark:border-[#0e3554]"
                       >
                         {j.status === "PAUSED" ? (
@@ -1063,23 +1065,23 @@ export function NotificationControlView({
                         onClick={async () => {
                           const r = await superAdminApi.runNotificationJobNow(j.id);
                           toast(
-                            `Executed job: ${r.data?.sentCount || 0} sent, ${r.data?.skippedCount || 0} skipped.`,
+                            ui("Executed job:") + " " + String(r.data?.sentCount || 0) + " " + ui("sent,") + " " + String(r.data?.skippedCount || 0) + " " + ui("skipped."),
                             "success",
                           );
                           void loadJobs();
                         }}
                         className="px-2 py-1 rounded-lg bg-[#2087FE] text-white text-[10.5px] font-bold"
                       >
-                        Run Now
+                        {ui("Run Now")}
                       </button>
                       <button
                         type="button"
                         onClick={async () => {
                           await superAdminApi.duplicateNotificationJob(j.id);
-                          toast("Job duplicated as Draft.", "success");
+                          toast(ui("Job duplicated as Draft."), "success");
                           void loadJobs();
                         }}
-                        title="Duplicate"
+                        title={ui("Duplicate")}
                         className="p-1.5 rounded-lg border border-[#ACB9D1] dark:border-[#0e3554]"
                       >
                         <Copy className="w-3.5 h-3.5" />
@@ -1088,10 +1090,10 @@ export function NotificationControlView({
                         type="button"
                         onClick={async () => {
                           await superAdminApi.deleteNotificationJob(j.id);
-                          toast("Notification job deleted.", "info");
+                          toast(ui("Notification job deleted."), "info");
                           void loadJobs();
                         }}
-                        title="Delete"
+                        title={ui("Delete")}
                         className="p-1.5 rounded-lg border border-rose-200 text-rose-600"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -1103,7 +1105,7 @@ export function NotificationControlView({
               {jobs.length === 0 && (
                 <tr>
                   <td colSpan={8} className="py-10 text-center text-[#717785]">
-                    No scheduled or recurring notification jobs created yet.
+                    {ui("No scheduled or recurring notification jobs created yet.")}
                   </td>
                 </tr>
               )}
@@ -1121,10 +1123,10 @@ export function NotificationControlView({
               <ShieldAlert className="w-5 h-5 text-rose-600 shrink-0" />
               <div>
                 <h3 className="text-sm font-bold text-rose-900 dark:text-rose-200">
-                  Emergency Notification Kill Switches
+                  {ui("Emergency Notification Kill Switches")}
                 </h3>
                 <p className="text-[11px] text-rose-700 dark:text-rose-300">
-                  Immediately halts outbound delivery queues without losing scheduled job definitions.
+                  {ui("Immediately halts outbound delivery queues without losing scheduled job definitions.")}
                 </p>
               </div>
             </div>
@@ -1153,7 +1155,7 @@ export function NotificationControlView({
                         : "bg-white dark:bg-[#062237] border-rose-300 text-rose-700"
                     }`}
                   >
-                    {sw.label}: {active ? "ON" : "OFF"}
+                    {sw.label}: {active ? ui("ON") : ui("OFF")}
                   </button>
                 );
               })}
@@ -1165,10 +1167,10 @@ export function NotificationControlView({
             <div className="px-5 py-4 border-b border-[#E2E8F0] dark:border-[#0e3554] flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-bold text-[#010627] dark:text-white">
-                  Role × Notification Type × Channel Matrix
+                  {ui("Role × Notification Type × Channel Matrix")}
                 </h3>
                 <p className="text-[11px] text-[#717785]">
-                  System alerts remain mandatory (non-opt-out) for end users; Super Admin controls channel routing here.
+                  {ui("System alerts remain mandatory (non-opt-out) for end users; Super Admin controls channel routing here.")}
                 </p>
               </div>
               <button
@@ -1178,17 +1180,17 @@ export function NotificationControlView({
                 className="px-4 py-2 rounded-xl bg-[#2087FE] text-white font-bold flex items-center gap-1.5"
               >
                 <Save className="w-3.5 h-3.5" />
-                {savingMatrix ? "Saving..." : "Save Matrix & Rules"}
+                {savingMatrix ? ui("Saving...") : ui("Save Matrix & Rules")}
               </button>
             </div>
 
             <table className="w-full text-left border-collapse min-w-[740px]">
               <thead className="bg-[#F8FAFC] dark:bg-[#041827] border-b border-[#E2E8F0] dark:border-[#0e3554] text-[11px] font-bold uppercase text-[#717785]">
                 <tr>
-                  <th className="py-3 px-4">Notification Type</th>
+                  <th className="py-3 px-4">{ui("Notification Type")}</th>
                   {(["DISTRIBUTORS", "CANDIDATES", "KARYAKARTAS"] as const).map((r) => (
                     <th key={r} className="py-3 px-4 text-center">
-                      {r} (Push / Email)
+                      {r} {ui("(Push / Email)")}
                     </th>
                   ))}
                 </tr>
@@ -1202,7 +1204,7 @@ export function NotificationControlView({
                         {nt.key === "SYSTEM" && (
                           <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 text-[9.5px]">
                             <Lock className="w-2.5 h-2.5" />
-                            Mandatory
+                            {ui("Mandatory")}
                           </span>
                         )}
                       </p>
@@ -1240,7 +1242,7 @@ export function NotificationControlView({
                                   : "bg-slate-200 text-slate-600"
                               }`}
                             >
-                              Push: {cell.IN_APP_PUSH ? "ON" : "OFF"}
+                              {ui("Push:")} {cell.IN_APP_PUSH ? ui("ON") : ui("OFF")}
                             </button>
                             <button
                               type="button"
@@ -1251,7 +1253,7 @@ export function NotificationControlView({
                                   : "bg-slate-200 text-slate-600"
                               }`}
                             >
-                              Email: {cell.EMAIL ? "ON" : "OFF"}
+                              {ui("Email:")} {cell.EMAIL ? ui("ON") : ui("OFF")}
                             </button>
                           </div>
                         </td>
@@ -1267,7 +1269,7 @@ export function NotificationControlView({
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="p-4 rounded-2xl bg-white dark:bg-[#062237] border border-[#ACB9D1] dark:border-[#0e3554] space-y-3">
               <div className="flex items-center justify-between">
-                <h4 className="font-bold">Quiet Hours (IST)</h4>
+                <h4 className="font-bold">{ui("Quiet Hours (IST)")}</h4>
                 <input
                   type="checkbox"
                   checked={Boolean(matrixConfig.quietHoursEnabled)}
@@ -1281,7 +1283,7 @@ export function NotificationControlView({
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="text-[10.5px] text-[#717785] block mb-1">Start (IST)</label>
+                  <label className="text-[10.5px] text-[#717785] block mb-1">{ui("Start (IST)")}</label>
                   <input
                     type="time"
                     value={matrixConfig.quietHoursStart}
@@ -1292,7 +1294,7 @@ export function NotificationControlView({
                   />
                 </div>
                 <div>
-                  <label className="text-[10.5px] text-[#717785] block mb-1">End (IST)</label>
+                  <label className="text-[10.5px] text-[#717785] block mb-1">{ui("End (IST)")}</label>
                   <input
                     type="time"
                     value={matrixConfig.quietHoursEnd}
@@ -1314,16 +1316,16 @@ export function NotificationControlView({
                     }))
                   }
                 />
-                Allow Critical / System alerts during Quiet Hours
+                {ui("Allow Critical / System alerts during Quiet Hours")}
               </label>
             </div>
 
             <div className="p-4 rounded-2xl bg-white dark:bg-[#062237] border border-[#ACB9D1] dark:border-[#0e3554] space-y-3">
-              <h4 className="font-bold">Marketing Frequency Caps</h4>
+              <h4 className="font-bold">{ui("Marketing Frequency Caps")}</h4>
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="text-[10.5px] text-[#717785] block mb-1">
-                    Push Cap / Day
+                    {ui("Push Cap / Day")}
                   </label>
                   <input
                     type="number"
@@ -1337,7 +1339,7 @@ export function NotificationControlView({
                 </div>
                 <div>
                   <label className="text-[10.5px] text-[#717785] block mb-1">
-                    Email Cap / Day
+                    {ui("Email Cap / Day")}
                   </label>
                   <input
                     type="number"
@@ -1353,11 +1355,11 @@ export function NotificationControlView({
             </div>
 
             <div className="p-4 rounded-2xl bg-white dark:bg-[#062237] border border-[#ACB9D1] dark:border-[#0e3554] space-y-3">
-              <h4 className="font-bold">Delivery Retry Policy</h4>
+              <h4 className="font-bold">{ui("Delivery Retry Policy")}</h4>
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="text-[10.5px] text-[#717785] block mb-1">
-                    Max Retries
+                    {ui("Max Retries")}
                   </label>
                   <input
                     type="number"
@@ -1375,7 +1377,7 @@ export function NotificationControlView({
                 </div>
                 <div>
                   <label className="text-[10.5px] text-[#717785] block mb-1">
-                    Backoff (Mins)
+                    {ui("Backoff (Mins)")}
                   </label>
                   <input
                     type="number"
@@ -1402,10 +1404,10 @@ export function NotificationControlView({
           <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-white dark:bg-[#062237] border border-[#ACB9D1] dark:border-[#0e3554]">
             <div>
               <h3 className="text-sm font-bold text-[#010627] dark:text-white">
-                Multilingual Event Templates ({templates.length})
+                {ui("Multilingual Event Templates (")}{templates.length})
               </h3>
               <p className="text-[11px] text-[#717785]">
-                Automated event templates (EN / MR / HI) for onboarding, eKYC alerts, credit thresholds &amp; maintenance notices.
+                {ui("Automated event templates (EN / MR / HI) for onboarding, eKYC alerts, credit thresholds & maintenance notices.")}
               </p>
             </div>
             <button
@@ -1425,7 +1427,7 @@ export function NotificationControlView({
               className="px-4 py-2 rounded-xl bg-[#2087FE] text-white font-bold flex items-center gap-1.5"
             >
               <Plus className="w-4 h-4" />
-              Add Event Template
+              {ui("Add Event Template")}
             </button>
           </div>
 
@@ -1446,7 +1448,7 @@ export function NotificationControlView({
                         await superAdminApi.updateNotificationTemplate(tpl.id, {
                           isActive: !tpl.isActive,
                         });
-                        toast("Template trigger updated.", "info");
+                        toast(ui("Template trigger updated."), "info");
                         void loadTemplates();
                       }}
                       className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
@@ -1455,19 +1457,19 @@ export function NotificationControlView({
                           : "bg-slate-200 text-slate-600"
                       }`}
                     >
-                      {tpl.isActive ? "ON" : "OFF"}
+                      {tpl.isActive ? ui("ON") : ui("OFF")}
                     </button>
                   </div>
                   <h4 className="text-sm font-bold text-[#010627] dark:text-white">
                     {tpl.name}
                   </h4>
                   <p className="text-[11px] font-semibold text-[#717785]">
-                    {tpl.channel === "IN_APP_PUSH" ? "In-App / Push" : "Email"} •{" "}
+                    {tpl.channel === "IN_APP_PUSH" ? ui("In-App / Push") : ui("Email")} •{" "}
                     {tpl.notificationType}
                   </p>
                   {tpl.subject && (
                     <p className="text-[11px] font-semibold text-[#010627] dark:text-slate-200">
-                      Subject: {tpl.subject}
+                      {ui("Subject:")} {tpl.subject}
                     </p>
                   )}
                   <p className="text-[11px] text-[#717785] line-clamp-3">{tpl.body}</p>
@@ -1491,18 +1493,18 @@ export function NotificationControlView({
                     }
                     className="px-2.5 py-1 rounded-lg border border-[#ACB9D1] text-[11px] font-bold"
                   >
-                    Edit
+                    {ui("Edit")}
                   </button>
                   <button
                     type="button"
                     onClick={async () => {
                       await superAdminApi.deleteNotificationTemplate(tpl.id);
-                      toast("Template removed.", "info");
+                      toast(ui("Template removed."), "info");
                       void loadTemplates();
                     }}
                     className="px-2.5 py-1 rounded-lg border border-rose-200 text-rose-600 text-[11px] font-bold"
                   >
-                    Delete
+                    {ui("Delete")}
                   </button>
                 </div>
               </div>
@@ -1522,7 +1524,7 @@ export function NotificationControlView({
               }
               className="px-2.5 py-2 rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] bg-[#F8FAFC] dark:bg-[#041827]"
             >
-              <option value="ALL">All Types</option>
+              <option value="ALL">{ui("All Types")}</option>
               {NOTIF_TYPES.map((t) => (
                 <option key={t.key} value={t.key}>
                   {t.label}
@@ -1536,9 +1538,9 @@ export function NotificationControlView({
               }
               className="px-2.5 py-2 rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] bg-[#F8FAFC] dark:bg-[#041827]"
             >
-              <option value="ALL">All Channels (Push/Email)</option>
-              <option value="IN_APP_PUSH">In-App / Push</option>
-              <option value="EMAIL">Email</option>
+              <option value="ALL">{ui("All Channels (Push/Email)")}</option>
+              <option value="IN_APP_PUSH">{ui("In-App / Push")}</option>
+              <option value="EMAIL">{ui("Email")}</option>
             </select>
             <select
               value={logFilters.role}
@@ -1547,10 +1549,10 @@ export function NotificationControlView({
               }
               className="px-2.5 py-2 rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] bg-[#F8FAFC] dark:bg-[#041827]"
             >
-              <option value="ALL">All Roles</option>
-              <option value="DISTRIBUTOR">Distributors</option>
-              <option value="CANDIDATE_ADMIN">Candidates</option>
-              <option value="KARYAKARTA">Karyakartas</option>
+              <option value="ALL">{ui("All Roles")}</option>
+              <option value="DISTRIBUTOR">{ui("Distributors")}</option>
+              <option value="CANDIDATE_ADMIN">{ui("Candidates")}</option>
+              <option value="KARYAKARTA">{ui("Karyakartas")}</option>
             </select>
             <select
               value={logFilters.status}
@@ -1559,10 +1561,10 @@ export function NotificationControlView({
               }
               className="px-2.5 py-2 rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] bg-[#F8FAFC] dark:bg-[#041827]"
             >
-              <option value="ALL">All Statuses</option>
-              <option value="SENT">Sent / Delivered</option>
-              <option value="FAILED">Failed</option>
-              <option value="SKIPPED">Skipped</option>
+              <option value="ALL">{ui("All Statuses")}</option>
+              <option value="SENT">{ui("Sent / Delivered")}</option>
+              <option value="FAILED">{ui("Failed")}</option>
+              <option value="SKIPPED">{ui("Skipped")}</option>
             </select>
             <input
               type="date"
@@ -1578,7 +1580,7 @@ export function NotificationControlView({
               className="px-3 py-2 rounded-lg bg-[#2087FE] text-white font-bold flex items-center justify-center gap-1.5"
             >
               <Download className="w-3.5 h-3.5" />
-              Export Logs (CSV)
+              {ui("Export Logs (CSV)")}
             </button>
           </div>
 
@@ -1586,14 +1588,14 @@ export function NotificationControlView({
             <table className="w-full text-left border-collapse min-w-[920px]">
               <thead className="bg-[#F8FAFC] dark:bg-[#041827] border-b border-[#E2E8F0] dark:border-[#0e3554] text-[11px] font-bold uppercase text-[#717785]">
                 <tr>
-                  <th className="py-3 px-4">Notification ID</th>
-                  <th className="py-3 px-4">Job / Trigger</th>
-                  <th className="py-3 px-4">Type</th>
-                  <th className="py-3 px-4">Channel</th>
-                  <th className="py-3 px-4">Role &amp; Recipient</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4">Sent At (IST)</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
+                  <th className="py-3 px-4">{ui("Notification ID")}</th>
+                  <th className="py-3 px-4">{ui("Job / Trigger")}</th>
+                  <th className="py-3 px-4">{ui("Type")}</th>
+                  <th className="py-3 px-4">{ui("Channel")}</th>
+                  <th className="py-3 px-4">{ui("Role & Recipient")}</th>
+                  <th className="py-3 px-4">{ui("Status")}</th>
+                  <th className="py-3 px-4">{ui("Sent At (IST)")}</th>
+                  <th className="py-3 px-4 text-right">{ui("Actions")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#0e3554]">
@@ -1606,7 +1608,7 @@ export function NotificationControlView({
                     <td className="py-3 px-4">{l.notificationType}</td>
                     <td className="py-3 px-4">
                       <span className="px-2 py-0.5 rounded bg-blue-50 text-[#2087FE] text-[10.5px] font-bold">
-                        {l.channel === "IN_APP_PUSH" ? "In-App/Push" : "Email"}
+                        {l.channel === "IN_APP_PUSH" ? ui("In-App/Push") : ui("Email")}
                       </span>
                     </td>
                     <td className="py-3 px-4">
@@ -1628,27 +1630,27 @@ export function NotificationControlView({
                         {l.status}
                       </span>
                     </td>
-                    <td className="py-3 px-4 font-mono text-[11px]">{l.sentAtIst} IST</td>
+                    <td className="py-3 px-4 font-mono text-[11px]">{l.sentAtIst} {ui("IST")}</td>
                     <td className="py-3 px-4 text-right space-x-1.5">
                       <button
                         type="button"
                         onClick={() => setInspectPayloadLog(l)}
                         className="px-2 py-1 rounded border border-[#ACB9D1] text-[10.5px] font-semibold"
                       >
-                        View Payload
+                        {ui("View Payload")}
                       </button>
                       {l.status === "FAILED" && (
                         <button
                           type="button"
                           onClick={async () => {
                             await superAdminApi.retryNotificationLog(l.id);
-                            toast("Retry queued & marked Sent.", "success");
+                            toast(ui("Retry queued & marked Sent."), "success");
                             void loadLogs();
                           }}
                           className="px-2 py-1 rounded bg-amber-500 text-white text-[10.5px] font-bold inline-flex items-center gap-1"
                         >
                           <RotateCcw className="w-3 h-3" />
-                          Retry
+                          {ui("Retry")}
                         </button>
                       )}
                     </td>
@@ -1657,7 +1659,7 @@ export function NotificationControlView({
                 {logs.length === 0 && (
                   <tr>
                     <td colSpan={8} className="py-10 text-center text-[#717785]">
-                      No delivery logs match your filter criteria.
+                      {ui("No delivery logs match your filter criteria.")}
                     </td>
                   </tr>
                 )}
@@ -1679,10 +1681,10 @@ export function NotificationControlView({
                     templateModal.id,
                     templateModal,
                   );
-                  toast("Template updated.", "success");
+                  toast(ui("Template updated."), "success");
                 } else {
                   await superAdminApi.createNotificationTemplate(templateModal);
-                  toast("Template created.", "success");
+                  toast(ui("Template created."), "success");
                 }
                 setTemplateModal(null);
                 void loadTemplates();
@@ -1697,7 +1699,7 @@ export function NotificationControlView({
           >
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold">
-                {templateModal.id ? "Edit Notification Template" : "New Notification Template"}
+                {templateModal.id ? ui("Edit Notification Template") : ui("New Notification Template")}
               </h3>
               <button type="button" onClick={() => setTemplateModal(null)}>
                 <X className="w-4 h-4" />
@@ -1710,7 +1712,7 @@ export function NotificationControlView({
                 onChange={(e) =>
                   setTemplateModal({ ...templateModal, code: e.target.value })
                 }
-                placeholder="Event Code (e.g. AI_CREDITS_LOW)"
+                placeholder={ui("Event Code (e.g. AI_CREDITS_LOW)")}
                 className="px-3 py-2 rounded-lg border border-[#ACB9D1] bg-[#F8FAFC] dark:bg-[#041827] font-mono"
               />
               <input
@@ -1719,7 +1721,7 @@ export function NotificationControlView({
                 onChange={(e) =>
                   setTemplateModal({ ...templateModal, name: e.target.value })
                 }
-                placeholder="Display Name"
+                placeholder={ui("Display Name")}
                 className="px-3 py-2 rounded-lg border border-[#ACB9D1] bg-[#F8FAFC] dark:bg-[#041827]"
               />
               <select
@@ -1732,8 +1734,8 @@ export function NotificationControlView({
                 }
                 className="px-3 py-2 rounded-lg border border-[#ACB9D1] bg-[#F8FAFC] dark:bg-[#041827]"
               >
-                <option value="IN_APP_PUSH">In-App / Push</option>
-                <option value="EMAIL">Email</option>
+                <option value="IN_APP_PUSH">{ui("In-App / Push")}</option>
+                <option value="EMAIL">{ui("Email")}</option>
               </select>
               <select
                 value={templateModal.language}
@@ -1745,9 +1747,9 @@ export function NotificationControlView({
                 }
                 className="px-3 py-2 rounded-lg border border-[#ACB9D1] bg-[#F8FAFC] dark:bg-[#041827]"
               >
-                <option value="en">English</option>
-                <option value="mr">Marathi</option>
-                <option value="hi">Hindi</option>
+                <option value="en">{ui("English")}</option>
+                <option value="mr">{ui("Marathi")}</option>
+                <option value="hi">{ui("Hindi")}</option>
               </select>
             </div>
             <input
@@ -1755,7 +1757,7 @@ export function NotificationControlView({
               onChange={(e) =>
                 setTemplateModal({ ...templateModal, subject: e.target.value })
               }
-              placeholder="Title / Email Subject"
+              placeholder={ui("Title / Email Subject")}
               className="w-full px-3 py-2 rounded-lg border border-[#ACB9D1] bg-[#F8FAFC] dark:bg-[#041827]"
             />
             <textarea
@@ -1765,7 +1767,7 @@ export function NotificationControlView({
               onChange={(e) =>
                 setTemplateModal({ ...templateModal, body: e.target.value })
               }
-              placeholder="Template body..."
+              placeholder={ui("Template body...")}
               className="w-full px-3 py-2 rounded-lg border border-[#ACB9D1] bg-[#F8FAFC] dark:bg-[#041827]"
             />
             <div className="flex justify-end gap-2 pt-2">
@@ -1774,13 +1776,13 @@ export function NotificationControlView({
                 onClick={() => setTemplateModal(null)}
                 className="px-4 py-2 rounded-xl border border-[#ACB9D1] font-bold"
               >
-                Cancel
+                {ui("Cancel")}
               </button>
               <button
                 type="submit"
                 className="px-4 py-2 rounded-xl bg-[#2087FE] text-white font-bold"
               >
-                Save Template
+                {ui("Save Template")}
               </button>
             </div>
           </form>
@@ -1798,14 +1800,14 @@ export function NotificationControlView({
                 body: editingJob.body,
                 cronExpression: editingJob.cronExpression || undefined,
               });
-              toast("Job updated cleanly.", "success");
+              toast(ui("Job updated cleanly."), "success");
               setEditingJob(null);
               void loadJobs();
             }}
             className="bg-white dark:bg-[#062237] border border-[#ACB9D1] dark:border-[#0e3554] rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-3 text-xs"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold">Edit Scheduled Job</h3>
+              <h3 className="text-base font-bold">{ui("Edit Scheduled Job")}</h3>
               <button type="button" onClick={() => setEditingJob(null)}>
                 <X className="w-4 h-4" />
               </button>
@@ -1824,7 +1826,7 @@ export function NotificationControlView({
                 onChange={(e) =>
                   setEditingJob({ ...editingJob, cronExpression: e.target.value })
                 }
-                placeholder="Cron Expression (IST)"
+                placeholder={ui("Cron Expression (IST)")}
                 className="w-full px-3 py-2 rounded-lg border border-[#ACB9D1] bg-[#F8FAFC] dark:bg-[#041827] font-mono"
               />
             )}
@@ -1842,13 +1844,13 @@ export function NotificationControlView({
                 onClick={() => setEditingJob(null)}
                 className="px-4 py-2 rounded-xl border border-[#ACB9D1] font-bold"
               >
-                Cancel
+                {ui("Cancel")}
               </button>
               <button
                 type="submit"
                 className="px-4 py-2 rounded-xl bg-[#2087FE] text-white font-bold"
               >
-                Save Changes
+                {ui("Save Changes")}
               </button>
             </div>
           </form>
@@ -1860,14 +1862,14 @@ export function NotificationControlView({
         <div className="fixed inset-0 z-50 bg-slate-950/75 flex items-center justify-center p-4">
           <div className="bg-white dark:bg-[#062237] border border-[#ACB9D1] dark:border-[#0e3554] rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-3 text-xs">
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold">Delivery Payload</h3>
+              <h3 className="text-base font-bold">{ui("Delivery Payload")}</h3>
               <button type="button" onClick={() => setInspectPayloadLog(null)}>
                 <X className="w-4 h-4" />
               </button>
             </div>
             <p className="font-bold">{inspectPayloadLog.jobTitle}</p>
             <div className="p-3 rounded-xl bg-[#F8FAFC] dark:bg-[#041827] border border-[#E2E8F0] whitespace-pre-wrap">
-              {inspectPayloadLog.payloadBody || "System event payload"}
+              {inspectPayloadLog.payloadBody || ui("System event payload")}
             </div>
             {inspectPayloadLog.errorMessage && (
               <div className="p-2.5 rounded-lg bg-amber-50 text-amber-800 flex items-center gap-2">
@@ -1881,7 +1883,7 @@ export function NotificationControlView({
                 onClick={() => setInspectPayloadLog(null)}
                 className="px-4 py-2 rounded-xl bg-[#2087FE] text-white font-bold"
               >
-                Close
+                {ui("Close")}
               </button>
             </div>
           </div>

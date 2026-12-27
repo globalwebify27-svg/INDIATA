@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState, useEffect, useCallback } from "react";
 import {
   Inbox,
@@ -29,6 +30,7 @@ export function CandidateRequestsView({
 }: {
   initialTab?: "leads" | "enquiries";
 } = {}) {
+  const ui = useUiText("superadmin");
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState<"leads" | "enquiries">(initialTab);
   const [leads, setLeads] = useState<CandidateRequestItem[]>([]);
@@ -64,18 +66,18 @@ export function CandidateRequestsView({
           })));
         } else {
           setQuotaRequests([]);
-          toast("Failed to load channel quota requests.", "error");
+          toast(ui("Failed to load channel quota requests."), "error");
         }
       }
       if (leadsRes.status === "rejected" || !leadsRes.value.success || enqRes.status === "rejected" || !enqRes.value.success) {
-        toast("Some candidate requests could not be loaded.", "error");
+        toast(ui("Some candidate requests could not be loaded."), "error");
       }
     } catch {
-      toast("Failed to load candidate requests.", "error");
+      toast(ui("Failed to load candidate requests."), "error");
     } finally {
       setLoading(false);
     }
-  }, [toast]);
+  }, [toast, ui]);
 
   useEffect(() => {
     loadData();
@@ -107,9 +109,9 @@ export function CandidateRequestsView({
         await loadData();
       }
       if (decision === "approve") {
-        toast(`Approved ${request.id} & credited ${formatQuotaBreakdown(request)}.`, "success");
+        toast(ui("Approved") + " " + String(request.id) + " " + ui("& credited") + " " + String(formatQuotaBreakdown(request)) + ".", "success");
       } else {
-        toast(`Rejected quota request ${request.id}.`, "info");
+        toast(ui("Rejected quota request") + " " + String(request.id) + ".", "info");
         setRejectModalReq(null);
       }
     } catch (error) {
@@ -123,11 +125,11 @@ export function CandidateRequestsView({
     try {
       const res = await superAdminApi.handleCandidateRequest(id, action);
       if (res.success) {
-        toast(`Lead ${action === "approve" ? "Approved" : "Declined"}.`, "success");
+        toast(ui("Lead") + " " + String(action === "approve" ? "Approved" : "Declined") + ".", "success");
         loadData();
       }
     } catch {
-      toast("Action failed.", "error");
+      toast(ui("Action failed."), "error");
     }
   };
 
@@ -135,11 +137,11 @@ export function CandidateRequestsView({
     try {
       const res = await superAdminApi.updateEnquiryStatus(id, status);
       if (res.success) {
-        toast(`Enquiry marked as ${status}.`, "success");
+        toast(ui("Enquiry marked as") + " " + String(status) + ".", "success");
         loadData();
       }
     } catch {
-      toast("Action failed.", "error");
+      toast(ui("Action failed."), "error");
     }
   };
 
@@ -164,11 +166,11 @@ export function CandidateRequestsView({
           <div className="flex items-center gap-2">
             <Inbox className="w-5 h-5 text-[#2087FE]" />
             <h2 className="text-base font-bold text-slate-900 dark:text-white">
-              Candidate Registration Leads &amp; Quota Requests
+              {ui("Candidate Registration Leads & Quota Requests")}
             </h2>
           </div>
           <p className="text-xs text-slate-500 mt-1">
-            Review public portal leads and candidate add-on quota requests awaiting administrative clearance.
+            {ui("Review public portal leads and candidate add-on quota requests awaiting administrative clearance.")}
           </p>
         </div>
 
@@ -181,7 +183,7 @@ export function CandidateRequestsView({
                 : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
             }`}
           >
-            Registration Leads ({leads.filter((l) => l.status === "Pending").length})
+            {ui("Registration Leads (")}{leads.filter((l) => l.status === "Pending").length})
           </button>
           <button
             onClick={() => setActiveTab("enquiries")}
@@ -191,7 +193,7 @@ export function CandidateRequestsView({
                 : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
             }`}
           >
-            Quota Requests ({quotaRequests.filter((q) => q.status === "PENDING_SUPER_ADMIN").length + enquiries.filter((e) => e.status === "Pending" || e.status === "Under Review").length})
+            {ui("Quota Requests (")}{quotaRequests.filter((q) => q.status === "PENDING_SUPER_ADMIN").length + enquiries.filter((e) => e.status === "Pending" || e.status === "Under Review").length})
           </button>
         </div>
       </div>
@@ -202,7 +204,7 @@ export function CandidateRequestsView({
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
-            placeholder="Search by name, party, constituency..."
+            placeholder={ui("Search by name, party, constituency...")}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full pl-9 pr-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#2087FE]"
@@ -214,7 +216,7 @@ export function CandidateRequestsView({
           className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 transition"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-          <span>Refresh</span>
+          <span>{ui("Refresh")}</span>
         </button>
       </div>
 
@@ -224,12 +226,12 @@ export function CandidateRequestsView({
           <table className="w-full text-left text-xs text-slate-600 dark:text-slate-300">
             <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase text-[10px] font-bold border-b border-slate-200 dark:border-slate-800">
               <tr>
-                <th className="p-4">Candidate &amp; Party</th>
-                <th className="p-4">Constituency</th>
-                <th className="p-4">Contact</th>
-                <th className="p-4">Source</th>
-                <th className="p-4">Status</th>
-                <th className="p-4 text-right">Clearance Actions</th>
+                <th className="p-4">{ui("Candidate & Party")}</th>
+                <th className="p-4">{ui("Constituency")}</th>
+                <th className="p-4">{ui("Contact")}</th>
+                <th className="p-4">{ui("Source")}</th>
+                <th className="p-4">{ui("Status")}</th>
+                <th className="p-4 text-right">{ui("Clearance Actions")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -268,17 +270,17 @@ export function CandidateRequestsView({
                           onClick={() => handleLeadAction(item.id, "approve")}
                           className="px-2.5 py-1 rounded-lg text-xs font-bold bg-[#2087FE] hover:bg-blue-600 text-white transition shadow-xs"
                         >
-                          Approve &amp; Onboard
+                          {ui("Approve & Onboard")}
                         </button>
                         <button
                           onClick={() => handleLeadAction(item.id, "decline")}
                           className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 transition"
                         >
-                          Decline
+                          {ui("Decline")}
                         </button>
                       </div>
                     ) : (
-                      <span className="text-[11px] text-slate-400">Processed</span>
+                      <span className="text-[11px] text-slate-400">{ui("Processed")}</span>
                     )}
                   </td>
                 </tr>
@@ -293,24 +295,24 @@ export function CandidateRequestsView({
             <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
               <div>
                 <h3 className="font-bold text-sm text-slate-900 dark:text-white">
-                  Candidate Channel Quota Approval Queue ({quotaRequests.length})
+                  {ui("Candidate Channel Quota Approval Queue (")}{quotaRequests.length})
                 </h3>
                 <p className="text-[11px] text-slate-500">
-                  Approving atomically credits the Candidate&apos;s WhatsApp, SMS, or AI Voice balance.
+                  {ui("Approving atomically credits the Candidate's WhatsApp, SMS, or AI Voice balance.")}
                 </p>
               </div>
             </div>
             <table className="w-full text-left text-xs text-slate-600 dark:text-slate-300">
               <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase text-[10px] font-bold border-b border-slate-200 dark:border-slate-800">
                 <tr>
-                  <th className="p-4">Req ID &amp; Time</th>
-                  <th className="p-4">Candidate &amp; Constituency</th>
-                  <th className="p-4">Plan / Channel</th>
-                  <th className="p-4">Requested Quota</th>
-                  <th className="p-4">Est. Amount</th>
-                  <th className="p-4">Remarks</th>
-                  <th className="p-4">Status</th>
-                  <th className="p-4 text-right">Actions</th>
+                  <th className="p-4">{ui("Req ID & Time")}</th>
+                  <th className="p-4">{ui("Candidate & Constituency")}</th>
+                  <th className="p-4">{ui("Plan / Channel")}</th>
+                  <th className="p-4">{ui("Requested Quota")}</th>
+                  <th className="p-4">{ui("Est. Amount")}</th>
+                  <th className="p-4">{ui("Remarks")}</th>
+                  <th className="p-4">{ui("Status")}</th>
+                  <th className="p-4 text-right">{ui("Actions")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -355,10 +357,10 @@ export function CandidateRequestsView({
                           }`}
                         >
                           {req.status === "APPROVED_CREDITED"
-                            ? "APPROVED & CREDITED"
+                            ? ui("APPROVED & CREDITED")
                             : req.status === "REJECTED"
-                            ? "REJECTED"
-                            : "PENDING APPROVAL"}
+                            ? ui("REJECTED")
+                            : ui("PENDING APPROVAL")}
                         </span>
                       </td>
                       <td className="p-4 text-right">
@@ -370,7 +372,7 @@ export function CandidateRequestsView({
                               onClick={() => reviewQuotaRequest(req, "approve")}
                               className="px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition shadow-xs cursor-pointer"
                             >
-                              Approve Quota
+                              {ui("Approve Quota")}
                             </button>
                             <button
                               type="button"
@@ -380,12 +382,12 @@ export function CandidateRequestsView({
                               }}
                               className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition cursor-pointer"
                             >
-                              Reject Request
+                              {ui("Reject Request")}
                             </button>
                           </div>
                         ) : (
                           <span className="text-[11px] text-slate-400">
-                            {req.approvedBy || "Processed"}
+                            {req.approvedBy || ui("Processed")}
                           </span>
                         )}
                       </td>
@@ -399,12 +401,12 @@ export function CandidateRequestsView({
             <table className="w-full text-left text-xs text-slate-600 dark:text-slate-300">
               <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase text-[10px] font-bold border-b border-slate-200 dark:border-slate-800">
                 <tr>
-                  <th className="p-4">Candidate</th>
-                  <th className="p-4">Request Type &amp; Category</th>
-                  <th className="p-4">Requested Quota</th>
-                  <th className="p-4">Remarks</th>
-                  <th className="p-4">Status</th>
-                  <th className="p-4 text-right">Actions</th>
+                  <th className="p-4">{ui("Candidate")}</th>
+                  <th className="p-4">{ui("Request Type & Category")}</th>
+                  <th className="p-4">{ui("Requested Quota")}</th>
+                  <th className="p-4">{ui("Remarks")}</th>
+                  <th className="p-4">{ui("Status")}</th>
+                  <th className="p-4 text-right">{ui("Actions")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -442,17 +444,17 @@ export function CandidateRequestsView({
                             onClick={() => handleEnquiryAction(enq.id, "Approved")}
                             className="px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition shadow-xs"
                           >
-                            Approve Quota
+                            {ui("Approve Quota")}
                           </button>
                           <button
                             onClick={() => handleEnquiryAction(enq.id, "Rejected")}
                             className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 transition"
                           >
-                            Reject
+                            {ui("Reject")}
                           </button>
                         </div>
                       ) : (
-                        <span className="text-[11px] text-emerald-600 font-bold">✓ Fulfilled</span>
+                        <span className="text-[11px] text-emerald-600 font-bold">{ui("✓ Fulfilled")}</span>
                       )}
                     </td>
                   </tr>
@@ -468,16 +470,16 @@ export function CandidateRequestsView({
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 max-w-md w-full p-6 space-y-4 shadow-2xl">
             <h3 className="font-bold text-base text-slate-900 dark:text-white">
-              Reject Quota Request {rejectModalReq.id}
+              {ui("Reject Quota Request")} {rejectModalReq.id}
             </h3>
             <p className="text-xs text-slate-500">
-              Record a reason for rejecting {rejectModalReq.candidateName}&apos;s request ({rejectModalReq.planOrChannelLabel}). Zero credits will be added.
+              {ui("Record a reason for rejecting")} {rejectModalReq.candidateName}{ui("'s request (")}{rejectModalReq.planOrChannelLabel}{ui("). Zero credits will be added.")}
             </p>
             <textarea
               rows={3}
               value={rejectReason}
               onChange={(e) => setRejectReason(e.target.value)}
-              placeholder="Enter rejection reason..."
+              placeholder={ui("Enter rejection reason...")}
               className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
             />
             <div className="flex justify-end gap-2 text-xs">
@@ -486,7 +488,7 @@ export function CandidateRequestsView({
                 onClick={() => setRejectModalReq(null)}
                 className="px-4 py-2 rounded-xl border border-slate-200 font-bold cursor-pointer"
               >
-                Cancel
+                {ui("Cancel")}
               </button>
               <button
                 type="button"
@@ -494,7 +496,7 @@ export function CandidateRequestsView({
                 onClick={() => reviewQuotaRequest(rejectModalReq, "reject")}
                 className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer"
               >
-                Confirm Reject
+                {ui("Confirm Reject")}
               </button>
             </div>
           </div>

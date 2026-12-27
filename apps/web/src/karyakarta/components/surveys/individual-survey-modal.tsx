@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState } from "react";
 import {
   X,
@@ -63,6 +64,7 @@ export function IndividualSurveyModal({
   onClose,
   onSave,
 }: IndividualSurveyModalProps) {
+  const ui = useUiText("karyakarta");
   const { user } = useKaryakartaAuth();
 
   if (!isOpen || !voter) return null;
@@ -159,14 +161,14 @@ export function IndividualSurveyModal({
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-base sm:text-lg font-bold leading-tight">
-                  Doorstep Survey: {voter.name}
+                  {ui("Doorstep Survey:")} {voter.name}
                 </h3>
                 <span className="font-mono text-xs px-2 py-0.5 rounded bg-white/10 text-cyan-300 border border-white/20">
                   {voter.epicId}
                 </span>
               </div>
               <p className="text-xs text-purple-200 mt-0.5 font-marathi">
-                {voter.marathiName} • Booth {voter.boothNumber} ({voter.boothName})
+                {voter.marathiName} {ui("• Booth")} {voter.boothNumber} ({voter.boothName})
               </p>
             </div>
           </div>
@@ -184,7 +186,7 @@ export function IndividualSurveyModal({
           {/* Section 1: Political Leaning / Classification */}
           <div>
             <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-2">
-              Voter Leaning &amp; Sentiment Classification <span className="text-rose-500">*</span>
+              {ui("Voter Leaning & Sentiment Classification")} <span className="text-rose-500">*</span>
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
               <button
@@ -197,7 +199,7 @@ export function IndividualSurveyModal({
                 }`}
               >
                 <ThumbsUp className="w-4 h-4 text-emerald-600" />
-                <span className="text-[11px] font-bold">Strong Supporter</span>
+                <span className="text-[11px] font-bold">{ui("Strong Supporter")}</span>
               </button>
 
               <button
@@ -210,7 +212,7 @@ export function IndividualSurveyModal({
                 }`}
               >
                 <ThumbsUp className="w-4 h-4 text-teal-600" />
-                <span className="text-[11px] font-bold">Leaning Supporter</span>
+                <span className="text-[11px] font-bold">{ui("Leaning Supporter")}</span>
               </button>
 
               <button
@@ -223,7 +225,7 @@ export function IndividualSurveyModal({
                 }`}
               >
                 <Scale className="w-4 h-4 text-amber-600" />
-                <span className="text-[11px] font-bold">Neutral / Undecided</span>
+                <span className="text-[11px] font-bold">{ui("Neutral / Undecided")}</span>
               </button>
 
               <button
@@ -236,7 +238,7 @@ export function IndividualSurveyModal({
                 }`}
               >
                 <HelpCircle className="w-4 h-4 text-orange-600" />
-                <span className="text-[11px] font-bold">Leaning Opposition</span>
+                <span className="text-[11px] font-bold">{ui("Leaning Opposition")}</span>
               </button>
 
               <button
@@ -249,7 +251,7 @@ export function IndividualSurveyModal({
                 }`}
               >
                 <ThumbsDown className="w-4 h-4 text-rose-600" />
-                <span className="text-[11px] font-bold">Strong Opposition</span>
+                <span className="text-[11px] font-bold">{ui("Strong Opposition")}</span>
               </button>
             </div>
           </div>
@@ -264,7 +266,7 @@ export function IndividualSurveyModal({
                 className="w-4 h-4 text-[#2087FE] rounded border-slate-300 focus:ring-[#2087FE]"
               />
               <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                Mark as Visited (Doorstep completed)
+                {ui("Mark as Visited (Doorstep completed)")}
               </span>
             </label>
 
@@ -282,7 +284,7 @@ export function IndividualSurveyModal({
                   className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 cursor-pointer disabled:opacity-50"
                 >
                   <Navigation className={`w-3.5 h-3.5 text-cyan-600 ${isCapturingGps ? "animate-spin" : ""}`} />
-                  <span>{isCapturingGps ? "Capturing..." : "Pin GPS Location"}</span>
+                  <span>{isCapturingGps ? ui("Capturing...") : ui("Pin GPS Location")}</span>
                 </button>
               )}
             </div>
@@ -292,30 +294,30 @@ export function IndividualSurveyModal({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
               <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                Caste / Community
+                {ui("Caste / Community")}
               </label>
               <input
                 type="text"
                 value={caste}
                 onChange={(e) => setCaste(e.target.value)}
-                placeholder="e.g. Maratha, Brahmin, OBC, etc."
+                placeholder={ui("e.g. Maratha, Brahmin, OBC, etc.")}
                 className="w-full text-xs p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 focus:ring-2 focus:ring-purple-500 focus:outline-none"
               />
             </div>
 
             <div>
               <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                Occupation / Profession
+                {ui("Occupation / Profession")}
               </label>
               <select
                 value={occupation}
                 onChange={(e) => setOccupation(e.target.value)}
                 className="w-full text-xs p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 focus:ring-2 focus:ring-purple-500 focus:outline-none font-medium"
               >
-                <option value="">Select or leave blank</option>
+                <option value="">{ui("Select or leave blank")}</option>
                 {OCCUPATION_OPTIONS.map((occ) => (
                   <option key={occ} value={occ}>
-                    {occ}
+                    {ui(occ)}
                   </option>
                 ))}
               </select>
@@ -326,7 +328,7 @@ export function IndividualSurveyModal({
           <div>
             <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5 flex items-center gap-1.5">
               <Tag className="w-3.5 h-3.5 text-[#2087FE]" />
-              <span>Government Schemes Availed / Requested</span>
+              <span>{ui("Government Schemes Availed / Requested")}</span>
             </label>
             <div className="flex flex-wrap gap-1.5">
               {COMMON_SCHEMES.map((sch) => {
@@ -343,7 +345,7 @@ export function IndividualSurveyModal({
                     }`}
                   >
                     {isSelected ? "✓ " : "+ "}
-                    {sch}
+                    {ui(sch)}
                   </button>
                 );
               })}
@@ -353,8 +355,8 @@ export function IndividualSurveyModal({
           {/* Section 5: Specific Civic Demands */}
           <div>
             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1 flex items-center justify-between">
-              <span>Specific Citizen Demand / Local Area Issue</span>
-              <span className="text-[10px] text-slate-400 font-normal">Click suggestion to autofill</span>
+              <span>{ui("Specific Citizen Demand / Local Area Issue")}</span>
+              <span className="text-[10px] text-slate-400 font-normal">{ui("Click suggestion to autofill")}</span>
             </label>
             <div className="flex flex-wrap gap-1 mb-2">
               {COMMON_DEMANDS.slice(0, 4).map((cd) => (
@@ -371,7 +373,7 @@ export function IndividualSurveyModal({
             <textarea
               value={demand}
               onChange={(e) => setDemand(e.target.value)}
-              placeholder="Record local grievance, drainage, street, water, or housing query..."
+              placeholder={ui("Record local grievance, drainage, street, water, or housing query...")}
               rows={2}
               className="w-full text-xs p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 focus:ring-2 focus:ring-purple-500 focus:outline-none"
             />
@@ -381,26 +383,26 @@ export function IndividualSurveyModal({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
               <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                Candidate Help Provided in Past
+                {ui("Candidate Help Provided in Past")}
               </label>
               <input
                 type="text"
                 value={candidateHelp}
                 onChange={(e) => setCandidateHelp(e.target.value)}
-                placeholder="e.g. Medical aid, school admission, ration card"
+                placeholder={ui("e.g. Medical aid, school admission, ration card")}
                 className="w-full text-xs p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 focus:ring-2 focus:ring-[#2087FE] focus:outline-none"
               />
             </div>
 
             <div>
               <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                Cadre Remarks / Follow-up Notes
+                {ui("Cadre Remarks / Follow-up Notes")}
               </label>
               <input
                 type="text"
                 value={remarks}
                 onChange={(e) => setRemarks(e.target.value)}
-                placeholder="e.g. Influential in Somwar Ali, visit again"
+                placeholder={ui("e.g. Influential in Somwar Ali, visit again")}
                 className="w-full text-xs p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 focus:ring-2 focus:ring-[#2087FE] focus:outline-none"
               />
             </div>
@@ -414,7 +416,7 @@ export function IndividualSurveyModal({
               disabled={isSubmitting}
               className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
             >
-              Cancel
+              {ui("Cancel")}
             </button>
             <button
               type="submit"
@@ -422,7 +424,7 @@ export function IndividualSurveyModal({
               className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-gradient-to-r from-[#2087FE] to-indigo-600 hover:from-blue-600 hover:to-indigo-700 text-white font-bold text-xs shadow-md shadow-blue-500/20 cursor-pointer transition-all disabled:opacity-60"
             >
               <Save className="w-3.5 h-3.5" />
-              <span>{isSubmitting ? "Saving Survey..." : "Save Doorstep Survey"}</span>
+              <span>{isSubmitting ? ui("Saving Survey...") : ui("Save Doorstep Survey")}</span>
             </button>
           </div>
         </form>

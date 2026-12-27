@@ -75,7 +75,8 @@ export class VotersController {
     @Query(new ZodValidationPipe(VoterQueryDtoSchema)) query: VoterQueryDto,
     @TenantId() tenantId: string,
   ) {
-    return this.votersService.findAll(user, query, tenantId);
+    const { voters, meta } = await this.votersService.findAll(user, query, tenantId);
+    return { data: { voters, meta }, meta };
   }
 
   /**

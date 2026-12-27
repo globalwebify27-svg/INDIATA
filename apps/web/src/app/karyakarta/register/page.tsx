@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState } from "react";
 import Link from "next/link";
 import {
@@ -16,6 +17,7 @@ import {
 import { useKaryakartaAuth } from "../../../karyakarta/context/karyakarta-auth-context";
 
 export default function KaryakartaRegisterPage() {
+  const ui = useUiText("karyakarta");
   const { register } = useKaryakartaAuth();
 
   const [name, setName] = useState("");
@@ -34,17 +36,17 @@ export default function KaryakartaRegisterPage() {
     setError(null);
 
     if (!name.trim() || !phone.trim() || !password) {
-      setError("Please complete all mandatory fields.");
+      setError(ui("Please complete all mandatory fields."));
       return;
     }
 
     if (password !== confirmPassword) {
-      setError("Passwords do not match. Please re-enter.");
+      setError(ui("Passwords do not match. Please re-enter."));
       return;
     }
 
     if (!agreed) {
-      setError("Please accept the election cadre terms and voter privacy agreement.");
+      setError(ui("Please accept the election cadre terms and voter privacy agreement."));
       return;
     }
 
@@ -64,7 +66,7 @@ export default function KaryakartaRegisterPage() {
         setError(res.error || "Unable to submit application.");
       }
     } catch {
-      setError("Network or server connection error. Please try again.");
+      setError(ui("Network or server connection error. Please try again."));
     } finally {
       setIsSubmitting(false);
     }
@@ -79,17 +81,17 @@ export default function KaryakartaRegisterPage() {
               <CheckCircle2 className="w-8 h-8" />
             </div>
             <h2 className="text-xl font-bold text-slate-900 dark:text-white">
-              Application Dispatched
+              {ui("Application Dispatched")}
             </h2>
             <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-              Your field enrollment request has been submitted to the Candidate War Room desk. Upon verification and booth allocation, your account will be activated.
+              {ui("Your field enrollment request has been submitted to the Candidate War Room desk. Upon verification and booth allocation, your account will be activated.")}
             </p>
             <div className="pt-3">
               <Link
                 href="/karyakarta/pending-approval"
                 className="w-full inline-flex items-center justify-center py-2.5 px-4 rounded-xl bg-[#6256d9] hover:bg-[#5346c8] text-white text-xs font-bold transition-all"
               >
-                Track Review Status &rarr;
+                {ui("Track Review Status →")}
               </Link>
             </div>
           </div>
@@ -107,10 +109,10 @@ export default function KaryakartaRegisterPage() {
           </div>
         </div>
         <h2 className="text-center text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-          Karyakarta Field Registration
+          {ui("Karyakarta Field Registration")}
         </h2>
         <p className="mt-1 text-center text-xs text-slate-500 dark:text-slate-400">
-          Enroll as an authorized campaign volunteer under Anand Shinde War Room
+          {ui("Enroll as an authorized campaign volunteer under Anand Shinde War Room")}
         </p>
       </div>
 
@@ -126,14 +128,14 @@ export default function KaryakartaRegisterPage() {
 
             <div>
               <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
-                Full Name <span className="text-rose-500">*</span>
+                {ui("Full Name")} <span className="text-rose-500">*</span>
               </label>
               <div className="relative">
                 <User className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Ramesh S. Patil"
+                  placeholder={ui("e.g. Ramesh S. Patil")}
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#6256d9]"
@@ -143,7 +145,7 @@ export default function KaryakartaRegisterPage() {
 
             <div>
               <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
-                Mobile Number <span className="text-rose-500">*</span>
+                {ui("Mobile Number")} <span className="text-rose-500">*</span>
               </label>
               <div className="relative">
                 <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
@@ -160,13 +162,13 @@ export default function KaryakartaRegisterPage() {
 
             <div>
               <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
-                Email Address
+                {ui("Email Address")}
               </label>
               <div className="relative">
                 <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
                 <input
                   type="email"
-                  placeholder="volunteer@campaign.in"
+                  placeholder={ui("volunteer@campaign.in")}
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#6256d9]"
@@ -176,7 +178,7 @@ export default function KaryakartaRegisterPage() {
 
             <div>
               <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
-                Preferred Polling Booth / Area <span className="text-rose-500">*</span>
+                {ui("Preferred Polling Booth / Area")} <span className="text-rose-500">*</span>
               </label>
               <div className="relative">
                 <MapPin className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
@@ -185,10 +187,10 @@ export default function KaryakartaRegisterPage() {
                   onChange={(e) => setRequestedBooth(e.target.value)}
                   className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#6256d9]"
                 >
-                  <option value="#101">Booth #101 - Navbharat High School (East)</option>
-                  <option value="#102">Booth #102 - Navbharat High School (West)</option>
-                  <option value="#103">Booth #103 - Saraswati Primary School</option>
-                  <option value="#104">Booth #104 - Mahatma Phule Samaj Mandir</option>
+                  <option value="#101">{ui("Booth #101 - Navbharat High School (East)")}</option>
+                  <option value="#102">{ui("Booth #102 - Navbharat High School (West)")}</option>
+                  <option value="#103">{ui("Booth #103 - Saraswati Primary School")}</option>
+                  <option value="#104">{ui("Booth #104 - Mahatma Phule Samaj Mandir")}</option>
                 </select>
               </div>
             </div>
@@ -196,7 +198,7 @@ export default function KaryakartaRegisterPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
-                  Passphrase <span className="text-rose-500">*</span>
+                  {ui("Passphrase")} <span className="text-rose-500">*</span>
                 </label>
                 <div className="relative">
                   <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
@@ -213,7 +215,7 @@ export default function KaryakartaRegisterPage() {
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
-                  Confirm <span className="text-rose-500">*</span>
+                  {ui("Confirm")} <span className="text-rose-500">*</span>
                 </label>
                 <div className="relative">
                   <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
@@ -238,7 +240,7 @@ export default function KaryakartaRegisterPage() {
                   className="mt-0.5 rounded border-slate-300 text-[#6256d9] focus:ring-[#6256d9]"
                 />
                 <span className="text-[11px] text-slate-600 dark:text-slate-400 leading-tight">
-                  I agree to adhere to ECI field conduct rules and maintain confidential handling of voter records.
+                  {ui("I agree to adhere to ECI field conduct rules and maintain confidential handling of voter records.")}
                 </span>
               </label>
             </div>
@@ -250,10 +252,10 @@ export default function KaryakartaRegisterPage() {
                 className="w-full py-2.5 px-4 rounded-xl bg-[#6256d9] hover:bg-[#5346c8] text-white text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-70"
               >
                 {isSubmitting ? (
-                  <span>Submitting Application...</span>
+                  <span>{ui("Submitting Application...")}</span>
                 ) : (
                   <>
-                    <span>Submit Volunteer Registration</span>
+                    <span>{ui("Submit Volunteer Registration")}</span>
                     <ArrowRight className="w-4 h-4" />
                   </>
                 )}
@@ -263,9 +265,9 @@ export default function KaryakartaRegisterPage() {
 
           <div className="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800 text-center">
             <p className="text-xs text-slate-500">
-              Already an enrolled volunteer?{" "}
+              {ui("Already an enrolled volunteer?")}{" "}
               <Link href="/login" className="font-semibold text-[#6256d9] hover:underline">
-                Sign In at Central SSO
+                {ui("Sign In at Central SSO")}
               </Link>
             </p>
           </div>
@@ -273,7 +275,7 @@ export default function KaryakartaRegisterPage() {
 
         <div className="mt-6 flex items-center justify-center gap-2 text-slate-400 text-xs">
           <ShieldCheck className="w-4 h-4 text-emerald-500" />
-          <span>INDIATA Verified Field Cadre Network</span>
+          <span>{ui("INDIATA Verified Field Cadre Network")}</span>
         </div>
       </div>
     </div>

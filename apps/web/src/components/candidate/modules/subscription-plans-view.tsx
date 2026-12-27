@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import {
   CheckCircle2,
@@ -121,6 +122,7 @@ function SearchableDropdown({
   disabledHint,
   onChange,
 }: SearchableDropdownProps) {
+  const ui = useUiText("candidateDashboard");
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const containerRef = useRef<HTMLDivElement>(null);
@@ -198,7 +200,7 @@ function SearchableDropdown({
               ))
             ) : (
               <div className="px-3 py-2 text-[11px] text-slate-400 text-center">
-                No matching options
+                {ui("No matching options")}
               </div>
             )}
           </div>
@@ -209,6 +211,7 @@ function SearchableDropdown({
 }
 
 export function SubscriptionPlansView() {
+  const ui = useUiText("candidateDashboard");
   const { showToast } = useToast();
   const { user } = useAuth();
   const organizationId = user?.organizationId;
@@ -584,16 +587,16 @@ export function SubscriptionPlansView() {
     if (!candidateName.trim() || !partyName.trim()) {
       showToast(
         "warning",
-        "Complete Candidate Details",
-        "Please enter Candidate Name and Party / Organization in the top bar."
+        ui("Complete Candidate Details"),
+        ui("Please enter Candidate Name and Party / Organization in the top bar.")
       );
       return;
     }
     if (!selectedState || !selectedElection || !selectedConstituency) {
       showToast(
         "warning",
-        "Select Constituency Geography",
-        "Please choose State / UT, Selected Election, and Constituency Geography before requesting a plan."
+        ui("Select Constituency Geography"),
+        ui("Please choose State / UT, Selected Election, and Constituency Geography before requesting a plan.")
       );
       return;
     }
@@ -632,7 +635,7 @@ export function SubscriptionPlansView() {
         }
         created = displayRequest(result.data);
       } catch (error) {
-        showToast("error", "Request Submission Failed", error instanceof Error ? error.message : "Unable to submit the request.");
+        showToast("error", ui("Request Submission Failed"), error instanceof Error ? error.message : "Unable to submit the request.");
         return;
       } finally {
         setIsSubmitting(false);
@@ -654,8 +657,8 @@ export function SubscriptionPlansView() {
     setShowReviewModal(false);
     showToast(
       "success",
-      "Request Submitted to Super Admin",
-      `Subscription request (${created.referenceId}) for "${draft.planName}" is now awaiting Super Admin approval.`
+      ui("Request Submitted to Super Admin"),
+      ui("Subscription request (") + String(created.referenceId) + ui(") for \"") + String(draft.planName) + ui("\" is now awaiting Super Admin approval.")
     );
   };
 
@@ -666,7 +669,7 @@ export function SubscriptionPlansView() {
   const handleCopyPhone = (phone: string) => {
     if (typeof navigator !== "undefined" && navigator.clipboard) {
       navigator.clipboard.writeText(phone).then(() => {
-        showToast("success", "Phone Number Copied", `Copied ${phone} to clipboard.`);
+        showToast("success", ui("Phone Number Copied"), ui("Copied") + " " + String(phone) + " " + ui("to clipboard."));
       });
     }
   };
@@ -691,48 +694,48 @@ export function SubscriptionPlansView() {
           <div>
             <div className="flex items-center gap-2 mb-1">
               <span className="text-[10px] font-bold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 px-2.5 py-0.5 rounded-full uppercase tracking-wider">
-                INDATA Portal
+                {ui("INDATA Portal")}
               </span>
               <span className="text-slate-400 dark:text-slate-500 text-xs">/</span>
               <span className="text-xs font-semibold text-slate-600 dark:text-[#94A3B8]">
-                Subscription Plans
+                {ui("Subscription Plans")}
               </span>
             </div>
             <h1 className="text-xl md:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-              Subscription Plans
+              {ui("Subscription Plans")}
             </h1>
             <p className="text-xs text-slate-500 dark:text-[#94A3B8] mt-0.5">
-              Configure your election jurisdiction below and submit your module request for Super Admin activation.
+              {ui("Configure your election jurisdiction below and submit your module request for Super Admin activation.")}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
             <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#1B2638] text-xs">
-              <span className="text-slate-500 dark:text-[#94A3B8] font-medium">Status:</span>
+              <span className="text-slate-500 dark:text-[#94A3B8] font-medium">{ui("Status:")}</span>
               {(subscriptionStatus === "LOADING" || subscriptionStatus === "UNAVAILABLE") && (
-                <span role="status">{subscriptionStatus === "LOADING" ? "Loading request status" : "Request status unavailable"}</span>
+                <span role="status">{subscriptionStatus === "LOADING" ? ui("Loading request status") : ui("Request status unavailable")}</span>
               )}
               {subscriptionStatus === "ACTIVE" && (
                 <span className="inline-flex items-center gap-1 font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-100/80 dark:bg-emerald-950/80 px-2 py-0.5 rounded-md">
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                  Active Subscription
+                  {ui("Active Subscription")}
                 </span>
               )}
               {subscriptionStatus === "PENDING" && (
                 <span className="inline-flex items-center gap-1 font-bold text-amber-800 dark:text-amber-300 bg-amber-100/80 dark:bg-amber-950/80 px-2 py-0.5 rounded-md">
                   <Clock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-                  Subscription Pending
+                  {ui("Subscription Pending")}
                 </span>
               )}
               {subscriptionStatus === "DECLINED" && (
                 <span className="inline-flex items-center gap-1 font-bold text-rose-800 dark:text-rose-300 bg-rose-100/80 dark:bg-rose-950/80 px-2 py-0.5 rounded-md">
                   <AlertCircle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
-                  Request Declined
+                  {ui("Request Declined")}
                 </span>
               )}
               {(subscriptionStatus === "EXPIRED" || subscriptionStatus === "NO_REQUEST") && (
                 <span className="inline-flex items-center gap-1 font-bold text-slate-700 dark:text-slate-300 bg-slate-200 dark:bg-slate-800 px-2 py-0.5 rounded-md">
-                  {subscriptionStatus === "EXPIRED" ? "Subscription Expired" : "No Active Plan"}
+                  {subscriptionStatus === "EXPIRED" ? ui("Subscription Expired") : ui("No Active Plan")}
                 </span>
               )}
             </div>
@@ -743,7 +746,7 @@ export function SubscriptionPlansView() {
               className="flex items-center gap-1.5 px-3.5 py-1.5 bg-blue-50 hover:bg-blue-100 dark:bg-blue-600 dark:hover:bg-blue-500 text-blue-700 dark:text-white border border-blue-200 dark:border-blue-500 rounded-xl text-xs font-bold transition-colors shadow-xs cursor-pointer"
             >
               <Phone className="w-3.5 h-3.5 text-blue-600 dark:text-white" />
-              <span>Call INDATA: {supportPhone}</span>
+              <span>{ui("Call INDATA:")} {supportPhone}</span>
             </button>
           </div>
         </div>
@@ -753,13 +756,13 @@ export function SubscriptionPlansView() {
           {/* 1. Candidate Name (Inline Editable) */}
           <div className="p-2.5 bg-slate-50/80 dark:bg-[#1B2638] rounded-xl border border-slate-200/80 dark:border-[#29364A]">
             <label className="text-[10px] font-bold text-slate-400 dark:text-[#94A3B8] uppercase tracking-wider block">
-              Candidate Name
+              {ui("Candidate Name")}
             </label>
             <input
               type="text"
               value={candidateName}
               onChange={(e) => setCandidateName(e.target.value)}
-              placeholder="Enter Candidate Name..."
+              placeholder={ui("Enter Candidate Name...")}
               className="w-full mt-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-[#29364A] bg-white dark:bg-[#0B101A] font-bold text-slate-900 dark:text-white text-xs focus:outline-none focus:ring-1 focus:ring-blue-500"
             />
           </div>
@@ -767,13 +770,13 @@ export function SubscriptionPlansView() {
           {/* 2. Party / Organization (Inline Editable) */}
           <div className="p-2.5 bg-slate-50/80 dark:bg-[#1B2638] rounded-xl border border-slate-200/80 dark:border-[#29364A]">
             <label className="text-[10px] font-bold text-slate-400 dark:text-[#94A3B8] uppercase tracking-wider block">
-              Party / Organization
+              {ui("Party / Organization")}
             </label>
             <input
               type="text"
               value={partyName}
               onChange={(e) => setPartyName(e.target.value)}
-              placeholder="Enter Party / Organization..."
+              placeholder={ui("Enter Party / Organization...")}
               className="w-full mt-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-[#29364A] bg-white dark:bg-[#0B101A] font-bold text-slate-900 dark:text-white text-xs focus:outline-none focus:ring-1 focus:ring-blue-500"
             />
           </div>
@@ -781,12 +784,12 @@ export function SubscriptionPlansView() {
           {/* 3. State / UT (Searchable Single-Select) */}
           <div className="p-2.5 bg-slate-50/80 dark:bg-[#1B2638] rounded-xl border border-slate-200/80 dark:border-[#29364A]">
             <label className="text-[10px] font-bold text-slate-400 dark:text-[#94A3B8] uppercase tracking-wider block">
-              State / UT
+              {ui("State / UT")}
             </label>
             <SearchableDropdown
               value={selectedState}
-              placeholder="Select State..."
-              searchPlaceholder="Search state..."
+              placeholder={ui("Select State...")}
+              searchPlaceholder={ui("Search state...")}
               options={STATE_UT_OPTIONS}
               onChange={handleStateChange}
             />
@@ -795,14 +798,14 @@ export function SubscriptionPlansView() {
           {/* 4. Selected Election (Dropdown List) */}
           <div className="p-2.5 bg-slate-50/80 dark:bg-[#1B2638] rounded-xl border border-slate-200/80 dark:border-[#29364A]">
             <label className="text-[10px] font-bold text-slate-400 dark:text-[#94A3B8] uppercase tracking-wider block">
-              Selected Election
+              {ui("Selected Election")}
             </label>
             <select
               value={selectedElection}
               onChange={(e) => handleElectionChange(e.target.value)}
               className="w-full mt-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-[#29364A] bg-white dark:bg-[#0B101A] font-bold text-slate-900 dark:text-white text-xs focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer"
             >
-              <option value="">Select Election Type...</option>
+              <option value="">{ui("Select Election Type...")}</option>
               {ELECTION_TYPE_OPTIONS.map((el) => (
                 <option key={el} value={el}>
                   {el}
@@ -814,12 +817,12 @@ export function SubscriptionPlansView() {
           {/* 5. Constituency Geography (Cascading Searchable Dropdown) */}
           <div className="p-2.5 bg-slate-50/80 dark:bg-[#1B2638] rounded-xl border border-slate-200/80 dark:border-[#29364A]">
             <label className="text-[10px] font-bold text-slate-400 dark:text-[#94A3B8] uppercase tracking-wider block">
-              Constituency Geography
+              {ui("Constituency Geography")}
             </label>
             <SearchableDropdown
               value={selectedConstituency}
-              placeholder="Select Constituency..."
-              searchPlaceholder="Search constituency..."
+              placeholder={ui("Select Constituency...")}
+              searchPlaceholder={ui("Search constituency...")}
               options={availableConstituencies}
               disabled={!selectedState || !selectedElection}
               disabledHint="Select State & Election Type first"
@@ -840,30 +843,28 @@ export function SubscriptionPlansView() {
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-200 dark:bg-amber-900/80 text-amber-900 dark:text-amber-200">
-                    Subscription Pending
+                    {ui("Subscription Pending")}
                   </span>
                   <span className="text-xs font-mono font-bold text-amber-900 dark:text-amber-300">
-                    Ref: {currentRequest.referenceId}
+                    {ui("Ref:")} {currentRequest.referenceId}
                   </span>
                 </div>
                 <p className="text-xs text-amber-950 dark:text-amber-100 font-medium leading-relaxed max-w-3xl">
-                  Your subscription request for <strong>{currentRequest.planName}</strong> (
-                  <strong>{currentRequest.constituency}</strong>) is awaiting Super Admin verification.
-                  Full module walkthroughs remain locked until Super Admin approval activates your
-                  dataset.
+                  {ui("Your subscription request for")} <strong>{currentRequest.planName}</strong> (
+                  <strong>{currentRequest.constituency}</strong>{ui(") is awaiting Super Admin verification. Full module walkthroughs remain locked until Super Admin approval activates your dataset.")}
                 </p>
                 <div className="text-[11px] text-amber-800 dark:text-amber-300/80 flex flex-wrap gap-x-4 gap-y-1 pt-1">
                   <span>
-                    Module: <strong className="text-amber-950 dark:text-amber-200">{currentRequest.module === "ELECTION" ? "Election Module" : "Office Module"}</strong>
+                    {ui("Module:")} <strong className="text-amber-950 dark:text-amber-200">{currentRequest.module === "ELECTION" ? ui("Election Module") : ui("Office Module")}</strong>
                   </span>
                   <span>
-                    AI Mode: <strong className="text-amber-950 dark:text-amber-200">{currentRequest.hasAiMode ? "Included" : "Not Included"}</strong>
+                    {ui("AI Mode:")} <strong className="text-amber-950 dark:text-amber-200">{currentRequest.hasAiMode ? ui("Included") : ui("Not Included")}</strong>
                   </span>
                   <span>
-                    Submitted: <strong className="text-amber-950 dark:text-amber-200">{currentRequest.submittedAt}</strong>
+                    {ui("Submitted:")} <strong className="text-amber-950 dark:text-amber-200">{currentRequest.submittedAt}</strong>
                   </span>
                   <span>
-                    Validity: <strong className="text-amber-950 dark:text-amber-200">{currentRequest.durationLabel}</strong>
+                    {ui("Validity:")} <strong className="text-amber-950 dark:text-amber-200">{currentRequest.durationLabel}</strong>
                   </span>
                 </div>
               </div>
@@ -879,7 +880,7 @@ export function SubscriptionPlansView() {
                 className="flex items-center gap-1.5 px-3.5 py-2 bg-white dark:bg-[#1E293B] hover:bg-amber-100 dark:hover:bg-[#2A374A] text-amber-900 dark:text-white border border-amber-300 dark:border-[#29364A] rounded-xl text-xs font-bold transition-colors shadow-xs cursor-pointer"
               >
                 <Play className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400 fill-amber-700 dark:fill-amber-400" />
-                <span>Watch Demo</span>
+                <span>{ui("Watch Demo")}</span>
               </button>
               <button
                 type="button"
@@ -887,7 +888,7 @@ export function SubscriptionPlansView() {
                 className="flex items-center gap-1.5 px-3.5 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold transition-colors shadow-xs cursor-pointer"
               >
                 <Phone className="w-3.5 h-3.5" />
-                <span>Call INDATA</span>
+                <span>{ui("Call INDATA")}</span>
               </button>
             </div>
           </div>
@@ -901,15 +902,15 @@ export function SubscriptionPlansView() {
             <div className="space-y-1 text-xs">
               <div className="flex items-center gap-2">
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-rose-200 text-rose-900">
-                  Request Declined
+                  {ui("Request Declined")}
                 </span>
                 <span className="font-mono font-bold text-rose-800 dark:text-rose-300">
-                  Ref: {currentRequest.referenceId}
+                  {ui("Ref:")} {currentRequest.referenceId}
                 </span>
               </div>
               <p className="text-rose-900 dark:text-rose-200 font-medium">
                 {currentRequest.decisionReason ||
-                  "Your previous subscription request was declined by Super Admin. Please update your selection and submit a new request."}
+                  ui("Your previous subscription request was declined by Super Admin. Please update your selection and submit a new request.")}
               </p>
             </div>
           </div>
@@ -918,7 +919,7 @@ export function SubscriptionPlansView() {
             onClick={() => handleCallPhone(supportPhone)}
             className="px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold cursor-pointer shrink-0"
           >
-            Contact Support
+            {ui("Contact Support")}
           </button>
         </div>
       )}
@@ -933,26 +934,26 @@ export function SubscriptionPlansView() {
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-blue-200 dark:bg-blue-900/80 text-blue-900 dark:text-blue-200">
-                    Active Subscription
+                    {ui("Active Subscription")}
                   </span>
                   <span className="text-xs font-mono font-bold text-blue-950 dark:text-blue-200">
                     {currentRequest.planName} ({currentRequest.referenceId})
                   </span>
                 </div>
                 <p className="text-xs text-blue-950 dark:text-blue-100 leading-relaxed">
-                  Activated by <strong>{currentRequest.reviewedBy || "Super Admin"}</strong> for{" "}
+                  {ui("Activated by")} <strong>{currentRequest.reviewedBy || ui("Super Admin")}</strong> {ui("for")}{" "}
                   <strong>{currentRequest.constituency}</strong> ({currentRequest.state}).{" "}
-                  Validity: <strong>{currentRequest.durationLabel}</strong>.
+                  {ui("Validity:")} <strong>{currentRequest.durationLabel}</strong>.
                 </p>
                 <div className="text-[11px] text-blue-800 dark:text-blue-300/80 flex flex-wrap gap-x-4 pt-1">
                   <span>
-                    AI Mode: <strong className="text-blue-950 dark:text-blue-200">{currentRequest.hasAiMode ? "Active" : "Not Included"}</strong>
+                    {ui("AI Mode:")} <strong className="text-blue-950 dark:text-blue-200">{currentRequest.hasAiMode ? ui("Active") : ui("Not Included")}</strong>
                   </span>
                   <span>
-                    Electoral Roll Dataset: <strong className="text-blue-950 dark:text-blue-200">Provisioned</strong>
+                    {ui("Electoral Roll Dataset:")} <strong className="text-blue-950 dark:text-blue-200">{ui("Provisioned")}</strong>
                   </span>
                   <span>
-                    Tutorials: <strong className="text-blue-950 dark:text-blue-200">Unlocked</strong>
+                    {ui("Tutorials:")} <strong className="text-blue-950 dark:text-blue-200">{ui("Unlocked")}</strong>
                   </span>
                 </div>
               </div>
@@ -967,7 +968,7 @@ export function SubscriptionPlansView() {
                 className="flex items-center gap-1.5 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-colors shadow-xs cursor-pointer"
               >
                 <PlayCircle className="w-3.5 h-3.5" />
-                <span>View Tutorials</span>
+                <span>{ui("View Tutorials")}</span>
               </button>
             </div>
           </div>
@@ -979,10 +980,10 @@ export function SubscriptionPlansView() {
         <div className="flex items-center justify-between mb-3">
           <div>
             <h2 className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-wider">
-              Select Subscription Module
+              {ui("Select Subscription Module")}
             </h2>
             <p className="text-xs text-slate-500 dark:text-[#94A3B8]">
-              Select whether you need election campaign management or permanent office administration.
+              {ui("Select whether you need election campaign management or permanent office administration.")}
             </p>
           </div>
         </div>
@@ -1004,10 +1005,10 @@ export function SubscriptionPlansView() {
                 </div>
                 <div>
                   <h3 className="font-extrabold text-slate-900 dark:text-white text-sm">
-                    Election Module
+                    {ui("Election Module")}
                   </h3>
                   <span className="text-[11px] text-blue-600 dark:text-blue-400 font-semibold block">
-                    Election Campaign Lifecycle
+                    {ui("Election Campaign Lifecycle")}
                   </span>
                 </div>
               </div>
@@ -1024,21 +1025,20 @@ export function SubscriptionPlansView() {
             </div>
 
             <p className="text-xs text-slate-600 dark:text-[#94A3B8] mt-3 leading-relaxed">
-              War room command centre, live turnout telemetry, booth intelligence matrix, karyakarta
-              field tracking, and voter slip generation.
+              {ui("War room command centre, live turnout telemetry, booth intelligence matrix, karyakarta field tracking, and voter slip generation.")}
             </p>
 
             <div className="mt-3 pt-3 border-t border-slate-100 dark:border-[#29364A] flex items-center justify-between text-xs">
-              <span className="text-slate-500 dark:text-[#94A3B8]">Validity:</span>
+              <span className="text-slate-500 dark:text-[#94A3B8]">{ui("Validity:")}</span>
               <span className="font-bold text-slate-800 dark:text-white">
-                Election End Date + 15 Days
+                {ui("Election End Date + 15 Days")}
               </span>
             </div>
 
             <div className="mt-2 flex items-center justify-between text-xs">
-              <span className="text-slate-500 dark:text-[#94A3B8]">AI Mode:</span>
+              <span className="text-slate-500 dark:text-[#94A3B8]">{ui("AI Mode:")}</span>
               <span className="font-bold text-blue-700 dark:text-blue-400">
-                Available with AI &amp; without AI
+                {ui("Available with AI & without AI")}
               </span>
             </div>
 
@@ -1054,7 +1054,7 @@ export function SubscriptionPlansView() {
                   : "bg-slate-100 dark:bg-[#1E293B] text-slate-700 dark:text-white hover:bg-slate-200 dark:hover:bg-[#2A374A]"
               }`}
             >
-              {selectedModule === "ELECTION" ? "Viewing Election Plans ↓" : "View Election Plans"}
+              {selectedModule === "ELECTION" ? ui("Viewing Election Plans ↓") : ui("View Election Plans")}
             </button>
           </div>
 
@@ -1074,10 +1074,10 @@ export function SubscriptionPlansView() {
                 </div>
                 <div>
                   <h3 className="font-extrabold text-slate-900 dark:text-white text-sm">
-                    Office Module
+                    {ui("Office Module")}
                   </h3>
                   <span className="text-[11px] text-purple-600 dark:text-purple-400 font-semibold block">
-                    Permanent Constituency Office
+                    {ui("Permanent Constituency Office")}
                   </span>
                 </div>
               </div>
@@ -1094,21 +1094,20 @@ export function SubscriptionPlansView() {
             </div>
 
             <p className="text-xs text-slate-600 dark:text-[#94A3B8] mt-3 leading-relaxed">
-              Public grievance desk, citizen appointment scheduler, official letter dispatches, ward
-              development logs, and constituent CRM.
+              {ui("Public grievance desk, citizen appointment scheduler, official letter dispatches, ward development logs, and constituent CRM.")}
             </p>
 
             <div className="mt-3 pt-3 border-t border-slate-100 dark:border-[#29364A] flex items-center justify-between text-xs">
-              <span className="text-slate-500 dark:text-[#94A3B8]">Duration Options:</span>
+              <span className="text-slate-500 dark:text-[#94A3B8]">{ui("Duration Options:")}</span>
               <span className="font-bold text-slate-800 dark:text-white">
-                1 Month or 12 Months
+                {ui("1 Month or 12 Months")}
               </span>
             </div>
 
             <div className="mt-2 flex items-center justify-between text-xs">
-              <span className="text-slate-500 dark:text-[#94A3B8]">AI Mode:</span>
+              <span className="text-slate-500 dark:text-[#94A3B8]">{ui("AI Mode:")}</span>
               <span className="font-bold text-purple-700 dark:text-purple-400">
-                Available with AI &amp; without AI
+                {ui("Available with AI & without AI")}
               </span>
             </div>
 
@@ -1124,7 +1123,7 @@ export function SubscriptionPlansView() {
                   : "bg-slate-100 dark:bg-[#1E293B] text-slate-700 dark:text-white hover:bg-slate-200 dark:hover:bg-[#2A374A]"
               }`}
             >
-              {selectedModule === "OFFICE" ? "Viewing Office Plans ↓" : "View Office Plans"}
+              {selectedModule === "OFFICE" ? ui("Viewing Office Plans ↓") : ui("View Office Plans")}
             </button>
           </div>
         </div>
@@ -1135,12 +1134,12 @@ export function SubscriptionPlansView() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
           <div>
             <h2 className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-wider">
-              {selectedModule === "ELECTION" ? "Election Module Plans" : "Office Module Plans"}
+              {selectedModule === "ELECTION" ? ui("Election Module Plans") : ui("Office Module Plans")}
             </h2>
             <p className="text-xs text-slate-500 dark:text-[#94A3B8]">
               {selectedModule === "ELECTION"
-                ? "Choose a plan for your election jurisdiction."
-                : "Choose an office subscription from the available plans."}
+                ? ui("Choose a plan for your election jurisdiction.")
+                : ui("Choose an office subscription from the available plans.")}
             </p>
           </div>
 
@@ -1150,7 +1149,7 @@ export function SubscriptionPlansView() {
             className="self-start sm:self-auto flex items-center gap-1.5 px-3 py-1.5 bg-white dark:bg-[#151E2D] border border-slate-200 dark:border-[#29364A] rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 transition-colors cursor-pointer"
           >
             <BarChart2 className="w-3.5 h-3.5 text-blue-600" />
-            <span>{showComparisonMatrix ? "Hide Comparison Matrix" : "Compare Plans in Detail"}</span>
+            <span>{showComparisonMatrix ? ui("Hide Comparison Matrix") : ui("Compare Plans in Detail")}</span>
           </button>
         </div>
 
@@ -1158,10 +1157,9 @@ export function SubscriptionPlansView() {
           <div className="mb-4 p-3 bg-blue-50/70 dark:bg-blue-950/30 border border-blue-100 dark:border-blue-900/50 rounded-xl text-xs text-blue-900 dark:text-blue-200 flex items-start gap-2">
             <Info className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
             <div>
-              <strong>Election Module Pricing: Custom Quote</strong>
+              <strong>{ui("Election Module Pricing: Custom Quote")}</strong>
               <p className="text-blue-800 dark:text-blue-300 text-[11px] mt-0.5 leading-relaxed">
-                Final pricing will be confirmed by the Super Admin / INDATA team after reviewing your
-                election details and selected constituency.
+                {ui("Final pricing will be confirmed by the Super Admin / INDATA team after reviewing your election details and selected constituency.")}
               </p>
             </div>
           </div>
@@ -1175,7 +1173,7 @@ export function SubscriptionPlansView() {
         >
           {!IS_DEV_PREVIEW && currentPlans.length === 0 && (
             <p className="text-xs text-slate-500 dark:text-[#94A3B8]" role="status">
-              {catalogLoading ? "Loading plans…" : catalog ? "No active plans in this module." : "The plan catalog could not be loaded."}
+              {catalogLoading ? ui("Loading plans…") : catalog ? ui("No active plans in this module.") : ui("The plan catalog could not be loaded.")}
             </p>
           )}
           {currentPlans.map((plan) => (
@@ -1189,7 +1187,7 @@ export function SubscriptionPlansView() {
             >
               {plan.popular && (
                 <span className="absolute -top-2.5 right-4 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-blue-600 text-white shadow-xs">
-                  Recommended
+                  {ui("Recommended")}
                 </span>
               )}
 
@@ -1201,11 +1199,11 @@ export function SubscriptionPlansView() {
                   {plan.hasAiMode ? (
                     <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800 flex items-center gap-1">
                       <Sparkles className="w-3 h-3 text-purple-600 dark:text-purple-400" />
-                      AI Mode Included
+                      {ui("AI Mode Included")}
                     </span>
                   ) : (
                     <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                      Without AI Mode
+                      {ui("Without AI Mode")}
                     </span>
                   )}
                 </div>
@@ -1219,19 +1217,19 @@ export function SubscriptionPlansView() {
 
                 <div className="my-4 p-3 bg-slate-50 dark:bg-[#0B101A] rounded-xl border border-slate-100 dark:border-[#29364A]">
                   <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                    Pricing Terms
+                    {ui("Pricing Terms")}
                   </span>
                   <span className="text-base font-black text-slate-900 dark:text-white font-mono mt-0.5 block">
-                    {plan.pricingStatus === "CUSTOM_QUOTE" ? "Custom Quote" : "Configured Terms"}
+                    {plan.pricingStatus === "CUSTOM_QUOTE" ? ui("Custom Quote") : ui("Configured Terms")}
                   </span>
                   <span className="text-[10px] text-slate-500 dark:text-[#94A3B8] block mt-0.5">
-                    Activated upon Super Admin Approval
+                    {ui("Activated upon Super Admin Approval")}
                   </span>
                 </div>
 
                 <div className="space-y-2 mb-4">
                   <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
-                    Included Capabilities:
+                    {ui("Included Capabilities:")}
                   </span>
                   {plan.features.slice(0, 5).map((feature, idx) => (
                     <div key={idx} className="flex items-start gap-2 text-xs text-slate-600 dark:text-[#94A3B8]">
@@ -1248,7 +1246,7 @@ export function SubscriptionPlansView() {
                   onClick={() => handleOpenReview(plan)}
                   className="w-full py-2 px-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs transition-colors shadow-xs flex items-center justify-center gap-1.5 cursor-pointer"
                 >
-                  <span>Submit Request</span>
+                  <span>{ui("Submit Request")}</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
                 <button
@@ -1257,7 +1255,7 @@ export function SubscriptionPlansView() {
                   className="w-full py-2 px-3 bg-white dark:bg-[#0B101A] hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold border border-slate-200 dark:border-[#29364A] rounded-xl text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <Phone className="w-3.5 h-3.5 text-slate-500" />
-                  <span>Call INDATA Desk</span>
+                  <span>{ui("Call INDATA Desk")}</span>
                 </button>
               </div>
             </div>
@@ -1271,10 +1269,10 @@ export function SubscriptionPlansView() {
           <div className="flex items-center justify-between border-b border-slate-100 dark:border-[#29364A] pb-3">
             <div>
               <h3 className="font-extrabold text-slate-900 dark:text-white text-sm">
-                Comprehensive Feature Comparison
+                {ui("Comprehensive Feature Comparison")}
               </h3>
               <p className="text-xs text-slate-500 dark:text-[#94A3B8]">
-                Cross-module comparison of available Election and Office plans.
+                {ui("Cross-module comparison of available Election and Office plans.")}
               </p>
             </div>
             <button
@@ -1282,7 +1280,7 @@ export function SubscriptionPlansView() {
               onClick={() => setShowComparisonMatrix(false)}
               className="text-xs font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-white cursor-pointer"
             >
-              Close Comparison
+              {ui("Close Comparison")}
             </button>
           </div>
 
@@ -1291,11 +1289,11 @@ export function SubscriptionPlansView() {
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 font-bold uppercase tracking-wider text-[10px] border-b border-slate-200 dark:border-[#29364A]">
-                  <th className="py-2.5 px-3">Module Feature</th>
-                  <th className="py-2.5 px-3 text-center">Election (AI Mode)</th>
-                  <th className="py-2.5 px-3 text-center">Election (Standard)</th>
-                  <th className="py-2.5 px-3 text-center">Office (1 / 12M AI)</th>
-                  <th className="py-2.5 px-3 text-center">Office (Standard)</th>
+                  <th className="py-2.5 px-3">{ui("Module Feature")}</th>
+                  <th className="py-2.5 px-3 text-center">{ui("Election (AI Mode)")}</th>
+                  <th className="py-2.5 px-3 text-center">{ui("Election (Standard)")}</th>
+                  <th className="py-2.5 px-3 text-center">{ui("Office (1 / 12M AI)")}</th>
+                  <th className="py-2.5 px-3 text-center">{ui("Office (Standard)")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-[#29364A] font-medium">
@@ -1310,7 +1308,7 @@ export function SubscriptionPlansView() {
                 ].map((row) => (
                   <tr key={row.name}>
                     <td className="py-2.5 px-3 font-semibold text-slate-800 dark:text-slate-200">
-                      {row.name}
+                      {ui(row.name)}
                     </td>
                     {[row.eAi, row.eStd, row.oAi, row.oStd].map((val, i) => (
                       <td key={i} className="py-2.5 px-3 text-center">
@@ -1333,11 +1331,11 @@ export function SubscriptionPlansView() {
               <table className="w-full text-xs text-left whitespace-nowrap">
                 <thead>
                   <tr className="bg-slate-50 dark:bg-[#1B2638]">
-                    <th className="px-4 py-2.5">Plan</th>
-                    <th className="px-4 py-2.5">Module</th>
-                    <th className="px-4 py-2.5">Duration</th>
-                    <th className="px-4 py-2.5">AI Mode</th>
-                    <th className="px-4 py-2.5">Included Features</th>
+                    <th className="px-4 py-2.5">{ui("Plan")}</th>
+                    <th className="px-4 py-2.5">{ui("Module")}</th>
+                    <th className="px-4 py-2.5">{ui("Duration")}</th>
+                    <th className="px-4 py-2.5">{ui("AI Mode")}</th>
+                    <th className="px-4 py-2.5">{ui("Included Features")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-[#29364A]">
@@ -1345,8 +1343,8 @@ export function SubscriptionPlansView() {
                     <tr key={plan.id}>
                       <td className="px-4 py-2.5 font-semibold">{plan.name}</td>
                       <td className="px-4 py-2.5">{plan.category}</td>
-                      <td className="px-4 py-2.5">{plan.durationDays} days</td>
-                      <td className="px-4 py-2.5">{plan.aiIncluded ? "Included" : "—"}</td>
+                      <td className="px-4 py-2.5">{plan.durationDays} {ui("days")}</td>
+                      <td className="px-4 py-2.5">{plan.aiIncluded ? ui("Included") : "—"}</td>
                       <td className="px-4 py-2.5">{plan.features.join(" • ") || "—"}</td>
                     </tr>
                   ))}
@@ -1364,16 +1362,16 @@ export function SubscriptionPlansView() {
             <div className="flex items-center gap-2">
               <ShoppingBag className="w-4 h-4 text-amber-600 dark:text-amber-400" />
               <h2 className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-wider">
-                Extra Products &amp; Services
+                {ui("Extra Products & Services")}
               </h2>
             </div>
             <p className="text-xs text-slate-600 dark:text-amber-100/80 mt-0.5">
-              Official hardware kits, polling booth search kiosks, and promotional election campaign collateral.
+              {ui("Official hardware kits, polling booth search kiosks, and promotional election campaign collateral.")}
             </p>
           </div>
           <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-amber-900 dark:text-amber-200 bg-amber-200/80 dark:bg-amber-900/70 px-3 py-1 rounded-full border border-amber-300 dark:border-amber-700 shrink-0">
             <Tag className="w-3 h-3" />
-            Partner Store / Promotional
+            {ui("Partner Store / Promotional")}
           </span>
         </div>
 
@@ -1414,15 +1412,15 @@ export function SubscriptionPlansView() {
                       <Printer className="w-10 h-10 text-purple-600 mb-1" />
                     )}
                     <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-center mt-1">
-                      {prod.category}
+                      {ui(prod.category)}
                     </span>
                   </div>
 
                   <h3 className="font-bold text-slate-900 dark:text-white text-sm">
-                    {prod.name}
+                    {ui(prod.name)}
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-[#94A3B8] mt-1 leading-relaxed">
-                    {prod.description}
+                    {ui(prod.description)}
                   </p>
                 </div>
 
@@ -1438,14 +1436,14 @@ export function SubscriptionPlansView() {
                       >
                         <Phone className="w-3.5 h-3.5 shrink-0" />
                         <span className="truncate">
-                          Order: {storeConfig.printerOrderPhone}
+                          {ui("Order:")} {storeConfig.printerOrderPhone}
                         </span>
                       </a>
                       <button
                         type="button"
                         onClick={() => handleCopyPhone(storeConfig.printerOrderPhone)}
                         disabled={!storeConfig.printerOrderPhone}
-                        title="Copy Order Phone Number"
+                        title={ui("Copy Order Phone Number")}
                         className="p-2 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 hover:bg-amber-100 cursor-pointer shrink-0"
                       >
                         <Copy className="w-3.5 h-3.5" />
@@ -1458,7 +1456,7 @@ export function SubscriptionPlansView() {
                       rel="noopener noreferrer"
                       className="w-full py-2 px-3 bg-slate-900 hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white font-bold rounded-xl text-xs transition-colors shadow-xs flex items-center justify-center gap-1.5"
                     >
-                      <span>Buy on Store</span>
+                      <span>{ui("Buy on Store")}</span>
                       <ExternalLink className="w-3.5 h-3.5" />
                     </a>
                   )}
@@ -1471,7 +1469,7 @@ export function SubscriptionPlansView() {
         {/* Bottom Store Callout Banner */}
         <div className="mt-4 pt-4 border-t border-amber-200/80 dark:border-amber-800/40 flex flex-col sm:flex-row items-center justify-between gap-3 bg-white/80 dark:bg-[#151E2D] p-4 rounded-xl border border-amber-200/60 dark:border-amber-800/40">
           <div className="text-xs font-medium text-slate-700 dark:text-slate-200">
-            Looking for bulk campaign kits, volunteer caps, badges, or custom collateral?
+            {ui("Looking for bulk campaign kits, volunteer caps, badges, or custom collateral?")}
           </div>
           <a
             href={storeConfig.storeBaseUrl || undefined}
@@ -1479,7 +1477,7 @@ export function SubscriptionPlansView() {
             rel="noopener noreferrer"
             className="flex items-center gap-1.5 px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition-colors shadow-xs shrink-0"
           >
-            <span>View All Products in E-Commerce Store</span>
+            <span>{ui("View All Products in E-Commerce Store")}</span>
             <ExternalLink className="w-3.5 h-3.5" />
           </a>
         </div>
@@ -1495,19 +1493,19 @@ export function SubscriptionPlansView() {
             <div className="flex flex-wrap items-center gap-2">
               <PlayCircle className="w-4 h-4 text-blue-600" />
               <h2 className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-wider">
-                Tutorials &amp; Learning Centre
+                {ui("Tutorials & Learning Centre")}
               </h2>
               {isLocked && (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
                   <Lock className="w-3 h-3" />
-                  Platform Intro Open • Full Guides Locked Until Activation
+                  {ui("Platform Intro Open • Full Guides Locked Until Activation")}
                 </span>
               )}
             </div>
             <p className="text-xs text-slate-500 dark:text-[#94A3B8] mt-0.5">
               {isLocked
-                ? "Watch the introductory INDATA platform demo below while awaiting Super Admin subscription approval."
-                : "Step-by-step guides, walkthroughs, and video manuals for your subscribed modules."}
+                ? ui("Watch the introductory INDATA platform demo below while awaiting Super Admin subscription approval.")
+                : ui("Step-by-step guides, walkthroughs, and video manuals for your subscribed modules.")}
             </p>
           </div>
 
@@ -1549,8 +1547,8 @@ export function SubscriptionPlansView() {
                   if (cardLocked) {
                     showToast(
                       "warning",
-                      "Subscription Activation Required",
-                      "Full module tutorials unlock automatically once Super Admin approves your subscription."
+                      ui("Subscription Activation Required"),
+                      ui("Full module tutorials unlock automatically once Super Admin approves your subscription.")
                     );
                     return;
                   }
@@ -1573,7 +1571,7 @@ export function SubscriptionPlansView() {
                           <Lock className="w-4 h-4" />
                         </div>
                         <span className="px-2.5 py-0.5 rounded-full bg-slate-950/90 border border-slate-700 text-[10px] font-bold text-slate-200">
-                          Locked — Activate Subscription to Unlock
+                          {ui("Locked — Activate Subscription to Unlock")}
                         </span>
                       </div>
                     ) : (
@@ -1587,12 +1585,12 @@ export function SubscriptionPlansView() {
                     </span>
                     {tut.isIntroDemo && (
                       <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[9px] font-bold">
-                        Free Preview Demo
+                        {ui("Free Preview Demo")}
                       </span>
                     )}
                     {tut.aiExclusive && !tut.isIntroDemo && (
                       <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-purple-600 text-white text-[9px] font-bold">
-                        AI Mode Exclusive
+                        {ui("AI Mode Exclusive")}
                       </span>
                     )}
                   </div>
@@ -1616,7 +1614,7 @@ export function SubscriptionPlansView() {
                     cardLocked ? "text-slate-400" : "text-blue-600 dark:text-blue-400"
                   }`}
                 >
-                  <span>{cardLocked ? "Locked Until Approval" : tut.isIntroDemo ? "Watch Intro Demo" : "Watch Walkthrough"}</span>
+                  <span>{cardLocked ? ui("Locked Until Approval") : tut.isIntroDemo ? ui("Watch Intro Demo") : ui("Watch Walkthrough")}</span>
                   {cardLocked ? (
                     <Lock className="w-3.5 h-3.5" />
                   ) : (
@@ -1636,10 +1634,10 @@ export function SubscriptionPlansView() {
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-[#29364A] pb-3">
               <div>
                 <h3 className="font-extrabold text-slate-900 dark:text-white text-base">
-                  Review Subscription &amp; Jurisdiction Summary
+                  {ui("Review Subscription & Jurisdiction Summary")}
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-[#94A3B8]">
-                  Confirm details before routing this request to Super Admin for approval.
+                  {ui("Confirm details before routing this request to Super Admin for approval.")}
                 </p>
               </div>
               <button
@@ -1654,45 +1652,45 @@ export function SubscriptionPlansView() {
             <div className="space-y-3 text-xs">
               <div className="p-3.5 bg-slate-50 dark:bg-[#0B101A] rounded-xl border border-slate-100 dark:border-[#29364A] space-y-2">
                 <div className="flex justify-between items-center gap-2">
-                  <span className="text-slate-500">Selected Plan:</span>
+                  <span className="text-slate-500">{ui("Selected Plan:")}</span>
                   <span className="font-bold text-blue-700 dark:text-blue-400 text-right">
                     {selectedPlanForReview.name}
                   </span>
                 </div>
                 <div className="flex justify-between items-center gap-2">
-                  <span className="text-slate-500">Duration &amp; AI Mode:</span>
+                  <span className="text-slate-500">{ui("Duration & AI Mode:")}</span>
                   <span className="font-bold text-slate-900 dark:text-white text-right">
-                    {selectedPlanForReview.durationLabel} &bull;{" "}
-                    {selectedPlanForReview.hasAiMode ? "AI Included" : "Without AI"}
+                    {selectedPlanForReview.durationLabel} {ui("•")}{" "}
+                    {selectedPlanForReview.hasAiMode ? ui("AI Included") : ui("Without AI")}
                   </span>
                 </div>
                 <div className="flex justify-between items-center gap-2">
-                  <span className="text-slate-500">Candidate Name:</span>
+                  <span className="text-slate-500">{ui("Candidate Name:")}</span>
                   <span className="font-bold text-slate-900 dark:text-white text-right">
                     {candidateName}
                   </span>
                 </div>
                 <div className="flex justify-between items-center gap-2">
-                  <span className="text-slate-500">Party / Organization:</span>
+                  <span className="text-slate-500">{ui("Party / Organization:")}</span>
                   <span className="font-bold text-slate-900 dark:text-white text-right">
                     {partyName}
                   </span>
                 </div>
                 <div className="flex justify-between items-center gap-2">
-                  <span className="text-slate-500">State / Election Type:</span>
+                  <span className="text-slate-500">{ui("State / Election Type:")}</span>
                   <span className="font-bold text-slate-900 dark:text-white text-right">
-                    {selectedState} &bull; {selectedElection}
+                    {selectedState} {ui("•")} {selectedElection}
                   </span>
                 </div>
                 <div className="flex justify-between items-center gap-2">
-                  <span className="text-slate-500">Constituency Dataset:</span>
+                  <span className="text-slate-500">{ui("Constituency Dataset:")}</span>
                   <span className="font-bold text-slate-900 dark:text-white text-right">
                     {selectedConstituency}
                   </span>
                 </div>
                 {linkedReferral?.referralCode && (
                   <div className="flex justify-between items-center gap-2 pt-1.5 border-t border-slate-200 dark:border-[#29364A]">
-                    <span className="text-slate-500">Referral Tag:</span>
+                    <span className="text-slate-500">{ui("Referral Tag:")}</span>
                     <span className="px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 font-bold text-[11px]">
                       {linkedReferral?.distributorName} ({linkedReferral?.referralCode})
                     </span>
@@ -1701,8 +1699,8 @@ export function SubscriptionPlansView() {
               </div>
 
               <div className="p-3 bg-blue-50/70 dark:bg-blue-950/30 rounded-xl border border-blue-100 dark:border-blue-900/50 text-[11px] text-blue-900 dark:text-blue-200 leading-relaxed">
-                <strong>Multi-Portal Routing:</strong> Submitting sends this request directly to the{" "}
-                <strong>Super Admin Queue</strong> for activation{linkedReferral?.referralCode ? " and updates your linked Distributor's read-only tracker" : ""}.
+                <strong>{ui("Multi-Portal Routing:")}</strong> {ui("Submitting sends this request directly to the")}{" "}
+                <strong>{ui("Super Admin Queue")}</strong> {ui("for activation")}{linkedReferral?.referralCode ? ui(" and updates your linked Distributor's read-only tracker") : ""}.
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-[#29364A]">
@@ -1711,7 +1709,7 @@ export function SubscriptionPlansView() {
                   onClick={() => setShowReviewModal(false)}
                   className="px-4 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-800 cursor-pointer"
                 >
-                  Change Selection
+                  {ui("Change Selection")}
                 </button>
                 <button
                   type="button"
@@ -1719,7 +1717,7 @@ export function SubscriptionPlansView() {
                   disabled={isSubmitting}
                   className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs shadow-xs cursor-pointer"
                 >
-                  {isSubmitting ? "Submitting…" : "Confirm & Submit Request"}
+                  {isSubmitting ? ui("Submitting…") : ui("Confirm & Submit Request")}
                 </button>
               </div>
             </div>
@@ -1751,19 +1749,18 @@ export function SubscriptionPlansView() {
               </div>
               <h4 className="font-bold text-base text-white">{activeVideoTitle}</h4>
               <p className="text-xs text-slate-400 mt-1 max-w-md">
-                Interactive INDATA preview walkthrough. Full module training videos unlock automatically
-                upon Super Admin subscription approval.
+                {ui("Interactive INDATA preview walkthrough. Full module training videos unlock automatically upon Super Admin subscription approval.")}
               </p>
             </div>
 
             <div className="flex items-center justify-between text-xs text-slate-400 pt-2">
-              <span>Preview Mode</span>
+              <span>{ui("Preview Mode")}</span>
               <button
                 type="button"
                 onClick={() => setShowDemoModal(false)}
                 className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-white font-semibold rounded-lg cursor-pointer"
               >
-                Close Preview
+                {ui("Close Preview")}
               </button>
             </div>
           </div>

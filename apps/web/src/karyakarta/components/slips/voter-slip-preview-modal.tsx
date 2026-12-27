@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState } from "react";
 import {
   X,
@@ -24,6 +25,7 @@ export function VoterSlipPreviewModal({
   onClose,
   onSlipDispatched,
 }: VoterSlipPreviewModalProps) {
+  const ui = useUiText("karyakarta");
   const { user } = useKaryakartaAuth();
   const [layoutMode, setLayoutMode] = useState<"A4_CARD" | "THERMAL_80MM">("A4_CARD");
   const [dispatchStatus, setDispatchStatus] = useState<string | null>(null);
@@ -82,10 +84,10 @@ export function VoterSlipPreviewModal({
             </div>
             <div>
               <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                Voter Slip Preview & Dispatch
+                {ui("Voter Slip Preview & Dispatch")}
               </h3>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                ECI Format Official Elector Information Slip
+                {ui("ECI Format Official Elector Information Slip")}
               </p>
             </div>
           </div>
@@ -102,7 +104,7 @@ export function VoterSlipPreviewModal({
                     : "text-slate-600 dark:text-slate-400"
                 }`}
               >
-                Standard Card
+                {ui("Standard Card")}
               </button>
               <button
                 type="button"
@@ -113,7 +115,7 @@ export function VoterSlipPreviewModal({
                     : "text-slate-600 dark:text-slate-400"
                 }`}
               >
-                Thermal (80mm)
+                {ui("Thermal (80mm)")}
               </button>
             </div>
 
@@ -140,32 +142,32 @@ export function VoterSlipPreviewModal({
             {/* Header / National Emblem simulation */}
             <div className="text-center border-b border-slate-300 pb-2.5">
               <div className="text-[10px] font-extrabold uppercase tracking-widest text-slate-700">
-                ELECTION COMMISSION OF INDIA
+                {ui("ELECTION COMMISSION OF INDIA")}
               </div>
               <div className="text-xs font-black text-slate-900 mt-0.5">
-                VOTER INFORMATION SLIP (मतदार माहिती स्लिप)
+                {ui("VOTER INFORMATION SLIP (मतदार माहिती स्लिप)")}
               </div>
               <div className="text-[10px] font-semibold text-slate-600">
-                {constituencyName} • Part #42
+                {constituencyName} {ui("• Part #42")}
               </div>
             </div>
 
             {/* Candidate & Campaign branding badge */}
             <div className="bg-slate-50 border border-slate-200 rounded-lg p-2 flex items-center justify-between text-xs">
               <div>
-                <span className="text-[9px] uppercase font-bold text-slate-500 block">Candidate:</span>
+                <span className="text-[9px] uppercase font-bold text-slate-500 block">{ui("Candidate:")}</span>
                 <span className="font-extrabold text-blue-900">{candidateName}</span>
               </div>
               <div className="text-right">
-                <span className="text-[9px] uppercase font-bold text-slate-500 block">Polling Date:</span>
-                <span className="font-bold text-slate-800">20 Nov 2026</span>
+                <span className="text-[9px] uppercase font-bold text-slate-500 block">{ui("Polling Date:")}</span>
+                <span className="font-bold text-slate-800">{ui("20 Nov 2026")}</span>
               </div>
             </div>
 
             {/* Voter Primary Identity Table */}
             <div className="space-y-1.5 text-xs">
               <div className="flex justify-between border-b border-slate-200 pb-1">
-                <span className="text-slate-600">Voter Name:</span>
+                <span className="text-slate-600">{ui("Voter Name:")}</span>
                 <span className="font-bold text-slate-900 text-right">
                   {voter.name}
                   {voter.marathiName && <div className="text-[11px] font-normal text-slate-700">{voter.marathiName}</div>}
@@ -173,42 +175,42 @@ export function VoterSlipPreviewModal({
               </div>
 
               <div className="flex justify-between border-b border-slate-200 pb-1">
-                <span className="text-slate-600">EPIC (Voter ID):</span>
+                <span className="text-slate-600">{ui("EPIC (Voter ID):")}</span>
                 <span className="font-mono font-black text-slate-900 text-sm tracking-wider">
                   {voter.epicId}
                 </span>
               </div>
 
               <div className="flex justify-between border-b border-slate-200 pb-1">
-                <span className="text-slate-600">Booth / Polling Station:</span>
+                <span className="text-slate-600">{ui("Booth / Polling Station:")}</span>
                 <span className="font-extrabold text-blue-800 text-right">
-                  Booth {voter.boothNumber}
+                  {ui("Booth")} {voter.boothNumber}
                 </span>
               </div>
 
               <div className="flex justify-between border-b border-slate-200 pb-1">
-                <span className="text-slate-600">Serial No in Roll:</span>
+                <span className="text-slate-600">{ui("Serial No in Roll:")}</span>
                 <span className="font-mono font-black text-base text-rose-700">
                   #{voter.serialNumber || 42}
                 </span>
               </div>
 
               <div className="flex justify-between border-b border-slate-200 pb-1">
-                <span className="text-slate-600">Age / Gender:</span>
+                <span className="text-slate-600">{ui("Age / Gender:")}</span>
                 <span className="font-semibold text-slate-800">
-                  {voter.age} Yrs / {voter.gender}
+                  {voter.age} {ui("Yrs /")} {voter.gender}
                 </span>
               </div>
 
               <div className="flex justify-between border-b border-slate-200 pb-1">
-                <span className="text-slate-600">Relative Name:</span>
+                <span className="text-slate-600">{ui("Relative Name:")}</span>
                 <span className="font-semibold text-slate-800">
-                  {voter.relativeName || "S. Verma"} ({voter.relation || "S/o"})
+                  {voter.relativeName || ui("S. Verma")} ({voter.relation || "S/o"})
                 </span>
               </div>
 
               <div className="flex justify-between pt-1">
-                <span className="text-slate-600">Address / House:</span>
+                <span className="text-slate-600">{ui("Address / House:")}</span>
                 <span className="text-slate-800 text-right max-w-[220px] font-medium text-[11px]">
                   {voter.houseNo ? `House ${voter.houseNo}, ` : ""}
                   {voter.address}
@@ -219,13 +221,13 @@ export function VoterSlipPreviewModal({
             {/* Polling Station Address & Simulated Barcode */}
             <div className="p-2.5 bg-blue-50/70 border border-blue-200 rounded-lg text-center space-y-1">
               <div className="text-[10px] font-bold uppercase text-blue-900">
-                Polling Centre (मतदान केंद्र):
+                {ui("Polling Centre (मतदान केंद्र):")}
               </div>
               <div className="text-xs font-bold text-slate-900">
-                Navbharat High School, Ground Floor (East Wing)
+                {ui("Navbharat High School, Ground Floor (East Wing)")}
               </div>
               <div className="text-[10px] text-slate-600">
-                124, Shaniwar Peth, Near Shaniwar Wada, Pune 411030
+                {ui("124, Shaniwar Peth, Near Shaniwar Wada, Pune 411030")}
               </div>
             </div>
 
@@ -253,7 +255,7 @@ export function VoterSlipPreviewModal({
                 {dispatchStatus}
               </span>
             ) : (
-              <span>Select Thermal Bluetooth or Laser A4 printer</span>
+              <span>{ui("Select Thermal Bluetooth or Laser A4 printer")}</span>
             )}
           </div>
 
@@ -265,7 +267,7 @@ export function VoterSlipPreviewModal({
               className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-bold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-colors"
             >
               <Share2 className="w-3.5 h-3.5" />
-              Share on WhatsApp
+              {ui("Share on WhatsApp")}
             </button>
 
             {/* Print Button */}
@@ -275,7 +277,7 @@ export function VoterSlipPreviewModal({
               className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-5 py-2 text-xs font-bold rounded-xl bg-[#2087fe] hover:bg-blue-600 text-white shadow-md transition-transform active:scale-95"
             >
               <Printer className="w-3.5 h-3.5" />
-              Print Slip Now
+              {ui("Print Slip Now")}
             </button>
           </div>
         </div>

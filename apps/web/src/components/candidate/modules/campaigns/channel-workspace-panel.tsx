@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useRef, useState, useMemo } from "react";
 import {
   ChevronLeft,
@@ -63,6 +64,7 @@ export function ChannelWorkspacePanel({
   onSelectCampaign,
   onOpenQuickWizard,
 }: ChannelWorkspacePanelProps) {
+  const ui = useUiText("candidateDashboard");
   const { showToast } = useToast();
   const subNavRef = useRef<HTMLDivElement>(null);
 
@@ -334,7 +336,7 @@ export function ChannelWorkspacePanel({
       details: `${channelLabel} dispatch created (${newCamp.status}) with message: "${cmpMessage.slice(0, 80)}..."`,
       feedTag: "CAMPAIGN",
     });
-    showToast("success", `${channelLabel} Campaign Created`, `"${newCamp.name}" added to Live Campaigns.`);
+    showToast("success", String(channelLabel) + " " + ui("Campaign Created"), "\"" + String(newCamp.name) + ui("\" added to Live Campaigns."));
     onChangeSubView("LIVE");
   };
 
@@ -365,7 +367,7 @@ export function ChannelWorkspacePanel({
       details: indivMessage,
       feedTag: "CAMPAIGN",
     });
-    showToast("success", `${channelLabel} Dispatched`, `Sent to ${activeVoter.name} (${activeVoter.phone}).`);
+    showToast("success", String(channelLabel) + " " + ui("Dispatched"), ui("Sent to") + " " + String(activeVoter.name) + " (" + String(activeVoter.phone) + ").");
   };
 
   const handleExportStatsCsv = () => {
@@ -391,7 +393,7 @@ export function ChannelWorkspacePanel({
       auditType: "DATA_EXPORT_REPORT",
       details: `Exported delivery, failure & credit consumption statistics for ${channelLabel}.`,
     });
-    showToast("success", "Statistics Exported", `Downloaded ${channelLabel} delivery report CSV.`);
+    showToast("success", ui("Statistics Exported"), ui("Downloaded") + " " + String(channelLabel) + " " + ui("delivery report CSV."));
   };
 
   return (
@@ -401,7 +403,7 @@ export function ChannelWorkspacePanel({
         <button
           type="button"
           onClick={() => scrollSubNav(-250)}
-          aria-label="Scroll sub-navigation left"
+          aria-label={ui("Scroll sub-navigation left")}
           className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 shrink-0 cursor-pointer transition-colors"
         >
           <ChevronLeft className="w-4 h-4" />
@@ -434,7 +436,7 @@ export function ChannelWorkspacePanel({
         <button
           type="button"
           onClick={() => scrollSubNav(250)}
-          aria-label="Scroll sub-navigation right"
+          aria-label={ui("Scroll sub-navigation right")}
           className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 shrink-0 cursor-pointer transition-colors"
         >
           <ChevronRight className="w-4 h-4" />
@@ -447,7 +449,7 @@ export function ChannelWorkspacePanel({
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
             <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                Available Credits
+                {ui("Available Credits")}
               </span>
               <div className="text-2xl font-black text-blue-600 mt-1">
                 {availableCredits.toLocaleString()}
@@ -455,7 +457,7 @@ export function ChannelWorkspacePanel({
             </div>
             <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                Active Campaigns
+                {ui("Active Campaigns")}
               </span>
               <div className="text-2xl font-black text-slate-900 mt-1">
                 {channelCampaigns.filter((c) => c.status === "RUNNING").length}
@@ -463,7 +465,7 @@ export function ChannelWorkspacePanel({
             </div>
             <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
               <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600 block">
-                {channel === "AI_VOICE" ? "Calls Connected" : "Delivered Messages"}
+                {channel === "AI_VOICE" ? ui("Calls Connected") : ui("Delivered Messages")}
               </span>
               <div className="text-2xl font-black text-blue-600 mt-1">
                 {channelCampaigns.reduce((a, c) => a + (c.deliveredCount || 0), 0).toLocaleString()}
@@ -471,7 +473,7 @@ export function ChannelWorkspacePanel({
             </div>
             <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
               <span className="text-[10px] font-bold uppercase tracking-wider text-purple-600 block">
-                {channel === "AI_VOICE" ? "DTMF Responses" : "Read / Replied"}
+                {channel === "AI_VOICE" ? ui("DTMF Responses") : ui("Read / Replied")}
               </span>
               <div className="text-2xl font-black text-purple-600 mt-1">
                 {channelCampaigns
@@ -481,7 +483,7 @@ export function ChannelWorkspacePanel({
             </div>
             <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
               <span className="text-[10px] font-bold uppercase tracking-wider text-rose-600 block">
-                Failed / DND Blocked
+                {ui("Failed / DND Blocked")}
               </span>
               <div className="text-2xl font-black text-rose-600 mt-1">
                 {channelCampaigns.reduce((a, c) => a + (c.failedCount || 0), 0)}
@@ -489,23 +491,23 @@ export function ChannelWorkspacePanel({
             </div>
             <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
               <span className="text-[10px] font-bold uppercase tracking-wider text-amber-600 block">
-                Active Automations
+                {ui("Active Automations")}
               </span>
               <div className="text-2xl font-black text-amber-600 mt-1">
-                {automations.filter((a) => a.enabled).length} Active
+                {automations.filter((a) => a.enabled).length} {ui("Active")}
               </div>
             </div>
           </div>
 
           <div className="p-5 rounded-2xl bg-gradient-to-r from-blue-900 via-indigo-950 to-slate-900 text-white flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm border border-blue-800/40">
             <div>
-              <h3 className="text-base font-black">Launch New {channelLabel} Broadcast</h3>
+              <h3 className="text-base font-black">{ui("Launch New")} {channelLabel} {ui("Broadcast")}</h3>
               <p className="text-xs text-blue-200/90 max-w-xl mt-0.5">
                 {channel === "WHATSAPP"
-                  ? "Meta-approved templates with PDF/Image voter slip attachments and interactive reply buttons."
+                  ? ui("Meta-approved templates with PDF/Image voter slip attachments and interactive reply buttons.")
                   : channel === "SMS"
-                  ? "TRAI DLT-registered Sender IDs, Marathi/Hindi Unicode counting, and DND/STOP opt-out compliance."
-                  : "Candidate recorded voice clips & dynamic TTS appeals with real-time DTMF response capture."}
+                  ? ui("TRAI DLT-registered Sender IDs, Marathi/Hindi Unicode counting, and DND/STOP opt-out compliance.")
+                  : ui("Candidate recorded voice clips & dynamic TTS appeals with real-time DTMF response capture.")}
               </p>
             </div>
             <div className="flex items-center gap-2 shrink-0">
@@ -514,33 +516,33 @@ export function ChannelWorkspacePanel({
                 onClick={() => onChangeSubView("CREATE")}
                 className="px-4 py-2 bg-white text-slate-900 font-bold rounded-xl text-xs cursor-pointer"
               >
-                Open {channelLabel} Builder
+                {ui("Open")} {channelLabel} {ui("Builder")}
               </button>
               <button
                 type="button"
                 onClick={onOpenQuickWizard}
                 className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs cursor-pointer"
               >
-                + Quick Campaign Wizard
+                {ui("+ Quick Campaign Wizard")}
               </button>
             </div>
           </div>
 
           <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
             <h3 className="font-bold text-sm text-slate-900">
-              Active &amp; Past {channelLabel} Campaigns ({channelCampaigns.length})
+              {ui("Active & Past")} {channelLabel} {ui("Campaigns (")}{channelCampaigns.length})
             </h3>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
                   <tr className="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                    <th className="py-2.5 px-3">Campaign Name</th>
-                    <th className="py-2.5 px-3">Type</th>
-                    <th className="py-2.5 px-3">Target Audience</th>
-                    <th className="py-2.5 px-3">Delivered</th>
-                    <th className="py-2.5 px-3">Read / Answered</th>
-                    <th className="py-2.5 px-3">Status</th>
-                    <th className="py-2.5 px-3 text-right">Actions</th>
+                    <th className="py-2.5 px-3">{ui("Campaign Name")}</th>
+                    <th className="py-2.5 px-3">{ui("Type")}</th>
+                    <th className="py-2.5 px-3">{ui("Target Audience")}</th>
+                    <th className="py-2.5 px-3">{ui("Delivered")}</th>
+                    <th className="py-2.5 px-3">{ui("Read / Answered")}</th>
+                    <th className="py-2.5 px-3">{ui("Status")}</th>
+                    <th className="py-2.5 px-3 text-right">{ui("Actions")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
@@ -553,7 +555,7 @@ export function ChannelWorkspacePanel({
                       <td className="py-3 px-3">{c.campaignType}</td>
                       <td className="py-3 px-3">
                         <span className="text-slate-800 font-semibold block">{c.targetAudience}</span>
-                        <span className="text-[10px] text-slate-400">{c.recipientCount} contacts</span>
+                        <span className="text-[10px] text-slate-400">{c.recipientCount} {ui("contacts")}</span>
                       </td>
                       <td className="py-3 px-3 font-mono font-bold text-blue-600">
                         {c.deliveredCount?.toLocaleString() || 0}
@@ -572,7 +574,7 @@ export function ChannelWorkspacePanel({
                           onClick={() => onSelectCampaign(c)}
                           className="px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 cursor-pointer"
                         >
-                          Details
+                          {ui("Details")}
                         </button>
                       </td>
                     </tr>
@@ -590,10 +592,10 @@ export function ChannelWorkspacePanel({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
             <div>
               <h3 className="font-black text-base text-slate-900">
-                Live {channelLabel} Execution &amp; Failure Monitor
+                {ui("Live")} {channelLabel} {ui("Execution & Failure Monitor")}
               </h3>
               <p className="text-xs text-slate-500">
-                Real-time batch progress, pause/resume controls, and delivery diagnostics.
+                {ui("Real-time batch progress, pause/resume controls, and delivery diagnostics.")}
               </p>
             </div>
             <button
@@ -601,7 +603,7 @@ export function ChannelWorkspacePanel({
               onClick={() => onChangeSubView("CREATE")}
               className="px-3.5 py-2 rounded-xl bg-blue-600 text-white font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer"
             >
-              <Plus className="w-3.5 h-3.5" /> New {channelLabel} Broadcast
+              <Plus className="w-3.5 h-3.5" /> {ui("New")} {channelLabel} {ui("Broadcast")}
             </button>
           </div>
 
@@ -620,7 +622,7 @@ export function ChannelWorkspacePanel({
                     <div>
                       <span className="font-bold text-sm text-slate-900">{c.name}</span>
                       <span className="block text-[11px] text-slate-500">
-                        {c.targetAudience} &bull; Scheduled: {c.scheduledTime}
+                        {c.targetAudience} {ui("• Scheduled:")} {c.scheduledTime}
                       </span>
                     </div>
                     <div className="flex items-center gap-2">
@@ -633,7 +635,7 @@ export function ChannelWorkspacePanel({
                           onClick={() => onToggleCampaignStatus(c.id, "PAUSED")}
                           className="px-3 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-800 text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
                         >
-                          <Pause className="w-3 h-3" /> Pause
+                          <Pause className="w-3 h-3" /> {ui("Pause")}
                         </button>
                       ) : c.status !== "COMPLETED" ? (
                         <button
@@ -641,7 +643,7 @@ export function ChannelWorkspacePanel({
                           onClick={() => onToggleCampaignStatus(c.id, "RUNNING")}
                           className="px-3 py-1 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
                         >
-                          <Play className="w-3 h-3" /> Resume
+                          <Play className="w-3 h-3" /> {ui("Resume")}
                         </button>
                       ) : null}
                       {c.status !== "COMPLETED" && (
@@ -650,7 +652,7 @@ export function ChannelWorkspacePanel({
                           onClick={() => onToggleCampaignStatus(c.id, "COMPLETED")}
                           className="px-2.5 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
                         >
-                          <XCircle className="w-3 h-3" /> Stop
+                          <XCircle className="w-3 h-3" /> {ui("Stop")}
                         </button>
                       )}
                     </div>
@@ -659,11 +661,11 @@ export function ChannelWorkspacePanel({
                   <div className="space-y-1">
                     <div className="flex justify-between text-[11px] font-bold text-slate-600">
                       <span>
-                        Progress: {(c.deliveredCount || 0).toLocaleString()} /{" "}
+                        {ui("Progress:")} {(c.deliveredCount || 0).toLocaleString()} /{" "}
                         {c.recipientCount.toLocaleString()} ({pct}%)
                       </span>
                       <span className="text-rose-600">
-                        Failed / Undelivered: {c.failedCount || 0}
+                        {ui("Failed / Undelivered:")} {c.failedCount || 0}
                       </span>
                     </div>
                     <div className="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
@@ -689,20 +691,20 @@ export function ChannelWorkspacePanel({
           <div className="border-b border-slate-100 pb-3 flex items-center justify-between">
             <div>
               <h3 className="font-black text-base text-slate-900">
-                Create {channelLabel} Campaign
+                {ui("Create")} {channelLabel} {ui("Campaign")}
               </h3>
               <p className="text-slate-500">
-                Audience targeting, channel compliance settings, dynamic variables, test send &amp; scheduling.
+                {ui("Audience targeting, channel compliance settings, dynamic variables, test send & scheduling.")}
               </p>
             </div>
             <span className="px-2.5 py-1 rounded-xl bg-blue-50 text-blue-700 font-bold border border-blue-200">
-              Balance: {availableCredits.toLocaleString()} credits
+              {ui("Balance:")} {availableCredits.toLocaleString()} {ui("credits")}
             </span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block font-bold text-slate-700 mb-1">Campaign Title *</label>
+              <label className="block font-bold text-slate-700 mb-1">{ui("Campaign Title *")}</label>
               <input
                 type="text"
                 required
@@ -713,35 +715,35 @@ export function ChannelWorkspacePanel({
             </div>
 
             <div>
-              <label className="block font-bold text-slate-700 mb-1">Target Audience Segment *</label>
+              <label className="block font-bold text-slate-700 mb-1">{ui("Target Audience Segment *")}</label>
               <select
                 value={cmpAudience}
                 onChange={(e) => setCmpAudience(e.target.value)}
                 className="w-full p-2.5 rounded-xl border border-slate-200 bg-slate-50 font-semibold cursor-pointer"
               >
-                <option>All Verified Electors (215 - Kasba Peth)</option>
-                <option>Strong &amp; Leaning Supporters (Booth #101 - #105)</option>
-                <option>Neutral / Swing Voters (Booth #106 - #108)</option>
-                <option>Ladki Bahin Yojana Beneficiaries</option>
-                <option>First-Time Young Voters (Age 18-25)</option>
+                <option value={"All Verified Electors (215 - Kasba Peth)"}>{ui("All Verified Electors (215 - Kasba Peth)")}</option>
+                <option value={"Strong & Leaning Supporters (Booth #101 - #105)"}>{ui("Strong & Leaning Supporters (Booth #101 - #105)")}</option>
+                <option value={"Neutral / Swing Voters (Booth #106 - #108)"}>{ui("Neutral / Swing Voters (Booth #106 - #108)")}</option>
+                <option value={"Ladki Bahin Yojana Beneficiaries"}>{ui("Ladki Bahin Yojana Beneficiaries")}</option>
+                <option value={"First-Time Young Voters (Age 18-25)"}>{ui("First-Time Young Voters (Age 18-25)")}</option>
               </select>
             </div>
 
             {channel === "SMS" && (
               <>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">TRAI DLT Sender ID</label>
+                  <label className="block font-bold text-slate-700 mb-1">{ui("TRAI DLT Sender ID")}</label>
                   <select
                     value={cmpSenderId}
                     onChange={(e) => setCmpSenderId(e.target.value)}
                     className="w-full p-2.5 rounded-xl border border-slate-200 bg-slate-50 font-mono font-bold"
                   >
-                    <option value="INDATA">INDATA (Official)</option>
-                    <option value="KASRGD">KASRGD (Constituency Desk)</option>
+                    <option value="INDATA">{ui("INDATA (Official)")}</option>
+                    <option value="KASRGD">{ui("KASRGD (Constituency Desk)")}</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">DLT Template ID</label>
+                  <label className="block font-bold text-slate-700 mb-1">{ui("DLT Template ID")}</label>
                   <input
                     type="text"
                     value={cmpDltId}
@@ -754,14 +756,14 @@ export function ChannelWorkspacePanel({
 
             {channel === "AI_VOICE" && (
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Audio Mode</label>
+                <label className="block font-bold text-slate-700 mb-1">{ui("Audio Mode")}</label>
                 <select
                   value={cmpVoiceSource}
                   onChange={(e) => setCmpVoiceSource(e.target.value as any)}
                   className="w-full p-2.5 rounded-xl border border-slate-200 bg-slate-50 font-semibold"
                 >
-                  <option value="TTS_NEURAL">Dynamic AI TTS (Personalizes Voter Name &amp; Booth)</option>
-                  <option value="CANDIDATE_AUDIO">Candidate Pre-Recorded Voice Clip (MP3/WAV)</option>
+                  <option value="TTS_NEURAL">{ui("Dynamic AI TTS (Personalizes Voter Name & Booth)")}</option>
+                  <option value="CANDIDATE_AUDIO">{ui("Candidate Pre-Recorded Voice Clip (MP3/WAV)")}</option>
                 </select>
               </div>
             )}
@@ -770,11 +772,11 @@ export function ChannelWorkspacePanel({
           <div>
             <div className="flex items-center justify-between mb-1">
               <label className="font-bold text-slate-700">
-                {channel === "AI_VOICE" ? "Voice Script (Dynamic TTS Variables Supported)" : "Message Body"}
+                {channel === "AI_VOICE" ? ui("Voice Script (Dynamic TTS Variables Supported)") : ui("Message Body")}
               </label>
               <span className="font-mono text-[11px] text-slate-500">
-                {cmpMessage.length} chars &bull; {Math.max(1, Math.ceil(cmpMessage.length / 70))} Unicode /{" "}
-                {Math.max(1, Math.ceil(cmpMessage.length / 160))} GSM segment(s)
+                {cmpMessage.length} {ui("chars •")} {Math.max(1, Math.ceil(cmpMessage.length / 70))} {ui("Unicode /")}{" "}
+                {Math.max(1, Math.ceil(cmpMessage.length / 160))} {ui("GSM segment(s)")}
               </span>
             </div>
             <textarea
@@ -790,7 +792,7 @@ export function ChannelWorkspacePanel({
                   checked={cmpAttachSlipPdf}
                   onChange={(e) => setCmpAttachSlipPdf(e.target.checked)}
                 />
-                Attach personalized Digital Voter Slip (PDF / PNG + Booth Map link)
+                {ui("Attach personalized Digital Voter Slip (PDF / PNG + Booth Map link)")}
               </label>
             )}
           </div>
@@ -801,17 +803,17 @@ export function ChannelWorkspacePanel({
                 type="text"
                 value={testNumber}
                 onChange={(e) => setTestNumber(e.target.value)}
-                placeholder="Test phone number..."
+                placeholder={ui("Test phone number...")}
                 className="flex-1 p-2.5 rounded-xl border border-slate-200 bg-slate-50 font-mono"
               />
               <button
                 type="button"
                 onClick={() =>
-                  showToast("success", "Test Dispatch Sent", `Sent ${channelLabel} preview to ${testNumber}.`)
+                  showToast("success", ui("Test Dispatch Sent"), ui("Sent") + " " + String(channelLabel) + " " + ui("preview to") + " " + String(testNumber) + ".")
                 }
                 className="px-4 py-2.5 rounded-xl bg-slate-900 text-white font-bold cursor-pointer"
               >
-                Send Test
+                {ui("Send Test")}
               </button>
             </div>
 
@@ -821,8 +823,8 @@ export function ChannelWorkspacePanel({
                 onChange={(e) => setCmpSchedule(e.target.value as any)}
                 className="p-2.5 rounded-xl border border-slate-200 bg-slate-50 font-bold"
               >
-                <option value="IMMEDIATE">Send Immediately</option>
-                <option value="SCHEDULED">Schedule Date/Time</option>
+                <option value="IMMEDIATE">{ui("Send Immediately")}</option>
+                <option value="SCHEDULED">{ui("Schedule Date/Time")}</option>
               </select>
               {cmpSchedule === "SCHEDULED" && (
                 <input
@@ -836,7 +838,7 @@ export function ChannelWorkspacePanel({
                 type="submit"
                 className="px-5 py-2.5 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white font-bold shadow-xs cursor-pointer"
               >
-                Launch {channelLabel} Campaign
+                {ui("Launch")} {channelLabel} {ui("Campaign")}
               </button>
             </div>
           </div>
@@ -848,14 +850,14 @@ export function ChannelWorkspacePanel({
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 text-xs">
           {/* Left: Voter Selector */}
           <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-3">
-            <h3 className="font-black text-sm text-slate-900">1. Select Elector</h3>
+            <h3 className="font-black text-sm text-slate-900">{ui("1. Select Elector")}</h3>
             <div className="relative">
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={voterSearch}
                 onChange={(e) => setVoterSearch(e.target.value)}
-                placeholder="Search Name, EPIC, or Mobile..."
+                placeholder={ui("Search Name, EPIC, or Mobile...")}
                 className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 bg-slate-50"
               />
             </div>
@@ -873,7 +875,7 @@ export function ChannelWorkspacePanel({
                 >
                   <div className="font-bold text-slate-900">{v.name}</div>
                   <div className="text-[10px] font-mono text-slate-500">
-                    {v.epic} &bull; Booth #{v.booth} &bull; {v.phone}
+                    {v.epic} {ui("• Booth #")}{v.booth} {ui("•")} {v.phone}
                   </div>
                 </button>
               ))}
@@ -885,10 +887,10 @@ export function ChannelWorkspacePanel({
             <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
               <div className="flex items-center justify-between">
                 <h3 className="font-black text-sm text-slate-900">
-                  2. Direct {channelLabel} to {activeVoter.name}
+                  {ui("2. Direct")} {channelLabel} {ui("to")} {activeVoter.name}
                 </h3>
                 <span className="font-mono text-[11px] font-bold text-blue-600">
-                  {activeVoter.phone} &bull; Booth #{activeVoter.booth}
+                  {activeVoter.phone} {ui("• Booth #")}{activeVoter.booth}
                 </span>
               </div>
               <textarea
@@ -906,8 +908,8 @@ export function ChannelWorkspacePanel({
                   />
                   <Paperclip className="w-3.5 h-3.5" />
                   {channel === "AI_VOICE"
-                    ? "Use TTS Voter Name + Booth #{Booth}"
-                    : "Include Voter Slip & Google Maps Link"}
+                    ? ui("Use TTS Voter Name + Booth #{Booth}")
+                    : ui("Include Voter Slip & Google Maps Link")}
                 </label>
                 <button
                   type="button"
@@ -920,7 +922,7 @@ export function ChannelWorkspacePanel({
                     <Send className="w-3.5 h-3.5" />
                   )}
                   <span>
-                    {channel === "AI_VOICE" ? "Trigger AI Voice Call" : `Send ${channelLabel} Now`}
+                    {channel === "AI_VOICE" ? ui("Trigger AI Voice Call") : `Send ${channelLabel} Now`}
                   </span>
                 </button>
               </div>
@@ -928,7 +930,7 @@ export function ChannelWorkspacePanel({
 
             <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-2.5">
               <h4 className="font-black text-sm text-slate-900">
-                1-to-1 {channelLabel} Dispatch History ({indivHistory.length})
+                {ui("1-to-1")} {channelLabel} {ui("Dispatch History (")}{indivHistory.length})
               </h4>
               {indivHistory.map((item) => (
                 <div
@@ -959,10 +961,10 @@ export function ChannelWorkspacePanel({
         <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4 text-xs">
           <div>
             <h3 className="font-black text-base text-slate-900">
-              Automated {channelLabel} Rules &amp; Triggers
+              {ui("Automated")} {channelLabel} {ui("Rules & Triggers")}
             </h3>
             <p className="text-slate-500">
-              Event-driven outreach rules tracking real-time executions and credit burn.
+              {ui("Event-driven outreach rules tracking real-time executions and credit burn.")}
             </p>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -984,8 +986,8 @@ export function ChannelWorkspacePanel({
                       );
                       showToast(
                         "info",
-                        "Automation Rule Updated",
-                        `"${rule.name}" turned ${rule.enabled ? "OFF" : "ON"}.`
+                        ui("Automation Rule Updated"),
+                        "\"" + String(rule.name) + ui("\" turned") + " " + String(rule.enabled ? "OFF" : "ON") + "."
                       );
                     }}
                     className={`px-3 py-1 rounded-full text-[10px] font-black cursor-pointer ${
@@ -994,20 +996,20 @@ export function ChannelWorkspacePanel({
                         : "bg-slate-200 text-slate-600"
                     }`}
                   >
-                    {rule.enabled ? "ON" : "OFF"}
+                    {rule.enabled ? ui("ON") : ui("OFF")}
                   </button>
                 </div>
                 <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-200 text-[11px]">
                   <div>
-                    <span className="text-slate-400 block">Executions</span>
+                    <span className="text-slate-400 block">{ui("Executions")}</span>
                     <span className="font-black text-slate-900">{rule.executions.toLocaleString()}</span>
                   </div>
                   <div>
-                    <span className="text-slate-400 block">Credits Used</span>
+                    <span className="text-slate-400 block">{ui("Credits Used")}</span>
                     <span className="font-black text-blue-600">{rule.creditsUsed.toLocaleString()}</span>
                   </div>
                   <div>
-                    <span className="text-slate-400 block">Last Run</span>
+                    <span className="text-slate-400 block">{ui("Last Run")}</span>
                     <span className="font-semibold text-slate-700">{rule.lastRun}</span>
                   </div>
                 </div>
@@ -1023,14 +1025,14 @@ export function ChannelWorkspacePanel({
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
             <div>
               <h3 className="font-black text-base text-slate-900">
-                {channel === "AI_VOICE" ? "Voice Script Library" : `${channelLabel} Template Library`}
+                {channel === "AI_VOICE" ? ui("Voice Script Library") : `${channelLabel} Template Library`}
               </h3>
               <p className="text-slate-500">
                 {channel === "WHATSAPP"
-                  ? "Meta-approved WhatsApp message templates"
+                  ? ui("Meta-approved WhatsApp message templates")
                   : channel === "SMS"
-                  ? "TRAI DLT-registered SMS templates & IDs"
-                  : "Candidate recordings & dynamic TTS voice scripts"}
+                  ? ui("TRAI DLT-registered SMS templates & IDs")
+                  : ui("Candidate recordings & dynamic TTS voice scripts")}
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -1039,17 +1041,17 @@ export function ChannelWorkspacePanel({
                 onChange={(e) => setTemplateFilter(e.target.value as any)}
                 className="p-2 rounded-xl border border-slate-200 bg-slate-50 font-bold"
               >
-                <option value="ALL">All Statuses</option>
-                <option value="APPROVED">Approved</option>
-                <option value="PENDING">Pending Approval</option>
-                <option value="REJECTED">Rejected</option>
+                <option value="ALL">{ui("All Statuses")}</option>
+                <option value="APPROVED">{ui("Approved")}</option>
+                <option value="PENDING">{ui("Pending Approval")}</option>
+                <option value="REJECTED">{ui("Rejected")}</option>
               </select>
               <button
                 type="button"
                 onClick={() => setShowNewTemplateForm((p) => !p)}
                 className="px-3.5 py-2 rounded-xl bg-blue-600 text-white font-bold inline-flex items-center gap-1 cursor-pointer"
               >
-                <Plus className="w-3.5 h-3.5" /> Add {channel === "AI_VOICE" ? "Script" : "Template"}
+                <Plus className="w-3.5 h-3.5" /> {ui("Add")} {channel === "AI_VOICE" ? ui("Script") : ui("Template")}
               </button>
             </div>
           </div>
@@ -1058,14 +1060,14 @@ export function ChannelWorkspacePanel({
             <div className="p-4 rounded-2xl bg-blue-50/70 border border-blue-200 space-y-3">
               <input
                 type="text"
-                placeholder="Template / Script Title..."
+                placeholder={ui("Template / Script Title...")}
                 value={newTplName}
                 onChange={(e) => setNewTplName(e.target.value)}
                 className="w-full p-2.5 rounded-xl border border-slate-200 bg-white font-semibold"
               />
               <textarea
                 rows={2}
-                placeholder="Content with {Voter Name}, {Booth Number}..."
+                placeholder={ui("Content with {Voter Name}, {Booth Number}...")}
                 value={newTplContent}
                 onChange={(e) => setNewTplContent(e.target.value)}
                 className="w-full p-2.5 rounded-xl border border-slate-200 bg-white"
@@ -1076,7 +1078,7 @@ export function ChannelWorkspacePanel({
                   onClick={() => setShowNewTemplateForm(false)}
                   className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white font-bold cursor-pointer"
                 >
-                  Cancel
+                  {ui("Cancel")}
                 </button>
                 <button
                   type="button"
@@ -1098,11 +1100,11 @@ export function ChannelWorkspacePanel({
                     setNewTplName("");
                     setNewTplContent("");
                     setShowNewTemplateForm(false);
-                    showToast("success", "Saved", "Added to library for approval.");
+                    showToast("success", ui("Saved"), ui("Added to library for approval."));
                   }}
                   className="px-4 py-1.5 rounded-xl bg-blue-600 text-white font-bold cursor-pointer"
                 >
-                  Save {channel === "AI_VOICE" ? "Script" : "Template"}
+                  {ui("Save")} {channel === "AI_VOICE" ? ui("Script") : ui("Template")}
                 </button>
               </div>
             </div>
@@ -1144,7 +1146,7 @@ export function ChannelWorkspacePanel({
                     }}
                     className="w-full py-1.5 rounded-xl bg-slate-900 text-white font-bold text-[11px] cursor-pointer"
                   >
-                    Use in Campaign Builder
+                    {ui("Use in Campaign Builder")}
                   </button>
                 </div>
               ))}
@@ -1158,10 +1160,10 @@ export function ChannelWorkspacePanel({
           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
             <div>
               <h3 className="font-black text-base text-slate-900">
-                {channelLabel} Statistics &amp; Booth Analytics
+                {channelLabel} {ui("Statistics & Booth Analytics")}
               </h3>
               <p className="text-slate-500">
-                Booth-wise delivery ratios, failure diagnostics &amp; credit consumption.
+                {ui("Booth-wise delivery ratios, failure diagnostics & credit consumption.")}
               </p>
             </div>
             <button
@@ -1169,29 +1171,29 @@ export function ChannelWorkspacePanel({
               onClick={handleExportStatsCsv}
               className="px-3.5 py-2 rounded-xl bg-blue-600 text-white font-bold inline-flex items-center gap-1.5 cursor-pointer"
             >
-              <Download className="w-3.5 h-3.5" /> Export CSV Report
+              <Download className="w-3.5 h-3.5" /> {ui("Export CSV Report")}
             </button>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200">
-              <span className="text-[10px] font-bold text-emerald-700 uppercase">Delivery / Pickup Rate</span>
+              <span className="text-[10px] font-bold text-emerald-700 uppercase">{ui("Delivery / Pickup Rate")}</span>
               <div className="text-2xl font-black text-emerald-800 mt-1">
                 {channel === "AI_VOICE" ? "76.4%" : "96.8%"}
               </div>
               <span className="text-[11px] text-emerald-700">
-                {channel === "AI_VOICE" ? "Avg call duration: 41 seconds" : "Delivered within 12s avg latency"}
+                {channel === "AI_VOICE" ? ui("Avg call duration: 41 seconds") : ui("Delivered within 12s avg latency")}
               </span>
             </div>
             <div className="p-4 rounded-2xl bg-blue-50/70 border border-blue-200">
-              <span className="text-[10px] font-bold text-blue-700 uppercase">Credits Consumed (MTD)</span>
+              <span className="text-[10px] font-bold text-blue-700 uppercase">{ui("Credits Consumed (MTD)")}</span>
               <div className="text-2xl font-black text-blue-800 mt-1">19,900</div>
-              <span className="text-[11px] text-blue-700">Across 215 - Kasba Peth</span>
+              <span className="text-[11px] text-blue-700">{ui("Across 215 - Kasba Peth")}</span>
             </div>
             <div className="p-4 rounded-2xl bg-rose-50/70 border border-rose-200">
-              <span className="text-[10px] font-bold text-rose-700 uppercase">Top Failure Reason</span>
-              <div className="text-2xl font-black text-rose-800 mt-1">DND / Switched Off</div>
-              <span className="text-[11px] text-rose-700">2.3% operator &amp; DND filter exclusions</span>
+              <span className="text-[10px] font-bold text-rose-700 uppercase">{ui("Top Failure Reason")}</span>
+              <div className="text-2xl font-black text-rose-800 mt-1">{ui("DND / Switched Off")}</div>
+              <span className="text-[11px] text-rose-700">{ui("2.3% operator & DND filter exclusions")}</span>
             </div>
           </div>
 
@@ -1199,12 +1201,12 @@ export function ChannelWorkspacePanel({
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-slate-50 text-slate-600 font-bold border-b border-slate-200 uppercase text-[10px]">
-                  <th className="py-2.5 px-4">Booth</th>
-                  <th className="py-2.5 px-4">Targeted</th>
-                  <th className="py-2.5 px-4">Delivered / Connected</th>
-                  <th className="py-2.5 px-4">Engaged / DTMF</th>
-                  <th className="py-2.5 px-4">Failed</th>
-                  <th className="py-2.5 px-4">Credits Burned</th>
+                  <th className="py-2.5 px-4">{ui("Booth")}</th>
+                  <th className="py-2.5 px-4">{ui("Targeted")}</th>
+                  <th className="py-2.5 px-4">{ui("Delivered / Connected")}</th>
+                  <th className="py-2.5 px-4">{ui("Engaged / DTMF")}</th>
+                  <th className="py-2.5 px-4">{ui("Failed")}</th>
+                  <th className="py-2.5 px-4">{ui("Credits Burned")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -1239,10 +1241,10 @@ export function ChannelWorkspacePanel({
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
             <div>
               <h3 className="font-black text-base text-slate-900">
-                {channel === "AI_VOICE" ? "AI Voice Call History & DTMF Responses" : `${channelLabel} Unified Inbox & Opt-Outs`}
+                {channel === "AI_VOICE" ? ui("AI Voice Call History & DTMF Responses") : `${channelLabel} Unified Inbox & Opt-Outs`}
               </h3>
               <p className="text-slate-500">
-                Tag supporters, convert constituent requests to grievances, and track STOP opt-outs.
+                {ui("Tag supporters, convert constituent requests to grievances, and track STOP opt-outs.")}
               </p>
             </div>
             <select
@@ -1250,10 +1252,10 @@ export function ChannelWorkspacePanel({
               onChange={(e) => setResponseFilter(e.target.value as any)}
               className="p-2 rounded-xl border border-slate-200 bg-slate-50 font-bold"
             >
-              <option value="ALL">All Responses</option>
-              <option value="NEW">Needs Action</option>
-              <option value="ACTIONED">Actioned</option>
-              <option value="OPTOUT">Opt-Outs / STOP</option>
+              <option value="ALL">{ui("All Responses")}</option>
+              <option value="NEW">{ui("Needs Action")}</option>
+              <option value="ACTIONED">{ui("Actioned")}</option>
+              <option value="OPTOUT">{ui("Opt-Outs / STOP")}</option>
             </select>
           </div>
 
@@ -1276,18 +1278,18 @@ export function ChannelWorkspacePanel({
                       <span className="font-mono text-slate-500">{r.mobile}</span>
                       {r.optedOut && (
                         <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800">
-                          OPTED OUT
+                          {ui("OPTED OUT")}
                         </span>
                       )}
                       {channel === "AI_VOICE" && r.callDuration && (
                         <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-purple-800">
-                          {r.callDuration} &bull; {r.dtmfKey}
+                          {r.callDuration} {ui("•")} {r.dtmfKey}
                         </span>
                       )}
                     </div>
                     <p className="font-semibold text-slate-800">{r.messageReceived}</p>
                     {channel === "AI_VOICE" && r.transcript && (
-                      <p className="text-[11px] text-slate-500 italic">Transcript: {r.transcript}</p>
+                      <p className="text-[11px] text-slate-500 italic">{ui("Transcript:")} {r.transcript}</p>
                     )}
                   </div>
 
@@ -1300,11 +1302,11 @@ export function ChannelWorkspacePanel({
                             item.id === r.id ? { ...item, responseStatus: "ACTIONED" } : item
                           )
                         );
-                        showToast("success", "Marked Supporter", `Tagged ${r.voterName} as Supporter.`);
+                        showToast("success", ui("Marked Supporter"), ui("Tagged") + " " + String(r.voterName) + " " + ui("as Supporter."));
                       }}
                       className="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold inline-flex items-center gap-1 cursor-pointer"
                     >
-                      <Tag className="w-3 h-3" /> Tag Supporter
+                      <Tag className="w-3 h-3" /> {ui("Tag Supporter")}
                     </button>
                     <button
                       type="button"
@@ -1318,11 +1320,11 @@ export function ChannelWorkspacePanel({
                           details: r.messageReceived,
                           feedTag: "OFFICE",
                         });
-                        showToast("success", "Ticket Created", `Opened Office Desk ticket for ${r.voterName}.`);
+                        showToast("success", ui("Ticket Created"), ui("Opened Office Desk ticket for") + " " + String(r.voterName) + ".");
                       }}
                       className="px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold inline-flex items-center gap-1 cursor-pointer"
                     >
-                      <AlertCircle className="w-3 h-3" /> Create Ticket
+                      <AlertCircle className="w-3 h-3" /> {ui("Create Ticket")}
                     </button>
                   </div>
                 </div>

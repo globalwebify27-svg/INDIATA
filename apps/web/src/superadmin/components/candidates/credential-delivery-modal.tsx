@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState } from "react";
 import { Send, ShieldCheck } from "lucide-react";
 import { CandidateRecord } from "../../types/superadmin.types";
@@ -20,6 +21,7 @@ export function CredentialDeliveryModal({
   onClose,
   candidate,
 }: CredentialDeliveryModalProps) {
+  const ui = useUiText("superadmin");
   const { toast } = useToast();
   const [deliveryChannel, setDeliveryChannel] = useState<"whatsapp" | "email" | "both">("whatsapp");
   const [isDispatching, setIsDispatching] = useState(false);
@@ -37,7 +39,7 @@ export function CredentialDeliveryModal({
 
     if (IS_DEV_PREVIEW) {
       toast(
-        `Secure activation link dispatched via ${channelLabel} to ${candidate.phone} / ${candidate.email}.`,
+        ui("Secure activation link dispatched via") + " " + String(channelLabel) + " " + ui("to") + " " + String(candidate.phone) + " / " + String(candidate.email) + ".",
         "success"
       );
       setIsDispatching(false);
@@ -60,7 +62,7 @@ export function CredentialDeliveryModal({
 
       const devNotice = resData?.data?.devOtp ? ` (Dev OTP: ${resData.data.devOtp})` : "";
       toast(
-        `Secure activation link dispatched via ${channelLabel} to ${candidate.phone || candidate.email}.${devNotice}`,
+        ui("Secure activation link dispatched via") + " " + String(channelLabel) + " " + ui("to") + " " + String(candidate.phone || candidate.email) + "." + String(devNotice),
         "success"
       );
       onClose();
@@ -78,13 +80,13 @@ export function CredentialDeliveryModal({
     <Dialog
       isOpen={isOpen}
       onClose={onClose}
-      title="Candidate Credential Delivery & Activation"
-      description="Dispatch one-time activation credentials to the candidate or campaign manager."
+      title={ui("Candidate Credential Delivery & Activation")}
+      description={ui("Dispatch one-time activation credentials to the candidate or campaign manager.")}
       maxWidth="md"
       footer={
         <div className="flex items-center justify-end gap-2.5">
           <Button variant="outline" size="sm" onClick={onClose} disabled={isDispatching}>
-            Skip / Later
+            {ui("Skip / Later")}
           </Button>
           <Button
             variant="primary"
@@ -93,7 +95,7 @@ export function CredentialDeliveryModal({
             isLoading={isDispatching}
             leftIcon={<Send className="w-3.5 h-3.5" />}
           >
-            Dispatch Activation
+            {ui("Dispatch Activation")}
           </Button>
         </div>
       }
@@ -110,20 +112,20 @@ export function CredentialDeliveryModal({
             </span>
           </div>
           <div className="text-[#717785] dark:text-[#94A3B8]">
-            Registered Username: <strong className="font-mono text-[#010627] dark:text-[#F5F6F6]">{candidate.username}</strong>
+            {ui("Registered Username:")} <strong className="font-mono text-[#010627] dark:text-[#F5F6F6]">{candidate.username}</strong>
           </div>
           <div className="text-[#717785] dark:text-[#94A3B8]">
-            Phone: <strong className="text-[#010627] dark:text-[#F5F6F6]">{candidate.phone}</strong>
+            {ui("Phone:")} <strong className="text-[#010627] dark:text-[#F5F6F6]">{candidate.phone}</strong>
           </div>
           <div className="text-[#717785] dark:text-[#94A3B8]">
-            Email: <strong className="text-[#010627] dark:text-[#F5F6F6]">{candidate.email}</strong>
+            {ui("Email:")} <strong className="text-[#010627] dark:text-[#F5F6F6]">{candidate.email}</strong>
           </div>
         </div>
 
         {/* Channel Selection */}
         <div className="space-y-1.5">
           <label className="block text-xs font-semibold text-[#010627] dark:text-[#F5F6F6]">
-            Select Delivery Channel
+            {ui("Select Delivery Channel")}
           </label>
           <div className="grid grid-cols-3 gap-2">
             {[
@@ -141,7 +143,7 @@ export function CredentialDeliveryModal({
                     : "border-[#ACB9D1] dark:border-[#0e3554] hover:border-[#2087FE] dark:hover:border-[#0D79FD] bg-[#FDFEFE] dark:bg-[#072439] text-[#717785] dark:text-[#94A3B8]"
                 }`}
               >
-                {ch.label}
+                {ui(ch.label)}
               </button>
             ))}
           </div>
@@ -151,8 +153,8 @@ export function CredentialDeliveryModal({
         <div className="p-3 rounded-lg bg-[#E0EDFE]/50 dark:bg-[#072439] border border-[#2087FE]/20 dark:border-[#0e3554] flex items-start gap-2 text-[#010627] dark:text-[#F5F6F6] text-xs">
           <ShieldCheck className="w-4 h-4 mt-0.5 flex-shrink-0 text-[#2087FE] dark:text-[#0D79FD]" />
           <div className="text-[11px] leading-relaxed">
-            <strong className="block font-semibold">Security Guard Protocol:</strong>
-            INDIATA never dispatches plaintext passwords over telecommunication channels. The recipient will receive a one-time encrypted activation link to configure their own administrative password.
+            <strong className="block font-semibold">{ui("Security Guard Protocol:")}</strong>
+            {ui("INDIATA never dispatches plaintext passwords over telecommunication channels. The recipient will receive a one-time encrypted activation link to configure their own administrative password.")}
           </div>
         </div>
       </div>

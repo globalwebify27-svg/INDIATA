@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useCallback, useEffect, useState } from "react";
 import {
   Bot,
@@ -109,6 +110,7 @@ const TESTABLE_KEYS = new Set([
 ]);
 
 export function PlatformSettingsView() {
+  const ui = useUiText("settings");
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState<PlatformTab>("GENERAL");
   const [sections, setSections] = useState<Record<string, SettingFieldItem[]>>({});
@@ -142,11 +144,11 @@ export function PlatformSettingsView() {
         setRevealedSecrets({});
       }
     } catch {
-      toast("Failed to load Platform Settings vault.", "error");
+      toast(ui("Failed to load Platform Settings vault."), "error");
     } finally {
       setLoading(false);
     }
-  }, [toast]);
+  }, [toast, ui]);
 
   useEffect(() => {
     void loadSettings();
@@ -165,7 +167,7 @@ export function PlatformSettingsView() {
       const res = await superAdminApi.updatePlatformSettingsSection(activeTab, payload);
       if (res.success) {
         toast(
-          `${SECTION_TABS.find((t) => t.key === activeTab)?.label || activeTab} saved with live reload.`,
+          String(SECTION_TABS.find((t) => t.key === activeTab)?.label || activeTab) + " " + ui("saved with live reload."),
           "success",
         );
         await loadSettings();
@@ -195,7 +197,7 @@ export function PlatformSettingsView() {
         if (plaintext) {
           setDraftValues((prev) => ({ ...prev, [key]: plaintext }));
         }
-        toast("Secret revealed & logged to Security Audit Ledger.", "info");
+        toast(ui("Secret revealed & logged to Security Audit Ledger."), "info");
       }
     } catch (err: unknown) {
       toast(err instanceof Error ? err.message : "Reveal failed.", "error");
@@ -207,7 +209,7 @@ export function PlatformSettingsView() {
   const handleRotateSecret = async (key: string) => {
     if (typeof window !== "undefined") {
       const ok = window.confirm(
-        `Rotate API key for '${key}'? Active integrations using the old token will need the new key immediately.`,
+        ui("Rotate API key for '") + String(key) + ui("'? Active integrations using the old token will need the new key immediately."),
       );
       if (!ok) return;
     }
@@ -215,7 +217,7 @@ export function PlatformSettingsView() {
     try {
       const res = await superAdminApi.rotatePlatformSecret(key);
       if (res.success && res.data) {
-        toast(`Rotated '${key}' cleanly (${res.data.maskedValue}).`, "success");
+        toast(ui("Rotated '") + String(key) + ui("' cleanly (") + String(res.data.maskedValue) + ").", "success");
         await loadSettings();
       }
     } catch (err: unknown) {
@@ -257,18 +259,18 @@ export function PlatformSettingsView() {
           <div className="flex items-center gap-2">
             <Settings className="w-5 h-5 text-[#2087FE]" />
             <h2 className="text-base font-bold text-[#010627] dark:text-[#F5F6F6]">
-              Platform Settings, Secret Vault &amp; System Integrations
+              {ui("Platform Settings, Secret Vault & System Integrations")}
             </h2>
           </div>
           <p className="text-xs text-[#717785] dark:text-[#94A3B8] mt-1">
-            Centralized configuration for all portals, encrypted API keys, SMTP, AI providers, webhooks, and live runtime reload (no server restart needed).
+            {ui("Centralized configuration for all portals, encrypted API keys, SMTP, AI providers, webhooks, and live runtime reload (no server restart needed).")}
           </p>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
           <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300">
             <Lock className="w-3.5 h-3.5" />
-            AES-256-GCM Encrypted • L0 Guard
+            {ui("AES-256-GCM Encrypted • L0 Guard")}
           </span>
           <button
             type="button"
@@ -296,7 +298,7 @@ export function PlatformSettingsView() {
               }`}
             >
               <Icon className="w-3.5 h-3.5" />
-              {tab.label}
+              {ui(tab.label)}
             </button>
           );
         })}
@@ -320,7 +322,7 @@ export function PlatformSettingsView() {
             className="px-4 py-2 rounded-xl bg-[#2087FE] hover:bg-[#166FE0] text-white text-xs font-bold flex items-center gap-1.5 shrink-0 disabled:opacity-60"
           >
             <Save className="w-3.5 h-3.5" />
-            {saving ? "Saving & Reloading..." : "Save Section"}
+            {saving ? ui("Saving & Reloading...") : ui("Save Section")}
           </button>
         </div>
 
@@ -348,7 +350,7 @@ export function PlatformSettingsView() {
                               : "bg-amber-100 text-amber-700"
                           }`}
                         >
-                          {field.hasValue ? "Vaulted" : "Unset"}
+                          {field.hasValue ? ui("Vaulted") : ui("Unset")}
                         </span>
                       )}
                     </label>
@@ -370,7 +372,7 @@ export function PlatformSettingsView() {
                     }
                     placeholder={
                       field.isSecret
-                        ? "Enter new secret value..."
+                        ? ui("Enter new secret value...")
                         : `Enter ${field.label}`
                     }
                     className="flex-1 px-3 py-2 text-xs rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] bg-white dark:bg-[#062237] text-[#010627] dark:text-white font-mono"
@@ -381,9 +383,9 @@ export function PlatformSettingsView() {
                       type="button"
                       onClick={() => {
                         void navigator.clipboard?.writeText(currentVal);
-                        toast(`Copied ${field.label}.`, "success");
+                        toast(ui("Copied") + " " + String(field.label) + ".", "success");
                       }}
-                      title="Copy URL"
+                      title={ui("Copy URL")}
                       className="p-2 rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] bg-white dark:bg-[#062237] text-[#2087FE] hover:bg-blue-50"
                     >
                       <Copy className="w-3.5 h-3.5" />
@@ -396,7 +398,7 @@ export function PlatformSettingsView() {
                         type="button"
                         disabled={busyKey === field.key}
                         onClick={() => handleRevealSecret(field.key)}
-                        title={isRevealed ? "Hide secret" : "Reveal (L0 Audit Logged)"}
+                        title={isRevealed ? ui("Hide secret") : ui("Reveal (L0 Audit Logged)")}
                         className="p-2 rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] bg-white dark:bg-[#062237] text-[#475569] dark:text-slate-300 hover:text-[#2087FE]"
                       >
                         {isRevealed ? (
@@ -409,7 +411,7 @@ export function PlatformSettingsView() {
                         type="button"
                         disabled={busyKey === field.key}
                         onClick={() => handleRotateSecret(field.key)}
-                        title="Rotate Key"
+                        title={ui("Rotate Key")}
                         className="p-2 rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] bg-white dark:bg-[#062237] text-[#475569] dark:text-slate-300 hover:text-amber-600"
                       >
                         <RotateCw className="w-3.5 h-3.5" />
@@ -422,11 +424,11 @@ export function PlatformSettingsView() {
                       type="button"
                       disabled={busyKey === field.key}
                       onClick={() => handleTestConnection(field.key)}
-                      title="Test Connection"
+                      title={ui("Test Connection")}
                       className="px-2.5 py-2 rounded-lg bg-blue-50 dark:bg-[#2087FE]/15 text-[#2087FE] text-[11px] font-bold flex items-center gap-1 shrink-0"
                     >
                       <TestTube2 className="w-3.5 h-3.5" />
-                      Test
+                      {ui("Test")}
                     </button>
                   )}
                 </div>
@@ -442,10 +444,10 @@ export function PlatformSettingsView() {
               <div>
                 <h4 className="text-xs font-bold text-[#010627] dark:text-white flex items-center gap-1.5">
                   <Send className="w-3.5 h-3.5 text-[#2087FE]" />
-                  SMTP Connectivity &amp; Send Test Email Diagnostic
+                  {ui("SMTP Connectivity & Send Test Email Diagnostic")}
                 </h4>
                 <p className="text-[11px] text-[#717785] mt-0.5">
-                  Tests live TCP/TLS handshake against the configured SMTP host and validates sender identity for credential &amp; alert emails.
+                  {ui("Tests live TCP/TLS handshake against the configured SMTP host and validates sender identity for credential & alert emails.")}
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -453,7 +455,7 @@ export function PlatformSettingsView() {
                   type="email"
                   value={testEmailTo}
                   onChange={(e) => setTestEmailTo(e.target.value)}
-                  placeholder="admin-test@domain.in"
+                  placeholder={ui("admin-test@domain.in")}
                   className="px-3 py-1.5 text-xs rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] bg-white dark:bg-[#062237]"
                 />
                 <button
@@ -463,7 +465,7 @@ export function PlatformSettingsView() {
                   className="px-3.5 py-1.5 rounded-lg bg-[#2087FE] text-white text-xs font-bold flex items-center gap-1.5 shrink-0"
                 >
                   <Mail className="w-3.5 h-3.5" />
-                  {busyKey === "EMAIL_SMTP" ? "Testing..." : "Send Test Email"}
+                  {busyKey === "EMAIL_SMTP" ? ui("Testing...") : ui("Send Test Email")}
                 </button>
               </div>
             </div>

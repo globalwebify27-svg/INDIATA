@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React from "react";
 import { Lock, Bell, ShieldAlert } from "lucide-react";
 import type {
@@ -36,6 +37,7 @@ export function TabNotifications({
   searchQuery,
   onUpdateNotifications,
 }: TabNotificationsProps) {
+  const ui = useUiText("settings");
   const q = searchQuery.trim().toLowerCase();
 
   const toggleCell = (
@@ -77,14 +79,14 @@ export function TabNotifications({
           <div>
             <h3 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
               <ShieldAlert className="w-4 h-4 text-amber-600" />
-              Compulsory System Notifications (Locked ON)
+              {ui("Compulsory System Notifications (Locked ON)")}
             </h3>
             <p className="text-[11px] text-slate-500 dark:text-[#94A3B8]">
-              Security and account-governance alerts are mandatory for the Candidate account.
+              {ui("Security and account-governance alerts are mandatory for the Candidate account.")}
             </p>
           </div>
           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
-            <Lock className="w-3 h-3" /> Required
+            <Lock className="w-3 h-3" /> {ui("Required")}
           </span>
         </div>
 
@@ -93,14 +95,14 @@ export function TabNotifications({
             <div key={item.id} className="py-3 flex items-center justify-between gap-4">
               <div>
                 <span className="font-bold text-slate-900 dark:text-white block">
-                  {item.title}
+                  {ui(item.title)}
                 </span>
                 <span className="text-[11px] text-slate-500 dark:text-[#94A3B8]">
-                  {item.desc}
+                  {ui(item.desc)}
                 </span>
               </div>
               <span className="px-3 py-1 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800 border border-emerald-200 shrink-0 inline-flex items-center gap-1">
-                <Lock className="w-3 h-3" /> ALWAYS ON
+                <Lock className="w-3 h-3" /> {ui("ALWAYS ON")}
               </span>
             </div>
           ))}
@@ -116,10 +118,10 @@ export function TabNotifications({
           <div>
             <h3 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
               <Bell className="w-4 h-4 text-blue-600" />
-              Section-Wise Notification Controls (Aligned with Audit Trails)
+              {ui("Section-Wise Notification Controls (Aligned with Audit Trails)")}
             </h3>
             <p className="text-[11px] text-slate-500 dark:text-[#94A3B8]">
-              Configure Web Portal and Mobile / WhatsApp alerts independently per portal module.
+              {ui("Configure Web Portal and Mobile / WhatsApp alerts independently per portal module.")}
             </p>
           </div>
 
@@ -129,14 +131,14 @@ export function TabNotifications({
               onClick={() => handleBulkToggle(true)}
               className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold cursor-pointer"
             >
-              Enable All
+              {ui("Enable All")}
             </button>
             <button
               type="button"
               onClick={() => handleBulkToggle(false)}
               className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 font-bold cursor-pointer"
             >
-              Disable All
+              {ui("Disable All")}
             </button>
           </div>
         </div>
@@ -145,9 +147,9 @@ export function TabNotifications({
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-slate-50 dark:bg-[#0B101A] text-slate-500 font-bold uppercase text-[10px] border-b border-slate-200 dark:border-[#29364A]">
-                <th className="py-3 px-4">Portal Section (Audit Category)</th>
-                <th className="py-3 px-4 text-center">Web Portal</th>
-                <th className="py-3 px-4 text-center">Mobile / WhatsApp</th>
+                <th className="py-3 px-4">{ui("Portal Section (Audit Category)")}</th>
+                <th className="py-3 px-4 text-center">{ui("Web Portal")}</th>
+                <th className="py-3 px-4 text-center">{ui("Mobile / WhatsApp")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-[#29364A]">
@@ -169,7 +171,7 @@ export function TabNotifications({
                           : "bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400"
                       }`}
                     >
-                      {row.webPortal ? "ON" : "OFF"}
+                      {row.webPortal ? ui("ON") : ui("OFF")}
                     </button>
                   </td>
                   <td className="py-3 px-4 text-center">
@@ -182,7 +184,7 @@ export function TabNotifications({
                           : "bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400"
                       }`}
                     >
-                      {row.mobileWhatsApp ? "ON" : "OFF"}
+                      {row.mobileWhatsApp ? ui("ON") : ui("OFF")}
                     </button>
                   </td>
                 </tr>

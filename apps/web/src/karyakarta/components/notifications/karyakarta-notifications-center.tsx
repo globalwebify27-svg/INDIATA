@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
@@ -52,6 +53,7 @@ export function KaryakartaNotificationsCenter({
   bellButtonClassName,
   bellIconClassName,
 }: KaryakartaNotificationsCenterProps) {
+  const ui = useUiText("karyakarta");
   const [items, setItems] = useState<KaryakartaInboxItem[]>([]);
   const [isInboxOpen, setIsInboxOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<"candidate" | "system">("candidate");
@@ -250,8 +252,8 @@ export function KaryakartaNotificationsCenter({
           setIsInboxOpen(true);
           fetchInbox();
         }}
-        aria-label="Open Karyakarta Notifications Inbox"
-        title="Candidate Orders & System Updates"
+        aria-label={ui("Open Karyakarta Notifications Inbox")}
+        title={ui("Candidate Orders & System Updates")}
         className={
           bellButtonClassName ||
           "relative p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
@@ -291,10 +293,10 @@ export function KaryakartaNotificationsCenter({
                 </div>
                 <div>
                   <h3 className="text-sm font-black text-slate-900 dark:text-white leading-tight">
-                    Notification Inbox
+                    {ui("Notification Inbox")}
                   </h3>
                   <p className="text-[10px] text-slate-500 dark:text-slate-400">
-                    {unreadCount} unread • {pendingAckCount} pending acknowledgment
+                    {unreadCount} {ui("unread •")} {pendingAckCount} {ui("pending acknowledgment")}
                   </p>
                 </div>
               </div>
@@ -302,7 +304,7 @@ export function KaryakartaNotificationsCenter({
                 <button
                   type="button"
                   onClick={fetchInbox}
-                  title="Sync Notifications"
+                  title={ui("Sync Notifications")}
                   className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                 >
                   <RefreshCw
@@ -312,7 +314,7 @@ export function KaryakartaNotificationsCenter({
                 <button
                   type="button"
                   onClick={() => setIsInboxOpen(false)}
-                  aria-label="Close Notification Inbox"
+                  aria-label={ui("Close Notification Inbox")}
                   className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                 >
                   <X className="w-4 h-4" />
@@ -332,7 +334,7 @@ export function KaryakartaNotificationsCenter({
                 }`}
               >
                 <Megaphone className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">Candidate Orders &amp; Announcements</span>
+                <span className="truncate">{ui("Candidate Orders & Announcements")}</span>
                 {unreadCount > 0 && (
                   <span className="px-1.5 py-0.5 rounded-full text-[9px] font-black bg-amber-400 text-slate-950">
                     {unreadCount}
@@ -349,7 +351,7 @@ export function KaryakartaNotificationsCenter({
                 }`}
               >
                 <Info className="w-3.5 h-3.5 shrink-0" />
-                <span>System Updates</span>
+                <span>{ui("System Updates")}</span>
               </button>
             </div>
 
@@ -360,10 +362,10 @@ export function KaryakartaNotificationsCenter({
                   <div className="py-14 text-center space-y-2 text-xs text-slate-400">
                     <Bell className="w-8 h-8 mx-auto opacity-40" />
                     <div className="font-bold text-slate-600 dark:text-slate-300">
-                      No Candidate Orders Yet
+                      {ui("No Candidate Orders Yet")}
                     </div>
                     <p className="text-[11px] max-w-xs mx-auto">
-                      Direct instructions, announcements, and booth reminders from your Candidate will appear here.
+                      {ui("Direct instructions, announcements, and booth reminders from your Candidate will appear here.")}
                     </p>
                   </div>
                 ) : (
@@ -383,7 +385,7 @@ export function KaryakartaNotificationsCenter({
                         <div className="flex items-center justify-between gap-2 flex-wrap">
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-amber-400 text-slate-950">
                             <ShieldCheck className="w-3 h-3" />
-                            <span>DIRECT FROM CANDIDATE</span>
+                            <span>{ui("DIRECT FROM CANDIDATE")}</span>
                           </span>
                           <span
                             className={`px-2 py-0.5 rounded-full text-[9px] font-bold border ${catMeta.pillClass}`}
@@ -403,21 +405,21 @@ export function KaryakartaNotificationsCenter({
 
                         <div className="text-[10px] text-slate-400 flex items-center justify-between gap-2 pt-1 border-t border-slate-200/70 dark:border-slate-700/70">
                           <span>
-                            From <strong>{item.senderName}</strong> •{" "}
+                            {ui("From")} <strong>{item.senderName}</strong> •{" "}
                             {formatTimestamp(item.sentAt)}
                           </span>
                           {isAcked ? (
                             <span className="text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1">
                               <Check className="w-3 h-3" />
-                              Ack {formatTimeHHMM(item.acknowledgedAt)}
+                              {ui("Ack")} {formatTimeHHMM(item.acknowledgedAt)}
                             </span>
                           ) : isSeen ? (
                             <span className="text-indigo-600 dark:text-indigo-400 font-bold">
-                              Seen {formatTimeHHMM(item.seenAt)}
+                              {ui("Seen")} {formatTimeHHMM(item.seenAt)}
                             </span>
                           ) : (
                             <span className="text-amber-600 dark:text-amber-400 font-bold">
-                              Unread
+                              {ui("Unread")}
                             </span>
                           )}
                         </div>
@@ -442,7 +444,7 @@ export function KaryakartaNotificationsCenter({
                               className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] font-black cursor-pointer"
                             >
                               <CheckCircle2 className="w-3.5 h-3.5" />
-                              <span>Acknowledge / Understood</span>
+                              <span>{ui("Acknowledge / Understood")}</span>
                             </button>
                           )}
                         </div>
@@ -495,14 +497,14 @@ export function KaryakartaNotificationsCenter({
             onClick={(e) => e.stopPropagation()}
             role="dialog"
             aria-modal="true"
-            aria-label="Direct Candidate Notification"
+            aria-label={ui("Direct Candidate Notification")}
             className="w-full max-w-md rounded-3xl border-2 border-amber-400/90 bg-gradient-to-br from-[#312E81] via-[#1E1B4B] to-[#0F172A] text-white shadow-2xl overflow-hidden animate-scaleUp"
           >
             {/* Saffron-Gold Top Highlight Strip */}
             <div className="px-5 py-3 bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider">
                 <ShieldCheck className="w-4 h-4" />
-                <span>DIRECT FROM CANDIDATE</span>
+                <span>{ui("DIRECT FROM CANDIDATE")}</span>
               </span>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-slate-950/15 text-slate-950">
                 {CATEGORY_LABELS[activePopup.category].shortLabel}
@@ -539,7 +541,7 @@ export function KaryakartaNotificationsCenter({
                   <button
                     type="button"
                     onClick={() => handleMarkSeen(activePopup)}
-                    aria-label="Dismiss notification"
+                    aria-label={ui("Dismiss notification")}
                     className="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white cursor-pointer"
                   >
                     <X className="w-4 h-4" />
@@ -561,7 +563,7 @@ export function KaryakartaNotificationsCenter({
                 <div className="flex items-center gap-2 text-[11px] font-semibold text-amber-300 bg-amber-500/15 border border-amber-400/30 rounded-xl px-3 py-2">
                   <AlertCircle className="w-4 h-4 shrink-0" />
                   <span>
-                    Candidate requires your acknowledgment before dismissing this notification.
+                    {ui("Candidate requires your acknowledgment before dismissing this notification.")}
                   </span>
                 </div>
               )}
@@ -587,7 +589,7 @@ export function KaryakartaNotificationsCenter({
                     className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 text-xs font-black shadow-lg flex items-center justify-center gap-2 cursor-pointer transition"
                   >
                     <CheckCircle2 className="w-4 h-4" />
-                    <span>Acknowledge / Understood</span>
+                    <span>{ui("Acknowledge / Understood")}</span>
                   </button>
                 ) : (
                   <div className="grid grid-cols-2 gap-2">
@@ -597,7 +599,7 @@ export function KaryakartaNotificationsCenter({
                       disabled={submittingReceiptId === activePopup.receiptId}
                       className="py-2.5 px-3 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold cursor-pointer transition"
                     >
-                      Mark Read &amp; Close
+                      {ui("Mark Read & Close")}
                     </button>
                     <button
                       type="button"
@@ -606,7 +608,7 @@ export function KaryakartaNotificationsCenter({
                       className="py-2.5 px-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer transition"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>Understood</span>
+                      <span>{ui("Understood")}</span>
                     </button>
                   </div>
                 )}

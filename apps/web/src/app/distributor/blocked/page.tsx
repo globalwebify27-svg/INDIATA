@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useEffect, useState } from "react";
 import { ShieldX, LogOut, Mail, Phone, User, AlertTriangle } from "lucide-react";
 import { useDistributorAuth } from "../../../distributor/context/distributor-auth-context";
@@ -18,6 +19,7 @@ interface GateInfo {
 }
 
 export default function BlockedAccountPage() {
+  const ui = useUiText("distributor");
   const { distributor, logout, setMockAccount } = useDistributorAuth();
   const [gateInfo, setGateInfo] = useState<GateInfo | null>(null);
 
@@ -62,11 +64,11 @@ export default function BlockedAccountPage() {
             <ShieldX className="w-8 h-8" />
           </div>
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-100 dark:bg-rose-900/40 text-rose-800 dark:text-rose-300 mb-2">
-            <span>{isRejected ? "REJECTED" : "SUSPENDED"}</span>
+            <span>{isRejected ? ui("REJECTED") : ui("SUSPENDED")}</span>
           </div>
           <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">{title}</h2>
           <p className="mt-2 text-xs text-slate-600 dark:text-slate-400 max-w-sm mx-auto leading-relaxed">
-            Access to the INDIATA Distributor Portal has been restricted by Super Admin governance.
+            {ui("Access to the INDIATA Distributor Portal has been restricted by Super Admin governance.")}
           </p>
         </div>
 
@@ -84,13 +86,13 @@ export default function BlockedAccountPage() {
           <div className="p-4 rounded-xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200/80 dark:border-rose-900/40 space-y-1.5 text-xs">
             <span className="font-bold text-rose-900 dark:text-rose-200 flex items-center gap-1.5">
               <AlertTriangle className="w-3.5 h-3.5 text-rose-600" />
-              <span>Reason:</span>
+              <span>{ui("Reason:")}</span>
             </span>
             <p className="text-rose-800 dark:text-rose-300 leading-relaxed text-[11px]">{reason}</p>
           </div>
 
           <div className="space-y-2 text-xs text-slate-600 dark:text-slate-400 pt-1">
-            <span className="font-bold text-slate-800 dark:text-slate-200 block">Support Contact Information:</span>
+            <span className="font-bold text-slate-800 dark:text-slate-200 block">{ui("Support Contact Information:")}</span>
             <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 space-y-1 text-[11px]">
               <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
                 <Mail className="w-3.5 h-3.5 text-slate-400" />
@@ -98,7 +100,7 @@ export default function BlockedAccountPage() {
               </div>
               <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
                 <Phone className="w-3.5 h-3.5 text-slate-400" />
-                <span>Toll-Free Partner Desk: {supportPhone}</span>
+                <span>{ui("Toll-Free Partner Desk:")} {supportPhone}</span>
               </div>
             </div>
           </div>
@@ -115,7 +117,7 @@ export default function BlockedAccountPage() {
               className="w-full"
               leftIcon={<LogOut className="w-3.5 h-3.5" />}
             >
-              Sign Out &amp; Return to Login
+              {ui("Sign Out & Return to Login")}
             </Button>
           </div>
         </div>
@@ -123,8 +125,8 @@ export default function BlockedAccountPage() {
         {IS_DEV_PREVIEW && (
           <div className="mt-6 p-4 rounded-xl border border-dashed border-slate-300 dark:border-slate-800 bg-white/50 dark:bg-slate-900/50 text-xs text-slate-500 space-y-2">
             <div className="font-bold text-slate-700 dark:text-slate-300 flex items-center justify-between">
-              <span>QA Testing State Switcher:</span>
-              <span className="text-[10px] text-indigo-600 font-mono">Dev Mode</span>
+              <span>{ui("QA Testing State Switcher:")}</span>
+              <span className="text-[10px] text-indigo-600 font-mono">{ui("Dev Mode")}</span>
             </div>
             <div className="flex flex-wrap gap-2">
               <button
@@ -132,14 +134,14 @@ export default function BlockedAccountPage() {
                 onClick={() => setMockAccount(DistributorStatus.ACTIVE)}
                 className="px-2.5 py-1 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-[11px] font-semibold cursor-pointer"
               >
-                Switch to Active (Approved)
+                {ui("Switch to Active (Approved)")}
               </button>
               <button
                 type="button"
                 onClick={() => setMockAccount(DistributorStatus.PENDING)}
                 className="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-800 text-[11px] font-semibold cursor-pointer"
               >
-                Switch to Pending
+                {ui("Switch to Pending")}
               </button>
             </div>
           </div>

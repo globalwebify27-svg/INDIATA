@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState, useMemo, useRef } from "react";
 import {
   Search,
@@ -31,6 +32,7 @@ export const CATEGORIES_LIST = MASTER_CATEGORIES_LIST;
 export const INITIAL_FILTER_OPTIONS = INITIAL_MASTER_OPTIONS;
 
 export function FiltersMasterView() {
+  const ui = useUiText("candidateDashboard");
   const { showToast } = useToast();
   const { masterOptions: options, setMasterOptions, ready, error, retry } = useMasterFilterOptions();
   const saving = useRef(false);
@@ -44,7 +46,7 @@ export function FiltersMasterView() {
       await setMasterOptions(next);
       return true;
     } catch (error) {
-      showToast("error", "Could not save filters", error instanceof Error ? error.message : "Try again.");
+      showToast("error", ui("Could not save filters"), error instanceof Error ? error.message : "Try again.");
       return false;
     } finally {
       saving.current = false;
@@ -144,7 +146,7 @@ export function FiltersMasterView() {
     const trimmedName = formName.trim();
     const normalizedCode = formCode.trim().toUpperCase().replace(/\s+/g, "_");
     if (!trimmedName || !normalizedCode) {
-      showToast("error", "Validation Error", "Filter Value / Name and Code Identifier are required.");
+      showToast("error", ui("Validation Error"), ui("Filter Value / Name and Code Identifier are required."));
       return;
     }
 
@@ -158,8 +160,8 @@ export function FiltersMasterView() {
     if (duplicate) {
       showToast(
         "warning",
-        "Duplicate Option Prevented",
-        `"${duplicate.name}" (${duplicate.code}) already exists under ${formCategory}.`
+        ui("Duplicate Option Prevented"),
+        "\"" + String(duplicate.name) + "\" (" + String(duplicate.code) + ui(") already exists under") + " " + String(formCategory) + "."
       );
       return;
     }
@@ -193,8 +195,8 @@ export function FiltersMasterView() {
       );
       showToast(
         "success",
-        "Master Option Updated",
-        `"${trimmedName}" updated and synced across connected modules.`
+        ui("Master Option Updated"),
+        "\"" + String(trimmedName) + ui("\" updated and synced across connected modules.")
       );
     } else {
       const maxOrder = options.reduce((max, o) => Math.max(max, o.sortOrder || 0), 0);
@@ -218,8 +220,8 @@ export function FiltersMasterView() {
       );
       showToast(
         "success",
-        "Master Option Added",
-        `"${trimmedName}" added to ${formCategory} and pushed to live dropdowns.`
+        ui("Master Option Added"),
+        "\"" + String(trimmedName) + ui("\" added to") + " " + String(formCategory) + " " + ui("and pushed to live dropdowns.")
       );
     }
     setIsModalOpen(false);
@@ -244,7 +246,7 @@ export function FiltersMasterView() {
     showToast(
       "info",
       nextActive ? "Option Activated" : "Option Deactivated",
-      `"${item.name}" is now ${nextActive ? "visible" : "hidden"} in live dropdowns.`
+      "\"" + String(item.name) + ui("\" is now") + " " + String(nextActive ? "visible" : "hidden") + " " + ui("in live dropdowns.")
     );
   };
 
@@ -295,8 +297,8 @@ export function FiltersMasterView() {
       );
       showToast(
         "info",
-        "Option Deleted",
-        `Filter option "${deleteCandidate.name}" removed from master dropdown registry.`
+        ui("Option Deleted"),
+        ui("Filter option \"") + String(deleteCandidate.name) + ui("\" removed from master dropdown registry.")
       );
       setDeleteCandidate(null);
     }
@@ -306,9 +308,9 @@ export function FiltersMasterView() {
 
   return (
     <div className="space-y-5 pb-12 animate-fade-in text-slate-800 dark:text-slate-100">
-      {error && <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">{error} <button type="button" className="underline" onClick={retry}>Retry</button></p>}
-      {!ready && !error && <p role="status" className="text-sm">Loading organization filters?</p>}
-      {isSaving && <p role="status" className="text-sm">Saving master filters?</p>}
+      {error && <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">{error} <button type="button" className="underline" onClick={retry}>{ui("Retry")}</button></p>}
+      {!ready && !error && <p role="status" className="text-sm">{ui("Loading organization filters?")}</p>}
+      {isSaving && <p role="status" className="text-sm">{ui("Saving master filters?")}</p>}
       {/* ===================================================================== */}
       {/* HEADER SECTION                                                        */}
       {/* ===================================================================== */}
@@ -316,17 +318,17 @@ export function FiltersMasterView() {
         <div>
           <div className="flex items-center gap-2">
             <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-              Filters &amp; Master Options
+              {ui("Filters & Master Options")}
             </span>
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-              <RefreshCw className="w-3 h-3" /> Real-Time Module Sync ({activeCount}/{options.length} Active)
+              <RefreshCw className="w-3 h-3" /> {ui("Real-Time Module Sync (")}{activeCount}/{options.length} {ui("Active)")}
             </span>
           </div>
           <h1 className="text-xl md:text-2xl font-extrabold text-slate-900 dark:text-white mt-1">
-            Central Filter Management
+            {ui("Central Filter Management")}
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Single source of truth for Voter Profile Survey dropdowns, Demographics, Office Desk Issues &amp; Total Voters filters.
+            {ui("Single source of truth for Voter Profile Survey dropdowns, Demographics, Office Desk Issues & Total Voters filters.")}
           </p>
         </div>
 
@@ -337,7 +339,7 @@ export function FiltersMasterView() {
           className="flex items-center gap-2 px-4 py-2.5 bg-[#2563EB] hover:bg-blue-700 text-white font-bold rounded-xl text-xs transition-colors shadow-xs cursor-pointer shrink-0"
         >
           <Plus className="w-4 h-4" />
-          <span>Add Filter Option</span>
+          <span>{ui("Add Filter Option")}</span>
         </button>
       </div>
 
@@ -356,7 +358,7 @@ export function FiltersMasterView() {
                 : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200"
             }`}
           >
-            All Categories ({options.length})
+            {ui("All Categories (")}{options.length})
           </button>
 
           {CATEGORIES_LIST.map((cat) => {
@@ -382,11 +384,11 @@ export function FiltersMasterView() {
         {selectedCategory !== "ALL" && (
           <div className="flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-blue-50/80 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-900/50 text-[11px]">
             <div className="text-blue-800 dark:text-blue-200 font-medium">
-              <strong className="font-bold">Live Sync Target:</strong>{" "}
+              <strong className="font-bold">{ui("Live Sync Target:")}</strong>{" "}
               {CATEGORY_SYNC_MAP[selectedCategory as FilterCategory]}
             </div>
             <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-300 shrink-0">
-              Audit Logged
+              {ui("Audit Logged")}
             </span>
           </div>
         )}
@@ -397,7 +399,7 @@ export function FiltersMasterView() {
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
-              placeholder="Search option name, code, category, or description..."
+              placeholder={ui("Search option name, code, category, or description...")}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full pl-10 pr-4 py-2 bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white dark:focus:bg-slate-800 transition-all"
@@ -417,9 +419,9 @@ export function FiltersMasterView() {
             onChange={(e) => setStatusFilter(e.target.value as "ALL" | "ACTIVE" | "INACTIVE")}
             className="px-3 py-2 bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
           >
-            <option value="ALL">Status: All</option>
-            <option value="ACTIVE">Active Only</option>
-            <option value="INACTIVE">Inactive Only</option>
+            <option value="ALL">{ui("Status: All")}</option>
+            <option value="ACTIVE">{ui("Active Only")}</option>
+            <option value="INACTIVE">{ui("Inactive Only")}</option>
           </select>
         </div>
       </div>
@@ -432,13 +434,13 @@ export function FiltersMasterView() {
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 font-bold border-b border-slate-200 dark:border-slate-800 uppercase tracking-wider text-[11px]">
-                <th className="py-3 px-4">CATEGORY</th>
-                <th className="py-3 px-4">FILTER VALUE / NAME</th>
-                <th className="py-3 px-4">CODE IDENTIFIER</th>
-                <th className="py-3 px-4">STATUS</th>
-                <th className="py-3 px-4">ASSOCIATED VOTERS</th>
-                <th className="py-3 px-4">SYNCS TO</th>
-                <th className="py-3 px-4 text-right">ACTIONS</th>
+                <th className="py-3 px-4">{ui("CATEGORY")}</th>
+                <th className="py-3 px-4">{ui("FILTER VALUE / NAME")}</th>
+                <th className="py-3 px-4">{ui("CODE IDENTIFIER")}</th>
+                <th className="py-3 px-4">{ui("STATUS")}</th>
+                <th className="py-3 px-4">{ui("ASSOCIATED VOTERS")}</th>
+                <th className="py-3 px-4">{ui("SYNCS TO")}</th>
+                <th className="py-3 px-4 text-right">{ui("ACTIONS")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-slate-700 dark:text-slate-200">
@@ -490,10 +492,10 @@ export function FiltersMasterView() {
                               ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800"
                               : "bg-slate-100 text-slate-500 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700"
                           }`}
-                          title={item.isActive ? "Click to deactivate" : "Click to activate"}
+                          title={item.isActive ? ui("Click to deactivate") : ui("Click to activate")}
                         >
                           <Power className="w-3 h-3" />
-                          {item.isActive ? "Active" : "Inactive"}
+                          {item.isActive ? ui("Active") : ui("Inactive")}
                         </button>
                       </td>
 
@@ -518,7 +520,7 @@ export function FiltersMasterView() {
                             disabled={!canMoveUp}
                             onClick={() => handleMoveWithinCategory(item, "UP")}
                             className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 disabled:opacity-30 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors cursor-pointer disabled:cursor-not-allowed"
-                            title="Move Up in Dropdown"
+                            title={ui("Move Up in Dropdown")}
                           >
                             <ArrowUp className="w-3.5 h-3.5" />
                           </button>
@@ -527,7 +529,7 @@ export function FiltersMasterView() {
                             disabled={!canMoveDown}
                             onClick={() => handleMoveWithinCategory(item, "DOWN")}
                             className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 disabled:opacity-30 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors cursor-pointer disabled:cursor-not-allowed"
-                            title="Move Down in Dropdown"
+                            title={ui("Move Down in Dropdown")}
                           >
                             <ArrowDown className="w-3.5 h-3.5" />
                           </button>
@@ -535,7 +537,7 @@ export function FiltersMasterView() {
                             type="button"
                             onClick={() => handleOpenEdit(item)}
                             className="p-1.5 text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
-                            title="Edit Filter Option"
+                            title={ui("Edit Filter Option")}
                           >
                             <Edit2 className="w-4 h-4" />
                           </button>
@@ -543,7 +545,7 @@ export function FiltersMasterView() {
                             type="button"
                             onClick={() => setDeleteCandidate(item)}
                             className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 rounded-lg transition-colors cursor-pointer"
-                            title="Delete Filter Option"
+                            title={ui("Delete Filter Option")}
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -557,10 +559,10 @@ export function FiltersMasterView() {
                   <td colSpan={7} className="py-12 text-center text-slate-400">
                     <Filter className="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto mb-2" />
                     <p className="font-semibold text-xs text-slate-700 dark:text-slate-200">
-                      No filter options found
+                      {ui("No filter options found")}
                     </p>
                     <p className="text-[11px] text-slate-400 mt-1">
-                      Try selecting another category or clearing search query.
+                      {ui("Try selecting another category or clearing search query.")}
                     </p>
                   </td>
                 </tr>
@@ -578,7 +580,7 @@ export function FiltersMasterView() {
           <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xl max-w-md w-full border border-slate-200 dark:border-slate-800 overflow-hidden p-6 animate-scaleUp space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
               <h3 className="font-bold text-slate-900 dark:text-white text-base">
-                {editingItem ? "Edit Filter Option" : "Add Filter Option"}
+                {editingItem ? ui("Edit Filter Option") : ui("Add Filter Option")}
               </h3>
               <button
                 type="button"
@@ -593,7 +595,7 @@ export function FiltersMasterView() {
               {/* Target Category */}
               <div>
                 <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Target Category *
+                  {ui("Target Category *")}
                 </label>
                 <select
                   value={formCategory}
@@ -607,19 +609,19 @@ export function FiltersMasterView() {
                   ))}
                 </select>
                 <p className="text-[10px] text-blue-600 dark:text-blue-400 mt-1">
-                  Syncs to: {CATEGORY_SYNC_MAP[formCategory]}
+                  {ui("Syncs to:")} {CATEGORY_SYNC_MAP[formCategory]}
                 </p>
               </div>
 
               {/* Display Name */}
               <div>
                 <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Filter Display Name *
+                  {ui("Filter Display Name *")}
                 </label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Maratha or IT Professional"
+                  placeholder={ui("e.g. Maratha or IT Professional")}
                   value={formName}
                   onChange={(e) => setFormName(e.target.value)}
                   className="w-full p-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-blue-500"
@@ -629,12 +631,12 @@ export function FiltersMasterView() {
               {/* Code Identifier */}
               <div>
                 <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  System Code Identifier *
+                  {ui("System Code Identifier *")}
                 </label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. CST_MRT or OCC_IT"
+                  placeholder={ui("e.g. CST_MRT or OCC_IT")}
                   value={formCode}
                   onChange={(e) => setFormCode(e.target.value.toUpperCase())}
                   className="w-full p-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl font-mono focus:ring-2 focus:ring-blue-500 uppercase"
@@ -644,11 +646,11 @@ export function FiltersMasterView() {
               {/* Description */}
               <div>
                 <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Description / Notes
+                  {ui("Description / Notes")}
                 </label>
                 <textarea
                   rows={2}
-                  placeholder="Electoral demographic relevance..."
+                  placeholder={ui("Electoral demographic relevance...")}
                   value={formDescription}
                   onChange={(e) => setFormDescription(e.target.value)}
                   className="w-full p-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-blue-500"
@@ -659,10 +661,10 @@ export function FiltersMasterView() {
               <label className="flex items-center justify-between p-2.5 bg-slate-50 dark:bg-slate-800/70 rounded-xl border border-slate-200 dark:border-slate-700 cursor-pointer">
                 <div>
                   <span className="font-semibold text-slate-800 dark:text-slate-200 block">
-                    Active in Portal Dropdowns
+                    {ui("Active in Portal Dropdowns")}
                   </span>
                   <span className="text-[10px] text-slate-500">
-                    Deactivated options stay in historical records but hide from new selections.
+                    {ui("Deactivated options stay in historical records but hide from new selections.")}
                   </span>
                 </div>
                 <input
@@ -680,13 +682,13 @@ export function FiltersMasterView() {
                   onClick={() => setIsModalOpen(false)}
                   className="px-4 py-2 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold cursor-pointer"
                 >
-                  Cancel
+                  {ui("Cancel")}
                 </button>
                 <button
                   type="submit"
                   className="px-5 py-2 bg-[#2563EB] hover:bg-blue-700 text-white font-bold rounded-xl transition-colors shadow-xs cursor-pointer"
                 >
-                  Save Filter
+                  {ui("Save Filter")}
                 </button>
               </div>
             </form>
@@ -701,10 +703,10 @@ export function FiltersMasterView() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-fade-in">
           <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xl max-w-sm w-full border border-slate-200 dark:border-slate-800 overflow-hidden p-6 text-center animate-scaleUp">
             <h3 className="text-base font-bold text-slate-900 dark:text-white mb-2">
-              Delete Filter Option?
+              {ui("Delete Filter Option?")}
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 mb-6">
-              Are you sure you want to delete <strong>{deleteCandidate.name}</strong> ({deleteCandidate.category})? It will no longer appear in active dropdowns.
+              {ui("Are you sure you want to delete")} <strong>{deleteCandidate.name}</strong> ({deleteCandidate.category}{ui(")? It will no longer appear in active dropdowns.")}
             </p>
             <div className="flex items-center justify-center gap-3 text-xs">
               <button
@@ -712,14 +714,14 @@ export function FiltersMasterView() {
                 onClick={() => setDeleteCandidate(null)}
                 className="px-4 py-2 text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 font-bold rounded-xl cursor-pointer"
               >
-                Cancel
+                {ui("Cancel")}
               </button>
               <button
                 type="button"
                 onClick={handleDeleteConfirm}
                 className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl shadow-xs cursor-pointer"
               >
-                Delete Option
+                {ui("Delete Option")}
               </button>
             </div>
           </div>

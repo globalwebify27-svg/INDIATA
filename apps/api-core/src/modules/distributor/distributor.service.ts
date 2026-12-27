@@ -1,3 +1,4 @@
+import { StorageService } from "../storage/storage.service";
 import {
   Injectable,
   NotFoundException,
@@ -1120,6 +1121,12 @@ export class DistributorService {
       );
     }
 
+    const folder = new StorageService().folder(`distributors/${dist.id}/kyc`) + "/";
+    for (const key of [dto.aadhaarFrontUrl, dto.aadhaarBackUrl, dto.panCardUrl, dto.cancelledChequeUrl]) {
+      if (key && (!key.startsWith(folder) || !/^[a-f0-9-]{36}\.(jpg|png|pdf)$/.test(key.slice(folder.length)))) {
+        throw new BadRequestException("Invalid distributor document reference.");
+      }
+    }
     const flagged = parseFlaggedFields(dist.flaggedFieldsJson);
     const updateData: Prisma.DistributorUpdateInput = {
       status: "UNDER_REVIEW",

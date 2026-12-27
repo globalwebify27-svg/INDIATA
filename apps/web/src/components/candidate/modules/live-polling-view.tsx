@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState, useMemo, useEffect } from "react";
 import {
   Radio,
@@ -266,6 +267,7 @@ const HISTORICAL_ELECTIONS: HistoricalElection[] = [
 // ============================================================================
 
 export function LivePollingView() {
+  const ui = useUiText("candidateDashboard");
   const { showToast } = useToast();
 
   // Navigation: LIVE | NOTIFICATIONS | HISTORY
@@ -534,14 +536,14 @@ export function LivePollingView() {
       });
       showToast(
         "success",
-        "Low-Crowd Mobilization Alert Dispatched",
-        `Triggered ${mobilizeChannel} push to ${count} unvoted electors for Booth #${mobilizeBooth.boothNumber}.`
+        ui("Low-Crowd Mobilization Alert Dispatched"),
+        ui("Triggered") + " " + String(mobilizeChannel) + " " + ui("push to") + " " + String(count) + " " + ui("unvoted electors for Booth #") + String(mobilizeBooth.boothNumber) + "."
       );
       setMobilizeBooth(null);
     } catch (err) {
       showToast(
         "error",
-        "Alert Dispatch Failed",
+        ui("Alert Dispatch Failed"),
         err instanceof Error ? err.message : "Could not send mobilization alert"
       );
     } finally {
@@ -561,7 +563,7 @@ export function LivePollingView() {
     setSearchQuery("");
     setTurnoutRangeFilter("ALL");
     setBloFilter("ALL");
-    showToast("info", "Filters Cleared", "Table restored to default view displaying all polling stations.");
+    showToast("info", ui("Filters Cleared"), ui("Table restored to default view displaying all polling stations."));
   };
 
   // Notification Recipients Helpers
@@ -615,7 +617,7 @@ export function LivePollingView() {
     setIsSyncing(true);
     setTimeout(() => {
       setIsSyncing(false);
-      showToast("success", "ECI Cadre Live Sync", "Polling station counts, BLO stamps, and voter turnout records refreshed.");
+      showToast("success", ui("ECI Cadre Live Sync"), ui("Polling station counts, BLO stamps, and voter turnout records refreshed."));
     }, 600);
   };
 
@@ -625,7 +627,7 @@ export function LivePollingView() {
     setCheckpoints(TIME_CHECKPOINTS);
     setLifecycleState("Active: Day 1 (28h left)");
     handleResetFilters();
-    showToast("info", "Demo Restored", "Telemetry and checkpoint figures reset to baseline simulation.");
+    showToast("info", ui("Demo Restored"), ui("Telemetry and checkpoint figures reset to baseline simulation."));
   };
 
   // Save Notifications Handler
@@ -650,8 +652,8 @@ export function LivePollingView() {
 
     showToast(
       "success",
-      "Notification Dispatch Synced",
-      `Recipients: ${recipientSummary || "None selected"} • In-App: ${inAppFrequency.replace("_", " ")}, Email: ${emailFrequency.replace("_", " ")}.`
+      ui("Notification Dispatch Synced"),
+      ui("Recipients:") + " " + String(recipientSummary || "None selected") + " " + ui("• In-App:") + " " + String(inAppFrequency.replace("_", " ")) + ui(", Email:") + " " + String(emailFrequency.replace("_", " ")) + "."
     );
   };
 
@@ -666,7 +668,7 @@ export function LivePollingView() {
       details: `Generated ${type} turnout summary export from Live Polling Console.`,
       feedTag: "SYSTEM",
     });
-    showToast("info", `Exporting ${type} Report`, `ECI Turnout summary prepared for download.`);
+    showToast("info", ui("Exporting") + " " + String(type) + " " + ui("Report"), ui("ECI Turnout summary prepared for download."));
   };
 
   return (
@@ -680,10 +682,10 @@ export function LivePollingView() {
           <div className="flex items-center gap-2.5 flex-wrap">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span>LIVE POLLING ACTIVE (2-DAY WINDOW)</span>
+              <span>{ui("LIVE POLLING ACTIVE (2-DAY WINDOW)")}</span>
             </span>
             <span className="text-xs text-slate-500 dark:text-[#94A3B8] font-medium">
-              • 34 - Pune Parliamentary Constituency
+              {ui("• 34 - Pune Parliamentary Constituency")}
             </span>
           </div>
 
@@ -694,14 +696,14 @@ export function LivePollingView() {
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-[#29364A] bg-white dark:bg-[#1B2638] hover:bg-slate-50 dark:hover:bg-[#202D40] text-slate-700 dark:text-[#F8FAFC] text-xs font-semibold transition-all shadow-xs cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 text-slate-500 dark:text-[#94A3B8] ${isSyncing ? "animate-spin" : ""}`} />
-              <span>Sync</span>
+              <span>{ui("Sync")}</span>
             </button>
             <button
               onClick={handleResetDemo}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-[#29364A] bg-white dark:bg-[#1B2638] hover:bg-slate-50 dark:hover:bg-[#202D40] text-slate-700 dark:text-[#F8FAFC] text-xs font-semibold transition-all shadow-xs cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5 text-slate-500 dark:text-[#94A3B8]" />
-              <span>Reset Demo</span>
+              <span>{ui("Reset Demo")}</span>
             </button>
           </div>
         </div>
@@ -710,14 +712,14 @@ export function LivePollingView() {
         <div>
           <div className="flex items-center gap-2.5 flex-wrap">
             <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-[#F8FAFC] tracking-tight">
-              Live Polling &amp; Turnout Intelligence
+              {ui("Live Polling & Turnout Intelligence")}
             </h1>
             <span className="px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-purple-50 dark:bg-[#2A1B4E] text-purple-700 dark:text-[#B892FF] border border-purple-200 dark:border-[#49307E]">
-              ECI Cadre Sync Active
+              {ui("ECI Cadre Sync Active")}
             </span>
           </div>
           <p className="text-xs text-slate-500 dark:text-[#94A3B8] mt-1">
-            Real-time polling station turnout, time-wise voting progression, BLO reporting verification, and post-poll historical archives.
+            {ui("Real-time polling station turnout, time-wise voting progression, BLO reporting verification, and post-poll historical archives.")}
           </p>
         </div>
 
@@ -728,10 +730,10 @@ export function LivePollingView() {
               <Calendar className="w-4 h-4 text-purple-500 shrink-0 mt-0.5 sm:mt-0" />
               <div>
                 <span className="text-[10px] font-bold text-slate-400 dark:text-[#64748B] uppercase tracking-wider block">
-                  ELECTION DATE &amp; AVAILABILITY PERIOD
+                  {ui("ELECTION DATE & AVAILABILITY PERIOD")}
                 </span>
                 <span className="font-semibold text-slate-800 dark:text-[#F8FAFC]">
-                  19 Nov 2024, 07:00 AM – 21 Nov 2024, 07:00 AM (48 Hours Max)
+                  {ui("19 Nov 2024, 07:00 AM – 21 Nov 2024, 07:00 AM (48 Hours Max)")}
                 </span>
               </div>
             </div>
@@ -740,26 +742,26 @@ export function LivePollingView() {
               <Clock className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5 sm:mt-0" />
               <div>
                 <span className="text-[10px] font-bold text-slate-400 dark:text-[#64748B] uppercase tracking-wider block">
-                  LIVE POLLING WINDOW COUNTDOWN
+                  {ui("LIVE POLLING WINDOW COUNTDOWN")}
                 </span>
                 <span className="font-semibold text-slate-800 dark:text-[#F8FAFC]">
-                  28 hours, 15 minutes remaining (Day 1 of 2 (Polling Day Active))
+                  {ui("28 hours, 15 minutes remaining (Day 1 of 2 (Polling Day Active))")}
                 </span>
               </div>
             </div>
           </div>
 
           <div className="flex items-center gap-2.5 self-start md:self-center shrink-0">
-            <span className="text-xs text-slate-500 dark:text-[#94A3B8] font-medium">Lifecycle State:</span>
+            <span className="text-xs text-slate-500 dark:text-[#94A3B8] font-medium">{ui("Lifecycle State:")}</span>
             <div className="relative">
               <select
                 value={lifecycleState}
                 onChange={(e) => setLifecycleState(e.target.value)}
                 className="appearance-none pl-3 pr-8 py-1.5 rounded-xl border border-slate-200 dark:border-[#29364A] bg-white dark:bg-[#151E2D] text-slate-800 dark:text-[#F8FAFC] text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[#635BFF] cursor-pointer"
               >
-                <option value="Active: Day 1 (28h left)">Active: Day 1 (28h left)</option>
-                <option value="Active: Day 2 (Final Hours)">Active: Day 2 (Final Hours)</option>
-                <option value="Concluded (Archive Mode)">Concluded (Archive Mode)</option>
+                <option value="Active: Day 1 (28h left)">{ui("Active: Day 1 (28h left)")}</option>
+                <option value="Active: Day 2 (Final Hours)">{ui("Active: Day 2 (Final Hours)")}</option>
+                <option value="Concluded (Archive Mode)">{ui("Concluded (Archive Mode)")}</option>
               </select>
               <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>
@@ -780,7 +782,7 @@ export function LivePollingView() {
           }`}
         >
           <TrendingUp className="w-4 h-4" />
-          <span>Live Dashboard</span>
+          <span>{ui("Live Dashboard")}</span>
           <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping ml-0.5" />
         </button>
 
@@ -793,9 +795,9 @@ export function LivePollingView() {
           }`}
         >
           <Bell className="w-4 h-4" />
-          <span>Notification Settings</span>
+          <span>{ui("Notification Settings")}</span>
           <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-blue-100 dark:bg-blue-950/70 text-blue-700 dark:text-blue-300">
-            In-App &amp; Email
+            {ui("In-App & Email")}
           </span>
         </button>
 
@@ -808,9 +810,9 @@ export function LivePollingView() {
           }`}
         >
           <History className="w-4 h-4" />
-          <span>Election History</span>
+          <span>{ui("Election History")}</span>
           <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-200 dark:bg-[#1E293B] text-slate-700 dark:text-[#94A3B8]">
-            3 Records
+            {ui("3 Records")}
           </span>
         </button>
       </div>
@@ -826,7 +828,7 @@ export function LivePollingView() {
             <div className="p-3.5 rounded-2xl bg-white dark:bg-[#151E2D] border border-slate-200 dark:border-[#29364A] shadow-xs flex flex-col justify-between">
               <div className="flex items-center justify-between">
                 <span className="text-[10px] font-bold text-slate-500 dark:text-[#94A3B8] uppercase tracking-wider">
-                  TOTAL REGISTERED
+                  {ui("TOTAL REGISTERED")}
                 </span>
                 <div className="w-7 h-7 rounded-lg bg-purple-50 dark:bg-[#2A1B4E] flex items-center justify-center text-purple-600 dark:text-[#B892FF]">
                   <Users className="w-4 h-4" />
@@ -835,14 +837,14 @@ export function LivePollingView() {
               <div className="mt-2 text-2xl font-black text-slate-900 dark:text-[#F8FAFC]">
                 {totalRegistered.toLocaleString()}
               </div>
-              <span className="text-[10px] text-slate-400 dark:text-[#64748B] mt-1">100% Electoral Roll</span>
+              <span className="text-[10px] text-slate-400 dark:text-[#64748B] mt-1">{ui("100% Electoral Roll")}</span>
             </div>
 
             {/* 2. VOTES CAST */}
             <div className="p-3.5 rounded-2xl bg-white dark:bg-[#151E2D] border border-slate-200 dark:border-[#29364A] shadow-xs flex flex-col justify-between">
               <div className="flex items-center justify-between">
                 <span className="text-[10px] font-bold text-slate-500 dark:text-[#94A3B8] uppercase tracking-wider">
-                  VOTES CAST
+                  {ui("VOTES CAST")}
                 </span>
                 <div className="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
                   <CheckCircle2 className="w-4 h-4" />
@@ -852,7 +854,7 @@ export function LivePollingView() {
                 {totalVotesCast.toLocaleString()}
               </div>
               <span className="text-[10px] text-emerald-600 dark:text-emerald-400/80 font-medium mt-1">
-                {overallVotingPct}% Cast so far
+                {overallVotingPct}{ui("% Cast so far")}
               </span>
             </div>
 
@@ -860,7 +862,7 @@ export function LivePollingView() {
             <div className="p-3.5 rounded-2xl bg-white dark:bg-[#151E2D] border border-slate-200 dark:border-[#29364A] shadow-xs flex flex-col justify-between">
               <div className="flex items-center justify-between">
                 <span className="text-[10px] font-bold text-slate-500 dark:text-[#94A3B8] uppercase tracking-wider">
-                  PENDING VOTERS
+                  {ui("PENDING VOTERS")}
                 </span>
                 <div className="w-7 h-7 rounded-lg bg-amber-50 dark:bg-amber-950/60 flex items-center justify-center text-amber-600 dark:text-amber-400">
                   <Clock className="w-4 h-4" />
@@ -870,7 +872,7 @@ export function LivePollingView() {
                 {totalRemaining.toLocaleString()}
               </div>
               <span className="text-[10px] text-amber-600 dark:text-amber-400/80 font-medium mt-1">
-                {(100 - parseFloat(overallVotingPct)).toFixed(1)}% Yet to Vote
+                {(100 - parseFloat(overallVotingPct)).toFixed(1)}{ui("% Yet to Vote")}
               </span>
             </div>
 
@@ -878,7 +880,7 @@ export function LivePollingView() {
             <div className="p-3.5 rounded-2xl bg-white dark:bg-[#151E2D] border border-slate-200 dark:border-[#29364A] shadow-xs flex flex-col justify-between">
               <div className="flex items-center justify-between">
                 <span className="text-[10px] font-bold text-slate-500 dark:text-[#94A3B8] uppercase tracking-wider">
-                  VOTING %
+                  {ui("VOTING %")}
                 </span>
                 <div className="w-7 h-7 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 flex items-center justify-center text-indigo-600 dark:text-indigo-400">
                   <TrendingUp className="w-4 h-4" />
@@ -887,14 +889,14 @@ export function LivePollingView() {
               <div className="mt-2 text-2xl font-black text-indigo-600 dark:text-[#818CF8]">
                 {overallVotingPct}%
               </div>
-              <span className="text-[10px] text-slate-400 dark:text-[#64748B] mt-1">(Cast / Total) × 100</span>
+              <span className="text-[10px] text-slate-400 dark:text-[#64748B] mt-1">{ui("(Cast / Total) × 100")}</span>
             </div>
 
             {/* 5. TOTAL BOOTHS */}
             <div className="p-3.5 rounded-2xl bg-white dark:bg-[#151E2D] border border-slate-200 dark:border-[#29364A] shadow-xs flex flex-col justify-between">
               <div className="flex items-center justify-between">
                 <span className="text-[10px] font-bold text-slate-500 dark:text-[#94A3B8] uppercase tracking-wider">
-                  TOTAL BOOTHS
+                  {ui("TOTAL BOOTHS")}
                 </span>
                 <div className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-[#1E293B] flex items-center justify-center text-slate-600 dark:text-[#94A3B8]">
                   <Building2 className="w-4 h-4" />
@@ -903,14 +905,14 @@ export function LivePollingView() {
               <div className="mt-2 text-2xl font-black text-slate-900 dark:text-[#F8FAFC]">
                 {booths.length}
               </div>
-              <span className="text-[10px] text-slate-400 dark:text-[#64748B] mt-1">Constituency Matrix</span>
+              <span className="text-[10px] text-slate-400 dark:text-[#64748B] mt-1">{ui("Constituency Matrix")}</span>
             </div>
 
             {/* 6. BOOTHS LIVE */}
             <div className="p-3.5 rounded-2xl bg-white dark:bg-[#151E2D] border border-slate-200 dark:border-[#29364A] shadow-xs flex flex-col justify-between">
               <div className="flex items-center justify-between">
                 <span className="text-[10px] font-bold text-slate-500 dark:text-[#94A3B8] uppercase tracking-wider">
-                  BOOTHS LIVE
+                  {ui("BOOTHS LIVE")}
                 </span>
                 <div className="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
                   <Radio className="w-4 h-4" />
@@ -920,7 +922,7 @@ export function LivePollingView() {
                 {booths.length} / {booths.length}
               </div>
               <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold mt-1">
-                100% Online
+                {ui("100% Online")}
               </span>
             </div>
 
@@ -928,7 +930,7 @@ export function LivePollingView() {
             <div className="p-3.5 rounded-2xl bg-white dark:bg-[#151E2D] border border-slate-200 dark:border-[#29364A] shadow-xs flex flex-col justify-between">
               <div className="flex items-center justify-between">
                 <span className="text-[10px] font-bold text-slate-500 dark:text-[#94A3B8] uppercase tracking-wider">
-                  VERIFIED TURNOUT
+                  {ui("VERIFIED TURNOUT")}
                 </span>
                 <div className="w-7 h-7 rounded-lg bg-purple-50 dark:bg-[#2A1B4E] flex items-center justify-center text-purple-600 dark:text-[#B892FF]">
                   <ShieldCheck className="w-4 h-4" />
@@ -937,7 +939,7 @@ export function LivePollingView() {
               <div className="mt-2 text-2xl font-black text-purple-600 dark:text-[#C084FC]">
                 {verifiedTurnoutPct}
               </div>
-              <span className="text-[10px] text-slate-400 dark:text-[#64748B] mt-1">ECI Serial Audited</span>
+              <span className="text-[10px] text-slate-400 dark:text-[#64748B] mt-1">{ui("ECI Serial Audited")}</span>
             </div>
           </div>
 
@@ -951,28 +953,28 @@ export function LivePollingView() {
                 <div className="flex items-center gap-2">
                   <TrendingUp className="w-4 h-4 text-purple-500" />
                   <h3 className="font-extrabold text-slate-900 dark:text-[#F8FAFC] text-sm sm:text-base">
-                    Time-wise Voting Progression &amp; Turnout Velocity
+                    {ui("Time-wise Voting Progression & Turnout Velocity")}
                   </h3>
                   <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-50 dark:bg-[#2A1B4E] text-purple-700 dark:text-[#B892FF] border border-purple-200 dark:border-[#49307E]">
-                    ECI Checkpoints
+                    {ui("ECI Checkpoints")}
                   </span>
                 </div>
                 <p className="text-xs text-slate-500 dark:text-[#94A3B8] mt-0.5">
-                  Cumulative turnout curve across standard reporting checkpoints with incremental surge velocity.
+                  {ui("Cumulative turnout curve across standard reporting checkpoints with incremental surge velocity.")}
                 </p>
               </div>
 
               <div className="flex items-center gap-2 self-start sm:self-center">
-                <span className="text-xs text-slate-500 dark:text-[#94A3B8]">Perspective:</span>
+                <span className="text-xs text-slate-500 dark:text-[#94A3B8]">{ui("Perspective:")}</span>
                 <div className="relative">
                   <select
                     value={perspective}
                     onChange={(e) => setPerspective(e.target.value)}
                     className="appearance-none pl-3 pr-8 py-1 rounded-xl border border-slate-200 dark:border-[#29364A] bg-white dark:bg-[#1B2638] text-slate-800 dark:text-[#F8FAFC] text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[#635BFF] cursor-pointer"
                   >
-                    <option value="Entire Constituency (Consolidated)">Entire Constituency (Consolidated)</option>
-                    <option value="Urban Cluster Only">Urban Cluster Only</option>
-                    <option value="Peri-Urban &amp; Semi-Rural">Peri-Urban &amp; Semi-Rural</option>
+                    <option value="Entire Constituency (Consolidated)">{ui("Entire Constituency (Consolidated)")}</option>
+                    <option value="Urban Cluster Only">{ui("Urban Cluster Only")}</option>
+                    <option value="Peri-Urban &amp; Semi-Rural">{ui("Peri-Urban & Semi-Rural")}</option>
                   </select>
                   <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 </div>
@@ -1071,7 +1073,7 @@ export function LivePollingView() {
                         textAnchor="middle"
                         className="text-[10px] font-bold fill-slate-400 dark:fill-[#94A3B8]"
                       >
-                        {node.time}
+                        {ui(node.time)}
                       </text>
                     </g>
                   ))}
@@ -1092,7 +1094,7 @@ export function LivePollingView() {
                   </div>
                   <div className="flex items-center justify-between mt-2 pt-1 border-t border-slate-200/60 dark:border-[#1E293B]">
                     <span className="text-[10px] text-slate-400 dark:text-[#64748B]">
-                      {slot.votes.toLocaleString()} votes
+                      {slot.votes.toLocaleString()} {ui("votes")}
                     </span>
                     <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-400">
                       {slot.surge}
@@ -1113,10 +1115,10 @@ export function LivePollingView() {
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse mt-1 sm:mt-0 shrink-0" />
                 <div>
                   <span className="font-extrabold text-emerald-900 dark:text-emerald-200">
-                    Election Day Live Queue Monitor: {lowCrowdSummary.count} Booth(s) with No/Low Crowd
+                    {ui("Election Day Live Queue Monitor:")} {lowCrowdSummary.count} {ui("Booth(s) with No/Low Crowd")}
                   </span>
                   <span className="text-emerald-700 dark:text-emerald-300/90 block sm:inline sm:ml-2">
-                    ({lowCrowdSummary.totalUnvoted.toLocaleString()} unvoted electors ready to mobilize)
+                    ({lowCrowdSummary.totalUnvoted.toLocaleString()} {ui("unvoted electors ready to mobilize)")}
                   </span>
                 </div>
               </div>
@@ -1127,7 +1129,7 @@ export function LivePollingView() {
                   onChange={(e) => setShowLowCrowdOnly(e.target.checked)}
                   className="rounded text-emerald-600 focus:ring-emerald-500 w-4 h-4"
                 />
-                <span>Show Low Crowd Booths Only</span>
+                <span>{ui("Show Low Crowd Booths Only")}</span>
               </label>
             </div>
 
@@ -1136,14 +1138,14 @@ export function LivePollingView() {
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <h3 className="font-extrabold text-slate-900 dark:text-[#F8FAFC] text-sm sm:text-base">
-                    Polling Station Turnout Intelligence Table
+                    {ui("Polling Station Turnout Intelligence Table")}
                   </h3>
                   <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 dark:bg-[#1E293B] text-slate-700 dark:text-[#94A3B8] border border-slate-200 dark:border-[#29364A]">
-                    {filteredBooths.length} Stations Found
+                    {filteredBooths.length} {ui("Stations Found")}
                   </span>
                 </div>
                 <p className="text-xs text-slate-500 dark:text-[#94A3B8] mt-0.5">
-                  Complete 13-metric audit including BLO phone, karyakartas, slip delivery, projected vs live turnout, and elector inspection.
+                  {ui("Complete 13-metric audit including BLO phone, karyakartas, slip delivery, projected vs live turnout, and elector inspection.")}
                 </p>
               </div>
 
@@ -1151,7 +1153,7 @@ export function LivePollingView() {
                 onClick={handleResetFilters}
                 className="text-xs font-bold text-indigo-600 dark:text-[#818CF8] hover:underline self-start sm:self-center cursor-pointer"
               >
-                Reset Filters
+                {ui("Reset Filters")}
               </button>
             </div>
 
@@ -1163,7 +1165,7 @@ export function LivePollingView() {
                   <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
-                    placeholder="Search booth #, station, locality..."
+                    placeholder={ui("Search booth #, station, locality...")}
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     className="w-full pl-9 pr-3 py-1.5 rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-slate-800 dark:text-[#F8FAFC] text-xs placeholder:text-slate-400 dark:placeholder:text-[#64748B] focus:outline-none focus:ring-1 focus:ring-[#635BFF]"
@@ -1180,10 +1182,10 @@ export function LivePollingView() {
                     onChange={(e) => setTurnoutRangeFilter(e.target.value)}
                     className="appearance-none pl-3 pr-8 py-1.5 rounded-xl border border-slate-200 dark:border-[#29364A] bg-white dark:bg-[#0B101A] text-slate-800 dark:text-[#F8FAFC] text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[#635BFF] cursor-pointer"
                   >
-                    <option value="ALL">Turnout: All Ranges</option>
-                    <option value="HIGH">High (&gt;= 60%)</option>
-                    <option value="MID">Moderate (45-60%)</option>
-                    <option value="LOW">Lagging (&lt; 45%)</option>
+                    <option value="ALL">{ui("Turnout: All Ranges")}</option>
+                    <option value="HIGH">{ui("High (>= 60%)")}</option>
+                    <option value="MID">{ui("Moderate (45-60%)")}</option>
+                    <option value="LOW">{ui("Lagging (< 45%)")}</option>
                   </select>
                   <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 </div>
@@ -1195,7 +1197,7 @@ export function LivePollingView() {
                     onChange={(e) => setBloFilter(e.target.value)}
                     className="appearance-none pl-3 pr-8 py-1.5 rounded-xl border border-slate-200 dark:border-[#29364A] bg-white dark:bg-[#0B101A] text-slate-800 dark:text-[#F8FAFC] text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[#635BFF] cursor-pointer"
                   >
-                    <option value="ALL">All Assigned BLO Officers</option>
+                    <option value="ALL">{ui("All Assigned BLO Officers")}</option>
                     {booths.map((b) => (
                       <option key={b.boothNumber} value={b.bloName}>
                         {b.bloName}
@@ -1212,18 +1214,18 @@ export function LivePollingView() {
               <table className="w-full text-left text-xs border-collapse">
                 <thead className="bg-slate-50 dark:bg-[#101827] text-slate-500 dark:text-[#94A3B8] text-[10px] uppercase font-bold tracking-wider border-b border-slate-200 dark:border-[#29364A]">
                   <tr>
-                    <th className="py-3 px-3.5 whitespace-nowrap">BOOTH #</th>
-                    <th className="py-3 px-3.5 min-w-[200px]">POLLING STATION &amp; LOCALITY</th>
-                    <th className="py-3 px-3.5 whitespace-nowrap">TOTAL</th>
-                    <th className="py-3 px-3.5 min-w-[170px]">BLO INCHARGE</th>
-                    <th className="py-3 px-3.5 whitespace-nowrap">KARYAKARTAS</th>
-                    <th className="py-3 px-3.5 min-w-[130px]">SLIP DELIVERY</th>
-                    <th className="py-3 px-3.5 whitespace-nowrap">PROJECTED</th>
-                    <th className="py-3 px-3.5 whitespace-nowrap">VOTES CAST</th>
-                    <th className="py-3 px-3.5 whitespace-nowrap">REMAINING</th>
-                    <th className="py-3 px-3.5 whitespace-nowrap text-right">LIVE TURNOUT</th>
-                    <th className="py-3 px-3.5 whitespace-nowrap">QUEUE STATUS</th>
-                    <th className="py-3 px-3.5 whitespace-nowrap text-right">ACTION</th>
+                    <th className="py-3 px-3.5 whitespace-nowrap">{ui("BOOTH #")}</th>
+                    <th className="py-3 px-3.5 min-w-[200px]">{ui("POLLING STATION & LOCALITY")}</th>
+                    <th className="py-3 px-3.5 whitespace-nowrap">{ui("TOTAL")}</th>
+                    <th className="py-3 px-3.5 min-w-[170px]">{ui("BLO INCHARGE")}</th>
+                    <th className="py-3 px-3.5 whitespace-nowrap">{ui("KARYAKARTAS")}</th>
+                    <th className="py-3 px-3.5 min-w-[130px]">{ui("SLIP DELIVERY")}</th>
+                    <th className="py-3 px-3.5 whitespace-nowrap">{ui("PROJECTED")}</th>
+                    <th className="py-3 px-3.5 whitespace-nowrap">{ui("VOTES CAST")}</th>
+                    <th className="py-3 px-3.5 whitespace-nowrap">{ui("REMAINING")}</th>
+                    <th className="py-3 px-3.5 whitespace-nowrap text-right">{ui("LIVE TURNOUT")}</th>
+                    <th className="py-3 px-3.5 whitespace-nowrap">{ui("QUEUE STATUS")}</th>
+                    <th className="py-3 px-3.5 whitespace-nowrap text-right">{ui("ACTION")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200 dark:divide-[#29364A]">
@@ -1270,7 +1272,7 @@ export function LivePollingView() {
                         {/* 5. Karyakartas */}
                         <td className="py-3.5 px-3.5">
                           <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-purple-50 dark:bg-[#2A1B4E] text-purple-700 dark:text-[#B892FF] border border-purple-200 dark:border-[#49307E]">
-                            {booth.karyakartaCount} Cadre
+                            {booth.karyakartaCount} {ui("Cadre")}
                           </span>
                         </td>
 
@@ -1297,7 +1299,7 @@ export function LivePollingView() {
                             {booth.projectedTurnout}%
                           </span>
                           <span className="text-[10px] text-slate-400 dark:text-[#94A3B8] mt-0.5 block">
-                            Last: {booth.lastTurnout}%
+                            {ui("Last:")} {booth.lastTurnout}%
                           </span>
                         </td>
 
@@ -1342,7 +1344,7 @@ export function LivePollingView() {
                             </span>
                             {qMeta?.notifiedSupportersCount ? (
                               <span className="block text-[10px] text-slate-400">
-                                {qMeta.notifiedSupportersCount} alerted
+                                {qMeta.notifiedSupportersCount} {ui("alerted")}
                               </span>
                             ) : null}
                           </div>
@@ -1356,7 +1358,7 @@ export function LivePollingView() {
                             className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs transition-colors cursor-pointer"
                           >
                             <Bell className="w-3 h-3" />
-                            <span>Send Low Crowd Alert ({unvotedCount})</span>
+                            <span>{ui("Send Low Crowd Alert (")}{unvotedCount})</span>
                           </button>
                         </td>
                       </tr>
@@ -1369,7 +1371,7 @@ export function LivePollingView() {
             {/* Table Footer with Pagination Controls */}
             <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-[#29364A] text-xs">
               <span className="text-slate-500 dark:text-[#94A3B8]">
-                Showing {filteredBooths.length} of {booths.length} Polling Stations
+                {ui("Showing")} {filteredBooths.length} {ui("of")} {booths.length} {ui("Polling Stations")}
               </span>
 
               <div className="flex items-center gap-2">
@@ -1379,7 +1381,7 @@ export function LivePollingView() {
                 >
                   <ChevronLeft className="w-4 h-4" />
                 </button>
-                <span className="px-2 font-bold text-slate-700 dark:text-[#F8FAFC]">Page 1 of 1</span>
+                <span className="px-2 font-bold text-slate-700 dark:text-[#F8FAFC]">{ui("Page 1 of 1")}</span>
                 <button
                   disabled
                   className="p-1 rounded-lg border border-slate-200 dark:border-[#29364A] text-slate-400 dark:text-[#64748B] opacity-50 cursor-not-allowed"
@@ -1401,11 +1403,11 @@ export function LivePollingView() {
             <div className="flex items-center gap-2">
               <Bell className="w-5 h-5 text-[#635BFF]" />
               <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
-                Live Polling Notification Dispatch Settings
+                {ui("Live Polling Notification Dispatch Settings")}
               </h2>
             </div>
             <p className="text-xs text-slate-500 dark:text-[#94A3B8] mt-1">
-              Configure real-time push and email broadcast frequencies, designated recipient roles, and alert thresholds.
+              {ui("Configure real-time push and email broadcast frequencies, designated recipient roles, and alert thresholds.")}
             </p>
           </div>
 
@@ -1414,14 +1416,14 @@ export function LivePollingView() {
             <div className="space-y-4 p-4 rounded-xl bg-slate-50 dark:bg-[#0B101A] border border-slate-200 dark:border-[#1E293B]">
               <h3 className="font-bold text-slate-800 dark:text-slate-200 text-xs uppercase tracking-wider flex items-center gap-1.5">
                 <Clock className="w-4 h-4 text-blue-500" />
-                <span>Delivery Channels &amp; Frequency</span>
+                <span>{ui("Delivery Channels & Frequency")}</span>
               </h3>
 
               <div className="space-y-3">
                 <div className="p-3 rounded-xl bg-white dark:bg-[#151E2D] border border-slate-200 dark:border-[#29364A] flex items-center justify-between">
                   <div>
-                    <span className="font-bold text-slate-900 dark:text-white block">In-App Mobile Push Notifications</span>
-                    <span className="text-[11px] text-slate-400 dark:text-[#94A3B8]">Delivered directly to Booth Agents and Coordinators</span>
+                    <span className="font-bold text-slate-900 dark:text-white block">{ui("In-App Mobile Push Notifications")}</span>
+                    <span className="text-[11px] text-slate-400 dark:text-[#94A3B8]">{ui("Delivered directly to Booth Agents and Coordinators")}</span>
                   </div>
                   <input
                     type="checkbox"
@@ -1432,24 +1434,24 @@ export function LivePollingView() {
                 </div>
 
                 <div>
-                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">In-App Notification Frequency</label>
+                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">{ui("In-App Notification Frequency")}</label>
                   <select
                     value={inAppFrequency}
                     disabled={!inAppEnabled}
                     onChange={(e) => setInAppFrequency(e.target.value as any)}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-[#29364A] bg-white dark:bg-[#151E2D] text-slate-800 dark:text-white font-semibold"
                   >
-                    <option value="15_MIN">Every 15 Minutes</option>
-                    <option value="30_MIN">Every 30 Minutes (Recommended)</option>
-                    <option value="60_MIN">Every 60 Minutes (Hourly)</option>
-                    <option value="2_HOURS">Every 2 Hours</option>
+                    <option value="15_MIN">{ui("Every 15 Minutes")}</option>
+                    <option value="30_MIN">{ui("Every 30 Minutes (Recommended)")}</option>
+                    <option value="60_MIN">{ui("Every 60 Minutes (Hourly)")}</option>
+                    <option value="2_HOURS">{ui("Every 2 Hours")}</option>
                   </select>
                 </div>
 
                 <div className="p-3 rounded-xl bg-white dark:bg-[#151E2D] border border-slate-200 dark:border-[#29364A] flex items-center justify-between mt-4">
                   <div>
-                    <span className="font-bold text-slate-900 dark:text-white block">Email Intelligence Briefs</span>
-                    <span className="text-[11px] text-slate-400 dark:text-[#94A3B8]">Consolidated analytical reports to campaign leadership</span>
+                    <span className="font-bold text-slate-900 dark:text-white block">{ui("Email Intelligence Briefs")}</span>
+                    <span className="text-[11px] text-slate-400 dark:text-[#94A3B8]">{ui("Consolidated analytical reports to campaign leadership")}</span>
                   </div>
                   <input
                     type="checkbox"
@@ -1460,17 +1462,17 @@ export function LivePollingView() {
                 </div>
 
                 <div>
-                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Email Broadcast Frequency</label>
+                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">{ui("Email Broadcast Frequency")}</label>
                   <select
                     value={emailFrequency}
                     disabled={!emailEnabled}
                     onChange={(e) => setEmailFrequency(e.target.value as any)}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-[#29364A] bg-white dark:bg-[#151E2D] text-slate-800 dark:text-white font-semibold"
                   >
-                    <option value="15_MIN">Every 15 Minutes</option>
-                    <option value="30_MIN">Every 30 Minutes</option>
-                    <option value="60_MIN">Every 60 Minutes (Recommended)</option>
-                    <option value="2_HOURS">Every 2 Hours</option>
+                    <option value="15_MIN">{ui("Every 15 Minutes")}</option>
+                    <option value="30_MIN">{ui("Every 30 Minutes")}</option>
+                    <option value="60_MIN">{ui("Every 60 Minutes (Recommended)")}</option>
+                    <option value="2_HOURS">{ui("Every 2 Hours")}</option>
                   </select>
                 </div>
               </div>
@@ -1481,7 +1483,7 @@ export function LivePollingView() {
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <h3 className="font-bold text-slate-800 dark:text-slate-200 text-xs uppercase tracking-wider flex items-center gap-1.5">
                   <Users className="w-4 h-4 text-emerald-500" />
-                  <span>Notification Recipients &amp; User Selection</span>
+                  <span>{ui("Notification Recipients & User Selection")}</span>
                 </h3>
 
                 <label className="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer select-none">
@@ -1491,7 +1493,7 @@ export function LivePollingView() {
                     onChange={(e) => handleToggleSelectAllUsers(e.target.checked)}
                     className="w-3.5 h-3.5 rounded text-[#635BFF] cursor-pointer"
                   />
-                  <span>Select All Users ({totalUsersPoolCount.toLocaleString()})</span>
+                  <span>{ui("Select All Users (")}{totalUsersPoolCount.toLocaleString()})</span>
                 </label>
               </div>
 
@@ -1504,9 +1506,9 @@ export function LivePollingView() {
                   className="mt-0.5 w-3.5 h-3.5 rounded text-[#635BFF] cursor-pointer"
                 />
                 <div>
-                  <span className="font-bold text-slate-900 dark:text-white block">Candidate Account (1)</span>
+                  <span className="font-bold text-slate-900 dark:text-white block">{ui("Candidate Account (1)")}</span>
                   <span className="text-[11px] text-slate-500 dark:text-[#94A3B8]">
-                    Candidate Portal Admin — Receives overall constituency summary, alerts &amp; closing reports
+                    {ui("Candidate Portal Admin — Receives overall constituency summary, alerts & closing reports")}
                   </span>
                 </div>
               </label>
@@ -1521,7 +1523,7 @@ export function LivePollingView() {
                     className="w-3.5 h-3.5 rounded text-[#635BFF] cursor-pointer"
                   />
                   <span className="font-bold text-slate-900 dark:text-white">
-                    Karyakarta Users Under Candidate ({totalKaryakartaPoolCount.toLocaleString()} Total)
+                    {ui("Karyakarta Users Under Candidate (")}{totalKaryakartaPoolCount.toLocaleString()} {ui("Total)")}
                   </span>
                 </label>
 
@@ -1530,7 +1532,7 @@ export function LivePollingView() {
                   <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
-                    placeholder="Search karyakarta by name or booth #..."
+                    placeholder={ui("Search karyakarta by name or booth #...")}
                     value={recipientSearch}
                     onChange={(e) => setRecipientSearch(e.target.value)}
                     className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-slate-800 dark:text-white text-xs placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#635BFF]"
@@ -1548,7 +1550,7 @@ export function LivePollingView() {
                         : "bg-slate-50 dark:bg-[#0B101A] text-slate-600 dark:text-slate-400 border-slate-200 dark:border-[#29364A] hover:text-slate-900"
                     }`}
                   >
-                    All Karyakartas ({totalKaryakartaPoolCount.toLocaleString()})
+                    {ui("All Karyakartas (")}{totalKaryakartaPoolCount.toLocaleString()})
                   </button>
                   <button
                     type="button"
@@ -1559,7 +1561,7 @@ export function LivePollingView() {
                         : "bg-slate-50 dark:bg-[#0B101A] text-slate-600 dark:text-slate-400 border-slate-200 dark:border-[#29364A] hover:text-slate-900"
                     }`}
                   >
-                    Active on Field ({activeFieldPoolCount.toLocaleString()})
+                    {ui("Active on Field (")}{activeFieldPoolCount.toLocaleString()})
                   </button>
                   <button
                     type="button"
@@ -1570,7 +1572,7 @@ export function LivePollingView() {
                         : "bg-slate-50 dark:bg-[#0B101A] text-slate-600 dark:text-slate-400 border-slate-200 dark:border-[#29364A] hover:text-slate-900"
                     }`}
                   >
-                    Selected ({selectedRecipientCountDisplay.toLocaleString()})
+                    {ui("Selected (")}{selectedRecipientCountDisplay.toLocaleString()})
                   </button>
                 </div>
 
@@ -1591,7 +1593,7 @@ export function LivePollingView() {
                             className="w-3.5 h-3.5 rounded text-[#635BFF] cursor-pointer shrink-0"
                           />
                           <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">
-                            {k.name} — Booth #{k.boothNumber}
+                            {k.name} {ui("— Booth #")}{k.boothNumber}
                           </span>
                         </div>
                         <span
@@ -1601,7 +1603,7 @@ export function LivePollingView() {
                               : "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400"
                           }`}
                         >
-                          {k.isOnline ? "Active" : "Offline"}
+                          {k.isOnline ? ui("Active") : ui("Offline")}
                         </span>
                       </label>
                     );
@@ -1609,7 +1611,7 @@ export function LivePollingView() {
 
                   {filteredRecipients.length === 0 && (
                     <p className="text-center text-[11px] text-slate-400 py-4">
-                      No karyakarta users match the current filter.
+                      {ui("No karyakarta users match the current filter.")}
                     </p>
                   )}
                 </div>
@@ -1617,7 +1619,7 @@ export function LivePollingView() {
 
               {/* Category Checkboxes */}
               <div className="pt-1">
-                <span className="font-bold text-slate-700 dark:text-slate-300 block mb-2">Subscribed Event Categories</span>
+                <span className="font-bold text-slate-700 dark:text-slate-300 block mb-2">{ui("Subscribed Event Categories")}</span>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
                   <label className="flex items-center gap-1.5 cursor-pointer text-slate-700 dark:text-[#94A3B8]">
                     <input
@@ -1626,7 +1628,7 @@ export function LivePollingView() {
                       onChange={(e) => setCategoryOverallTurnout(e.target.checked)}
                       className="rounded text-[#635BFF]"
                     />
-                    <span>Overall Turnout</span>
+                    <span>{ui("Overall Turnout")}</span>
                   </label>
                   <label className="flex items-center gap-1.5 cursor-pointer text-slate-700 dark:text-[#94A3B8]">
                     <input
@@ -1635,7 +1637,7 @@ export function LivePollingView() {
                       onChange={(e) => setCategoryBoothWise(e.target.checked)}
                       className="rounded text-[#635BFF]"
                     />
-                    <span>Booth Updates</span>
+                    <span>{ui("Booth Updates")}</span>
                   </label>
                   <label className="flex items-center gap-1.5 cursor-pointer text-slate-700 dark:text-[#94A3B8]">
                     <input
@@ -1644,7 +1646,7 @@ export function LivePollingView() {
                       onChange={(e) => setCategoryLowTurnoutAlerts(e.target.checked)}
                       className="rounded text-[#635BFF]"
                     />
-                    <span>Low Turnout Alerts</span>
+                    <span>{ui("Low Turnout Alerts")}</span>
                   </label>
                   <label className="flex items-center gap-1.5 cursor-pointer text-slate-700 dark:text-[#94A3B8]">
                     <input
@@ -1653,7 +1655,7 @@ export function LivePollingView() {
                       onChange={(e) => setCategoryCriticalGrievances(e.target.checked)}
                       className="rounded text-[#635BFF]"
                     />
-                    <span>Critical Incidents</span>
+                    <span>{ui("Critical Incidents")}</span>
                   </label>
                   <label className="flex items-center gap-1.5 cursor-pointer text-slate-700 dark:text-[#94A3B8]">
                     <input
@@ -1662,7 +1664,7 @@ export function LivePollingView() {
                       onChange={(e) => setCategoryFinalReport(e.target.checked)}
                       className="rounded text-[#635BFF]"
                     />
-                    <span>Final Closing Report</span>
+                    <span>{ui("Final Closing Report")}</span>
                   </label>
                 </div>
               </div>
@@ -1674,7 +1676,7 @@ export function LivePollingView() {
               onClick={handleSaveNotificationSettings}
               className="px-5 py-2.5 bg-[#635BFF] hover:bg-[#5249EC] text-white font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer"
             >
-              Save Notification Configuration
+              {ui("Save Notification Configuration")}
             </button>
           </div>
         </div>
@@ -1690,11 +1692,11 @@ export function LivePollingView() {
               <div className="flex items-center gap-2">
                 <History className="w-5 h-5 text-purple-600 dark:text-[#B892FF]" />
                 <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
-                  Statutory Election History Archive
+                  {ui("Statutory Election History Archive")}
                 </h2>
               </div>
               <p className="text-xs text-slate-500 dark:text-[#94A3B8] mt-1">
-                Completed election live polling sessions are preserved in read-only audit mode with immutable turnout records.
+                {ui("Completed election live polling sessions are preserved in read-only audit mode with immutable turnout records.")}
               </p>
             </div>
 
@@ -1703,7 +1705,7 @@ export function LivePollingView() {
               className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer"
             >
               <FileSpreadsheet className="w-4 h-4" />
-              <span>Export Historical Dataset (XLSX)</span>
+              <span>{ui("Export Historical Dataset (XLSX)")}</span>
             </button>
           </div>
 
@@ -1716,43 +1718,43 @@ export function LivePollingView() {
               >
                 <div className="flex items-center justify-between">
                   <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-50 dark:bg-[#2A1B4E] text-purple-700 dark:text-[#B892FF] border border-purple-200 dark:border-[#49307E]">
-                    {hist.type}
+                    {ui(hist.type)}
                   </span>
-                  <span className="text-xs font-mono font-bold text-slate-400 dark:text-[#94A3B8]">{hist.date}</span>
+                  <span className="text-xs font-mono font-bold text-slate-400 dark:text-[#94A3B8]">{ui(hist.date)}</span>
                 </div>
 
-                <h3 className="font-bold text-slate-900 dark:text-white text-sm">{hist.title}</h3>
+                <h3 className="font-bold text-slate-900 dark:text-white text-sm">{ui(hist.title)}</h3>
 
                 <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0B101A] border border-slate-200/70 dark:border-[#1E293B] space-y-1.5 text-xs">
                   <div className="flex justify-between">
-                    <span className="text-slate-500 dark:text-[#94A3B8]">Final Turnout:</span>
+                    <span className="text-slate-500 dark:text-[#94A3B8]">{ui("Final Turnout:")}</span>
                     <strong className="text-indigo-600 dark:text-[#818CF8]">{hist.finalPercentage}%</strong>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-slate-500 dark:text-[#94A3B8]">Votes Cast:</span>
+                    <span className="text-slate-500 dark:text-[#94A3B8]">{ui("Votes Cast:")}</span>
                     <strong className="text-slate-800 dark:text-white">
                       {hist.votesCast.toLocaleString()} / {hist.registeredVoters.toLocaleString()}
                     </strong>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-slate-500 dark:text-[#94A3B8]">Total Booths:</span>
-                    <strong className="text-slate-800 dark:text-white">{hist.totalBooths} Polling Stations</strong>
+                    <span className="text-slate-500 dark:text-[#94A3B8]">{ui("Total Booths:")}</span>
+                    <strong className="text-slate-800 dark:text-white">{hist.totalBooths} {ui("Polling Stations")}</strong>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-slate-500 dark:text-[#94A3B8]">Outcome Margin:</span>
-                    <strong className="text-emerald-600 dark:text-emerald-400">{hist.winnerMargin}</strong>
+                    <span className="text-slate-500 dark:text-[#94A3B8]">{ui("Outcome Margin:")}</span>
+                    <strong className="text-emerald-600 dark:text-emerald-400">{ui(hist.winnerMargin)}</strong>
                   </div>
                 </div>
 
                 <div className="flex items-center justify-between pt-1">
                   <span className="text-[11px] text-slate-400 dark:text-[#64748B]">
-                    {hist.notificationLogsCount} Dispatch Logs
+                    {hist.notificationLogsCount} {ui("Dispatch Logs")}
                   </span>
                   <button
                     onClick={() => setSelectedHistoricalElection(hist)}
                     className="inline-flex items-center gap-1 text-xs font-bold text-indigo-600 dark:text-[#818CF8] hover:underline cursor-pointer"
                   >
-                    <span>View Dossier</span>
+                    <span>{ui("View Dossier")}</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
@@ -1770,7 +1772,7 @@ export function LivePollingView() {
                       {selectedHistoricalElection.title}
                     </h3>
                     <p className="text-xs text-slate-400 dark:text-[#94A3B8]">
-                      Concluded: {selectedHistoricalElection.date} • Read-Only Preserved Archive
+                      {ui("Concluded:")} {selectedHistoricalElection.date} {ui("• Read-Only Preserved Archive")}
                     </p>
                   </div>
                   <button
@@ -1783,25 +1785,25 @@ export function LivePollingView() {
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                   <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0B101A] border border-slate-200 dark:border-[#1E293B] text-center">
-                    <span className="text-slate-400 dark:text-[#94A3B8] block text-[10px]">Turnout</span>
+                    <span className="text-slate-400 dark:text-[#94A3B8] block text-[10px]">{ui("Turnout")}</span>
                     <span className="text-lg font-black text-indigo-600 dark:text-[#818CF8]">
                       {selectedHistoricalElection.finalPercentage}%
                     </span>
                   </div>
                   <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0B101A] border border-slate-200 dark:border-[#1E293B] text-center">
-                    <span className="text-slate-400 dark:text-[#94A3B8] block text-[10px]">Votes Cast</span>
+                    <span className="text-slate-400 dark:text-[#94A3B8] block text-[10px]">{ui("Votes Cast")}</span>
                     <span className="text-lg font-black text-emerald-600 dark:text-emerald-400">
                       {selectedHistoricalElection.votesCast.toLocaleString()}
                     </span>
                   </div>
                   <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0B101A] border border-slate-200 dark:border-[#1E293B] text-center">
-                    <span className="text-slate-400 dark:text-[#94A3B8] block text-[10px]">Total Booths</span>
+                    <span className="text-slate-400 dark:text-[#94A3B8] block text-[10px]">{ui("Total Booths")}</span>
                     <span className="text-lg font-black text-purple-600 dark:text-[#B892FF]">
                       {selectedHistoricalElection.totalBooths}
                     </span>
                   </div>
                   <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0B101A] border border-slate-200 dark:border-[#1E293B] text-center">
-                    <span className="text-slate-400 dark:text-[#94A3B8] block text-[10px]">Margin</span>
+                    <span className="text-slate-400 dark:text-[#94A3B8] block text-[10px]">{ui("Margin")}</span>
                     <span className="text-sm font-black text-emerald-600 dark:text-emerald-400">
                       {selectedHistoricalElection.winnerMargin}
                     </span>
@@ -1809,7 +1811,7 @@ export function LivePollingView() {
                 </div>
 
                 <div className="p-3 rounded-xl bg-blue-50/50 dark:bg-[#0B101A] border border-blue-200 dark:border-[#1E293B] text-xs text-slate-700 dark:text-[#94A3B8]">
-                  Historical turnout records are locked for statutory ECI compliance. All individual voter stamps and notification logs remain preserved.
+                  {ui("Historical turnout records are locked for statutory ECI compliance. All individual voter stamps and notification logs remain preserved.")}
                 </div>
 
                 <div className="flex items-center justify-end gap-2 pt-2">
@@ -1817,13 +1819,13 @@ export function LivePollingView() {
                     onClick={() => handleExportData("PDF")}
                     className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-[#29364A] text-xs font-bold text-slate-700 dark:text-[#F8FAFC] hover:bg-slate-50 dark:hover:bg-[#1B2638] cursor-pointer"
                   >
-                    Download Dossier (PDF)
+                    {ui("Download Dossier (PDF)")}
                   </button>
                   <button
                     onClick={() => setSelectedHistoricalElection(null)}
                     className="px-4 py-1.5 rounded-xl bg-[#635BFF] text-white text-xs font-bold shadow-xs cursor-pointer"
                   >
-                    Close
+                    {ui("Close")}
                   </button>
                 </div>
               </div>
@@ -1842,10 +1844,10 @@ export function LivePollingView() {
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-[#29364A] pb-3">
               <div>
                 <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
-                  Send Low Crowd Mobilization Alert — Booth #{mobilizeBooth.boothNumber}
+                  {ui("Send Low Crowd Mobilization Alert — Booth #")}{mobilizeBooth.boothNumber}
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-[#94A3B8]">
-                  {mobilizeBooth.boothName} • Est. wait ~{mobilizeBooth.waitMins} mins
+                  {mobilizeBooth.boothName} {ui("• Est. wait ~")}{mobilizeBooth.waitMins} {ui("mins")}
                 </p>
               </div>
               <button
@@ -1860,7 +1862,7 @@ export function LivePollingView() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div>
                 <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
-                  Target Audience
+                  {ui("Target Audience")}
                 </label>
                 <select
                   value={mobilizeSegment}
@@ -1868,31 +1870,31 @@ export function LivePollingView() {
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] font-semibold"
                 >
                   <option value="ALL_UNVOTED">
-                    All Unvoted Voters ({mobilizeBooth.unvotedCount})
+                    {ui("All Unvoted Voters (")}{mobilizeBooth.unvotedCount})
                   </option>
                   <option value="SUPPORTERS_ONLY">
-                    Supporters Only ({mobilizeBooth.unvotedSupportersCount})
+                    {ui("Supporters Only (")}{mobilizeBooth.unvotedSupportersCount})
                   </option>
                 </select>
               </div>
               <div>
                 <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
-                  Dispatch Channel
+                  {ui("Dispatch Channel")}
                 </label>
                 <select
                   value={mobilizeChannel}
                   onChange={(e) => setMobilizeChannel(e.target.value as any)}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] font-semibold"
                 >
-                  <option value="WHATSAPP">WhatsApp Broadcast</option>
-                  <option value="SMS">SMS Alert Gateway</option>
+                  <option value="WHATSAPP">{ui("WhatsApp Broadcast")}</option>
+                  <option value="SMS">{ui("SMS Alert Gateway")}</option>
                 </select>
               </div>
             </div>
 
             <div className="text-xs">
               <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
-                Customizable Alert Message
+                {ui("Customizable Alert Message")}
               </label>
               <textarea
                 required
@@ -1909,7 +1911,7 @@ export function LivePollingView() {
                 onClick={() => setMobilizeBooth(null)}
                 className="px-4 py-2 rounded-xl border border-slate-200 dark:border-[#29364A] text-xs font-bold cursor-pointer"
               >
-                Cancel
+                {ui("Cancel")}
               </button>
               <button
                 type="submit"
@@ -1917,7 +1919,7 @@ export function LivePollingView() {
                 className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5"
               >
                 <Bell className="w-3.5 h-3.5" />
-                <span>{isSendingMobilization ? "Dispatching..." : "Confirm & Dispatch Alert"}</span>
+                <span>{isSendingMobilization ? ui("Dispatching...") : ui("Confirm & Dispatch Alert")}</span>
               </button>
             </div>
           </form>

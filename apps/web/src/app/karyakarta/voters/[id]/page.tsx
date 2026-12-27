@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState, useMemo, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
@@ -19,6 +20,7 @@ import { CentralVoterProfile } from "@/karyakarta/components/voters/central-vote
 import { IndividualSurveyModal } from "@/karyakarta/components/surveys/individual-survey-modal";
 
 export default function VoterProfileDeepLinkPage() {
+  const ui = useUiText("karyakarta");
   const params = useParams();
   const router = useRouter();
   const { assignedBooths } = useKaryakartaAuth();
@@ -85,7 +87,7 @@ export default function VoterProfileDeepLinkPage() {
     setVoters((prev) => prev.map((v) => (map.has(v.id) ? map.get(v.id)! : v)));
   };
 
-  if (loading) return <p role="status" className="p-5 text-sm">Loading voter profile?</p>;
+  if (loading) return <p role="status" className="p-5 text-sm">{ui("Loading voter profile?")}</p>;
   if (error) return <p role="alert" className="p-5 text-sm text-red-600">{error}</p>;
 
   if (!matchedVoter) {
@@ -94,16 +96,16 @@ export default function VoterProfileDeepLinkPage() {
         <div className="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto">
           <AlertCircle className="w-6 h-6" />
         </div>
-        <h2 className="text-lg font-bold text-slate-900 dark:text-white">Voter Record Not Found</h2>
+        <h2 className="text-lg font-bold text-slate-900 dark:text-white">{ui("Voter Record Not Found")}</h2>
         <p className="text-xs text-slate-500">
-          No voter matches ID or EPIC <code className="font-mono font-bold text-slate-800">{voterId}</code>.
+          {ui("No voter matches ID or EPIC")} <code className="font-mono font-bold text-slate-800">{voterId}</code>.
         </p>
         <Link
           href="/karyakarta/search-voter"
           className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#2087FE] text-white font-bold text-xs"
         >
           <Search className="w-3.5 h-3.5" />
-          <span>Back to Voter Search</span>
+          <span>{ui("Back to Voter Search")}</span>
         </Link>
       </div>
     );
@@ -115,16 +117,16 @@ export default function VoterProfileDeepLinkPage() {
         <div className="w-12 h-12 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
           <AlertCircle className="w-6 h-6" />
         </div>
-        <h2 className="text-lg font-bold text-slate-900 dark:text-white">Access Restricted</h2>
+        <h2 className="text-lg font-bold text-slate-900 dark:text-white">{ui("Access Restricted")}</h2>
         <p className="text-xs text-slate-500">
-          This voter belongs to Booth <strong>{matchedVoter.boothNumber}</strong>, which is not in your allocated field booths ({assignedBooths?.join(", ")}).
+          {ui("This voter belongs to Booth")} <strong>{matchedVoter.boothNumber}</strong>{ui(", which is not in your allocated field booths (")}{assignedBooths?.join(", ")}).
         </p>
         <Link
           href="/karyakarta/dashboard"
           className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-800 text-white font-bold text-xs"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Return to Dashboard</span>
+          <span>{ui("Return to Dashboard")}</span>
         </Link>
       </div>
     );
@@ -138,7 +140,7 @@ export default function VoterProfileDeepLinkPage() {
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>Back</span>
+          <span>{ui("Back")}</span>
         </button>
       </div>
 

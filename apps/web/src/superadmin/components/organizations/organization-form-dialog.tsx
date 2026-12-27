@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState, useEffect } from "react";
 import { Lock, ShieldCheck } from "lucide-react";
 import { Dialog } from "../ui/dialog";
@@ -70,6 +71,7 @@ export function OrganizationFormDialog({
   organizationToEdit,
   onSave,
 }: OrganizationFormDialogProps) {
+  const ui = useUiText("superadmin");
   const isEditing = Boolean(organizationToEdit);
   const isWhatsAppLocked = Boolean(
     organizationToEdit &&
@@ -248,17 +250,17 @@ export function OrganizationFormDialog({
     <Dialog
       isOpen={isOpen}
       onClose={onClose}
-      title={isEditing ? "Edit Organization" : "Create New Organization"}
+      title={isEditing ? ui("Edit Organization") : ui("Create New Organization")}
       description={
         isEditing
-          ? "Update details, quota capacity, and administrative properties."
-          : "Provision a new campaign tenant, assign candidate link, and configure quotas."
+          ? ui("Update details, quota capacity, and administrative properties.")
+          : ui("Provision a new campaign tenant, assign candidate link, and configure quotas.")
       }
       maxWidth="xl"
       footer={
         <div className="flex items-center justify-end gap-2.5">
           <Button variant="outline" size="sm" onClick={onClose} disabled={isSubmitting}>
-            Cancel
+            {ui("Cancel")}
           </Button>
           <Button
             variant="primary"
@@ -266,7 +268,7 @@ export function OrganizationFormDialog({
             onClick={handleSubmit}
             isLoading={isSubmitting}
           >
-            {isEditing ? "Save Changes" : "Create Organization"}
+            {isEditing ? ui("Save Changes") : ui("Create Organization")}
           </Button>
         </div>
       }
@@ -275,47 +277,47 @@ export function OrganizationFormDialog({
         {/* Section 1: Entity Identity */}
         <div className="space-y-3 pb-3 border-b border-slate-200 dark:border-[#0e3554]">
           <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#94A3B8]">
-            1. Identity & Classification
+            {ui("1. Identity & Classification")}
           </h4>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Input
-              label="Organization Name"
+              label={ui("Organization Name")}
               required
               value={name}
               onChange={(e) => handleNameChange(e.target.value)}
-              placeholder="e.g., Patil Campaign Office - Pune"
+              placeholder={ui("e.g., Patil Campaign Office - Pune")}
               error={errors.name}
             />
             <div>
               <Input
-                label="URL Slug (Tenant Key)"
+                label={ui("URL Slug (Tenant Key)")}
                 required
                 value={slug}
                 onChange={(e) => {
                   setSlugTouched(true);
                   setSlug(e.target.value);
                 }}
-                placeholder="patil-campaign-pune"
+                placeholder={ui("patil-campaign-pune")}
                 error={errors.slug}
-                helperText="Unique identifier used for subdomains and API routing."
+                helperText={ui("Unique identifier used for subdomains and API routing.")}
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Select
-              label="Organization Type"
+              label={ui("Organization Type")}
               value={orgType}
               onChange={(e) => setOrgType(e.target.value as OrganizationType)}
               options={ORG_TYPES}
             />
             <Input
-              label="Associated Candidate"
+              label={ui("Associated Candidate")}
               required
               value={associatedCandidateName}
               onChange={(e) => setAssociatedCandidateName(e.target.value)}
-              placeholder="e.g., Rameshwar Patil"
+              placeholder={ui("e.g., Rameshwar Patil")}
               error={errors.associatedCandidateName}
             />
           </div>
@@ -325,11 +327,11 @@ export function OrganizationFormDialog({
         <div className="space-y-3 pb-3 border-b border-slate-200 dark:border-[#0e3554]">
           <div className="flex items-center justify-between">
             <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#94A3B8]">
-              2. Client Contact Details &amp; WhatsApp Integration
+              {ui("2. Client Contact Details & WhatsApp Integration")}
             </h4>
             {isWhatsAppLocked && (
               <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                <Lock className="w-3 h-3" /> Immutable WhatsApp Integration
+                <Lock className="w-3 h-3" /> {ui("Immutable WhatsApp Integration")}
               </span>
             )}
           </div>
@@ -338,9 +340,9 @@ export function OrganizationFormDialog({
             <div className="flex items-start gap-2.5 p-3 rounded-lg bg-blue-50/70 dark:bg-[#072439] border border-blue-200 dark:border-[#0e3554] text-xs text-slate-600 dark:text-slate-300">
               <ShieldCheck className="w-4 h-4 text-[#2087FE] shrink-0 mt-0.5" />
               <div className="space-y-0.5">
-                <span className="font-semibold text-slate-900 dark:text-white">Permanent WhatsApp Binding Active</span>
+                <span className="font-semibold text-slate-900 dark:text-white">{ui("Permanent WhatsApp Binding Active")}</span>
                 <p className="text-[11px] text-slate-500 dark:text-[#94A3B8]">
-                  Once an organization is provisioned and linked to an account package / WhatsApp API for automated broadcasts, the contact phone cannot be altered or reassigned.
+                  {ui("Once an organization is provisioned and linked to an account package / WhatsApp API for automated broadcasts, the contact phone cannot be altered or reassigned.")}
                 </p>
               </div>
             </div>
@@ -348,16 +350,16 @@ export function OrganizationFormDialog({
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <Input
-              label="Primary Contact Person"
+              label={ui("Primary Contact Person")}
               required
               value={clientContactName}
               onChange={(e) => setClientContactName(e.target.value)}
-              placeholder="Full name"
+              placeholder={ui("Full name")}
               error={errors.clientContactName}
             />
             <div>
               <Input
-                label="Contact Phone / WhatsApp"
+                label={ui("Contact Phone / WhatsApp")}
                 required
                 value={clientPhone}
                 onChange={(e) => setClientPhone(e.target.value)}
@@ -372,12 +374,12 @@ export function OrganizationFormDialog({
               />
             </div>
             <Input
-              label="Contact Email"
+              label={ui("Contact Email")}
               type="email"
               required
               value={clientEmail}
               onChange={(e) => setClientEmail(e.target.value)}
-              placeholder="contact@campaign.in"
+              placeholder={ui("contact@campaign.in")}
               error={errors.clientEmail}
             />
           </div>
@@ -386,41 +388,41 @@ export function OrganizationFormDialog({
         {/* Section 3: Electoral Jurisdiction */}
         <div className="space-y-3 pb-3 border-b border-slate-200 dark:border-[#0e3554]">
           <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#94A3B8]">
-            3. Electoral Jurisdiction
+            {ui("3. Electoral Jurisdiction")}
           </h4>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Select
-              label="Election Type"
+              label={ui("Election Type")}
               value={electionType}
               onChange={(e) => setElectionType(e.target.value as ElectionType)}
               options={ELECTION_TYPES}
             />
             <Input
-              label="Constituency Name"
+              label={ui("Constituency Name")}
               required
               value={constituencyName}
               onChange={(e) => setConstituencyName(e.target.value)}
-              placeholder="e.g., Pune Cantonment (AC-214)"
+              placeholder={ui("e.g., Pune Cantonment (AC-214)")}
               error={errors.constituencyName}
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <Input
-              label="State"
+              label={ui("State")}
               value={state}
               onChange={(e) => setState(e.target.value)}
-              placeholder="Maharashtra"
+              placeholder={ui("Maharashtra")}
             />
             <Select
-              label="District"
+              label={ui("District")}
               value={district}
               onChange={(e) => setDistrict(e.target.value)}
               options={MAHARASHTRA_DISTRICTS.map((d) => ({ value: d, label: d }))}
             />
             <Input
-              label="Scheduled Polling Date"
+              label={ui("Scheduled Polling Date")}
               type="date"
               value={pollingDate}
               onChange={(e) => setPollingDate(e.target.value)}
@@ -431,34 +433,34 @@ export function OrganizationFormDialog({
         {/* Section 4: Commercial Plan & Quotas */}
         <div className="space-y-3">
           <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#94A3B8]">
-            4. Subscription & System Quotas
+            {ui("4. Subscription & System Quotas")}
           </h4>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Select
-              label="Subscription Plan"
+              label={ui("Subscription Plan")}
               value={planType}
               onChange={(e) => setPlanType(e.target.value as OrganizationPlanType)}
               options={PLAN_TYPES}
             />
             <Input
-              label="Maximum Worker Seats"
+              label={ui("Maximum Worker Seats")}
               type="number"
               min={5}
               max={500}
               value={maxWorkersLimit}
               onChange={(e) => setMaxWorkersLimit(Number(e.target.value))}
-              helperText="Field volunteer & booth manager accounts allowed."
+              helperText={ui("Field volunteer & booth manager accounts allowed.")}
             />
           </div>
 
           <div className="p-3.5 rounded-lg border border-slate-200 dark:border-[#0e3554] bg-slate-50/50 dark:bg-[#072439]/60 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
             <div>
               <div className="text-xs font-semibold text-slate-800 dark:text-[#F5F6F6]">
-                INDIATA AI Intelligence Mode
+                {ui("INDIATA AI Intelligence Mode")}
               </div>
               <p className="text-[11px] text-slate-500 dark:text-[#94A3B8]">
-                Enables LLM-assisted booth sentiment synthesis, speech drafting, and voter query triage.
+                {ui("Enables LLM-assisted booth sentiment synthesis, speech drafting, and voter query triage.")}
               </p>
             </div>
             <div className="flex items-center gap-3">
@@ -469,7 +471,7 @@ export function OrganizationFormDialog({
               {hasAiMode && (
                 <div className="w-24">
                   <Input
-                    label="AI Seats"
+                    label={ui("AI Seats")}
                     type="number"
                     min={1}
                     max={50}
@@ -483,11 +485,11 @@ export function OrganizationFormDialog({
           </div>
 
           <Input
-            label="Distributor Partner (Optional)"
+            label={ui("Distributor Partner (Optional)")}
             value={distributorName}
             onChange={(e) => setDistributorName(e.target.value)}
-            placeholder="e.g., MahaMedia Political Solutions"
-            helperText="Leave empty if this organization is managed directly by Super Admin."
+            placeholder={ui("e.g., MahaMedia Political Solutions")}
+            helperText={ui("Leave empty if this organization is managed directly by Super Admin.")}
           />
         </div>
       </form>

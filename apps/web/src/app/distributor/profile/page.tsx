@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useEffect, useState } from "react";
 import { MapPin, LogOut, Landmark, CheckCircle2, AlertCircle } from "lucide-react";
 import { DistributorLayout } from "../../../distributor/components/distributor-layout";
@@ -10,6 +11,7 @@ import { apiFetch } from "@/lib/api-client";
 import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";
 
 export default function DistributorProfilePage() {
+  const ui = useUiText("distributor");
   const { distributor, logout } = useDistributorAuth();
 
   const [profileExtra, setProfileExtra] = useState<any>(null);
@@ -78,8 +80,8 @@ export default function DistributorProfilePage() {
 
   return (
     <DistributorLayout
-      title="Distributor Profile & Security Credentials"
-      subtitle="Manage partner details, eKYC status, payout bank account, and password"
+      title={ui("Distributor Profile & Security Credentials")}
+      subtitle={ui("Manage partner details, eKYC status, payout bank account, and password")}
     >
       <div className="space-y-6 max-w-4xl mx-auto">
         {/* Banner */}
@@ -92,12 +94,12 @@ export default function DistributorProfilePage() {
               <div className="flex items-center gap-2 flex-wrap">
                 <h2 className="text-lg font-bold text-slate-900 dark:text-[#F8FAFC]">{displayName}</h2>
                 <Badge variant="success" size="md">
-                  {distributor?.status || "APPROVED_ACTIVE"}
+                  {distributor?.status || ui("APPROVED_ACTIVE")}
                 </Badge>
               </div>
               <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500 dark:text-[#94A3B8] mt-1">
                 <span className="font-mono font-bold text-blue-600 dark:text-[#38BDF8]">
-                  ID: {profileExtra?.applicationId || distributor?.distributorCode || "DIS-101"}
+                  {ui("ID:")} {profileExtra?.applicationId || distributor?.distributorCode || ui("DIS-101")}
                 </span>
                 <span>•</span>
                 <span className="flex items-center gap-1">
@@ -105,13 +107,13 @@ export default function DistributorProfilePage() {
                   <span>
                     {profileExtra?.cityTaluka && profileExtra?.state
                       ? `${profileExtra.cityTaluka}, ${profileExtra.state}`
-                      : distributor?.territory || "Maharashtra"}
+                      : distributor?.territory || ui("Maharashtra")}
                   </span>
                 </span>
                 {profileExtra?.maskedAadhaar && (
                   <>
                     <span>•</span>
-                    <span className="font-mono">Aadhaar: {profileExtra.maskedAadhaar}</span>
+                    <span className="font-mono">{ui("Aadhaar:")} {profileExtra.maskedAadhaar}</span>
                   </>
                 )}
               </div>
@@ -123,23 +125,23 @@ export default function DistributorProfilePage() {
             className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-50 border border-rose-200 transition cursor-pointer"
           >
             <LogOut className="w-4 h-4" />
-            <span>Sign Out Session</span>
+            <span>{ui("Sign Out Session")}</span>
           </button>
         </div>
 
         {/* Partner Records */}
         <div className="bg-white dark:bg-[#151E2D] rounded-3xl p-6 border border-slate-200 dark:border-[#29364A] shadow-xs space-y-4">
           <h3 className="text-sm font-bold text-slate-900 dark:text-[#F8FAFC] pb-2 border-b border-slate-100 dark:border-[#29364A]">
-            {isIndividual ? "Individual Distributor Records" : "Partner Records"}
+            {isIndividual ? ui("Individual Distributor Records") : ui("Partner Records")}
           </h3>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
             <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0B101A] border border-slate-200/80 dark:border-[#29364A]">
-              <span className="text-slate-500">Full Name:</span>
+              <span className="text-slate-500">{ui("Full Name:")}</span>
               <div className="font-bold text-slate-900 dark:text-[#F8FAFC] text-sm mt-0.5">{displayName}</div>
             </div>
             <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0B101A] border border-slate-200/80 dark:border-[#29364A]">
-              <span className="text-slate-500">Location:</span>
+              <span className="text-slate-500">{ui("Location:")}</span>
               <div className="font-bold text-slate-900 dark:text-[#F8FAFC] text-sm mt-0.5">
                 {[profileExtra?.cityTaluka, profileExtra?.district, profileExtra?.state].filter(Boolean).join(", ") ||
                   distributor?.territory ||
@@ -147,13 +149,13 @@ export default function DistributorProfilePage() {
               </div>
             </div>
             <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0B101A] border border-slate-200/80 dark:border-[#29364A]">
-              <span className="text-slate-500">Registered Email:</span>
+              <span className="text-slate-500">{ui("Registered Email:")}</span>
               <div className="font-bold text-slate-900 dark:text-[#F8FAFC] text-sm mt-0.5">
                 {profileExtra?.email || distributor?.email}
               </div>
             </div>
             <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0B101A] border border-slate-200/80 dark:border-[#29364A]">
-              <span className="text-slate-500">Registered Mobile:</span>
+              <span className="text-slate-500">{ui("Registered Mobile:")}</span>
               <div className="font-bold font-mono text-slate-900 dark:text-[#F8FAFC] text-sm mt-0.5">
                 {profileExtra?.phone || distributor?.phone}
               </div>
@@ -169,7 +171,7 @@ export default function DistributorProfilePage() {
           <div className="flex items-center gap-2 border-b border-slate-100 dark:border-[#29364A] pb-2">
             <Landmark className="w-4 h-4 text-[#2087FE]" />
             <h3 className="text-sm font-bold text-slate-900 dark:text-[#F8FAFC]">
-              Payout Bank Details
+              {ui("Payout Bank Details")}
             </h3>
           </div>
 
@@ -189,49 +191,49 @@ export default function DistributorProfilePage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
             <div>
               <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
-                Account Holder Name
+                {ui("Account Holder Name")}
               </label>
               <input
                 type="text"
                 value={bankAccountName}
                 onChange={(e) => setBankAccountName(e.target.value)}
-                placeholder="Account Holder Name"
+                placeholder={ui("Account Holder Name")}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
               />
             </div>
             <div>
               <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
-                Bank Name
+                {ui("Bank Name")}
               </label>
               <input
                 type="text"
                 value={bankName}
                 onChange={(e) => setBankName(e.target.value)}
-                placeholder="e.g., HDFC Bank"
+                placeholder={ui("e.g., HDFC Bank")}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
               />
             </div>
             <div>
               <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
-                Account Number
+                {ui("Account Number")}
               </label>
               <input
                 type="text"
                 value={bankAccountNumber}
                 onChange={(e) => setBankAccountNumber(e.target.value)}
-                placeholder="Bank Account Number"
+                placeholder={ui("Bank Account Number")}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-mono"
               />
             </div>
             <div>
               <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
-                IFSC Code
+                {ui("IFSC Code")}
               </label>
               <input
                 type="text"
                 value={bankIfsc}
                 onChange={(e) => setBankIfsc(e.target.value.toUpperCase())}
-                placeholder="HDFC0000123"
+                placeholder={ui("HDFC0000123")}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-mono uppercase"
               />
             </div>
@@ -243,7 +245,7 @@ export default function DistributorProfilePage() {
               disabled={savingBank}
               className="px-4 py-2 rounded-xl bg-[#2087FE] text-white text-xs font-bold hover:bg-blue-700 disabled:opacity-60 cursor-pointer"
             >
-              {savingBank ? "Saving Bank Details..." : "Save Payout Bank Details"}
+              {savingBank ? ui("Saving Bank Details...") : ui("Save Payout Bank Details")}
             </button>
           </div>
         </form>

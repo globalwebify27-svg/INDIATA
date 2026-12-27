@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState, useEffect } from "react";
 import { AlertCircle, X } from "lucide-react";
 import { useMasterFilterOptions } from "@/lib/master-options";
@@ -28,6 +29,7 @@ export function CreateTicketModal({
   voterName,
   onCreateTicket,
 }: CreateTicketModalProps) {
+  const ui = useUiText("voters");
   const { getActiveNames } = useMasterFilterOptions();
   const categories = getActiveNames("Grievance / Issue Category");
 
@@ -73,10 +75,10 @@ export function CreateTicketModal({
             <AlertCircle className="w-5 h-5 text-rose-600 dark:text-rose-400" />
             <div>
               <h3 className="font-black text-slate-900 dark:text-white text-base">
-                Create Grievance Ticket
+                {ui("Create Grievance Ticket")}
               </h3>
               <p className="text-[11px] text-slate-500">
-                For {voterName} • Dropdown synced from Filters &amp; Master Options
+                {ui("For")} {voterName} {ui("• Dropdown synced from Filters & Master Options")}
               </p>
             </div>
           </div>
@@ -93,7 +95,7 @@ export function CreateTicketModal({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                Issue Category
+                {ui("Issue Category")}
               </label>
               <select
                 value={category}
@@ -110,7 +112,7 @@ export function CreateTicketModal({
 
             <div>
               <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                Priority
+                {ui("Priority")}
               </label>
               <select
                 value={priority}
@@ -119,17 +121,17 @@ export function CreateTicketModal({
                 }
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
               >
-                <option value="CRITICAL">CRITICAL</option>
-                <option value="HIGH">HIGH</option>
-                <option value="MEDIUM">MEDIUM</option>
-                <option value="LOW">LOW</option>
+                <option value="CRITICAL">{ui("CRITICAL")}</option>
+                <option value="HIGH">{ui("HIGH")}</option>
+                <option value="MEDIUM">{ui("MEDIUM")}</option>
+                <option value="LOW">{ui("LOW")}</option>
               </select>
             </div>
           </div>
 
           <div>
             <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-              Assigned Karyakarta / In-charge
+              {ui("Assigned Karyakarta / In-charge")}
             </label>
             <input
               type="text"
@@ -142,12 +144,12 @@ export function CreateTicketModal({
 
           <div>
             <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-              Issue Description
+              {ui("Issue Description")}
             </label>
             <textarea
               rows={3}
               required
-              placeholder="Low water pressure reported during morning supply hours..."
+              placeholder={ui("Low water pressure reported during morning supply hours...")}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -160,13 +162,13 @@ export function CreateTicketModal({
               onClick={onClose}
               className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-bold hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
             >
-              Cancel
+              {ui("Cancel")}
             </button>
             <button
               type="submit"
               className="px-5 py-2 rounded-xl bg-[#1D61E0] hover:bg-blue-700 text-white font-bold shadow-xs cursor-pointer"
             >
-              Create Ticket
+              {ui("Create Ticket")}
             </button>
           </div>
         </form>

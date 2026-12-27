@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState } from "react";
 import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";
 import {
@@ -36,6 +37,7 @@ interface ReportCard {
 }
 
 export default function ReportsPage() {
+  const ui = useUiText("karyakarta");
   const { user, assignedBooths } = useKaryakartaAuth();
   const { t } = useKaryakartaLanguage();
 
@@ -293,7 +295,7 @@ export default function ReportsPage() {
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12">
-      {!IS_DEV_PREVIEW && <p role="status" className="text-sm text-slate-500">Live report exports are unavailable for this portal.</p>}
+      {!IS_DEV_PREVIEW && <p role="status" className="text-sm text-slate-500">{ui("Live report exports are unavailable for this portal.")}</p>}
 
       {/* Toast */}
       {downloadSuccessToast && (
@@ -308,10 +310,10 @@ export default function ReportsPage() {
         <div>
           <div className="flex items-center gap-2 mb-1">
             <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-400">
-              Constituency Reports Desk
+              {ui("Constituency Reports Desk")}
             </span>
             <span className="text-xs text-slate-500 font-medium">
-              Candidate: {user?.candidateName || (IS_DEV_PREVIEW ? "Anand Shinde" : "—")}
+              {ui("Candidate:")} {user?.candidateName || (IS_DEV_PREVIEW ? "Anand Shinde" : "—")}
             </span>
           </div>
           <h1 className="text-2xl font-black text-slate-900 dark:text-white flex items-center gap-2">
@@ -319,7 +321,7 @@ export default function ReportsPage() {
             {t("reports.title", "Reports & Export Center")}
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Generate and export official CSV registers, doorstep survey summaries, and unvisited calling sheets formatted for MS Excel and physical field printing.
+            {ui("Generate and export official CSV registers, doorstep survey summaries, and unvisited calling sheets formatted for MS Excel and physical field printing.")}
           </p>
         </div>
 
@@ -331,10 +333,10 @@ export default function ReportsPage() {
             onChange={(e) => setSelectedBoothFilter(e.target.value)}
             className="bg-transparent text-xs font-bold text-slate-800 dark:text-slate-200 focus:outline-hidden"
           >
-            <option value="ALL">All Assigned Booths ({user?.assignedBooths?.join(", ") || "All"})</option>
+            <option value="ALL">{ui("All Assigned Booths (")}{user?.assignedBooths?.join(", ") || ui("All")})</option>
             {user?.assignedBooths?.map((b) => (
               <option key={b} value={b}>
-                Booth {b} Only
+                {ui("Booth")} {b} {ui("Only")}
               </option>
             ))}
           </select>
@@ -361,20 +363,20 @@ export default function ReportsPage() {
                 </div>
 
                 <h3 className="text-base font-bold text-slate-900 dark:text-white leading-tight">
-                  {report.title}
+                  {ui(report.title)}
                 </h3>
                 <div className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5">
                   {report.marathiTitle}
                 </div>
 
                 <p className="text-xs text-slate-600 dark:text-slate-400 mt-2.5 leading-relaxed">
-                  {report.description}
+                  {ui(report.description)}
                 </p>
               </div>
 
               <div className="pt-4 mt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
                 <span className="text-[11px] font-mono font-bold text-slate-400 uppercase">
-                  Format: {report.format}
+                  {ui("Format:")} {ui(report.format)}
                 </span>
 
                 <button
@@ -384,7 +386,7 @@ export default function ReportsPage() {
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl bg-[#2087fe] hover:bg-blue-600 text-white shadow-xs transition-transform active:scale-95"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  Download
+                  {ui("Download")}
                 </button>
               </div>
             </div>
@@ -396,9 +398,9 @@ export default function ReportsPage() {
       <div className="p-4 rounded-xl bg-blue-50/70 dark:bg-blue-950/40 border border-blue-200/80 dark:border-blue-900/60 text-xs text-blue-900 dark:text-blue-300 flex items-start gap-3">
         <Building className="w-5 h-5 shrink-0 text-blue-600 dark:text-blue-400 mt-0.5" />
         <div className="space-y-1">
-          <div className="font-bold">Multilingual Compatibility Guarantee:</div>
+          <div className="font-bold">{ui("Multilingual Compatibility Guarantee:")}</div>
           <p>
-            All generated reports embed the standard <strong>UTF-8 Byte Order Mark (BOM)</strong>. This guarantees that Devanagari script (Marathi and Hindi voter names and address fields) will open with crystal clear font rendering in Microsoft Excel, Google Sheets, and LibreOffice Calc without corrupted characters.
+            {ui("All generated reports embed the standard")} <strong>{ui("UTF-8 Byte Order Mark (BOM)")}</strong>{ui(". This guarantees that Devanagari script (Marathi and Hindi voter names and address fields) will open with crystal clear font rendering in Microsoft Excel, Google Sheets, and LibreOffice Calc without corrupted characters.")}
           </p>
         </div>
       </div>

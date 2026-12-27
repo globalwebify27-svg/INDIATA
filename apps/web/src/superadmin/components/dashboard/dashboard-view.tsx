@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -287,6 +288,7 @@ export function DashboardView({
   onOpenAddCandidate,
   onOpenCandidateProfile,
 }: DashboardViewProps) {
+  const ui = useUiText("superadmin");
   const router = useRouter();
   const { toast } = useToast();
 
@@ -484,14 +486,14 @@ export function DashboardView({
         incomplete = true;
       }
       setOverview(next);
-      if (incomplete) toast("Some platform overview records could not be loaded.", "error");
+      if (incomplete) toast(ui("Some platform overview records could not be loaded."), "error");
     } catch {
       setOverview(EMPTY_OVERVIEW);
-      toast("Platform overview records could not be loaded.", "error");
+      toast(ui("Platform overview records could not be loaded."), "error");
     } finally {
       setLoading(false);
     }
-  }, [toast]);
+  }, [toast, ui]);
 
   useEffect(() => {
     loadCommandOverview();
@@ -555,7 +557,7 @@ export function DashboardView({
         setKaryakartaDrawer((prev) => (prev ? { ...prev, loading: false } : null));
       }
     } catch {
-      toast("Failed to load Karyakarta roster.", "error");
+      toast(ui("Failed to load Karyakarta roster."), "error");
       setKaryakartaDrawer((prev) => (prev ? { ...prev, loading: false } : null));
     }
   };
@@ -579,7 +581,7 @@ export function DashboardView({
         }
       }
       toast(
-        `Enquiry ${enq.referenceId} ${decision === "approve" ? "approved" : "rejected"}.`,
+        ui("Enquiry") + " " + String(enq.referenceId) + " " + String(decision === "approve" ? "approved" : "rejected") + ".",
         decision === "approve" ? "success" : "info",
       );
       loadCommandOverview();
@@ -600,9 +602,7 @@ export function DashboardView({
         });
       }
       toast(
-        `Distributor application ${reqItem.applicationId} ${
-          action === "APPROVE" ? "approved" : "rejected"
-        }.`,
+        ui("Distributor application") + " " + String(reqItem.applicationId) + " " + String(action === "APPROVE" ? "approved" : "rejected") + ".",
         action === "APPROVE" ? "success" : "info",
       );
       loadCommandOverview();
@@ -617,7 +617,7 @@ export function DashboardView({
       if (!IS_DEV_PREVIEW) {
         await superAdminApi.toggleCandidateAiAccess(row.id, next);
       }
-      toast(`AI Access ${next ? "enabled" : "disabled"} for ${row.name}.`, "success");
+      toast(ui("AI Access") + " " + String(next ? "enabled" : "disabled") + " " + ui("for") + " " + String(row.name) + ".", "success");
       loadCommandOverview();
     } catch (err) {
       toast(err instanceof Error ? err.message : "Failed to update AI access.", "error");
@@ -712,7 +712,7 @@ export function DashboardView({
     a.download = `indiata-superadmin-audit-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
-    toast(`Exported ${filteredAuditLogs.length} audit entries to CSV.`, "success");
+    toast(ui("Exported") + " " + String(filteredAuditLogs.length) + " " + ui("audit entries to CSV."), "success");
   };
 
   const aiUsedPct =
@@ -761,10 +761,10 @@ export function DashboardView({
             </div>
             <div>
               <h2 className="text-[15px] font-bold text-[#010627] dark:text-[#F5F6F6]">
-                Candidate Overview
+                {ui("Candidate Overview")}
               </h2>
               <p className="text-xs text-[#717785] dark:text-[#94A3B8]">
-                Active roster, karykarta counts, and pending enquiries
+                {ui("Active roster, karykarta counts, and pending enquiries")}
               </p>
             </div>
           </div>
@@ -780,7 +780,7 @@ export function DashboardView({
                     : "text-[#717785] dark:text-[#94A3B8] hover:text-[#010627] dark:hover:text-white"
                 }`}
               >
-                All Candidates ({data.candidateOverview.totalCandidates})
+                {ui("All Candidates (")}{data.candidateOverview.totalCandidates})
               </button>
               <button
                 type="button"
@@ -791,7 +791,7 @@ export function DashboardView({
                     : "text-[#717785] dark:text-[#94A3B8] hover:text-[#010627] dark:hover:text-white"
                 }`}
               >
-                All Enquiries ({data.candidateOverview.totalEnquiries})
+                {ui("All Enquiries (")}{data.candidateOverview.totalEnquiries})
               </button>
             </div>
 
@@ -801,7 +801,7 @@ export function DashboardView({
                 type="text"
                 value={candSearch}
                 onChange={(e) => setCandSearch(e.target.value)}
-                placeholder="Search candidate name, constituency, or ID..."
+                placeholder={ui("Search candidate name, constituency, or ID...")}
                 className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-[#ACB9D1] dark:border-[#0e3554] bg-white dark:bg-[#072439] text-xs text-[#010627] dark:text-[#F5F6F6] focus:outline-none focus:ring-2 focus:ring-[#2087FE]/30"
               />
             </div>
@@ -811,7 +811,7 @@ export function DashboardView({
               onClick={loadCommandOverview}
               disabled={loading}
               className="p-2 rounded-xl border border-[#ACB9D1] dark:border-[#0e3554] text-[#717785] hover:text-[#2087FE] hover:bg-[#F3F8FD] dark:hover:bg-[#072439] transition cursor-pointer"
-              title="Refresh overview"
+              title={ui("Refresh overview")}
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
             </button>
@@ -823,18 +823,18 @@ export function DashboardView({
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-[#F3F8FD] dark:bg-[#072439] text-[#717785] dark:text-[#94A3B8] uppercase text-[10.5px] font-bold border-b border-[#E2E8F0] dark:border-[#0e3554]">
-                  <th className="py-3 px-4">Candidate</th>
-                  <th className="py-3 px-3">Constituency / Area</th>
-                  <th className="py-3 px-3">Karykarta Count</th>
-                  <th className="py-3 px-3">Account Type / Status</th>
-                  <th className="py-3 px-4 text-right">Action</th>
+                  <th className="py-3 px-4">{ui("Candidate")}</th>
+                  <th className="py-3 px-3">{ui("Constituency / Area")}</th>
+                  <th className="py-3 px-3">{ui("Karykarta Count")}</th>
+                  <th className="py-3 px-3">{ui("Account Type / Status")}</th>
+                  <th className="py-3 px-4 text-right">{ui("Action")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#F1F5F9] dark:divide-[#0e3554]">
                 {filteredCandidates.length === 0 ? (
                   <tr>
                     <td colSpan={5} className="py-8 text-center text-[#717785] dark:text-[#94A3B8]">
-                      No candidates match your search.
+                      {ui("No candidates match your search.")}
                     </td>
                   </tr>
                 ) : (
@@ -866,7 +866,7 @@ export function DashboardView({
                           className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#E0EDFE] dark:bg-[#0D79FD]/20 text-[#1D4ED8] dark:text-[#38BDF8] hover:bg-[#2087FE] hover:text-white transition cursor-pointer"
                         >
                           <Users className="w-3 h-3" />
-                          <span>{c.karykartaCount} Karykartas</span>
+                          <span>{c.karykartaCount} {ui("Karykartas")}</span>
                         </button>
                       </td>
                       <td className="py-3 px-3">
@@ -904,7 +904,7 @@ export function DashboardView({
                           onClick={() => handleManageCandidate(c.id)}
                           className="px-3 py-1.5 rounded-lg bg-[#2087FE] hover:bg-[#1A77E8] text-white text-xs font-bold shadow-2xs transition cursor-pointer"
                         >
-                          Manage
+                          {ui("Manage")}
                         </button>
                       </td>
                     </tr>
@@ -914,14 +914,14 @@ export function DashboardView({
             </table>
             <div className="px-4 py-2.5 border-t border-[#F1F5F9] dark:border-[#0e3554] flex items-center justify-between text-[11.5px] text-[#717785] dark:text-[#94A3B8]">
               <span>
-                Showing {Math.min(filteredCandidates.length, 8)} of {filteredCandidates.length} candidates
+                {ui("Showing")} {Math.min(filteredCandidates.length, 8)} {ui("of")} {filteredCandidates.length} {ui("candidates")}
               </span>
               <button
                 type="button"
                 onClick={() => onNavigate("all-candidates")}
                 className="font-bold text-[#2087FE] hover:underline cursor-pointer"
               >
-                View All Candidates &rarr;
+                {ui("View All Candidates →")}
               </button>
             </div>
           </div>
@@ -930,18 +930,18 @@ export function DashboardView({
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-[#F3F8FD] dark:bg-[#072439] text-[#717785] dark:text-[#94A3B8] uppercase text-[10.5px] font-bold border-b border-[#E2E8F0] dark:border-[#0e3554]">
-                  <th className="py-3 px-4">Reference / Candidate</th>
-                  <th className="py-3 px-3">Enquiry Type</th>
-                  <th className="py-3 px-3">Summary</th>
-                  <th className="py-3 px-3">Status</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
+                  <th className="py-3 px-4">{ui("Reference / Candidate")}</th>
+                  <th className="py-3 px-3">{ui("Enquiry Type")}</th>
+                  <th className="py-3 px-3">{ui("Summary")}</th>
+                  <th className="py-3 px-3">{ui("Status")}</th>
+                  <th className="py-3 px-4 text-right">{ui("Actions")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#F1F5F9] dark:divide-[#0e3554]">
                 {filteredEnquiries.length === 0 ? (
                   <tr>
                     <td colSpan={5} className="py-8 text-center text-[#717785]">
-                      No pending candidate enquiries found.
+                      {ui("No pending candidate enquiries found.")}
                     </td>
                   </tr>
                 ) : (
@@ -983,7 +983,7 @@ export function DashboardView({
                           onClick={() => setSelectedEnquiryDetail(enq)}
                           className="px-2.5 py-1 rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] text-[11px] font-semibold hover:bg-[#F3F8FD] dark:hover:bg-[#072439] cursor-pointer"
                         >
-                          View Details
+                          {ui("View Details")}
                         </button>
                         {enq.status === "Pending" && (
                           <>
@@ -992,14 +992,14 @@ export function DashboardView({
                               onClick={() => handleEnquiryDecision(enq, "approve")}
                               className="px-2.5 py-1 rounded-lg bg-[#12CF94] hover:bg-[#0FB883] text-white text-[11px] font-bold cursor-pointer"
                             >
-                              Approve
+                              {ui("Approve")}
                             </button>
                             <button
                               type="button"
                               onClick={() => handleEnquiryDecision(enq, "reject")}
                               className="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] font-bold cursor-pointer"
                             >
-                              Reject
+                              {ui("Reject")}
                             </button>
                           </>
                         )}
@@ -1024,23 +1024,23 @@ export function DashboardView({
             </div>
             <div>
               <h2 className="text-[15px] font-bold text-[#010627] dark:text-[#F5F6F6]">
-                Distributor Overview
+                {ui("Distributor Overview")}
               </h2>
               <p className="text-xs text-[#717785] dark:text-[#94A3B8]">
-                Regional partner network and incoming KYC approval requests
+                {ui("Regional partner network and incoming KYC approval requests")}
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
             <span className="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-[#072439] text-[#010627] dark:text-[#F5F6F6]">
-              Total: {data.distributorOverview.total}
+              {ui("Total:")} {data.distributorOverview.total}
             </span>
             <span className="px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/50">
-              Active: {data.distributorOverview.active}
+              {ui("Active:")} {data.distributorOverview.active}
             </span>
             <span className="px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800/50">
-              Pending Requests: {data.distributorOverview.pendingRequests}
+              {ui("Pending Requests:")} {data.distributorOverview.pendingRequests}
             </span>
           </div>
         </div>
@@ -1050,32 +1050,32 @@ export function DashboardView({
           <div className="lg:col-span-7 p-4 space-y-3">
             <div className="flex items-center justify-between">
               <h3 className="text-xs font-bold uppercase tracking-wider text-[#717785] dark:text-[#94A3B8]">
-                All Distributors
+                {ui("All Distributors")}
               </h3>
               <button
                 type="button"
                 onClick={() => onNavigate("all-distributors")}
                 className="text-xs font-bold text-[#2087FE] hover:underline cursor-pointer"
               >
-                Directory &rarr;
+                {ui("Directory →")}
               </button>
             </div>
             <div className="overflow-x-auto max-h-64 overflow-y-auto">
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="text-[10.5px] uppercase text-[#717785] dark:text-[#94A3B8] border-b border-[#E2E8F0] dark:border-[#0e3554]">
-                    <th className="py-2 pr-3">Distributor Name</th>
-                    <th className="py-2 px-2">Region</th>
-                    <th className="py-2 px-2">Mapped Candidates</th>
-                    <th className="py-2 px-2">Tier / Margin</th>
-                    <th className="py-2 pl-2 text-right">Status</th>
+                    <th className="py-2 pr-3">{ui("Distributor Name")}</th>
+                    <th className="py-2 px-2">{ui("Region")}</th>
+                    <th className="py-2 px-2">{ui("Mapped Candidates")}</th>
+                    <th className="py-2 px-2">{ui("Tier / Margin")}</th>
+                    <th className="py-2 pl-2 text-right">{ui("Status")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#F1F5F9] dark:divide-[#0e3554]">
                   {data.distributorOverview.distributors.length === 0 ? (
                     <tr>
                       <td colSpan={5} className="py-6 text-center text-[#717785]">
-                        No active distributors registered yet.
+                        {ui("No active distributors registered yet.")}
                       </td>
                     </tr>
                   ) : (
@@ -1088,7 +1088,7 @@ export function DashboardView({
                           {d.region}
                         </td>
                         <td className="py-2.5 px-2 font-semibold text-[#010627] dark:text-[#F5F6F6]">
-                          {d.mappedCandidates} Candidates
+                          {d.mappedCandidates} {ui("Candidates")}
                         </td>
                         <td className="py-2.5 px-2 text-[#010627] dark:text-[#F5F6F6]">
                           {d.tier} • {d.marginPct}%
@@ -1116,20 +1116,20 @@ export function DashboardView({
           <div className="lg:col-span-5 p-4 space-y-3 bg-[#F8FAFC]/60 dark:bg-[#072439]/30">
             <div className="flex items-center justify-between">
               <h3 className="text-xs font-bold uppercase tracking-wider text-[#717785] dark:text-[#94A3B8]">
-                Distributor Approval Requests
+                {ui("Distributor Approval Requests")}
               </h3>
               <button
                 type="button"
                 onClick={() => onNavigate("distributor-requests")}
                 className="text-xs font-bold text-[#2087FE] hover:underline cursor-pointer"
               >
-                Open Queue &rarr;
+                {ui("Open Queue →")}
               </button>
             </div>
             <div className="space-y-2.5 max-h-64 overflow-y-auto">
               {data.distributorOverview.requests.length === 0 ? (
                 <div className="p-6 text-center text-xs text-[#717785] dark:text-[#94A3B8] border border-dashed border-[#ACB9D1] dark:border-[#0e3554] rounded-xl">
-                  All distributor KYC applications have been reviewed.
+                  {ui("All distributor KYC applications have been reviewed.")}
                 </div>
               ) : (
                 data.distributorOverview.requests.map((req) => (
@@ -1156,21 +1156,21 @@ export function DashboardView({
                         onClick={() => onNavigate("distributor-requests")}
                         className="px-2.5 py-1 rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] text-[11px] font-semibold hover:bg-[#F3F8FD] dark:hover:bg-[#072439] cursor-pointer"
                       >
-                        Review KYC
+                        {ui("Review KYC")}
                       </button>
                       <button
                         type="button"
                         onClick={() => handleDistributorDecision(req, "APPROVE")}
                         className="px-2.5 py-1 rounded-lg bg-[#2087FE] hover:bg-[#1A77E8] text-white text-[11px] font-bold cursor-pointer"
                       >
-                        Approve
+                        {ui("Approve")}
                       </button>
                       <button
                         type="button"
                         onClick={() => handleDistributorDecision(req, "REJECT")}
                         className="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] font-bold cursor-pointer"
                       >
-                        Reject
+                        {ui("Reject")}
                       </button>
                     </div>
                   </div>
@@ -1192,10 +1192,10 @@ export function DashboardView({
             </div>
             <div>
               <h2 className="text-[15px] font-bold text-[#010627] dark:text-[#F5F6F6]">
-                All Campaign Dashboard
+                {ui("All Campaign Dashboard")}
               </h2>
               <p className="text-xs text-[#717785] dark:text-[#94A3B8]">
-                System-wide outreach telemetry across WhatsApp, SMS, and AI Voice Calling
+                {ui("System-wide outreach telemetry across WhatsApp, SMS, and AI Voice Calling")}
               </p>
             </div>
           </div>
@@ -1205,7 +1205,7 @@ export function DashboardView({
             onClick={() => onNavigate("campaigns-overview")}
             className="text-xs font-bold text-[#2087FE] hover:underline self-start lg:self-center cursor-pointer"
           >
-            View Full Campaign Telemetry &rarr;
+            {ui("View Full Campaign Telemetry →")}
           </button>
         </div>
 
@@ -1213,52 +1213,52 @@ export function DashboardView({
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 p-4 bg-[#F8FAFC]/80 dark:bg-[#072439]/40 border-b border-[#F1F5F9] dark:border-[#0e3554]">
           <div className="p-3.5 rounded-xl bg-white dark:bg-[#062237] border border-[#E2E8F0] dark:border-[#0e3554]">
             <div className="text-[11px] font-semibold text-[#717785] dark:text-[#94A3B8]">
-              Total Campaigns Running
+              {ui("Total Campaigns Running")}
             </div>
             <div className="text-xl font-extrabold text-[#010627] dark:text-[#F5F6F6] mt-1">
               {data.campaignOverview.kpis.totalCampaignsRunning}
             </div>
             <div className="text-[11px] text-[#2087FE] font-semibold mt-0.5">
-              Active across all candidates
+              {ui("Active across all candidates")}
             </div>
           </div>
 
           <div className="p-3.5 rounded-xl bg-white dark:bg-[#062237] border border-[#E2E8F0] dark:border-[#0e3554]">
             <div className="flex items-center justify-between text-[11px] font-semibold text-[#717785] dark:text-[#94A3B8]">
-              <span>WhatsApp</span>
+              <span>{ui("WhatsApp")}</span>
               <MessageSquare className="w-3.5 h-3.5 text-emerald-500" />
             </div>
             <div className="text-xl font-extrabold text-[#010627] dark:text-[#F5F6F6] mt-1">
               {data.campaignOverview.kpis.whatsappSent.toLocaleString("en-IN")}
             </div>
             <div className="text-[11px] text-emerald-600 font-semibold mt-0.5">
-              {data.campaignOverview.kpis.whatsappDeliveryRate}% delivered rate
+              {data.campaignOverview.kpis.whatsappDeliveryRate}{ui("% delivered rate")}
             </div>
           </div>
 
           <div className="p-3.5 rounded-xl bg-white dark:bg-[#062237] border border-[#E2E8F0] dark:border-[#0e3554]">
             <div className="flex items-center justify-between text-[11px] font-semibold text-[#717785] dark:text-[#94A3B8]">
-              <span>SMS</span>
+              <span>{ui("SMS")}</span>
               <Send className="w-3.5 h-3.5 text-blue-500" />
             </div>
             <div className="text-xl font-extrabold text-[#010627] dark:text-[#F5F6F6] mt-1">
               {data.campaignOverview.kpis.smsSent.toLocaleString("en-IN")}
             </div>
             <div className="text-[11px] text-blue-600 font-semibold mt-0.5">
-              {data.campaignOverview.kpis.smsDeliveryRate}% delivered rate
+              {data.campaignOverview.kpis.smsDeliveryRate}{ui("% delivered rate")}
             </div>
           </div>
 
           <div className="p-3.5 rounded-xl bg-white dark:bg-[#062237] border border-[#E2E8F0] dark:border-[#0e3554]">
             <div className="flex items-center justify-between text-[11px] font-semibold text-[#717785] dark:text-[#94A3B8]">
-              <span>Voice Calls</span>
+              <span>{ui("Voice Calls")}</span>
               <PhoneCall className="w-3.5 h-3.5 text-purple-500" />
             </div>
             <div className="text-xl font-extrabold text-[#010627] dark:text-[#F5F6F6] mt-1">
-              {data.campaignOverview.kpis.voiceMinutesUsed.toLocaleString("en-IN")} mins
+              {data.campaignOverview.kpis.voiceMinutesUsed.toLocaleString("en-IN")} {ui("mins")}
             </div>
             <div className="text-[11px] text-purple-600 font-semibold mt-0.5">
-              {data.campaignOverview.kpis.voiceCallsConnected.toLocaleString("en-IN")} calls connected
+              {data.campaignOverview.kpis.voiceCallsConnected.toLocaleString("en-IN")} {ui("calls connected")}
             </div>
           </div>
         </div>
@@ -1288,7 +1288,7 @@ export function DashboardView({
               type="text"
               value={campaignSearch}
               onChange={(e) => setCampaignSearch(e.target.value)}
-              placeholder="Filter candidate campaigns..."
+              placeholder={ui("Filter candidate campaigns...")}
               className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-[#ACB9D1] dark:border-[#0e3554] bg-white dark:bg-[#072439] text-xs"
             />
           </div>
@@ -1298,18 +1298,18 @@ export function DashboardView({
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="bg-[#F3F8FD] dark:bg-[#072439] text-[#717785] dark:text-[#94A3B8] uppercase text-[10.5px] font-bold border-b border-[#E2E8F0] dark:border-[#0e3554]">
-                <th className="py-3 px-4">Candidate</th>
-                <th className="py-3 px-3">Active Campaigns</th>
+                <th className="py-3 px-4">{ui("Candidate")}</th>
+                <th className="py-3 px-3">{ui("Active Campaigns")}</th>
                 {(campaignChannel === "All" || campaignChannel === "WhatsApp") && (
-                  <th className="py-3 px-3">WhatsApp (Sent)</th>
+                  <th className="py-3 px-3">{ui("WhatsApp (Sent)")}</th>
                 )}
                 {(campaignChannel === "All" || campaignChannel === "SMS") && (
-                  <th className="py-3 px-3">SMS (Sent)</th>
+                  <th className="py-3 px-3">{ui("SMS (Sent)")}</th>
                 )}
                 {(campaignChannel === "All" || campaignChannel === "Voice") && (
-                  <th className="py-3 px-3">Voice Calls (Minutes)</th>
+                  <th className="py-3 px-3">{ui("Voice Calls (Minutes)")}</th>
                 )}
-                <th className="py-3 px-4 text-right">Status</th>
+                <th className="py-3 px-4 text-right">{ui("Status")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#F1F5F9] dark:divide-[#0e3554]">
@@ -1327,7 +1327,7 @@ export function DashboardView({
                     <td className="py-3 px-3 font-mono">{row.smsSent.toLocaleString("en-IN")}</td>
                   )}
                   {(campaignChannel === "All" || campaignChannel === "Voice") && (
-                    <td className="py-3 px-3 font-mono">{row.voiceMinutes.toLocaleString("en-IN")} min</td>
+                    <td className="py-3 px-3 font-mono">{row.voiceMinutes.toLocaleString("en-IN")} {ui("min")}</td>
                   )}
                   <td className="py-3 px-4 text-right">
                     <span
@@ -1360,10 +1360,10 @@ export function DashboardView({
             </div>
             <div>
               <h2 className="text-[15px] font-bold text-[#010627] dark:text-[#F5F6F6]">
-                AI Overview (Credits &amp; Usage)
+                {ui("AI Overview (Credits & Usage)")}
               </h2>
               <p className="text-xs text-[#717785] dark:text-[#94A3B8]">
-                System-wide AI credit allocation, utilization, and per-candidate access control
+                {ui("System-wide AI credit allocation, utilization, and per-candidate access control")}
               </p>
             </div>
           </div>
@@ -1374,7 +1374,7 @@ export function DashboardView({
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#2087FE] hover:bg-[#1A77E8] text-white text-xs font-bold shadow-xs transition cursor-pointer self-start sm:self-center"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>Top-up Pool</span>
+            <span>{ui("Top-up Pool")}</span>
           </button>
         </div>
 
@@ -1382,11 +1382,11 @@ export function DashboardView({
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-4 bg-[#F8FAFC]/80 dark:bg-[#072439]/40 border-b border-[#F1F5F9] dark:border-[#0e3554]">
           <div className="p-3.5 rounded-xl bg-white dark:bg-[#062237] border border-[#E2E8F0] dark:border-[#0e3554] space-y-2">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-[#717785]">Total Credits Allocated</span>
+              <span className="font-semibold text-[#717785]">{ui("Total Credits Allocated")}</span>
               <Sparkles className="w-3.5 h-3.5 text-purple-500" />
             </div>
             <div className="text-lg font-extrabold text-[#010627] dark:text-[#F5F6F6]">
-              {data.aiOverview.totalCreditsAllocated.toLocaleString("en-IN")} Cr
+              {data.aiOverview.totalCreditsAllocated.toLocaleString("en-IN")} {ui("Cr")}
             </div>
             <div className="h-1.5 rounded-full bg-purple-100 dark:bg-purple-950 overflow-hidden">
               <div className="h-full bg-purple-600 rounded-full w-full" />
@@ -1395,11 +1395,11 @@ export function DashboardView({
 
           <div className="p-3.5 rounded-xl bg-white dark:bg-[#062237] border border-[#E2E8F0] dark:border-[#0e3554] space-y-2">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-[#717785]">Credits Used</span>
-              <span className="font-bold text-[#2087FE]">{aiUsedPct}% consumed</span>
+              <span className="font-semibold text-[#717785]">{ui("Credits Used")}</span>
+              <span className="font-bold text-[#2087FE]">{aiUsedPct}{ui("% consumed")}</span>
             </div>
             <div className="text-lg font-extrabold text-[#010627] dark:text-[#F5F6F6]">
-              {data.aiOverview.creditsUsed.toLocaleString("en-IN")} Cr
+              {data.aiOverview.creditsUsed.toLocaleString("en-IN")} {ui("Cr")}
             </div>
             <div className="h-1.5 rounded-full bg-slate-100 dark:bg-[#011A2D] overflow-hidden">
               <div
@@ -1411,11 +1411,11 @@ export function DashboardView({
 
           <div className="p-3.5 rounded-xl bg-white dark:bg-[#062237] border border-[#E2E8F0] dark:border-[#0e3554] space-y-2">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-[#717785]">Remaining Balance</span>
-              <span className="font-bold text-emerald-600">Available</span>
+              <span className="font-semibold text-[#717785]">{ui("Remaining Balance")}</span>
+              <span className="font-bold text-emerald-600">{ui("Available")}</span>
             </div>
             <div className="text-lg font-extrabold text-emerald-600">
-              {data.aiOverview.remainingBalance.toLocaleString("en-IN")} Cr
+              {data.aiOverview.remainingBalance.toLocaleString("en-IN")} {ui("Cr")}
             </div>
             <div className="h-1.5 rounded-full bg-emerald-100 dark:bg-emerald-950 overflow-hidden">
               <div
@@ -1431,12 +1431,12 @@ export function DashboardView({
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="bg-[#F3F8FD] dark:bg-[#072439] text-[#717785] dark:text-[#94A3B8] uppercase text-[10.5px] font-bold border-b border-[#E2E8F0] dark:border-[#0e3554]">
-                <th className="py-3 px-4">Candidate</th>
-                <th className="py-3 px-3">AI Access</th>
-                <th className="py-3 px-3">Allocated Credits</th>
-                <th className="py-3 px-3">Used Credits</th>
-                <th className="py-3 px-3">Remaining</th>
-                <th className="py-3 px-4 text-right">Active AI Users</th>
+                <th className="py-3 px-4">{ui("Candidate")}</th>
+                <th className="py-3 px-3">{ui("AI Access")}</th>
+                <th className="py-3 px-3">{ui("Allocated Credits")}</th>
+                <th className="py-3 px-3">{ui("Used Credits")}</th>
+                <th className="py-3 px-3">{ui("Remaining")}</th>
+                <th className="py-3 px-4 text-right">{ui("Active AI Users")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#F1F5F9] dark:divide-[#0e3554]">
@@ -1461,7 +1461,7 @@ export function DashboardView({
                             : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                         }`}
                       >
-                        {row.aiAccess ? "Enabled" : "Disabled"}
+                        {row.aiAccess ? ui("Enabled") : ui("Disabled")}
                       </button>
                     </td>
                     <td className="py-3 px-3 font-mono">
@@ -1508,15 +1508,15 @@ export function DashboardView({
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-[15px] font-bold text-[#010627] dark:text-[#F5F6F6]">
-                  Full Audit Log
+                  {ui("Full Audit Log")}
                 </h2>
                 <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/60">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                  Live Sync
+                  {ui("Live Sync")}
                 </span>
               </div>
               <p className="text-xs text-[#717785] dark:text-[#94A3B8]">
-                Click any section tag or operator name to filter the system-wide audit trail
+                {ui("Click any section tag or operator name to filter the system-wide audit trail")}
               </p>
             </div>
           </div>
@@ -1527,7 +1527,7 @@ export function DashboardView({
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#ACB9D1] dark:border-[#0e3554] text-xs font-bold text-[#010627] dark:text-[#F5F6F6] hover:bg-[#F3F8FD] dark:hover:bg-[#072439] transition cursor-pointer self-start sm:self-center"
           >
             <Download className="w-3.5 h-3.5" />
-            <span>Export Log (CSV)</span>
+            <span>{ui("Export Log (CSV)")}</span>
           </button>
         </div>
 
@@ -1556,7 +1556,7 @@ export function DashboardView({
               onChange={(e) => setAuditActor(e.target.value)}
               className="px-2.5 py-1.5 rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] bg-white dark:bg-[#062237] text-xs font-medium"
             >
-              <option value="ALL">All Users</option>
+              <option value="ALL">{ui("All Users")}</option>
               {uniqueAuditActors.map((actor) => (
                 <option key={actor} value={actor}>
                   {actor}
@@ -1571,10 +1571,10 @@ export function DashboardView({
               }
               className="px-2.5 py-1.5 rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] bg-white dark:bg-[#062237] text-xs font-medium"
             >
-              <option value="ALL">All Dates</option>
-              <option value="TODAY">Today</option>
-              <option value="7D">Last 7 Days</option>
-              <option value="CUSTOM">Custom Range</option>
+              <option value="ALL">{ui("All Dates")}</option>
+              <option value="TODAY">{ui("Today")}</option>
+              <option value="7D">{ui("Last 7 Days")}</option>
+              <option value="CUSTOM">{ui("Custom Range")}</option>
             </select>
 
             {auditDateRange === "CUSTOM" && (
@@ -1585,7 +1585,7 @@ export function DashboardView({
                   onChange={(e) => setCustomStartDate(e.target.value)}
                   className="px-2 py-1 rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] bg-white dark:bg-[#062237] text-xs"
                 />
-                <span>to</span>
+                <span>{ui("to")}</span>
                 <input
                   type="date"
                   value={customEndDate}
@@ -1601,7 +1601,7 @@ export function DashboardView({
         <div className="divide-y divide-[#F1F5F9] dark:divide-[#0e3554] max-h-80 overflow-y-auto">
           {filteredAuditLogs.length === 0 ? (
             <div className="py-8 text-center text-xs text-[#717785] dark:text-[#94A3B8]">
-              No audit log entries match the selected filters.
+              {ui("No audit log entries match the selected filters.")}
             </div>
           ) : (
             filteredAuditLogs.slice(0, 20).map((log) => (
@@ -1668,10 +1668,10 @@ export function DashboardView({
             <div className="p-5 border-b border-[#E2E8F0] dark:border-[#0e3554] flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-bold text-[#010627] dark:text-[#F5F6F6]">
-                  Karyakarta Roster — {karyakartaDrawer.candidateName}
+                  {ui("Karyakarta Roster —")} {karyakartaDrawer.candidateName}
                 </h3>
                 <p className="text-xs text-[#717785] dark:text-[#94A3B8]">
-                  Field workers mapped under this candidate workspace
+                  {ui("Field workers mapped under this candidate workspace")}
                 </p>
               </div>
               <button
@@ -1686,11 +1686,11 @@ export function DashboardView({
             <div className="flex-1 overflow-y-auto p-5 space-y-3">
               {karyakartaDrawer.loading ? (
                 <div className="py-12 text-center text-xs text-[#717785]">
-                  Loading candidate Karyakartas...
+                  {ui("Loading candidate Karyakartas...")}
                 </div>
               ) : karyakartaDrawer.items.length === 0 ? (
                 <div className="py-12 text-center text-xs text-[#717785]">
-                  No Karyakartas added under this candidate yet.
+                  {ui("No Karyakartas added under this candidate yet.")}
                 </div>
               ) : (
                 karyakartaDrawer.items.map((k) => (
@@ -1712,7 +1712,7 @@ export function DashboardView({
                     <div className="flex items-center gap-1.5">
                       {k.hasAiSeat && (
                         <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-purple-700">
-                          AI Seat
+                          {ui("AI Seat")}
                         </span>
                       )}
                       <span
@@ -1741,7 +1741,7 @@ export function DashboardView({
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2087FE] text-white text-xs font-bold hover:bg-[#1A77E8] cursor-pointer"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
-                <span>Open Full Candidate Control Panel</span>
+                <span>{ui("Open Full Candidate Control Panel")}</span>
               </button>
             </div>
           </div>
@@ -1756,7 +1756,7 @@ export function DashboardView({
           <div className="bg-white dark:bg-[#062237] border border-[#ACB9D1] dark:border-[#0e3554] rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold text-[#010627] dark:text-[#F5F6F6]">
-                Enquiry Details ({selectedEnquiryDetail.referenceId})
+                {ui("Enquiry Details (")}{selectedEnquiryDetail.referenceId})
               </h3>
               <button
                 type="button"
@@ -1768,19 +1768,19 @@ export function DashboardView({
             </div>
             <div className="space-y-2 text-xs">
               <div className="flex justify-between py-1.5 border-b border-[#F1F5F9] dark:border-[#0e3554]">
-                <span className="text-[#717785]">Candidate</span>
+                <span className="text-[#717785]">{ui("Candidate")}</span>
                 <span className="font-bold">{selectedEnquiryDetail.candidateName}</span>
               </div>
               <div className="flex justify-between py-1.5 border-b border-[#F1F5F9] dark:border-[#0e3554]">
-                <span className="text-[#717785]">Constituency</span>
+                <span className="text-[#717785]">{ui("Constituency")}</span>
                 <span className="font-semibold">{selectedEnquiryDetail.constituency}</span>
               </div>
               <div className="flex justify-between py-1.5 border-b border-[#F1F5F9] dark:border-[#0e3554]">
-                <span className="text-[#717785]">Type</span>
+                <span className="text-[#717785]">{ui("Type")}</span>
                 <span className="font-semibold">{selectedEnquiryDetail.enquiryType}</span>
               </div>
               <div className="py-1.5">
-                <span className="text-[#717785] block mb-1">Summary</span>
+                <span className="text-[#717785] block mb-1">{ui("Summary")}</span>
                 <p className="p-2.5 rounded-lg bg-[#F3F8FD] dark:bg-[#072439] text-[#010627] dark:text-[#F5F6F6]">
                   {selectedEnquiryDetail.summary}
                 </p>
@@ -1797,7 +1797,7 @@ export function DashboardView({
                   }}
                   className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-rose-50 text-rose-600 text-xs font-bold cursor-pointer"
                 >
-                  <XCircle className="w-3.5 h-3.5" /> Reject
+                  <XCircle className="w-3.5 h-3.5" /> {ui("Reject")}
                 </button>
                 <button
                   type="button"
@@ -1808,7 +1808,7 @@ export function DashboardView({
                   }}
                   className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#12CF94] text-white text-xs font-bold cursor-pointer"
                 >
-                  <CheckCircle2 className="w-3.5 h-3.5" /> Approve
+                  <CheckCircle2 className="w-3.5 h-3.5" /> {ui("Approve")}
                 </button>
               </div>
             )}
@@ -1824,7 +1824,7 @@ export function DashboardView({
           <div className="bg-white dark:bg-[#062237] border border-[#ACB9D1] dark:border-[#0e3554] rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-2xl">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold text-[#010627] dark:text-[#F5F6F6]">
-                Top-up System AI Credit Pool
+                {ui("Top-up System AI Credit Pool")}
               </h3>
               <button
                 type="button"
@@ -1836,7 +1836,7 @@ export function DashboardView({
             </div>
             <div className="space-y-2 text-xs">
               <label className="font-semibold text-[#010627] dark:text-[#F5F6F6] block">
-                Additional Credits to Allocate
+                {ui("Additional Credits to Allocate")}
               </label>
               <input
                 type="number"
@@ -1853,13 +1853,13 @@ export function DashboardView({
                 onClick={() => setTopupModalOpen(false)}
                 className="px-3 py-1.5 rounded-xl border border-[#ACB9D1] text-xs font-bold cursor-pointer"
               >
-                Cancel
+                {ui("Cancel")}
               </button>
               <button
                 type="button"
                 onClick={() => {
                   toast(
-                    `Pool top-up of ${Number(topupCreditsInput || 0).toLocaleString("en-IN")} credits queued. Open AI Governance to assign to candidates.`,
+                    ui("Pool top-up of") + " " + String(Number(topupCreditsInput || 0).toLocaleString("en-IN")) + " " + ui("credits queued. Open AI Governance to assign to candidates."),
                     "success",
                   );
                   setTopupModalOpen(false);
@@ -1867,7 +1867,7 @@ export function DashboardView({
                 }}
                 className="px-4 py-1.5 rounded-xl bg-[#2087FE] text-white text-xs font-bold cursor-pointer"
               >
-                Proceed to AI Pool
+                {ui("Proceed to AI Pool")}
               </button>
             </div>
           </div>

@@ -1,3 +1,4 @@
+import { RedisService } from "../../redis/redis.service";
 import {
   Injectable,
   NotFoundException,
@@ -27,11 +28,26 @@ import {
 } from "@rajtantra/common-types";
 import { Prisma } from "@prisma/client";
 
+export interface TicketStats {
+  todayVisitors: number;
+  todayLinkedToVoterRoll: number;
+  openCount: number;
+  inProgressCount: number;
+  resolvedCount: number;
+  satisfactionPercent: number | null;
+  totalTickets: number;
+  resolutionRate: number;
+  statusBreakdown: Record<string, number>;
+  priorityBreakdown: Record<string, number>;
+  categoryBreakdown: Record<string, number>;
+}
+
 @Injectable()
 export class SurveysService {
   constructor(
     private readonly prisma: PrismaService,
     @Optional() private readonly campaignsService?: CampaignsService,
+    @Optional() private readonly redis?: RedisService,
   ) {}
 
   // ==========================================================================
@@ -225,6 +241,7 @@ export class SurveysService {
       }),
     ]);
 
+    await this.redis?.invalidatePrefix(`stats:${tenantId}:`);
     return survey;
   }
 
@@ -238,7 +255,7 @@ export class SurveysService {
         ? true
         : undefined;
 
-    return this.prisma.voterSurveyRecord.update({
+    const saved = await this.prisma.voterSurveyRecord.update({
       where: { id },
       data: {
         ...(dto.welfareScheme !== undefined && { welfareScheme: dto.welfareScheme }),
@@ -257,11 +274,14 @@ export class SurveysService {
         },
       },
     });
+    await this.redis?.invalidatePrefix(`stats:${tenantId}:`);
+    return saved;
   }
 
   async deleteSurvey(tenantId: string, id: string) {
     await this.findSurveyById(tenantId, id);
     await this.prisma.voterSurveyRecord.delete({ where: { id } });
+    await this.redis?.invalidatePrefix(`stats:${tenantId}:`);
     return { success: true, message: `Survey record '${id}' deleted successfully` };
   }
 
@@ -377,7 +397,7 @@ export class SurveysService {
       throw new NotFoundException(`Voter with ID '${dto.voterId}' not found`);
     }
 
-    return this.prisma.voterSlipDispatch.create({
+    const saved = await this.prisma.voterSlipDispatch.create({
       data: {
         organizationId: tenantId,
         voterId: dto.voterId,
@@ -395,6 +415,8 @@ export class SurveysService {
         },
       },
     });
+    await this.redis?.invalidatePrefix(`stats:${tenantId}:`);
+    return saved;
   }
 
   async dispatchBulkSlips(tenantId: string, actorId: string, dto: BulkSlipDispatchDto) {
@@ -421,6 +443,7 @@ export class SurveysService {
       })),
     });
 
+    await this.redis?.invalidatePrefix(`stats:${tenantId}:`);
     return {
       success: true,
       totalDispatched: voters.length,
@@ -438,7 +461,7 @@ export class SurveysService {
       throw new NotFoundException(`Slip dispatch with ID '${id}' not found`);
     }
 
-    return this.prisma.voterSlipDispatch.update({
+    const saved = await this.prisma.voterSlipDispatch.update({
       where: { id },
       data: { status: dto.status },
       include: {
@@ -447,6 +470,8 @@ export class SurveysService {
         },
       },
     });
+    await this.redis?.invalidatePrefix(`stats:${tenantId}:`);
+    return saved;
   }
 
   // ==========================================================================
@@ -526,15 +551,24 @@ export class SurveysService {
   }
 
   async getTicketStats(tenantId: string) {
-    const [totalTickets, tickets] = await Promise.all([
-      this.prisma.issueTicket.count({
-        where: { organizationId: tenantId },
-      }),
-      this.prisma.issueTicket.findMany({
-        where: { organizationId: tenantId },
-        select: { status: true, priority: true, category: true },
-      }),
-    ]);
+    // Asia/Kolkata is UTC+05:30 year-round. Prisma stores UTC timestamps.
+    const offset = 330 * 60_000;
+    const local = new Date(Date.now() + offset);
+    const start = new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate()) - offset);
+    const end = new Date(start.getTime() + 86_400_000);
+    if (!tenantId) throw new BadRequestException("An organization is required.");
+    const key = await this.redis?.statsKey(tenantId, `tickets:${start.toISOString()}`) ?? "";
+    const cached = await this.redis?.getJson<TicketStats>(key);
+    if (cached) return cached;
+    const tickets = await this.prisma.$queryRaw<Array<{
+      status: string; priority: string; category: string; count: bigint; today: bigint; linked: bigint;
+    }>>`SELECT status, priority, category, COUNT(*) AS count,
+      COUNT(CASE WHEN createdAt >= ${start} AND createdAt < ${end} THEN 1 END) AS today,
+      COUNT(CASE WHEN createdAt >= ${start} AND createdAt < ${end} THEN voterId END) AS linked
+      FROM issue_tickets WHERE organizationId = ${tenantId} GROUP BY status, priority, category`;
+    let totalTickets = 0;
+    let todayVisitors = 0;
+    let todayLinkedToVoterRoll = 0;
 
     const statusCounts: Record<string, number> = {
       [TicketStatus.NEW]: 0,
@@ -552,19 +586,27 @@ export class SurveysService {
       [TicketPriority.URGENT]: 0,
     };
 
-    const categoryCounts: Record<string, number> = {};
+    const categoryCounts: Record<string, number> = Object.create(null);
 
     for (const t of tickets) {
-      statusCounts[t.status] = (statusCounts[t.status] ?? 0) + 1;
-      priorityCounts[t.priority] = (priorityCounts[t.priority] ?? 0) + 1;
-      categoryCounts[t.category] = (categoryCounts[t.category] || 0) + 1;
+      const count = Number(t.count);
+      totalTickets += count;
+      todayVisitors += Number(t.today);
+      todayLinkedToVoterRoll += Number(t.linked);
+      statusCounts[t.status] = (statusCounts[t.status] ?? 0) + count;
+      priorityCounts[t.priority] = (priorityCounts[t.priority] ?? 0) + count;
+      categoryCounts[t.category] = (categoryCounts[t.category] || 0) + count;
     }
 
     const resolvedCount = (statusCounts[TicketStatus.RESOLVED] ?? 0) + (statusCounts[TicketStatus.CLOSED] ?? 0);
     const resolutionRate =
       totalTickets > 0 ? Number(((resolvedCount / totalTickets) * 100).toFixed(1)) : 0;
 
-    return {
+    const summary = {
+      todayVisitors, todayLinkedToVoterRoll,
+      openCount: (statusCounts.NEW ?? 0) + (statusCounts.ASSIGNED ?? 0),
+      inProgressCount: (statusCounts.IN_PROGRESS ?? 0) + (statusCounts.FOLLOW_UP ?? 0),
+      satisfactionPercent: null, // IssueTicket does not currently collect visitor ratings.
       totalTickets,
       resolvedCount,
       resolutionRate,
@@ -572,6 +614,8 @@ export class SurveysService {
       priorityBreakdown: priorityCounts,
       categoryBreakdown: categoryCounts,
     };
+    await this.redis?.setJson(key, summary, 45);
+    return summary;
   }
 
   async findTicketById(tenantId: string, id: string) {
@@ -608,6 +652,7 @@ export class SurveysService {
         where: { id: dto.voterId, organizationId: tenantId },
         select: { name: true, phone: true, boothNumber: true },
       });
+      if (!v) throw new NotFoundException("Voter not found in this organization.");
       if (v) {
         voterDetails = {
           name: v.name,
@@ -621,7 +666,7 @@ export class SurveysService {
       1000 + Math.random() * 9000,
     )}`;
 
-    return this.prisma.issueTicket.create({
+    const ticket = await this.prisma.issueTicket.create({
       data: {
         organizationId: tenantId,
         ticketNumber,
@@ -649,6 +694,8 @@ export class SurveysService {
         },
       },
     });
+    await this.redis?.invalidatePrefix(`stats:${tenantId}:`);
+    return ticket;
   }
 
   async updateTicket(
@@ -742,6 +789,7 @@ export class SurveysService {
       }
     }
 
+    await this.redis?.invalidatePrefix(`stats:${tenantId}:`);
     return {
       ...updated,
       notificationDispatch,
@@ -751,6 +799,7 @@ export class SurveysService {
   async deleteTicket(tenantId: string, id: string) {
     const existing = await this.findTicketById(tenantId, id);
     await this.prisma.issueTicket.delete({ where: { id: existing.id } });
+    await this.redis?.invalidatePrefix(`stats:${tenantId}:`);
     return { success: true, message: `Ticket '${existing.ticketNumber}' deleted successfully` };
   }
 
@@ -895,6 +944,7 @@ export class SurveysService {
       }
     }
 
+    await this.redis?.invalidatePrefix(`stats:${tenantId}:`);
     return updated;
   }
 }

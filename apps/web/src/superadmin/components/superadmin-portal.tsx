@@ -300,11 +300,15 @@ export function SuperAdminPortal() {
         } else {
           toast(`Candidate "${res.data.name}" successfully onboarded.`, "success");
         }
-        refreshData();
+        await refreshData();
         handleNavigate("all-candidates");
+      } else {
+        toast((res as { message?: string }).message || "Onboarding failed.", "error");
       }
-    } catch {
-      toast("Onboarding failed.", "error");
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error && err.message ? err.message : "Onboarding failed.";
+      toast(msg, "error");
     }
   };
 

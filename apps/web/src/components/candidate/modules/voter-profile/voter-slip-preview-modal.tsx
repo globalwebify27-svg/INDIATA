@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   Printer,
@@ -59,6 +60,7 @@ function PrintableSlipCard({
   target: SlipFamilyTarget;
   settings: PortalProfileSettings;
 }) {
+  const ui = useUiText("voters");
   const genderLabel =
     target.gender === "FEMALE"
       ? "Female / महिला"
@@ -71,13 +73,13 @@ function PrintableSlipCard({
       <div className="text-center border-b border-dashed border-slate-400 pb-2 space-y-1">
         <div className="flex items-center justify-between px-1 text-[10px] font-bold text-slate-700">
           <span>{settings.candidateNameEn}</span>
-          <span>Booth #{target.boothNumber} Team</span>
+          <span>{ui("Booth #")}{target.boothNumber} {ui("Team")}</span>
         </div>
         <div className="font-black text-sm tracking-tight text-slate-950">
           {settings.partyNameLocal} / {settings.partyNameEn}
         </div>
         <div className="font-bold text-[12px] text-slate-800">
-          Voter Information / मतदाता पर्ची
+          {ui("Voter Information / मतदाता पर्ची")}
         </div>
         <div className="text-[10px] font-semibold text-slate-600">
           आपला प्रत्येक मत लोकशाहीसाठी अनमोल आहे
@@ -86,16 +88,16 @@ function PrintableSlipCard({
 
       <div className="border border-dashed border-slate-500 rounded-md px-2.5 py-1.5 text-center bg-slate-50">
         <div className="font-black text-[12px]">
-          Official Polling Hours
+          {ui("Official Polling Hours")}
         </div>
         <div className="text-[10px] font-semibold text-slate-700">
-          Time: {settings.pollingStartTime || "07:00 AM"} to{" "}
-          {settings.pollingEndTime || "06:00 PM"}
+          {ui("Time:")} {settings.pollingStartTime || ui("07:00 AM")} {ui("to")}{" "}
+          {settings.pollingEndTime || ui("06:00 PM")}
         </div>
       </div>
 
       <div className="flex items-center justify-between gap-2 py-1 px-1">
-        <svg viewBox="0 0 180 44" className="h-10 flex-1" aria-label="Voter Slip Barcode">
+        <svg viewBox="0 0 180 44" className="h-10 flex-1" aria-label={ui("Voter Slip Barcode")}>
           {[
             2, 4, 2, 1, 3, 2, 1, 4, 2, 2, 3, 1, 2, 4, 1, 2, 3, 2, 1, 3, 4, 1, 2, 2, 3, 1,
             4, 2, 1, 3,
@@ -116,7 +118,7 @@ function PrintableSlipCard({
         <svg
           viewBox="0 0 48 48"
           className="w-10 h-10 shrink-0 border border-slate-800 p-0.5"
-          aria-label="Voter Verification QR"
+          aria-label={ui("Voter Verification QR")}
         >
           <rect x="2" y="2" width="12" height="12" fill="none" stroke="#0f172a" strokeWidth="2.5" />
           <rect x="5.5" y="5.5" width="5" height="5" fill="#0f172a" />
@@ -137,7 +139,7 @@ function PrintableSlipCard({
       <div className="border border-dashed border-slate-500 rounded-md divide-y divide-dashed divide-slate-400 text-[11px]">
         <div className="p-2">
           <span className="text-slate-600 block text-[10px]">
-            Assembly No. &amp; Name / विधानसभा निर्वाचन क्षेत्र:
+            {ui("Assembly No. & Name / विधानसभा निर्वाचन क्षेत्र:")}
           </span>
           <span className="font-bold text-slate-950">
             {target.constituencyNo} - {target.constituency}
@@ -146,17 +148,17 @@ function PrintableSlipCard({
 
         <div className="grid grid-cols-2 divide-x divide-dashed divide-slate-400">
           <div className="p-2">
-            <span className="text-slate-600 block text-[10px]">Part No. / भाग संख्या:</span>
+            <span className="text-slate-600 block text-[10px]">{ui("Part No. / भाग संख्या:")}</span>
             <span className="font-black text-slate-950">{target.partNo}</span>
           </div>
           <div className="p-2">
-            <span className="text-slate-600 block text-[10px]">Serial No. / अनुक्रमांक:</span>
+            <span className="text-slate-600 block text-[10px]">{ui("Serial No. / अनुक्रमांक:")}</span>
             <span className="font-black text-slate-950">{target.serialNo}</span>
           </div>
         </div>
 
         <div className="p-2">
-          <span className="text-slate-600 text-[10px]">Name / मतदाता का नाम: </span>
+          <span className="text-slate-600 text-[10px]">{ui("Name / मतदाता का नाम:")} </span>
           <span className="font-black text-slate-950">
             {target.fullName}
             {target.hindiName ? ` (${target.hindiName})` : ""}
@@ -164,22 +166,22 @@ function PrintableSlipCard({
         </div>
 
         <div className="p-2">
-          <span className="text-slate-600 text-[10px]">Gender-Age / लिंग-आयु: </span>
+          <span className="text-slate-600 text-[10px]">{ui("Gender-Age / लिंग-आयु:")} </span>
           <span className="font-bold text-slate-950">
-            {genderLabel} - {target.age} yrs
+            {genderLabel} - {target.age} {ui("yrs")}
           </span>
         </div>
 
         <div className="p-2">
           <span className="text-slate-600 text-[10px]">
-            EPIC No. (Voter ID) / मतदाता पहचान पत्र क्र.:{" "}
+            {ui("EPIC No. (Voter ID) / मतदाता पहचान पत्र क्र.:")}{" "}
           </span>
           <span className="font-mono font-black text-slate-950">{target.epicNumber}</span>
         </div>
 
         <div className="p-2">
           <span className="text-slate-600 text-[10px]">
-            Relative Name / पिता/पति का नाम:{" "}
+            {ui("Relative Name / पिता/पति का नाम:")}{" "}
           </span>
           <span className="font-bold text-slate-950">
             {target.relativeName || "N/A"}
@@ -189,19 +191,19 @@ function PrintableSlipCard({
 
         <div className="p-2">
           <span className="text-slate-600 block text-[10px]">
-            Polling Station / मतदान केंद्र:
+            {ui("Polling Station / मतदान केंद्र:")}
           </span>
           <span className="font-bold text-slate-950">
-            {target.pollingStation} - Booth #{target.boothNumber}
+            {target.pollingStation} {ui("- Booth #")}{target.boothNumber}
           </span>
         </div>
 
         <div className="p-2 bg-slate-50">
           <span className="text-slate-600 block text-[10px]">
-            Local Karyakarta assistance:
+            {ui("Local Karyakarta assistance:")}
           </span>
           <span className="font-bold text-slate-950">
-            {target.karyakartaName || "Booth Team"} &bull;{" "}
+            {target.karyakartaName || ui("Booth Team")} {ui("•")}{" "}
             {settings.supportHelplinePhone || settings.primaryWhatsAppPhone || "+91 98230 99887"}
           </span>
         </div>
@@ -224,6 +226,7 @@ export function VoterSlipPreviewModal({
   onPrintSlip,
   onSendWhatsApp,
 }: VoterSlipPreviewModalProps) {
+  const ui = useUiText("voters");
   const [settings, setSettings] = useState<PortalProfileSettings>(
     DEFAULT_PORTAL_SETTINGS
   );
@@ -373,12 +376,12 @@ export function VoterSlipPreviewModal({
           <div>
             <h3 className="font-black text-slate-900 dark:text-white text-sm">
               {flowMode === "WHATSAPP"
-                ? "Slip on WhatsApp — Select Delivery Format"
-                : "Print Voter Slip — Select Print Scope"}
+                ? ui("Slip on WhatsApp — Select Delivery Format")
+                : ui("Print Voter Slip — Select Print Scope")}
             </h3>
             <p className="text-[11px] text-slate-500">
-              EPIC {voter.epicNumber} &bull; Booth #{voter.boothNumber} &bull;{" "}
-              {allFamilyTargets.length} Linked Family Member(s)
+              {ui("EPIC")} {voter.epicNumber} {ui("• Booth #")}{voter.boothNumber} {ui("•")}{" "}
+              {allFamilyTargets.length} {ui("Linked Family Member(s)")}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -392,7 +395,7 @@ export function VoterSlipPreviewModal({
                     : "text-slate-500"
                 }`}
               >
-                WhatsApp
+                {ui("WhatsApp")}
               </button>
               <button
                 type="button"
@@ -403,7 +406,7 @@ export function VoterSlipPreviewModal({
                     : "text-slate-500"
                 }`}
               >
-                Print Slip
+                {ui("Print Slip")}
               </button>
             </div>
             <button
@@ -446,7 +449,7 @@ export function VoterSlipPreviewModal({
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-1">
                         <span className="font-bold text-xs text-slate-900 dark:text-white truncate">
-                          {mode.title}
+                          {ui(mode.title)}
                         </span>
                         <span className="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 shrink-0">
                           {mode.badge}
@@ -488,7 +491,7 @@ export function VoterSlipPreviewModal({
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-1">
                         <span className="font-bold text-xs text-slate-900 dark:text-white truncate">
-                          {mode.title}
+                          {ui(mode.title)}
                         </span>
                         <span className="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300 shrink-0">
                           {mode.badge}
@@ -517,10 +520,10 @@ export function VoterSlipPreviewModal({
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
                       <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                      Family Members Included ({allFamilyTargets.length})
+                      {ui("Family Members Included (")}{allFamilyTargets.length})
                     </span>
                     <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 dark:bg-emerald-950/50 px-2 py-0.5 rounded-full">
-                      Karyakarta Slips Distributed +{allFamilyTargets.length}
+                      {ui("Karyakarta Slips Distributed +")}{allFamilyTargets.length}
                     </span>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
@@ -555,7 +558,7 @@ export function VoterSlipPreviewModal({
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 cursor-pointer"
                     >
                       <Download className="w-3.5 h-3.5 text-blue-600" />
-                      Download Slip PNG
+                      {ui("Download Slip PNG")}
                     </button>
                   </div>
                 )}
@@ -563,7 +566,7 @@ export function VoterSlipPreviewModal({
               {whatsappOption !== "IMAGE" && (
                 <div className="bg-white dark:bg-slate-900 rounded-2xl border border-emerald-200 dark:border-emerald-900/60 p-4 space-y-2">
                   <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
-                    WhatsApp Message Preview
+                    {ui("WhatsApp Message Preview")}
                   </div>
                   <pre className="whitespace-pre-wrap font-sans text-xs text-slate-800 dark:text-slate-200 leading-relaxed">
                     {previewTextMessage}
@@ -601,7 +604,7 @@ export function VoterSlipPreviewModal({
               onClick={onClose}
               className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-bold hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
             >
-              Cancel
+              {ui("Cancel")}
             </button>
             {flowMode === "PRINT" ? (
               <button
@@ -614,7 +617,7 @@ export function VoterSlipPreviewModal({
                 <span>
                   {printOption === "FAMILY"
                     ? `Print Family Slips (${activePrintTargets.length})`
-                    : "Print Individual Slip"}
+                    : ui("Print Individual Slip")}
                 </span>
               </button>
             ) : (
@@ -626,7 +629,7 @@ export function VoterSlipPreviewModal({
               >
                 <MessageCircle className="w-3.5 h-3.5" />
                 <span>
-                  Send via WhatsApp ({primaryPhone || "Number"})
+                  {ui("Send via WhatsApp (")}{primaryPhone || ui("Number")})
                 </span>
               </button>
             )}

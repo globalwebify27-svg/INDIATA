@@ -28,6 +28,18 @@ export const EnvSchema = z.object({
     .enum(["development", "production", "test"])
     .default("development"),
   PORT: z.coerce.number().int().positive().default(4000),
+  STORAGE_PROVIDER: z.enum(["cloudinary", "s3", "local"]).default("cloudinary"),
+  STORAGE_MAX_FILE_SIZE_MB: z.coerce.number().int().positive().default(10),
+  CLOUDINARY_FOLDER_PREFIX: z.string().regex(/^[a-zA-Z0-9_-]+$/).default("rajtantra"),
+  CLOUDINARY_CLOUD_NAME: z.string().default(""),
+  CLOUDINARY_API_KEY: z.string().default(""),
+  CLOUDINARY_API_SECRET: z.string().default(""),
+  S3_ENDPOINT: z.string().default(""),
+  S3_REGION: z.string().default(""),
+  S3_BUCKET: z.string().default(""),
+  S3_ACCESS_KEY_ID: z.string().default(""),
+  S3_SECRET_ACCESS_KEY: z.string().default(""),
+  S3_PUBLIC_BASE_URL: z.string().default(""),
   API_PREFIX: z.string().default("/api/v1"),
   DATABASE_URL: z
     .string()

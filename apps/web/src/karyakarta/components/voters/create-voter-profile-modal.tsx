@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState } from "react";
 import {
   X,
@@ -46,6 +47,7 @@ export function CreateVoterProfileModal({
   initialQuery = "",
   defaultBooth,
 }: CreateVoterProfileModalProps) {
+  const ui = useUiText("karyakarta");
   const { user } = useKaryakartaAuth();
 
   const [activeTab, setActiveTab] = useState<SectionTab>("personal");
@@ -247,17 +249,17 @@ export function CreateVoterProfileModal({
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <h2 className="text-lg font-black tracking-tight text-white">
-                  Create New Voter Profile
+                  {ui("Create New Voter Profile")}
                 </h2>
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                  All Fields Optional
+                  {ui("All Fields Optional")}
                 </span>
                 <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white/10 text-white/80">
-                  Module 07/08
+                  {ui("Module 07/08")}
                 </span>
               </div>
               <p className="text-xs text-slate-300 mt-0.5">
-                Central ECI master record creation. Enter available details now; update anytime from field.
+                {ui("Central ECI master record creation. Enter available details now; update anytime from field.")}
               </p>
             </div>
           </div>
@@ -285,7 +287,7 @@ export function CreateVoterProfileModal({
             }`}
           >
             <User className="w-3.5 h-3.5" />
-            <span>1. Personal &amp; ID</span>
+            <span>{ui("1. Personal & ID")}</span>
             {(fieldErrors.age || fieldErrors.dob) && (
               <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
             )}
@@ -301,7 +303,7 @@ export function CreateVoterProfileModal({
             }`}
           >
             <Building2 className="w-3.5 h-3.5" />
-            <span>2. Electoral &amp; Booth</span>
+            <span>{ui("2. Electoral & Booth")}</span>
             {fieldErrors.epicId && <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />}
           </button>
 
@@ -315,7 +317,7 @@ export function CreateVoterProfileModal({
             }`}
           >
             <MapPin className="w-3.5 h-3.5" />
-            <span>3. Contact &amp; Address</span>
+            <span>{ui("3. Contact & Address")}</span>
             {(fieldErrors.phone || fieldErrors.email) && (
               <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
             )}
@@ -331,7 +333,7 @@ export function CreateVoterProfileModal({
             }`}
           >
             <Users className="w-3.5 h-3.5" />
-            <span>4. Household / Family</span>
+            <span>{ui("4. Household / Family")}</span>
           </button>
 
           <button
@@ -344,7 +346,7 @@ export function CreateVoterProfileModal({
             }`}
           >
             <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-            <span>5. Cadre Intelligence</span>
+            <span>{ui("5. Cadre Intelligence")}</span>
           </button>
 
           <button
@@ -357,7 +359,7 @@ export function CreateVoterProfileModal({
             }`}
           >
             <FileText className="w-3.5 h-3.5" />
-            <span>6. Schemes &amp; Demands</span>
+            <span>{ui("6. Schemes & Demands")}</span>
           </button>
         </div>
 
@@ -379,20 +381,20 @@ export function CreateVoterProfileModal({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Voter Name (English) <span className="text-slate-400 font-normal">(Optional)</span>
+                    {ui("Voter Name (English)")} <span className="text-slate-400 font-normal">{ui("(Optional)")}</span>
                   </label>
                   <input
                     type="text"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder="e.g. Ramesh S. Kulkarni"
+                    placeholder={ui("e.g. Ramesh S. Kulkarni")}
                     className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-[#2087fe]"
                   />
                 </div>
 
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Regional Name (Marathi) <span className="text-slate-400 font-normal">(Optional)</span>
+                    {ui("Regional Name (Marathi)")} <span className="text-slate-400 font-normal">{ui("(Optional)")}</span>
                   </label>
                   <input
                     type="text"
@@ -407,29 +409,29 @@ export function CreateVoterProfileModal({
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Relation Type <span className="text-slate-400 font-normal">(Optional)</span>
+                    {ui("Relation Type")} <span className="text-slate-400 font-normal">{ui("(Optional)")}</span>
                   </label>
                   <select
                     value={relation}
                     onChange={(e) => setRelation(e.target.value as "S/o" | "D/o" | "W/o" | "Other")}
                     className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-[#2087fe]"
                   >
-                    <option value="S/o">Son of (S/o)</option>
-                    <option value="D/o">Daughter of (D/o)</option>
-                    <option value="W/o">Wife of (W/o)</option>
-                    <option value="Other">Other / Guardian</option>
+                    <option value="S/o">{ui("Son of (S/o)")}</option>
+                    <option value="D/o">{ui("Daughter of (D/o)")}</option>
+                    <option value="W/o">{ui("Wife of (W/o)")}</option>
+                    <option value="Other">{ui("Other / Guardian")}</option>
                   </select>
                 </div>
 
                 <div className="sm:col-span-2">
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Relative / Father / Husband Name <span className="text-slate-400 font-normal">(Optional)</span>
+                    {ui("Relative / Father / Husband Name")} <span className="text-slate-400 font-normal">{ui("(Optional)")}</span>
                   </label>
                   <input
                     type="text"
                     value={relativeName}
                     onChange={(e) => setRelativeName(e.target.value)}
-                    placeholder="e.g. Sitaram Kulkarni"
+                    placeholder={ui("e.g. Sitaram Kulkarni")}
                     className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-[#2087fe]"
                   />
                 </div>
@@ -438,7 +440,7 @@ export function CreateVoterProfileModal({
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Age <span className="text-slate-400 font-normal">(Optional)</span>
+                    {ui("Age")} <span className="text-slate-400 font-normal">{ui("(Optional)")}</span>
                   </label>
                   <input
                     type="number"
@@ -456,22 +458,22 @@ export function CreateVoterProfileModal({
 
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Gender <span className="text-slate-400 font-normal">(Optional)</span>
+                    {ui("Gender")} <span className="text-slate-400 font-normal">{ui("(Optional)")}</span>
                   </label>
                   <select
                     value={gender}
                     onChange={(e) => setGender(e.target.value as "M" | "F" | "Other")}
                     className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-[#2087fe]"
                   >
-                    <option value="M">Male (M)</option>
-                    <option value="F">Female (F)</option>
-                    <option value="Other">Other / Third Gender</option>
+                    <option value="M">{ui("Male (M)")}</option>
+                    <option value="F">{ui("Female (F)")}</option>
+                    <option value="Other">{ui("Other / Third Gender")}</option>
                   </select>
                 </div>
 
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Date of Birth <span className="text-slate-400 font-normal">(Optional)</span>
+                    {ui("Date of Birth")} <span className="text-slate-400 font-normal">{ui("(Optional)")}</span>
                   </label>
                   <input
                     type="date"
@@ -488,39 +490,39 @@ export function CreateVoterProfileModal({
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Caste / Community <span className="text-slate-400 font-normal">(Optional)</span>
+                    {ui("Caste / Community")} <span className="text-slate-400 font-normal">{ui("(Optional)")}</span>
                   </label>
                   <input
                     type="text"
                     value={caste}
                     onChange={(e) => setCaste(e.target.value)}
-                    placeholder="e.g. Maratha, Brahmin, OBC"
+                    placeholder={ui("e.g. Maratha, Brahmin, OBC")}
                     className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-[#2087fe]"
                   />
                 </div>
 
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Occupation <span className="text-slate-400 font-normal">(Optional)</span>
+                    {ui("Occupation")} <span className="text-slate-400 font-normal">{ui("(Optional)")}</span>
                   </label>
                   <input
                     type="text"
                     value={occupation}
                     onChange={(e) => setOccupation(e.target.value)}
-                    placeholder="e.g. Retail Trader, Teacher"
+                    placeholder={ui("e.g. Retail Trader, Teacher")}
                     className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-[#2087fe]"
                   />
                 </div>
 
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Qualification <span className="text-slate-400 font-normal">(Optional)</span>
+                    {ui("Qualification")} <span className="text-slate-400 font-normal">{ui("(Optional)")}</span>
                   </label>
                   <input
                     type="text"
                     value={qualification}
                     onChange={(e) => setQualification(e.target.value)}
-                    placeholder="e.g. Graduate (B.Com)"
+                    placeholder={ui("e.g. Graduate (B.Com)")}
                     className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-[#2087fe]"
                   />
                 </div>
@@ -534,9 +536,9 @@ export function CreateVoterProfileModal({
               <div className="p-3 bg-blue-50/60 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-900/40 rounded-xl flex items-start gap-2.5">
                 <Building2 className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
                 <div>
-                  <p className="font-bold text-blue-900 dark:text-blue-300">ECI Roll Identification</p>
+                  <p className="font-bold text-blue-900 dark:text-blue-300">{ui("ECI Roll Identification")}</p>
                   <p className="text-[11px] text-blue-800 dark:text-blue-400">
-                    If EPIC ID is unavailable from citizen, the system generates an indexed temporary tag (e.g. TEMP...) until official roll reconciliation.
+                    {ui("If EPIC ID is unavailable from citizen, the system generates an indexed temporary tag (e.g. TEMP...) until official roll reconciliation.")}
                   </p>
                 </div>
               </div>
@@ -544,13 +546,13 @@ export function CreateVoterProfileModal({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    EPIC / Voter ID Number <span className="text-slate-400 font-normal">(Optional)</span>
+                    {ui("EPIC / Voter ID Number")} <span className="text-slate-400 font-normal">{ui("(Optional)")}</span>
                   </label>
                   <input
                     type="text"
                     value={epicId}
                     onChange={(e) => setEpicId(e.target.value.toUpperCase())}
-                    placeholder="e.g. WXE4829101"
+                    placeholder={ui("e.g. WXE4829101")}
                     className={`w-full px-3 py-2 rounded-lg border font-mono ${
                       fieldErrors.epicId ? "border-rose-500 bg-rose-50/20" : "border-slate-200 dark:border-slate-700"
                     } bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-[#2087fe]`}
@@ -560,7 +562,7 @@ export function CreateVoterProfileModal({
 
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Serial Number in Roll <span className="text-slate-400 font-normal">(Optional)</span>
+                    {ui("Serial Number in Roll")} <span className="text-slate-400 font-normal">{ui("(Optional)")}</span>
                   </label>
                   <input
                     type="number"
@@ -575,7 +577,7 @@ export function CreateVoterProfileModal({
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Assigned Booth Number <span className="text-slate-400 font-normal">(Optional)</span>
+                    {ui("Assigned Booth Number")} <span className="text-slate-400 font-normal">{ui("(Optional)")}</span>
                   </label>
                   <select
                     value={boothNumber}
@@ -584,25 +586,25 @@ export function CreateVoterProfileModal({
                   >
                     {user?.assignedBooths?.map((b) => (
                       <option key={b} value={b}>
-                        Booth {b}
+                        {ui("Booth")} {b}
                       </option>
                     ))}
-                    <option value="#101">Booth #101</option>
-                    <option value="#102">Booth #102</option>
-                    <option value="#103">Booth #103</option>
-                    <option value="#104">Booth #104</option>
+                    <option value="#101">{ui("Booth #101")}</option>
+                    <option value="#102">{ui("Booth #102")}</option>
+                    <option value="#103">{ui("Booth #103")}</option>
+                    <option value="#104">{ui("Booth #104")}</option>
                   </select>
                 </div>
 
                 <div className="sm:col-span-2">
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Polling Station Centre <span className="text-slate-400 font-normal">(Optional)</span>
+                    {ui("Polling Station Centre")} <span className="text-slate-400 font-normal">{ui("(Optional)")}</span>
                   </label>
                   <input
                     type="text"
                     value={boothName}
                     onChange={(e) => setBoothName(e.target.value)}
-                    placeholder="e.g. Navbharat High School, Ground Floor"
+                    placeholder={ui("e.g. Navbharat High School, Ground Floor")}
                     className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-[#2087fe]"
                   />
                 </div>
@@ -610,13 +612,13 @@ export function CreateVoterProfileModal({
 
               <div>
                 <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Electoral Part / Section <span className="text-slate-400 font-normal">(Optional)</span>
+                  {ui("Electoral Part / Section")} <span className="text-slate-400 font-normal">{ui("(Optional)")}</span>
                 </label>
                 <input
                   type="text"
                   value={electoralPart}
                   onChange={(e) => setElectoralPart(e.target.value)}
-                  placeholder="e.g. Part 42 - Shaniwar Peth East"
+                  placeholder={ui("e.g. Part 42 - Shaniwar Peth East")}
                   className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-[#2087fe]"
                 />
               </div>
@@ -629,7 +631,7 @@ export function CreateVoterProfileModal({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Mobile Phone Number <span className="text-slate-400 font-normal">(Optional)</span>
+                    {ui("Mobile Phone Number")} <span className="text-slate-400 font-normal">{ui("(Optional)")}</span>
                   </label>
                   <div className="relative">
                     <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
@@ -648,7 +650,7 @@ export function CreateVoterProfileModal({
 
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Email Address <span className="text-slate-400 font-normal">(Optional)</span>
+                    {ui("Email Address")} <span className="text-slate-400 font-normal">{ui("(Optional)")}</span>
                   </label>
                   <div className="relative">
                     <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
@@ -656,7 +658,7 @@ export function CreateVoterProfileModal({
                       type="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="citizen@example.com"
+                      placeholder={ui("citizen@example.com")}
                       className={`w-full pl-9 pr-3 py-2 rounded-lg border ${
                         fieldErrors.email ? "border-rose-500 bg-rose-50/20" : "border-slate-200 dark:border-slate-700"
                       } bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-[#2087fe]`}
@@ -669,26 +671,26 @@ export function CreateVoterProfileModal({
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    House / Flat / Plot No <span className="text-slate-400 font-normal">(Optional)</span>
+                    {ui("House / Flat / Plot No")} <span className="text-slate-400 font-normal">{ui("(Optional)")}</span>
                   </label>
                   <input
                     type="text"
                     value={houseNo}
                     onChange={(e) => setHouseNo(e.target.value)}
-                    placeholder="e.g. Plot 14, Lane 3"
+                    placeholder={ui("e.g. Plot 14, Lane 3")}
                     className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-[#2087fe]"
                   />
                 </div>
 
                 <div className="sm:col-span-2">
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Full Registered Address <span className="text-slate-400 font-normal">(Optional)</span>
+                    {ui("Full Registered Address")} <span className="text-slate-400 font-normal">{ui("(Optional)")}</span>
                   </label>
                   <input
                     type="text"
                     value={address}
                     onChange={(e) => setAddress(e.target.value)}
-                    placeholder="e.g. 14, Somwar Ali, Shaniwar Peth, Pune 411030"
+                    placeholder={ui("e.g. 14, Somwar Ali, Shaniwar Peth, Pune 411030")}
                     className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-[#2087fe]"
                   />
                 </div>
@@ -697,39 +699,39 @@ export function CreateVoterProfileModal({
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Ward Number <span className="text-slate-400 font-normal">(Optional)</span>
+                    {ui("Ward Number")} <span className="text-slate-400 font-normal">{ui("(Optional)")}</span>
                   </label>
                   <input
                     type="text"
                     value={ward}
                     onChange={(e) => setWard(e.target.value)}
-                    placeholder="e.g. Ward 12"
+                    placeholder={ui("e.g. Ward 12")}
                     className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-[#2087fe]"
                   />
                 </div>
 
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Prabhaag / Sector <span className="text-slate-400 font-normal">(Optional)</span>
+                    {ui("Prabhaag / Sector")} <span className="text-slate-400 font-normal">{ui("(Optional)")}</span>
                   </label>
                   <input
                     type="text"
                     value={prabhaag}
                     onChange={(e) => setPrabhaag(e.target.value)}
-                    placeholder="e.g. Prabhaag 18"
+                    placeholder={ui("e.g. Prabhaag 18")}
                     className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-[#2087fe]"
                   />
                 </div>
 
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Village / City <span className="text-slate-400 font-normal">(Optional)</span>
+                    {ui("Village / City")} <span className="text-slate-400 font-normal">{ui("(Optional)")}</span>
                   </label>
                   <input
                     type="text"
                     value={village}
                     onChange={(e) => setVillage(e.target.value)}
-                    placeholder="e.g. Pune City"
+                    placeholder={ui("e.g. Pune City")}
                     className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-[#2087fe]"
                   />
                 </div>
@@ -743,9 +745,9 @@ export function CreateVoterProfileModal({
               <div className="p-3 bg-purple-50/60 dark:bg-purple-950/20 border border-purple-200 dark:border-purple-900/40 rounded-xl text-xs text-purple-900 dark:text-purple-300 flex items-start gap-2.5">
                 <Users className="w-4 h-4 text-purple-600 shrink-0 mt-0.5" />
                 <div>
-                  <p className="font-bold">Unified Household Linkage</p>
+                  <p className="font-bold">{ui("Unified Household Linkage")}</p>
                   <p className="text-[11px] text-purple-800 dark:text-purple-400">
-                    Auto-Group Households matches booth, address and surname. House numbers separate flats at the same address.
+                    {ui("Auto-Group Households matches booth, address and surname. House numbers separate flats at the same address.")}
                   </p>
                 </div>
               </div>
@@ -760,10 +762,10 @@ export function CreateVoterProfileModal({
                   />
                   <div>
                     <span className="font-bold text-slate-900 dark:text-white block">
-                      Mark as Head of Household
+                      {ui("Mark as Head of Household")}
                     </span>
                     <span className="text-[11px] text-slate-500">
-                      Primary family point of contact for candidate visits and doorstep deliveries.
+                      {ui("Primary family point of contact for candidate visits and doorstep deliveries.")}
                     </span>
                   </div>
                 </label>
@@ -776,7 +778,7 @@ export function CreateVoterProfileModal({
             <div className="space-y-4">
               <div>
                 <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                  Political Sentiment / Classification <span className="text-slate-400 font-normal">(Optional)</span>
+                  {ui("Political Sentiment / Classification")} <span className="text-slate-400 font-normal">{ui("(Optional)")}</span>
                 </label>
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                   {(
@@ -826,9 +828,9 @@ export function CreateVoterProfileModal({
                   <div>
                     <span className="font-bold text-slate-900 dark:text-white flex items-center gap-1">
                       <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-400" />
-                      <span>Starred / Important Voter</span>
+                      <span>{ui("Starred / Important Voter")}</span>
                     </span>
-                    <span className="text-[11px] text-slate-500">Local influencer, community leader, or key contact</span>
+                    <span className="text-[11px] text-slate-500">{ui("Local influencer, community leader, or key contact")}</span>
                   </div>
                 </label>
 
@@ -841,9 +843,9 @@ export function CreateVoterProfileModal({
                   />
                   <div>
                     <span className="font-bold text-slate-900 dark:text-white">
-                      Doorstep Visited
+                      {ui("Doorstep Visited")}
                     </span>
-                    <span className="text-[11px] text-slate-500">Contact has already been visited by Karyakarta</span>
+                    <span className="text-[11px] text-slate-500">{ui("Contact has already been visited by Karyakarta")}</span>
                   </div>
                 </label>
 
@@ -857,9 +859,9 @@ export function CreateVoterProfileModal({
                   <div>
                     <span className="font-bold text-slate-900 dark:text-white flex items-center gap-1">
                       <Star className="w-3.5 h-3.5 text-pink-500 fill-pink-400" />
-                      <span>Candidate Priority / VIP</span>
+                      <span>{ui("Candidate Priority / VIP")}</span>
                     </span>
-                    <span className="text-[11px] text-slate-500">Flagged for personal candidate touchpoint</span>
+                    <span className="text-[11px] text-slate-500">{ui("Flagged for personal candidate touchpoint")}</span>
                   </div>
                 </label>
 
@@ -872,9 +874,9 @@ export function CreateVoterProfileModal({
                   />
                   <div>
                     <span className="font-bold text-slate-900 dark:text-white">
-                      Has Voted (Poll Day)
+                      {ui("Has Voted (Poll Day)")}
                     </span>
-                    <span className="text-[11px] text-slate-500">Voter turnout confirmation tracked by cadre</span>
+                    <span className="text-[11px] text-slate-500">{ui("Voter turnout confirmation tracked by cadre")}</span>
                   </div>
                 </label>
 
@@ -887,9 +889,9 @@ export function CreateVoterProfileModal({
                   />
                   <div>
                     <span className="font-bold text-slate-900 dark:text-white">
-                      Resides Outside (Migrant Voter)
+                      {ui("Resides Outside (Migrant Voter)")}
                     </span>
-                    <span className="text-[11px] text-slate-500">Works in another city, needs travel coordination</span>
+                    <span className="text-[11px] text-slate-500">{ui("Works in another city, needs travel coordination")}</span>
                   </div>
                 </label>
 
@@ -902,9 +904,9 @@ export function CreateVoterProfileModal({
                   />
                   <div>
                     <span className="font-bold text-slate-900 dark:text-white">
-                      Flag as Deceased / Form 7 Deletion
+                      {ui("Flag as Deceased / Form 7 Deletion")}
                     </span>
-                    <span className="text-[11px] text-slate-500">Reported deceased in field checks</span>
+                    <span className="text-[11px] text-slate-500">{ui("Reported deceased in field checks")}</span>
                   </div>
                 </label>
               </div>
@@ -916,39 +918,39 @@ export function CreateVoterProfileModal({
             <div className="space-y-4">
               <div>
                 <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Government Welfare Scheme Beneficiary <span className="text-slate-400 font-normal">(Optional)</span>
+                  {ui("Government Welfare Scheme Beneficiary")} <span className="text-slate-400 font-normal">{ui("(Optional)")}</span>
                 </label>
                 <input
                   type="text"
                   value={scheme}
                   onChange={(e) => setScheme(e.target.value)}
-                  placeholder="e.g. Mukhyamantri Ladki Bahin Yojana, PMAY, PMJAY"
+                  placeholder={ui("e.g. Mukhyamantri Ladki Bahin Yojana, PMAY, PMJAY")}
                   className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-[#2087fe]"
                 />
               </div>
 
               <div>
                 <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Local Grievance / Citizen Demand <span className="text-slate-400 font-normal">(Optional)</span>
+                  {ui("Local Grievance / Citizen Demand")} <span className="text-slate-400 font-normal">{ui("(Optional)")}</span>
                 </label>
                 <textarea
                   rows={2}
                   value={demand}
                   onChange={(e) => setDemand(e.target.value)}
-                  placeholder="e.g. Low municipal water pressure, streetlight repair in lane..."
+                  placeholder={ui("e.g. Low municipal water pressure, streetlight repair in lane...")}
                   className="w-full p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-[#2087fe]"
                 />
               </div>
 
               <div>
                 <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Additional Field Intelligence / Extra Info <span className="text-slate-400 font-normal">(Optional)</span>
+                  {ui("Additional Field Intelligence / Extra Info")} <span className="text-slate-400 font-normal">{ui("(Optional)")}</span>
                 </label>
                 <textarea
                   rows={2}
                   value={extraInfo}
                   onChange={(e) => setExtraInfo(e.target.value)}
-                  placeholder="Any additional background observations, local community standing, etc."
+                  placeholder={ui("Any additional background observations, local community standing, etc.")}
                   className="w-full p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-[#2087fe]"
                 />
               </div>
@@ -956,26 +958,26 @@ export function CreateVoterProfileModal({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Past Candidate Help <span className="text-slate-400 font-normal">(Optional)</span>
+                    {ui("Past Candidate Help")} <span className="text-slate-400 font-normal">{ui("(Optional)")}</span>
                   </label>
                   <input
                     type="text"
                     value={candidateHelp}
                     onChange={(e) => setCandidateHelp(e.target.value)}
-                    placeholder="e.g. Hospital admission assistance in 2024"
+                    placeholder={ui("e.g. Hospital admission assistance in 2024")}
                     className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-[#2087fe]"
                   />
                 </div>
 
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Field Cadre Remarks <span className="text-slate-400 font-normal">(Optional)</span>
+                    {ui("Field Cadre Remarks")} <span className="text-slate-400 font-normal">{ui("(Optional)")}</span>
                   </label>
                   <input
                     type="text"
                     value={remarks}
                     onChange={(e) => setRemarks(e.target.value)}
-                    placeholder="e.g. Respected elder, family committed to Anand Shinde"
+                    placeholder={ui("e.g. Respected elder, family committed to Anand Shinde")}
                     className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-[#2087fe]"
                   />
                 </div>
@@ -988,7 +990,7 @@ export function CreateVoterProfileModal({
           {/* ========================================================= */}
           <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
             <div className="text-[11px] text-slate-400">
-              Creator Signature: <strong className="text-slate-700 dark:text-slate-300">{user?.name || "Karyakarta"}</strong> ({user?.id || "KAR-2026-001"})
+              {ui("Creator Signature:")} <strong className="text-slate-700 dark:text-slate-300">{user?.name || ui("Karyakarta")}</strong> ({user?.id || ui("KAR-2026-001")})
             </div>
 
             <div className="flex items-center gap-2.5">
@@ -998,7 +1000,7 @@ export function CreateVoterProfileModal({
                 disabled={isSubmitting}
                 className="px-4 py-2 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-colors cursor-pointer disabled:opacity-50"
               >
-                Cancel
+                {ui("Cancel")}
               </button>
 
               <button
@@ -1009,12 +1011,12 @@ export function CreateVoterProfileModal({
                 {isSubmitting ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Saving Voter Profile...</span>
+                    <span>{ui("Saving Voter Profile...")}</span>
                   </>
                 ) : (
                   <>
                     <Check className="w-4 h-4" />
-                    <span>Save Voter Profile</span>
+                    <span>{ui("Save Voter Profile")}</span>
                   </>
                 )}
               </button>

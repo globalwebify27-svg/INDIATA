@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState, useMemo } from "react";
 import {
   Users,
@@ -43,6 +44,7 @@ export function CandidateDirectory({
   onOpenAddWizard,
   onToggleCandidateStatus,
 }: CandidateDirectoryProps) {
+  const ui = useUiText("superadmin");
   const { toast } = useToast();
 
   // Filters & Search
@@ -110,7 +112,7 @@ export function CandidateDirectory({
   }, [filteredCandidates, currentPage, pageSize]);
 
   const handleExportCSV = () => {
-    toast(`Exporting ${filteredCandidates.length} candidate tenant records to CSV.`, "info");
+    toast(ui("Exporting") + " " + String(filteredCandidates.length) + " " + ui("candidate tenant records to CSV."), "info");
   };
 
   const handleResetFilters = () => {
@@ -128,53 +130,53 @@ export function CandidateDirectory({
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <div className="p-4 rounded-xl border border-[#ACB9D1] dark:border-[#0e3554] bg-[#FDFEFE] dark:bg-[#062237] shadow-xs">
           <div className="flex items-center justify-between text-xs text-[#717785] dark:text-[#94A3B8] mb-1">
-            <span>Total Candidates</span>
+            <span>{ui("Total Candidates")}</span>
             <Users className="w-3.5 h-3.5 text-[#717785] dark:text-[#94A3B8]" />
           </div>
           <div className="text-2xl font-bold text-[#010627] dark:text-[#F5F6F6]">
             {totalCount}
           </div>
           <div className="text-[11px] text-[#717785] dark:text-[#94A3B8] mt-1">
-            Registered campaign tenants
+            {ui("Registered campaign tenants")}
           </div>
         </div>
 
         <div className="p-4 rounded-xl border border-[#ACB9D1] dark:border-[#0e3554] bg-[#FDFEFE] dark:bg-[#062237] shadow-xs">
           <div className="flex items-center justify-between text-xs text-[#12CF94] dark:text-[#01C588] mb-1">
-            <span>Active War Rooms</span>
+            <span>{ui("Active War Rooms")}</span>
             <div className="w-2 h-2 rounded-full bg-[#12CF94] dark:bg-[#01C588]" />
           </div>
           <div className="text-2xl font-bold text-[#12CF94] dark:text-[#01C588]">
             {activeCount}
           </div>
           <div className="text-[11px] text-[#717785] dark:text-[#94A3B8] mt-1">
-            Live field voter operations
+            {ui("Live field voter operations")}
           </div>
         </div>
 
         <div className="p-4 rounded-xl border border-[#ACB9D1] dark:border-[#0e3554] bg-[#FDFEFE] dark:bg-[#062237] shadow-xs">
           <div className="flex items-center justify-between text-xs text-[#2087FE] dark:text-[#0D79FD] mb-1">
-            <span>Field Cadre Deployed</span>
+            <span>{ui("Field Cadre Deployed")}</span>
             <Users className="w-3.5 h-3.5 text-[#2087FE] dark:text-[#0D79FD]" />
           </div>
           <div className="text-2xl font-bold text-[#2087FE] dark:text-[#0D79FD]">
             {totalCadre}
           </div>
           <div className="text-[11px] text-[#717785] dark:text-[#94A3B8] mt-1">
-            Karyakartas & booth agents active
+            {ui("Karyakartas & booth agents active")}
           </div>
         </div>
 
         <div className="p-4 rounded-xl border border-[#ACB9D1] dark:border-[#0e3554] bg-[#FDFEFE] dark:bg-[#062237] shadow-xs">
           <div className="flex items-center justify-between text-xs text-[#FC7C36] dark:text-[#F48637] mb-1">
-            <span>Demo Accounts</span>
+            <span>{ui("Demo Accounts")}</span>
             <div className="w-2 h-2 rounded-full bg-[#FC7C36] dark:bg-[#F48637]" />
           </div>
           <div className="text-2xl font-bold text-[#010627] dark:text-[#F5F6F6]">
             {demoCount}
           </div>
           <div className="text-[11px] text-[#717785] dark:text-[#94A3B8] mt-1">
-            14-Day pilots awaiting conversion
+            {ui("14-Day pilots awaiting conversion")}
           </div>
         </div>
       </div>
@@ -189,7 +191,7 @@ export function CandidateDirectory({
                 setSearchTerm(val);
                 setCurrentPage(1);
               }}
-              placeholder="Search by name, ID, party, area, phone..."
+              placeholder={ui("Search by name, ID, party, area, phone...")}
             />
           </div>
 
@@ -200,7 +202,7 @@ export function CandidateDirectory({
               onClick={handleExportCSV}
               leftIcon={<Download className="w-3.5 h-3.5" />}
             >
-              Export CSV
+              {ui("Export CSV")}
             </Button>
             <Button
               variant="primary"
@@ -208,7 +210,7 @@ export function CandidateDirectory({
               onClick={onOpenAddWizard}
               leftIcon={<UserPlus className="w-3.5 h-3.5" />}
             >
-              Add Candidate Wizard
+              {ui("Add Candidate Wizard")}
             </Button>
           </div>
         </div>
@@ -217,7 +219,7 @@ export function CandidateDirectory({
         <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-[#ACB9D1]/40 dark:border-[#0e3554]/50 text-xs">
           <div className="flex items-center gap-1.5 text-[#717785] dark:text-[#94A3B8] mr-1">
             <Filter className="w-3.5 h-3.5" />
-            <span className="font-medium">Filters:</span>
+            <span className="font-medium">{ui("Filters:")}</span>
           </div>
 
           {/* Election Type */}
@@ -297,8 +299,8 @@ export function CandidateDirectory({
       <div className="rounded-xl border border-[#ACB9D1] dark:border-[#0e3554] bg-[#FDFEFE] dark:bg-[#062237] shadow-xs overflow-hidden">
         {filteredCandidates.length === 0 ? (
           <EmptyState
-            title="No candidates found"
-            description="No candidate records match your current search and filter selections."
+            title={ui("No candidates found")}
+            description={ui("No candidate records match your current search and filter selections.")}
             actionLabel="Reset All Filters"
             onAction={handleResetFilters}
           />
@@ -307,14 +309,14 @@ export function CandidateDirectory({
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Candidate</TableHead>
-                  <TableHead>Party & Symbol</TableHead>
-                  <TableHead>Jurisdiction</TableHead>
-                  <TableHead>Classification</TableHead>
-                  <TableHead>Field Cadre</TableHead>
-                  <TableHead>AI Intelligence</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
+                  <TableHead>{ui("Candidate")}</TableHead>
+                  <TableHead>{ui("Party & Symbol")}</TableHead>
+                  <TableHead>{ui("Jurisdiction")}</TableHead>
+                  <TableHead>{ui("Classification")}</TableHead>
+                  <TableHead>{ui("Field Cadre")}</TableHead>
+                  <TableHead>{ui("AI Intelligence")}</TableHead>
+                  <TableHead>{ui("Status")}</TableHead>
+                  <TableHead className="text-right">{ui("Actions")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -342,8 +344,8 @@ export function CandidateDirectory({
                             <div className="text-[11px] text-[#717785] dark:text-[#94A3B8] flex items-center gap-1 font-mono">
                               <span>{cand.id}</span> • <span>{cand.marathiName}</span>
                               {cand.isWhatsAppBound && (
-                                <span className="inline-flex items-center gap-0.5 text-[9px] text-emerald-600 dark:text-emerald-400 font-semibold px-1 py-0.2 rounded bg-emerald-500/10 border border-emerald-500/20" title="Immutable WhatsApp Integration">
-                                  <Lock className="w-2.5 h-2.5" /> WA
+                                <span className="inline-flex items-center gap-0.5 text-[9px] text-emerald-600 dark:text-emerald-400 font-semibold px-1 py-0.2 rounded bg-emerald-500/10 border border-emerald-500/20" title={ui("Immutable WhatsApp Integration")}>
+                                  <Lock className="w-2.5 h-2.5" /> {ui("WA")}
                                 </span>
                               )}
                             </div>
@@ -358,7 +360,7 @@ export function CandidateDirectory({
                             {cand.party}
                           </span>
                           <span className="text-[11px] text-[#717785] dark:text-[#94A3B8]">
-                            Symbol: {cand.symbol}
+                            {ui("Symbol:")} {cand.symbol}
                           </span>
                         </div>
                       </TableCell>
@@ -379,7 +381,7 @@ export function CandidateDirectory({
                       <TableCell>
                         <div className="flex flex-col items-start gap-1">
                           <Badge variant={cand.accountType === "Sale" ? "success" : "warning"}>
-                            {cand.accountType === "Sale" ? "Commercial" : "Demo Pilot"}
+                            {cand.accountType === "Sale" ? ui("Commercial") : ui("Demo Pilot")}
                           </Badge>
                           <span className="text-[10px] text-[#717785] dark:text-[#94A3B8] truncate max-w-[120px]">
                             {cand.planName}
@@ -416,10 +418,10 @@ export function CandidateDirectory({
                         {cand.aiAccess ? (
                           <Badge variant="purple" className="text-[10px] py-0 px-1.5 flex items-center gap-1">
                             <Sparkles className="w-2.5 h-2.5" />
-                            AI ({cand.aiSeats || 5} seats)
+                            {ui("AI (")}{cand.aiSeats || 5} {ui("seats)")}
                           </Badge>
                         ) : (
-                          <span className="text-[11px] text-[#717785] dark:text-[#94A3B8]">Disabled</span>
+                          <span className="text-[11px] text-[#717785] dark:text-[#94A3B8]">{ui("Disabled")}</span>
                         )}
                       </TableCell>
 
@@ -451,7 +453,7 @@ export function CandidateDirectory({
                             size="sm"
                             className="p-1.5 h-auto text-[#717785] hover:text-[#010627] dark:text-[#94A3B8] dark:hover:text-[#F5F6F6]"
                             onClick={() => onSelectCandidate(cand)}
-                            title="View Full Profile & Control Panel"
+                            title={ui("View Full Profile & Control Panel")}
                           >
                             <Eye className="w-3.5 h-3.5" />
                           </Button>
@@ -460,7 +462,7 @@ export function CandidateDirectory({
                             size="sm"
                             className="p-1.5 h-auto text-[#717785] hover:text-[#2087FE] dark:text-[#94A3B8] dark:hover:text-[#0D79FD]"
                             onClick={() => setSelectedCandForDelivery(cand)}
-                            title="Dispatch Credentials"
+                            title={ui("Dispatch Credentials")}
                           >
                             <Key className="w-3.5 h-3.5" />
                           </Button>
@@ -469,7 +471,7 @@ export function CandidateDirectory({
                             size="sm"
                             className="p-1.5 h-auto text-[#717785] hover:text-[#FC7C36] dark:text-[#94A3B8] dark:hover:text-[#F48637]"
                             onClick={() => onToggleCandidateStatus(cand.id)}
-                            title={cand.status === "Active" ? "Deactivate" : "Activate"}
+                            title={cand.status === "Active" ? ui("Deactivate") : ui("Activate")}
                           >
                             {cand.status === "Active" ? (
                               <Lock className="w-3.5 h-3.5" />

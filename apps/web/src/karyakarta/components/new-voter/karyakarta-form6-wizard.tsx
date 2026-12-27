@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState } from "react";
 import {
   AlertCircle,
@@ -147,6 +148,7 @@ export function KaryakartaForm6Wizard({
   onSubmitted,
   onShareFormLink,
 }: KaryakartaForm6WizardProps) {
+  const ui = useUiText("karyakarta");
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [form, setForm] = useState<KaryakartaForm6State>(() =>
     createInitialFormState()
@@ -501,17 +503,17 @@ export function KaryakartaForm6Wizard({
 
           <div className="space-y-1.5">
             <h2 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white">
-              New Voter Registration Submitted Successfully
+              {ui("New Voter Registration Submitted Successfully")}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Form 6 application has been securely recorded for Candidate War Room review.
+              {ui("Form 6 application has been securely recorded for Candidate War Room review.")}
             </p>
           </div>
 
           <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
             <div className="text-left">
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                Reference ID
+                {ui("Reference ID")}
               </span>
               <span className="font-mono text-sm font-black text-[#2087FE]">
                 {submittedAppNo}
@@ -523,7 +525,7 @@ export function KaryakartaForm6Wizard({
               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-200 cursor-pointer"
             >
               {copiedRef ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-              <span>{copiedRef ? "Copied" : "Copy"}</span>
+              <span>{copiedRef ? ui("Copied") : ui("Copy")}</span>
             </button>
           </div>
 
@@ -534,7 +536,7 @@ export function KaryakartaForm6Wizard({
               className="inline-flex items-center justify-center gap-1.5 px-4 py-3 rounded-xl bg-[#2087FE] hover:bg-blue-600 text-white text-xs font-bold shadow-xs cursor-pointer"
             >
               <Plus className="w-4 h-4" />
-              <span>Register Another Voter</span>
+              <span>{ui("Register Another Voter")}</span>
             </button>
 
             <button
@@ -543,7 +545,7 @@ export function KaryakartaForm6Wizard({
               className="inline-flex items-center justify-center gap-1.5 px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold cursor-pointer"
             >
               <Share2 className="w-4 h-4 text-[#2087FE]" />
-              <span>Share Form Link</span>
+              <span>{ui("Share Form Link")}</span>
             </button>
           </div>
         </div>
@@ -557,10 +559,10 @@ export function KaryakartaForm6Wizard({
       <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
-            Add New Voter &mdash; Form 6 Registration
+            {ui("Add New Voter — Form 6 Registration")}
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Enter citizen details for new voter ID registration (Form 6)
+            {ui("Enter citizen details for new voter ID registration (Form 6)")}
           </p>
         </div>
 
@@ -570,7 +572,7 @@ export function KaryakartaForm6Wizard({
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300 cursor-pointer"
         >
           <RotateCcw className="w-3.5 h-3.5" />
-          <span>Clear Form</span>
+          <span>{ui("Clear Form")}</span>
         </button>
       </div>
 
@@ -578,15 +580,15 @@ export function KaryakartaForm6Wizard({
       <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900">
         <div className="flex items-center justify-between text-xs font-bold mb-2.5">
           <span className="text-[#2087FE]">
-            Step {step} of 3:{" "}
+            {ui("Step")} {step} {ui("of 3:")}{" "}
             {step === 1
-              ? "Personal & Contact Details"
+              ? ui("Personal & Contact Details")
               : step === 2
-              ? "Residential Address & Additional Info"
-              : "Document Uploads (Mandatory)"}
+              ? ui("Residential Address & Additional Info")
+              : ui("Document Uploads (Mandatory)")}
           </span>
           <span className="text-[11px] text-slate-400">
-            {Math.round((step / 3) * 100)}% complete
+            {Math.round((step / 3) * 100)}{ui("% complete")}
           </span>
         </div>
 
@@ -622,7 +624,7 @@ export function KaryakartaForm6Wizard({
                     : "text-slate-400"
                 }`}
               >
-                {item.label}
+                {ui(item.label)}
               </span>
             </button>
           ))}
@@ -644,7 +646,7 @@ export function KaryakartaForm6Wizard({
             <div>
               <div className="flex items-center justify-between mb-1.5">
                 <label className="font-bold text-slate-700 dark:text-slate-300">
-                  Full Name (English) *
+                  {ui("Full Name (English) *")}
                 </label>
                 <button
                   type="button"
@@ -652,13 +654,13 @@ export function KaryakartaForm6Wizard({
                   className="inline-flex items-center gap-1 text-[11px] font-bold text-violet-600 dark:text-violet-400 hover:underline cursor-pointer"
                 >
                   <Sparkles className="w-3 h-3" />
-                  <span>Auto-Transliterate</span>
+                  <span>{ui("Auto-Transliterate")}</span>
                 </button>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 <input
                   type="text"
-                  placeholder="First Name *"
+                  placeholder={ui("First Name *")}
                   value={form.firstNameEn}
                   onChange={(e) =>
                     handleEnglishNameChange(
@@ -671,7 +673,7 @@ export function KaryakartaForm6Wizard({
                 />
                 <input
                   type="text"
-                  placeholder="Middle Name"
+                  placeholder={ui("Middle Name")}
                   value={form.middleNameEn}
                   onChange={(e) =>
                     handleEnglishNameChange(
@@ -684,7 +686,7 @@ export function KaryakartaForm6Wizard({
                 />
                 <input
                   type="text"
-                  placeholder="Surname *"
+                  placeholder={ui("Surname *")}
                   value={form.lastNameEn}
                   onChange={(e) =>
                     handleEnglishNameChange(
@@ -701,7 +703,7 @@ export function KaryakartaForm6Wizard({
             {/* Full Name (State Official Language) */}
             <div>
               <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                Full Name (State Official Language &mdash; मराठी / हिन्दी)
+                {ui("Full Name (State Official Language — मराठी / हिन्दी)")}
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 <input
@@ -733,7 +735,7 @@ export function KaryakartaForm6Wizard({
             {/* Relative's Details */}
             <div>
               <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                Relative&apos;s Details *
+                {ui("Relative's Details *")}
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 <select
@@ -749,7 +751,7 @@ export function KaryakartaForm6Wizard({
                 </select>
                 <input
                   type="text"
-                  placeholder="Relative's Full Name *"
+                  placeholder={ui("Relative's Full Name *")}
                   value={form.relativeName}
                   onChange={(e) => updateField("relativeName", e.target.value)}
                   className="sm:col-span-2 px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-medium"
@@ -762,7 +764,7 @@ export function KaryakartaForm6Wizard({
               <div>
                 <div className="flex items-center justify-between mb-1">
                   <label className="font-bold text-slate-700 dark:text-slate-300">
-                    Date of Birth *
+                    {ui("Date of Birth *")}
                   </label>
                   {form.dob && (
                     <span
@@ -772,7 +774,7 @@ export function KaryakartaForm6Wizard({
                           : "bg-rose-100 text-rose-700"
                       }`}
                     >
-                      {ageYears} yrs
+                      {ageYears} {ui("yrs")}
                     </span>
                   )}
                 </div>
@@ -785,11 +787,11 @@ export function KaryakartaForm6Wizard({
               </div>
               <div>
                 <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Birth Village / Town
+                  {ui("Birth Village / Town")}
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g., Pune"
+                  placeholder={ui("e.g., Pune")}
                   value={form.birthVillage}
                   onChange={(e) => updateField("birthVillage", e.target.value)}
                   className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
@@ -797,11 +799,11 @@ export function KaryakartaForm6Wizard({
               </div>
               <div>
                 <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Birth District
+                  {ui("Birth District")}
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g., Pune"
+                  placeholder={ui("e.g., Pune")}
                   value={form.birthDistrict}
                   onChange={(e) => updateField("birthDistrict", e.target.value)}
                   className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
@@ -809,11 +811,11 @@ export function KaryakartaForm6Wizard({
               </div>
               <div>
                 <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Birth State
+                  {ui("Birth State")}
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g., Maharashtra"
+                  placeholder={ui("e.g., Maharashtra")}
                   value={form.birthState}
                   onChange={(e) => updateField("birthState", e.target.value)}
                   className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
@@ -824,7 +826,7 @@ export function KaryakartaForm6Wizard({
             {/* Gender */}
             <div>
               <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                Gender *
+                {ui("Gender *")}
               </label>
               <div className="grid grid-cols-3 gap-2.5">
                 {FORM6_GENDERS.map((g) => (
@@ -848,7 +850,7 @@ export function KaryakartaForm6Wizard({
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <div>
                 <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Mobile Number (10 digits) *
+                  {ui("Mobile Number (10 digits) *")}
                 </label>
                 <input
                   type="tel"
@@ -861,11 +863,11 @@ export function KaryakartaForm6Wizard({
               </div>
               <div>
                 <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Email ID
+                  {ui("Email ID")}
                 </label>
                 <input
                   type="email"
-                  placeholder="applicant@email.com"
+                  placeholder={ui("applicant@email.com")}
                   value={form.email}
                   onChange={(e) => updateField("email", e.target.value)}
                   className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
@@ -873,7 +875,7 @@ export function KaryakartaForm6Wizard({
               </div>
               <div>
                 <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Contact Belongs To
+                  {ui("Contact Belongs To")}
                 </label>
                 <div className="grid grid-cols-2 gap-2">
                   {["Self", "Relative"].map((who) => (
@@ -887,7 +889,7 @@ export function KaryakartaForm6Wizard({
                           : "border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
                       }`}
                     >
-                      {who}
+                      {ui(who)}
                     </button>
                   ))}
                 </div>
@@ -901,26 +903,26 @@ export function KaryakartaForm6Wizard({
             {/* Present Residential Address */}
             <div>
               <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                Present Residential Address *
+                {ui("Present Residential Address *")}
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <input
                   type="text"
-                  placeholder="House / Flat No. *"
+                  placeholder={ui("House / Flat No. *")}
                   value={form.houseNo}
                   onChange={(e) => updateField("houseNo", e.target.value)}
                   className="px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
                 />
                 <input
                   type="text"
-                  placeholder="Street / Locality"
+                  placeholder={ui("Street / Locality")}
                   value={form.streetLocality}
                   onChange={(e) => updateField("streetLocality", e.target.value)}
                   className="px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
                 />
                 <input
                   type="text"
-                  placeholder="Town / Village *"
+                  placeholder={ui("Town / Village *")}
                   value={form.townVillage}
                   onChange={(e) => updateField("townVillage", e.target.value)}
                   className="px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
@@ -929,7 +931,7 @@ export function KaryakartaForm6Wizard({
                   type="text"
                   inputMode="numeric"
                   maxLength={6}
-                  placeholder="PIN Code (6 digits) *"
+                  placeholder={ui("PIN Code (6 digits) *")}
                   value={form.pincode}
                   onChange={(e) =>
                     updateField("pincode", e.target.value.replace(/\D/g, "").slice(0, 6))
@@ -938,7 +940,7 @@ export function KaryakartaForm6Wizard({
                 />
                 <input
                   type="text"
-                  placeholder="District"
+                  placeholder={ui("District")}
                   value={form.addressDistrict}
                   onChange={(e) =>
                     updateField("addressDistrict", e.target.value)
@@ -947,7 +949,7 @@ export function KaryakartaForm6Wizard({
                 />
                 <input
                   type="text"
-                  placeholder="State"
+                  placeholder={ui("State")}
                   value={form.addressState}
                   onChange={(e) => updateField("addressState", e.target.value)}
                   className="px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
@@ -959,7 +961,7 @@ export function KaryakartaForm6Wizard({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Residing Since (Month &amp; Year)
+                  {ui("Residing Since (Month & Year)")}
                 </label>
                 <div className="grid grid-cols-2 gap-2">
                   <select
@@ -993,7 +995,7 @@ export function KaryakartaForm6Wizard({
 
               <div>
                 <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Aadhaar Number (Optional &mdash; Masked on Save)
+                  {ui("Aadhaar Number (Optional — Masked on Save)")}
                 </label>
                 <input
                   type="text"
@@ -1023,7 +1025,7 @@ export function KaryakartaForm6Wizard({
                     className="rounded accent-[#2087FE]"
                   />
                   <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
-                    Does not have Aadhaar
+                    {ui("Does not have Aadhaar")}
                   </span>
                 </label>
               </div>
@@ -1036,7 +1038,7 @@ export function KaryakartaForm6Wizard({
                 onClick={() => setOptionalOpen((p) => !p)}
                 className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800/60 flex items-center justify-between font-bold text-slate-700 dark:text-slate-200 cursor-pointer"
               >
-                <span>Optional Details (Disability &amp; Family EPIC)</span>
+                <span>{ui("Optional Details (Disability & Family EPIC)")}</span>
                 {optionalOpen ? (
                   <ChevronUp className="w-4 h-4" />
                 ) : (
@@ -1049,7 +1051,7 @@ export function KaryakartaForm6Wizard({
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-slate-700 dark:text-slate-300">
-                        Disability Details
+                        {ui("Disability Details")}
                       </span>
                       <div className="flex gap-2">
                         {[
@@ -1066,7 +1068,7 @@ export function KaryakartaForm6Wizard({
                                 : "border-slate-200 text-slate-500"
                             }`}
                           >
-                            {opt.label}
+                            {ui(opt.label)}
                           </button>
                         ))}
                       </div>
@@ -1091,7 +1093,7 @@ export function KaryakartaForm6Wizard({
                           type="number"
                           min={0}
                           max={100}
-                          placeholder="Percentage (%)"
+                          placeholder={ui("Percentage (%)")}
                           value={form.disabilityPercentage}
                           onChange={(e) =>
                             updateField(
@@ -1107,12 +1109,12 @@ export function KaryakartaForm6Wizard({
 
                   <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
                     <span className="font-bold text-slate-700 dark:text-slate-300 block">
-                      Enrolled Family Member Details
+                      {ui("Enrolled Family Member Details")}
                     </span>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                       <input
                         type="text"
-                        placeholder="Family Member's Name"
+                        placeholder={ui("Family Member's Name")}
                         value={form.familyMemberName}
                         onChange={(e) =>
                           updateField("familyMemberName", e.target.value)
@@ -1121,7 +1123,7 @@ export function KaryakartaForm6Wizard({
                       />
                       <input
                         type="text"
-                        placeholder="Family Member EPIC Number"
+                        placeholder={ui("Family Member EPIC Number")}
                         value={form.familyMemberEpic}
                         onChange={(e) =>
                           updateField(
@@ -1146,10 +1148,10 @@ export function KaryakartaForm6Wizard({
               <div className="flex items-center justify-between">
                 <div>
                   <span className="font-bold text-slate-800 dark:text-slate-100 block">
-                    1. Passport-Size Photograph *
+                    {ui("1. Passport-Size Photograph *")}
                   </span>
                   <span className="text-[11px] text-slate-500">
-                    4.5 cm &times; 3.5 cm color photo (JPG/PNG, max 5 MB)
+                    {ui("4.5 cm × 3.5 cm color photo (JPG/PNG, max 5 MB)")}
                   </span>
                 </div>
                 {form.photoFileName && (
@@ -1163,7 +1165,7 @@ export function KaryakartaForm6Wizard({
                     className="text-rose-600 hover:underline font-bold inline-flex items-center gap-1 cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
-                    Remove
+                    {ui("Remove")}
                   </button>
                 )}
               </div>
@@ -1179,7 +1181,7 @@ export function KaryakartaForm6Wizard({
                 {uploadingSlot === "photo" ? (
                   <div className="inline-flex items-center gap-2 text-xs font-bold text-[#2087FE]">
                     <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Uploading photo...</span>
+                    <span>{ui("Uploading photo...")}</span>
                   </div>
                 ) : form.photoUrl ? (
                   <div className="flex items-center gap-3">
@@ -1201,7 +1203,7 @@ export function KaryakartaForm6Wizard({
                         <span>{form.photoFileName}</span>
                       </div>
                       <span className="text-[11px] text-slate-400">
-                        Click or drag to replace photo
+                        {ui("Click or drag to replace photo")}
                       </span>
                     </div>
                   </div>
@@ -1209,7 +1211,7 @@ export function KaryakartaForm6Wizard({
                   <div className="text-center space-y-1">
                     <Upload className="w-5 h-5 text-[#2087FE] mx-auto" />
                     <div className="font-bold text-slate-700 dark:text-slate-200">
-                      Drag &amp; drop passport photo or click to browse
+                      {ui("Drag & drop passport photo or click to browse")}
                     </div>
                   </div>
                 )}
@@ -1228,7 +1230,7 @@ export function KaryakartaForm6Wizard({
             <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/30 space-y-2.5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <span className="font-bold text-slate-800 dark:text-slate-100">
-                  2. Proof of Age / Date of Birth *
+                  {ui("2. Proof of Age / Date of Birth *")}
                 </span>
                 <select
                   value={form.ageProofType}
@@ -1277,12 +1279,12 @@ export function KaryakartaForm6Wizard({
                   <div className="min-w-0">
                     <div className="font-bold text-slate-700 dark:text-slate-200 truncate">
                       {uploadingSlot === "ageProof"
-                        ? "Uploading Age Proof..."
+                        ? ui("Uploading Age Proof...")
                         : form.ageProofFileName ||
-                          "Drag & drop or browse Age Proof (JPG, PNG, PDF • max 5 MB)"}
+                          ui("Drag & drop or browse Age Proof (JPG, PNG, PDF • max 5 MB)")}
                     </div>
                     <div className="text-[10px] text-slate-400">
-                      Selected Type: {form.ageProofType}
+                      {ui("Selected Type:")} {form.ageProofType}
                     </div>
                   </div>
                 </div>
@@ -1297,11 +1299,11 @@ export function KaryakartaForm6Wizard({
                     }}
                     className="text-rose-600 font-bold text-[11px] hover:underline shrink-0 ml-2"
                   >
-                    Remove
+                    {ui("Remove")}
                   </button>
                 ) : (
                   <span className="px-2.5 py-1 rounded-lg bg-blue-50 text-[#2087FE] font-bold text-[11px] shrink-0 ml-2">
-                    Choose File
+                    {ui("Choose File")}
                   </span>
                 )}
                 <input
@@ -1320,10 +1322,10 @@ export function KaryakartaForm6Wizard({
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
                   <span className="font-bold text-slate-800 dark:text-slate-100 block">
-                    3. Proof of Address / Ordinary Residence *
+                    {ui("3. Proof of Address / Ordinary Residence *")}
                   </span>
                   <span className="text-[10px] text-slate-500">
-                    May be in applicant, parent, spouse, or adult child&apos;s name at the same address.
+                    {ui("May be in applicant, parent, spouse, or adult child's name at the same address.")}
                   </span>
                 </div>
                 <select
@@ -1381,12 +1383,12 @@ export function KaryakartaForm6Wizard({
                   <div className="min-w-0">
                     <div className="font-bold text-slate-700 dark:text-slate-200 truncate">
                       {uploadingSlot === "addressProof"
-                        ? "Uploading Address Proof..."
+                        ? ui("Uploading Address Proof...")
                         : form.addressProofFileName ||
-                          "Drag & drop or browse Address Proof (JPG, PNG, PDF • max 5 MB)"}
+                          ui("Drag & drop or browse Address Proof (JPG, PNG, PDF • max 5 MB)")}
                     </div>
                     <div className="text-[10px] text-slate-400">
-                      Selected Type: {form.addressProofType}
+                      {ui("Selected Type:")} {form.addressProofType}
                     </div>
                   </div>
                 </div>
@@ -1401,11 +1403,11 @@ export function KaryakartaForm6Wizard({
                     }}
                     className="text-rose-600 font-bold text-[11px] hover:underline shrink-0 ml-2"
                   >
-                    Remove
+                    {ui("Remove")}
                   </button>
                 ) : (
                   <span className="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 font-bold text-[11px] shrink-0 ml-2">
-                    Choose File
+                    {ui("Choose File")}
                   </span>
                 )}
                 <input
@@ -1430,7 +1432,7 @@ export function KaryakartaForm6Wizard({
             onClick={() => setStep((s) => (s - 1) as 1 | 2 | 3)}
             className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold hover:bg-slate-100 cursor-pointer"
           >
-            Back
+            {ui("Back")}
           </button>
         )}
 
@@ -1440,7 +1442,7 @@ export function KaryakartaForm6Wizard({
             onClick={handleNext}
             className="px-5 py-2.5 rounded-xl bg-[#2087FE] hover:bg-blue-600 text-white font-bold shadow-xs cursor-pointer"
           >
-            Next
+            {ui("Next")}
           </button>
         ) : (
           <button
@@ -1455,7 +1457,7 @@ export function KaryakartaForm6Wizard({
               <UserCheck className="w-4 h-4" />
             )}
             <span>
-              {isSubmitting ? "Submitting..." : "Submit Form 6 Registration"}
+              {isSubmitting ? ui("Submitting...") : ui("Submit Form 6 Registration")}
             </span>
           </button>
         )}

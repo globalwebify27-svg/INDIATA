@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "./button";
@@ -21,6 +22,7 @@ export function Pagination({
   onPageChange,
   onPageSizeChange,
 }: PaginationProps) {
+  const ui = useUiText("superadmin");
   const startItem = totalRecords === 0 ? 0 : (currentPage - 1) * pageSize + 1;
   const endItem = Math.min(currentPage * pageSize, totalRecords);
 
@@ -28,13 +30,13 @@ export function Pagination({
     <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-4 py-3 bg-[#FDFEFE] dark:bg-[#062237] border-t border-[#ACB9D1] dark:border-[#0e3554] text-xs text-[#717785] dark:text-[#94A3B8]">
       <div className="flex items-center gap-2">
         <span>
-          Showing <span className="font-semibold text-[#010627] dark:text-[#F5F6F6]">{startItem}</span> to{" "}
-          <span className="font-semibold text-[#010627] dark:text-[#F5F6F6]">{endItem}</span> of{" "}
-          <span className="font-semibold text-[#010627] dark:text-[#F5F6F6]">{totalRecords}</span> entries
+          {ui("Showing")} <span className="font-semibold text-[#010627] dark:text-[#F5F6F6]">{startItem}</span> {ui("to")}{" "}
+          <span className="font-semibold text-[#010627] dark:text-[#F5F6F6]">{endItem}</span> {ui("of")}{" "}
+          <span className="font-semibold text-[#010627] dark:text-[#F5F6F6]">{totalRecords}</span> {ui("entries")}
         </span>
         {onPageSizeChange && (
           <div className="ml-3 flex items-center gap-1.5">
-            <span>Show</span>
+            <span>{ui("Show")}</span>
             <select
               value={pageSize}
               onChange={(e) => onPageSizeChange(Number(e.target.value))}
@@ -57,7 +59,7 @@ export function Pagination({
           onClick={() => onPageChange(currentPage - 1)}
           leftIcon={<ChevronLeft className="w-3.5 h-3.5" />}
         >
-          Previous
+          {ui("Previous")}
         </Button>
 
         <div className="flex items-center gap-1">
@@ -97,7 +99,7 @@ export function Pagination({
           onClick={() => onPageChange(currentPage + 1)}
           rightIcon={<ChevronRight className="w-3.5 h-3.5" />}
         >
-          Next
+          {ui("Next")}
         </Button>
       </div>
     </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState, useEffect } from "react";
 import {
   X,
@@ -44,6 +45,7 @@ export function EditCandidateModal({
   onSaved,
   initialTab,
 }: EditCandidateModalProps) {
+  const ui = useUiText("distributor");
   const [activeTab, setActiveTab] = useState<EditCandidateTabKey>(initialTab || "personal");
   const [currentCandidate, setCurrentCandidate] = useState<CandidateProfile>(candidate);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -331,13 +333,13 @@ export function EditCandidateModal({
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <h2 className="text-lg font-black tracking-tight text-white">
-                  Edit Candidate Profile
+                  {ui("Edit Candidate Profile")}
                 </h2>
                 <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 border border-blue-500/30 font-bold">
                   {candidate.id}
                 </span>
                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-bold">
-                  {candidate.accountType} Account
+                  {candidate.accountType} {ui("Account")}
                 </span>
               </div>
               <p className="text-xs text-slate-300 mt-0.5">
@@ -372,7 +374,7 @@ export function EditCandidateModal({
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
-                <span>{item.label}</span>
+                <span>{ui(item.label)}</span>
               </button>
             );
           })}
@@ -393,19 +395,19 @@ export function EditCandidateModal({
             <div className="space-y-4">
               <h3 className="font-bold text-sm text-slate-800 dark:text-[#F8FAFC] border-b border-slate-100 dark:border-[#29364A] pb-2 flex items-center gap-2">
                 <User className="w-4 h-4 text-blue-600" />
-                <span>Candidate Personal Credentials</span>
+                <span>{ui("Candidate Personal Credentials")}</span>
               </h3>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-white mb-1">
-                    Candidate Official English Name <span className="text-rose-500">*</span>
+                    {ui("Candidate Official English Name")} <span className="text-rose-500">*</span>
                   </label>
                   <input
                     type="text"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder="e.g. Vikramaditya Shinde"
+                    placeholder={ui("e.g. Vikramaditya Shinde")}
                     className={`w-full px-3 py-2 rounded-xl border ${
                       errors.name ? "border-rose-500 ring-1 ring-rose-500" : "border-slate-200 dark:border-[#29364A]"
                     } bg-white dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC] focus:outline-hidden focus:ring-2 focus:ring-[#2087fe]`}
@@ -415,7 +417,7 @@ export function EditCandidateModal({
 
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-white mb-1">
-                    Regional Marathi / Devnagari Name
+                    {ui("Regional Marathi / Devnagari Name")}
                   </label>
                   <input
                     type="text"
@@ -429,20 +431,20 @@ export function EditCandidateModal({
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
-                  <label className="block font-semibold text-slate-700 dark:text-white mb-1">Gender</label>
+                  <label className="block font-semibold text-slate-700 dark:text-white mb-1">{ui("Gender")}</label>
                   <select
                     value={gender}
                     onChange={(e) => setGender(e.target.value as any)}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-[#29364A] bg-white dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC] focus:outline-hidden focus:ring-2 focus:ring-[#2087fe]"
                   >
-                    <option value="MALE">Male (पुरुष)</option>
-                    <option value="FEMALE">Female (महिला)</option>
-                    <option value="OTHER">Other (इतर)</option>
+                    <option value="MALE">{ui("Male (पुरुष)")}</option>
+                    <option value="FEMALE">{ui("Female (महिला)")}</option>
+                    <option value="OTHER">{ui("Other (इतर)")}</option>
                   </select>
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-slate-700 dark:text-white mb-1">Age (Years)</label>
+                  <label className="block font-semibold text-slate-700 dark:text-white mb-1">{ui("Age (Years)")}</label>
                   <input
                     type="number"
                     value={age}
@@ -456,7 +458,7 @@ export function EditCandidateModal({
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-slate-700 dark:text-white mb-1">Date of Birth</label>
+                  <label className="block font-semibold text-slate-700 dark:text-white mb-1">{ui("Date of Birth")}</label>
                   <input
                     type="date"
                     value={dateOfBirth}
@@ -468,23 +470,23 @@ export function EditCandidateModal({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block font-semibold text-slate-700 dark:text-white mb-1">Educational Qualification</label>
+                  <label className="block font-semibold text-slate-700 dark:text-white mb-1">{ui("Educational Qualification")}</label>
                   <input
                     type="text"
                     value={education}
                     onChange={(e) => setEducation(e.target.value)}
-                    placeholder="e.g. MBA, B.Sc., LL.B"
+                    placeholder={ui("e.g. MBA, B.Sc., LL.B")}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-[#29364A] bg-white dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC] focus:outline-hidden focus:ring-2 focus:ring-[#2087fe]"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-slate-700 dark:text-white mb-1">Profession / Occupation</label>
+                  <label className="block font-semibold text-slate-700 dark:text-white mb-1">{ui("Profession / Occupation")}</label>
                   <input
                     type="text"
                     value={occupation}
                     onChange={(e) => setOccupation(e.target.value)}
-                    placeholder="e.g. Industrialist, Advocate, Agriculturist"
+                    placeholder={ui("e.g. Industrialist, Advocate, Agriculturist")}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-[#29364A] bg-white dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC] focus:outline-hidden focus:ring-2 focus:ring-[#2087fe]"
                   />
                 </div>
@@ -497,13 +499,13 @@ export function EditCandidateModal({
             <div className="space-y-4">
               <h3 className="font-bold text-sm text-slate-800 dark:text-[#F8FAFC] border-b border-slate-100 dark:border-[#29364A] pb-2 flex items-center gap-2">
                 <Phone className="w-4 h-4 text-emerald-600" />
-                <span>Contact Channels &amp; War Room Helpline</span>
+                <span>{ui("Contact Channels & War Room Helpline")}</span>
               </h3>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-white mb-1">
-                    Direct Contact Mobile <span className="text-rose-500">*</span>
+                    {ui("Direct Contact Mobile")} <span className="text-rose-500">*</span>
                   </label>
                   <input
                     type="tel"
@@ -519,13 +521,13 @@ export function EditCandidateModal({
 
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-white mb-1">
-                    Official Campaign Email
+                    {ui("Official Campaign Email")}
                   </label>
                   <input
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="e.g. candidate@domain.org"
+                    placeholder={ui("e.g. candidate@domain.org")}
                     className={`w-full px-3 py-2 rounded-xl border ${
                       errors.email ? "border-rose-500 ring-1 ring-rose-500" : "border-slate-200 dark:border-[#29364A]"
                     } bg-white dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC] focus:outline-hidden focus:ring-2 focus:ring-[#2087fe]`}
@@ -537,7 +539,7 @@ export function EditCandidateModal({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-white mb-1">
-                    Public WhatsApp Bot / Citizen Helpline
+                    {ui("Public WhatsApp Bot / Citizen Helpline")}
                   </label>
                   <input
                     type="tel"
@@ -550,7 +552,7 @@ export function EditCandidateModal({
 
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-white mb-1">
-                    Central Office Landline / Reception
+                    {ui("Central Office Landline / Reception")}
                   </label>
                   <input
                     type="text"
@@ -569,13 +571,13 @@ export function EditCandidateModal({
             <div className="space-y-4">
               <h3 className="font-bold text-sm text-slate-800 dark:text-[#F8FAFC] border-b border-slate-100 dark:border-[#29364A] pb-2 flex items-center gap-2">
                 <Building className="w-4 h-4 text-purple-600" />
-                <span>Political Party &amp; Alliance Configuration</span>
+                <span>{ui("Political Party & Alliance Configuration")}</span>
               </h3>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-white mb-1">
-                    Party Full Name <span className="text-rose-500">*</span>
+                    {ui("Party Full Name")} <span className="text-rose-500">*</span>
                   </label>
                   <input
                     type="text"
@@ -584,20 +586,20 @@ export function EditCandidateModal({
                       setParty(e.target.value);
                       setPartyName(e.target.value);
                     }}
-                    placeholder="e.g. Rashtriya Vikas Congress"
+                    placeholder={ui("e.g. Rashtriya Vikas Congress")}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-[#29364A] bg-white dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC] focus:outline-hidden focus:ring-2 focus:ring-[#2087fe]"
                   />
                 </div>
 
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-white mb-1">
-                    Party Acronym / Short Code
+                    {ui("Party Acronym / Short Code")}
                   </label>
                   <input
                     type="text"
                     value={partyAcronym}
                     onChange={(e) => setPartyAcronym(e.target.value.toUpperCase())}
-                    placeholder="e.g. RVC, MJA, IND, SVM"
+                    placeholder={ui("e.g. RVC, MJA, IND, SVM")}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-[#29364A] bg-white dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC] focus:outline-hidden focus:ring-2 focus:ring-[#2087fe] font-mono uppercase"
                   />
                 </div>
@@ -605,28 +607,28 @@ export function EditCandidateModal({
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
-                  <label className="block font-semibold text-slate-700 dark:text-white mb-1">Candidate Role Type</label>
+                  <label className="block font-semibold text-slate-700 dark:text-white mb-1">{ui("Candidate Role Type")}</label>
                   <select
                     value={candidateType}
                     onChange={(e) => setCandidateType(e.target.value as any)}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-[#29364A] bg-white dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC] focus:outline-hidden focus:ring-2 focus:ring-[#2087fe]"
                   >
-                    <option value="MAIN">Main Principal Candidate</option>
-                    <option value="ALLIANCE">Alliance Partner Candidate</option>
-                    <option value="INDEPENDENT">Independent (अपक्ष)</option>
-                    <option value="DUMMY">Dummy / Supporting Candidate</option>
+                    <option value="MAIN">{ui("Main Principal Candidate")}</option>
+                    <option value="ALLIANCE">{ui("Alliance Partner Candidate")}</option>
+                    <option value="INDEPENDENT">{ui("Independent (अपक्ष)")}</option>
+                    <option value="DUMMY">{ui("Dummy / Supporting Candidate")}</option>
                   </select>
                 </div>
 
                 <div className="sm:col-span-2">
                   <label className="block font-semibold text-slate-700 dark:text-white mb-1">
-                    Grand Alliance / Mahayuti / Front Name
+                    {ui("Grand Alliance / Mahayuti / Front Name")}
                   </label>
                   <input
                     type="text"
                     value={allianceName}
                     onChange={(e) => setAllianceName(e.target.value)}
-                    placeholder="e.g. Maha Vikas Mahayuti"
+                    placeholder={ui("e.g. Maha Vikas Mahayuti")}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-[#29364A] bg-white dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC] focus:outline-hidden focus:ring-2 focus:ring-[#2087fe]"
                   />
                 </div>
@@ -639,58 +641,58 @@ export function EditCandidateModal({
             <div className="space-y-4">
               <h3 className="font-bold text-sm text-slate-800 dark:text-[#F8FAFC] border-b border-slate-100 dark:border-[#29364A] pb-2 flex items-center gap-2">
                 <Vote className="w-4 h-4 text-blue-600" />
-                <span>Election Details &amp; Polling Schedule</span>
+                <span>{ui("Election Details & Polling Schedule")}</span>
               </h3>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block font-semibold text-slate-700 dark:text-white mb-1">Election Type</label>
+                  <label className="block font-semibold text-slate-700 dark:text-white mb-1">{ui("Election Type")}</label>
                   <select
                     value={electionType}
                     onChange={(e) => setElectionType(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-[#29364A] bg-white dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC] focus:outline-hidden focus:ring-2 focus:ring-[#2087fe]"
                   >
-                    <option value="Vidhan Sabha">Vidhan Sabha (State Assembly)</option>
-                    <option value="Lok Sabha">Lok Sabha (Parliamentary)</option>
-                    <option value="Municipal Corporation">Municipal Corporation (Mahanagarpalika)</option>
-                    <option value="Zilla Parishad">Zilla Parishad &amp; Panchayat Samiti</option>
+                    <option value="Vidhan Sabha">{ui("Vidhan Sabha (State Assembly)")}</option>
+                    <option value="Lok Sabha">{ui("Lok Sabha (Parliamentary)")}</option>
+                    <option value="Municipal Corporation">{ui("Municipal Corporation (Mahanagarpalika)")}</option>
+                    <option value="Zilla Parishad">{ui("Zilla Parishad & Panchayat Samiti")}</option>
                   </select>
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-slate-700 dark:text-white mb-1">Seat Category</label>
+                  <label className="block font-semibold text-slate-700 dark:text-white mb-1">{ui("Seat Category")}</label>
                   <select
                     value={seatCategory}
                     onChange={(e) => setSeatCategory(e.target.value as any)}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-[#29364A] bg-white dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC] focus:outline-hidden focus:ring-2 focus:ring-[#2087fe]"
                   >
-                    <option value="GENERAL">General (खुला प्रवर्ग)</option>
-                    <option value="OBC">OBC (इतर मागास प्रवर्ग)</option>
-                    <option value="SC">SC (अनुसूचित जाती)</option>
-                    <option value="ST">ST (अनुसूचित जमाती)</option>
+                    <option value="GENERAL">{ui("General (खुला प्रवर्ग)")}</option>
+                    <option value="OBC">{ui("OBC (इतर मागास प्रवर्ग)")}</option>
+                    <option value="SC">{ui("SC (अनुसूचित जाती)")}</option>
+                    <option value="ST">{ui("ST (अनुसूचित जमाती)")}</option>
                   </select>
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="sm:col-span-2">
-                  <label className="block font-semibold text-slate-700 dark:text-white mb-1">Official Election Title</label>
+                  <label className="block font-semibold text-slate-700 dark:text-white mb-1">{ui("Official Election Title")}</label>
                   <input
                     type="text"
                     value={electionName}
                     onChange={(e) => setElectionName(e.target.value)}
-                    placeholder="e.g. Maharashtra Legislative Assembly General Election 2026"
+                    placeholder={ui("e.g. Maharashtra Legislative Assembly General Election 2026")}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-[#29364A] bg-white dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC] focus:outline-hidden focus:ring-2 focus:ring-[#2087fe]"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-slate-700 dark:text-white mb-1">Polling Date</label>
+                  <label className="block font-semibold text-slate-700 dark:text-white mb-1">{ui("Polling Date")}</label>
                   <input
                     type="text"
                     value={pollingDate}
                     onChange={(e) => setPollingDate(e.target.value)}
-                    placeholder="e.g. 20 Nov 2026"
+                    placeholder={ui("e.g. 20 Nov 2026")}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-[#29364A] bg-white dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC] focus:outline-hidden focus:ring-2 focus:ring-[#2087fe]"
                   />
                 </div>
@@ -703,12 +705,12 @@ export function EditCandidateModal({
             <div className="space-y-4">
               <h3 className="font-bold text-sm text-slate-800 dark:text-[#F8FAFC] border-b border-slate-100 dark:border-[#29364A] pb-2 flex items-center gap-2">
                 <MapPin className="w-4 h-4 text-rose-600" />
-                <span>Constituency Geography &amp; Electorate Locus</span>
+                <span>{ui("Constituency Geography & Electorate Locus")}</span>
               </h3>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
-                  <label className="block font-semibold text-slate-700 dark:text-white mb-1">State</label>
+                  <label className="block font-semibold text-slate-700 dark:text-white mb-1">{ui("State")}</label>
                   <input
                     type="text"
                     value={state}
@@ -718,7 +720,7 @@ export function EditCandidateModal({
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-slate-700 dark:text-white mb-1">District</label>
+                  <label className="block font-semibold text-slate-700 dark:text-white mb-1">{ui("District")}</label>
                   <input
                     type="text"
                     value={district}
@@ -729,13 +731,13 @@ export function EditCandidateModal({
 
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-white mb-1">
-                    Constituency Name <span className="text-rose-500">*</span>
+                    {ui("Constituency Name")} <span className="text-rose-500">*</span>
                   </label>
                   <input
                     type="text"
                     value={constituency}
                     onChange={(e) => setConstituency(e.target.value)}
-                    placeholder="e.g. 214 - Kothrud Assembly"
+                    placeholder={ui("e.g. 214 - Kothrud Assembly")}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-[#29364A] bg-white dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC] focus:outline-hidden focus:ring-2 focus:ring-[#2087fe]"
                   />
                 </div>
@@ -743,7 +745,7 @@ export function EditCandidateModal({
 
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
                 <div>
-                  <label className="block font-semibold text-slate-700 dark:text-white mb-1">AC Number</label>
+                  <label className="block font-semibold text-slate-700 dark:text-white mb-1">{ui("AC Number")}</label>
                   <input
                     type="text"
                     value={acNumber}
@@ -754,18 +756,18 @@ export function EditCandidateModal({
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-slate-700 dark:text-white mb-1">Parent PC</label>
+                  <label className="block font-semibold text-slate-700 dark:text-white mb-1">{ui("Parent PC")}</label>
                   <input
                     type="text"
                     value={pcName}
                     onChange={(e) => setPcName(e.target.value)}
-                    placeholder="e.g. 34 - Pune"
+                    placeholder={ui("e.g. 34 - Pune")}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-[#29364A] bg-white dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC] focus:outline-hidden focus:ring-2 focus:ring-[#2087fe]"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-slate-700 dark:text-white mb-1">Total Electors</label>
+                  <label className="block font-semibold text-slate-700 dark:text-white mb-1">{ui("Total Electors")}</label>
                   <input
                     type="number"
                     value={totalVoters}
@@ -776,7 +778,7 @@ export function EditCandidateModal({
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-slate-700 dark:text-white mb-1">Mapped Booths</label>
+                  <label className="block font-semibold text-slate-700 dark:text-white mb-1">{ui("Mapped Booths")}</label>
                   <input
                     type="number"
                     value={totalBooths}
@@ -794,25 +796,25 @@ export function EditCandidateModal({
             <div className="space-y-4">
               <h3 className="font-bold text-sm text-slate-800 dark:text-[#F8FAFC] border-b border-slate-100 dark:border-[#29364A] pb-2 flex items-center gap-2">
                 <MapPin className="w-4 h-4 text-emerald-600" />
-                <span>Campaign Central Office &amp; Secretariat Address</span>
+                <span>{ui("Campaign Central Office & Secretariat Address")}</span>
               </h3>
 
               <div>
                 <label className="block font-semibold text-slate-700 dark:text-white mb-1">
-                  Full Office / Postal Address
+                  {ui("Full Office / Postal Address")}
                 </label>
                 <textarea
                   rows={3}
                   value={officeAddress}
                   onChange={(e) => setOfficeAddress(e.target.value)}
-                  placeholder="Street name, landmark, building name..."
+                  placeholder={ui("Street name, landmark, building name...")}
                   className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-[#29364A] bg-white dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC] focus:outline-hidden focus:ring-2 focus:ring-[#2087fe]"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block font-semibold text-slate-700 dark:text-white mb-1">City / Taluka</label>
+                  <label className="block font-semibold text-slate-700 dark:text-white mb-1">{ui("City / Taluka")}</label>
                   <input
                     type="text"
                     value={city}
@@ -822,7 +824,7 @@ export function EditCandidateModal({
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-slate-700 dark:text-white mb-1">Postal Pincode</label>
+                  <label className="block font-semibold text-slate-700 dark:text-white mb-1">{ui("Postal Pincode")}</label>
                   <input
                     type="text"
                     value={pincode}
@@ -840,12 +842,12 @@ export function EditCandidateModal({
             <div className="space-y-4">
               <h3 className="font-bold text-sm text-slate-800 dark:text-[#F8FAFC] border-b border-slate-100 dark:border-[#29364A] pb-2 flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-amber-500" />
-                <span>Campaign Slogan &amp; Social Outreach Channels</span>
+                <span>{ui("Campaign Slogan & Social Outreach Channels")}</span>
               </h3>
 
               <div>
                 <label className="block font-semibold text-slate-700 dark:text-white mb-1">
-                  Official Campaign Slogan (Marathi / Regional / English)
+                  {ui("Official Campaign Slogan (Marathi / Regional / English)")}
                 </label>
                 <input
                   type="text"
@@ -858,7 +860,7 @@ export function EditCandidateModal({
 
               <div>
                 <label className="block font-semibold text-slate-700 dark:text-white mb-1">
-                  Public Voter Slip Download Portal URL
+                  {ui("Public Voter Slip Download Portal URL")}
                 </label>
                 <input
                   type="url"
@@ -871,7 +873,7 @@ export function EditCandidateModal({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block font-semibold text-slate-700 dark:text-white mb-1">Facebook Profile / Page</label>
+                  <label className="block font-semibold text-slate-700 dark:text-white mb-1">{ui("Facebook Profile / Page")}</label>
                   <input
                     type="url"
                     value={facebookUrl}
@@ -882,7 +884,7 @@ export function EditCandidateModal({
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-slate-700 dark:text-white mb-1">Instagram Handle</label>
+                  <label className="block font-semibold text-slate-700 dark:text-white mb-1">{ui("Instagram Handle")}</label>
                   <input
                     type="url"
                     value={instagramUrl}
@@ -902,15 +904,15 @@ export function EditCandidateModal({
                 <div>
                   <div className="flex items-center gap-2 mb-1">
                     <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-blue-600 text-white">
-                      Candidate Assets Hub
+                      {ui("Candidate Assets Hub")}
                     </span>
-                    <span className="text-xs font-mono text-slate-500">ID: {currentCandidate.id}</span>
+                    <span className="text-xs font-mono text-slate-500">{ui("ID:")} {currentCandidate.id}</span>
                   </div>
                   <h4 className="text-sm font-black text-slate-900 dark:text-white">
-                    Major Campaign Images &amp; App Identity
+                    {ui("Major Campaign Images & App Identity")}
                   </h4>
                   <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
-                    Upload candidate photo, banner, party emblem, and slip header. Changes update the candidate store and reflect live on the simulated mobile app.
+                    {ui("Upload candidate photo, banner, party emblem, and slip header. Changes update the candidate store and reflect live on the simulated mobile app.")}
                   </p>
                 </div>
               </div>
@@ -933,10 +935,10 @@ export function EditCandidateModal({
                     <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400 px-2 py-1 mb-2 flex items-center justify-between">
                       <span className="flex items-center gap-1.5">
                         <Smartphone className="w-3.5 h-3.5 text-blue-600" />
-                        Live Mobile App Preview
+                        {ui("Live Mobile App Preview")}
                       </span>
                       <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-400 font-bold">
-                        Real-Time Simulator
+                        {ui("Real-Time Simulator")}
                       </span>
                     </div>
                     <CandidateAppPreview candidate={currentCandidate} />
@@ -956,7 +958,7 @@ export function EditCandidateModal({
           {/* Modal Actions Footer */}
           <div className="pt-4 border-t border-slate-100 dark:border-[#29364A] flex items-center justify-between gap-3">
             <span className="text-[11px] text-slate-400">
-              Franchise ID: <strong className="text-slate-600 dark:text-[#94A3B8]">{candidate.distributorId}</strong> • Candidate ID: <strong className="text-slate-600 dark:text-[#94A3B8]">{candidate.id}</strong>
+              {ui("Franchise ID:")} <strong className="text-slate-600 dark:text-[#94A3B8]">{candidate.distributorId}</strong> {ui("• Candidate ID:")} <strong className="text-slate-600 dark:text-[#94A3B8]">{candidate.id}</strong>
             </span>
 
             <div className="flex items-center gap-2.5">
@@ -966,7 +968,7 @@ export function EditCandidateModal({
                 disabled={isSubmitting}
                 className="px-4 py-2 text-xs font-semibold text-slate-600 dark:text-[#94A3B8] hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-colors cursor-pointer disabled:opacity-50"
               >
-                {activeTab === "images" || activeTab === "preview" ? "Close" : "Cancel"}
+                {activeTab === "images" || activeTab === "preview" ? ui("Close") : ui("Cancel")}
               </button>
 
               {activeTab !== "images" && activeTab !== "preview" && (
@@ -978,12 +980,12 @@ export function EditCandidateModal({
                   {isSubmitting ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Saving Changes...</span>
+                      <span>{ui("Saving Changes...")}</span>
                     </>
                   ) : (
                     <>
                       <Check className="w-4 h-4" />
-                      <span>Save Candidate Profile</span>
+                      <span>{ui("Save Candidate Profile")}</span>
                     </>
                   )}
                 </button>

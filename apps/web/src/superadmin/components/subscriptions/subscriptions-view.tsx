@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState, useEffect, useCallback } from "react";
 import {
   CreditCard,
@@ -65,6 +66,7 @@ interface SubscriptionPlanItem {
 }
 
 export function SubscriptionsView() {
+  const ui = useUiText("superadmin");
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState<SubAdminTab>("requests");
 
@@ -159,26 +161,26 @@ export function SubscriptionsView() {
           })));
         } else {
           setSubRequests([]);
-          toast("Failed to load subscription requests.", "error");
+          toast(ui("Failed to load subscription requests."), "error");
         }
         if (storeRes.status === "fulfilled" && storeRes.value?.success && storeRes.value.data) {
           setStoreForm(storeRes.value.data);
         } else {
-          toast("Failed to load partner store settings.", "error");
+          toast(ui("Failed to load partner store settings."), "error");
         }
       }
       if (plansRes.status === "fulfilled" && plansRes.value.success && Array.isArray(plansRes.value.data)) {
         setPlans(plansRes.value.data || []);
       } else if (!IS_DEV_PREVIEW) {
         setPlans([]);
-        toast("Failed to load subscription plans.", "error");
+        toast(ui("Failed to load subscription plans."), "error");
       }
     } catch {
-      toast("Failed to load subscription catalog & licenses.", "error");
+      toast(ui("Failed to load subscription catalog & licenses."), "error");
     } finally {
       setLoading(false);
     }
-  }, [toast]);
+  }, [toast, ui]);
 
   useEffect(() => {
     loadData();
@@ -198,19 +200,19 @@ export function SubscriptionsView() {
   const handleGenerate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newCandidateName.trim()) {
-      toast("Please enter a candidate name.", "warning");
+      toast(ui("Please enter a candidate name."), "warning");
       return;
     }
     try {
       const res = await superAdminApi.generateLicense(newCandidateName, newPlanName, newAmount);
       if (res.success) {
-        toast(`Generated license key: ${res.data.licenseKey}`, "success");
+        toast(ui("Generated license key:") + " " + String(res.data.licenseKey), "success");
         setShowGenModal(false);
         setNewCandidateName("");
         loadData();
       }
     } catch {
-      toast("License generation failed.", "error");
+      toast(ui("License generation failed."), "error");
     }
   };
 
@@ -233,7 +235,7 @@ export function SubscriptionsView() {
         })
         .catch(() => {});
       toast(
-        `Approved & Activated ${req.referenceId} (${req.candidateName} • ${req.constituency}).`,
+        ui("Approved & Activated") + " " + String(req.referenceId) + " (" + String(req.candidateName) + " • " + String(req.constituency) + ").",
         "success"
       );
     }
@@ -256,7 +258,7 @@ export function SubscriptionsView() {
         throw new Error("The server did not confirm the subscription decision.");
       }
       toast(
-        `${decision === "APPROVE" ? "Approved" : "Declined"} subscription request ${request.referenceId}.`,
+        String(decision === "APPROVE" ? "Approved" : "Declined") + " " + ui("subscription request") + " " + String(request.referenceId) + ".",
         decision === "APPROVE" ? "success" : "info",
       );
       await loadData();
@@ -297,7 +299,7 @@ export function SubscriptionsView() {
           reason: declineReason.trim() || "Declined by Super Admin review",
         }),
       }).catch(() => {});
-      toast(`Declined subscription request ${declineTarget.referenceId}.`, "info");
+      toast(ui("Declined subscription request") + " " + String(declineTarget.referenceId) + ".", "info");
     }
     setDeclineTarget(null);
     setDeclineReason("");
@@ -315,7 +317,7 @@ export function SubscriptionsView() {
         });
         if (!response.success || !response.data) throw new Error("The server did not confirm the store settings.");
         setStoreForm(response.data);
-        toast("Partner Store settings updated.", "success");
+        toast(ui("Partner Store settings updated."), "success");
       } catch (error) {
         toast(error instanceof Error ? error.message : "Failed to save partner store settings.", "error");
       } finally {
@@ -340,7 +342,7 @@ export function SubscriptionsView() {
     }).catch(() => {});
     setSavingStore(false);
     toast(
-      "Partner Store URLs & Thermal Printer Phone updated dynamically across all Candidate portals.",
+      ui("Partner Store URLs & Thermal Printer Phone updated dynamically across all Candidate portals."),
       "success"
     );
   };
@@ -409,10 +411,10 @@ export function SubscriptionsView() {
       };
       if (editingPlanId) {
         const res = await superAdminApi.updateSubscriptionPlan(editingPlanId, payload);
-        if (res.success) toast(`Updated subscription plan "${payload.name}".`, "success");
+        if (res.success) toast(ui("Updated subscription plan \"") + String(payload.name) + "\".", "success");
       } else {
         const res = await superAdminApi.createSubscriptionPlan(payload);
-        if (res.success) toast(`Created subscription plan "${payload.name}".`, "success");
+        if (res.success) toast(ui("Created subscription plan \"") + String(payload.name) + "\".", "success");
       }
       setShowPlanModal(false);
       await loadData();
@@ -425,13 +427,13 @@ export function SubscriptionsView() {
 
   const handleDeletePlan = async (p: SubscriptionPlanItem) => {
     if (typeof window !== "undefined") {
-      const ok = window.confirm(`Remove subscription plan "${p.name}"? Existing active candidates are unaffected.`);
+      const ok = window.confirm(ui("Remove subscription plan \"") + String(p.name) + ui("\"? Existing active candidates are unaffected."));
       if (!ok) return;
     }
     try {
       const res = await superAdminApi.deleteSubscriptionPlan(p.id);
       if (res.success) {
-        toast(`Removed plan "${p.name}".`, "info");
+        toast(ui("Removed plan \"") + String(p.name) + "\".", "info");
         await loadData();
       }
     } catch (err: unknown) {
@@ -471,11 +473,11 @@ export function SubscriptionsView() {
           <div className="flex items-center gap-2">
             <CreditCard className="w-5 h-5 text-[#2087FE]" />
             <h2 className="text-base font-bold text-slate-900 dark:text-white">
-              Subscriptions, Approval Queue &amp; Partner Store Controls
+              {ui("Subscriptions, Approval Queue & Partner Store Controls")}
             </h2>
           </div>
           <p className="text-xs text-slate-500 mt-1">
-            Approve or decline candidate subscription requests, configure partner store URLs, and issue license keys.
+            {ui("Approve or decline candidate subscription requests, configure partner store URLs, and issue license keys.")}
           </p>
         </div>
 
@@ -491,7 +493,7 @@ export function SubscriptionsView() {
               }`}
             >
               <Inbox className="w-3.5 h-3.5" />
-              <span>Subscription Queue ({pendingReqCount} Pending)</span>
+              <span>{ui("Subscription Queue (")}{pendingReqCount} {ui("Pending)")}</span>
             </button>
             <button
               type="button"
@@ -503,7 +505,7 @@ export function SubscriptionsView() {
               }`}
             >
               <Package className="w-3.5 h-3.5" />
-              <span>Subscription Plans ({plans.length})</span>
+              <span>{ui("Subscription Plans (")}{plans.length})</span>
             </button>
             <button
               type="button"
@@ -515,7 +517,7 @@ export function SubscriptionsView() {
               }`}
             >
               <Store className="w-3.5 h-3.5" />
-              <span>Partner Store Config</span>
+              <span>{ui("Partner Store Config")}</span>
             </button>
             <button
               type="button"
@@ -527,7 +529,7 @@ export function SubscriptionsView() {
               }`}
             >
               <Key className="w-3.5 h-3.5" />
-              <span>License Ledger ({licenses.length})</span>
+              <span>{ui("License Ledger (")}{licenses.length})</span>
             </button>
           </div>
 
@@ -549,33 +551,33 @@ export function SubscriptionsView() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="p-4 rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/20 shadow-xs">
               <div className="text-xs text-amber-800 dark:text-amber-300 font-semibold">
-                Pending Subscription Approvals
+                {ui("Pending Subscription Approvals")}
               </div>
               <div className="text-2xl font-black text-amber-700 dark:text-amber-400 mt-1">
-                {pendingReqCount} Requests
+                {pendingReqCount} {ui("Requests")}
               </div>
               <p className="text-[11px] text-amber-700/80 dark:text-amber-300/70 mt-1">
-                Exclusive Super Admin approval unlocks electoral roll &amp; tutorials
+                {ui("Exclusive Super Admin approval unlocks electoral roll & tutorials")}
               </p>
             </div>
             <div className="p-4 rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/70 dark:bg-emerald-950/20 shadow-xs">
               <div className="text-xs text-emerald-800 dark:text-emerald-300 font-semibold">
-                Approved &amp; Active Subscriptions
+                {ui("Approved & Active Subscriptions")}
               </div>
               <div className="text-2xl font-black text-emerald-700 dark:text-emerald-400 mt-1">
-                {subRequests.filter((r) => r.status === "ACTIVE").length} Active
+                {subRequests.filter((r) => r.status === "ACTIVE").length} {ui("Active")}
               </div>
               <p className="text-[11px] text-emerald-700/80 dark:text-emerald-300/70 mt-1">
-                Live synced across Candidate &amp; Distributor portals
+                {ui("Live synced across Candidate & Distributor portals")}
               </p>
             </div>
             <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
-              <div className="text-xs text-slate-500 font-semibold">Distributor Referred</div>
+              <div className="text-xs text-slate-500 font-semibold">{ui("Distributor Referred")}</div>
               <div className="text-2xl font-black text-indigo-600 dark:text-indigo-400 mt-1">
-                {subRequests.filter((r) => Boolean(r.distributorId)).length} Referred
+                {subRequests.filter((r) => Boolean(r.distributorId)).length} {ui("Referred")}
               </div>
               <p className="text-[11px] text-slate-400 mt-1">
-                Read-only tracking auto-enabled for referring franchise
+                {ui("Read-only tracking auto-enabled for referring franchise")}
               </p>
             </div>
           </div>
@@ -586,7 +588,7 @@ export function SubscriptionsView() {
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
-                placeholder="Search Ref ID, candidate, state, constituency..."
+                placeholder={ui("Search Ref ID, candidate, state, constituency...")}
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="w-full pl-9 pr-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#2087FE]"
@@ -598,10 +600,10 @@ export function SubscriptionsView() {
               onChange={(e) => setStatusFilter(e.target.value as any)}
               className="px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer"
             >
-              <option value="ALL">All Statuses</option>
-              <option value="PENDING">Pending Approval</option>
-              <option value="ACTIVE">Approved &amp; Active</option>
-              <option value="DECLINED">Declined</option>
+              <option value="ALL">{ui("All Statuses")}</option>
+              <option value="PENDING">{ui("Pending Approval")}</option>
+              <option value="ACTIVE">{ui("Approved & Active")}</option>
+              <option value="DECLINED">{ui("Declined")}</option>
             </select>
           </div>
 
@@ -611,13 +613,13 @@ export function SubscriptionsView() {
               <table className="w-full text-left text-xs text-slate-600 dark:text-slate-300">
                 <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase text-[10px] font-bold border-b border-slate-200 dark:border-slate-800">
                   <tr>
-                    <th className="p-4">Reference &amp; Time</th>
-                    <th className="p-4">Candidate &amp; Party</th>
-                    <th className="p-4">State, Election &amp; Constituency</th>
-                    <th className="p-4">Selected Plan</th>
-                    <th className="p-4">Referral</th>
-                    <th className="p-4">Status</th>
-                    <th className="p-4 text-right">Super Admin Actions</th>
+                    <th className="p-4">{ui("Reference & Time")}</th>
+                    <th className="p-4">{ui("Candidate & Party")}</th>
+                    <th className="p-4">{ui("State, Election & Constituency")}</th>
+                    <th className="p-4">{ui("Selected Plan")}</th>
+                    <th className="p-4">{ui("Referral")}</th>
+                    <th className="p-4">{ui("Status")}</th>
+                    <th className="p-4 text-right">{ui("Super Admin Actions")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -641,13 +643,13 @@ export function SubscriptionsView() {
                           {req.constituency}
                         </div>
                         <div className="text-[10px] text-slate-500">
-                          {req.state} &bull; {req.electionType}
+                          {req.state} {ui("•")} {req.electionType}
                         </div>
                       </td>
                       <td className="p-4">
                         <div className="font-bold text-slate-900 dark:text-white">{req.planName}</div>
                         <div className="text-[10px] text-slate-500">
-                          {req.durationLabel} &bull; {req.hasAiMode ? "AI Mode" : "No AI"}
+                          {req.durationLabel} {ui("•")} {req.hasAiMode ? ui("AI Mode") : ui("No AI")}
                         </div>
                       </td>
                       <td className="p-4">
@@ -661,7 +663,7 @@ export function SubscriptionsView() {
                             </div>
                           </div>
                         ) : (
-                          <span className="text-[11px] text-slate-400">Direct Signup</span>
+                          <span className="text-[11px] text-slate-400">{ui("Direct Signup")}</span>
                         )}
                       </td>
                       <td className="p-4 whitespace-nowrap">
@@ -688,7 +690,7 @@ export function SubscriptionsView() {
                               onClick={() => handleApproveRequest(req)}
                               className="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs cursor-pointer"
                             >
-                              Approve &amp; Activate
+                              {ui("Approve & Activate")}
                             </button>
                             <button
                               type="button"
@@ -698,12 +700,12 @@ export function SubscriptionsView() {
                               }}
                               className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 cursor-pointer"
                             >
-                              Decline
+                              {ui("Decline")}
                             </button>
                           </div>
                         ) : (
                           <div className="text-[10px] text-slate-400">
-                            {req.reviewedBy ? `By ${req.reviewedBy}` : "Processed"}
+                            {req.reviewedBy ? `By ${req.reviewedBy}` : ui("Processed")}
                           </div>
                         )}
                       </td>
@@ -712,7 +714,7 @@ export function SubscriptionsView() {
                   {filteredRequests.length === 0 && (
                     <tr>
                       <td colSpan={7} className="p-8 text-center text-slate-400">
-                        No subscription requests match your filters.
+                        {ui("No subscription requests match your filters.")}
                       </td>
                     </tr>
                   )}
@@ -733,21 +735,21 @@ export function SubscriptionsView() {
             <div>
               <h3 className="font-black text-base text-slate-900 dark:text-white flex items-center gap-2">
                 <Store className="w-4 h-4 text-amber-600" />
-                Store &amp; Promotional Links Settings Card
+                {ui("Store & Promotional Links Settings Card")}
               </h3>
               <p className="text-slate-500 mt-0.5">
-                Configure external E-Commerce Partner Store links and Bluetooth Thermal Printer order phone number. Updates push live to all Candidate Portals.
+                {ui("Configure external E-Commerce Partner Store links and Bluetooth Thermal Printer order phone number. Updates push live to all Candidate Portals.")}
               </p>
             </div>
             <span className="text-[11px] font-semibold text-slate-400">
-              Last updated: {storeForm.updatedAt || "Today"}
+              {ui("Last updated:")} {storeForm.updatedAt || ui("Today")}
             </span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="md:col-span-2">
               <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                E-Commerce Store Base URL *
+                {ui("E-Commerce Store Base URL *")}
               </label>
               <div className="flex items-center gap-2">
                 <input
@@ -764,7 +766,7 @@ export function SubscriptionsView() {
                   target="_blank"
                   rel="noopener noreferrer"
                   className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 text-slate-600"
-                  title="Test URL"
+                  title={ui("Test URL")}
                 >
                   <ExternalLink className="w-4 h-4" />
                 </a>
@@ -773,7 +775,7 @@ export function SubscriptionsView() {
 
             <div>
               <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                EVM Demo Machine — Product URL *
+                {ui("EVM Demo Machine — Product URL *")}
               </label>
               <input
                 type="url"
@@ -788,7 +790,7 @@ export function SubscriptionsView() {
 
             <div>
               <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                Voter Search Kiosk &amp; Mobile App — Product URL *
+                {ui("Voter Search Kiosk & Mobile App — Product URL *")}
               </label>
               <input
                 type="url"
@@ -803,7 +805,7 @@ export function SubscriptionsView() {
 
             <div>
               <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                Campaign Merchandise &amp; Kits — Product URL *
+                {ui("Campaign Merchandise & Kits — Product URL *")}
               </label>
               <input
                 type="url"
@@ -818,7 +820,7 @@ export function SubscriptionsView() {
 
             <div>
               <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                Bluetooth Thermal Printer Order Phone Number (Phone Order Only) *
+                {ui("Bluetooth Thermal Printer Order Phone Number (Phone Order Only) *")}
               </label>
               <div className="relative">
                 <Phone className="w-3.5 h-3.5 text-amber-600 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -842,7 +844,7 @@ export function SubscriptionsView() {
               className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-bold inline-flex items-center gap-1.5 hover:bg-slate-50 cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              Reset Defaults
+              {ui("Reset Defaults")}
             </button>
             <button
               type="submit"
@@ -850,7 +852,7 @@ export function SubscriptionsView() {
               className="px-5 py-2 rounded-xl bg-[#2087FE] hover:bg-blue-600 text-white font-bold inline-flex items-center gap-1.5 shadow-xs cursor-pointer"
             >
               <Save className="w-3.5 h-3.5" />
-              <span>Save Store &amp; Phone Settings</span>
+              <span>{ui("Save Store & Phone Settings")}</span>
             </button>
           </div>
         </form>
@@ -862,10 +864,10 @@ export function SubscriptionsView() {
           <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs">
             <div>
               <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                Platform Subscription Plans Catalog ({plans.length})
+                {ui("Platform Subscription Plans Catalog (")}{plans.length})
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                Add, edit, or remove subscription tiers across Trial, Office, and Election Modules. Synced live with Candidate Onboarding &amp; AI Governance.
+                {ui("Add, edit, or remove subscription tiers across Trial, Office, and Election Modules. Synced live with Candidate Onboarding & AI Governance.")}
               </p>
             </div>
             <button
@@ -874,7 +876,7 @@ export function SubscriptionsView() {
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2087FE] hover:bg-blue-600 text-white text-xs font-bold shadow-xs cursor-pointer"
             >
               <Plus className="w-4 h-4" />
-              Add Subscription Plan
+              {ui("Add Subscription Plan")}
             </button>
           </div>
 
@@ -892,7 +894,7 @@ export function SubscriptionsView() {
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                        {plan.category} • {plan.durationDays} Days
+                        {plan.category} • {plan.durationDays} {ui("Days")}
                       </span>
                       <h4 className="text-sm font-extrabold text-slate-900 dark:text-white mt-1.5">
                         {plan.name}
@@ -910,14 +912,14 @@ export function SubscriptionsView() {
                             : "bg-slate-200 text-slate-600"
                         }`}
                       >
-                        {plan.isActive ? "Active" : "Archived"}
+                        {plan.isActive ? ui("Active") : ui("Archived")}
                       </span>
                     </div>
                   </div>
 
                   <div className="flex flex-wrap gap-2 text-[11px]">
                     <span className="px-2 py-0.5 rounded-lg bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300 font-bold">
-                      Max {plan.maxKaryakartas} Karyakartas
+                      {ui("Max")} {plan.maxKaryakartas} {ui("Karyakartas")}
                     </span>
                     <span
                       className={`px-2 py-0.5 rounded-lg font-bold inline-flex items-center gap-1 ${
@@ -929,7 +931,7 @@ export function SubscriptionsView() {
                       <Bot className="w-3 h-3" />
                       {plan.aiIncluded
                         ? `AI: ${plan.aiSeatsLimit} Seats (${plan.aiCreditsPool.toLocaleString("en-IN")} Cr)`
-                        : "No AI Mode"}
+                        : ui("No AI Mode")}
                     </span>
                   </div>
 
@@ -950,7 +952,7 @@ export function SubscriptionsView() {
                     className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 cursor-pointer"
                   >
                     <Edit3 className="w-3.5 h-3.5" />
-                    Edit
+                    {ui("Edit")}
                   </button>
                   <button
                     type="button"
@@ -958,7 +960,7 @@ export function SubscriptionsView() {
                     className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-rose-200 text-xs font-bold text-rose-600 hover:bg-rose-50 cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
-                    Remove
+                    {ui("Remove")}
                   </button>
                 </div>
               </div>
@@ -972,27 +974,27 @@ export function SubscriptionsView() {
         <div className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
-              <div className="text-xs text-slate-500 font-semibold">Active War Room Licenses</div>
+              <div className="text-xs text-slate-500 font-semibold">{ui("Active War Room Licenses")}</div>
               <div className="text-2xl font-black text-slate-900 dark:text-white mt-1">
-                {licenses.filter((l) => l.status === "Active").length} Paid
+                {licenses.filter((l) => l.status === "Active").length} {ui("Paid")}
               </div>
               <p className="text-[11px] text-emerald-600 font-medium mt-1">
-                92% retention this general election cycle
+                {ui("92% retention this general election cycle")}
               </p>
             </div>
             <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
-              <div className="text-xs text-slate-500 font-semibold">Expiring Within 30 Days</div>
+              <div className="text-xs text-slate-500 font-semibold">{ui("Expiring Within 30 Days")}</div>
               <div className="text-2xl font-black text-amber-500 mt-1">
-                {licenses.filter((l) => l.status === "Expiring Soon").length} Accounts
+                {licenses.filter((l) => l.status === "Expiring Soon").length} {ui("Accounts")}
               </div>
               <p className="text-[11px] text-slate-400 mt-1">
-                Automatic renewal dispatched to campaign leads
+                {ui("Automatic renewal dispatched to campaign leads")}
               </p>
             </div>
             <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs flex items-center justify-between">
               <div>
-                <div className="text-xs text-slate-500 font-semibold">Issue New Key</div>
-                <p className="text-[11px] text-slate-400 mt-1">Generate cryptographic license</p>
+                <div className="text-xs text-slate-500 font-semibold">{ui("Issue New Key")}</div>
+                <p className="text-[11px] text-slate-400 mt-1">{ui("Generate cryptographic license")}</p>
               </div>
               <button
                 type="button"
@@ -1000,7 +1002,7 @@ export function SubscriptionsView() {
                 className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-[#2087FE] hover:bg-blue-600 text-white transition shadow-xs cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
-                <span>Generate Key</span>
+                <span>{ui("Generate Key")}</span>
               </button>
             </div>
           </div>
@@ -1009,7 +1011,7 @@ export function SubscriptionsView() {
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
-              placeholder="Search by license key, candidate, plan..."
+              placeholder={ui("Search by license key, candidate, plan...")}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="w-full pl-9 pr-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#2087FE]"
@@ -1020,13 +1022,13 @@ export function SubscriptionsView() {
             <table className="w-full text-left text-xs text-slate-600 dark:text-slate-300">
               <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase text-[10px] font-bold border-b border-slate-200 dark:border-slate-800">
                 <tr>
-                  <th className="p-4">License Key</th>
-                  <th className="p-4">Candidate / Campaign</th>
-                  <th className="p-4">Subscription Plan</th>
-                  <th className="p-4">Amount</th>
-                  <th className="p-4">Issued Date</th>
-                  <th className="p-4">Expires At</th>
-                  <th className="p-4">Status</th>
+                  <th className="p-4">{ui("License Key")}</th>
+                  <th className="p-4">{ui("Candidate / Campaign")}</th>
+                  <th className="p-4">{ui("Subscription Plan")}</th>
+                  <th className="p-4">{ui("Amount")}</th>
+                  <th className="p-4">{ui("Issued Date")}</th>
+                  <th className="p-4">{ui("Expires At")}</th>
+                  <th className="p-4">{ui("Status")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -1069,7 +1071,7 @@ export function SubscriptionsView() {
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <Package className="w-5 h-5 text-[#2087FE]" />
-                {editingPlanId ? "Edit Subscription Plan" : "Add New Subscription Plan"}
+                {editingPlanId ? ui("Edit Subscription Plan") : ui("Add New Subscription Plan")}
               </h3>
               <button
                 type="button"
@@ -1083,26 +1085,26 @@ export function SubscriptionsView() {
             <form onSubmit={handleSavePlan} className="space-y-3 text-xs">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="font-semibold block mb-1">Plan Name *</label>
+                  <label className="font-semibold block mb-1">{ui("Plan Name *")}</label>
                   <input
                     required
                     value={planForm.name}
                     onChange={(e) => setPlanForm({ ...planForm, name: e.target.value })}
-                    placeholder="e.g. Assembly Election Pro"
+                    placeholder={ui("e.g. Assembly Election Pro")}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
                   />
                 </div>
                 <div>
-                  <label className="font-semibold block mb-1">Plan Code</label>
+                  <label className="font-semibold block mb-1">{ui("Plan Code")}</label>
                   <input
                     value={planForm.code}
                     onChange={(e) => setPlanForm({ ...planForm, code: e.target.value })}
-                    placeholder="Auto-generated if blank"
+                    placeholder={ui("Auto-generated if blank")}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
                   />
                 </div>
                 <div>
-                  <label className="font-semibold block mb-1">Category</label>
+                  <label className="font-semibold block mb-1">{ui("Category")}</label>
                   <select
                     value={planForm.category}
                     onChange={(e) =>
@@ -1113,13 +1115,13 @@ export function SubscriptionsView() {
                     }
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
                   >
-                    <option value="TRIAL">Trial</option>
-                    <option value="OFFICE">Office CRM</option>
-                    <option value="ELECTION">Election Module</option>
+                    <option value="TRIAL">{ui("Trial")}</option>
+                    <option value="OFFICE">{ui("Office CRM")}</option>
+                    <option value="ELECTION">{ui("Election Module")}</option>
                   </select>
                 </div>
                 <div>
-                  <label className="font-semibold block mb-1">Mapped Org Plan Type</label>
+                  <label className="font-semibold block mb-1">{ui("Mapped Org Plan Type")}</label>
                   <select
                     value={planForm.planType}
                     onChange={(e) => setPlanForm({ ...planForm, planType: e.target.value })}
@@ -1133,7 +1135,7 @@ export function SubscriptionsView() {
                   </select>
                 </div>
                 <div>
-                  <label className="font-semibold block mb-1">Price (INR) *</label>
+                  <label className="font-semibold block mb-1">{ui("Price (INR) *")}</label>
                   <input
                     type="number"
                     min={0}
@@ -1144,7 +1146,7 @@ export function SubscriptionsView() {
                   />
                 </div>
                 <div>
-                  <label className="font-semibold block mb-1">Duration (Days) *</label>
+                  <label className="font-semibold block mb-1">{ui("Duration (Days) *")}</label>
                   <input
                     type="number"
                     min={1}
@@ -1159,7 +1161,7 @@ export function SubscriptionsView() {
               </div>
 
               <div>
-                <label className="font-semibold block mb-1">Max Karyakarta Seats *</label>
+                <label className="font-semibold block mb-1">{ui("Max Karyakarta Seats *")}</label>
                 <input
                   type="number"
                   min={1}
@@ -1181,12 +1183,12 @@ export function SubscriptionsView() {
                       setPlanForm({ ...planForm, aiIncluded: e.target.checked })
                     }
                   />
-                  Include Plan-Driven AI Mode
+                  {ui("Include Plan-Driven AI Mode")}
                 </label>
                 {planForm.aiIncluded && (
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="font-semibold block mb-1">AI Credits Pool</label>
+                      <label className="font-semibold block mb-1">{ui("AI Credits Pool")}</label>
                       <input
                         type="number"
                         min={1000}
@@ -1199,7 +1201,7 @@ export function SubscriptionsView() {
                       />
                     </div>
                     <div>
-                      <label className="font-semibold block mb-1">AI Karyakarta Slots</label>
+                      <label className="font-semibold block mb-1">{ui("AI Karyakarta Slots")}</label>
                       <input
                         type="number"
                         min={1}
@@ -1216,7 +1218,7 @@ export function SubscriptionsView() {
 
               <div>
                 <label className="font-semibold block mb-1">
-                  Features (One per line)
+                  {ui("Features (One per line)")}
                 </label>
                 <textarea
                   rows={3}
@@ -1237,7 +1239,7 @@ export function SubscriptionsView() {
                       setPlanForm({ ...planForm, isPopular: e.target.checked })
                     }
                   />
-                  Mark as Popular
+                  {ui("Mark as Popular")}
                 </label>
                 <label className="inline-flex items-center gap-2 font-semibold">
                   <input
@@ -1247,7 +1249,7 @@ export function SubscriptionsView() {
                       setPlanForm({ ...planForm, isActive: e.target.checked })
                     }
                   />
-                  Active in Catalog
+                  {ui("Active in Catalog")}
                 </label>
               </div>
 
@@ -1257,7 +1259,7 @@ export function SubscriptionsView() {
                   onClick={() => setShowPlanModal(false)}
                   className="px-4 py-2 rounded-xl border border-slate-200 font-bold"
                 >
-                  Cancel
+                  {ui("Cancel")}
                 </button>
                 <button
                   type="submit"
@@ -1265,10 +1267,10 @@ export function SubscriptionsView() {
                   className="px-4 py-2 rounded-xl bg-[#2087FE] text-white font-bold"
                 >
                   {savingPlan
-                    ? "Saving..."
+                    ? ui("Saving...")
                     : editingPlanId
-                      ? "Save Changes"
-                      : "Create Plan"}
+                      ? ui("Save Changes")
+                      : ui("Create Plan")}
                 </button>
               </div>
             </form>
@@ -1282,7 +1284,7 @@ export function SubscriptionsView() {
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                Decline Request {declineTarget.referenceId}
+                {ui("Decline Request")} {declineTarget.referenceId}
               </h3>
               <button
                 type="button"
@@ -1294,14 +1296,13 @@ export function SubscriptionsView() {
             </div>
             <form onSubmit={handleConfirmDecline} className="space-y-3 text-xs">
               <p className="text-slate-500">
-                Provide a reason for declining <strong>{declineTarget.candidateName}</strong>&apos;s
-                request ({declineTarget.planName}):
+                {ui("Provide a reason for declining")} <strong>{declineTarget.candidateName}</strong>{ui("'s request (")}{declineTarget.planName}):
               </p>
               <textarea
                 rows={3}
                 value={declineReason}
                 onChange={(e) => setDeclineReason(e.target.value)}
-                placeholder="Reason for decline (visible to candidate)..."
+                placeholder={ui("Reason for decline (visible to candidate)...")}
                 className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
               />
               <div className="flex justify-end gap-2 pt-2">
@@ -1310,13 +1311,13 @@ export function SubscriptionsView() {
                   onClick={() => setDeclineTarget(null)}
                   className="px-3.5 py-2 rounded-xl border border-slate-200 font-semibold cursor-pointer"
                 >
-                  Cancel
+                  {ui("Cancel")}
                 </button>
                 <button
                   type="submit"
                   className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer"
                 >
-                  Confirm Decline
+                  {ui("Confirm Decline")}
                 </button>
               </div>
             </form>
@@ -1330,20 +1331,20 @@ export function SubscriptionsView() {
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl animate-scale-up">
             <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <Key className="w-5 h-5 text-[#2087FE]" />
-              Generate Official License Key
+              {ui("Generate Official License Key")}
             </h3>
             <p className="text-xs text-slate-500 mt-1">
-              Issue a cryptographically signed tenant license key for candidate activation.
+              {ui("Issue a cryptographically signed tenant license key for candidate activation.")}
             </p>
 
             <form onSubmit={handleGenerate} className="mt-4 space-y-4 text-xs">
               <div>
                 <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                  Candidate Name
+                  {ui("Candidate Name")}
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. Adv. Ganesh V. Narvekar"
+                  placeholder={ui("e.g. Adv. Ganesh V. Narvekar")}
                   value={newCandidateName}
                   onChange={(e) => setNewCandidateName(e.target.value)}
                   className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2087FE]"
@@ -1353,23 +1354,23 @@ export function SubscriptionsView() {
 
               <div>
                 <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                  Plan Tier
+                  {ui("Plan Tier")}
                 </label>
                 <select
                   value={newPlanName}
                   onChange={(e) => setNewPlanName(e.target.value)}
                   className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2087FE]"
                 >
-                  <option value="Vidhan Sabha Enterprise (12M)">Vidhan Sabha Enterprise (12M)</option>
-                  <option value="Lok Sabha Supreme (Full Cadence)">Lok Sabha Supreme (Full Cadence)</option>
-                  <option value="Office 1 Month Standard (1M)">Office 1 Month Standard (1M)</option>
-                  <option value="Office 12 Months Annual (12M)">Office 12 Months Annual (12M)</option>
+                  <option value="Vidhan Sabha Enterprise (12M)">{ui("Vidhan Sabha Enterprise (12M)")}</option>
+                  <option value="Lok Sabha Supreme (Full Cadence)">{ui("Lok Sabha Supreme (Full Cadence)")}</option>
+                  <option value="Office 1 Month Standard (1M)">{ui("Office 1 Month Standard (1M)")}</option>
+                  <option value="Office 12 Months Annual (12M)">{ui("Office 12 Months Annual (12M)")}</option>
                 </select>
               </div>
 
               <div>
                 <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                  Contract Amount
+                  {ui("Contract Amount")}
                 </label>
                 <input
                   type="text"
@@ -1385,13 +1386,13 @@ export function SubscriptionsView() {
                   onClick={() => setShowGenModal(false)}
                   className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 cursor-pointer"
                 >
-                  Cancel
+                  {ui("Cancel")}
                 </button>
                 <button
                   type="submit"
                   className="px-4 py-1.5 rounded-xl bg-[#2087FE] hover:bg-blue-600 text-white font-bold shadow-xs cursor-pointer"
                 >
-                  Issue License
+                  {ui("Issue License")}
                 </button>
               </div>
             </form>

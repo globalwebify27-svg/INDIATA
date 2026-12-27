@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState } from "react";
 import {
   X,
@@ -36,6 +37,7 @@ export function ApplicantDetailDrawer({
   onDownloadZip,
   onEditDraft,
 }: ApplicantDetailDrawerProps) {
+  const ui = useUiText("voters");
   const [activeTab, setActiveTab] = useState<"INFO" | "DOCS">("INFO");
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [lightboxDoc, setLightboxDoc] = useState<{
@@ -118,7 +120,7 @@ export function ApplicantDetailDrawer({
                         : "bg-slate-100 text-slate-700"
                     }`}
                   >
-                    {applicant.source === "LINK" ? "Via Link" : "Manual"}
+                    {applicant.source === "LINK" ? ui("Via Link") : ui("Manual")}
                   </span>
                 </div>
                 {fullNameLocal && (
@@ -127,7 +129,7 @@ export function ApplicantDetailDrawer({
                   </p>
                 )}
                 <p className="text-[11px] font-mono text-slate-400 mt-0.5">
-                  {applicant.applicationNo} &bull; Submitted{" "}
+                  {applicant.applicationNo} {ui("• Submitted")}{" "}
                   {formatSubmittedDate(applicant.submittedAt)}
                 </p>
               </div>
@@ -141,7 +143,7 @@ export function ApplicantDetailDrawer({
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  <span>Export Record</span>
+                  <span>{ui("Export Record")}</span>
                 </button>
                 {exportMenuOpen && (
                   <div className="absolute right-0 mt-1.5 w-56 bg-white dark:bg-slate-800 rounded-xl shadow-xl border border-slate-200 dark:border-slate-700 p-1.5 z-50 text-xs">
@@ -153,7 +155,7 @@ export function ApplicantDetailDrawer({
                       }}
                       className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
                     >
-                      Download Form Summary (PDF)
+                      {ui("Download Form Summary (PDF)")}
                     </button>
                     <button
                       type="button"
@@ -163,7 +165,7 @@ export function ApplicantDetailDrawer({
                       }}
                       className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
                     >
-                      Download Complete Packet (ZIP)
+                      {ui("Download Complete Packet (ZIP)")}
                     </button>
                   </div>
                 )}
@@ -191,7 +193,7 @@ export function ApplicantDetailDrawer({
               }`}
             >
               <User className="w-3.5 h-3.5" />
-              <span>Personal &amp; Address Info</span>
+              <span>{ui("Personal & Address Info")}</span>
             </button>
             <button
               type="button"
@@ -203,7 +205,7 @@ export function ApplicantDetailDrawer({
               }`}
             >
               <FileText className="w-3.5 h-3.5" />
-              <span>Uploaded Documents (3)</span>
+              <span>{ui("Uploaded Documents (3)")}</span>
             </button>
           </div>
 
@@ -291,7 +293,7 @@ export function ApplicantDetailDrawer({
                     }`}
                   >
                     <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                      {item.label}
+                      {ui(item.label)}
                     </span>
                     <span className="font-bold text-slate-800 dark:text-slate-100 mt-0.5 block">
                       {item.value}
@@ -325,17 +327,17 @@ export function ApplicantDetailDrawer({
                       )}
                       <div className="min-w-0">
                         <div className="font-bold text-slate-900 dark:text-white truncate">
-                          {doc.title}
+                          {ui(doc.title)}
                         </div>
                         <div className="text-[11px] text-slate-500 truncate">
-                          {doc.subtitle} &bull;{" "}
+                          {doc.subtitle} {ui("•")}{" "}
                           <span className="font-mono">{doc.fileName}</span>
                         </div>
                       </div>
                     </div>
                     <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-blue-600 shrink-0">
                       <Maximize2 className="w-3 h-3" />
-                      Preview
+                      {ui("Preview")}
                     </span>
                   </div>
                 ))}
@@ -347,7 +349,7 @@ export function ApplicantDetailDrawer({
           <div className="p-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 flex items-center justify-between text-xs">
             <span className="text-[11px] text-slate-400 flex items-center gap-1">
               <MapPin className="w-3.5 h-3.5" />
-              <span>Form 6 Application Record</span>
+              <span>{ui("Form 6 Application Record")}</span>
             </span>
             <div className="flex items-center gap-2">
               {applicant.status === "DRAFT" && onEditDraft && (
@@ -356,7 +358,7 @@ export function ApplicantDetailDrawer({
                   onClick={() => onEditDraft(applicant)}
                   className="px-4 py-2 rounded-xl bg-blue-600 text-white font-bold cursor-pointer"
                 >
-                  Resume Draft
+                  {ui("Resume Draft")}
                 </button>
               )}
               <button
@@ -364,7 +366,7 @@ export function ApplicantDetailDrawer({
                 onClick={onClose}
                 className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 font-bold text-slate-700 dark:text-slate-200 cursor-pointer"
               >
-                Close
+                {ui("Close")}
               </button>
             </div>
           </div>
@@ -388,7 +390,7 @@ export function ApplicantDetailDrawer({
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
-                <span>Download File</span>
+                <span>{ui("Download File")}</span>
               </button>
               <button
                 type="button"
@@ -420,7 +422,7 @@ export function ApplicantDetailDrawer({
                 <FileText className="w-12 h-12 text-blue-400 mx-auto" />
                 <div className="font-bold text-sm">{lightboxDoc.fileName}</div>
                 <p className="text-xs text-slate-400 max-w-md">
-                  Document metadata verified on record. Click &ldquo;Download File&rdquo; to download the complete Form 6 verification packet.
+                  {ui("Document metadata verified on record. Click “Download File” to download the complete Form 6 verification packet.")}
                 </p>
               </div>
             )}

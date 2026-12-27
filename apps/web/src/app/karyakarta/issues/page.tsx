@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
@@ -24,6 +25,7 @@ import { apiFetch } from "@/lib/api-client";
 import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";
 
 function VoterIssuesContent() {
+  const ui = useUiText("karyakarta");
   const { user } = useKaryakartaAuth();
   const { t } = useKaryakartaLanguage();
   const searchParams = useSearchParams();
@@ -203,16 +205,16 @@ function VoterIssuesContent() {
           <Lock className="w-6 h-6" />
         </div>
         <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
-          Office &amp; Voter Issues Restricted
+          {ui("Office & Voter Issues Restricted")}
         </h2>
         <p className="text-xs text-slate-500 dark:text-slate-400">
-          Office &amp; Issues module is not enabled for this campaign plan.
+          {ui("Office & Issues module is not enabled for this campaign plan.")}
         </p>
         <Link
           href="/karyakarta/dashboard"
           className="inline-block px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold"
         >
-          Back to Dashboard
+          {ui("Back to Dashboard")}
         </Link>
       </div>
     );
@@ -234,10 +236,10 @@ function VoterIssuesContent() {
         <div>
           <div className="flex items-center gap-2 mb-1">
             <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-400">
-              M14 Field Workforce
+              {ui("M14 Field Workforce")}
             </span>
             <span className="text-xs text-slate-500 font-medium">
-              Constituency: {user?.constituencyName || "215 - Kasba Peth"}
+              {ui("Constituency:")} {user?.constituencyName || ui("215 - Kasba Peth")}
             </span>
           </div>
           <h1 className="text-2xl font-black text-slate-900 dark:text-white flex items-center gap-2">
@@ -245,7 +247,7 @@ function VoterIssuesContent() {
             {t("issues.title", "Voter Grievance & Issue Resolution Desk")}
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Capture, track, and escalate local civic problems, welfare scheme bottlenecks, and voter concerns directly to the Candidate War Room.
+            {ui("Capture, track, and escalate local civic problems, welfare scheme bottlenecks, and voter concerns directly to the Candidate War Room.")}
           </p>
         </div>
 
@@ -255,14 +257,14 @@ function VoterIssuesContent() {
             className="inline-flex items-center gap-2 px-3.5 py-2.5 text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors shadow-xs"
           >
             <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
-            Export Grievances CSV
+            {ui("Export Grievances CSV")}
           </button>
           <button
             onClick={() => setIsCreateOpen(true)}
             className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-bold rounded-xl bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 text-white shadow-md transition-all active:scale-95"
           >
             <Plus className="w-4 h-4" />
-            Log New Grievance
+            {ui("Log New Grievance")}
           </button>
         </div>
       </div>
@@ -276,7 +278,7 @@ function VoterIssuesContent() {
           </div>
           <div>
             <div className="text-2xl font-black text-slate-900 dark:text-white">{totalCount}</div>
-            <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">Total Registered</div>
+            <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">{ui("Total Registered")}</div>
           </div>
         </div>
 
@@ -287,7 +289,7 @@ function VoterIssuesContent() {
           </div>
           <div>
             <div className="text-2xl font-black text-amber-600 dark:text-amber-400">{openCount}</div>
-            <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">Active / Pending</div>
+            <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">{ui("Active / Pending")}</div>
           </div>
         </div>
 
@@ -298,7 +300,7 @@ function VoterIssuesContent() {
           </div>
           <div>
             <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400">{resolvedCount}</div>
-            <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">Resolved / Closed</div>
+            <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">{ui("Resolved / Closed")}</div>
           </div>
         </div>
 
@@ -309,7 +311,7 @@ function VoterIssuesContent() {
           </div>
           <div>
             <div className="text-2xl font-black text-rose-600 dark:text-rose-400">{urgentCount}</div>
-            <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">Urgent Priority</div>
+            <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">{ui("Urgent Priority")}</div>
           </div>
         </div>
       </div>
@@ -339,16 +341,16 @@ function VoterIssuesContent() {
         <HelpCircle className="w-5 h-5 text-slate-400 shrink-0 mt-0.5" />
         <div className="space-y-1">
           <div className="font-bold text-slate-800 dark:text-slate-200">
-            Field Karyakarta Escalation Protocol:
+            {ui("Field Karyakarta Escalation Protocol:")}
           </div>
           <p>
-            1. All tickets flagged with <span className="text-rose-600 font-bold">URGENT</span> status trigger instant SMS and push alerts to the Candidate's Personal Assistant and designated Ward In-charge.
+            {ui("1. All tickets flagged with")} <span className="text-rose-600 font-bold">{ui("URGENT")}</span> {ui("status trigger instant SMS and push alerts to the Candidate's Personal Assistant and designated Ward In-charge.")}
           </p>
           <p>
-            2. For civil utility complaints (drainage, transformer, drinking water), attach citizen phone numbers so municipal liaison staff can verify completion directly with the family.
+            {ui("2. For civil utility complaints (drainage, transformer, drinking water), attach citizen phone numbers so municipal liaison staff can verify completion directly with the family.")}
           </p>
           <p>
-            3. When an issue is resolved, add a closing note with proof or date of work completion before changing status to <span className="text-emerald-600 font-bold">RESOLVED</span>.
+            {ui("3. When an issue is resolved, add a closing note with proof or date of work completion before changing status to")} <span className="text-emerald-600 font-bold">{ui("RESOLVED")}</span>.
           </p>
         </div>
       </div>
@@ -357,8 +359,9 @@ function VoterIssuesContent() {
 }
 
 export default function VoterIssuesPage() {
+  const ui = useUiText("karyakarta");
   return (
-    <Suspense fallback={<div className="p-8 text-xs text-slate-400">Loading issues desk...</div>}>
+    <Suspense fallback={<div className="p-8 text-xs text-slate-400">{ui("Loading issues desk...")}</div>}>
       <VoterIssuesContent />
     </Suspense>
   );

@@ -1,7 +1,8 @@
+import { binaryFreeBodySchema } from "@rajtantra/common-types";
 import { z } from "zod";
 
 export const SavePortalSettingsSchema = z.object({
-  settings: z.record(z.unknown()),
+  settings: z.record(z.unknown()).refine(value => binaryFreeBodySchema.safeParse(value).success, "Upload images before saving settings."),
 });
 
 export type SavePortalSettingsDto = z.infer<typeof SavePortalSettingsSchema>;

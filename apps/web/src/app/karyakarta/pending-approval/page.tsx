@@ -1,11 +1,13 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState } from "react";
 import { Clock, RefreshCw, LogOut, CheckCircle2, ShieldAlert, Users, MapPin, Mail, Phone } from "lucide-react";
 import { useKaryakartaAuth } from "@/karyakarta/context/karyakarta-auth-context";
 import { Button } from "@rajtantra/ui/buttons";
 
 export default function KaryakartaPendingApprovalPage() {
+  const ui = useUiText("karyakarta");
   const { user, logout, setMockAccount } = useKaryakartaAuth();
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [refreshMessage, setRefreshMessage] = useState<string | null>(null);
@@ -27,13 +29,13 @@ export default function KaryakartaPendingApprovalPage() {
             <Clock className="w-8 h-8 animate-pulse" />
           </div>
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 mb-2">
-            <span>VOLUNTEER APPLICATION UNDER REVIEW</span>
+            <span>{ui("VOLUNTEER APPLICATION UNDER REVIEW")}</span>
           </div>
           <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-            Karyakarta Application Pending
+            {ui("Karyakarta Application Pending")}
           </h2>
           <p className="mt-2 text-xs text-slate-600 dark:text-slate-400 max-w-md mx-auto leading-relaxed">
-            Your field volunteer registration has been forwarded to Candidate Admin for booth allotment and identity verification. Access to voter rolls and door-to-door surveys will be enabled upon approval.
+            {ui("Your field volunteer registration has been forwarded to Candidate Admin for booth allotment and identity verification. Access to voter rolls and door-to-door surveys will be enabled upon approval.")}
           </p>
         </div>
 
@@ -43,46 +45,46 @@ export default function KaryakartaPendingApprovalPage() {
             <div className="flex items-center gap-2">
               <Users className="w-4 h-4 text-emerald-600" />
               <span className="text-sm font-bold text-slate-900 dark:text-white">
-                {user?.name || "Rahul V. Patil"}
+                {user?.name || ui("Rahul V. Patil")}
               </span>
             </div>
             <span className="text-[11px] font-mono font-semibold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-              {user?.id || "KAR-2026-002"}
+              {user?.id || ui("KAR-2026-002")}
             </span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
             <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800/80">
-              <span className="text-[11px] text-slate-400 block mb-1">Assigned / Requested Booth</span>
+              <span className="text-[11px] text-slate-400 block mb-1">{ui("Assigned / Requested Booth")}</span>
               <span className="font-semibold text-slate-800 dark:text-slate-200">
-                {user?.assignedBooths?.length ? user.assignedBooths.join(", ") : "Booth 143 (Pending Allotment)"}
+                {user?.assignedBooths?.length ? user.assignedBooths.join(", ") : ui("Booth 143 (Pending Allotment)")}
               </span>
             </div>
 
             <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800/80">
               <span className="text-[11px] text-slate-400 block mb-1 flex items-center gap-1">
                 <MapPin className="w-3 h-3 text-slate-400" />
-                <span>Constituency</span>
+                <span>{ui("Constituency")}</span>
               </span>
               <span className="font-semibold text-slate-800 dark:text-slate-200 truncate block">
-                {user?.constituencyName || "215 - Kasba Peth, Pune"}
+                {user?.constituencyName || ui("215 - Kasba Peth, Pune")}
               </span>
             </div>
 
             <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800/80">
               <span className="text-[11px] text-slate-400 block mb-1 flex items-center gap-1">
                 <Mail className="w-3 h-3 text-slate-400" />
-                <span>Email Address</span>
+                <span>{ui("Email Address")}</span>
               </span>
               <span className="font-semibold text-slate-800 dark:text-slate-200 truncate block">
-                {user?.email || "rahul.patil@volunteer.in"}
+                {user?.email || ui("rahul.patil@volunteer.in")}
               </span>
             </div>
 
             <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800/80">
               <span className="text-[11px] text-slate-400 block mb-1 flex items-center gap-1">
                 <Phone className="w-3 h-3 text-slate-400" />
-                <span>Mobile Phone</span>
+                <span>{ui("Mobile Phone")}</span>
               </span>
               <span className="font-semibold text-slate-800 dark:text-slate-200">
                 {user?.phone || "+91 94220 11223"}
@@ -92,19 +94,19 @@ export default function KaryakartaPendingApprovalPage() {
 
           {/* Verification Steps Checklist */}
           <div className="p-4 rounded-xl bg-amber-50/60 dark:bg-amber-950/20 border border-amber-200/60 dark:border-amber-900/30 text-xs space-y-2">
-            <span className="font-bold text-amber-900 dark:text-amber-200 block">Allotment Workflow:</span>
+            <span className="font-bold text-amber-900 dark:text-amber-200 block">{ui("Allotment Workflow:")}</span>
             <div className="space-y-1.5 text-amber-800 dark:text-amber-300">
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                <span>Application submitted and initial credentials registered.</span>
+                <span>{ui("Application submitted and initial credentials registered.")}</span>
               </div>
               <div className="flex items-center gap-2">
                 <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                <span>Candidate War Room desk verifying residency and booth mapping.</span>
+                <span>{ui("Candidate War Room desk verifying residency and booth mapping.")}</span>
               </div>
               <div className="flex items-center gap-2 text-slate-400 dark:text-slate-500">
                 <div className="w-3.5 h-3.5 rounded-full border border-slate-300 dark:border-slate-700 shrink-0" />
-                <span>Activation SMS &amp; Doorstep Survey clearance.</span>
+                <span>{ui("Activation SMS & Doorstep Survey clearance.")}</span>
               </div>
             </div>
           </div>
@@ -125,7 +127,7 @@ export default function KaryakartaPendingApprovalPage() {
               className="flex-1 flex items-center justify-center gap-2 text-xs py-2.5"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin" : ""}`} />
-              <span>{isRefreshing ? "Checking Status..." : "Refresh Approval Status"}</span>
+              <span>{isRefreshing ? ui("Checking Status...") : ui("Refresh Approval Status")}</span>
             </Button>
             <Button
               variant="danger"
@@ -133,7 +135,7 @@ export default function KaryakartaPendingApprovalPage() {
               className="flex-1 flex items-center justify-center gap-2 text-xs py-2.5"
             >
               <LogOut className="w-3.5 h-3.5" />
-              <span>Sign Out to SSO</span>
+              <span>{ui("Sign Out to SSO")}</span>
             </Button>
           </div>
         </div>
@@ -143,25 +145,25 @@ export default function KaryakartaPendingApprovalPage() {
           <div className="flex items-center justify-between mb-2">
             <span className="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
               <ShieldAlert className="w-3.5 h-3.5 text-purple-600" />
-              <span>QA Workflow Simulation:</span>
+              <span>{ui("QA Workflow Simulation:")}</span>
             </span>
-            <span className="font-mono text-[10px] text-slate-400">DEMO TOGGLE</span>
+            <span className="font-mono text-[10px] text-slate-400">{ui("DEMO TOGGLE")}</span>
           </div>
           <p className="text-[11px] text-slate-500 dark:text-slate-400 mb-3">
-            Simulate Candidate Admin approval to enter the active Karyakarta Field Console:
+            {ui("Simulate Candidate Admin approval to enter the active Karyakarta Field Console:")}
           </p>
           <div className="flex flex-wrap gap-2">
             <button
               onClick={() => setMockAccount("ACTIVE")}
               className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm transition-colors cursor-pointer"
             >
-              Approve Account (Switch to ACTIVE)
+              {ui("Approve Account (Switch to ACTIVE)")}
             </button>
             <button
               onClick={() => setMockAccount("SUSPENDED")}
               className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-sm transition-colors cursor-pointer"
             >
-              Simulate Suspension
+              {ui("Simulate Suspension")}
             </button>
           </div>
         </div>

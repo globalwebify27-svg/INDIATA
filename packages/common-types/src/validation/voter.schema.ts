@@ -1,3 +1,4 @@
+import { assetUrlSchema } from "./asset.schema";
 import { z } from "zod";
 import { VoterClassification, VoterStatus, VoterRecordSource } from "../enums/voter.enum";
 
@@ -25,6 +26,23 @@ const stringListParam = z
 export const VoterQueryDtoSchema = z.object({
   q: z.string().optional(),
   boothNumber: z.string().optional(),
+  boothNo: z.string().trim().optional(),
+  boothStation: z.string().trim().optional(),
+  constituencyNo: z.string().trim().regex(/^\d+$/).optional(),
+  karyakartaName: z.string().trim().optional(),
+  color: z.string().trim().max(40).optional(),
+  bloodGroup: z.string().trim().max(10).optional(),
+  ageFrom: z.coerce.number().int().min(18).max(120).optional(),
+  ageTo: z.coerce.number().int().min(18).max(120).optional(),
+  hasHouseNo: booleanQueryParam,
+  hasNewAddress: booleanQueryParam,
+  hasDob: booleanQueryParam,
+  helped: booleanQueryParam,
+  hasCommunity: booleanQueryParam,
+  followUp: booleanQueryParam,
+  village: z.string().trim().max(100).optional(),
+  cursorDirection: z.enum(["next", "previous"]).optional(),
+  householdOnly: booleanQueryParam,
   boothNumbers: stringListParam,
   boothId: z.string().optional(),
   classification: z.nativeEnum(VoterClassification).optional(),
@@ -85,15 +103,15 @@ export const VoterQueryDtoSchema = z.object({
   caste: z.string().trim().max(100).optional(),
   occupation: z.string().trim().max(100).optional(),
   qualification: z.string().trim().max(100).optional(),
-  epicId: z.string().trim().max(30).optional(),
+  epicId: z.string().trim().toUpperCase().max(30).optional(),
   houseNo: z.string().trim().max(100).optional(),
   familyId: z.string().optional(),
   constituencyId: z.string().trim().min(1).max(64).optional(),
   cursorId: z.string().trim().min(1).max(64).optional(),
   cursorSerialNumber: z.coerce.number().int().optional(),
-  page: z.coerce.number().min(1).default(1),
-  limit: z.coerce.number().min(1).max(500).default(20),
-  sortBy: z.enum(["name", "serialNumber", "age", "createdAt", "updatedAt"]).default("serialNumber"),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(500).default(20),
+  sortBy: z.enum(["name", "serialNumber", "age", "lastName", "epicId", "boothNumber", "createdAt", "updatedAt"]).default("serialNumber"),
   sortOrder: z.enum(["asc", "desc"]).default("asc"),
 });
 
@@ -164,7 +182,12 @@ export const CreateVoterDtoSchema = z.object({
 
 export type CreateVoterDto = z.infer<typeof CreateVoterDtoSchema>;
 
-export const UpdateVoterDtoSchema = CreateVoterDtoSchema.partial();
+export const UpdateVoterDtoSchema = CreateVoterDtoSchema.partial().extend({
+  photoUrl: assetUrlSchema.nullable().optional(),
+  coverImage: z.union([assetUrlSchema, z.string().max(255).regex(/^(?:linear|radial)-gradient\([#\w\s%,.()-]+\)$/)]).nullable().optional(),
+  colorCode: z.string().max(40).optional(),
+  newAddress: z.string().trim().max(500).optional(),
+});
 export type UpdateVoterDto = z.infer<typeof UpdateVoterDtoSchema>;
 
 export const UpdateVoterClassificationDtoSchema = z.object({

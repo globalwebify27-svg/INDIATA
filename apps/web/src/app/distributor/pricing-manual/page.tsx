@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState } from "react";
 import Link from "next/link";
 import {
@@ -34,6 +35,7 @@ interface PricingPackage {
 }
 
 export default function PricingManualPage() {
+  const ui = useUiText("distributor");
   const [selectedCategory, setSelectedCategory] = useState<PlanCategory>("ALL");
 
   // Franchise profit margin calculator state
@@ -220,8 +222,8 @@ export default function PricingManualPage() {
 
   return (
     <DistributorLayout
-      title="Commercial Pricing Manual & Catalog"
-      subtitle="Reference rate card and franchise margin planning guide (Strictly Read-Only)"
+      title={ui("Commercial Pricing Manual & Catalog")}
+      subtitle={ui("Reference rate card and franchise margin planning guide (Strictly Read-Only)")}
     >
       <div className="space-y-6">
         {/* Read-Only Governance Notice */}
@@ -229,13 +231,13 @@ export default function PricingManualPage() {
           <Lock className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
           <div className="text-xs text-amber-900 dark:text-amber-200 space-y-1">
             <div className="font-bold flex items-center gap-2">
-              <span>Distributor Pricing Reference (Read-Only)</span>
+              <span>{ui("Distributor Pricing Reference (Read-Only)")}</span>
               <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300 font-medium">
-                Reference Pricing
+                {ui("Reference Pricing")}
               </span>
             </div>
             <p>
-              In accordance with platform security and business guidelines, franchise distributors cannot alter base pricing, override subscription amounts, or issue direct tax invoices. All billing collections and commercial activations must be verified by the central Super Admin finance desk.
+              {ui("In accordance with platform security and business guidelines, franchise distributors cannot alter base pricing, override subscription amounts, or issue direct tax invoices. All billing collections and commercial activations must be verified by the central Super Admin finance desk.")}
             </p>
           </div>
         </div>
@@ -262,7 +264,7 @@ export default function PricingManualPage() {
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
-                <span>{cat.label}</span>
+                <span>{ui(cat.label)}</span>
                 <span
                   className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold ${
                     isSelected
@@ -297,12 +299,12 @@ export default function PricingManualPage() {
                     {pkg.hasAi && (
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300 flex items-center gap-1">
                         <Sparkles className="w-3 h-3" />
-                        AI Mode
+                        {ui("AI Mode")}
                       </span>
                     )}
                     {pkg.popular && (
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-600 dark:bg-[#1D61E0] text-white">
-                        Most Selected
+                        {ui("Most Selected")}
                       </span>
                     )}
                   </div>
@@ -312,13 +314,13 @@ export default function PricingManualPage() {
                   {pkg.tier}
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-[#94A3B8] mt-0.5 line-clamp-1">
-                  Scope: {pkg.electionScope}
+                  {ui("Scope:")} {pkg.electionScope}
                 </p>
 
                 {/* Validity Pill */}
                 <div className="mt-2.5 flex items-center gap-1.5 text-[11px] font-medium text-slate-600 dark:text-[#94A3B8] bg-slate-50 dark:bg-[#0B101A] px-2.5 py-1 rounded-lg border border-slate-100 dark:border-[#29364A]">
                   <Calendar className="w-3 h-3 text-blue-600 dark:text-[#38BDF8] shrink-0" />
-                  <span className="truncate">Validity: {pkg.validity}</span>
+                  <span className="truncate">{ui("Validity:")} {pkg.validity}</span>
                 </div>
 
                 <div className="mt-4 pt-4 border-t border-slate-100 dark:border-[#29364A]">
@@ -326,19 +328,19 @@ export default function PricingManualPage() {
                     {pkg.basePrice}
                   </div>
                   <div className="text-[11px] text-slate-500 dark:text-[#94A3B8] mt-0.5">
-                    Suggested Retail:{" "}
+                    {ui("Suggested Retail:")}{" "}
                     <span className="font-semibold text-slate-700 dark:text-[#F8FAFC]">
                       {pkg.suggestedRetail}
                     </span>
                   </div>
                   <div className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 mt-1">
-                    Franchise Share: {pkg.franchiseMargin}
+                    {ui("Franchise Share:")} {pkg.franchiseMargin}
                   </div>
                 </div>
 
                 <div className="mt-5 space-y-2 text-xs">
                   <div className="font-bold text-slate-800 dark:text-[#F8FAFC] text-[11px] uppercase tracking-wider">
-                    Included Features:
+                    {ui("Included Features:")}
                   </div>
                   {pkg.features.map((feat, fIdx) => (
                     <div key={fIdx} className="flex items-start gap-2 text-slate-600 dark:text-[#94A3B8]">
@@ -358,7 +360,7 @@ export default function PricingManualPage() {
                       : "bg-slate-100 dark:bg-[#2A3C56] text-slate-800 dark:text-white border border-slate-200 dark:border-[#475E82] hover:bg-blue-600 dark:hover:bg-[#1D61E0] hover:text-white dark:hover:border-[#1D61E0] shadow-xs"
                   }`}
                 >
-                  <span>Select for Onboarding</span>
+                  <span>{ui("Select for Onboarding")}</span>
                 </Link>
               </div>
             </div>
@@ -373,10 +375,10 @@ export default function PricingManualPage() {
             </div>
             <div>
               <h3 className="text-sm font-bold text-slate-900 dark:text-[#F8FAFC]">
-                Franchise Turnover & Commission Simulator
+                {ui("Franchise Turnover & Commission Simulator")}
               </h3>
               <p className="text-xs text-slate-500 dark:text-[#94A3B8]">
-                Simulate potential candidate pipeline returns based on standard 20% franchise commission
+                {ui("Simulate potential candidate pipeline returns based on standard 20% franchise commission")}
               </p>
             </div>
           </div>
@@ -384,7 +386,7 @@ export default function PricingManualPage() {
           <div className="grid grid-cols-1 md:grid-cols-5 gap-4 pt-2">
             <div>
               <label className="block text-xs font-bold text-slate-700 dark:text-white mb-1">
-                Election AI (₹ 1.5L)
+                {ui("Election AI (₹ 1.5L)")}
               </label>
               <input
                 type="number"
@@ -397,7 +399,7 @@ export default function PricingManualPage() {
 
             <div>
               <label className="block text-xs font-bold text-slate-700 dark:text-white mb-1">
-                Election Std (₹ 95k)
+                {ui("Election Std (₹ 95k)")}
               </label>
               <input
                 type="number"
@@ -410,7 +412,7 @@ export default function PricingManualPage() {
 
             <div>
               <label className="block text-xs font-bold text-slate-700 dark:text-white mb-1">
-                Office 12M AI (₹ 1.2L)
+                {ui("Office 12M AI (₹ 1.2L)")}
               </label>
               <input
                 type="number"
@@ -423,7 +425,7 @@ export default function PricingManualPage() {
 
             <div>
               <label className="block text-xs font-bold text-slate-700 dark:text-white mb-1">
-                Office 6M (₹ 40k)
+                {ui("Office 6M (₹ 40k)")}
               </label>
               <input
                 type="number"
@@ -436,13 +438,13 @@ export default function PricingManualPage() {
 
             <div className="p-3 rounded-2xl bg-[#0B101A] border border-[#29364A] text-white flex flex-col justify-center">
               <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">
-                Est. Franchise Return (20%)
+                {ui("Est. Franchise Return (20%)")}
               </span>
               <div className="text-xl font-extrabold text-emerald-400">
                 ₹ {estimatedFranchiseShare.toLocaleString("en-IN")}
               </div>
               <span className="text-[10px] text-slate-400">
-                Turnover: ₹ {totalTurnover.toLocaleString("en-IN")}
+                {ui("Turnover: ₹")} {totalTurnover.toLocaleString("en-IN")}
               </span>
             </div>
           </div>

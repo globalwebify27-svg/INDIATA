@@ -650,7 +650,7 @@ export class ElectoralRollsService {
       return batchProgress;
     });
 
-    void this.redis?.invalidatePrefix(`stats:${organizationId}:`);
+    await this.redis?.invalidatePrefix(`stats:${organizationId}:`);
     void this.redis?.invalidatePrefix(`booths:${organizationId}:`);
 
     return {
@@ -715,7 +715,7 @@ export class ElectoralRollsService {
       rollTotalEntries: totalEntries,
     };
 
-    void this.redis?.invalidatePrefix(`stats:${organizationId}:`);
+    await this.redis?.invalidatePrefix(`stats:${organizationId}:`);
     void this.redis?.invalidatePrefix(`booths:${organizationId}:`);
 
     return result;

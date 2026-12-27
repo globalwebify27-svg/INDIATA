@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState, useMemo } from "react";
 import {
   Sparkles,
@@ -89,6 +90,7 @@ const SAMPLE_PROMPTS: SamplePrompt[] = [
 ];
 
 export default function AiModePage() {
+  const ui = useUiText("karyakarta");
   const { user, assignedBooths } = useKaryakartaAuth();
   const { t } = useKaryakartaLanguage();
   const { showToast } = useToast();
@@ -246,8 +248,8 @@ export default function AiModePage() {
     setIsExportMenuOpen(false);
     showToast(
       "success",
-      "Export Complete",
-      `Downloaded ${exportTargets.length} ${selectedRows.length > 0 ? "checked" : "matched"} voter(s) to ${filename}.`
+      ui("Export Complete"),
+      ui("Downloaded") + " " + String(exportTargets.length) + " " + String(selectedRows.length > 0 ? "checked" : "matched") + " " + ui("voter(s) to") + " " + String(filename) + "."
     );
   };
 
@@ -258,10 +260,10 @@ export default function AiModePage() {
         <div>
           <div className="flex items-center gap-2 mb-1">
             <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-xs">
-              M20 AI Campaign Intelligence
+              {ui("M20 AI Campaign Intelligence")}
             </span>
             <span className="text-xs text-slate-500 font-medium">
-              Candidate: {user?.candidateName || "Anand Shinde"}
+              {ui("Candidate:")} {user?.candidateName || ui("Anand Shinde")}
             </span>
           </div>
           <h1 className="text-2xl font-black text-slate-900 dark:text-white flex items-center gap-2.5">
@@ -269,7 +271,7 @@ export default function AiModePage() {
             {t("ai.title", "INDIATA AI Field Assistant & Search Copilot")}
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Query your assigned voter roll in natural Marathi or English. Extract micro-segments, prioritize doorstep visits, and spot persuasion opportunities.
+            {ui("Query your assigned voter roll in natural Marathi or English. Extract micro-segments, prioritize doorstep visits, and spot persuasion opportunities.")}
           </p>
         </div>
 
@@ -279,7 +281,7 @@ export default function AiModePage() {
             <Bot className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
             <div>
               <div className="text-[11px] font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                <span>AI Seat License:</span>
+                <span>{ui("AI Seat License:")}</span>
                 <span
                   className={`px-1.5 py-0.2 rounded text-[10px] font-mono font-bold ${
                     hasAiSeatOverride
@@ -287,7 +289,7 @@ export default function AiModePage() {
                       : "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300"
                   }`}
                 >
-                  {hasAiSeatOverride ? "ACTIVE (PRO)" : "LOCKED"}
+                  {hasAiSeatOverride ? ui("ACTIVE (PRO)") : ui("LOCKED")}
                 </span>
               </div>
               <button
@@ -295,7 +297,7 @@ export default function AiModePage() {
                 onClick={() => setHasAiSeatOverride(!hasAiSeatOverride)}
                 className="text-[10px] font-semibold text-indigo-600 hover:underline"
               >
-                [Toggle Demo AI License]
+                {ui("[Toggle Demo AI License]")}
               </button>
             </div>
           </div>
@@ -309,23 +311,23 @@ export default function AiModePage() {
             <Lock className="w-8 h-8" />
           </div>
           <h2 className="text-xl font-black text-slate-900 dark:text-white mb-2">
-            AI Assistant License Required
+            {ui("AI Assistant License Required")}
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed mb-6">
-            Natural language semantic search and generative voter segmentation require an assigned <strong>AI Field Seat</strong>. Your candidate administrator ({user?.candidateName || "Anand Shinde"}) allocates AI seats to designated key sector coordinators.
+            {ui("Natural language semantic search and generative voter segmentation require an assigned")} <strong>{ui("AI Field Seat")}</strong>{ui(". Your candidate administrator (")}{user?.candidateName || ui("Anand Shinde")}{ui(") allocates AI seats to designated key sector coordinators.")}
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
             <button
               onClick={() => alert("Request sent to Candidate War Room desk. You will be notified once approved.")}
               className="w-full sm:w-auto px-5 py-2.5 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-md transition-colors"
             >
-              Request AI Seat Allocation
+              {ui("Request AI Seat Allocation")}
             </button>
             <button
               onClick={() => setHasAiSeatOverride(true)}
               className="w-full sm:w-auto px-5 py-2.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
             >
-              Preview with Demo Seat &rarr;
+              {ui("Preview with Demo Seat →")}
             </button>
           </div>
         </div>
@@ -341,9 +343,9 @@ export default function AiModePage() {
                     <Zap className="w-4 h-4" />
                   </div>
                   <div>
-                    <h2 className="text-sm font-bold text-white">Ask INDIATA Copilot</h2>
+                    <h2 className="text-sm font-bold text-white">{ui("Ask INDIATA Copilot")}</h2>
                     <p className="text-[11px] text-indigo-200">
-                      Semantic NLP voter intelligence across assigned Booths: {user?.assignedBooths?.join(", ") || "All"}
+                      {ui("Semantic NLP voter intelligence across assigned Booths:")} {user?.assignedBooths?.join(", ") || ui("All")}
                     </p>
                   </div>
                 </div>
@@ -357,7 +359,7 @@ export default function AiModePage() {
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-white/10 hover:bg-white/20 text-indigo-200 transition-colors"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
-                    Reset AI Search
+                    {ui("Reset AI Search")}
                   </button>
                 )}
               </div>
@@ -369,7 +371,7 @@ export default function AiModePage() {
                   value={promptInput}
                   onChange={(e) => setPromptInput(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && handleExecutePrompt(promptInput)}
-                  placeholder="e.g. Find senior citizen voters in Booth 101 who have not been visited..."
+                  placeholder={ui("e.g. Find senior citizen voters in Booth 101 who have not been visited...")}
                   className="w-full pl-4 pr-24 py-3.5 rounded-xl bg-white/10 dark:bg-slate-800/80 border border-white/20 text-white placeholder-indigo-200/60 text-sm focus:outline-hidden focus:ring-2 focus:ring-indigo-400 backdrop-blur-md"
                 />
 
@@ -382,7 +384,7 @@ export default function AiModePage() {
                         ? "bg-rose-600 text-white animate-pulse"
                         : "bg-white/10 hover:bg-white/20 text-white"
                     }`}
-                    title={isListening ? "Listening... click to submit" : "Voice query input (Marathi / Hindi / English)"}
+                    title={isListening ? ui("Listening... click to submit") : ui("Voice query input (Marathi / Hindi / English)")}
                   >
                     <Mic className="w-4 h-4" />
                   </button>
@@ -396,7 +398,7 @@ export default function AiModePage() {
                       <span className="animate-spin">⏳</span>
                     ) : (
                       <>
-                        <span>Ask</span>
+                        <span>{ui("Ask")}</span>
                         <Send className="w-3 h-3" />
                       </>
                     )}
@@ -408,7 +410,7 @@ export default function AiModePage() {
               <div>
                 <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-300 mb-2 flex items-center gap-1.5">
                   <Lightbulb className="w-3.5 h-3.5 text-amber-300" />
-                  Suggested AI Prompts (Click to test):
+                  {ui("Suggested AI Prompts (Click to test):")}
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {SAMPLE_PROMPTS.map((sp, idx) => (
@@ -419,9 +421,9 @@ export default function AiModePage() {
                       className="text-left text-xs px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-indigo-100 transition-colors flex items-center gap-2 group"
                     >
                       <span className="text-[10px] px-1.5 py-0.2 rounded bg-indigo-500/40 font-mono text-indigo-200">
-                        {sp.category}
+                        {ui(sp.category)}
                       </span>
-                      <span>{sp.label}</span>
+                      <span>{ui(sp.label)}</span>
                     </button>
                   ))}
                 </div>
@@ -439,10 +441,10 @@ export default function AiModePage() {
                   </div>
                   <div>
                     <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                      AI Field Query Results: {matchedVoters.length} Electors Found
+                      {ui("AI Field Query Results:")} {matchedVoters.length} {ui("Electors Found")}
                     </h3>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Matched query: &ldquo;{activeQuery}&rdquo;
+                      {ui("Matched query: “")}{activeQuery}{ui("”")}
                     </p>
                   </div>
                 </div>
@@ -462,7 +464,7 @@ export default function AiModePage() {
               <div className="text-xs text-slate-700 dark:text-slate-300 bg-indigo-50/50 dark:bg-slate-800/40 p-3 rounded-xl border border-indigo-100 dark:border-slate-800 flex items-start gap-2">
                 <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
                 <span>
-                  <strong>Field Cadre Strategy Note:</strong> {aiInsights.recommendation}
+                  <strong>{ui("Field Cadre Strategy Note:")}</strong> {aiInsights.recommendation}
                 </span>
               </div>
             </div>
@@ -474,13 +476,13 @@ export default function AiModePage() {
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-3 px-1">
               <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <span>Matched Electors Result</span>
+                <span>{ui("Matched Electors Result")}</span>
                 <span className="text-xs font-mono font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950 px-2 py-0.5 rounded-full">
-                  {matchedVoters.length} records
+                  {matchedVoters.length} {ui("records")}
                 </span>
                 {selectedRows.length > 0 && (
                   <span className="text-xs font-mono font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800">
-                    {selectedRows.length} checked
+                    {selectedRows.length} {ui("checked")}
                   </span>
                 )}
               </h3>
@@ -492,7 +494,7 @@ export default function AiModePage() {
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 cursor-pointer"
                 >
                   <Printer className="w-3.5 h-3.5 text-slate-500" />
-                  <span>Print List</span>
+                  <span>{ui("Print List")}</span>
                 </button>
 
                 <div className="relative">
@@ -506,7 +508,7 @@ export default function AiModePage() {
                     <span>
                       {selectedRows.length > 0
                         ? `Export Checked (${selectedRows.length})`
-                        : "Export (CSV / PDF)"}
+                        : ui("Export (CSV / PDF)")}
                     </span>
                     <ChevronDown className="w-3.5 h-3.5 opacity-80" />
                   </button>
@@ -524,7 +526,7 @@ export default function AiModePage() {
                         className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 cursor-pointer"
                       >
                         <FileText className="w-3.5 h-3.5 text-blue-600" />
-                        <span>CSV File (.csv)</span>
+                        <span>{ui("CSV File (.csv)")}</span>
                       </button>
                       <button
                         type="button"
@@ -532,7 +534,7 @@ export default function AiModePage() {
                         className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 cursor-pointer"
                       >
                         <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
-                        <span>Excel Sheet (.xls)</span>
+                        <span>{ui("Excel Sheet (.xls)")}</span>
                       </button>
                       <button
                         type="button"
@@ -540,7 +542,7 @@ export default function AiModePage() {
                         className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 cursor-pointer"
                       >
                         <Download className="w-3.5 h-3.5 text-rose-600" />
-                        <span>Formatted PDF (.pdf)</span>
+                        <span>{ui("Formatted PDF (.pdf)")}</span>
                       </button>
                     </div>
                   )}
@@ -565,7 +567,7 @@ export default function AiModePage() {
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white text-blue-900 font-bold hover:bg-blue-50 shadow-xs cursor-pointer transition-colors"
                   >
                     <FileText className="w-3.5 h-3.5 text-blue-600" />
-                    <span>Export CSV</span>
+                    <span>{ui("Export CSV")}</span>
                   </button>
                   <button
                     type="button"
@@ -573,7 +575,7 @@ export default function AiModePage() {
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white text-slate-900 font-bold hover:bg-slate-100 shadow-xs cursor-pointer transition-colors"
                   >
                     <Download className="w-3.5 h-3.5 text-rose-600" />
-                    <span>Export PDF</span>
+                    <span>{ui("Export PDF")}</span>
                   </button>
                 </>
               )}

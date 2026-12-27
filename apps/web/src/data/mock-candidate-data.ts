@@ -4,7 +4,7 @@ export interface ExtendedUser extends AuthenticatedUser {
   organizationName?: string;
   constituencyName?: string;
   district?: string;
-  state?: string;
+  state?: string | null;
 }
 
 /**

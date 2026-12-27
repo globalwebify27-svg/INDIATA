@@ -45,3 +45,6 @@ export * from "./validation/phase6.schema";
 export * from "./validation/phone-book.schema";
 export * from "./validation/voice.schema";
 export * from "./household";
+
+export * from "./validation/asset.schema";
+export * from "./languages";

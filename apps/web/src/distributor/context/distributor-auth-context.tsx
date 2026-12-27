@@ -125,6 +125,7 @@ export function DistributorAuthProvider({ children }: { children: ReactNode }) {
       distributor.status === DistributorStatus.APPROVED_ACTIVE
     ) {
       if (
+        pathname === "/distributor" ||
         pathname === "/login" ||
         pathname === "/distributor/login" ||
         pathname === "/distributor/pending-approval" ||

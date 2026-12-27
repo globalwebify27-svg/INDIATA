@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { Lock } from "lucide-react";
@@ -13,6 +14,7 @@ const CampaignControlView = dynamic(
 );
 
 export default function KaryakartaCampaignsPage() {
+  const ui = useUiText("karyakarta");
   const { user } = useKaryakartaAuth();
   const allowed = (user?.extraPermissions || []).includes("CAMPAIGN_BROADCAST");
 
@@ -23,16 +25,16 @@ export default function KaryakartaCampaignsPage() {
           <Lock className="w-6 h-6" />
         </div>
         <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
-          Campaign Control Access Restricted
+          {ui("Campaign Control Access Restricted")}
         </h2>
         <p className="text-xs text-slate-500 dark:text-slate-400">
-          Your Candidate administrator has not enabled Campaign Control access for your Karyakarta account.
+          {ui("Your Candidate administrator has not enabled Campaign Control access for your Karyakarta account.")}
         </p>
         <Link
           href="/karyakarta/dashboard"
           className="inline-block px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold"
         >
-          Back to Dashboard
+          {ui("Back to Dashboard")}
         </Link>
       </div>
     );

@@ -1,5 +1,7 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
+import { LanguageSwitcher } from "@/context/app-language";
 import React, { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import {
@@ -40,6 +42,7 @@ export function Header({
   onToggleCollapse,
   onOpenMobile,
 }: HeaderProps) {
+  const ui = useUiText("nav");
   const { user, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const { showToast } = useToast();
@@ -86,7 +89,7 @@ export function Header({
   const handleSendDirective = (e: React.FormEvent) => {
     e.preventDefault();
     if (!directiveTitle.trim() || !directiveBody.trim()) {
-      showToast("error", "Missing Information", "Please enter a directive title and message body.");
+      showToast("error", ui("Missing Information"), ui("Please enter a directive title and message body."));
       return;
     }
     const targetWorker = FIELD_KARYAKARTAS.find((k) => k.id === selectedKaryakarta);
@@ -101,7 +104,7 @@ export function Header({
       sentAt: "Just now",
     };
     setSentDirectives((prev) => [newDir, ...prev]);
-    showToast("success", "Directive Dispatched", `Push notification dispatched to ${targetLabel}.`);
+    showToast("success", ui("Directive Dispatched"), ui("Push notification dispatched to") + " " + String(targetLabel) + ".");
     setShowDirectiveModal(false);
     setDirectiveTitle("");
     setDirectiveBody("");
@@ -144,8 +147,8 @@ export function Header({
     setSearchResultsOpen(false);
     showToast(
       "info",
-      "Voter Registry Search",
-      `Filtering electors for: "${searchQuery}"`,
+      ui("Voter Registry Search"),
+      ui("Filtering electors for: \"") + String(searchQuery) + "\"",
     );
   };
 
@@ -179,8 +182,8 @@ export function Header({
             type="button"
             onClick={handleToggle}
             className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#151E2D] transition-colors shrink-0"
-            aria-label={collapsed ? "Expand navigation" : "Collapse navigation"}
-            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-label={collapsed ? ui("Expand navigation") : ui("Collapse navigation")}
+            title={collapsed ? ui("Expand sidebar") : ui("Collapse sidebar")}
           >
             <Menu className="w-5 h-5" />
           </button>
@@ -205,7 +208,7 @@ export function Header({
             {constituencyDropdownOpen && (
               <div className="absolute left-0 mt-2 w-72 bg-white dark:bg-[#151E2D] rounded-xl shadow-xl border border-slate-200 dark:border-[#29364A] p-2 z-50 animate-scale-up">
                 <div className="px-2 py-1.5 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                  Select Active Constituency
+                  {ui("Select Active Constituency")}
                 </div>
                 <div className="space-y-1">
                   {CONSTITUENCIES.map((c) => {
@@ -217,11 +220,11 @@ export function Header({
                         onClick={() => {
                           setSelectedConstituency(c.name);
                           setConstituencyDropdownOpen(false);
-                          showToast("info", "Active Constituency", `Switched focus to ${c.name}`);
+                          showToast("info", ui("Active Constituency"), ui("Switched focus to") + " " + String(c.name));
                         }}
                         className="w-full text-left px-3 py-2 text-xs rounded-lg hover:bg-brand-50 hover:text-brand-700 font-medium flex items-center justify-between transition-colors"
                       >
-                        <span>{c.name} ({c.type})</span>
+                        <span>{c.name} ({ui(c.type)})</span>
                         {isCurrent && <Check className="w-3.5 h-3.5 text-brand-600 shrink-0" />}
                       </button>
                     );
@@ -234,7 +237,7 @@ export function Header({
           {/* War Room Live Pulsing Indicator */}
           <div className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800 text-[11px] font-medium">
             <span className="w-2 h-2 rounded-full bg-[#6256D9] animate-pulse" />
-            <span>War Room Live</span>
+            <span>{ui("War Room Live")}</span>
           </div>
         </div>
 
@@ -244,7 +247,7 @@ export function Header({
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
-              placeholder="Global search: voter, EPIC ID, Ctrl K"
+              placeholder={ui("Global search: voter, EPIC ID, Ctrl K")}
               value={searchQuery}
               onChange={(e) => {
                 setSearchQuery(e.target.value);
@@ -271,8 +274,8 @@ export function Header({
           {searchResultsOpen && searchQuery.trim().length > 1 && (
             <div className="absolute left-0 right-0 mt-2 bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-800 max-h-96 overflow-y-auto z-50 p-2">
               <div className="px-3 py-1.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider flex justify-between">
-                <span>Matching Elector Records</span>
-                <span>Press ESC to dismiss</span>
+                <span>{ui("Matching Elector Records")}</span>
+                <span>{ui("Press ESC to dismiss")}</span>
               </div>
               <div className="divide-y divide-slate-100 dark:divide-slate-800">
                 <Link
@@ -283,14 +286,14 @@ export function Header({
                   <div>
                     <div className="flex items-center gap-2">
                       <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-violet-50 text-[#6256D9] uppercase">
-                        EPIC SEARCH
+                        {ui("EPIC SEARCH")}
                       </span>
                       <span className="text-xs font-semibold text-slate-800 dark:text-slate-100 group-hover:text-brand-600">
-                        View all voter entries matching &quot;{searchQuery}&quot;
+                        {ui("View all voter entries matching \"")}{searchQuery}&quot;
                       </span>
                     </div>
                     <p className="text-[11px] text-slate-500 mt-0.5">
-                      Search across 2,045 Polling Stations &amp; 21.54 L Electors
+                      {ui("Search across 2,045 Polling Stations & 21.54 L Electors")}
                     </p>
                   </div>
                   <ChevronRight className="w-3.5 h-3.5 text-slate-300 group-hover:text-brand-600 transition-colors" />
@@ -302,6 +305,7 @@ export function Header({
 
         {/* RIGHT: AI Mode + Notifications + Theme + Profile */}
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <LanguageSwitcher />
           {/* AI Mode Gradient Action Button */}
           {user?.featureEntitlements?.aiMode?.enabled !== false &&
             user?.featureEntitlements?.aiMode?.headerAiMode !== false && (
@@ -309,10 +313,10 @@ export function Header({
                 type="button"
                 onClick={() => setGlobalAiOpen(true)}
                 className="flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold shadow-xs transition-all bg-gradient-to-r from-violet-600 to-indigo-600 text-white hover:opacity-95 cursor-pointer"
-                title="Open INDATA Global AI Mode"
+                title={ui("Open INDATA Global AI Mode")}
               >
                 <Sparkles className="w-4 h-4 text-amber-300 animate-pulse shrink-0" />
-                <span className="hidden sm:inline">AI Mode</span>
+                <span className="hidden sm:inline">{ui("AI Mode")}</span>
               </button>
             )}
 
@@ -325,7 +329,7 @@ export function Header({
               type="button"
               onClick={() => setNotificationsOpen(!notificationsOpen)}
               className="p-2 text-slate-600 dark:text-white hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#243247] rounded-xl transition-colors relative cursor-pointer"
-              title="System Notifications & Field Directives"
+              title={ui("System Notifications & Field Directives")}
             >
               <Bell className="w-5 h-5" />
               <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white dark:ring-[#0B101A]" />
@@ -337,7 +341,7 @@ export function Header({
                 <div className="px-4 py-3 border-b border-slate-100 dark:border-[#29364A] flex items-center justify-between bg-slate-50 dark:bg-[#1B2638]">
                   <div className="flex items-center gap-2">
                     <span className="font-bold text-xs text-slate-800 dark:text-[#F8FAFC]">
-                      Notifications &amp; Directives
+                      {ui("Notifications & Directives")}
                     </span>
                   </div>
                   <button
@@ -348,7 +352,7 @@ export function Header({
                     }}
                     className="text-[11px] font-bold text-white bg-[#6256D9] hover:bg-[#5044BF] dark:bg-[#5848E5] dark:hover:bg-[#6D5DF0] px-2.5 py-1 rounded-lg transition-colors cursor-pointer shadow-xs"
                   >
-                    + Compose Directive
+                    {ui("+ Compose Directive")}
                   </button>
                 </div>
 
@@ -363,7 +367,7 @@ export function Header({
                         : "border-transparent text-slate-500 hover:text-slate-800"
                     }`}
                   >
-                    System Alerts (2)
+                    {ui("System Alerts (2)")}
                   </button>
                   <button
                     type="button"
@@ -374,7 +378,7 @@ export function Header({
                         : "border-transparent text-slate-500 hover:text-slate-800"
                     }`}
                   >
-                    Sent Directives ({sentDirectives.length})
+                    {ui("Sent Directives (")}{sentDirectives.length})
                   </button>
                 </div>
 
@@ -385,23 +389,23 @@ export function Header({
                       <div className="p-3 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
                         <div className="flex items-center justify-between">
                           <p className="font-semibold text-slate-800 dark:text-slate-100">
-                            3 Critical Focus Booths Require Slip Surge
+                            {ui("3 Critical Focus Booths Require Slip Surge")}
                           </p>
-                          <span className="text-[10px] bg-rose-50 text-rose-600 font-bold px-1.5 py-0.5 rounded">Urgent</span>
+                          <span className="text-[10px] bg-rose-50 text-rose-600 font-bold px-1.5 py-0.5 rounded">{ui("Urgent")}</span>
                         </div>
                         <p className="text-[11px] text-slate-500 mt-0.5">
-                          Booth #103 &amp; #108 are under 50% distribution.
+                          {ui("Booth #103 & #108 are under 50% distribution.")}
                         </p>
-                        <span className="text-[10px] text-slate-400 mt-1 block">5m ago</span>
+                        <span className="text-[10px] text-slate-400 mt-1 block">{ui("5m ago")}</span>
                       </div>
                       <div className="p-3 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
                         <p className="font-semibold text-slate-800 dark:text-slate-100">
-                          ECI Draft Roll Batch #4029 Synced
+                          {ui("ECI Draft Roll Batch #4029 Synced")}
                         </p>
                         <p className="text-[11px] text-slate-500 mt-0.5">
-                          1,420 records processed across 8 wards.
+                          {ui("1,420 records processed across 8 wards.")}
                         </p>
-                        <span className="text-[10px] text-slate-400 mt-1 block">22m ago</span>
+                        <span className="text-[10px] text-slate-400 mt-1 block">{ui("22m ago")}</span>
                       </div>
                     </>
                   ) : (
@@ -434,7 +438,7 @@ export function Header({
           onClick={toggleTheme}
           className="p-2 rounded-xl text-slate-600 dark:text-white hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#243247] transition-colors cursor-pointer"
           title={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
-          aria-label="Toggle theme"
+          aria-label={ui("Toggle theme")}
         >
           {theme === "dark" ? (
             <Sun className="w-4.5 h-4.5 text-amber-400" />
@@ -456,10 +460,10 @@ export function Header({
 
             <div className="text-left hidden md:block leading-tight max-w-[120px]">
               <div className="text-xs font-bold text-slate-800 dark:text-[#F8FAFC] truncate">
-                {user?.name || "Adv. Vikram Patil"}
+                {user?.name || ui("Adv. Vikram Patil")}
               </div>
               <div className="text-[10px] text-slate-500 dark:text-[#94A3B8] truncate">
-                Candidate Admin
+                {ui("Candidate Admin")}
               </div>
             </div>
             <ChevronDown className="w-3.5 h-3.5 text-slate-400 hidden md:block" />
@@ -469,13 +473,13 @@ export function Header({
             <div className="absolute right-0 mt-2 w-64 rounded-2xl bg-white dark:bg-[#151E2D] border border-slate-200 dark:border-[#29364A] shadow-xl py-2 z-50">
               <div className="px-4 py-2 border-b border-slate-100 dark:border-[#29364A]">
                 <p className="text-xs font-bold text-slate-800 dark:text-[#F8FAFC]">
-                  {user?.name || "Adv. Vikram Patil"}
+                  {user?.name || ui("Adv. Vikram Patil")}
                 </p>
                 <p className="text-[11px] text-slate-500 dark:text-[#94A3B8] truncate mt-0.5">
-                  {user?.email || "candidate@indiata.in"}
+                  {user?.email || ui("candidate@indiata.in")}
                 </p>
                 <span className="inline-block mt-1.5 px-2 py-0.5 rounded text-[10px] font-bold bg-brand-50 text-brand-700 dark:bg-blue-950/50 dark:text-blue-300">
-                  Candidate Admin • 34 Pune PC
+                  {ui("Candidate Admin • 34 Pune PC")}
                 </span>
               </div>
 
@@ -486,7 +490,7 @@ export function Header({
                   className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
                 >
                   <Building className="w-4 h-4 text-slate-400" />
-                  <span>Constituency War Room</span>
+                  <span>{ui("Constituency War Room")}</span>
                 </Link>
 
                 <Link
@@ -495,7 +499,7 @@ export function Header({
                   className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
                 >
                   <Settings className="w-4 h-4 text-slate-400" />
-                  <span>Portal Settings</span>
+                  <span>{ui("Portal Settings")}</span>
                 </Link>
               </div>
 
@@ -509,7 +513,7 @@ export function Header({
                   className="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
                 >
                   <LogOut className="w-4 h-4" />
-                  <span>Sign Out</span>
+                  <span>{ui("Sign Out")}</span>
                 </button>
               </div>
             </div>
@@ -530,10 +534,10 @@ export function Header({
                 </div>
                 <div>
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                    Compose Karyakarta Directive
+                    {ui("Compose Karyakarta Directive")}
                   </h3>
                   <p className="text-[11px] text-slate-500">
-                    Dispatch real-time push instructions to on-ground campaign cadre
+                    {ui("Dispatch real-time push instructions to on-ground campaign cadre")}
                   </p>
                 </div>
               </div>
@@ -551,7 +555,7 @@ export function Header({
               {/* Delivery Scope Toggle */}
               <div>
                 <label className="block font-bold text-slate-700 dark:text-slate-200 mb-1.5">
-                  Delivery Scope
+                  {ui("Delivery Scope")}
                 </label>
                 <div className="grid grid-cols-2 gap-2">
                   <button
@@ -563,7 +567,7 @@ export function Header({
                         : "bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700"
                     }`}
                   >
-                    Bulk Broadcast (All Workers)
+                    {ui("Bulk Broadcast (All Workers)")}
                   </button>
                   <button
                     type="button"
@@ -574,7 +578,7 @@ export function Header({
                         : "bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700"
                     }`}
                   >
-                    Targeted 1-to-1 Dispatch
+                    {ui("Targeted 1-to-1 Dispatch")}
                   </button>
                 </div>
               </div>
@@ -583,7 +587,7 @@ export function Header({
               {directiveScope === "targeted" && (
                 <div>
                   <label className="block font-bold text-slate-700 dark:text-slate-200 mb-1">
-                    Select Target Karyakarta
+                    {ui("Select Target Karyakarta")}
                   </label>
                   <select
                     value={selectedKaryakarta}
@@ -602,7 +606,7 @@ export function Header({
               {/* Urgency Level */}
               <div>
                 <label className="block font-bold text-slate-700 dark:text-slate-200 mb-1">
-                  Urgency / Priority
+                  {ui("Urgency / Priority")}
                 </label>
                 <div className="flex items-center gap-2">
                   {(["NORMAL", "URGENT", "FLASH"] as const).map((urg) => (
@@ -629,13 +633,13 @@ export function Header({
               {/* Title */}
               <div>
                 <label className="block font-bold text-slate-700 dark:text-slate-200 mb-1">
-                  Directive Headline
+                  {ui("Directive Headline")}
                 </label>
                 <input
                   type="text"
                   value={directiveTitle}
                   onChange={(e) => setDirectiveTitle(e.target.value)}
-                  placeholder="e.g. Surge Slip Distribution in Booth #104"
+                  placeholder={ui("e.g. Surge Slip Distribution in Booth #104")}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100"
                   required
                 />
@@ -644,13 +648,13 @@ export function Header({
               {/* Directive Body */}
               <div>
                 <label className="block font-bold text-slate-700 dark:text-slate-200 mb-1">
-                  Directive Instructions (Marathi / English)
+                  {ui("Directive Instructions (Marathi / English)")}
                 </label>
                 <textarea
                   rows={3}
                   value={directiveBody}
                   onChange={(e) => setDirectiveBody(e.target.value)}
-                  placeholder="Enter direct on-ground operational instructions for field workers..."
+                  placeholder={ui("Enter direct on-ground operational instructions for field workers...")}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 leading-relaxed"
                   required
                 />
@@ -663,13 +667,13 @@ export function Header({
                   onClick={() => setShowDirectiveModal(false)}
                   className="px-4 py-2 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold cursor-pointer"
                 >
-                  Cancel
+                  {ui("Cancel")}
                 </button>
                 <button
                   type="submit"
                   className="px-5 py-2 rounded-xl bg-[#6256D9] hover:bg-[#5044BF] text-white font-bold shadow-md shadow-[#6256D9]/20 cursor-pointer"
                 >
-                  Send Push Directive
+                  {ui("Send Push Directive")}
                 </button>
               </div>
             </form>

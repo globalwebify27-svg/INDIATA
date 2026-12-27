@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState, useEffect } from "react";
 import { FileText, HelpCircle, X } from "lucide-react";
 
@@ -18,6 +19,7 @@ export function AddVoterNoteModal({
   epicNumber,
   onSaveNote,
 }: AddVoterNoteModalProps) {
+  const ui = useUiText("voters");
   const [noteContent, setNoteContent] = useState("");
 
   useEffect(() => {
@@ -41,10 +43,10 @@ export function AddVoterNoteModal({
             <FileText className="w-5 h-5 text-slate-600 dark:text-slate-300 mt-0.5" />
             <div>
               <h3 className="font-black text-slate-900 dark:text-white text-base">
-                Add Operational Note
+                {ui("Add Operational Note")}
               </h3>
               <p className="text-[11px] text-slate-500">
-                For {voterName} &bull; EPIC: {epicNumber}
+                {ui("For")} {voterName} {ui("• EPIC:")} {epicNumber}
               </p>
             </div>
           </div>
@@ -61,10 +63,10 @@ export function AddVoterNoteModal({
           <div>
             <div className="flex items-center gap-1.5 mb-1.5">
               <label className="font-bold text-slate-800 dark:text-slate-200">
-                Note Content
+                {ui("Note Content")}
               </label>
               <span
-                title="Add extra voter context such as alternate phone numbers, landmarks, shift availability, or field observations."
+                title={ui("Add extra voter context such as alternate phone numbers, landmarks, shift availability, or field observations.")}
                 className="inline-flex items-center justify-center text-slate-400 hover:text-blue-600 cursor-help"
               >
                 <HelpCircle className="w-3.5 h-3.5" />
@@ -76,7 +78,7 @@ export function AddVoterNoteModal({
               autoFocus
               value={noteContent}
               onChange={(e) => setNoteContent(e.target.value)}
-              placeholder="Enter extra voter details, alternate phone numbers, landmarks, or field observations..."
+              placeholder={ui("Enter extra voter details, alternate phone numbers, landmarks, or field observations...")}
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>
@@ -87,13 +89,13 @@ export function AddVoterNoteModal({
               onClick={onClose}
               className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-bold hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
             >
-              Cancel
+              {ui("Cancel")}
             </button>
             <button
               type="submit"
               className="px-5 py-2 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white font-bold shadow-xs cursor-pointer"
             >
-              Save Note
+              {ui("Save Note")}
             </button>
           </div>
         </form>

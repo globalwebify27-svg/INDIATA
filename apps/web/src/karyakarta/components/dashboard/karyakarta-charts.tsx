@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
@@ -87,6 +88,7 @@ export function KaryakartaCharts({
   voters,
   onFilterClick,
 }: KaryakartaChartsProps) {
+  const ui = useUiText("karyakarta");
   const { user } = useKaryakartaAuth();
   const [notifTab, setNotifTab] = useState<"all" | "candidate" | "system" | "unread">("all");
   const [inboxItems, setInboxItems] = useState<KaryakartaInboxItem[]>([]);
@@ -240,15 +242,15 @@ export function KaryakartaCharts({
               </div>
               <div>
                 <h4 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
-                  NOTIFICATIONS &amp; ALERTS
+                  {ui("NOTIFICATIONS & ALERTS")}
                 </h4>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Live updates from candidate &amp; system
+                  {ui("Live updates from candidate & system")}
                 </p>
               </div>
             </div>
             <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900/50 shrink-0">
-              {unreadCount} Unread
+              {unreadCount} {ui("Unread")}
             </span>
           </div>
 
@@ -281,7 +283,7 @@ export function KaryakartaCharts({
           <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-60 overflow-y-auto">
             {visibleNotifications.length === 0 ? (
               <div className="py-10 text-center text-xs text-slate-400">
-                No notifications in this filter.
+                {ui("No notifications in this filter.")}
               </div>
             ) : (
               visibleNotifications.map((item) => (
@@ -325,14 +327,14 @@ export function KaryakartaCharts({
             onClick={handleMarkAllRead}
             className="text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white font-semibold cursor-pointer"
           >
-            Mark all as read
+            {ui("Mark all as read")}
           </button>
           <button
             type="button"
             onClick={handleOpenNotificationsDrawer}
             className="text-[#1D61E0] dark:text-blue-400 font-bold hover:underline cursor-pointer"
           >
-            View All Notifications →
+            {ui("View All Notifications →")}
           </button>
         </div>
       </div>
@@ -349,15 +351,15 @@ export function KaryakartaCharts({
               </div>
               <div>
                 <h4 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
-                  LOCAL ISSUES &amp; GRIEVANCES
+                  {ui("LOCAL ISSUES & GRIEVANCES")}
                 </h4>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Top voter complaints by category
+                  {ui("Top voter complaints by category")}
                 </p>
               </div>
             </div>
             <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-900/50 shrink-0">
-              {categoryBreakdown.total} Total Issues
+              {categoryBreakdown.total} {ui("Total Issues")}
             </span>
           </div>
 
@@ -379,7 +381,7 @@ export function KaryakartaCharts({
                       {row.category}
                     </span>
                     <span className="font-bold text-slate-900 dark:text-white font-mono shrink-0">
-                      {row.count} {row.count === 1 ? "Issue" : "Issues"}
+                      {row.count} {row.count === 1 ? ui("Issue") : ui("Issues")}
                     </span>
                   </div>
                   <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-1.5 overflow-hidden">
@@ -396,16 +398,16 @@ export function KaryakartaCharts({
 
         <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 text-[11px] flex items-center justify-between gap-2">
           <span className="text-slate-500 dark:text-slate-400 truncate">
-            Top Issue:{" "}
+            {ui("Top Issue:")}{" "}
             <strong className="text-slate-700 dark:text-slate-200">
-              {categoryBreakdown.items[0]?.category || "Water Supply & Drainage"}
+              {categoryBreakdown.items[0]?.category || ui("Water Supply & Drainage")}
             </strong>
           </span>
           <Link
             href="/karyakarta/issues?new=1"
             className="text-[#1D61E0] dark:text-blue-400 font-bold hover:underline shrink-0"
           >
-            + Log New Issue →
+            {ui("+ Log New Issue →")}
           </Link>
         </div>
       </div>
@@ -422,22 +424,22 @@ export function KaryakartaCharts({
               </div>
               <div>
                 <h4 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
-                  ALLOCATED BOOTHS LOAD
+                  {ui("ALLOCATED BOOTHS LOAD")}
                 </h4>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Cadre distribution &amp; voter counts
+                  {ui("Cadre distribution & voter counts")}
                 </p>
               </div>
             </div>
             <span className="text-xs font-mono font-bold text-blue-600 dark:text-blue-400 shrink-0">
-              {booths.length} {booths.length === 1 ? "Station" : "Stations"}
+              {booths.length} {booths.length === 1 ? ui("Station") : ui("Stations")}
             </span>
           </div>
 
           <div className="space-y-4">
             {booths.length === 0 ? (
               <div className="py-10 text-center text-xs text-slate-400">
-                No polling stations allocated yet.
+                {ui("No polling stations allocated yet.")}
               </div>
             ) : (
               booths.slice(0, 4).map((b, idx) => {
@@ -473,10 +475,10 @@ export function KaryakartaCharts({
                   >
                     <div className="flex items-center justify-between text-xs gap-2">
                       <span className="font-bold text-slate-800 dark:text-slate-200 truncate">
-                        Booth {labelNum} — {(b.totalVoters || boothVoters.length).toLocaleString()} Voters
+                        {ui("Booth")} {labelNum} — {(b.totalVoters || boothVoters.length).toLocaleString()} {ui("Voters")}
                       </span>
                       <span className="font-mono font-semibold text-slate-600 dark:text-slate-400 shrink-0">
-                        {surveyedPct}% Surveyed
+                        {surveyedPct}{ui("% Surveyed")}
                       </span>
                     </div>
                     <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-1.5 overflow-hidden">
@@ -496,12 +498,12 @@ export function KaryakartaCharts({
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1 text-indigo-600 dark:text-indigo-400 font-semibold">
               <Share2 className="w-3 h-3" />
-              <span>{stats.digitalSlipsSent} Shared</span>
+              <span>{stats.digitalSlipsSent} {ui("Shared")}</span>
             </span>
             <span>•</span>
             <span className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 font-semibold">
               <Printer className="w-3 h-3" />
-              <span>{stats.slipsPrinted} Printed</span>
+              <span>{stats.slipsPrinted} {ui("Printed")}</span>
             </span>
           </div>
 
@@ -509,7 +511,7 @@ export function KaryakartaCharts({
             href="/karyakarta/booth-info"
             className="text-[#1D61E0] dark:text-blue-400 font-bold hover:underline shrink-0"
           >
-            View Booth Directory →
+            {ui("View Booth Directory →")}
           </Link>
         </div>
       </div>

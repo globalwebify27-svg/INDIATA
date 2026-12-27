@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState, useMemo, useEffect, useCallback } from "react";
 import {
   BookUser,
@@ -390,12 +391,13 @@ function VoterQuickProfileView({
   voter: ElectorRecord;
   onBack: () => void;
 }) {
+  const ui = useUiText("candidateDashboard");
   const { showToast } = useToast();
 
   const handleCopyEpic = () => {
     if (navigator?.clipboard) {
       navigator.clipboard.writeText(voter.epicNumber);
-      showToast("info", "EPIC Copied", `EPIC ID ${voter.epicNumber} copied to clipboard!`);
+      showToast("info", ui("EPIC Copied"), ui("EPIC ID") + " " + String(voter.epicNumber) + " " + ui("copied to clipboard!"));
     }
   };
 
@@ -407,7 +409,7 @@ function VoterQuickProfileView({
           className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold transition-all shadow-xs cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>Back to Phone Book</span>
+          <span>{ui("Back to Phone Book")}</span>
         </button>
 
         <div className="flex items-center gap-2">
@@ -417,7 +419,7 @@ function VoterQuickProfileView({
               className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold rounded-xl transition-colors"
             >
               <Phone className="w-3.5 h-3.5" />
-              <span>Call Elector</span>
+              <span>{ui("Call Elector")}</span>
             </a>
           )}
           {voter.mobile && (
@@ -428,7 +430,7 @@ function VoterQuickProfileView({
               className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition-colors shadow-xs"
             >
               <MessageSquare className="w-3.5 h-3.5" />
-              <span>WhatsApp</span>
+              <span>{ui("WhatsApp")}</span>
             </a>
           )}
         </div>
@@ -451,7 +453,7 @@ function VoterQuickProfileView({
                 )}
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold rounded-md border border-emerald-200 dark:border-emerald-800">
                   <ShieldCheck className="w-3 h-3" />
-                  Verified Elector
+                  {ui("Verified Elector")}
                 </span>
               </div>
               <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 mt-1 flex-wrap">
@@ -462,9 +464,9 @@ function VoterQuickProfileView({
                   <Copy className="w-3 h-3" />
                 </button>
                 <span>•</span>
-                <span>Booth #{voter.boothNumber}</span>
+                <span>{ui("Booth #")}{voter.boothNumber}</span>
                 <span>•</span>
-                <span>Sr #{voter.serialNo}</span>
+                <span>{ui("Sr #")}{voter.serialNo}</span>
               </div>
             </div>
           </div>
@@ -490,28 +492,28 @@ function VoterQuickProfileView({
         <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-xs space-y-4">
           <div className="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
             <User className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-            <h3 className="font-bold text-slate-900 dark:text-white text-sm">Contact &amp; Demographics</h3>
+            <h3 className="font-bold text-slate-900 dark:text-white text-sm">{ui("Contact & Demographics")}</h3>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
             <div>
-              <span className="text-slate-400 block mb-0.5">Phone Contact</span>
+              <span className="text-slate-400 block mb-0.5">{ui("Phone Contact")}</span>
               <span className="font-bold text-blue-600 dark:text-blue-400 font-mono text-sm">{voter.mobile || "—"}</span>
             </div>
             <div>
-              <span className="text-slate-400 block mb-0.5">Age &amp; Gender</span>
-              <span className="font-bold text-slate-800 dark:text-slate-200">{voter.age} yrs / {voter.gender}</span>
+              <span className="text-slate-400 block mb-0.5">{ui("Age & Gender")}</span>
+              <span className="font-bold text-slate-800 dark:text-slate-200">{voter.age} {ui("yrs /")} {voter.gender}</span>
             </div>
             <div>
-              <span className="text-slate-400 block mb-0.5">Assigned Polling Booth</span>
-              <span className="font-bold text-slate-800 dark:text-slate-200">Booth #{voter.boothNumber}</span>
+              <span className="text-slate-400 block mb-0.5">{ui("Assigned Polling Booth")}</span>
+              <span className="font-bold text-slate-800 dark:text-slate-200">{ui("Booth #")}{voter.boothNumber}</span>
             </div>
             <div>
-              <span className="text-slate-400 block mb-0.5">Ward / Prabhaag</span>
+              <span className="text-slate-400 block mb-0.5">{ui("Ward / Prabhaag")}</span>
               <span className="font-bold text-slate-800 dark:text-slate-200">{voter.ward || voter.prabhaag}</span>
             </div>
           </div>
           <div className="pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
-            <span className="text-slate-400 block mb-0.5">Polling Station</span>
+            <span className="text-slate-400 block mb-0.5">{ui("Polling Station")}</span>
             <span className="font-semibold text-slate-800 dark:text-slate-200">{voter.pollingStation}</span>
           </div>
         </div>
@@ -525,6 +527,7 @@ function VoterQuickProfileView({
 // ============================================================================
 
 export function PhoneBookView() {
+  const ui = useUiText("candidateDashboard");
   const { showToast } = useToast();
 
   // 5 Client-Mandated Sub-Sections
@@ -794,7 +797,7 @@ export function PhoneBookView() {
   const handleCreateGroup = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newGroupName.trim()) {
-      showToast("warning", "Missing Group Name", "Please enter a valid title for the group.");
+      showToast("warning", ui("Missing Group Name"), ui("Please enter a valid title for the group."));
       return;
     }
     const newGroup: ContactGroup = {
@@ -818,7 +821,7 @@ export function PhoneBookView() {
       );
     }
 
-    showToast("success", "Group Created", `Group "${newGroup.name}" created with ${selectedContactIds.length} members.`);
+    showToast("success", ui("Group Created"), ui("Group \"") + String(newGroup.name) + ui("\" created with") + " " + String(selectedContactIds.length) + " " + ui("members."));
     setNewGroupName("");
     setNewGroupDesc("");
     setIsCreateGroupModalOpen(false);
@@ -832,7 +835,7 @@ export function PhoneBookView() {
     setGroups((prev) =>
       prev.map((g) => (g.id === editingGroup.id ? { ...editingGroup, updatedAt: new Date().toISOString().slice(0, 10) } : g))
     );
-    showToast("success", "Group Updated", `Group "${editingGroup.name}" saved successfully.`);
+    showToast("success", ui("Group Updated"), ui("Group \"") + String(editingGroup.name) + ui("\" saved successfully."));
     setEditingGroup(null);
   };
 
@@ -846,7 +849,7 @@ export function PhoneBookView() {
     if (selectedGroupFilter === groupId) {
       setSelectedGroupFilter("ALL");
     }
-    showToast("info", "Group Removed", `Group "${groupName}" deleted.`);
+    showToast("info", ui("Group Removed"), ui("Group \"") + String(groupName) + ui("\" deleted."));
   };
 
   // Remove Member from Group
@@ -857,7 +860,7 @@ export function PhoneBookView() {
     setContacts((prev) =>
       prev.map((c) => (c.id === contactId ? { ...c, groups: c.groups.filter((g) => g !== groupId) } : c))
     );
-    showToast("info", "Member Removed", "Contact removed from group.");
+    showToast("info", ui("Member Removed"), ui("Contact removed from group."));
   };
 
   // Bulk Add Selected to Group
@@ -877,8 +880,8 @@ export function PhoneBookView() {
     );
     showToast(
       "success",
-      "Contacts Added",
-      `Added ${selectedContactIds.length} contacts to "${targetGroup.name}".`
+      ui("Contacts Added"),
+      ui("Added") + " " + String(selectedContactIds.length) + " " + ui("contacts to \"") + String(targetGroup.name) + "\"."
     );
   };
 
@@ -946,8 +949,8 @@ export function PhoneBookView() {
       setSyncLogs((prev) => [newLog, ...prev]);
       showToast(
         "success",
-        "Phone Sync Complete",
-        `${successful} contacts saved to ${deviceName} with duplicate detection.`
+        ui("Phone Sync Complete"),
+        String(successful) + " " + ui("contacts saved to") + " " + String(deviceName) + " " + ui("with duplicate detection.")
       );
     }, 1800);
   };
@@ -964,7 +967,7 @@ export function PhoneBookView() {
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
-    showToast("success", "vCard Generated", "Downloaded .vcf address book file ready for mobile import.");
+    showToast("success", ui("vCard Generated"), ui("Downloaded .vcf address book file ready for mobile import."));
   };
 
   // Download CSV (Combined with Synced From / Owner metadata)
@@ -990,7 +993,7 @@ export function PhoneBookView() {
         includeOwnerColumn: true,
       },
     );
-    showToast("success", "CSV Exported", `Exported ${listToDownload.length} contacts to ${filename}.`);
+    showToast("success", ui("CSV Exported"), ui("Exported") + " " + String(listToDownload.length) + " " + ui("contacts to") + " " + String(filename) + ".");
   };
 
   const handleCombinedExport = (
@@ -1024,14 +1027,14 @@ export function PhoneBookView() {
     );
     setIsHeaderExportOpen(false);
     setIsBarExportOpen(false);
-    showToast("success", "Export Downloaded", `Exported ${list.length} contacts to ${filename}.`);
+    showToast("success", ui("Export Downloaded"), ui("Exported") + " " + String(list.length) + " " + ui("contacts to") + " " + String(filename) + ".");
   };
 
   const handleAddManualContact = async (e: React.FormEvent) => {
     e.preventDefault();
     const norm10 = normalizePhoneLast10Digits(manualPhone);
     if (!manualName.trim() || norm10.length < 7) {
-      showToast("error", "Invalid Contact", "Please enter a valid contact name and mobile number.");
+      showToast("error", ui("Invalid Contact"), ui("Please enter a valid contact name and mobile number."));
       return;
     }
 
@@ -1050,7 +1053,7 @@ export function PhoneBookView() {
           }),
         });
         await loadCrossPortalPhoneBook();
-        showToast("success", "Contact Added", `"${manualName.trim()}" saved to Constituency Phone Book.`);
+        showToast("success", ui("Contact Added"), "\"" + String(manualName.trim()) + ui("\" saved to Constituency Phone Book."));
         setIsSavingContact(false);
         setIsAddContactOpen(false);
         setManualName("");
@@ -1058,7 +1061,7 @@ export function PhoneBookView() {
         setManualEpicId("");
         return;
       } catch (err: any) {
-        showToast("error", "Save Failed", err?.message || "Could not save contact.");
+        showToast("error", ui("Save Failed"), err?.message || "Could not save contact.");
         setIsSavingContact(false);
         return;
       }
@@ -1092,7 +1095,7 @@ export function PhoneBookView() {
     };
 
     setContacts((prev) => [newContact, ...prev]);
-    showToast("success", "Contact Added", `"${newContact.name}" added to Candidate Phone Book.`);
+    showToast("success", ui("Contact Added"), "\"" + String(newContact.name) + ui("\" added to Candidate Phone Book."));
     setIsSavingContact(false);
     setIsAddContactOpen(false);
     setManualName("");
@@ -1103,7 +1106,7 @@ export function PhoneBookView() {
   // Simulate file import
   const handleSimulateImport = () => {
     if (!importFileName) {
-      showToast("warning", "Select File", "Please choose a CSV or VCF file to import.");
+      showToast("warning", ui("Select File"), ui("Please choose a CSV or VCF file to import."));
       return;
     }
     setIsImporting(true);
@@ -1111,8 +1114,8 @@ export function PhoneBookView() {
       setIsImporting(false);
       showToast(
         "success",
-        "Import Successful",
-        `Successfully imported 24 contacts from "${importFileName}". Verified and tagged.`
+        ui("Import Successful"),
+        ui("Successfully imported 24 contacts from \"") + String(importFileName) + ui("\". Verified and tagged.")
       );
       setImportFileName("");
     }, 1200);
@@ -1121,21 +1124,21 @@ export function PhoneBookView() {
   // Click-to-Call Handler
   const handleCall = (name: string, phone?: string) => {
     if (!phone) {
-      showToast("warning", "No Phone Number", `No registered mobile number for ${name}.`);
+      showToast("warning", ui("No Phone Number"), ui("No registered mobile number for") + " " + String(name) + ".");
       return;
     }
-    showToast("info", "Click-to-Call", `Dialing ${name} (${phone}) via tele-outreach gateway.`);
+    showToast("info", ui("Click-to-Call"), ui("Dialing") + " " + String(name) + " (" + String(phone) + ui(") via tele-outreach gateway."));
     window.location.href = `tel:${phone.replace(/\s+/g, "")}`;
   };
 
   // WhatsApp Handler
   const handleWhatsApp = (name: string, phone?: string) => {
     if (!phone) {
-      showToast("warning", "No Phone Number", `No registered WhatsApp contact for ${name}.`);
+      showToast("warning", ui("No Phone Number"), ui("No registered WhatsApp contact for") + " " + String(name) + ".");
       return;
     }
     const cleanNumber = phone.replace(/\D/g, "");
-    showToast("info", "WhatsApp Outreach", `Opening WhatsApp chat with ${name} (${phone}).`);
+    showToast("info", ui("WhatsApp Outreach"), ui("Opening WhatsApp chat with") + " " + String(name) + " (" + String(phone) + ").");
     window.open(`https://wa.me/${cleanNumber}`, "_blank");
   };
 
@@ -1153,20 +1156,20 @@ export function PhoneBookView() {
         <div>
           <div className="flex items-center gap-2">
             <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-              Communication Directory
+              {ui("Communication Directory")}
             </span>
             <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
-              Verified Contacts
+              {ui("Verified Contacts")}
             </span>
             <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
-              Candidate Exclusive
+              {ui("Candidate Exclusive")}
             </span>
           </div>
           <h1 className="text-xl md:text-2xl font-extrabold text-slate-900 dark:text-white mt-1">
-            Constituency Phone Book
+            {ui("Constituency Phone Book")}
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Verified contact directory, multi-group management, native phone synchronization, and data portability.
+            {ui("Verified contact directory, multi-group management, native phone synchronization, and data portability.")}
           </p>
         </div>
 
@@ -1179,7 +1182,7 @@ export function PhoneBookView() {
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100 cursor-pointer shadow-xs"
             >
               <Plus className="w-3.5 h-3.5 text-blue-600" />
-              <span>+ Add Contact</span>
+              <span>{ui("+ Add Contact")}</span>
             </button>
 
             <div className="relative">
@@ -1189,13 +1192,13 @@ export function PhoneBookView() {
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer shadow-xs"
               >
                 <Download className="w-3.5 h-3.5" />
-                <span>Export (CSV / Excel / VCF)</span>
+                <span>{ui("Export (CSV / Excel / VCF)")}</span>
                 <ChevronDown className="w-3.5 h-3.5" />
               </button>
               {isHeaderExportOpen && (
                 <div className="absolute right-0 mt-1.5 w-56 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl z-40 py-1.5 text-xs">
                   <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100 dark:border-slate-800 mb-1">
-                    Combined Constituency Export ({contacts.length})
+                    {ui("Combined Constituency Export (")}{contacts.length})
                   </div>
                   <button
                     type="button"
@@ -1203,7 +1206,7 @@ export function PhoneBookView() {
                     className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 cursor-pointer"
                   >
                     <FileText className="w-3.5 h-3.5 text-blue-600" />
-                    <span>Combined CSV (.csv)</span>
+                    <span>{ui("Combined CSV (.csv)")}</span>
                   </button>
                   <button
                     type="button"
@@ -1211,7 +1214,7 @@ export function PhoneBookView() {
                     className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 cursor-pointer"
                   >
                     <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
-                    <span>Combined Excel (.xls)</span>
+                    <span>{ui("Combined Excel (.xls)")}</span>
                   </button>
                   <button
                     type="button"
@@ -1219,7 +1222,7 @@ export function PhoneBookView() {
                     className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5 text-purple-600" />
-                    <span>Combined vCard (.vcf)</span>
+                    <span>{ui("Combined vCard (.vcf)")}</span>
                   </button>
                 </div>
               )}
@@ -1237,7 +1240,7 @@ export function PhoneBookView() {
             }`}
           >
             <BookUser className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-            <span>All Contacts ({contacts.length})</span>
+            <span>{ui("All Contacts (")}{contacts.length})</span>
           </button>
 
           <button
@@ -1250,7 +1253,7 @@ export function PhoneBookView() {
             }`}
           >
             <Users className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
-            <span>Contact Groups ({groups.length})</span>
+            <span>{ui("Contact Groups (")}{groups.length})</span>
           </button>
 
           <button
@@ -1263,7 +1266,7 @@ export function PhoneBookView() {
             }`}
           >
             <Smartphone className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-            <span>Phone Contact Sync</span>
+            <span>{ui("Phone Contact Sync")}</span>
           </button>
 
           <button
@@ -1276,7 +1279,7 @@ export function PhoneBookView() {
             }`}
           >
             <History className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-            <span>Sync History ({syncLogs.length})</span>
+            <span>{ui("Sync History (")}{syncLogs.length})</span>
           </button>
 
           <button
@@ -1289,7 +1292,7 @@ export function PhoneBookView() {
             }`}
           >
             <Download className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
-            <span>Import / Export</span>
+            <span>{ui("Import / Export")}</span>
           </button>
           </div>
         </div>
@@ -1308,7 +1311,7 @@ export function PhoneBookView() {
                 <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
-                  placeholder="Search name, phone number, role, EPIC ID, or booth..."
+                  placeholder={ui("Search name, phone number, role, EPIC ID, or booth...")}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="w-full pl-10 pr-8 py-2.5 bg-slate-50 dark:bg-[#0B101A] border border-slate-200 dark:border-[#29364A] rounded-xl text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white dark:focus:bg-[#0B101A] transition-all"
@@ -1329,9 +1332,9 @@ export function PhoneBookView() {
                   value={ownerFilter}
                   onChange={(e) => setOwnerFilter(e.target.value)}
                   className="px-3 py-2 bg-slate-50 dark:bg-[#1E293B] border border-slate-200 dark:border-[#29364A] rounded-xl text-xs font-semibold text-slate-700 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer max-w-[230px]"
-                  title="Filter by Synced From / Owner"
+                  title={ui("Filter by Synced From / Owner")}
                 >
-                  <option value="ALL">Synced From: All Owners ({contacts.length})</option>
+                  <option value="ALL">{ui("Synced From: All Owners (")}{contacts.length})</option>
                   {ownerOptions.map((o) => (
                     <option key={o.id} value={o.id}>
                       {o.label}
@@ -1347,10 +1350,10 @@ export function PhoneBookView() {
                       ? "bg-amber-500 text-white border-amber-500 shadow-xs"
                       : "bg-slate-50 dark:bg-[#1E293B] text-slate-700 dark:text-white border-slate-200 dark:border-[#29364A]"
                   }`}
-                  title="Group duplicate mobile numbers across Candidate and Karyakartas"
+                  title={ui("Group duplicate mobile numbers across Candidate and Karyakartas")}
                 >
                   <Layers className="w-3.5 h-3.5" />
-                  <span>{groupDuplicates ? "Duplicates Grouped" : "Group Duplicates"}</span>
+                  <span>{groupDuplicates ? ui("Duplicates Grouped") : ui("Group Duplicates")}</span>
                 </button>
 
                 <select
@@ -1358,7 +1361,7 @@ export function PhoneBookView() {
                   onChange={(e) => setSelectedGroupFilter(e.target.value)}
                   className="px-3 py-2 bg-slate-50 dark:bg-[#1E293B] border border-slate-200 dark:border-[#29364A] rounded-xl text-xs font-semibold text-slate-700 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
                 >
-                  <option value="ALL">All Contact Groups</option>
+                  <option value="ALL">{ui("All Contact Groups")}</option>
                   {groups.map((g) => (
                     <option key={g.id} value={g.id}>
                       📁 {g.name} ({g.memberIds.length})
@@ -1374,7 +1377,7 @@ export function PhoneBookView() {
                     className="px-3 py-2 bg-slate-900 dark:bg-slate-700 hover:bg-slate-800 text-white font-bold rounded-xl text-xs flex items-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-50"
                   >
                     <Download className="w-3.5 h-3.5" />
-                    <span>Export ({filteredContacts.length})</span>
+                    <span>{ui("Export (")}{filteredContacts.length})</span>
                     <ChevronDown className="w-3 h-3" />
                   </button>
                   {isBarExportOpen && (
@@ -1384,21 +1387,21 @@ export function PhoneBookView() {
                         onClick={() => handleCombinedExport("CSV", "FILTERED")}
                         className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
                       >
-                        Filtered CSV (.csv)
+                        {ui("Filtered CSV (.csv)")}
                       </button>
                       <button
                         type="button"
                         onClick={() => handleCombinedExport("EXCEL", "FILTERED")}
                         className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
                       >
-                        Filtered Excel (.xls)
+                        {ui("Filtered Excel (.xls)")}
                       </button>
                       <button
                         type="button"
                         onClick={() => handleCombinedExport("VCF", "FILTERED")}
                         className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
                       >
-                        Filtered vCard (.vcf)
+                        {ui("Filtered vCard (.vcf)")}
                       </button>
                     </div>
                   )}
@@ -1410,7 +1413,7 @@ export function PhoneBookView() {
                   className="px-3 py-2 bg-purple-50 hover:bg-purple-100 dark:bg-[#7C3AED] dark:hover:bg-[#6D28D9] text-purple-700 dark:text-white font-bold rounded-xl text-xs border border-purple-200 dark:border-purple-600 transition-colors flex items-center gap-1.5 cursor-pointer shrink-0"
                 >
                   <FolderPlus className="w-3.5 h-3.5" />
-                  <span>+ Group</span>
+                  <span>{ui("+ Group")}</span>
                 </button>
               </div>
             </div>
@@ -1432,11 +1435,11 @@ export function PhoneBookView() {
                   >
                     {isAllSelected && <Check className="w-3 h-3 stroke-[3]" />}
                   </div>
-                  <span>{isAllSelected ? "Deselect All" : "Select All"}</span>
+                  <span>{isAllSelected ? ui("Deselect All") : ui("Select All")}</span>
                 </button>
 
                 <span className="text-xs text-slate-400 dark:text-[#94A3B8]">
-                  Showing {filteredContacts.length} of {contacts.length} contacts
+                  {ui("Showing")} {filteredContacts.length} {ui("of")} {contacts.length} {ui("contacts")}
                 </span>
               </div>
 
@@ -1451,7 +1454,7 @@ export function PhoneBookView() {
                       : "text-slate-600 dark:text-white hover:text-slate-900"
                   }`}
                 >
-                  All ({contacts.length})
+                  {ui("All (")}{contacts.length})
                 </button>
                 <button
                   type="button"
@@ -1462,7 +1465,7 @@ export function PhoneBookView() {
                       : "text-slate-600 dark:text-white hover:text-slate-900"
                   }`}
                 >
-                  Voters ({contacts.filter((c) => c.type === "VOTER").length})
+                  {ui("Voters (")}{contacts.filter((c) => c.type === "VOTER").length})
                 </button>
                 <button
                   type="button"
@@ -1473,7 +1476,7 @@ export function PhoneBookView() {
                       : "text-slate-600 dark:text-white hover:text-slate-900"
                   }`}
                 >
-                  Team ({contacts.filter((c) => c.type === "CAMPAIGN_TEAM").length})
+                  {ui("Team (")}{contacts.filter((c) => c.type === "CAMPAIGN_TEAM").length})
                 </button>
               </div>
             </div>
@@ -1548,48 +1551,48 @@ export function PhoneBookView() {
                         }`}
                       >
                         {contact.type === "CAMPAIGN_TEAM"
-                          ? "STAFF"
-                          : contact.politicalLeaning?.replace(/_/g, " ") || "VOTER"}
+                          ? ui("STAFF")
+                          : contact.politicalLeaning?.replace(/_/g, " ") || ui("VOTER")}
                       </span>
                     </div>
 
                     {/* Card Info Box */}
                     <div className="bg-slate-50 dark:bg-slate-800/60 p-2.5 rounded-xl border border-slate-100 dark:border-slate-700/60 text-xs space-y-1.5 mb-3">
                       <div className="flex items-center justify-between">
-                        <span className="text-slate-400">Mobile Phone:</span>
+                        <span className="text-slate-400">{ui("Mobile Phone:")}</span>
                         <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
                           {contact.phone}
                         </span>
                       </div>
                       {contact.epicNumber && (
                         <div className="flex items-center justify-between">
-                          <span className="text-slate-400">EPIC ID:</span>
+                          <span className="text-slate-400">{ui("EPIC ID:")}</span>
                           <span className="font-mono font-bold text-blue-600 dark:text-blue-400">
                             {contact.epicNumber}
                           </span>
                         </div>
                       )}
                       <div className="flex items-center justify-between">
-                        <span className="text-slate-400">Assigned Area:</span>
+                        <span className="text-slate-400">{ui("Assigned Area:")}</span>
                         <span className="text-slate-700 dark:text-slate-300 font-medium truncate max-w-[170px]">
                           {contact.prabhaag || `Booth #${contact.boothNumber}`}
                         </span>
                       </div>
                       <div className="pt-1 border-t border-slate-200/70 dark:border-slate-700/60 flex items-start justify-between gap-2">
-                        <span className="text-slate-400 shrink-0">Synced From / Owner:</span>
+                        <span className="text-slate-400 shrink-0">{ui("Synced From / Owner:")}</span>
                         <div className="text-right min-w-0">
                           {contact.duplicateOwners && contact.duplicateOwners.length > 1 ? (
                             <div className="space-y-1">
                               <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 text-[10px] font-bold">
-                                x{contact.duplicateCount} Duplicate Sources
+                                x{contact.duplicateCount} {ui("Duplicate Sources")}
                               </span>
                               <div className="text-[10px] text-slate-600 dark:text-slate-300 font-semibold leading-tight">
                                 {contact.duplicateOwners.map((o) => o.ownerName).join(" • ")}
                               </div>
                             </div>
                           ) : (
-                            <span className="text-[11px] font-bold text-indigo-700 dark:text-indigo-300 truncate block max-w-[180px]" title={contact.ownerName || "Candidate Phone"}>
-                              {contact.ownerName || "Candidate Phone"}
+                            <span className="text-[11px] font-bold text-indigo-700 dark:text-indigo-300 truncate block max-w-[180px]" title={contact.ownerName || ui("Candidate Phone")}>
+                              {contact.ownerName || ui("Candidate Phone")}
                             </span>
                           )}
                         </div>
@@ -1619,7 +1622,7 @@ export function PhoneBookView() {
                       className="flex-1 py-1.5 px-3 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold rounded-lg text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <Phone className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
-                      <span>Call</span>
+                      <span>{ui("Call")}</span>
                     </button>
                     <button
                       type="button"
@@ -1627,7 +1630,7 @@ export function PhoneBookView() {
                       className="flex-1 py-1.5 px-3 bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/60 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 font-bold rounded-lg text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <MessageSquare className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                      <span>WhatsApp</span>
+                      <span>{ui("WhatsApp")}</span>
                       <ExternalLink className="w-3 h-3 text-slate-400" />
                     </button>
                     {contact.type === "VOTER" && (
@@ -1638,7 +1641,7 @@ export function PhoneBookView() {
                           if (match) setSelectedVoter(match);
                         }}
                         className="p-1.5 text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                        title="View Full Profile"
+                        title={ui("View Full Profile")}
                       >
                         <Eye className="w-4 h-4" />
                       </button>
@@ -1658,9 +1661,9 @@ export function PhoneBookView() {
         <div className="space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
             <div>
-              <h2 className="text-base font-extrabold text-slate-900 dark:text-white">Custom Contact Groups</h2>
+              <h2 className="text-base font-extrabold text-slate-900 dark:text-white">{ui("Custom Contact Groups")}</h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Organize voters, influencers, and campaign staff into targeted cohorts for synchronized outreach.
+                {ui("Organize voters, influencers, and campaign staff into targeted cohorts for synchronized outreach.")}
               </p>
             </div>
             <button
@@ -1669,7 +1672,7 @@ export function PhoneBookView() {
               className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs flex items-center gap-2 shadow-xs cursor-pointer transition-colors"
             >
               <Plus className="w-4 h-4" />
-              <span>Create New Group</span>
+              <span>{ui("Create New Group")}</span>
             </button>
           </div>
 
@@ -1701,7 +1704,7 @@ export function PhoneBookView() {
                         type="button"
                         onClick={() => setEditingGroup(group)}
                         className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                        title="Edit Group"
+                        title={ui("Edit Group")}
                       >
                         <Edit3 className="w-3.5 h-3.5" />
                       </button>
@@ -1709,7 +1712,7 @@ export function PhoneBookView() {
                         type="button"
                         onClick={() => handleDeleteGroup(group.id, group.name)}
                         className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
-                        title="Delete Group"
+                        title={ui("Delete Group")}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -1720,10 +1723,10 @@ export function PhoneBookView() {
                   <div className="bg-slate-50 dark:bg-slate-800/60 p-3 rounded-xl border border-slate-100 dark:border-slate-700/60 flex items-center justify-between">
                     <div>
                       <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                        {members.length} Enrolled Members
+                        {members.length} {ui("Enrolled Members")}
                       </span>
                       <span className="text-[10px] text-slate-400 block">
-                        Updated on {group.updatedAt}
+                        {ui("Updated on")} {group.updatedAt}
                       </span>
                     </div>
 
@@ -1754,7 +1757,7 @@ export function PhoneBookView() {
                       className="flex-1 py-1.5 px-3 bg-purple-50 hover:bg-purple-100 dark:bg-purple-950/60 dark:hover:bg-purple-900/60 text-purple-700 dark:text-purple-300 font-bold rounded-lg text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <Users className="w-3.5 h-3.5" />
-                      <span>Manage Members</span>
+                      <span>{ui("Manage Members")}</span>
                     </button>
                     <button
                       type="button"
@@ -1762,10 +1765,10 @@ export function PhoneBookView() {
                         handleDownloadVCard(members);
                       }}
                       className="py-1.5 px-3 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold rounded-lg text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
-                      title="Export Group as vCard"
+                      title={ui("Export Group as vCard")}
                     >
                       <Download className="w-3.5 h-3.5" />
-                      <span>vCard</span>
+                      <span>{ui("vCard")}</span>
                     </button>
                   </div>
                 </div>
@@ -1784,13 +1787,13 @@ export function PhoneBookView() {
             <div className="flex items-start justify-between gap-4">
               <div>
                 <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">
-                  Mobile Device Synchronization Engine
+                  {ui("Mobile Device Synchronization Engine")}
                 </span>
                 <h2 className="text-xl font-extrabold text-slate-900 dark:text-white mt-0.5">
-                  Save Contacts to Mobile Phone
+                  {ui("Save Contacts to Mobile Phone")}
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-2xl">
-                  Sync single or multiple verified voters, community influencers, and karyakartas straight into your mobile device's address book with native OS permission checks and automated duplicate prevention.
+                  {ui("Sync single or multiple verified voters, community influencers, and karyakartas straight into your mobile device's address book with native OS permission checks and automated duplicate prevention.")}
                 </p>
               </div>
 
@@ -1802,7 +1805,7 @@ export function PhoneBookView() {
             {/* Target Device Selection */}
             <div className="pt-4 border-t border-slate-100 dark:border-slate-800">
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-2">
-                Select Connected Target Device / Format:
+                {ui("Select Connected Target Device / Format:")}
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <button
@@ -1815,10 +1818,10 @@ export function PhoneBookView() {
                   }`}
                 >
                   <span className="text-xs font-bold text-slate-900 dark:text-white block">
-                    Apple iPhone / iPad
+                    {ui("Apple iPhone / iPad")}
                   </span>
                   <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 block">
-                    iCloud Address Book (iOS 16, 17, 18)
+                    {ui("iCloud Address Book (iOS 16, 17, 18)")}
                   </span>
                 </button>
 
@@ -1832,10 +1835,10 @@ export function PhoneBookView() {
                   }`}
                 >
                   <span className="text-xs font-bold text-slate-900 dark:text-white block">
-                    Android Smartphone
+                    {ui("Android Smartphone")}
                   </span>
                   <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 block">
-                    Google Contacts (Android 12, 13, 14)
+                    {ui("Google Contacts (Android 12, 13, 14)")}
                   </span>
                 </button>
 
@@ -1849,10 +1852,10 @@ export function PhoneBookView() {
                   }`}
                 >
                   <span className="text-xs font-bold text-slate-900 dark:text-white block">
-                    Direct vCard (.vcf) Package
+                    {ui("Direct vCard (.vcf) Package")}
                   </span>
                   <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 block">
-                    Universal Contact File for any phone
+                    {ui("Universal Contact File for any phone")}
                   </span>
                 </button>
               </div>
@@ -1863,10 +1866,10 @@ export function PhoneBookView() {
               <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-xl border border-slate-100 dark:border-slate-700/60 space-y-2">
                 <span className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
                   <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                  Duplicate Detection Protocol
+                  {ui("Duplicate Detection Protocol")}
                 </span>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Scans phone numbers in E.164 standard (+91...). If a contact already exists in device memory, selects action:
+                  {ui("Scans phone numbers in E.164 standard (+91...). If a contact already exists in device memory, selects action:")}
                 </p>
                 <div className="flex items-center gap-4 pt-1">
                   <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
@@ -1877,7 +1880,7 @@ export function PhoneBookView() {
                       onChange={() => setDuplicateStrategy("MERGE")}
                       className="text-blue-600"
                     />
-                    <span>Merge &amp; Update Existing</span>
+                    <span>{ui("Merge & Update Existing")}</span>
                   </label>
                   <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
                     <input
@@ -1887,7 +1890,7 @@ export function PhoneBookView() {
                       onChange={() => setDuplicateStrategy("SKIP")}
                       className="text-blue-600"
                     />
-                    <span>Skip Duplicates</span>
+                    <span>{ui("Skip Duplicates")}</span>
                   </label>
                 </div>
               </div>
@@ -1895,7 +1898,7 @@ export function PhoneBookView() {
               <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-xl border border-slate-100 dark:border-slate-700/60 flex flex-col justify-between">
                 <div>
                   <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block mb-1">
-                    Synchronization Queue Scope
+                    {ui("Synchronization Queue Scope")}
                   </span>
                   <span className="text-xs text-slate-500 dark:text-slate-400 block">
                     {selectedContactIds.length > 0
@@ -1912,17 +1915,17 @@ export function PhoneBookView() {
                     className="flex-1 py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-2 shadow-xs cursor-pointer transition-colors"
                   >
                     <Smartphone className="w-4 h-4" />
-                    <span>Sync Directly to Device</span>
+                    <span>{ui("Sync Directly to Device")}</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => handleDownloadVCard()}
                     className="py-2.5 px-3 bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 text-slate-800 dark:text-slate-200 font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
-                    title="Download vCard .vcf File"
+                    title={ui("Download vCard .vcf File")}
                   >
                     <Download className="w-4 h-4" />
-                    <span>.vcf</span>
+                    <span>{ui(".vcf")}</span>
                   </button>
                 </div>
               </div>
@@ -1954,9 +1957,9 @@ export function PhoneBookView() {
         <div className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
             <div>
-              <h2 className="text-base font-extrabold text-slate-900 dark:text-white">Contact Sync Audit Trail</h2>
+              <h2 className="text-base font-extrabold text-slate-900 dark:text-white">{ui("Contact Sync Audit Trail")}</h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Cryptographic log of all device synchronization runs, duplicate detection passes, and export records.
+                {ui("Cryptographic log of all device synchronization runs, duplicate detection passes, and export records.")}
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -1978,12 +1981,12 @@ export function PhoneBookView() {
                   link.href = encodeURI(csv);
                   link.download = `Sync_Audit_Trail_${new Date().toISOString().slice(0, 10)}.csv`;
                   link.click();
-                  showToast("success", "Audit Exported", "Sync audit log saved as CSV.");
+                  showToast("success", ui("Audit Exported"), ui("Sync audit log saved as CSV."));
                 }}
                 className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold rounded-xl text-xs border border-slate-200 dark:border-slate-700 flex items-center gap-1.5 cursor-pointer transition-colors"
               >
                 <Download className="w-3.5 h-3.5" />
-                <span>Export Audit CSV</span>
+                <span>{ui("Export Audit CSV")}</span>
               </button>
             </div>
           </div>
@@ -1994,14 +1997,14 @@ export function PhoneBookView() {
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 uppercase font-bold text-[10px]">
                   <tr>
-                    <th className="py-3 px-4">Timestamp</th>
-                    <th className="py-3 px-4">Target Device</th>
-                    <th className="py-3 px-4">Status</th>
-                    <th className="py-3 px-4 text-center">Processed</th>
-                    <th className="py-3 px-4 text-center">Success</th>
-                    <th className="py-3 px-4 text-center">Duplicates</th>
-                    <th className="py-3 px-4">Operator</th>
-                    <th className="py-3 px-4">Details</th>
+                    <th className="py-3 px-4">{ui("Timestamp")}</th>
+                    <th className="py-3 px-4">{ui("Target Device")}</th>
+                    <th className="py-3 px-4">{ui("Status")}</th>
+                    <th className="py-3 px-4 text-center">{ui("Processed")}</th>
+                    <th className="py-3 px-4 text-center">{ui("Success")}</th>
+                    <th className="py-3 px-4 text-center">{ui("Duplicates")}</th>
+                    <th className="py-3 px-4">{ui("Operator")}</th>
+                    <th className="py-3 px-4">{ui("Details")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -2052,20 +2055,20 @@ export function PhoneBookView() {
             <div>
               <div className="flex items-center gap-2 mb-1">
                 <Upload className="w-5 h-5 text-blue-600 dark:text-blue-400" />
-                <h3 className="text-base font-extrabold text-slate-900 dark:text-white">Import Contact Records</h3>
+                <h3 className="text-base font-extrabold text-slate-900 dark:text-white">{ui("Import Contact Records")}</h3>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Import voter contacts, society rosters, or party worker lists in CSV, vCard (.vcf), or Excel format.
+                {ui("Import voter contacts, society rosters, or party worker lists in CSV, vCard (.vcf), or Excel format.")}
               </p>
 
               {/* Drag and Drop Zone */}
               <div className="mt-4 border-2 border-dashed border-slate-200 dark:border-slate-700 hover:border-blue-400 rounded-2xl p-6 text-center bg-slate-50/50 dark:bg-slate-800/40 transition-colors">
                 <Upload className="w-8 h-8 text-slate-400 mx-auto mb-2" />
                 <span className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
-                  {importFileName ? importFileName : "Drag & drop contact file here, or click to browse"}
+                  {importFileName ? importFileName : ui("Drag & drop contact file here, or click to browse")}
                 </span>
                 <span className="text-[10px] text-slate-400 block mt-1">
-                  Supported formats: .CSV, .VCF (vCard 3.0), .XLSX (Max 25MB)
+                  {ui("Supported formats: .CSV, .VCF (vCard 3.0), .XLSX (Max 25MB)")}
                 </span>
                 <input
                   type="file"
@@ -2081,9 +2084,9 @@ export function PhoneBookView() {
 
               {/* Column Mapping Preview Info */}
               <div className="mt-4 p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl text-xs space-y-1">
-                <span className="font-bold text-slate-700 dark:text-slate-300 block">Auto-Detected Field Headers:</span>
+                <span className="font-bold text-slate-700 dark:text-slate-300 block">{ui("Auto-Detected Field Headers:")}</span>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Full Name, Mobile Phone (E.164), Role/Designation, Booth No, EPIC ID
+                  {ui("Full Name, Mobile Phone (E.164), Role/Designation, Booth No, EPIC ID")}
                 </p>
               </div>
             </div>
@@ -2100,7 +2103,7 @@ export function PhoneBookView() {
                 }`}
               >
                 <Upload className="w-4 h-4" />
-                <span>{isImporting ? "Processing Import..." : "Import Contacts Now"}</span>
+                <span>{isImporting ? ui("Processing Import...") : ui("Import Contacts Now")}</span>
               </button>
             </div>
           </div>
@@ -2110,29 +2113,29 @@ export function PhoneBookView() {
             <div>
               <div className="flex items-center gap-2 mb-1">
                 <Download className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
-                <h3 className="text-base font-extrabold text-slate-900 dark:text-white">Export Contact Records</h3>
+                <h3 className="text-base font-extrabold text-slate-900 dark:text-white">{ui("Export Contact Records")}</h3>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Generate authenticated contact exports for campaign smartphones, WhatsApp blast engines, or tele-calling teams.
+                {ui("Generate authenticated contact exports for campaign smartphones, WhatsApp blast engines, or tele-calling teams.")}
               </p>
 
               {/* Filter Export Scope */}
               <div className="space-y-3 mt-4 text-xs">
                 <div>
                   <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                    Select Contacts to Export:
+                    {ui("Select Contacts to Export:")}
                   </label>
                   <select
                     value={exportScope}
                     onChange={(e) => setExportScope(e.target.value)}
                     className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl font-semibold text-slate-800 dark:text-slate-200"
                   >
-                    <option value="ALL">All Contacts ({contacts.length} total)</option>
-                    <option value="VOTER">Voters Only ({contacts.filter((c) => c.type === "VOTER").length})</option>
-                    <option value="CAMPAIGN_TEAM">Campaign Team Only ({contacts.filter((c) => c.type === "CAMPAIGN_TEAM").length})</option>
+                    <option value="ALL">{ui("All Contacts (")}{contacts.length} {ui("total)")}</option>
+                    <option value="VOTER">{ui("Voters Only (")}{contacts.filter((c) => c.type === "VOTER").length})</option>
+                    <option value="CAMPAIGN_TEAM">{ui("Campaign Team Only (")}{contacts.filter((c) => c.type === "CAMPAIGN_TEAM").length})</option>
                     {groups.map((g) => (
                       <option key={g.id} value={g.id}>
-                        Group: {g.name} ({g.memberIds.length})
+                        {ui("Group:")} {g.name} ({g.memberIds.length})
                       </option>
                     ))}
                   </select>
@@ -2140,7 +2143,7 @@ export function PhoneBookView() {
 
                 <div>
                   <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                    Choose Export File Format:
+                    {ui("Choose Export File Format:")}
                   </label>
                   <div className="grid grid-cols-2 gap-3">
                     <button
@@ -2152,8 +2155,8 @@ export function PhoneBookView() {
                           : "border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40"
                       }`}
                     >
-                      <span className="font-bold text-slate-900 dark:text-white block">vCard (.vcf)</span>
-                      <span className="text-[10px] text-slate-400 block">Mobile address book import</span>
+                      <span className="font-bold text-slate-900 dark:text-white block">{ui("vCard (.vcf)")}</span>
+                      <span className="text-[10px] text-slate-400 block">{ui("Mobile address book import")}</span>
                     </button>
 
                     <button
@@ -2165,8 +2168,8 @@ export function PhoneBookView() {
                           : "border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40"
                       }`}
                     >
-                      <span className="font-bold text-slate-900 dark:text-white block">Excel / CSV (.csv)</span>
-                      <span className="text-[10px] text-slate-400 block">Spreadsheet &amp; blast engines</span>
+                      <span className="font-bold text-slate-900 dark:text-white block">{ui("Excel / CSV (.csv)")}</span>
+                      <span className="text-[10px] text-slate-400 block">{ui("Spreadsheet & blast engines")}</span>
                     </button>
                   </div>
                 </div>
@@ -2191,7 +2194,7 @@ export function PhoneBookView() {
                 className="w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-2 shadow-xs cursor-pointer transition-colors"
               >
                 <Download className="w-4 h-4" />
-                <span>Export {exportFormat} File</span>
+                <span>{ui("Export")} {exportFormat} {ui("File")}</span>
               </button>
             </div>
           </div>
@@ -2206,7 +2209,7 @@ export function PhoneBookView() {
           <div className="flex items-center gap-2 border-r border-slate-700 pr-4">
             <span className="w-2.5 h-2.5 rounded-full bg-blue-500 animate-pulse" />
             <span className="font-extrabold text-xs">
-              {selectedContactIds.length} Selected
+              {selectedContactIds.length} {ui("Selected")}
             </span>
           </div>
 
@@ -2218,7 +2221,7 @@ export function PhoneBookView() {
               className="px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-xl text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <FolderPlus className="w-3.5 h-3.5" />
-              <span>Create Group</span>
+              <span>{ui("Create Group")}</span>
             </button>
 
             {/* Quick Add to Existing Group */}
@@ -2229,7 +2232,7 @@ export function PhoneBookView() {
                   className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-white font-bold rounded-xl text-xs border border-slate-600 flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
                   <Users className="w-3.5 h-3.5" />
-                  <span>Add to Group...</span>
+                  <span>{ui("Add to Group...")}</span>
                 </button>
                 <div className="absolute bottom-full mb-2 left-0 hidden group-hover:block bg-slate-900 border border-slate-700 rounded-xl shadow-xl p-1 w-48 z-50">
                   {groups.map((g) => (
@@ -2253,7 +2256,7 @@ export function PhoneBookView() {
               className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <Smartphone className="w-3.5 h-3.5" />
-              <span>Sync to Device</span>
+              <span>{ui("Sync to Device")}</span>
             </button>
 
             {/* Export Selected */}
@@ -2264,10 +2267,10 @@ export function PhoneBookView() {
                 handleDownloadVCard(list);
               }}
               className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-white font-bold rounded-xl text-xs border border-slate-600 flex items-center gap-1.5 transition-colors cursor-pointer"
-              title="Download selected contacts as vCard (.vcf)"
+              title={ui("Download selected contacts as vCard (.vcf)")}
             >
               <Download className="w-3.5 h-3.5" />
-              <span>Export (.vcf)</span>
+              <span>{ui("Export (.vcf)")}</span>
             </button>
 
             {/* Clear Selection */}
@@ -2275,7 +2278,7 @@ export function PhoneBookView() {
               type="button"
               onClick={() => setSelectedContactIds([])}
               className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors cursor-pointer ml-1"
-              title="Clear Selection"
+              title={ui("Clear Selection")}
             >
               <X className="w-4 h-4" />
             </button>
@@ -2291,8 +2294,8 @@ export function PhoneBookView() {
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 max-w-md w-full p-6 shadow-2xl space-y-4 animate-scaleUp">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <div>
-                <h3 className="font-extrabold text-slate-900 dark:text-white text-base">Create Contact Group</h3>
-                <p className="text-xs text-slate-500">Group contacts for targeted campaign operations.</p>
+                <h3 className="font-extrabold text-slate-900 dark:text-white text-base">{ui("Create Contact Group")}</h3>
+                <p className="text-xs text-slate-500">{ui("Group contacts for targeted campaign operations.")}</p>
               </div>
               <button
                 type="button"
@@ -2306,11 +2309,11 @@ export function PhoneBookView() {
             <form onSubmit={handleCreateGroup} className="space-y-3 text-xs">
               <div>
                 <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                  Group Name *
+                  {ui("Group Name *")}
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. Ward 12 Senior Voters, Youth Team..."
+                  placeholder={ui("e.g. Ward 12 Senior Voters, Youth Team...")}
                   value={newGroupName}
                   onChange={(e) => setNewGroupName(e.target.value)}
                   className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white"
@@ -2320,10 +2323,10 @@ export function PhoneBookView() {
 
               <div>
                 <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                  Description / Purpose
+                  {ui("Description / Purpose")}
                 </label>
                 <textarea
-                  placeholder="Describe the members and target campaign outreach strategy..."
+                  placeholder={ui("Describe the members and target campaign outreach strategy...")}
                   value={newGroupDesc}
                   onChange={(e) => setNewGroupDesc(e.target.value)}
                   className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white resize-none"
@@ -2333,7 +2336,7 @@ export function PhoneBookView() {
 
               <div>
                 <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                  Color Tag
+                  {ui("Color Tag")}
                 </label>
                 <div className="flex items-center gap-2">
                   {(["purple", "blue", "teal", "amber", "rose"] as const).map((color) => (
@@ -2365,7 +2368,7 @@ export function PhoneBookView() {
 
               {selectedContactIds.length > 0 && (
                 <div className="p-2.5 bg-blue-50 dark:bg-blue-950/40 rounded-xl border border-blue-200 dark:border-blue-900 text-blue-900 dark:text-blue-300 text-[11px] font-semibold">
-                  ✓ {selectedContactIds.length} currently selected contacts will be automatically enrolled.
+                  ✓ {selectedContactIds.length} {ui("currently selected contacts will be automatically enrolled.")}
                 </div>
               )}
 
@@ -2375,13 +2378,13 @@ export function PhoneBookView() {
                   onClick={() => setIsCreateGroupModalOpen(false)}
                   className="px-4 py-2 text-slate-600 dark:text-slate-400 font-semibold cursor-pointer"
                 >
-                  Cancel
+                  {ui("Cancel")}
                 </button>
                 <button
                   type="submit"
                   className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl cursor-pointer shadow-xs"
                 >
-                  Save Group
+                  {ui("Save Group")}
                 </button>
               </div>
             </form>
@@ -2396,7 +2399,7 @@ export function PhoneBookView() {
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 max-w-md w-full p-6 shadow-2xl space-y-4 animate-scaleUp">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-              <h3 className="font-extrabold text-slate-900 dark:text-white text-base">Edit Group Details</h3>
+              <h3 className="font-extrabold text-slate-900 dark:text-white text-base">{ui("Edit Group Details")}</h3>
               <button
                 type="button"
                 onClick={() => setEditingGroup(null)}
@@ -2408,7 +2411,7 @@ export function PhoneBookView() {
 
             <form onSubmit={handleUpdateGroup} className="space-y-3 text-xs">
               <div>
-                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Group Name</label>
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">{ui("Group Name")}</label>
                 <input
                   type="text"
                   value={editingGroup.name}
@@ -2419,7 +2422,7 @@ export function PhoneBookView() {
               </div>
 
               <div>
-                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Description</label>
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">{ui("Description")}</label>
                 <textarea
                   value={editingGroup.description}
                   onChange={(e) => setEditingGroup({ ...editingGroup, description: e.target.value })}
@@ -2434,13 +2437,13 @@ export function PhoneBookView() {
                   onClick={() => setEditingGroup(null)}
                   className="px-4 py-2 text-slate-600 dark:text-slate-400 font-semibold cursor-pointer"
                 >
-                  Cancel
+                  {ui("Cancel")}
                 </button>
                 <button
                   type="submit"
                   className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl cursor-pointer shadow-xs"
                 >
-                  Update Group
+                  {ui("Update Group")}
                 </button>
               </div>
             </form>
@@ -2457,10 +2460,10 @@ export function PhoneBookView() {
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <div>
                 <h3 className="font-extrabold text-slate-900 dark:text-white text-base">
-                  {activeGroupForMembers.name} — Members
+                  {activeGroupForMembers.name} {ui("— Members")}
                 </h3>
                 <p className="text-xs text-slate-500">
-                  {activeGroupForMembers.memberIds.length} enrolled contacts
+                  {activeGroupForMembers.memberIds.length} {ui("enrolled contacts")}
                 </p>
               </div>
               <button
@@ -2488,7 +2491,7 @@ export function PhoneBookView() {
                       onClick={() => handleRemoveMemberFromGroup(activeGroupForMembers.id, member.id)}
                       className="text-xs text-rose-600 hover:text-rose-700 font-bold px-2 py-1 rounded hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
                     >
-                      Remove
+                      {ui("Remove")}
                     </button>
                   </div>
                 ))}
@@ -2496,14 +2499,14 @@ export function PhoneBookView() {
 
             <div className="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-slate-800">
               <span className="text-xs text-slate-500">
-                To add more members, select contacts in "All Contacts" tab and click "Add to Group".
+                {ui("To add more members, select contacts in \"All Contacts\" tab and click \"Add to Group\".")}
               </span>
               <button
                 type="button"
                 onClick={() => setActiveGroupForMembers(null)}
                 className="px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-bold rounded-xl text-xs cursor-pointer"
               >
-                Done
+                {ui("Done")}
               </button>
             </div>
           </div>
@@ -2522,10 +2525,10 @@ export function PhoneBookView() {
 
             <div className="space-y-1">
               <h3 className="font-extrabold text-slate-900 dark:text-white text-base">
-                “INDATA Candidate Portal” Would Like to Access Your Contacts
+                {ui("“INDATA Candidate Portal” Would Like to Access Your Contacts")}
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                This enables one-click saving of verified voters and field coordinators to your native device address book.
+                {ui("This enables one-click saving of verified voters and field coordinators to your native device address book.")}
               </p>
             </div>
 
@@ -2535,14 +2538,14 @@ export function PhoneBookView() {
                 onClick={() => setShowPermissionPrompt(false)}
                 className="py-2.5 px-4 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold rounded-xl text-xs cursor-pointer transition-colors"
               >
-                Don't Allow
+                {ui("Don't Allow")}
               </button>
               <button
                 type="button"
                 onClick={executeSync}
                 className="py-2.5 px-4 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs cursor-pointer transition-colors shadow-xs"
               >
-                Allow Access
+                {ui("Allow Access")}
               </button>
             </div>
           </div>
@@ -2559,7 +2562,7 @@ export function PhoneBookView() {
               <div className="flex items-center gap-2">
                 <UserPlus className="w-5 h-5 text-blue-600" />
                 <h3 className="font-extrabold text-slate-900 dark:text-white text-base">
-                  Add Contact to Constituency Phone Book
+                  {ui("Add Contact to Constituency Phone Book")}
                 </h3>
               </div>
               <button
@@ -2574,12 +2577,12 @@ export function PhoneBookView() {
             <form onSubmit={handleAddManualContact} className="space-y-3 text-xs">
               <div>
                 <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                  Contact Name <span className="text-red-500">*</span>
+                  {ui("Contact Name")} <span className="text-red-500">*</span>
                 </label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Ramesh Kulkarni"
+                  placeholder={ui("e.g. Ramesh Kulkarni")}
                   value={manualName}
                   onChange={(e) => setManualName(e.target.value)}
                   className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white"
@@ -2587,7 +2590,7 @@ export function PhoneBookView() {
               </div>
               <div>
                 <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                  Mobile Number <span className="text-red-500">*</span>
+                  {ui("Mobile Number")} <span className="text-red-500">*</span>
                 </label>
                 <input
                   type="tel"
@@ -2601,11 +2604,11 @@ export function PhoneBookView() {
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
                   <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                    Linked EPIC ID
+                    {ui("Linked EPIC ID")}
                   </label>
                   <input
                     type="text"
-                    placeholder="WXE4829102"
+                    placeholder={ui("WXE4829102")}
                     value={manualEpicId}
                     onChange={(e) => setManualEpicId(e.target.value)}
                     className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl font-mono uppercase text-slate-900 dark:text-white"
@@ -2613,7 +2616,7 @@ export function PhoneBookView() {
                 </div>
                 <div>
                   <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                    Booth No.
+                    {ui("Booth No.")}
                   </label>
                   <input
                     type="text"
@@ -2630,14 +2633,14 @@ export function PhoneBookView() {
                   onClick={() => setIsAddContactOpen(false)}
                   className="px-4 py-2 text-slate-600 dark:text-slate-400 font-semibold cursor-pointer"
                 >
-                  Cancel
+                  {ui("Cancel")}
                 </button>
                 <button
                   type="submit"
                   disabled={isSavingContact}
                   className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl cursor-pointer shadow-xs disabled:opacity-60"
                 >
-                  {isSavingContact ? "Saving..." : "Save Contact"}
+                  {isSavingContact ? ui("Saving...") : ui("Save Contact")}
                 </button>
               </div>
             </form>

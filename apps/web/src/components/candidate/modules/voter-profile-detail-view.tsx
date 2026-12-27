@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState, useEffect } from "react";
 import {
   ArrowLeft,
@@ -147,6 +148,7 @@ export function VoterProfileDetailView({
   onOpenExternalIssue,
   onOpenExternalSlip,
 }: VoterProfileDetailViewProps) {
+  const ui = useUiText("voters");
   const { showToast } = useToast();
   const { user } = useAuth();
   const isVoiceAutofillAllowed =
@@ -303,8 +305,8 @@ export function VoterProfileDetailView({
       setIsVoiceListening((prev) => !prev);
       showToast(
         "info",
-        "Voice Simulation Mode",
-        "Browser SpeechRecognition unavailable — edit the dictation box and click Parse."
+        ui("Voice Simulation Mode"),
+        ui("Browser SpeechRecognition unavailable — edit the dictation box and click Parse.")
       );
       return;
     }
@@ -367,7 +369,7 @@ export function VoterProfileDetailView({
       });
       showToast(
         "success",
-        "Voice Auto-Fill Applied",
+        ui("Voice Auto-Fill Applied"),
         applied?.ticketCreated
           ? "Saved profile fields and logged an Office & Issues ticket automatically."
           : "Voter profile updated from Voice Auto-Fill."
@@ -376,7 +378,7 @@ export function VoterProfileDetailView({
     } catch (err) {
       showToast(
         "error",
-        "Apply Failed",
+        ui("Apply Failed"),
         err instanceof Error ? err.message : "Could not save voice updates"
       );
     } finally {
@@ -463,7 +465,7 @@ export function VoterProfileDetailView({
           : "Household Head assignment released.",
       );
     } catch (error) {
-      showToast("error", "Household Head Update Failed", error instanceof Error ? error.message : "Unable to update the household head.");
+      showToast("error", ui("Household Head Update Failed"), error instanceof Error ? error.message : "Unable to update the household head.");
     } finally {
       setIsUpdatingKutumb(false);
     }
@@ -471,7 +473,7 @@ export function VoterProfileDetailView({
 
   const handleBulkApplyFamilySentiment = async () => {
     if (!householdReady || !savedFamily || !familyMembers || familyMembers.length < 2) {
-      showToast("warning", "No saved household", "Group this booth before applying a family sentiment.");
+      showToast("warning", ui("No saved household"), ui("Group this booth before applying a family sentiment."));
       return;
     }
     setIsApplyingFamilySentiment(true);
@@ -492,10 +494,10 @@ export function VoterProfileDetailView({
       }
       await onApplyFamilySentiment?.(savedFamily, bulkFamilySentiment, memberIds);
       setPoliticalLeaning(bulkFamilySentiment);
-      showToast("success", "Family Sentiment Updated",
-        `Applied ${bulkFamilySentiment.replace(/_/g, " ")} to ${memberIds.length} household members.`);
+      showToast("success", ui("Family Sentiment Updated"),
+        ui("Applied") + " " + String(bulkFamilySentiment.replace(/_/g, " ")) + " " + ui("to") + " " + String(memberIds.length) + " " + ui("household members."));
     } catch (error) {
-      showToast("error", "Family Sentiment Update Failed",
+      showToast("error", ui("Family Sentiment Update Failed"),
         error instanceof Error ? error.message : "Unable to update the household.");
     } finally {
       setIsApplyingFamilySentiment(false);
@@ -573,7 +575,7 @@ export function VoterProfileDetailView({
   const handleCopy = (text: string, label: string) => {
     if (navigator?.clipboard) {
       navigator.clipboard.writeText(text);
-      showToast("info", "Copied", `${label} copied to clipboard!`);
+      showToast("info", ui("Copied"), String(label) + " " + ui("copied to clipboard!"));
     }
   };
 
@@ -593,7 +595,7 @@ export function VoterProfileDetailView({
     if (onToggleTurnout) {
       onToggleTurnout(voter.id, timeStr);
     }
-    showToast("success", "Turnout Recorded", `${voter.fullName} has been marked as VOTED.`);
+    showToast("success", ui("Turnout Recorded"), String(voter.fullName) + " " + ui("has been marked as VOTED."));
     setIsConfirmVoteOpen(false);
   };
 
@@ -604,14 +606,14 @@ export function VoterProfileDetailView({
     if (onToggleTurnout) {
       onToggleTurnout(voter.id, undefined, finalReason);
     }
-    showToast("warning", "Status Corrected", `Reverted turnout status for ${voter.fullName}.`);
+    showToast("warning", ui("Status Corrected"), ui("Reverted turnout status for") + " " + String(voter.fullName) + ".");
     setIsCorrectionOpen(false);
     setCorrectionCustomNote("");
   };
 
   const handleRemoveTag = (tagToRemove: string) => {
     setTags((prev) => prev.filter((t) => t !== tagToRemove));
-    showToast("info", "Tag Removed", `Removed "${tagToRemove}" tag.`);
+    showToast("info", ui("Tag Removed"), ui("Removed \"") + String(tagToRemove) + ui("\" tag."));
   };
 
   const handleAddTag = () => {
@@ -619,7 +621,7 @@ export function VoterProfileDetailView({
       setTags((prev) => [...prev, newTagInput.trim()]);
       setNewTagInput("");
       setIsAddingTag(false);
-      showToast("success", "Tag Added", `Added tag "${newTagInput.trim()}".`);
+      showToast("success", ui("Tag Added"), ui("Added tag \"") + String(newTagInput.trim()) + "\".");
     }
   };
 
@@ -642,7 +644,7 @@ export function VoterProfileDetailView({
   const constituencyNo = voter.constituencyNo || "34";
   const pollingStation = voter.pollingStation || "Navin Marathi Shala, Shanipar";
 
-  const handleSaveEditSection = (payload: EditVoterSectionPayload) => {
+  const handleSaveEditSection = async (payload: EditVoterSectionPayload) => {
     const nowLabel = new Date().toLocaleString("en-IN");
     const actorName =
       portalMode === "KARYAKARTA" ? "Booth Karyakarta" : "Candidate Admin (Anand Shinde)";
@@ -658,6 +660,17 @@ export function VoterProfileDetailView({
 
     if (payload.section === "hero_profile") {
       const v = payload.values;
+      if (portalMode !== "KARYAKARTA" && !IS_DEV_PREVIEW) {
+        try {
+          await apiFetch(`/voters/${voter.id}`, { method: "PATCH", body: JSON.stringify({
+            name: v.fullName, age: v.age, gender: v.gender, phone: v.mobile,
+            photoUrl: v.photoUrl || null, coverImage: v.coverImage || null,
+          }) });
+        } catch (error) {
+          showToast("error", ui("Profile update failed"), error instanceof Error ? error.message : "Try again.");
+          return;
+        }
+      }
       setPhotoUrlState(v.photoUrl || "");
       setCoverImageState(v.coverImage || "");
       onVoterUpdated?.({
@@ -668,12 +681,6 @@ export function VoterProfileDetailView({
         age: v.age,
         gender: v.gender,
         mobile: v.mobile,
-      });
-      syncVoterPatchToApi({
-        name: v.fullName,
-        age: v.age,
-        gender: v.gender,
-        phone: v.mobile,
       });
       setDynamicTimelineItems((prev) => [
         {
@@ -704,7 +711,7 @@ export function VoterProfileDetailView({
         feedTag: "SURVEY",
         feedLocation: `Booth #${boothNumber}`,
       });
-      showToast("success", "Profile Updated", `Updated profile photo, cover, and summary for ${v.fullName}.`);
+      showToast("success", ui("Profile Updated"), ui("Updated profile photo, cover, and summary for") + " " + String(v.fullName) + ".");
       return;
     }
 
@@ -757,7 +764,7 @@ export function VoterProfileDetailView({
         feedTag: "SURVEY",
         feedLocation: `Booth #${boothNumber}`,
       });
-      showToast("success", "Roll Details Updated", `Saved electoral roll & address details for ${v.fullName}.`);
+      showToast("success", ui("Roll Details Updated"), ui("Saved electoral roll & address details for") + " " + String(v.fullName) + ".");
       return;
     }
 
@@ -817,7 +824,7 @@ export function VoterProfileDetailView({
         feedTag: "SURVEY",
         feedLocation: `Booth #${boothNumber}`,
       });
-      showToast("success", "Information Updated", `Saved basic & personal identification for ${v.fullName}.`);
+      showToast("success", ui("Information Updated"), ui("Saved basic & personal identification for") + " " + String(v.fullName) + ".");
       return;
     }
 
@@ -864,7 +871,7 @@ export function VoterProfileDetailView({
       feedTag: "SURVEY",
       feedLocation: `Booth #${boothNumber}`,
     });
-    showToast("success", "Occupation & Welfare Updated", `Saved socio-economic and scheme details for ${voter.fullName}.`);
+    showToast("success", ui("Occupation & Welfare Updated"), ui("Saved socio-economic and scheme details for") + " " + String(voter.fullName) + ".");
   };
 
   const handleCreateTicket = (ticket: VoterTicketItem) => {
@@ -905,7 +912,7 @@ export function VoterProfileDetailView({
       feedTag: "OFFICE",
       feedLocation: `Booth #${boothNumber}`,
     });
-    showToast("success", "Ticket Created", `Grievance ${ticket.id} (${ticket.category}) logged.`);
+    showToast("success", ui("Ticket Created"), ui("Grievance") + " " + String(ticket.id) + " (" + String(ticket.category) + ui(") logged."));
   };
 
   const handleSaveOperationalNote = (noteText: string) => {
@@ -932,7 +939,7 @@ export function VoterProfileDetailView({
       feedTag: "SURVEY",
       feedLocation: `Booth #${boothNumber}`,
     });
-    showToast("success", "Note Saved", `Operational note appended to ${voter.fullName}'s timeline.`);
+    showToast("success", ui("Note Saved"), ui("Operational note appended to") + " " + String(voter.fullName) + ui("'s timeline."));
   };
 
   const handleSubmitConductSurvey = (sub: ConductSurveySubmission) => {
@@ -1024,7 +1031,7 @@ export function VoterProfileDetailView({
     showToast(
       sub.saveOfflineOnly ? "warning" : "success",
       sub.saveOfflineOnly ? "Saved Offline (Pending Sync)" : "Survey Synced to Master DB",
-      `Survey ${sub.surveyId} recorded for ${voter.fullName}.`
+      ui("Survey") + " " + String(sub.surveyId) + " " + ui("recorded for") + " " + String(voter.fullName) + "."
     );
   };
 
@@ -1144,8 +1151,8 @@ export function VoterProfileDetailView({
     });
     showToast(
       "success",
-      "Slip Sent on WhatsApp",
-      `${modeLabel} delivered (+${dispatchCount} slip${dispatchCount > 1 ? "s" : ""} counted).`
+      ui("Slip Sent on WhatsApp"),
+      String(modeLabel) + " " + ui("delivered (+") + String(dispatchCount) + " " + ui("slip") + String(dispatchCount > 1 ? "s" : "") + " " + ui("counted).")
     );
     setIsSlipPreviewOpen(false);
   };
@@ -1194,8 +1201,8 @@ export function VoterProfileDetailView({
     });
     showToast(
       "success",
-      "Printing Voter Slip",
-      `${modeLabel} prepared (+${printCount} slip${printCount > 1 ? "s" : ""} recorded).`
+      ui("Printing Voter Slip"),
+      String(modeLabel) + " " + ui("prepared (+") + String(printCount) + " " + ui("slip") + String(printCount > 1 ? "s" : "") + " " + ui("recorded).")
     );
     setIsSlipPreviewOpen(false);
   };
@@ -1241,7 +1248,7 @@ export function VoterProfileDetailView({
                   : "hover:text-slate-900 dark:hover:text-white"
               }`}
             >
-              {tab.label}
+              {ui(tab.label)}
             </button>
           ))}
         </div>
@@ -1251,14 +1258,14 @@ export function VoterProfileDetailView({
           <a
             href={`tel:${primaryPhone}`}
             className="p-2 rounded-xl border border-emerald-200 dark:border-emerald-800/80 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 transition shadow-2xs"
-            title="Call Voter directly"
+            title={ui("Call Voter directly")}
           >
             <Phone className="w-3.5 h-3.5" />
           </a>
           <button
-            onClick={() => showToast("info", "WhatsApp Web", `Opening WhatsApp chat with ${primaryPhone}...`)}
+            onClick={() => showToast("info", ui("WhatsApp Web"), ui("Opening WhatsApp chat with") + " " + String(primaryPhone) + "...")}
             className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 transition shadow-2xs cursor-pointer"
-            title="Quick message"
+            title={ui("Quick message")}
           >
             <MessageCircle className="w-3.5 h-3.5 text-emerald-600" />
           </button>
@@ -1270,7 +1277,7 @@ export function VoterProfileDetailView({
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition cursor-pointer"
             >
               <Vote className="w-3.5 h-3.5" />
-              <span>Mark as Voted</span>
+              <span>{ui("Mark as Voted")}</span>
             </button>
           ) : (
             <button
@@ -1278,16 +1285,16 @@ export function VoterProfileDetailView({
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 transition cursor-pointer"
             >
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Voted</span>
+              <span>{ui("Voted")}</span>
             </button>
           )}
 
           <button
-            onClick={() => showToast("info", "Print Slip", `Preparing 80mm thermal voter slip for ${voter.fullName}...`)}
+            onClick={() => showToast("info", ui("Print Slip"), ui("Preparing 80mm thermal voter slip for") + " " + String(voter.fullName) + "...")}
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-xl bg-[#1D61E0] hover:bg-blue-700 text-white shadow-xs transition cursor-pointer"
           >
             <Printer className="w-3.5 h-3.5" />
-            <span>Print Slip</span>
+            <span>{ui("Print Slip")}</span>
           </button>
         </div>
       </div>
@@ -1324,7 +1331,7 @@ export function VoterProfileDetailView({
                 ) : (
                   <div className="p-1 flex flex-col items-center justify-center">
                     <span className="text-xl font-black text-amber-400 tracking-wider">{initials}</span>
-                    <span className="text-[9px] uppercase font-bold text-slate-400 tracking-widest mt-0.5">ROLL PHOTO</span>
+                    <span className="text-[9px] uppercase font-bold text-slate-400 tracking-widest mt-0.5">{ui("ROLL PHOTO")}</span>
                   </div>
                 )}
               </div>
@@ -1332,8 +1339,8 @@ export function VoterProfileDetailView({
                 type="button"
                 onClick={() => setActiveEditSection("hero_profile")}
                 className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-blue-600 hover:bg-blue-500 text-white flex items-center justify-center shadow-md cursor-pointer border border-white/20"
-                title="Edit Profile Photo, Cover & Personal Info"
-                aria-label="Edit Profile Photo, Cover & Personal Info"
+                title={ui("Edit Profile Photo, Cover & Personal Info")}
+                aria-label={ui("Edit Profile Photo, Cover & Personal Info")}
               >
                 <Edit3 className="w-3 h-3" />
               </button>
@@ -1347,7 +1354,7 @@ export function VoterProfileDetailView({
                 </span>
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold text-emerald-400 bg-emerald-950/60 border border-emerald-500/30">
                   <ShieldCheck className="w-3.5 h-3.5" />
-                  Verified Roll
+                  {ui("Verified Roll")}
                 </span>
               </div>
 
@@ -1359,12 +1366,12 @@ export function VoterProfileDetailView({
                     className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold uppercase tracking-wider bg-emerald-900/60 hover:bg-emerald-800/80 text-emerald-300 border border-emerald-500/40 transition cursor-pointer"
                   >
                     <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>Mark as Voted</span>
+                    <span>{ui("Mark as Voted")}</span>
                   </button>
                 ) : (
                   <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
                     <Check className="w-3.5 h-3.5" />
-                    <span>Turnout Recorded</span>
+                    <span>{ui("Turnout Recorded")}</span>
                   </span>
                 )}
               </div>
@@ -1372,7 +1379,7 @@ export function VoterProfileDetailView({
               {/* Subtitle metadata */}
               <div className="flex items-center gap-2 text-xs text-slate-300 font-medium flex-wrap pt-1">
                 <span className="font-mono font-bold text-amber-300 flex items-center gap-1">
-                  EPIC: {voter.epicNumber}
+                  {ui("EPIC:")} {voter.epicNumber}
                   <button
                     onClick={() => handleCopy(voter.epicNumber, "EPIC Number")}
                     className="text-slate-400 hover:text-white cursor-pointer"
@@ -1381,16 +1388,16 @@ export function VoterProfileDetailView({
                   </button>
                 </span>
                 <span>•</span>
-                <span>Part: {partNumber}</span>
+                <span>{ui("Part:")} {partNumber}</span>
                 <span>•</span>
-                <span>Serial: #{serialNumber}</span>
+                <span>{ui("Serial: #")}{serialNumber}</span>
                 <span>•</span>
-                <span>{voter.age} Yrs</span>
+                <span>{voter.age} {ui("Yrs")}</span>
                 <span>•</span>
                 <span className="uppercase">{voter.gender}</span>
                 <span>•</span>
                 <span className="font-mono flex items-center gap-1">
-                  Mob: {primaryPhone}
+                  {ui("Mob:")} {primaryPhone}
                   <button
                     onClick={() => handleCopy(primaryPhone, "Mobile Number")}
                     className="text-slate-400 hover:text-white cursor-pointer"
@@ -1405,35 +1412,35 @@ export function VoterProfileDetailView({
           {/* Right: Quick Booth & Turnout Status Panel */}
           <div className="w-full lg:w-72 bg-white/5 backdrop-blur-md rounded-2xl p-4 border border-white/10 space-y-2.5 text-xs">
             <div className="flex justify-between items-center">
-              <span className="text-slate-400 font-medium">Assigned Booth:</span>
+              <span className="text-slate-400 font-medium">{ui("Assigned Booth:")}</span>
               <span className="px-2 py-0.5 rounded-lg font-bold bg-blue-500/20 text-blue-300 border border-blue-500/30 font-mono">
-                Booth #{boothNumber}
+                {ui("Booth #")}{boothNumber}
               </span>
             </div>
             <div className="flex justify-between items-center">
-              <span className="text-slate-400 font-medium">Constituency:</span>
+              <span className="text-slate-400 font-medium">{ui("Constituency:")}</span>
               <span className="font-semibold text-slate-200">{constituencyNo} - {constituencyName}</span>
             </div>
             <div className="flex justify-between items-center">
-              <span className="text-slate-400 font-medium">Slip Status:</span>
+              <span className="text-slate-400 font-medium">{ui("Slip Status:")}</span>
               <span className="px-2 py-0.5 rounded-lg text-[10px] font-bold uppercase bg-blue-600/40 text-blue-200 border border-blue-400/30">
-                {voter.voterSlipStatus || "PRINTED"}
+                {voter.voterSlipStatus || ui("PRINTED")}
               </span>
             </div>
             <div className="flex justify-between items-center pt-1 border-t border-white/10">
               <span className="text-slate-400 font-medium flex items-center gap-1">
                 <Vote className="w-3 h-3 text-emerald-400" />
-                Polling Turnout:
+                {ui("Polling Turnout:")}
               </span>
               <button
                 onClick={() => (!voter.hasVoted ? setIsConfirmVoteOpen(true) : setIsCorrectionOpen(true))}
                 className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer transition shadow-2xs"
               >
-                {voter.hasVoted ? "Recorded ✓" : "Mark as Voted"}
+                {voter.hasVoted ? ui("Recorded ✓") : ui("Mark as Voted")}
               </button>
             </div>
             <div className="flex justify-between items-center pt-1 border-t border-white/10">
-              <span className="text-slate-400 font-medium">Quick Flags:</span>
+              <span className="text-slate-400 font-medium">{ui("Quick Flags:")}</span>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -1441,7 +1448,7 @@ export function VoterProfileDetailView({
                   className={`p-1 rounded-md transition cursor-pointer ${
                     isStarFlagged ? "text-amber-400 bg-amber-400/20" : "text-slate-500 hover:text-slate-300"
                   }`}
-                  title="Toggle Favorite / Star"
+                  title={ui("Toggle Favorite / Star")}
                 >
                   <Star className="w-3.5 h-3.5 fill-current" />
                 </button>
@@ -1451,7 +1458,7 @@ export function VoterProfileDetailView({
                   className={`p-1 rounded-md transition cursor-pointer ${
                     isVerifiedFlagged ? "text-emerald-400 bg-emerald-400/20" : "text-slate-500 hover:text-slate-300"
                   }`}
-                  title="Toggle Verified Check"
+                  title={ui("Toggle Verified Check")}
                 >
                   <Check className="w-3.5 h-3.5" />
                 </button>
@@ -1461,7 +1468,7 @@ export function VoterProfileDetailView({
                   className={`p-1 rounded-md transition cursor-pointer ${
                     isHeartFlagged ? "text-rose-400 bg-rose-400/20" : "text-slate-500 hover:text-slate-300"
                   }`}
-                  title="Toggle Priority"
+                  title={ui("Toggle Priority")}
                 >
                   <Heart className="w-3.5 h-3.5 fill-current" />
                 </button>
@@ -1483,7 +1490,7 @@ export function VoterProfileDetailView({
               <div className="space-y-1">
                 <div className="flex items-center gap-2 flex-wrap">
                   <h3 className="font-black text-slate-900 dark:text-white text-sm sm:text-base">
-                    Kutumb Pramukh (Family Decision Maker)
+                    {ui("Kutumb Pramukh (Family Decision Maker)")}
                   </h3>
                   {kutumbPramukhState && (
                     <span
@@ -1496,11 +1503,11 @@ export function VoterProfileDetailView({
                       {kutumbSourceState === "MANUAL" ? (
                         <>
                           <Lock className="w-3 h-3" />
-                          <span>Manual: Marked by Karyakarta</span>
+                          <span>{ui("Manual: Marked by Karyakarta")}</span>
                         </>
                       ) : (
                         <span>
-                          Auto-selected Kutumb Pramukh ({familyMembers?.length ?? 1} members)
+                          {ui("Auto-selected Kutumb Pramukh (")}{familyMembers?.length ?? 1} {ui("members)")}
                         </span>
                       )}
                     </span>
@@ -1508,17 +1515,17 @@ export function VoterProfileDetailView({
                   {kutumbLockedState && (
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
                       <Lock className="w-2.5 h-2.5" />
-                      <span>Override Locked</span>
+                      <span>{ui("Override Locked")}</span>
                     </span>
                   )}
                 </div>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  {householdLoading ? "Loading household members…"
-                    : householdError ? "Unable to verify household membership. Reopen this profile to retry."
-                    : householdNeedsRegrouping ? "This household needs regrouping before it can be updated."
-                    : !savedFamily ? "No saved household. The head switch applies only to this voter."
-                    : kutumbLockedState ? "Manual head selection is protected during auto-grouping."
-                    : "Grouped by booth, address, surname and available house number."}
+                  {householdLoading ? ui("Loading household members…")
+                    : householdError ? ui("Unable to verify household membership. Reopen this profile to retry.")
+                    : householdNeedsRegrouping ? ui("This household needs regrouping before it can be updated.")
+                    : !savedFamily ? ui("No saved household. The head switch applies only to this voter.")
+                    : kutumbLockedState ? ui("Manual head selection is protected during auto-grouping.")
+                    : ui("Grouped by booth, address, surname and available house number.")}
                 </p>
               </div>
             </div>
@@ -1533,7 +1540,7 @@ export function VoterProfileDetailView({
                 className="w-4 h-4 rounded text-amber-600 focus:ring-amber-500 cursor-pointer"
               />
               <span className="text-xs font-extrabold text-slate-800 dark:text-slate-100">
-                Household Head (Kutumb Pramukh)
+                {ui("Household Head (Kutumb Pramukh)")}
               </span>
             </label>
           </div>
@@ -1544,7 +1551,7 @@ export function VoterProfileDetailView({
               <span className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
                 <Users className="w-3.5 h-3.5 text-[#1D61E0]" />
                 <span>
-                  {householdLoading ? "Loading family…" : savedFamily ? "Linked Family Members" : "Possible Matches"} ({familyMembers?.length ?? 1})
+                  {householdLoading ? ui("Loading family…") : savedFamily ? ui("Linked Family Members") : ui("Possible Matches")} ({familyMembers?.length ?? 1})
                 </span>
               </span>
 
@@ -1554,14 +1561,14 @@ export function VoterProfileDetailView({
                     value={bulkFamilySentiment}
                     disabled={isApplyingFamilySentiment || isUpdatingKutumb}
                     onChange={(e) => setBulkFamilySentiment(e.target.value as ElectorRecord["politicalLeaning"])}
-                    aria-label="Apply sentiment to whole family"
+                    aria-label={ui("Apply sentiment to whole family")}
                     className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200"
                   >
-                    <option value="STRONG_SUPPORTER">Strong Supporter</option>
-                    <option value="LEANING_SUPPORTER">Leaning Supporter</option>
-                    <option value="NEUTRAL">Neutral / Undecided</option>
-                    <option value="LEANING_OPPOSITION">Leaning Opposition</option>
-                    <option value="STRONG_OPPOSITION">Strong Opposition</option>
+                    <option value="STRONG_SUPPORTER">{ui("Strong Supporter")}</option>
+                    <option value="LEANING_SUPPORTER">{ui("Leaning Supporter")}</option>
+                    <option value="NEUTRAL">{ui("Neutral / Undecided")}</option>
+                    <option value="LEANING_OPPOSITION">{ui("Leaning Opposition")}</option>
+                    <option value="STRONG_OPPOSITION">{ui("Strong Opposition")}</option>
                   </select>
                   <button
                     type="button"
@@ -1570,7 +1577,7 @@ export function VoterProfileDetailView({
                     className="px-3 py-1.5 rounded-xl bg-[#1D61E0] hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition cursor-pointer disabled:opacity-60"
                   >
                     {isApplyingFamilySentiment
-                      ? "Applying..."
+                      ? ui("Applying...")
                       : `Apply to Family (${familyMembers.length})`}
                   </button>
                 </div>
@@ -1599,7 +1606,7 @@ export function VoterProfileDetailView({
                         <div className="flex items-center gap-1.5">
                           {isHead && (
                             <span
-                              title="Kutumb Pramukh"
+                              title={ui("Kutumb Pramukh")}
                               className="text-amber-500 text-sm leading-none shrink-0"
                             >
                               ★
@@ -1610,12 +1617,12 @@ export function VoterProfileDetailView({
                           </span>
                           {isCurrent && (
                             <span className="px-1.5 py-0.5 rounded bg-blue-600 text-white text-[9px] font-bold">
-                              Current
+                              {ui("Current")}
                             </span>
                           )}
                         </div>
                         <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
-                          {member.relation} • {member.age || "—"} Yrs • {member.gender}
+                          {member.relation} • {member.age || "—"} {ui("Yrs •")} {member.gender}
                         </div>
                       </div>
                       <div className="text-right shrink-0">
@@ -1624,7 +1631,7 @@ export function VoterProfileDetailView({
                         </span>
                         {!isCurrent && (
                           <span className="text-[10px] font-semibold text-blue-600 dark:text-blue-400">
-                            Open →
+                            {ui("Open →")}
                           </span>
                         )}
                       </div>
@@ -1634,7 +1641,7 @@ export function VoterProfileDetailView({
               </div>
             ) : (
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 text-xs text-slate-500">
-                No linked members are available.
+                {ui("No linked members are available.")}
               </div>
             )}
           </div>
@@ -1651,19 +1658,19 @@ export function VoterProfileDetailView({
             </div>
             <div>
               <h3 className="font-black text-slate-900 dark:text-white text-base">
-                Voter Operations &amp; Quick Action Hub
+                {ui("Voter Operations & Quick Action Hub")}
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 {portalMode === "KARYAKARTA"
-                  ? "Essential single-click field cadence & family operations for this voter"
-                  : "12 essential single-click administrative and field operations for this voter"}
+                  ? ui("Essential single-click field cadence & family operations for this voter")
+                  : ui("12 essential single-click administrative and field operations for this voter")}
               </p>
             </div>
           </div>
           <span className="text-[11px] font-bold px-2.5 py-1 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
             {portalMode === "KARYAKARTA"
               ? `Role: Field Karyakarta (Booth #${boothNumber})`
-              : "Role: Authorized Admin"}
+              : ui("Role: Authorized Admin")}
           </span>
         </div>
 
@@ -1676,14 +1683,14 @@ export function VoterProfileDetailView({
             <div>
               <div className="flex items-center gap-2">
                 <span className="font-extrabold text-sm text-slate-900 dark:text-white">
-                  Election Day Polling Desk - Booth #{boothNumber}
+                  {ui("Election Day Polling Desk - Booth #")}{boothNumber}
                 </span>
                 <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                   isElectionActive
                     ? "bg-emerald-200 dark:bg-emerald-900 text-emerald-900 dark:text-emerald-200"
                     : "bg-amber-200 dark:bg-amber-900 text-amber-900 dark:text-amber-200"
                 }`}>
-                  {isElectionActive ? "Live Polling Window" : "Polls Closed"}
+                  {isElectionActive ? ui("Live Polling Window") : ui("Polls Closed")}
                 </span>
                 {onToggleElectionActive && (
                   <button
@@ -1691,12 +1698,12 @@ export function VoterProfileDetailView({
                     onClick={onToggleElectionActive}
                     className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
                   >
-                    (Toggle Mode)
+                    {ui("(Toggle Mode)")}
                   </button>
                 )}
               </div>
               <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
-                Elector is registered in Booth #{boothNumber} ({pollingStation}). Verify voter roll slip and tap below to record vote.
+                {ui("Elector is registered in Booth #")}{boothNumber} ({pollingStation}{ui("). Verify voter roll slip and tap below to record vote.")}
               </p>
             </div>
           </div>
@@ -1705,7 +1712,7 @@ export function VoterProfileDetailView({
             className="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white flex items-center gap-1.5 transition shadow-xs cursor-pointer shrink-0"
           >
             <Check className="w-4 h-4" />
-            <span>{voter.hasVoted ? "Voted (Tap to Correct)" : "Mark as Voted"}</span>
+            <span>{voter.hasVoted ? ui("Voted (Tap to Correct)") : ui("Mark as Voted")}</span>
           </button>
         </div>
 
@@ -1719,8 +1726,8 @@ export function VoterProfileDetailView({
             <div className="w-9 h-9 mx-auto rounded-xl bg-blue-100 dark:bg-blue-950 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
               <Edit3 className="w-4 h-4" />
             </div>
-            <div className="font-bold text-xs text-slate-900 dark:text-white">Edit Details</div>
-            <div className="text-[10px] text-slate-400 mt-0.5">Update roll info</div>
+            <div className="font-bold text-xs text-slate-900 dark:text-white">{ui("Edit Details")}</div>
+            <div className="text-[10px] text-slate-400 mt-0.5">{ui("Update roll info")}</div>
           </div>
 
           {/* 2. Voice Auto-Fill Button (Marathi / Hindi / English AI Extraction) */}
@@ -1730,14 +1737,14 @@ export function VoterProfileDetailView({
               className="relative p-3.5 rounded-2xl border-2 border-purple-400/80 dark:border-purple-600 bg-gradient-to-br from-purple-50 via-white to-indigo-50/60 dark:from-purple-950/30 dark:via-slate-900 dark:to-indigo-950/30 hover:border-purple-500 hover:shadow-md transition cursor-pointer text-center group"
             >
               <span className="absolute top-2 right-2 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-black bg-purple-100 dark:bg-purple-900/70 text-purple-700 dark:text-purple-200 border border-purple-200 dark:border-purple-700">
-                <Sparkles className="w-2.5 h-2.5" /> AI
+                <Sparkles className="w-2.5 h-2.5" /> {ui("AI")}
               </span>
               <div className="w-9 h-9 mx-auto rounded-xl bg-gradient-to-br from-indigo-600 to-purple-600 text-white flex items-center justify-center mb-2 shadow-sm group-hover:scale-105 transition-transform">
                 <Mic className="w-4 h-4" />
               </div>
-              <div className="font-bold text-xs text-slate-900 dark:text-white">Voice Auto-Fill</div>
+              <div className="font-bold text-xs text-slate-900 dark:text-white">{ui("Voice Auto-Fill")}</div>
               <div className="text-[10px] text-purple-700 dark:text-purple-300 font-semibold mt-0.5">
-                Speak in Marathi / Hindi / English
+                {ui("Speak in Marathi / Hindi / English")}
               </div>
             </div>
           )}
@@ -1750,20 +1757,20 @@ export function VoterProfileDetailView({
             <div className="w-9 h-9 mx-auto rounded-xl bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
               <PhoneCall className="w-4 h-4" />
             </div>
-            <div className="font-bold text-xs text-slate-900 dark:text-white">Call Voter</div>
-            <div className="text-[10px] text-slate-400 mt-0.5">Direct outreach</div>
+            <div className="font-bold text-xs text-slate-900 dark:text-white">{ui("Call Voter")}</div>
+            <div className="text-[10px] text-slate-400 mt-0.5">{ui("Direct outreach")}</div>
           </a>
 
           {/* 4. WhatsApp */}
           <div
-            onClick={() => showToast("info", "WhatsApp", `Composing WhatsApp dispatch to ${primaryPhone}...`)}
+            onClick={() => showToast("info", ui("WhatsApp"), ui("Composing WhatsApp dispatch to") + " " + String(primaryPhone) + "...")}
             className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-emerald-400 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 transition cursor-pointer text-center group"
           >
             <div className="w-9 h-9 mx-auto rounded-xl bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
               <MessageCircle className="w-4 h-4" />
             </div>
-            <div className="font-bold text-xs text-slate-900 dark:text-white">WhatsApp</div>
-            <div className="text-[10px] text-slate-400 mt-0.5">Quick message</div>
+            <div className="font-bold text-xs text-slate-900 dark:text-white">{ui("WhatsApp")}</div>
+            <div className="text-[10px] text-slate-400 mt-0.5">{ui("Quick message")}</div>
           </div>
 
           {/* 5. Conduct Survey */}
@@ -1774,8 +1781,8 @@ export function VoterProfileDetailView({
             <div className="w-9 h-9 mx-auto rounded-xl bg-purple-100 dark:bg-purple-950 text-purple-600 dark:text-purple-400 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
               <ClipboardCheck className="w-4 h-4" />
             </div>
-            <div className="font-bold text-xs text-slate-900 dark:text-white">Conduct Survey</div>
-            <div className="text-[10px] text-slate-400 mt-0.5">Record opinion</div>
+            <div className="font-bold text-xs text-slate-900 dark:text-white">{ui("Conduct Survey")}</div>
+            <div className="text-[10px] text-slate-400 mt-0.5">{ui("Record opinion")}</div>
           </div>
 
           {/* 6. Create Ticket */}
@@ -1786,8 +1793,8 @@ export function VoterProfileDetailView({
             <div className="w-9 h-9 mx-auto rounded-xl bg-amber-100 dark:bg-amber-950 text-amber-600 dark:text-amber-400 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
               <AlertCircle className="w-4 h-4" />
             </div>
-            <div className="font-bold text-xs text-slate-900 dark:text-white">Create Ticket</div>
-            <div className="text-[10px] text-slate-400 mt-0.5">Log grievance</div>
+            <div className="font-bold text-xs text-slate-900 dark:text-white">{ui("Create Ticket")}</div>
+            <div className="text-[10px] text-slate-400 mt-0.5">{ui("Log grievance")}</div>
           </div>
 
           {/* 7. Add Note */}
@@ -1798,8 +1805,8 @@ export function VoterProfileDetailView({
             <div className="w-9 h-9 mx-auto rounded-xl bg-pink-100 dark:bg-pink-950 text-pink-600 dark:text-pink-400 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
               <FileText className="w-4 h-4" />
             </div>
-            <div className="font-bold text-xs text-slate-900 dark:text-white">Add Note</div>
-            <div className="text-[10px] text-slate-400 mt-0.5">Field observation</div>
+            <div className="font-bold text-xs text-slate-900 dark:text-white">{ui("Add Note")}</div>
+            <div className="text-[10px] text-slate-400 mt-0.5">{ui("Field observation")}</div>
           </div>
 
           {/* 8. Print Voter Slip */}
@@ -1817,8 +1824,8 @@ export function VoterProfileDetailView({
             <div className="w-9 h-9 mx-auto rounded-xl bg-blue-100 dark:bg-blue-950 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
               <Printer className="w-4 h-4" />
             </div>
-            <div className="font-bold text-xs text-slate-900 dark:text-white">Print Voter Slip</div>
-            <div className="text-[10px] text-slate-400 mt-0.5">Individual / Family</div>
+            <div className="font-bold text-xs text-slate-900 dark:text-white">{ui("Print Voter Slip")}</div>
+            <div className="text-[10px] text-slate-400 mt-0.5">{ui("Individual / Family")}</div>
           </div>
 
           {/* 9. Slip on WhatsApp */}
@@ -1832,32 +1839,32 @@ export function VoterProfileDetailView({
             <div className="w-9 h-9 mx-auto rounded-xl bg-indigo-100 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
               <QrCode className="w-4 h-4" />
             </div>
-            <div className="font-bold text-xs text-slate-900 dark:text-white">Slip on WhatsApp</div>
-            <div className="text-[10px] text-slate-400 mt-0.5">Family / Text / Image</div>
+            <div className="font-bold text-xs text-slate-900 dark:text-white">{ui("Slip on WhatsApp")}</div>
+            <div className="text-[10px] text-slate-400 mt-0.5">{ui("Family / Text / Image")}</div>
           </div>
 
           {/* 10. Booth on WhatsApp (Highlighted in warm yellow as shown in screenshot) */}
           <div
-            onClick={() => showToast("success", "Booth Directions", `Dispatched Google Maps polling booth location to ${primaryPhone}`)}
+            onClick={() => showToast("success", ui("Booth Directions"), ui("Dispatched Google Maps polling booth location to") + " " + String(primaryPhone))}
             className="p-3.5 rounded-2xl border-2 border-amber-300 dark:border-amber-600/80 bg-amber-50/80 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-950/60 transition cursor-pointer text-center group shadow-xs"
           >
             <div className="w-9 h-9 mx-auto rounded-xl bg-amber-500 text-white flex items-center justify-center mb-2 group-hover:scale-105 transition-transform shadow-xs">
               <MapPin className="w-4 h-4" />
             </div>
-            <div className="font-black text-xs text-amber-950 dark:text-amber-200">Booth on WhatsApp</div>
-            <div className="text-[10px] text-amber-800 dark:text-amber-300 mt-0.5 font-medium">Map &amp; directions</div>
+            <div className="font-black text-xs text-amber-950 dark:text-amber-200">{ui("Booth on WhatsApp")}</div>
+            <div className="text-[10px] text-amber-800 dark:text-amber-300 mt-0.5 font-medium">{ui("Map & directions")}</div>
           </div>
 
           {/* 11. Share Profile */}
           <div
-            onClick={() => showToast("info", "Share Profile", "Secure encrypted voter snapshot link generated.")}
+            onClick={() => showToast("info", ui("Share Profile"), ui("Secure encrypted voter snapshot link generated."))}
             className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-cyan-400 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 transition cursor-pointer text-center group"
           >
             <div className="w-9 h-9 mx-auto rounded-xl bg-cyan-100 dark:bg-cyan-950 text-cyan-600 dark:text-cyan-400 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
               <Share2 className="w-4 h-4" />
             </div>
-            <div className="font-bold text-xs text-slate-900 dark:text-white">Share Profile</div>
-            <div className="text-[10px] text-slate-400 mt-0.5">Secure summary</div>
+            <div className="font-bold text-xs text-slate-900 dark:text-white">{ui("Share Profile")}</div>
+            <div className="text-[10px] text-slate-400 mt-0.5">{ui("Secure summary")}</div>
           </div>
 
           {/* 12. View History */}
@@ -1868,8 +1875,8 @@ export function VoterProfileDetailView({
             <div className="w-9 h-9 mx-auto rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
               <Clock className="w-4 h-4" />
             </div>
-            <div className="font-bold text-xs text-slate-900 dark:text-white">View History</div>
-            <div className="text-[10px] text-slate-400 mt-0.5">Audit timeline</div>
+            <div className="font-bold text-xs text-slate-900 dark:text-white">{ui("View History")}</div>
+            <div className="text-[10px] text-slate-400 mt-0.5">{ui("Audit timeline")}</div>
           </div>
         </div>
       </div>
@@ -1885,10 +1892,10 @@ export function VoterProfileDetailView({
             </div>
             <div>
               <h3 className="font-black text-slate-900 dark:text-white text-base">
-                Basic &amp; Personal Identification
+                {ui("Basic & Personal Identification")}
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Official Electoral Commission roll identification and civil credentials
+                {ui("Official Electoral Commission roll identification and civil credentials")}
               </p>
             </div>
           </div>
@@ -1897,7 +1904,7 @@ export function VoterProfileDetailView({
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 text-slate-700 dark:text-slate-200 text-xs font-bold transition shadow-2xs cursor-pointer"
           >
             <Edit3 className="w-3.5 h-3.5" />
-            <span>Edit Information</span>
+            <span>{ui("Edit Information")}</span>
           </button>
         </div>
 
@@ -1905,36 +1912,36 @@ export function VoterProfileDetailView({
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 text-xs">
           {/* Card 1: Full Name */}
           <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
-            <span className="text-[11px] font-medium text-slate-400 block mb-1">Full Name (ECI Roll):</span>
+            <span className="text-[11px] font-medium text-slate-400 block mb-1">{ui("Full Name (ECI Roll):")}</span>
             <span className="font-black text-slate-900 dark:text-white text-sm">{voter.fullName}</span>
           </div>
 
           {/* Card 2: Father's / Relation Name */}
           <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
-            <span className="text-[11px] font-medium text-slate-400 block mb-1">Father's Name:</span>
-            <span className="font-black text-slate-900 dark:text-white text-sm">{voter.relativeName || "Santosh Deshmukh"}</span>
+            <span className="text-[11px] font-medium text-slate-400 block mb-1">{ui("Father's Name:")}</span>
+            <span className="font-black text-slate-900 dark:text-white text-sm">{voter.relativeName || ui("Santosh Deshmukh")}</span>
           </div>
 
           {/* Card 3: Gender & Blood Group */}
           <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
-            <span className="text-[11px] font-medium text-slate-400 block mb-1">Gender &amp; Blood Group:</span>
+            <span className="text-[11px] font-medium text-slate-400 block mb-1">{ui("Gender & Blood Group:")}</span>
             <span className="font-black text-slate-900 dark:text-white text-sm uppercase">
-              {voter.gender} • Blood Group: {voter.bloodGroup || "A+"}
+              {voter.gender} {ui("• Blood Group:")} {voter.bloodGroup || "A+"}
             </span>
           </div>
 
           {/* Card 4: Date of Birth & Age */}
           <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
-            <span className="text-[11px] font-medium text-slate-400 block mb-1">Date of Birth &amp; Age:</span>
+            <span className="text-[11px] font-medium text-slate-400 block mb-1">{ui("Date of Birth & Age:")}</span>
             <span className="font-black text-slate-900 dark:text-white text-sm">
-              {voter.dob || "2003-03-11"} ({voter.age} Years)
+              {voter.dob || "2003-03-11"} ({voter.age} {ui("Years)")}
             </span>
           </div>
 
           {/* Card 5: Primary Mobile Number */}
           <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 flex items-center justify-between">
             <div>
-              <span className="text-[11px] font-medium text-slate-400 block mb-1">Primary Mobile Number:</span>
+              <span className="text-[11px] font-medium text-slate-400 block mb-1">{ui("Primary Mobile Number:")}</span>
               <span className="font-mono font-black text-blue-600 dark:text-blue-400 text-sm">{primaryPhone}</span>
             </div>
             <button
@@ -1947,20 +1954,20 @@ export function VoterProfileDetailView({
 
           {/* Card 6: Alternate Contact */}
           <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
-            <span className="text-[11px] font-medium text-slate-400 block mb-1">Alternate Contact Number:</span>
+            <span className="text-[11px] font-medium text-slate-400 block mb-1">{ui("Alternate Contact Number:")}</span>
             <span className="font-mono font-black text-slate-800 dark:text-slate-200 text-sm">{alternatePhone}</span>
           </div>
 
           {/* Card 7: Email Address */}
           <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
-            <span className="text-[11px] font-medium text-slate-400 block mb-1">Email Address:</span>
+            <span className="text-[11px] font-medium text-slate-400 block mb-1">{ui("Email Address:")}</span>
             <span className="font-semibold text-slate-800 dark:text-slate-200 text-xs truncate block">{emailAddr}</span>
           </div>
 
           {/* Card 8: EPIC / Voter ID Number */}
           <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 flex items-center justify-between">
             <div>
-              <span className="text-[11px] font-medium text-slate-400 block mb-1">EPIC / Voter ID Number:</span>
+              <span className="text-[11px] font-medium text-slate-400 block mb-1">{ui("EPIC / Voter ID Number:")}</span>
               <span className="font-mono font-black text-slate-900 dark:text-white text-sm">{voter.epicNumber}</span>
             </div>
             <button
@@ -1974,7 +1981,7 @@ export function VoterProfileDetailView({
           {/* Card 9: Aadhaar (Masked with Reveal Toggle) */}
           <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 flex items-center justify-between">
             <div>
-              <span className="text-[11px] font-medium text-slate-400 block mb-1">Aadhaar (Masked):</span>
+              <span className="text-[11px] font-medium text-slate-400 block mb-1">{ui("Aadhaar (Masked):")}</span>
               <span className="font-mono font-black text-slate-800 dark:text-slate-200 text-sm">
                 <Lock className="w-3 h-3 inline mr-1 text-slate-400" />
                 {showAadhaar ? "4829 1042 8812" : "•••• •••• 8812"}
@@ -1985,17 +1992,17 @@ export function VoterProfileDetailView({
               className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
             >
               {showAadhaar ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
-              <span>{showAadhaar ? "Hide" : "Reveal"}</span>
+              <span>{showAadhaar ? ui("Hide") : ui("Reveal")}</span>
             </button>
           </div>
 
           {/* Card 10: PAN Card (Masked with Reveal Toggle) */}
           <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 flex items-center justify-between">
             <div>
-              <span className="text-[11px] font-medium text-slate-400 block mb-1">PAN Card (Masked):</span>
+              <span className="text-[11px] font-medium text-slate-400 block mb-1">{ui("PAN Card (Masked):")}</span>
               <span className="font-mono font-black text-slate-800 dark:text-slate-200 text-sm">
                 <Lock className="w-3 h-3 inline mr-1 text-slate-400" />
-                {showPan ? "ABCDE4921K" : "•••••492K"}
+                {showPan ? ui("ABCDE4921K") : "•••••492K"}
               </span>
             </div>
             <button
@@ -2003,23 +2010,23 @@ export function VoterProfileDetailView({
               className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
             >
               {showPan ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
-              <span>{showPan ? "Hide" : "Reveal"}</span>
+              <span>{showPan ? ui("Hide") : ui("Reveal")}</span>
             </button>
           </div>
 
           {/* Card 11: Education / Qualification */}
           <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
-            <span className="text-[11px] font-medium text-slate-400 block mb-1">Education / Qualification:</span>
+            <span className="text-[11px] font-medium text-slate-400 block mb-1">{ui("Education / Qualification:")}</span>
             <span className="font-black text-slate-900 dark:text-white text-sm">
-              {voter.qualification || "Undergraduate"}
+              {voter.qualification || ui("Undergraduate")}
             </span>
           </div>
 
           {/* Card 12: Caste Cluster */}
           <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
-            <span className="text-[11px] font-medium text-slate-400 block mb-1">Caste Cluster:</span>
+            <span className="text-[11px] font-medium text-slate-400 block mb-1">{ui("Caste Cluster:")}</span>
             <span className="font-black text-slate-900 dark:text-white text-sm">
-              {voter.caste || "Maratha"}
+              {voter.caste || ui("Maratha")}
             </span>
           </div>
         </div>
@@ -2036,10 +2043,10 @@ export function VoterProfileDetailView({
             </div>
             <div>
               <h3 className="font-black text-slate-900 dark:text-white text-base">
-                Address &amp; Polling Station Coordinates
+                {ui("Address & Polling Station Coordinates")}
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Residential address, administrative ward boundaries, and verified polling location
+                {ui("Residential address, administrative ward boundaries, and verified polling location")}
               </p>
             </div>
           </div>
@@ -2049,14 +2056,14 @@ export function VoterProfileDetailView({
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold transition shadow-2xs cursor-pointer"
             >
               <MapPin className="w-3.5 h-3.5 text-blue-500" />
-              <span>View on Map</span>
+              <span>{ui("View on Map")}</span>
             </button>
             <button
-              onClick={() => showToast("success", "Share Location", "Dispatched Google Maps location via WhatsApp.")}
+              onClick={() => showToast("success", ui("Share Location"), ui("Dispatched Google Maps location via WhatsApp."))}
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold transition shadow-2xs cursor-pointer"
             >
               <Share2 className="w-3.5 h-3.5" />
-              <span>Share Location</span>
+              <span>{ui("Share Location")}</span>
             </button>
           </div>
         </div>
@@ -2066,25 +2073,25 @@ export function VoterProfileDetailView({
           <div className="p-5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-3">
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 pb-2">
               <span className="font-black text-xs uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                Residential Registration
+                {ui("Residential Registration")}
               </span>
-              <span className="text-xs font-bold text-slate-500">House No: {voter.houseNo || "Flat 402"}</span>
+              <span className="text-xs font-bold text-slate-500">{ui("House No:")} {voter.houseNo || ui("Flat 402")}</span>
             </div>
             <div>
-              <span className="text-[11px] text-slate-400 block mb-0.5">Full Residential Address:</span>
+              <span className="text-[11px] text-slate-400 block mb-0.5">{ui("Full Residential Address:")}</span>
               <p className="font-extrabold text-slate-900 dark:text-white text-sm">
-                {voter.address || "Flat 402, Shiv Plaza, Kasba Peth, Pune 411011"}
+                {voter.address || ui("Flat 402, Shiv Plaza, Kasba Peth, Pune 411011")}
               </p>
             </div>
             <div className="grid grid-cols-2 gap-3 pt-2">
               <div>
-                <span className="text-[11px] text-slate-400 block">Prabhaag:</span>
-                <span className="font-bold text-slate-800 dark:text-slate-200 text-xs">{voter.prabhaag || "Prabhaag 12"}</span>
+                <span className="text-[11px] text-slate-400 block">{ui("Prabhaag:")}</span>
+                <span className="font-bold text-slate-800 dark:text-slate-200 text-xs">{voter.prabhaag || ui("Prabhaag 12")}</span>
               </div>
               <div>
-                <span className="text-[11px] text-slate-400 block">Assembly Segment:</span>
+                <span className="text-[11px] text-slate-400 block">{ui("Assembly Segment:")}</span>
                 <span className="font-bold text-slate-800 dark:text-slate-200 text-xs">
-                  {voter.assemblySegment || "215 - Kasba Peth"}
+                  {voter.assemblySegment || ui("215 - Kasba Peth")}
                 </span>
               </div>
             </div>
@@ -2095,24 +2102,24 @@ export function VoterProfileDetailView({
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 pb-2">
               <span className="font-black text-xs uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                 <Building2 className="w-3.5 h-3.5 text-blue-500" />
-                Assigned Polling Centre
+                {ui("Assigned Polling Centre")}
               </span>
               <span className="px-2 py-0.5 rounded-lg text-xs font-black bg-blue-600 text-white font-mono">
-                Booth #{boothNumber}
+                {ui("Booth #")}{boothNumber}
               </span>
             </div>
             <div>
-              <span className="text-[11px] text-slate-400 block mb-0.5">Polling Station &amp; Hall:</span>
+              <span className="text-[11px] text-slate-400 block mb-0.5">{ui("Polling Station & Hall:")}</span>
               <p className="font-extrabold text-slate-900 dark:text-white text-sm">
                 {pollingStation}
               </p>
               <p className="text-[11px] text-slate-500 mt-0.5">
-                Navbharat High School Ground Floor, Hall No 4, Kothrud Depot Road, Pune 411038
+                {ui("Navbharat High School Ground Floor, Hall No 4, Kothrud Depot Road, Pune 411038")}
               </p>
             </div>
             <div className="pt-2 flex items-center justify-between border-t border-slate-200 dark:border-slate-700">
               <span className="text-[11px] font-mono text-slate-500">
-                GPS Coordinates: 18.5089° N, 73.8152° E
+                {ui("GPS Coordinates: 18.5089° N, 73.8152° E")}
               </span>
               <a
                 href="https://maps.google.com/?q=18.5089,73.8152"
@@ -2120,7 +2127,7 @@ export function VoterProfileDetailView({
                 rel="noreferrer"
                 className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline"
               >
-                <span>Open in Maps</span>
+                <span>{ui("Open in Maps")}</span>
                 <ExternalLink className="w-3 h-3" />
               </a>
             </div>
@@ -2139,22 +2146,22 @@ export function VoterProfileDetailView({
             </div>
             <div>
               <h3 className="font-black text-slate-900 dark:text-white text-base">
-                Election &amp; Electoral Roll Information
+                {ui("Election & Electoral Roll Information")}
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Official booth classification, slip generation history, and verified turnout tracking
+                {ui("Official booth classification, slip generation history, and verified turnout tracking")}
               </p>
             </div>
           </div>
           <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
-            Final Roll Publication: Verified
+            {ui("Final Roll Publication: Verified")}
           </span>
         </div>
 
         {/* Historical Turnout Track Record (5 Elections row) */}
         <div className="space-y-2 pt-2">
           <h4 className="font-extrabold text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">
-            Historical Turnout Track Record
+            {ui("Historical Turnout Track Record")}
           </h4>
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-center text-xs">
             {[
@@ -2168,11 +2175,11 @@ export function VoterProfileDetailView({
                 key={elec.year}
                 className="p-3 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-1"
               >
-                <div className="font-bold text-slate-800 dark:text-slate-200 text-[11px]">{elec.year}</div>
+                <div className="font-bold text-slate-800 dark:text-slate-200 text-[11px]">{ui(elec.year)}</div>
                 <span className="inline-block px-2 py-0.5 rounded-md text-[10px] font-black bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                  {elec.status}
+                  {ui(elec.status)}
                 </span>
-                <div className="text-[10px] text-slate-400">{elec.date}</div>
+                <div className="text-[10px] text-slate-400">{ui(elec.date)}</div>
               </div>
             ))}
           </div>
@@ -2198,7 +2205,7 @@ export function VoterProfileDetailView({
             <div className="space-y-2.5 pt-2">
               <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-400">
                 <span className="w-2.5 h-2.5 rounded-full border-2 border-slate-400 inline-block" />
-                <span>ELECTION-DAY VOTING STATUS AUDIT LOG ({auditEntries.length} EVENTS)</span>
+                <span>{ui("ELECTION-DAY VOTING STATUS AUDIT LOG (")}{auditEntries.length} {ui("EVENTS)")}</span>
               </div>
               <div className="space-y-2">
                 {auditEntries.map((ev) => (
@@ -2209,23 +2216,23 @@ export function VoterProfileDetailView({
                     <div className="space-y-0.5">
                       <div className="font-bold text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
                         <span>
-                          Status changed: {ev.previousStatus} &rarr; {ev.newStatus}
+                          {ui("Status changed:")} {ev.previousStatus} {ui("→")} {ev.newStatus}
                         </span>
                         <span className="font-normal text-[11px] text-slate-400">
                           {ev.timestamp}
                         </span>
                       </div>
                       <div className="text-[11px] text-slate-600 dark:text-slate-400">
-                        Updated by {ev.updatedBy} (ID: {ev.userId}) &bull; Booth #{boothNumber}
+                        {ui("Updated by")} {ev.updatedBy} {ui("(ID:")} {ev.userId}{ui(") • Booth #")}{boothNumber}
                       </div>
                       {ev.reason && (
                         <div className="text-[11px] font-semibold text-amber-700 dark:text-amber-400">
-                          Correction Justification: {ev.reason}
+                          {ui("Correction Justification:")} {ev.reason}
                         </div>
                       )}
                     </div>
                     <span className="px-2.5 py-0.5 rounded-md text-[10px] font-bold bg-slate-200/70 dark:bg-slate-800 text-slate-700 dark:text-slate-300 shrink-0">
-                      Audited
+                      {ui("Audited")}
                     </span>
                   </div>
                 ))}
@@ -2246,10 +2253,10 @@ export function VoterProfileDetailView({
             </div>
             <div>
               <h3 className="font-black text-slate-900 dark:text-white text-base">
-                Occupation, Profile &amp; Welfare Schemes
+                {ui("Occupation, Profile & Welfare Schemes")}
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Socio-economic tier, employment background, and government beneficiary records
+                {ui("Socio-economic tier, employment background, and government beneficiary records")}
               </p>
             </div>
           </div>
@@ -2258,24 +2265,24 @@ export function VoterProfileDetailView({
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 text-slate-700 dark:text-slate-200 text-xs font-bold transition shadow-2xs cursor-pointer"
           >
             <Edit3 className="w-3.5 h-3.5" />
-            <span>Edit Profile</span>
+            <span>{ui("Edit Profile")}</span>
           </button>
         </div>
 
         {/* 3 Socio-Economic Attributes (Communication Preference removed per specification) */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 text-xs">
           <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
-            <span className="text-[11px] font-medium text-slate-400 block mb-1">Primary Occupation:</span>
-            <span className="font-black text-slate-900 dark:text-white text-sm">{voter.occupation || "Student"}</span>
+            <span className="text-[11px] font-medium text-slate-400 block mb-1">{ui("Primary Occupation:")}</span>
+            <span className="font-black text-slate-900 dark:text-white text-sm">{voter.occupation || ui("Student")}</span>
           </div>
 
           <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
-            <span className="text-[11px] font-medium text-slate-400 block mb-1">Employment Status:</span>
+            <span className="text-[11px] font-medium text-slate-400 block mb-1">{ui("Employment Status:")}</span>
             <span className="font-black text-slate-900 dark:text-white text-sm">{employmentStatus}</span>
           </div>
 
           <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
-            <span className="text-[11px] font-medium text-slate-400 block mb-1">Estimated Income Tier:</span>
+            <span className="text-[11px] font-medium text-slate-400 block mb-1">{ui("Estimated Income Tier:")}</span>
             <span className="font-black text-blue-600 dark:text-blue-400 text-sm">{incomeTier}</span>
           </div>
         </div>
@@ -2283,7 +2290,7 @@ export function VoterProfileDetailView({
         {/* Government Welfare Schemes Pill Row */}
         <div className="space-y-2 pt-1">
           <span className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
-            Availing Government Welfare Schemes:
+            {ui("Availing Government Welfare Schemes:")}
           </span>
           <div className="flex items-center gap-2 flex-wrap">
             {welfareSchemes.length > 0 ? (
@@ -2297,7 +2304,7 @@ export function VoterProfileDetailView({
                 </span>
               ))
             ) : (
-              <span className="text-xs text-slate-400 italic">No government welfare schemes recorded.</span>
+              <span className="text-xs text-slate-400 italic">{ui("No government welfare schemes recorded.")}</span>
             )}
           </div>
         </div>
@@ -2315,35 +2322,35 @@ export function VoterProfileDetailView({
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="font-black text-slate-900 dark:text-white text-base">
-                  Community &amp; Local Stakeholder Groups
+                  {ui("Community & Local Stakeholder Groups")}
                 </h3>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
-                  {electorStatus || "Not Disclosed"}
+                  {electorStatus || ui("Not Disclosed")}
                 </span>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Voluntary and verified stakeholder memberships across agricultural, cooperative, trade, and grassroots collectives.
+                {ui("Voluntary and verified stakeholder memberships across agricultural, cooperative, trade, and grassroots collectives.")}
               </p>
             </div>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
             <button
-              onClick={() => showToast("info", "Not Associated", "Elector recorded as Not Associated.")}
+              onClick={() => showToast("info", ui("Not Associated"), ui("Elector recorded as Not Associated."))}
               className="px-2.5 py-1 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
             >
-              Not Associated
+              {ui("Not Associated")}
             </button>
             <button
-              onClick={() => showToast("info", "Not Disclosed", "Recorded as Not Disclosed.")}
+              onClick={() => showToast("info", ui("Not Disclosed"), ui("Recorded as Not Disclosed."))}
               className="px-2.5 py-1 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
             >
-              Not Disclosed
+              {ui("Not Disclosed")}
             </button>
             <button
-              onClick={() => showToast("info", "Assign Group", "Community group assigner ready.")}
+              onClick={() => showToast("info", ui("Assign Group"), ui("Community group assigner ready."))}
               className="px-3 py-1 text-xs font-bold rounded-lg bg-teal-600 hover:bg-teal-700 text-white cursor-pointer"
             >
-              + Assign Group
+              {ui("+ Assign Group")}
             </button>
           </div>
         </div>
@@ -2352,7 +2359,7 @@ export function VoterProfileDetailView({
         <div className="p-3 rounded-2xl bg-teal-50/50 dark:bg-teal-950/20 border border-teal-200/60 dark:border-teal-900/40 text-xs text-teal-900 dark:text-teal-200 flex items-start gap-2">
           <Shield className="w-4 h-4 text-teal-600 shrink-0 mt-0.5" />
           <p>
-            <strong>Privacy &amp; Voluntary Declaration Policy:</strong> All community associations must be voluntarily declared or directly validated. Group membership is strictly never inferred from elector name, caste, religion, address, or other personal characteristics.
+            <strong>{ui("Privacy & Voluntary Declaration Policy:")}</strong> {ui("All community associations must be voluntarily declared or directly validated. Group membership is strictly never inferred from elector name, caste, religion, address, or other personal characteristics.")}
           </p>
         </div>
 
@@ -2373,10 +2380,10 @@ export function VoterProfileDetailView({
                   </span>
                 </div>
                 <div className="text-[11px] text-slate-600 dark:text-slate-400">
-                  Designation: <span className="font-semibold text-slate-800 dark:text-slate-200">{alloc.designation}</span>
+                  {ui("Designation:")} <span className="font-semibold text-slate-800 dark:text-slate-200">{alloc.designation}</span>
                 </div>
                 <div className="text-[10px] text-slate-400">
-                  Category: {alloc.category} • Locality: {alloc.villageOrLocality}
+                  {ui("Category:")} {alloc.category} {ui("• Locality:")} {alloc.villageOrLocality}
                 </div>
               </div>
             ))}
@@ -2387,17 +2394,17 @@ export function VoterProfileDetailView({
               <Users className="w-6 h-6" />
             </div>
             <h4 className="font-extrabold text-slate-800 dark:text-slate-200 text-sm">
-              No Voluntary Association Disclosed
+              {ui("No Voluntary Association Disclosed")}
             </h4>
             <p className="text-xs text-slate-500 max-w-md mx-auto">
-              The elector opted not to disclose community or stakeholder affiliations during survey intake.
+              {ui("The elector opted not to disclose community or stakeholder affiliations during survey intake.")}
             </p>
             <button
-              onClick={() => showToast("info", "Assign Association", "Opening voluntary association picker...")}
+              onClick={() => showToast("info", ui("Assign Association"), ui("Opening voluntary association picker..."))}
               className="px-4 py-2 rounded-xl text-xs font-bold bg-teal-600 hover:bg-teal-700 text-white cursor-pointer shadow-xs inline-flex items-center gap-1.5"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>Assign First Group Association</span>
+              <span>{ui("Assign First Group Association")}</span>
             </button>
           </div>
         )}
@@ -2414,15 +2421,15 @@ export function VoterProfileDetailView({
             </div>
             <div>
               <h3 className="font-black text-slate-900 dark:text-white text-base">
-                Political Interest
+                {ui("Political Interest")}
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Surveyor-verified political leaning
+                {ui("Surveyor-verified political leaning")}
               </p>
             </div>
           </div>
           <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-            Role Restricted Data
+            {ui("Role Restricted Data")}
           </span>
         </div>
 
@@ -2430,14 +2437,14 @@ export function VoterProfileDetailView({
         <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300 flex items-start gap-2">
           <AlertCircle className="w-4 h-4 text-blue-500 shrink-0 mt-0.5" />
           <p>
-            <strong>Permissions Notice:</strong> Sensitive political information is strictly restricted under candidate administration permissions. Political orientation is recorded only from explicit field survey interactions and is never automatically inferred from personal data.
+            <strong>{ui("Permissions Notice:")}</strong> {ui("Sensitive political information is strictly restricted under candidate administration permissions. Political orientation is recorded only from explicit field survey interactions and is never automatically inferred from personal data.")}
           </p>
         </div>
 
         {/* Segmented Leaning Buttons (5 Orientation Options + Master Sync) */}
         <div className="space-y-2">
           <label className="font-bold text-xs text-slate-700 dark:text-slate-300 block">
-            Classify Political Orientation (Admin / Surveyor Control)
+            {ui("Classify Political Orientation (Admin / Surveyor Control)")}
           </label>
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs font-bold">
             {(masterPoliticalOptions.length > 0
@@ -2466,7 +2473,7 @@ export function VoterProfileDetailView({
                   onClick={() => {
                     setPoliticalLeaning(mappedId);
                     onVoterUpdated?.({ id: voter.id, politicalLeaning: mappedId });
-                    showToast("info", "Classification Updated", `Set to ${label}`);
+                    showToast("info", ui("Classification Updated"), ui("Set to") + " " + String(label));
                   }}
                   className={`py-2 px-3 rounded-xl border text-center transition cursor-pointer ${
                     politicalLeaning === mappedId
@@ -2493,16 +2500,16 @@ export function VoterProfileDetailView({
             </div>
             <div>
               <h3 className="font-black text-slate-900 dark:text-white text-base">
-                {savedFamily ? "Family & Household Linkage" : "Possible household matches"} ({familyMembers?.length ?? 1})
+                {savedFamily ? ui("Family & Household Linkage") : ui("Possible household matches")} ({familyMembers?.length ?? 1})
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                {savedFamily ? "Saved household members" : "Matching booth, address and surname"}
+                {savedFamily ? ui("Saved household members") : ui("Matching booth, address and surname")}
               </p>
             </div>
           </div>
           <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-blue-50 dark:bg-blue-950 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
-            Head of Family:{" "}
-            {familyMembers?.find((m) => m.familyHead)?.name || "Unassigned"}
+            {ui("Head of Family:")}{" "}
+            {familyMembers?.find((m) => m.familyHead)?.name || ui("Unassigned")}
           </span>
         </div>
 
@@ -2536,10 +2543,10 @@ export function VoterProfileDetailView({
                   </span>
                 </div>
                 <div className="text-[11px] font-mono text-slate-500 mt-1">
-                  EPIC: {mem.epic} • Sr #{mem.sr}
+                  {ui("EPIC:")} {mem.epic} {ui("• Sr #")}{mem.sr}
                 </div>
                 <div className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-                  {mem.age || "—"} Yrs • {mem.gender} • Booth #{mem.booth}
+                  {mem.age || "—"} {ui("Yrs •")} {mem.gender} {ui("• Booth #")}{mem.booth}
                 </div>
               </div>
               <div className="pt-2 border-t border-slate-200 dark:border-slate-700 flex items-center justify-between">
@@ -2549,12 +2556,12 @@ export function VoterProfileDetailView({
                     if (mem.id && onSelectFamilyMember) {
                       onSelectFamilyMember(mem.id);
                     } else {
-                      showToast("info", "Family Member", `Opening profile for ${mem.name}...`);
+                      showToast("info", ui("Family Member"), ui("Opening profile for") + " " + String(mem.name) + "...");
                     }
                   }}
                   className="font-bold text-xs text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
                 >
-                  Open Profile &gt;
+                  {ui("Open Profile >")}
                 </button>
               </div>
             </div>
@@ -2573,10 +2580,10 @@ export function VoterProfileDetailView({
             </div>
             <div>
               <h3 className="font-black text-slate-900 dark:text-white text-base">
-                Field Survey History (2 Records)
+                {ui("Field Survey History (2 Records)")}
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Door-to-door feedback, issue intake, and candidate sentiment tracking
+                {ui("Door-to-door feedback, issue intake, and candidate sentiment tracking")}
               </p>
             </div>
           </div>
@@ -2585,7 +2592,7 @@ export function VoterProfileDetailView({
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#1D61E0] hover:bg-blue-700 text-white text-xs font-bold transition shadow-xs cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>Conduct New Survey</span>
+            <span>{ui("Conduct New Survey")}</span>
           </button>
         </div>
 
@@ -2595,7 +2602,7 @@ export function VoterProfileDetailView({
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <span className="font-black text-sm text-slate-900 dark:text-white">
-                    Surveyor: {sr.surveyor}
+                    {ui("Surveyor:")} {sr.surveyor}
                   </span>
                   <span
                     className={`px-2 py-0.5 rounded-md text-[10px] font-black ${
@@ -2611,11 +2618,11 @@ export function VoterProfileDetailView({
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                 <div>
-                  <span className="text-slate-400 block mb-0.5">Key Observation / Status:</span>
+                  <span className="text-slate-400 block mb-0.5">{ui("Key Observation / Status:")}</span>
                   <p className="font-bold text-slate-800 dark:text-slate-200">{sr.grievance}</p>
                 </div>
                 <div>
-                  <span className="text-slate-400 block mb-0.5">Opinion on Candidate:</span>
+                  <span className="text-slate-400 block mb-0.5">{ui("Opinion on Candidate:")}</span>
                   <p className="font-bold text-slate-800 dark:text-slate-200">{sr.opinion}</p>
                 </div>
               </div>
@@ -2639,19 +2646,19 @@ export function VoterProfileDetailView({
             </div>
             <div>
               <h3 className="font-black text-slate-900 dark:text-white text-base">
-                Office Interaction &amp; Visit History (2 Visits)
+                {ui("Office Interaction & Visit History (2 Visits)")}
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                In-person visits to constituency office, representations, and discussions
+                {ui("In-person visits to constituency office, representations, and discussions")}
               </p>
             </div>
           </div>
           <button
-            onClick={() => showToast("info", "Add Office Visit", "Office visitor logger initialized.")}
+            onClick={() => showToast("info", ui("Add Office Visit"), ui("Office visitor logger initialized."))}
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold transition shadow-xs cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>Add Office Visit</span>
+            <span>{ui("Add Office Visit")}</span>
           </button>
         </div>
 
@@ -2660,19 +2667,19 @@ export function VoterProfileDetailView({
           <div className="p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-2">
             <div className="flex items-center justify-between">
               <span className="font-black text-sm text-slate-900 dark:text-white">
-                Grievance Follow-up &amp; PM Awas Yojana verification
+                {ui("Grievance Follow-up & PM Awas Yojana verification")}
               </span>
-              <span className="font-mono text-slate-400 text-[11px]">2024-04-02 11:30 AM</span>
+              <span className="font-mono text-slate-400 text-[11px]">{ui("2024-04-02 11:30 AM")}</span>
             </div>
             <p className="text-slate-700 dark:text-slate-300">
-              Discussed water pressure issue resolution and verified PM Awas subsidy acknowledgment documents.
+              {ui("Discussed water pressure issue resolution and verified PM Awas subsidy acknowledgment documents.")}
             </p>
             <div className="pt-2 border-t border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between text-[11px]">
               <span className="text-slate-500">
-                Staff In-Charge: <strong>Rohit Shinde (Constituency Office Secretary)</strong>
+                {ui("Staff In-Charge:")} <strong>{ui("Rohit Shinde (Constituency Office Secretary)")}</strong>
               </span>
               <span className="text-amber-600 dark:text-amber-400 font-bold">
-                Follow-up Scheduled: 2024-04-18
+                {ui("Follow-up Scheduled: 2024-04-18")}
               </span>
             </div>
           </div>
@@ -2681,18 +2688,18 @@ export function VoterProfileDetailView({
           <div className="p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-2">
             <div className="flex items-center justify-between">
               <span className="font-black text-sm text-slate-900 dark:text-white">
-                Voter Roll correction acknowledgment &amp; Senior Citizen ID submission
+                {ui("Voter Roll correction acknowledgment & Senior Citizen ID submission")}
               </span>
-              <span className="font-mono text-slate-400 text-[11px]">2024-01-22 04:00 PM</span>
+              <span className="font-mono text-slate-400 text-[11px]">{ui("2024-01-22 04:00 PM")}</span>
             </div>
             <p className="text-slate-700 dark:text-slate-300">
-              Provided application slip for Form 8 address correction. Reassurance given on booth mapping.
+              {ui("Provided application slip for Form 8 address correction. Reassurance given on booth mapping.")}
             </p>
             <div className="pt-2 border-t border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between text-[11px]">
               <span className="text-slate-500">
-                Staff In-Charge: <strong>Priyanka Deshmukh (Public Relations Desk)</strong>
+                {ui("Staff In-Charge:")} <strong>{ui("Priyanka Deshmukh (Public Relations Desk)")}</strong>
               </span>
-              <span className="text-slate-400">Follow-up Scheduled: 2024-02-10</span>
+              <span className="text-slate-400">{ui("Follow-up Scheduled: 2024-02-10")}</span>
             </div>
           </div>
         </div>
@@ -2709,10 +2716,10 @@ export function VoterProfileDetailView({
             </div>
             <div>
               <h3 className="font-black text-slate-900 dark:text-white text-base">
-                Constituency Grievance Tickets ({voterTickets.length})
+                {ui("Constituency Grievance Tickets (")}{voterTickets.length})
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Civic issues, public works petitions, and resolution tracking
+                {ui("Civic issues, public works petitions, and resolution tracking")}
               </p>
             </div>
           </div>
@@ -2721,7 +2728,7 @@ export function VoterProfileDetailView({
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#1D61E0] hover:bg-blue-700 text-white text-xs font-bold transition shadow-xs cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>Create New Ticket</span>
+            <span>{ui("Create New Ticket")}</span>
           </button>
         </div>
 
@@ -2738,7 +2745,7 @@ export function VoterProfileDetailView({
                   </span>
                   <span className="font-mono text-slate-400 text-[11px]">{tkt.createdAt}</span>
                   <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300">
-                    {tkt.priority} PRIORITY
+                    {tkt.priority} {ui("PRIORITY")}
                   </span>
                 </div>
                 <span
@@ -2753,7 +2760,7 @@ export function VoterProfileDetailView({
               </div>
               <p className="text-slate-700 dark:text-slate-300">{tkt.description}</p>
               <div className="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[11px]">
-                <strong>{tkt.resolution ? "Resolution:" : "Assigned To:"}</strong>{" "}
+                <strong>{tkt.resolution ? ui("Resolution:") : ui("Assigned To:")}</strong>{" "}
                 {tkt.resolution || tkt.assignedTo}
               </div>
             </div>
@@ -2772,27 +2779,27 @@ export function VoterProfileDetailView({
             </div>
             <div>
               <h3 className="font-black text-slate-900 dark:text-white text-base">
-                Multi-Channel Outreach &amp; Communication History
+                {ui("Multi-Channel Outreach & Communication History")}
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Log of automated campaigns, WhatsApp deliveries, and telephonic engagements
+                {ui("Log of automated campaigns, WhatsApp deliveries, and telephonic engagements")}
               </p>
             </div>
           </div>
           <div className="flex items-center gap-2">
             <button
-              onClick={() => showToast("info", "Send WhatsApp", `Opening WhatsApp composer for ${primaryPhone}...`)}
+              onClick={() => showToast("info", ui("Send WhatsApp"), ui("Opening WhatsApp composer for") + " " + String(primaryPhone) + "...")}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-xs font-bold hover:bg-emerald-50 dark:hover:bg-emerald-950/40 cursor-pointer"
             >
               <MessageCircle className="w-3.5 h-3.5" />
-              <span>Send WhatsApp</span>
+              <span>{ui("Send WhatsApp")}</span>
             </button>
             <a
               href={`tel:${primaryPhone}`}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-blue-300 dark:border-blue-800 text-blue-700 dark:text-blue-300 text-xs font-bold hover:bg-blue-50 dark:hover:bg-blue-950/40 cursor-pointer"
             >
               <Phone className="w-3.5 h-3.5" />
-              <span>Call Voter</span>
+              <span>{ui("Call Voter")}</span>
             </a>
           </div>
         </div>
@@ -2803,17 +2810,17 @@ export function VoterProfileDetailView({
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <span className="px-2 py-0.5 rounded-md text-[10px] font-black bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 font-mono">
-                  WHATSAPP
+                  {ui("WHATSAPP")}
                 </span>
-                <span className="font-bold text-slate-900 dark:text-white">Voter Slip &amp; Polling Station Card</span>
+                <span className="font-bold text-slate-900 dark:text-white">{ui("Voter Slip & Polling Station Card")}</span>
               </div>
               <div className="flex items-center gap-2 text-[11px]">
-                <span className="text-emerald-600 font-black">DELIVERED</span>
-                <span className="text-slate-400 font-mono">2024-04-15 11:30 AM</span>
+                <span className="text-emerald-600 font-black">{ui("DELIVERED")}</span>
+                <span className="text-slate-400 font-mono">{ui("2024-04-15 11:30 AM")}</span>
               </div>
             </div>
             <p className="text-slate-600 dark:text-slate-300 text-[11px]">
-              Digital slip image sent with booth location and QR code link.
+              {ui("Digital slip image sent with booth location and QR code link.")}
             </p>
           </div>
 
@@ -2824,15 +2831,15 @@ export function VoterProfileDetailView({
                 <span className="px-2 py-0.5 rounded-md text-[10px] font-black bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 font-mono">
                   VOICE_CALL
                 </span>
-                <span className="font-bold text-slate-900 dark:text-white">Candidate Appeal by Adv. Vikram Patil</span>
+                <span className="font-bold text-slate-900 dark:text-white">{ui("Candidate Appeal by Adv. Vikram Patil")}</span>
               </div>
               <div className="flex items-center gap-2 text-[11px]">
-                <span className="text-blue-600 font-black">RESPONDED</span>
-                <span className="text-slate-400 font-mono">2024-04-12 06:15 PM</span>
+                <span className="text-blue-600 font-black">{ui("RESPONDED")}</span>
+                <span className="text-slate-400 font-mono">{ui("2024-04-12 06:15 PM")}</span>
               </div>
             </div>
             <p className="text-slate-600 dark:text-slate-300 text-[11px]">
-              Listened for 42s; selected '1' to confirm voting support.
+              {ui("Listened for 42s; selected '1' to confirm voting support.")}
             </p>
           </div>
 
@@ -2843,15 +2850,15 @@ export function VoterProfileDetailView({
                 <span className="px-2 py-0.5 rounded-md text-[10px] font-black bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 font-mono">
                   IN_PERSON
                 </span>
-                <span className="font-bold text-slate-900 dark:text-white">Door-to-Door Outreach Week 3</span>
+                <span className="font-bold text-slate-900 dark:text-white">{ui("Door-to-Door Outreach Week 3")}</span>
               </div>
               <div className="flex items-center gap-2 text-[11px]">
-                <span className="text-amber-600 font-black">RESPONDED</span>
-                <span className="text-slate-400 font-mono">2024-04-08 10:00 AM</span>
+                <span className="text-amber-600 font-black">{ui("RESPONDED")}</span>
+                <span className="text-slate-400 font-mono">{ui("2024-04-08 10:00 AM")}</span>
               </div>
             </div>
             <p className="text-slate-600 dark:text-slate-300 text-[11px]">
-              Brochure handed over by local booth team.
+              {ui("Brochure handed over by local booth team.")}
             </p>
           </div>
         </div>
@@ -2870,10 +2877,10 @@ export function VoterProfileDetailView({
             </div>
             <div>
               <h3 className="font-black text-slate-900 dark:text-white text-base">
-                Voter Classification &amp; Custom Segmentation Tags
+                {ui("Voter Classification & Custom Segmentation Tags")}
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Segment voters into targeted campaign broadcasts and specialized karyakarta squads
+                {ui("Segment voters into targeted campaign broadcasts and specialized karyakarta squads")}
               </p>
             </div>
           </div>
@@ -2882,14 +2889,14 @@ export function VoterProfileDetailView({
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold transition shadow-2xs cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>Add Custom Tag</span>
+            <span>{ui("Add Custom Tag")}</span>
           </button>
         </div>
 
         {/* Active Tags list */}
         <div className="space-y-1.5">
           <span className="text-[11px] font-black uppercase text-slate-400 tracking-wider">
-            Active Tags ({tags.length})
+            {ui("Active Tags (")}{tags.length})
           </span>
           <div className="flex items-center gap-2 flex-wrap pt-1">
             {tags.map((tag) => (
@@ -2902,7 +2909,7 @@ export function VoterProfileDetailView({
                   type="button"
                   onClick={() => handleRemoveTag(tag)}
                   className="hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer"
-                  title="Remove Tag"
+                  title={ui("Remove Tag")}
                 >
                   <X className="w-3 h-3" />
                 </button>
@@ -2916,7 +2923,7 @@ export function VoterProfileDetailView({
                   value={newTagInput}
                   onChange={(e) => setNewTagInput(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && handleAddTag()}
-                  placeholder="Type or select tag..."
+                  placeholder={ui("Type or select tag...")}
                   list="master-custom-tag-options"
                   className="text-xs bg-transparent outline-none px-1 w-36"
                   autoFocus
@@ -2927,7 +2934,7 @@ export function VoterProfileDetailView({
                   ))}
                 </datalist>
                 <button onClick={handleAddTag} className="text-emerald-600 font-bold text-xs cursor-pointer">
-                  Add
+                  {ui("Add")}
                 </button>
                 <button onClick={() => setIsAddingTag(false)} className="text-slate-400 cursor-pointer">
                   <X className="w-3 h-3" />
@@ -2949,10 +2956,10 @@ export function VoterProfileDetailView({
             </div>
             <div>
               <h3 className="font-black text-slate-900 dark:text-white text-base">
-                Chronological Activity &amp; Interaction Timeline
+                {ui("Chronological Activity & Interaction Timeline")}
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Complete audit trail of surveys, office visits, ticket updates, and messaging
+                {ui("Complete audit trail of surveys, office visits, ticket updates, and messaging")}
               </p>
             </div>
           </div>
@@ -2994,7 +3001,7 @@ export function VoterProfileDetailView({
                 </div>
                 <p className="text-slate-600 dark:text-slate-300">{item.description}</p>
                 <div className="text-[11px] text-slate-400 pt-1 border-t border-slate-200 dark:border-slate-700">
-                  Action performed by: <strong>{item.actor}</strong>
+                  {ui("Action performed by:")} <strong>{item.actor}</strong>
                 </div>
               </div>
             </div>
@@ -3006,19 +3013,19 @@ export function VoterProfileDetailView({
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <span className="font-black text-sm text-slate-900 dark:text-white">
-                    Digital Voter Slip Delivered via WhatsApp
+                    {ui("Digital Voter Slip Delivered via WhatsApp")}
                   </span>
                   <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 font-mono">
-                    SLIP
+                    {ui("SLIP")}
                   </span>
                 </div>
-                <span className="font-mono text-slate-400 text-[11px]">2024-04-15 11:30 AM</span>
+                <span className="font-mono text-slate-400 text-[11px]">{ui("2024-04-15 11:30 AM")}</span>
               </div>
               <p className="text-slate-600 dark:text-slate-300">
-                Official digital voter slip sent to {primaryPhone} with verified status.
+                {ui("Official digital voter slip sent to")} {primaryPhone} {ui("with verified status.")}
               </p>
               <div className="text-[11px] text-slate-400 pt-1 border-t border-slate-200 dark:border-slate-700">
-                Action performed by: <strong>WhatsApp Bot Dispatcher</strong>
+                {ui("Action performed by:")} <strong>{ui("WhatsApp Bot Dispatcher")}</strong>
               </div>
             </div>
           </div>
@@ -3030,19 +3037,19 @@ export function VoterProfileDetailView({
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <span className="font-black text-sm text-slate-900 dark:text-white">
-                    Door-to-Door Field Survey Completed
+                    {ui("Door-to-Door Field Survey Completed")}
                   </span>
                   <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300 font-mono">
-                    SURVEY
+                    {ui("SURVEY")}
                   </span>
                 </div>
-                <span className="font-mono text-slate-400 text-[11px]">2024-04-10 03:15 PM</span>
+                <span className="font-mono text-slate-400 text-[11px]">{ui("2024-04-10 03:15 PM")}</span>
               </div>
               <p className="text-slate-600 dark:text-slate-300">
-                Karyakarta recorded high intent to vote (10/10) and noted water pipeline grievance.
+                {ui("Karyakarta recorded high intent to vote (10/10) and noted water pipeline grievance.")}
               </p>
               <div className="text-[11px] text-slate-400 pt-1 border-t border-slate-200 dark:border-slate-700">
-                Action performed by: <strong>Ganesh Patil (Karyakarta #104)</strong>
+                {ui("Action performed by:")} <strong>{ui("Ganesh Patil (Karyakarta #104)")}</strong>
               </div>
             </div>
           </div>
@@ -3054,19 +3061,19 @@ export function VoterProfileDetailView({
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <span className="font-black text-sm text-slate-900 dark:text-white">
-                    Grievance Ticket Resolved (TKT-8491)
+                    {ui("Grievance Ticket Resolved (TKT-8491)")}
                   </span>
                   <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 font-mono">
-                    TICKET
+                    {ui("TICKET")}
                   </span>
                 </div>
-                <span className="font-mono text-slate-400 text-[11px]">2024-03-26 05:00 PM</span>
+                <span className="font-mono text-slate-400 text-[11px]">{ui("2024-03-26 05:00 PM")}</span>
               </div>
               <p className="text-slate-600 dark:text-slate-300">
-                PMC engineering team completed pressure regulation on Line 3. Citizen acknowledged resolution.
+                {ui("PMC engineering team completed pressure regulation on Line 3. Citizen acknowledged resolution.")}
               </p>
               <div className="text-[11px] text-slate-400 pt-1 border-t border-slate-200 dark:border-slate-700">
-                Action performed by: <strong>Rohit Shinde (Constituency Office Secretary)</strong>
+                {ui("Action performed by:")} <strong>{ui("Rohit Shinde (Constituency Office Secretary)")}</strong>
               </div>
             </div>
           </div>
@@ -3085,22 +3092,22 @@ export function VoterProfileDetailView({
               </div>
               <div>
                 <h3 className="font-black text-slate-900 dark:text-white text-base">
-                  Confirm Voter Turnout Entry
+                  {ui("Confirm Voter Turnout Entry")}
                 </h3>
-                <p className="text-xs text-slate-500">Record immutable polling day voting status</p>
+                <p className="text-xs text-slate-500">{ui("Record immutable polling day voting status")}</p>
               </div>
             </div>
 
             <p className="text-xs text-slate-700 dark:text-slate-300">
-              Are you sure you want to mark <strong>{voter.fullName}</strong> (EPIC:{" "}
-              <span className="font-mono font-bold text-blue-600">{voter.epicNumber}</span>) as{" "}
-              <strong className="text-emerald-600">VOTED</strong> at Booth #{boothNumber}?
+              {ui("Are you sure you want to mark")} <strong>{voter.fullName}</strong> {ui("(EPIC:")}{" "}
+              <span className="font-mono font-bold text-blue-600">{voter.epicNumber}</span>{ui(") as")}{" "}
+              <strong className="text-emerald-600">{ui("VOTED")}</strong> {ui("at Booth #")}{boothNumber}?
             </p>
 
             <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800 text-[11px] text-slate-500 space-y-1">
-              <div>• Exact voting timestamp will be recorded.</div>
-              <div>• Your user identity will be appended to the ECI audit log.</div>
-              <div>• Live turnout calculations across the constituency will update immediately.</div>
+              <div>{ui("• Exact voting timestamp will be recorded.")}</div>
+              <div>{ui("• Your user identity will be appended to the ECI audit log.")}</div>
+              <div>{ui("• Live turnout calculations across the constituency will update immediately.")}</div>
             </div>
 
             <div className="flex items-center justify-end gap-2 pt-2">
@@ -3109,7 +3116,7 @@ export function VoterProfileDetailView({
                 onClick={() => setIsConfirmVoteOpen(false)}
                 className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-bold text-xs hover:bg-slate-50 cursor-pointer"
               >
-                Cancel
+                {ui("Cancel")}
               </button>
               <button
                 type="button"
@@ -3117,7 +3124,7 @@ export function VoterProfileDetailView({
                 className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs cursor-pointer flex items-center gap-1.5"
               >
                 <Check className="w-3.5 h-3.5" />
-                <span>Yes, Confirm Voted</span>
+                <span>{ui("Yes, Confirm Voted")}</span>
               </button>
             </div>
           </div>
@@ -3133,39 +3140,39 @@ export function VoterProfileDetailView({
               </div>
               <div>
                 <h3 className="font-black text-slate-900 dark:text-white text-base">
-                  Authorized Turnout Status Correction
+                  {ui("Authorized Turnout Status Correction")}
                 </h3>
-                <p className="text-xs text-slate-500">Revert or correct voting record with audit reasoning</p>
+                <p className="text-xs text-slate-500">{ui("Revert or correct voting record with audit reasoning")}</p>
               </div>
             </div>
 
             <div className="space-y-3 text-xs">
               <div>
                 <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                  Justification for Status Correction *
+                  {ui("Justification for Status Correction *")}
                 </label>
                 <select
                   value={correctionReason}
                   onChange={(e) => setCorrectionReason(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-medium"
                 >
-                  <option value="Wrong EPIC identity verified at booth">Wrong EPIC identity verified at booth</option>
-                  <option value="Clerical / accidental double-tap entry">Clerical / accidental double-tap entry</option>
-                  <option value="Elector left booth before casting ballot">Elector left booth before casting ballot</option>
-                  <option value="Presiding officer audit correction">Presiding officer audit correction</option>
-                  <option value="Other administrative adjustment">Other administrative adjustment</option>
+                  <option value="Wrong EPIC identity verified at booth">{ui("Wrong EPIC identity verified at booth")}</option>
+                  <option value="Clerical / accidental double-tap entry">{ui("Clerical / accidental double-tap entry")}</option>
+                  <option value="Elector left booth before casting ballot">{ui("Elector left booth before casting ballot")}</option>
+                  <option value="Presiding officer audit correction">{ui("Presiding officer audit correction")}</option>
+                  <option value="Other administrative adjustment">{ui("Other administrative adjustment")}</option>
                 </select>
               </div>
 
               <div>
                 <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                  Additional Audit Notes (Optional)
+                  {ui("Additional Audit Notes (Optional)")}
                 </label>
                 <textarea
                   rows={2}
                   value={correctionCustomNote}
                   onChange={(e) => setCorrectionCustomNote(e.target.value)}
-                  placeholder="Provide any specific verification reference or presiding officer note..."
+                  placeholder={ui("Provide any specific verification reference or presiding officer note...")}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-medium focus:outline-none focus:ring-1 focus:ring-blue-500"
                 />
               </div>
@@ -3177,7 +3184,7 @@ export function VoterProfileDetailView({
                 onClick={() => setIsCorrectionOpen(false)}
                 className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-bold text-xs hover:bg-slate-50 cursor-pointer"
               >
-                Cancel
+                {ui("Cancel")}
               </button>
               <button
                 type="button"
@@ -3185,7 +3192,7 @@ export function VoterProfileDetailView({
                 className="px-5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shadow-xs cursor-pointer flex items-center gap-1.5"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                <span>Revert to Not Voted</span>
+                <span>{ui("Revert to Not Voted")}</span>
               </button>
             </div>
           </div>
@@ -3258,12 +3265,12 @@ export function VoterProfileDetailView({
                   <Mic className="w-4 h-4" />
                 </div>
                 <h3 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
-                  Voice Auto-Fill Assistant
+                  {ui("Voice Auto-Fill Assistant")}
                 </h3>
               </div>
               <div className="flex items-center gap-2">
                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
-                  <Sparkles className="w-3 h-3" /> Auto-Detect: Marathi / Hindi / English
+                  <Sparkles className="w-3 h-3" /> {ui("Auto-Detect: Marathi / Hindi / English")}
                 </span>
                 <button
                   type="button"
@@ -3285,7 +3292,7 @@ export function VoterProfileDetailView({
                     ? "bg-rose-600 animate-pulse"
                     : "bg-gradient-to-br from-indigo-600 to-purple-600 hover:scale-105"
                 }`}
-                title="Start / Stop Voice Dictation"
+                title={ui("Start / Stop Voice Dictation")}
               >
                 <Mic className="w-4 h-4" />
               </button>
@@ -3303,7 +3310,7 @@ export function VoterProfileDetailView({
                 )}
               </div>
               <span className="text-[10px] font-bold text-slate-500 shrink-0">
-                {isVoiceListening ? "Listening..." : "Ready"}
+                {isVoiceListening ? ui("Listening...") : ui("Ready")}
               </span>
             </div>
 
@@ -3311,7 +3318,7 @@ export function VoterProfileDetailView({
             <div className="space-y-1.5 text-xs">
               <div className="flex items-center justify-between">
                 <label className="font-bold text-slate-600 dark:text-slate-300">
-                  Voice Transcript (editable for testing without API key)
+                  {ui("Voice Transcript (editable for testing without API key)")}
                 </label>
                 <button
                   type="button"
@@ -3319,14 +3326,14 @@ export function VoterProfileDetailView({
                   disabled={isVoiceParsing}
                   className="text-[11px] font-bold text-indigo-600 hover:underline cursor-pointer"
                 >
-                  {isVoiceParsing ? "Parsing..." : "Re-Parse Transcript"}
+                  {isVoiceParsing ? ui("Parsing...") : ui("Re-Parse Transcript")}
                 </button>
               </div>
               <textarea
                 rows={3}
                 value={voiceTranscript}
                 onChange={(e) => setVoiceTranscript(e.target.value)}
-                placeholder="Speak or paste Marathi / Hindi / English field note..."
+                placeholder={ui("Speak or paste Marathi / Hindi / English field note...")}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white"
               />
             </div>
@@ -3334,7 +3341,7 @@ export function VoterProfileDetailView({
             {/* AI Detected Entity Preview Chips */}
             <div className="space-y-1.5">
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                AI Detected Profile Updates
+                {ui("AI Detected Profile Updates")}
               </span>
               {voiceDetectedTags.length > 0 ? (
                 <div className="flex flex-wrap gap-1.5">
@@ -3350,7 +3357,7 @@ export function VoterProfileDetailView({
                 </div>
               ) : (
                 <p className="text-[11px] text-slate-400">
-                  Click &quot;Re-Parse Transcript&quot; to extract mobile, sentiment, scheme, or civic issue tags.
+                  {ui("Click \"Re-Parse Transcript\" to extract mobile, sentiment, scheme, or civic issue tags.")}
                 </p>
               )}
             </div>
@@ -3361,7 +3368,7 @@ export function VoterProfileDetailView({
                 onClick={() => setIsVoiceModalOpen(false)}
                 className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold cursor-pointer"
               >
-                Cancel
+                {ui("Cancel")}
               </button>
               <button
                 type="button"
@@ -3374,7 +3381,7 @@ export function VoterProfileDetailView({
                 ) : (
                   <CheckCircle2 className="w-3.5 h-3.5" />
                 )}
-                <span>Apply &amp; Save to Profile</span>
+                <span>{ui("Apply & Save to Profile")}</span>
               </button>
             </div>
           </div>
@@ -3388,7 +3395,7 @@ export function VoterProfileDetailView({
             <div className="flex items-center justify-between">
               <h3 className="text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
                 <Lock className="w-4 h-4 text-amber-500" />
-                AI Mode Subscription Required
+                {ui("AI Mode Subscription Required")}
               </h3>
               <button
                 type="button"
@@ -3407,7 +3414,7 @@ export function VoterProfileDetailView({
                 onClick={() => setIsVoiceLockedModalOpen(false)}
                 className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold cursor-pointer"
               >
-                Understood
+                {ui("Understood")}
               </button>
             </div>
           </div>

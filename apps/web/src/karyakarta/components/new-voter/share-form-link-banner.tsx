@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import QRCode from "qrcode";
 import {
@@ -36,6 +37,7 @@ export function ShareFormLinkBanner({
   shareSheetOpen: controlledShareSheetOpen,
   onShareSheetOpenChange,
 }: ShareFormLinkBannerProps) {
+  const ui = useUiText("karyakarta");
   const { user } = useKaryakartaAuth();
   const { showToast } = useToast();
 
@@ -150,7 +152,7 @@ export function ShareFormLinkBanner({
     }
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
-    showToast("success", "Link copied!", "Your unique Form 6 registration link is ready to share.");
+    showToast("success", ui("Link copied!"), ui("Your unique Form 6 registration link is ready to share."));
   };
 
   const handleShareWhatsApp = () => {
@@ -185,10 +187,10 @@ export function ShareFormLinkBanner({
               </div>
               <div>
                 <h2 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white leading-tight">
-                  Share Voter Registration Link
+                  {ui("Share Voter Registration Link")}
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Share this unique link with citizens so they can fill Form 6 directly on their mobile phones
+                  {ui("Share this unique link with citizens so they can fill Form 6 directly on their mobile phones")}
                 </p>
               </div>
             </div>
@@ -211,7 +213,7 @@ export function ShareFormLinkBanner({
                 className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#2087FE] hover:bg-blue-600 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
               >
                 {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                <span>{copied ? "Copied!" : "Copy Link"}</span>
+                <span>{copied ? ui("Copied!") : ui("Copy Link")}</span>
               </button>
 
               <button
@@ -220,7 +222,7 @@ export function ShareFormLinkBanner({
                 className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
               >
                 <MessageCircle className="w-3.5 h-3.5" />
-                <span>Share via WhatsApp</span>
+                <span>{ui("Share via WhatsApp")}</span>
               </button>
 
               <button
@@ -229,7 +231,7 @@ export function ShareFormLinkBanner({
                 className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition-colors cursor-pointer"
               >
                 <QrCode className="w-3.5 h-3.5 text-[#2087FE]" />
-                <span>Show QR Code</span>
+                <span>{ui("Show QR Code")}</span>
               </button>
             </div>
           </div>
@@ -241,13 +243,13 @@ export function ShareFormLinkBanner({
           className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
-          aria-label="Form 6 Registration QR Code"
+          aria-label={ui("Form 6 Registration QR Code")}
         >
           <div className="w-full max-w-sm rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xl space-y-4 text-center">
             <div className="flex items-center justify-between">
               <div className="text-left">
                 <h3 className="text-base font-black text-slate-900 dark:text-white">
-                  Scan to Fill Form 6
+                  {ui("Scan to Fill Form 6")}
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   {constituencyName}
@@ -257,7 +259,7 @@ export function ShareFormLinkBanner({
                 type="button"
                 onClick={() => setQrOpen(false)}
                 className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                aria-label="Close QR modal"
+                aria-label={ui("Close QR modal")}
               >
                 <X className="w-4 h-4" />
               </button>
@@ -272,7 +274,7 @@ export function ShareFormLinkBanner({
                 />
               ) : (
                 <div className="w-56 h-56 flex items-center justify-center text-xs text-slate-400">
-                  Generating QR code...
+                  {ui("Generating QR code...")}
                 </div>
               )}
             </div>
@@ -288,7 +290,7 @@ export function ShareFormLinkBanner({
                 className="inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer"
               >
                 <Copy className="w-3.5 h-3.5" />
-                <span>Copy Link</span>
+                <span>{ui("Copy Link")}</span>
               </button>
               <button
                 type="button"
@@ -297,7 +299,7 @@ export function ShareFormLinkBanner({
                 className="inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-[#2087FE] hover:bg-blue-600 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
-                <span>Save QR</span>
+                <span>{ui("Save QR")}</span>
               </button>
             </div>
           </div>
@@ -309,23 +311,23 @@ export function ShareFormLinkBanner({
           className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
-          aria-label="Share Form 6 Registration Link"
+          aria-label={ui("Share Form 6 Registration Link")}
         >
           <div className="w-full max-w-md rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-base font-black text-slate-900 dark:text-white">
-                  Share Form Link
+                  {ui("Share Form Link")}
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Send your unique Form 6 link directly to citizens
+                  {ui("Send your unique Form 6 link directly to citizens")}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setShareSheetOpen(false)}
                 className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                aria-label="Close share sheet"
+                aria-label={ui("Close share sheet")}
               >
                 <X className="w-4 h-4" />
               </button>
@@ -344,7 +346,7 @@ export function ShareFormLinkBanner({
                 className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-[#2087FE] hover:bg-blue-600 text-white text-xs font-bold cursor-pointer"
               >
                 {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                <span>{copied ? "Copied!" : "Copy Link"}</span>
+                <span>{copied ? ui("Copied!") : ui("Copy Link")}</span>
               </button>
               <button
                 type="button"
@@ -352,7 +354,7 @@ export function ShareFormLinkBanner({
                 className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
               >
                 <MessageCircle className="w-3.5 h-3.5" />
-                <span>WhatsApp</span>
+                <span>{ui("WhatsApp")}</span>
               </button>
               <button
                 type="button"
@@ -363,7 +365,7 @@ export function ShareFormLinkBanner({
                 className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 text-slate-700 dark:text-slate-200 text-xs font-bold cursor-pointer"
               >
                 <QrCode className="w-3.5 h-3.5 text-[#2087FE]" />
-                <span>Show QR</span>
+                <span>{ui("Show QR")}</span>
               </button>
             </div>
           </div>

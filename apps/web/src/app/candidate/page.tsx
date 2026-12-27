@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import {
@@ -386,6 +387,7 @@ function fmtDashCount(n: number): string {
 }
 
 export default function CandidateWarRoomDashboard() {
+  const ui = useUiText("candidateDashboard");
   const { user } = useAuth();
   const { showToast } = useToast();
 
@@ -412,23 +414,13 @@ export default function CandidateWarRoomDashboard() {
       if (typeof window !== "undefined" && !localStorage.getItem("rajtantra_access_token")) {
         return;
       }
-      const [orgRes, voterStatsRes, boothsRes, boothStatsRes, workforceRes, ticketStatsRes, correctionRes] =
-        await Promise.allSettled([
-          apiFetch<any>("/organizations/current", { signal: ctrl.signal }),
-          apiFetch<any>("/voters/stats", { signal: ctrl.signal }),
-          apiFetch<any>("/booths?limit=50", { signal: ctrl.signal }),
-          apiFetch<any>("/booths/stats", { signal: ctrl.signal }),
-          apiFetch<any>("/booths/workforce", { signal: ctrl.signal }),
-          apiFetch<any>("/tickets/stats", { signal: ctrl.signal }),
-          apiFetch<{ meta: { total: number } }>("/surveys/corrections/list?status=PENDING_WAR_ROOM&limit=1", {
-            signal: ctrl.signal,
-          }),
-        ]);
-
-      if (!active || ctrl.signal.aborted) return;
-
-      if (orgRes.status === "fulfilled" && orgRes.value?.data) {
-        const org = orgRes.value.data;
+      function load<T>(path: string, apply: (data: T) => void) {
+        void apiFetch<T>(path, { signal: ctrl.signal }).then(({ data }) => {
+          if (active && !ctrl.signal.aborted) apply(data);
+        }).catch(() => { /* Each panel retains its own empty state. */ });
+      }
+      load<any>("/organizations/current", (data) => {
+        const org = data;
         const plan = String(org.planType || "ELECTION_MODULE").toUpperCase();
         setSubscriptionPlanType(plan);
         if (org.constituencyName) {
@@ -446,17 +438,17 @@ export default function CandidateWarRoomDashboard() {
             setOrgDisplayName(org.name || "War Room");
           }
         }
-      }
+      });
 
-      if (voterStatsRes.status === "fulfilled" && voterStatsRes.value?.data) {
-        setLiveVoterStats(voterStatsRes.value.data);
-      }
+      load<any>("/voters/stats", (data) => {
+        setLiveVoterStats(data);
+      });
 
-      if (boothsRes.status === "fulfilled" && boothsRes.value?.data) {
-        const rawBooths = Array.isArray(boothsRes.value.data?.booths)
-          ? boothsRes.value.data.booths
-          : Array.isArray(boothsRes.value.data)
-            ? boothsRes.value.data
+      load<any>("/booths?limit=50", (data) => {
+        const rawBooths = Array.isArray(data?.booths)
+          ? data.booths
+          : Array.isArray(data)
+            ? data
             : [];
         setLiveBoothList(
           rawBooths.map((b: any) => ({
@@ -486,24 +478,24 @@ export default function CandidateWarRoomDashboard() {
             lastTurnout: Number(b.lastTurnout || 0),
           })),
         );
-      }
+      });
 
-      if (boothStatsRes.status === "fulfilled" && boothStatsRes.value?.data) {
-        setLiveBoothStats(boothStatsRes.value.data);
-      }
+      load<any>("/booths/stats", (data) => {
+        setLiveBoothStats(data);
+      });
 
-      if (workforceRes.status === "fulfilled" && workforceRes.value?.data) {
-        const rawCadre = Array.isArray(workforceRes.value.data) ? workforceRes.value.data : [];
+      load<any>("/booths/workforce", (data) => {
+        const rawCadre = Array.isArray(data) ? data : [];
         setLiveWorkforce(rawCadre);
-      }
+      });
 
-      if (correctionRes.status === "fulfilled" && correctionRes.value.success) {
-        setPendingCorrections(correctionRes.value.data?.meta?.total ?? null);
-      }
+      load<any>("/surveys/corrections/list?status=PENDING_WAR_ROOM&limit=1", (data) => {
+        setPendingCorrections(data?.meta?.total ?? null);
+      });
 
-      if (ticketStatsRes.status === "fulfilled" && ticketStatsRes.value?.data) {
-        setLiveTicketStats(ticketStatsRes.value.data);
-      }
+      load<any>("/tickets/stats", (data) => {
+        setLiveTicketStats(data);
+      });
     }
 
     if (!IS_DEV_PREVIEW) {
@@ -513,7 +505,7 @@ export default function CandidateWarRoomDashboard() {
       active = false;
       ctrl.abort();
     };
-  }, []);
+  }, [user?.id, user?.organizationId]);
 
   // Computed live KPI numbers (preserve IS_DEV_PREVIEW values only when IS_DEV_PREVIEW is true)
   const kpi = useMemo(() => {
@@ -732,7 +724,7 @@ export default function CandidateWarRoomDashboard() {
 
   const handleApplyFilters = () => {
     setShowFilterDrawer(false);
-    showToast("info", "Filters Applied", "War room metrics refreshed with selected filter taxonomy.");
+    showToast("info", ui("Filters Applied"), ui("War room metrics refreshed with selected filter taxonomy."));
   };
 
   const handleResetFilters = () => {
@@ -740,7 +732,7 @@ export default function CandidateWarRoomDashboard() {
     setFilterWard("all");
     setFilterBooth("all");
     setShowFilterDrawer(false);
-    showToast("info", "Filters Reset", "Showing complete constituency dataset.");
+    showToast("info", ui("Filters Reset"), ui("Showing complete constituency dataset."));
   };
 
   // Voter Classification dynamic demographic breakdown
@@ -981,13 +973,13 @@ export default function CandidateWarRoomDashboard() {
             <div className="flex items-center gap-2 flex-wrap">
               <span className="w-2 h-2 rounded-full bg-blue-600 animate-pulse" />
               <span className="text-[11px] font-bold text-slate-500 dark:text-[#94A3B8] uppercase tracking-wider">
-                Central War Room Command
+                {ui("Central War Room Command")}
               </span>
               <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-800/60">
-                Verified Official Roll
+                {ui("Verified Official Roll")}
               </span>
               <span className="text-slate-300 dark:text-slate-600">•</span>
-              <span className="text-[11px] text-slate-400 dark:text-[#64748B] font-mono">Updated: Just now</span>
+              <span className="text-[11px] text-slate-400 dark:text-[#64748B] font-mono">{ui("Updated: Just now")}</span>
             </div>
 
             <h1 className="text-xl md:text-2xl font-black text-slate-900 dark:text-[#F8FAFC] mt-1 tracking-tight">
@@ -996,11 +988,11 @@ export default function CandidateWarRoomDashboard() {
 
             <div className="flex items-center gap-2 mt-1 text-xs text-slate-500 dark:text-[#94A3B8] flex-wrap">
               <span className="text-blue-700 dark:text-blue-400 font-semibold">
-                User: {user?.name || "—"} ({user?.role ? user.role.toUpperCase() : "CANDIDATE_ADMIN"})
+                {ui("User:")} {user?.name || "—"} ({user?.role ? user.role.toUpperCase() : ui("CANDIDATE_ADMIN")})
               </span>
               {subscriptionPlanType.startsWith("OFFICE") && (
                 <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-indigo-950/50 dark:text-indigo-300 dark:border-indigo-800/60">
-                  Office Subscription
+                  {ui("Office Subscription")}
                 </span>
               )}
             </div>
@@ -1017,9 +1009,9 @@ export default function CandidateWarRoomDashboard() {
 
             <div className="relative">
               <select className="pl-3 pr-8 py-2 bg-blue-50/80 hover:bg-blue-100/80 dark:bg-blue-950/40 dark:hover:bg-blue-950/60 border border-blue-200 dark:border-blue-900/50 rounded-xl text-xs font-bold text-blue-800 dark:text-blue-200 appearance-none shadow-xs cursor-pointer">
-                <option value="all">All Vidhan Sabha Segments</option>
-                <option value="214">214 - Kothrud Assembly Segment</option>
-                <option value="215">215 - Kasba Peth Assembly Segment</option>
+                <option value="all">{ui("All Vidhan Sabha Segments")}</option>
+                <option value="214">{ui("214 - Kothrud Assembly Segment")}</option>
+                <option value="215">{ui("215 - Kasba Peth Assembly Segment")}</option>
               </select>
               <ChevronDown className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>
@@ -1035,7 +1027,7 @@ export default function CandidateWarRoomDashboard() {
               }`}
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
-              <span>Filters</span>
+              <span>{ui("Filters")}</span>
             </button>
 
             {/* Add Voter CTA */}
@@ -1044,7 +1036,7 @@ export default function CandidateWarRoomDashboard() {
               className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 dark:bg-[#1D61E0] dark:hover:bg-[#2563EB] text-white rounded-xl text-xs font-bold shadow-md shadow-blue-600/30 cursor-pointer transition-all"
             >
               <UserPlus className="w-4 h-4" />
-              <span>+ Add Voter</span>
+              <span>{ui("+ Add Voter")}</span>
             </Link>
           </div>
         </div>
@@ -1053,49 +1045,49 @@ export default function CandidateWarRoomDashboard() {
         {showFilterDrawer && (
           <div className="mt-4 pt-4 border-t border-slate-200 dark:border-[#29364A] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 animate-fade-in">
             <div>
-              <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Member Status</label>
+              <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">{ui("Member Status")}</label>
               <select
                 value={filterMember}
                 onChange={(e) => setFilterMember(e.target.value)}
                 className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#1B2638] text-xs font-medium text-slate-800 dark:text-slate-100"
               >
-                <option value="all">All Member Types</option>
-                <option value="active">Active Cadre (28,450)</option>
-                <option value="new">Newly Registered (+1,630)</option>
-                <option value="standby">Standby / Inactive (4,120)</option>
+                <option value="all">{ui("All Member Types")}</option>
+                <option value="active">{ui("Active Cadre (28,450)")}</option>
+                <option value="new">{ui("Newly Registered (+1,630)")}</option>
+                <option value="standby">{ui("Standby / Inactive (4,120)")}</option>
               </select>
             </div>
 
             <div>
-              <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Area / Ward</label>
+              <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">{ui("Area / Ward")}</label>
               <select
                 value={filterWard}
                 onChange={(e) => setFilterWard(e.target.value)}
                 className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#1B2638] text-xs font-medium text-slate-800 dark:text-slate-100"
               >
-                <option value="all">All Wards</option>
-                <option value="ward-12">Prabhaag 12 - Kothrud West</option>
-                <option value="ward-13">Prabhaag 13 - Erandwane</option>
-                <option value="ward-14">Prabhaag 14 - Shivajinagar</option>
+                <option value="all">{ui("All Wards")}</option>
+                <option value="ward-12">{ui("Prabhaag 12 - Kothrud West")}</option>
+                <option value="ward-13">{ui("Prabhaag 13 - Erandwane")}</option>
+                <option value="ward-14">{ui("Prabhaag 14 - Shivajinagar")}</option>
               </select>
             </div>
 
             <div>
-              <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Polling Booth</label>
+              <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">{ui("Polling Booth")}</label>
               <select
                 value={filterBooth}
                 onChange={(e) => setFilterBooth(e.target.value)}
                 className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#1B2638] text-xs font-medium text-slate-800 dark:text-slate-100"
               >
-                <option value="all">All Polling Stations (8)</option>
-                <option value="101">Booth #101 - Navbharat High School</option>
-                <option value="102">Booth #102 - Saraswati Vidyalaya</option>
-                <option value="103">Booth #103 - Saint Mary Convent</option>
-                <option value="104">Booth #104 - ZP Primary School</option>
-                <option value="105">Booth #105 - Municipal Community Hall</option>
-                <option value="106">Booth #106 - Modern Education Trust</option>
-                <option value="107">Booth #107 - Abhinav Kala Kendra</option>
-                <option value="108">Booth #108 - Pune Gymkhana Pavilion</option>
+                <option value="all">{ui("All Polling Stations (8)")}</option>
+                <option value="101">{ui("Booth #101 - Navbharat High School")}</option>
+                <option value="102">{ui("Booth #102 - Saraswati Vidyalaya")}</option>
+                <option value="103">{ui("Booth #103 - Saint Mary Convent")}</option>
+                <option value="104">{ui("Booth #104 - ZP Primary School")}</option>
+                <option value="105">{ui("Booth #105 - Municipal Community Hall")}</option>
+                <option value="106">{ui("Booth #106 - Modern Education Trust")}</option>
+                <option value="107">{ui("Booth #107 - Abhinav Kala Kendra")}</option>
+                <option value="108">{ui("Booth #108 - Pune Gymkhana Pavilion")}</option>
               </select>
             </div>
 
@@ -1105,14 +1097,14 @@ export default function CandidateWarRoomDashboard() {
                 onClick={handleApplyFilters}
                 className="flex-1 py-1.5 bg-blue-600 hover:bg-blue-700 dark:bg-[#1D61E0] dark:hover:bg-[#2563EB] text-white rounded-lg text-xs font-bold shadow-xs cursor-pointer"
               >
-                Apply Filters
+                {ui("Apply Filters")}
               </button>
               <button
                 type="button"
                 onClick={handleResetFilters}
                 className="py-1.5 px-3 bg-slate-100 hover:bg-slate-200 dark:bg-[#243247] dark:hover:bg-[#2E3E58] text-slate-600 dark:text-white dark:border dark:border-[#3E4F68] rounded-lg text-xs font-semibold cursor-pointer"
               >
-                Reset
+                {ui("Reset")}
               </button>
             </div>
           </div>
@@ -1129,10 +1121,10 @@ export default function CandidateWarRoomDashboard() {
           </div>
           <div>
             <h4 className="text-xs sm:text-sm font-bold text-amber-900 dark:text-[#FDE68A]">
-              3 High-Priority Swing Booths Require Slip Distribution Surge
+              {ui("3 High-Priority Swing Booths Require Slip Distribution Surge")}
             </h4>
             <p className="text-xs text-amber-700 dark:text-amber-200/90 mt-0.5">
-              Booth #103 (Paud Phata) &amp; Booth #108 (Deccan) are currently under 50% voter slip distribution threshold.
+              {ui("Booth #103 (Paud Phata) & Booth #108 (Deccan) are currently under 50% voter slip distribution threshold.")}
             </p>
           </div>
         </div>
@@ -1141,7 +1133,7 @@ export default function CandidateWarRoomDashboard() {
           href="/candidate/field-map"
           className="px-4 py-2 bg-[#F59E0B] hover:bg-[#D97706] text-white rounded-xl text-xs font-bold shadow-sm shadow-amber-500/20 cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
         >
-          <span>Dispatch on Live Map</span>
+          <span>{ui("Dispatch on Live Map")}</span>
           <ArrowRight className="w-3.5 h-3.5" />
         </Link>
       </section>
@@ -1154,7 +1146,7 @@ export default function CandidateWarRoomDashboard() {
         <div className="bg-white dark:bg-[#151E2D] p-3.5 rounded-2xl border border-blue-200/70 dark:border-[#29364A] shadow-xs hover:border-blue-400 transition-all relative overflow-hidden flex flex-col justify-between min-h-[110px]">
           <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-500 to-indigo-600" />
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-bold text-slate-500 dark:text-[#94A3B8] uppercase tracking-wider">TOTAL VOTERS</span>
+            <span className="text-[10px] font-bold text-slate-500 dark:text-[#94A3B8] uppercase tracking-wider">{ui("TOTAL VOTERS")}</span>
             <div className="w-6 h-6 rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400 flex items-center justify-center">
               <Vote className="w-3.5 h-3.5" />
             </div>
@@ -1164,7 +1156,7 @@ export default function CandidateWarRoomDashboard() {
           </div>
           <div className="flex items-center gap-1 text-[10.5px] font-semibold text-emerald-600 dark:text-emerald-400">
             <CheckCircle2 className="w-3 h-3" />
-            <span>ECI Verified</span>
+            <span>{ui("ECI Verified")}</span>
           </div>
         </div>
 
@@ -1172,7 +1164,7 @@ export default function CandidateWarRoomDashboard() {
         <div className="bg-white dark:bg-[#151E2D] p-3.5 rounded-2xl border border-indigo-200/70 dark:border-[#29364A] shadow-xs hover:border-indigo-400 transition-all relative overflow-hidden flex flex-col justify-between min-h-[110px]">
           <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-indigo-500 to-purple-600" />
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-bold text-slate-500 dark:text-[#94A3B8] uppercase tracking-wider">TOTAL MEMBERS</span>
+            <span className="text-[10px] font-bold text-slate-500 dark:text-[#94A3B8] uppercase tracking-wider">{ui("TOTAL MEMBERS")}</span>
             <div className="w-6 h-6 rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400 flex items-center justify-center">
               <Award className="w-3.5 h-3.5" />
             </div>
@@ -1182,7 +1174,7 @@ export default function CandidateWarRoomDashboard() {
           </div>
           <div className="flex items-center gap-1 text-[10.5px] font-semibold text-indigo-600 dark:text-indigo-400">
             <span className="w-1.5 h-1.5 rounded-full bg-indigo-600 dark:bg-indigo-400" />
-            <span>{kpi.activeKaryakartas.toLocaleString("en-IN")} Active Mem</span>
+            <span>{kpi.activeKaryakartas.toLocaleString("en-IN")} {ui("Active Mem")}</span>
           </div>
         </div>
 
@@ -1190,7 +1182,7 @@ export default function CandidateWarRoomDashboard() {
         <div className="bg-white dark:bg-[#151E2D] p-3.5 rounded-2xl border border-purple-200/70 dark:border-[#29364A] shadow-xs hover:border-purple-400 transition-all relative overflow-hidden flex flex-col justify-between min-h-[110px]">
           <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-purple-500 to-pink-600" />
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-bold text-slate-500 dark:text-[#94A3B8] uppercase tracking-wider">TOTAL BOOTHS</span>
+            <span className="text-[10px] font-bold text-slate-500 dark:text-[#94A3B8] uppercase tracking-wider">{ui("TOTAL BOOTHS")}</span>
             <div className="w-6 h-6 rounded-lg bg-purple-50 text-purple-600 dark:bg-purple-950/60 dark:text-purple-400 flex items-center justify-center">
               <MapPin className="w-3.5 h-3.5" />
             </div>
@@ -1198,14 +1190,14 @@ export default function CandidateWarRoomDashboard() {
           <div className="my-1">
             <span className="text-lg lg:text-xl font-black text-slate-900 dark:text-[#F8FAFC] tracking-tight">{kpi.totalBooths.toLocaleString("en-IN")}</span>
           </div>
-          <div className="text-[10.5px] font-semibold text-slate-500 dark:text-[#94A3B8]">{kpi.assignedBooths.toLocaleString("en-IN")} Active Stations</div>
+          <div className="text-[10.5px] font-semibold text-slate-500 dark:text-[#94A3B8]">{kpi.assignedBooths.toLocaleString("en-IN")} {ui("Active Stations")}</div>
         </div>
 
         {/* Card 4: BLO OFFICERS */}
         <div className="bg-white dark:bg-[#151E2D] p-3.5 rounded-2xl border border-cyan-200/70 dark:border-[#29364A] shadow-xs hover:border-cyan-400 transition-all relative overflow-hidden flex flex-col justify-between min-h-[110px]">
           <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-cyan-500 to-teal-600" />
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-bold text-slate-500 dark:text-[#94A3B8] uppercase tracking-wider">BLO OFFICERS</span>
+            <span className="text-[10px] font-bold text-slate-500 dark:text-[#94A3B8] uppercase tracking-wider">{ui("BLO OFFICERS")}</span>
             <div className="w-6 h-6 rounded-lg bg-cyan-50 text-cyan-600 dark:bg-cyan-950/60 dark:text-cyan-400 flex items-center justify-center">
               <ShieldCheck className="w-3.5 h-3.5" />
             </div>
@@ -1213,14 +1205,14 @@ export default function CandidateWarRoomDashboard() {
           <div className="my-1">
             <span className="text-lg lg:text-xl font-black text-slate-900 dark:text-[#F8FAFC] tracking-tight">{kpi.totalBooths.toLocaleString("en-IN")}</span>
           </div>
-          <div className="text-[10.5px] font-semibold text-emerald-600 dark:text-emerald-400">{kpi.boothCoveragePct}% Verified Assign</div>
+          <div className="text-[10.5px] font-semibold text-emerald-600 dark:text-emerald-400">{kpi.boothCoveragePct}{ui("% Verified Assign")}</div>
         </div>
 
         {/* Card 5: KARYAKARTAS */}
         <div className="bg-white dark:bg-[#151E2D] p-3.5 rounded-2xl border border-emerald-200/70 dark:border-[#29364A] shadow-xs hover:border-emerald-400 transition-all relative overflow-hidden flex flex-col justify-between min-h-[110px]">
           <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-teal-500 to-emerald-600" />
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-bold text-slate-500 dark:text-[#94A3B8] uppercase tracking-wider">KARYAKARTAS</span>
+            <span className="text-[10px] font-bold text-slate-500 dark:text-[#94A3B8] uppercase tracking-wider">{ui("KARYAKARTAS")}</span>
             <div className="w-6 h-6 rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400 flex items-center justify-center">
               <Users className="w-3.5 h-3.5" />
             </div>
@@ -1230,7 +1222,7 @@ export default function CandidateWarRoomDashboard() {
           </div>
           <div className="flex items-center gap-1 text-[10.5px] font-semibold text-emerald-600 dark:text-emerald-400">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400" />
-            <span>{kpi.activeKaryakartas.toLocaleString("en-IN")} On Field</span>
+            <span>{kpi.activeKaryakartas.toLocaleString("en-IN")} {ui("On Field")}</span>
           </div>
         </div>
 
@@ -1238,7 +1230,7 @@ export default function CandidateWarRoomDashboard() {
         <div className="bg-white dark:bg-[#151E2D] p-3.5 rounded-2xl border border-amber-200/70 dark:border-[#29364A] shadow-xs hover:border-amber-400 transition-all relative overflow-hidden flex flex-col justify-between min-h-[110px]">
           <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-amber-500 to-orange-600" />
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-bold text-slate-500 dark:text-[#94A3B8] uppercase tracking-wider">COVERAGE</span>
+            <span className="text-[10px] font-bold text-slate-500 dark:text-[#94A3B8] uppercase tracking-wider">{ui("COVERAGE")}</span>
             <div className="w-6 h-6 rounded-lg bg-amber-50 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400 flex items-center justify-center">
               <TrendingUp className="w-3.5 h-3.5" />
             </div>
@@ -1255,7 +1247,7 @@ export default function CandidateWarRoomDashboard() {
         <div className="bg-white dark:bg-[#151E2D] p-3.5 rounded-2xl border border-violet-200/70 dark:border-[#29364A] shadow-xs hover:border-violet-400 transition-all relative overflow-hidden flex flex-col justify-between min-h-[110px]">
           <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-violet-500 to-purple-600" />
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-bold text-slate-500 dark:text-[#94A3B8] uppercase tracking-wider">SLIPS DELIV.</span>
+            <span className="text-[10px] font-bold text-slate-500 dark:text-[#94A3B8] uppercase tracking-wider">{ui("SLIPS DELIV.")}</span>
             <div className="w-6 h-6 rounded-lg bg-violet-50 text-violet-600 dark:bg-violet-950/60 dark:text-violet-400 flex items-center justify-center">
               <Printer className="w-3.5 h-3.5" />
             </div>
@@ -1263,14 +1255,14 @@ export default function CandidateWarRoomDashboard() {
           <div className="my-1">
             <span className="text-lg lg:text-xl font-black text-slate-900 dark:text-[#F8FAFC] tracking-tight">{kpi.slipsPct}%</span>
           </div>
-          <div className="text-[10.5px] font-semibold text-violet-700 dark:text-violet-400">{fmtDashCount(kpi.totalSlipsDelivered)} Handed</div>
+          <div className="text-[10.5px] font-semibold text-violet-700 dark:text-violet-400">{fmtDashCount(kpi.totalSlipsDelivered)} {ui("Handed")}</div>
         </div>
 
         {/* Card 8: OPEN ISSUES */}
         <div className="bg-white dark:bg-[#151E2D] p-3.5 rounded-2xl border border-rose-200/70 dark:border-[#29364A] shadow-xs hover:border-rose-400 transition-all relative overflow-hidden flex flex-col justify-between min-h-[110px]">
           <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-rose-500 to-red-600" />
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-bold text-slate-500 dark:text-[#94A3B8] uppercase tracking-wider">OPEN ISSUES</span>
+            <span className="text-[10px] font-bold text-slate-500 dark:text-[#94A3B8] uppercase tracking-wider">{ui("OPEN ISSUES")}</span>
             <div className="w-6 h-6 rounded-lg bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400 flex items-center justify-center">
               <MessageSquare className="w-3.5 h-3.5" />
             </div>
@@ -1278,7 +1270,7 @@ export default function CandidateWarRoomDashboard() {
           <div className="my-1">
             <span className="text-lg lg:text-xl font-black text-slate-900 dark:text-[#F8FAFC] tracking-tight">{kpi.totalIssues.toLocaleString("en-IN")}</span>
           </div>
-          <div className="text-[10.5px] font-semibold text-rose-600 dark:text-rose-400">{kpi.resolvedPct}% Resolved</div>
+          <div className="text-[10.5px] font-semibold text-rose-600 dark:text-rose-400">{kpi.resolvedPct}{ui("% Resolved")}</div>
         </div>
       </section>
 
@@ -1292,10 +1284,10 @@ export default function CandidateWarRoomDashboard() {
             <div>
               <div className="flex items-center gap-2">
                 <MapPin className="w-4 h-4 text-blue-600" />
-                <h3 className="font-bold text-slate-900 text-sm">Live Field Operations Preview</h3>
+                <h3 className="font-bold text-slate-900 text-sm">{ui("Live Field Operations Preview")}</h3>
               </div>
               <p className="text-xs text-slate-500">
-                Visualizing active Karyakarta survey tracks across Kothrud, Erandwane, and Shivajinagar.
+                {ui("Visualizing active Karyakarta survey tracks across Kothrud, Erandwane, and Shivajinagar.")}
               </p>
             </div>
 
@@ -1303,7 +1295,7 @@ export default function CandidateWarRoomDashboard() {
               href="/candidate/field-map"
               className="text-xs font-bold text-blue-600 hover:text-blue-700 flex items-center gap-1 self-start sm:self-auto cursor-pointer"
             >
-              <span>Expand Interactive Full Map</span>
+              <span>{ui("Expand Interactive Full Map")}</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
@@ -1343,7 +1335,7 @@ export default function CandidateWarRoomDashboard() {
               <g transform="translate(135, 125)">
                 <rect x="-6" y="-12" width="100" height="22" rx="6" fill="white" stroke="#E2E8F0" />
                 <circle cx="2" cy="-1" r="3" fill="#2563EB" />
-                <text x="10" y="2" fontSize="9" fontWeight="bold" fill="#1E293B">Pooja J. (Booth 101)</text>
+                <text x="10" y="2" fontSize="9" fontWeight="bold" fill="#1E293B">{ui("Pooja J. (Booth 101)")}</text>
               </g>
 
               {/* Polygon 2: Green (Booth 102) */}
@@ -1357,7 +1349,7 @@ export default function CandidateWarRoomDashboard() {
               <g transform="translate(265, 125)">
                 <rect x="-6" y="-12" width="105" height="22" rx="6" fill="white" stroke="#E2E8F0" />
                 <circle cx="2" cy="-1" r="3" fill="#059669" />
-                <text x="10" y="2" fontSize="9" fontWeight="bold" fill="#1E293B">Ganesh P. (Booth 102)</text>
+                <text x="10" y="2" fontSize="9" fontWeight="bold" fill="#1E293B">{ui("Ganesh P. (Booth 102)")}</text>
               </g>
 
               {/* Polygon 3: Amber (Booth 104) */}
@@ -1371,7 +1363,7 @@ export default function CandidateWarRoomDashboard() {
               <g transform="translate(385, 145)">
                 <rect x="-6" y="-12" width="100" height="22" rx="6" fill="white" stroke="#E2E8F0" />
                 <circle cx="2" cy="-1" r="3" fill="#D97706" />
-                <text x="10" y="2" fontSize="9" fontWeight="bold" fill="#1E293B">Vikas M. (Booth 104)</text>
+                <text x="10" y="2" fontSize="9" fontWeight="bold" fill="#1E293B">{ui("Vikas M. (Booth 104)")}</text>
               </g>
             </svg>
 
@@ -1379,15 +1371,15 @@ export default function CandidateWarRoomDashboard() {
             <div className="absolute bottom-3 left-4 flex items-center gap-4 text-xs font-semibold bg-white/95 px-3 py-1.5 rounded-xl border border-slate-200/90 shadow-xs z-20">
               <span className="flex items-center gap-1.5 text-slate-700">
                 <span className="w-2.5 h-2.5 rounded-full bg-blue-600" />
-                <span>Active Karyakarta</span>
+                <span>{ui("Active Karyakarta")}</span>
               </span>
               <span className="flex items-center gap-1.5 text-slate-700">
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-600" />
-                <span>Field Squad</span>
+                <span>{ui("Field Squad")}</span>
               </span>
               <span className="flex items-center gap-1.5 text-slate-700">
                 <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
-                <span>Swing Zone</span>
+                <span>{ui("Swing Zone")}</span>
               </span>
             </div>
           </div>
@@ -1421,7 +1413,7 @@ export default function CandidateWarRoomDashboard() {
                       <ChevronRight className="w-4 h-4" />
                     </button>
                     <span className="text-[10px] font-semibold text-slate-400 bg-slate-800 px-2 py-0.5 rounded-full ml-1">
-                      Auto
+                      {ui("Auto")}
                     </span>
                   </div>
                 </div>
@@ -1476,10 +1468,10 @@ export default function CandidateWarRoomDashboard() {
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
                 <Award className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                <h3 className="font-bold text-slate-900 dark:text-white text-sm">Organisation Score</h3>
+                <h3 className="font-bold text-slate-900 dark:text-white text-sm">{ui("Organisation Score")}</h3>
               </div>
               <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800/60">
-                ECI Roll Match: High
+                {ui("ECI Roll Match: High")}
               </span>
             </div>
 
@@ -1504,32 +1496,32 @@ export default function CandidateWarRoomDashboard() {
                 </svg>
                 <div className="absolute text-center">
                   <span className="text-xl font-black text-slate-900 dark:text-white block leading-none tracking-tight">82%</span>
-                  <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block mt-0.5">HEALTH</span>
+                  <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block mt-0.5">{ui("HEALTH")}</span>
                 </div>
               </div>
 
               <div className="flex-1 space-y-2.5 min-w-0">
                 <div>
                   <div className="flex justify-between items-center text-xs mb-1">
-                    <span className="font-medium text-slate-500 dark:text-slate-400">Booth Coverage</span>
+                    <span className="font-medium text-slate-500 dark:text-slate-400">{ui("Booth Coverage")}</span>
                     <span className="font-bold text-slate-900 dark:text-white">{kpi.boothCoveragePct}%</span>
                   </div>
                   <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-2 overflow-hidden">
                     <div className="bg-blue-600 h-2 rounded-full" style={{ width: `${kpi.boothCoveragePct}%` }} />
                   </div>
-                  <p className="text-[10px] text-slate-400 mt-1">{kpi.assignedBooths.toLocaleString("en-IN")} / {kpi.totalBooths.toLocaleString("en-IN")} booths active</p>
+                  <p className="text-[10px] text-slate-400 mt-1">{kpi.assignedBooths.toLocaleString("en-IN")} / {kpi.totalBooths.toLocaleString("en-IN")} {ui("booths active")}</p>
                 </div>
 
                 <div className="pt-2 border-t border-slate-100 dark:border-[#29364A] flex items-center justify-between gap-2">
                   <span className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300 truncate">
                     <AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                    <span className="truncate">Booths w/o Data:</span>
+                    <span className="truncate">{ui("Booths w/o Data:")}</span>
                   </span>
                   <Link
                     href="/candidate/blo"
                     className="px-2 py-0.5 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/60 dark:hover:bg-amber-950 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 rounded-md font-bold text-[11px] transition-colors whitespace-nowrap shrink-0"
                   >
-                    {kpi.unassignedBooths} Booths
+                    {kpi.unassignedBooths} {ui("Booths")}
                   </Link>
                 </div>
               </div>
@@ -1542,7 +1534,7 @@ export default function CandidateWarRoomDashboard() {
               className="w-full py-2.5 px-3 bg-blue-600 hover:bg-blue-700 dark:bg-[#1D61E0] dark:hover:bg-[#2563EB] text-white font-bold rounded-xl text-xs transition-colors flex items-center justify-center gap-2 shadow-xs"
             >
               <UserPlus className="w-3.5 h-3.5" />
-              <span>Add / Import Voters</span>
+              <span>{ui("Add / Import Voters")}</span>
             </Link>
           </div>
         </div>
@@ -1553,9 +1545,9 @@ export default function CandidateWarRoomDashboard() {
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
                 <Users className="w-4 h-4 text-purple-600 dark:text-purple-400" />
-                <h3 className="font-bold text-slate-900 dark:text-white text-sm">Gender Distribution</h3>
+                <h3 className="font-bold text-slate-900 dark:text-white text-sm">{ui("Gender Distribution")}</h3>
               </div>
-              <span className="text-[11px] text-slate-400 font-mono">21,54,320 total</span>
+              <span className="text-[11px] text-slate-400 font-mono">{ui("21,54,320 total")}</span>
             </div>
 
             {/* Horizontal Split: Dual-Segment Donut + Stacked Tinted Pills */}
@@ -1581,7 +1573,7 @@ export default function CandidateWarRoomDashboard() {
                 </svg>
                 <div className="absolute text-center">
                   <span className="text-xs font-black text-slate-900 dark:text-white block leading-tight">100%</span>
-                  <span className="text-[8px] font-bold text-slate-400 uppercase block">CLASSIFIED</span>
+                  <span className="text-[8px] font-bold text-slate-400 uppercase block">{ui("CLASSIFIED")}</span>
                 </div>
               </div>
 
@@ -1589,7 +1581,7 @@ export default function CandidateWarRoomDashboard() {
                 <div className="flex items-center justify-between p-2.5 rounded-xl bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200/60 dark:border-blue-800/50">
                   <span className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
                     <span className="w-2.5 h-2.5 rounded-full bg-blue-600 shrink-0" />
-                    <span>Male</span>
+                    <span>{ui("Male")}</span>
                   </span>
                   <div className="text-right">
                     <span className="text-xs font-bold text-slate-900 dark:text-white font-mono block leading-tight">11,07,320</span>
@@ -1600,7 +1592,7 @@ export default function CandidateWarRoomDashboard() {
                 <div className="flex items-center justify-between p-2.5 rounded-xl bg-purple-50/80 dark:bg-purple-950/40 border border-purple-200/60 dark:border-purple-800/50">
                   <span className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
                     <span className="w-2.5 h-2.5 rounded-full bg-purple-500 shrink-0" />
-                    <span>Female</span>
+                    <span>{ui("Female")}</span>
                   </span>
                   <div className="text-right">
                     <span className="text-xs font-bold text-slate-900 dark:text-white font-mono block leading-tight">10,45,280</span>
@@ -1612,7 +1604,7 @@ export default function CandidateWarRoomDashboard() {
           </div>
 
           <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-[#29364A] flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
-            <span>Third Gender / Others:</span>
+            <span>{ui("Third Gender / Others:")}</span>
             <span className="font-bold text-slate-700 dark:text-slate-200 font-mono">1,720 (0.1%)</span>
           </div>
         </div>
@@ -1623,45 +1615,45 @@ export default function CandidateWarRoomDashboard() {
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
                 <Users className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-                <h3 className="font-bold text-slate-900 dark:text-white text-sm">Member Summary</h3>
+                <h3 className="font-bold text-slate-900 dark:text-white text-sm">{ui("Member Summary")}</h3>
               </div>
               <Link href="/candidate/members" className="text-[11px] font-bold text-blue-600 hover:text-blue-700 dark:text-blue-400">
-                View Roster &rarr;
+                {ui("View Roster →")}
               </Link>
             </div>
 
             <div className="space-y-2.5 my-2">
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="p-2.5 bg-slate-50 dark:bg-[#1B2638] rounded-xl border border-slate-200/80 dark:border-[#29364A]">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Total Members</span>
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">{ui("Total Members")}</span>
                   <span className="text-lg font-black text-slate-900 dark:text-white font-mono mt-0.5 block">34,200</span>
-                  <span className="text-[10px] font-semibold text-indigo-600 dark:text-indigo-400 block">Across all booths</span>
+                  <span className="text-[10px] font-semibold text-indigo-600 dark:text-indigo-400 block">{ui("Across all booths")}</span>
                 </div>
                 <div className="p-2.5 bg-blue-50/80 dark:bg-blue-950/40 rounded-xl border border-blue-200/70 dark:border-blue-800/50">
-                  <span className="text-[10px] font-bold text-blue-700 dark:text-blue-300 uppercase tracking-wider block">Active Members</span>
+                  <span className="text-[10px] font-bold text-blue-700 dark:text-blue-300 uppercase tracking-wider block">{ui("Active Members")}</span>
                   <span className="text-lg font-black text-slate-900 dark:text-white font-mono mt-0.5 block">28,450</span>
-                  <span className="text-[10px] font-semibold text-blue-600 dark:text-blue-400 block">83.2% active</span>
+                  <span className="text-[10px] font-semibold text-blue-600 dark:text-blue-400 block">{ui("83.2% active")}</span>
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="p-2 bg-amber-50/70 dark:bg-amber-950/40 rounded-xl border border-amber-200/70 dark:border-amber-800/50">
-                  <span className="text-[10px] font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider block">Standby / Inactive</span>
+                  <span className="text-[10px] font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider block">{ui("Standby / Inactive")}</span>
                   <span className="text-sm font-bold text-amber-900 dark:text-amber-200 font-mono mt-0.5 block">4,120</span>
-                  <span className="text-[10px] text-amber-700 dark:text-amber-300 block">Needs activation</span>
+                  <span className="text-[10px] text-amber-700 dark:text-amber-300 block">{ui("Needs activation")}</span>
                 </div>
                 <div className="p-2 bg-purple-50/70 dark:bg-purple-950/40 rounded-xl border border-purple-200/70 dark:border-purple-800/50">
-                  <span className="text-[10px] font-bold text-purple-600 dark:text-purple-400 uppercase tracking-wider block">Newly Enrolled</span>
+                  <span className="text-[10px] font-bold text-purple-600 dark:text-purple-400 uppercase tracking-wider block">{ui("Newly Enrolled")}</span>
                   <span className="text-sm font-bold text-purple-900 dark:text-purple-200 font-mono mt-0.5 block">+1,630</span>
-                  <span className="text-[10px] text-purple-700 dark:text-purple-300 block">Past 14 days</span>
+                  <span className="text-[10px] text-purple-700 dark:text-purple-300 block">{ui("Past 14 days")}</span>
                 </div>
               </div>
             </div>
           </div>
 
           <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-[#29364A] flex items-center justify-between text-[11px]">
-            <span className="text-slate-500 dark:text-slate-400">Cadre Readiness Rate:</span>
-            <span className="font-bold text-blue-600 dark:text-blue-400 font-mono">83.2% Verified</span>
+            <span className="text-slate-500 dark:text-slate-400">{ui("Cadre Readiness Rate:")}</span>
+            <span className="font-bold text-blue-600 dark:text-blue-400 font-mono">{ui("83.2% Verified")}</span>
           </div>
         </div>
       </section>
@@ -1676,12 +1668,12 @@ export default function CandidateWarRoomDashboard() {
             <div>
               <div className="flex items-center gap-2">
                 <Layers className="w-4 h-4 text-blue-600" />
-                <h3 className="font-bold text-slate-900 text-sm">Caste Categories</h3>
+                <h3 className="font-bold text-slate-900 text-sm">{ui("Caste Categories")}</h3>
               </div>
-              <p className="text-xs text-slate-500 mt-0.5">Broad social classifications across 21.54 L electorate</p>
+              <p className="text-xs text-slate-500 mt-0.5">{ui("Broad social classifications across 21.54 L electorate")}</p>
             </div>
             <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
-              6 Categories
+              {ui("6 Categories")}
             </span>
           </div>
 
@@ -1691,9 +1683,9 @@ export default function CandidateWarRoomDashboard() {
               <div className="flex justify-between font-semibold mb-1">
                 <span className="text-slate-800 flex items-center gap-1.5">
                   <span className="w-2.5 h-2.5 rounded-sm bg-blue-600" />
-                  <span>General / Open Category</span>
+                  <span>{ui("General / Open Category")}</span>
                 </span>
-                <span className="font-mono text-slate-900">712,000 &bull; <strong>33.1%</strong></span>
+                <span className="font-mono text-slate-900">{ui("712,000 •")} <strong>33.1%</strong></span>
               </div>
               <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
                 <div className="bg-blue-600 h-2 rounded-full" style={{ width: "33.1%" }} />
@@ -1705,9 +1697,9 @@ export default function CandidateWarRoomDashboard() {
               <div className="flex justify-between font-semibold mb-1">
                 <span className="text-slate-800 flex items-center gap-1.5">
                   <span className="w-2.5 h-2.5 rounded-sm bg-cyan-500" />
-                  <span>OBC (Other Backward Classes)</span>
+                  <span>{ui("OBC (Other Backward Classes)")}</span>
                 </span>
-                <span className="font-mono text-slate-900">624,000 &bull; <strong>29%</strong></span>
+                <span className="font-mono text-slate-900">{ui("624,000 •")} <strong>29%</strong></span>
               </div>
               <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
                 <div className="bg-cyan-500 h-2 rounded-full" style={{ width: "29%" }} />
@@ -1719,9 +1711,9 @@ export default function CandidateWarRoomDashboard() {
               <div className="flex justify-between font-semibold mb-1">
                 <span className="text-slate-800 flex items-center gap-1.5">
                   <span className="w-2.5 h-2.5 rounded-sm bg-purple-600" />
-                  <span>SC (Scheduled Castes)</span>
+                  <span>{ui("SC (Scheduled Castes)")}</span>
                 </span>
-                <span className="font-mono text-slate-900">298,000 &bull; <strong>13.8%</strong></span>
+                <span className="font-mono text-slate-900">{ui("298,000 •")} <strong>13.8%</strong></span>
               </div>
               <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
                 <div className="bg-purple-600 h-2 rounded-full" style={{ width: "13.8%" }} />
@@ -1733,9 +1725,9 @@ export default function CandidateWarRoomDashboard() {
               <div className="flex justify-between font-semibold mb-1">
                 <span className="text-slate-800 flex items-center gap-1.5">
                   <span className="w-2.5 h-2.5 rounded-sm bg-indigo-600" />
-                  <span>Religious Minorities</span>
+                  <span>{ui("Religious Minorities")}</span>
                 </span>
-                <span className="font-mono text-slate-900">184,000 &bull; <strong>8.5%</strong></span>
+                <span className="font-mono text-slate-900">{ui("184,000 •")} <strong>8.5%</strong></span>
               </div>
               <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
                 <div className="bg-indigo-600 h-2 rounded-full" style={{ width: "8.5%" }} />
@@ -1747,9 +1739,9 @@ export default function CandidateWarRoomDashboard() {
               <div className="flex justify-between font-semibold mb-1">
                 <span className="text-slate-800 flex items-center gap-1.5">
                   <span className="w-2.5 h-2.5 rounded-sm bg-amber-500" />
-                  <span>ST / NT (Nomadic Tribes)</span>
+                  <span>{ui("ST / NT (Nomadic Tribes)")}</span>
                 </span>
-                <span className="font-mono text-slate-900">142,000 &bull; <strong>6.6%</strong></span>
+                <span className="font-mono text-slate-900">{ui("142,000 •")} <strong>6.6%</strong></span>
               </div>
               <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
                 <div className="bg-amber-500 h-2 rounded-full" style={{ width: "6.6%" }} />
@@ -1761,9 +1753,9 @@ export default function CandidateWarRoomDashboard() {
               <div className="flex justify-between font-semibold mb-1">
                 <span className="text-slate-800 flex items-center gap-1.5">
                   <span className="w-2.5 h-2.5 rounded-sm bg-slate-400" />
-                  <span>Other / Unclassified</span>
+                  <span>{ui("Other / Unclassified")}</span>
                 </span>
-                <span className="font-mono text-slate-900">194,200 &bull; <strong>9%</strong></span>
+                <span className="font-mono text-slate-900">{ui("194,200 •")} <strong>9%</strong></span>
               </div>
               <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
                 <div className="bg-slate-400 h-2 rounded-full" style={{ width: "9%" }} />
@@ -1772,9 +1764,9 @@ export default function CandidateWarRoomDashboard() {
           </div>
 
           <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
-            <span className="text-slate-500">Primary Demographic: <strong>General + OBC (62.1%)</strong></span>
+            <span className="text-slate-500">{ui("Primary Demographic:")} <strong>{ui("General + OBC (62.1%)")}</strong></span>
             <Link href="/candidate/voters" className="font-bold text-blue-600 hover:text-blue-700">
-              Filter Roll by Caste &rarr;
+              {ui("Filter Roll by Caste →")}
             </Link>
           </div>
         </div>
@@ -1785,12 +1777,12 @@ export default function CandidateWarRoomDashboard() {
             <div>
               <div className="flex items-center gap-2">
                 <PieChart className="w-4 h-4 text-purple-600" />
-                <h3 className="font-bold text-slate-900 text-sm">Caste Distribution</h3>
+                <h3 className="font-bold text-slate-900 text-sm">{ui("Caste Distribution")}</h3>
               </div>
-              <p className="text-xs text-slate-500 mt-0.5">Specific community clusters &amp; demographic density</p>
+              <p className="text-xs text-slate-500 mt-0.5">{ui("Specific community clusters & demographic density")}</p>
             </div>
             <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200">
-              Community Breakdown
+              {ui("Community Breakdown")}
             </span>
           </div>
 
@@ -1801,70 +1793,70 @@ export default function CandidateWarRoomDashboard() {
                 <div className="flex justify-between font-semibold mb-1">
                   <span className="flex items-center gap-1 text-slate-800">
                     <span className="w-2 h-2 rounded-full bg-blue-600" />
-                    <span>Maratha</span>
+                    <span>{ui("Maratha")}</span>
                   </span>
                   <span className="font-bold text-slate-900">22.4%</span>
                 </div>
                 <div className="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
                   <div className="bg-blue-600 h-1.5 rounded-full" style={{ width: "22.4%" }} />
                 </div>
-                <span className="text-[10px] text-slate-400 block mt-0.5">General / Open Category • 482,100</span>
+                <span className="text-[10px] text-slate-400 block mt-0.5">{ui("General / Open Category • 482,100")}</span>
               </div>
 
               <div>
                 <div className="flex justify-between font-semibold mb-1">
                   <span className="flex items-center gap-1 text-slate-800">
                     <span className="w-2 h-2 rounded-full bg-indigo-600" />
-                    <span>Brahmin</span>
+                    <span>{ui("Brahmin")}</span>
                   </span>
                   <span className="font-bold text-slate-900">10.4%</span>
                 </div>
                 <div className="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
                   <div className="bg-indigo-600 h-1.5 rounded-full" style={{ width: "10.4%" }} />
                 </div>
-                <span className="text-[10px] text-slate-400 block mt-0.5">General / Open Category • 224,000</span>
+                <span className="text-[10px] text-slate-400 block mt-0.5">{ui("General / Open Category • 224,000")}</span>
               </div>
 
               <div>
                 <div className="flex justify-between font-semibold mb-1">
                   <span className="flex items-center gap-1 text-slate-800">
                     <span className="w-2 h-2 rounded-full bg-cyan-600" />
-                    <span>Vanjari (OBC/NT)</span>
+                    <span>{ui("Vanjari (OBC/NT)")}</span>
                   </span>
                   <span className="font-bold text-slate-900">5.3%</span>
                 </div>
                 <div className="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
                   <div className="bg-cyan-600 h-1.5 rounded-full" style={{ width: "5.3%" }} />
                 </div>
-                <span className="text-[10px] text-slate-400 block mt-0.5">OBC • 114,000</span>
+                <span className="text-[10px] text-slate-400 block mt-0.5">{ui("OBC • 114,000")}</span>
               </div>
 
               <div>
                 <div className="flex justify-between font-semibold mb-1">
                   <span className="flex items-center gap-1 text-slate-800">
                     <span className="w-2 h-2 rounded-full bg-purple-600" />
-                    <span>Matang (SC)</span>
+                    <span>{ui("Matang (SC)")}</span>
                   </span>
                   <span className="font-bold text-slate-900">4.6%</span>
                 </div>
                 <div className="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
                   <div className="bg-purple-600 h-1.5 rounded-full" style={{ width: "4.6%" }} />
                 </div>
-                <span className="text-[10px] text-slate-400 block mt-0.5">SC • 100,000</span>
+                <span className="text-[10px] text-slate-400 block mt-0.5">{ui("SC • 100,000")}</span>
               </div>
 
               <div>
                 <div className="flex justify-between font-semibold mb-1">
                   <span className="flex items-center gap-1 text-slate-800">
                     <span className="w-2 h-2 rounded-full bg-blue-400" />
-                    <span>Jain / Marwari</span>
+                    <span>{ui("Jain / Marwari")}</span>
                   </span>
                   <span className="font-bold text-slate-900">3.2%</span>
                 </div>
                 <div className="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
                   <div className="bg-blue-400 h-1.5 rounded-full" style={{ width: "3.2%" }} />
                 </div>
-                <span className="text-[10px] text-slate-400 block mt-0.5">General / Open Category</span>
+                <span className="text-[10px] text-slate-400 block mt-0.5">{ui("General / Open Category")}</span>
               </div>
             </div>
 
@@ -1874,63 +1866,63 @@ export default function CandidateWarRoomDashboard() {
                 <div className="flex justify-between font-semibold mb-1">
                   <span className="flex items-center gap-1 text-slate-800">
                     <span className="w-2 h-2 rounded-full bg-blue-500" />
-                    <span>Mali (OBC)</span>
+                    <span>{ui("Mali (OBC)")}</span>
                   </span>
                   <span className="font-bold text-slate-900">9.2%</span>
                 </div>
                 <div className="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
                   <div className="bg-blue-500 h-1.5 rounded-full" style={{ width: "9.2%" }} />
                 </div>
-                <span className="text-[10px] text-slate-400 block mt-0.5">OBC • 198,000</span>
+                <span className="text-[10px] text-slate-400 block mt-0.5">{ui("OBC • 198,000")}</span>
               </div>
 
               <div>
                 <div className="flex justify-between font-semibold mb-1">
                   <span className="flex items-center gap-1 text-slate-800">
                     <span className="w-2 h-2 rounded-full bg-indigo-500" />
-                    <span>Neo-Buddhist (SC)</span>
+                    <span>{ui("Neo-Buddhist (SC)")}</span>
                   </span>
                   <span className="font-bold text-slate-900">9.2%</span>
                 </div>
                 <div className="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
                   <div className="bg-indigo-500 h-1.5 rounded-full" style={{ width: "9.2%" }} />
                 </div>
-                <span className="text-[10px] text-slate-400 block mt-0.5">SC • 198,000</span>
+                <span className="text-[10px] text-slate-400 block mt-0.5">{ui("SC • 198,000")}</span>
               </div>
 
               <div>
                 <div className="flex justify-between font-semibold mb-1">
                   <span className="flex items-center gap-1 text-slate-800">
                     <span className="w-2 h-2 rounded-full bg-purple-500" />
-                    <span>Muslim</span>
+                    <span>{ui("Muslim")}</span>
                   </span>
                   <span className="font-bold text-slate-900">6.6%</span>
                 </div>
                 <div className="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
                   <div className="bg-purple-500 h-1.5 rounded-full" style={{ width: "6.6%" }} />
                 </div>
-                <span className="text-[10px] text-slate-400 block mt-0.5">Religious Minorities • 142,000</span>
+                <span className="text-[10px] text-slate-400 block mt-0.5">{ui("Religious Minorities • 142,000")}</span>
               </div>
 
               <div>
                 <div className="flex justify-between font-semibold mb-1">
                   <span className="flex items-center gap-1 text-slate-800">
                     <span className="w-2 h-2 rounded-full bg-teal-500" />
-                    <span>Dhangar (OBC/NT)</span>
+                    <span>{ui("Dhangar (OBC/NT)")}</span>
                   </span>
                   <span className="font-bold text-slate-900">4.1%</span>
                 </div>
                 <div className="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
                   <div className="bg-teal-500 h-1.5 rounded-full" style={{ width: "4.1%" }} />
                 </div>
-                <span className="text-[10px] text-slate-400 block mt-0.5">OBC • 88,000</span>
+                <span className="text-[10px] text-slate-400 block mt-0.5">{ui("OBC • 88,000")}</span>
               </div>
             </div>
           </div>
 
           <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
-            <span className="text-slate-400">Aggregated from verified booth surveys and electoral records</span>
-            <span className="font-bold text-slate-700">10 Key Segments</span>
+            <span className="text-slate-400">{ui("Aggregated from verified booth surveys and electoral records")}</span>
+            <span className="font-bold text-slate-700">{ui("10 Key Segments")}</span>
           </div>
         </div>
       </section>
@@ -1943,10 +1935,10 @@ export default function CandidateWarRoomDashboard() {
           <div>
             <div className="flex items-center gap-2">
               <Building2 className="w-4 h-4 text-blue-600" />
-              <h3 className="font-bold text-slate-900 text-sm">Booth Intelligence &amp; Readiness Matrix</h3>
+              <h3 className="font-bold text-slate-900 text-sm">{ui("Booth Intelligence & Readiness Matrix")}</h3>
             </div>
             <p className="text-xs text-slate-500 mt-0.5">
-              Live status, BLO verification, karyakarta staffing, and slip delivery per polling station.
+              {ui("Live status, BLO verification, karyakarta staffing, and slip delivery per polling station.")}
             </p>
           </div>
 
@@ -1956,7 +1948,7 @@ export default function CandidateWarRoomDashboard() {
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
-                placeholder="Search booth name, locality, #..."
+                placeholder={ui("Search booth name, locality, #...")}
                 value={boothSearch}
                 onChange={(e) => setBoothSearch(e.target.value)}
                 className="pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs w-48 sm:w-64 focus:outline-none focus:ring-1 focus:ring-blue-500"
@@ -1967,7 +1959,7 @@ export default function CandidateWarRoomDashboard() {
               href="/candidate/live-polling"
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-xs border border-blue-200 transition-colors shadow-2xs"
             >
-              <span>View More Turnout</span>
+              <span>{ui("View More Turnout")}</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
@@ -1978,14 +1970,14 @@ export default function CandidateWarRoomDashboard() {
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase text-[10px] tracking-wider">
               <tr>
-                <th className="py-3 px-3">BOOTH #</th>
-                <th className="py-3 px-3">POLLING STATION NAME &amp; LOCALITY</th>
-                <th className="py-3 px-3">VOTERS</th>
-                <th className="py-3 px-3">BLO INCHARGE</th>
-                <th className="py-3 px-3">KARYAKARTAS</th>
-                <th className="py-3 px-3">SLIP DELIVERY</th>
-                <th className="py-3 px-3">PROJECTED TURNOUT</th>
-                <th className="py-3 px-3 text-right">ACTIONS</th>
+                <th className="py-3 px-3">{ui("BOOTH #")}</th>
+                <th className="py-3 px-3">{ui("POLLING STATION NAME & LOCALITY")}</th>
+                <th className="py-3 px-3">{ui("VOTERS")}</th>
+                <th className="py-3 px-3">{ui("BLO INCHARGE")}</th>
+                <th className="py-3 px-3">{ui("KARYAKARTAS")}</th>
+                <th className="py-3 px-3">{ui("SLIP DELIVERY")}</th>
+                <th className="py-3 px-3">{ui("PROJECTED TURNOUT")}</th>
+                <th className="py-3 px-3 text-right">{ui("ACTIONS")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -2001,7 +1993,7 @@ export default function CandidateWarRoomDashboard() {
                     <p className="font-semibold text-slate-800">{booth.bloName}</p>
                     <p className="text-[11px] text-slate-400">{booth.bloPhone}</p>
                   </td>
-                  <td className="py-3 px-3 font-medium text-slate-700">{booth.karyakartas} Assigned</td>
+                  <td className="py-3 px-3 font-medium text-slate-700">{booth.karyakartas} {ui("Assigned")}</td>
                   <td className="py-3 px-3">
                     <div className="flex items-center gap-2">
                       <div className="w-16 bg-slate-100 rounded-full h-1.5 overflow-hidden">
@@ -2017,14 +2009,14 @@ export default function CandidateWarRoomDashboard() {
                   </td>
                   <td className="py-3 px-3">
                     <span className="font-bold text-slate-900">{booth.projectedTurnout}%</span>
-                    <span className="text-[10px] text-slate-400 block">Last: {booth.lastTurnout}%</span>
+                    <span className="text-[10px] text-slate-400 block">{ui("Last:")} {booth.lastTurnout}%</span>
                   </td>
                   <td className="py-3 px-3 text-right">
                     <Link
                       href={`/candidate/voters?booth=${booth.boothNumber}`}
                       className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-[11px] shadow-2xs"
                     >
-                      Inspect Roll
+                      {ui("Inspect Roll")}
                     </Link>
                   </td>
                 </tr>
@@ -2035,12 +2027,12 @@ export default function CandidateWarRoomDashboard() {
 
         {/* View More Voter Turnout Callout (Client Specification Requirement) */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 px-1 text-xs text-slate-500 border-t border-slate-100">
-          <span>Showing 8 polling stations in Kasba Peth constituency</span>
+          <span>{ui("Showing 8 polling stations in Kasba Peth constituency")}</span>
           <Link
             href="/candidate/live-polling"
             className="inline-flex items-center gap-1.5 font-bold text-blue-600 hover:text-blue-700 hover:underline cursor-pointer"
           >
-            <span>View More — Open Detailed Voter Turnout Dashboard</span>
+            <span>{ui("View More — Open Detailed Voter Turnout Dashboard")}</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </Link>
         </div>
@@ -2054,10 +2046,10 @@ export default function CandidateWarRoomDashboard() {
           <div>
             <div className="flex items-center gap-2">
               <Award className="w-4 h-4 text-amber-500" />
-              <h3 className="font-bold text-slate-900 text-sm">Top Booths by Total Voter Count</h3>
+              <h3 className="font-bold text-slate-900 text-sm">{ui("Top Booths by Total Voter Count")}</h3>
             </div>
             <p className="text-xs text-slate-500 mt-0.5">
-              Ranked descending order of registered voters to focus high-density mobilizations and voter slip delivery.
+              {ui("Ranked descending order of registered voters to focus high-density mobilizations and voter slip delivery.")}
             </p>
           </div>
 
@@ -2066,7 +2058,7 @@ export default function CandidateWarRoomDashboard() {
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
-                placeholder="Search ranked booths..."
+                placeholder={ui("Search ranked booths...")}
                 value={rankedSearch}
                 onChange={(e) => setRankedSearch(e.target.value)}
                 className="pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-xs text-slate-800 dark:text-white placeholder:text-slate-400 dark:placeholder:text-[#94A3B8] w-40 sm:w-48 focus:outline-none focus:ring-1 focus:ring-blue-500"
@@ -2078,14 +2070,14 @@ export default function CandidateWarRoomDashboard() {
               onChange={(e) => setRankedPrabhaag(e.target.value)}
               className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#1E293B] text-xs font-semibold text-slate-700 dark:text-white focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer"
             >
-              <option value="all">All Prabhaags</option>
-              <option value="12">Prabhaag 12</option>
-              <option value="13">Prabhaag 13</option>
-              <option value="14">Prabhaag 14</option>
+              <option value="all">{ui("All Prabhaags")}</option>
+              <option value="12">{ui("Prabhaag 12")}</option>
+              <option value="13">{ui("Prabhaag 13")}</option>
+              <option value="14">{ui("Prabhaag 14")}</option>
             </select>
 
             <span className="text-xs font-semibold text-slate-400 dark:text-white bg-slate-100 dark:bg-[#1E293B] border border-transparent dark:border-[#29364A] px-2.5 py-1.5 rounded-xl hidden sm:inline-block">
-              Showing {rankedBooths.length} Ranked Booths
+              {ui("Showing")} {rankedBooths.length} {ui("Ranked Booths")}
             </span>
           </div>
         </div>
@@ -2095,13 +2087,13 @@ export default function CandidateWarRoomDashboard() {
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase text-[10px] tracking-wider">
               <tr>
-                <th className="py-3 px-3">RANK</th>
-                <th className="py-3 px-3">POLLING LOCATION &amp; BUILDING</th>
-                <th className="py-3 px-3">BOOTH NUMBER</th>
-                <th className="py-3 px-3">AREA / PRABHAAG</th>
-                <th className="py-3 px-3">TOTAL VOTERS</th>
-                <th className="py-3 px-3">COVERAGE &amp; SLIPS</th>
-                <th className="py-3 px-3 text-right">ACTION</th>
+                <th className="py-3 px-3">{ui("RANK")}</th>
+                <th className="py-3 px-3">{ui("POLLING LOCATION & BUILDING")}</th>
+                <th className="py-3 px-3">{ui("BOOTH NUMBER")}</th>
+                <th className="py-3 px-3">{ui("AREA / PRABHAAG")}</th>
+                <th className="py-3 px-3">{ui("TOTAL VOTERS")}</th>
+                <th className="py-3 px-3">{ui("COVERAGE & SLIPS")}</th>
+                <th className="py-3 px-3 text-right">{ui("ACTION")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -2128,22 +2120,22 @@ export default function CandidateWarRoomDashboard() {
                       <p className="font-bold text-slate-900">{booth.name}</p>
                       <p className="text-[11px] text-slate-400 mt-0.5">{booth.locality}</p>
                     </td>
-                    <td className="py-3 px-3 font-mono font-semibold text-slate-700">Booth #{booth.boothNumber}</td>
+                    <td className="py-3 px-3 font-mono font-semibold text-slate-700">{ui("Booth #")}{booth.boothNumber}</td>
                     <td className="py-3 px-3 text-slate-600 font-medium">{booth.prabhaag}</td>
                     <td className="py-3 px-3 font-bold text-slate-900">
                       {booth.totalVoters.toLocaleString()}{" "}
-                      <span className="text-[11px] font-normal text-slate-400">registered</span>
+                      <span className="text-[11px] font-normal text-slate-400">{ui("registered")}</span>
                     </td>
                     <td className="py-3 px-3">
                       <span className="font-bold text-slate-900">{booth.slipsPercent}%</span>{" "}
-                      <span className="text-[11px] text-slate-400">({booth.slipsDelivered.toLocaleString()} slips)</span>
+                      <span className="text-[11px] text-slate-400">({booth.slipsDelivered.toLocaleString()} {ui("slips)")}</span>
                     </td>
                     <td className="py-3 px-3 text-right">
                       <Link
                         href={`/candidate/voters?booth=${booth.boothNumber}`}
                         className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-[11px]"
                       >
-                        Inspect Roll
+                        {ui("Inspect Roll")}
                       </Link>
                     </td>
                   </tr>
@@ -2164,12 +2156,12 @@ export default function CandidateWarRoomDashboard() {
             <div>
               <div className="flex items-center gap-2">
                 <Radio className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                <h3 className="font-bold text-slate-900 dark:text-white text-sm">Campaign Communication Channels</h3>
+                <h3 className="font-bold text-slate-900 dark:text-white text-sm">{ui("Campaign Communication Channels")}</h3>
               </div>
-              <p className="text-xs text-slate-500 dark:text-[#94A3B8] mt-0.5">Live delivery throughput across automated voter broadcasts.</p>
+              <p className="text-xs text-slate-500 dark:text-[#94A3B8] mt-0.5">{ui("Live delivery throughput across automated voter broadcasts.")}</p>
             </div>
             <Link href="/candidate/campaigns" className="text-xs font-bold text-blue-600 hover:text-blue-700 dark:text-blue-400">
-              Manage Campaigns &rarr;
+              {ui("Manage Campaigns →")}
             </Link>
           </div>
 
@@ -2179,17 +2171,17 @@ export default function CandidateWarRoomDashboard() {
               <div className="flex items-center justify-between font-bold">
                 <span className="flex items-center gap-1.5 text-slate-800 dark:text-slate-100">
                   <span className="w-2.5 h-2.5 rounded-full bg-[#25D366]" />
-                  <span>WhatsApp Voter Slip Broadcast</span>
+                  <span>{ui("WhatsApp Voter Slip Broadcast")}</span>
                 </span>
-                <span className="text-[#128C7E] dark:text-emerald-400">96% Delivered (4,320 / 4,500)</span>
+                <span className="text-[#128C7E] dark:text-emerald-400">{ui("96% Delivered (4,320 / 4,500)")}</span>
               </div>
               <div className="w-full bg-emerald-100 dark:bg-slate-800 rounded-full h-2 overflow-hidden">
                 <div className="bg-[#25D366] h-2 rounded-full" style={{ width: "96%" }} />
               </div>
               <div className="flex justify-between text-[11px] text-slate-500 dark:text-slate-400 pt-1">
-                <span>Delivered: <strong className="text-slate-800 dark:text-slate-200">4,320</strong></span>
-                <span>Failed: <strong className="text-rose-600 dark:text-rose-400">180 (4%)</strong></span>
-                <span>Responses: <strong className="text-emerald-600 dark:text-emerald-400">614 (14.2%)</strong></span>
+                <span>{ui("Delivered:")} <strong className="text-slate-800 dark:text-slate-200">4,320</strong></span>
+                <span>{ui("Failed:")} <strong className="text-rose-600 dark:text-rose-400">180 (4%)</strong></span>
+                <span>{ui("Responses:")} <strong className="text-emerald-600 dark:text-emerald-400">614 (14.2%)</strong></span>
               </div>
             </div>
 
@@ -2198,17 +2190,17 @@ export default function CandidateWarRoomDashboard() {
               <div className="flex items-center justify-between font-bold">
                 <span className="flex items-center gap-1.5 text-slate-800 dark:text-slate-100">
                   <span className="w-2.5 h-2.5 rounded-full bg-blue-600" />
-                  <span>Youth First-Time Voter SMS</span>
+                  <span>{ui("Youth First-Time Voter SMS")}</span>
                 </span>
-                <span className="text-blue-600 dark:text-blue-400">97% Delivered (7,950 / 8,200)</span>
+                <span className="text-blue-600 dark:text-blue-400">{ui("97% Delivered (7,950 / 8,200)")}</span>
               </div>
               <div className="w-full bg-blue-100 dark:bg-slate-800 rounded-full h-2 overflow-hidden">
                 <div className="bg-blue-600 h-2 rounded-full" style={{ width: "97%" }} />
               </div>
               <div className="flex justify-between text-[11px] text-slate-500 dark:text-slate-400 pt-1">
-                <span>Delivered: <strong className="text-slate-800 dark:text-slate-200">7,950</strong></span>
-                <span>Failed: <strong className="text-rose-600 dark:text-rose-400">250 (3%)</strong></span>
-                <span>Click-through: <strong className="text-blue-600 dark:text-blue-400">1,550 (19.5%)</strong></span>
+                <span>{ui("Delivered:")} <strong className="text-slate-800 dark:text-slate-200">7,950</strong></span>
+                <span>{ui("Failed:")} <strong className="text-rose-600 dark:text-rose-400">250 (3%)</strong></span>
+                <span>{ui("Click-through:")} <strong className="text-blue-600 dark:text-blue-400">1,550 (19.5%)</strong></span>
               </div>
             </div>
 
@@ -2217,17 +2209,17 @@ export default function CandidateWarRoomDashboard() {
               <div className="flex items-center justify-between font-bold">
                 <span className="flex items-center gap-1.5 text-slate-800 dark:text-slate-100">
                   <span className="w-2.5 h-2.5 rounded-full bg-purple-600" />
-                  <span>AI Voice Outreach Calls</span>
+                  <span>{ui("AI Voice Outreach Calls")}</span>
                 </span>
-                <span className="text-purple-600 dark:text-purple-400">87% Connected (10,450 / 12,000)</span>
+                <span className="text-purple-600 dark:text-purple-400">{ui("87% Connected (10,450 / 12,000)")}</span>
               </div>
               <div className="w-full bg-purple-100 dark:bg-slate-800 rounded-full h-2 overflow-hidden">
                 <div className="bg-purple-600 h-2 rounded-full" style={{ width: "87%" }} />
               </div>
               <div className="flex justify-between text-[11px] text-slate-500 dark:text-slate-400 pt-1">
-                <span>Connected: <strong className="text-slate-800 dark:text-slate-200">10,450</strong></span>
-                <span>Failed: <strong className="text-rose-600 dark:text-rose-400">1,550 (13%)</strong></span>
-                <span>Avg Duration: <strong className="text-slate-800 dark:text-slate-200">48 sec</strong></span>
+                <span>{ui("Connected:")} <strong className="text-slate-800 dark:text-slate-200">10,450</strong></span>
+                <span>{ui("Failed:")} <strong className="text-rose-600 dark:text-rose-400">1,550 (13%)</strong></span>
+                <span>{ui("Avg Duration:")} <strong className="text-slate-800 dark:text-slate-200">{ui("48 sec")}</strong></span>
               </div>
             </div>
           </div>
@@ -2239,31 +2231,31 @@ export default function CandidateWarRoomDashboard() {
             <div>
               <div className="flex items-center gap-2">
                 <Building2 className="w-4 h-4 text-amber-600" />
-                <h3 className="font-bold text-slate-900 text-sm">Top Public Demands &amp; Office Tickets</h3>
+                <h3 className="font-bold text-slate-900 text-sm">{ui("Top Public Demands & Office Tickets")}</h3>
               </div>
-              <p className="text-xs text-slate-500 mt-0.5">Constituency grievances logged via Candidate Office Helpdesk.</p>
+              <p className="text-xs text-slate-500 mt-0.5">{ui("Constituency grievances logged via Candidate Office Helpdesk.")}</p>
             </div>
             <Link href="/candidate/office/tickets" className="text-xs font-bold text-blue-600 hover:text-blue-700">
-              Open Ticket Desk &rarr;
+              {ui("Open Ticket Desk →")}
             </Link>
           </div>
 
           {/* 4 Mini Stat Boxes */}
           <div className="grid grid-cols-4 gap-2 text-center text-xs">
             <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200/80">
-              <span className="text-[10px] font-bold text-slate-500 uppercase block">TOTAL</span>
+              <span className="text-[10px] font-bold text-slate-500 uppercase block">{ui("TOTAL")}</span>
               <span className="text-base font-black text-slate-900 mt-0.5 block">{kpi.totalIssues}</span>
             </div>
             <div className="p-2.5 bg-amber-50 rounded-xl border border-amber-200/80">
-              <span className="text-[10px] font-bold text-amber-700 uppercase block">OPEN</span>
+              <span className="text-[10px] font-bold text-amber-700 uppercase block">{ui("OPEN")}</span>
               <span className="text-base font-black text-amber-900 mt-0.5 block">{kpi.openIssues}</span>
             </div>
             <div className="p-2.5 bg-blue-50 rounded-xl border border-blue-200/80">
-              <span className="text-[10px] font-bold text-blue-700 uppercase block">IN PROGRESS</span>
+              <span className="text-[10px] font-bold text-blue-700 uppercase block">{ui("IN PROGRESS")}</span>
               <span className="text-base font-black text-blue-900 mt-0.5 block">{kpi.inProgressIssues}</span>
             </div>
             <div className="p-2.5 bg-purple-50 rounded-xl border border-purple-200/80">
-              <span className="text-[10px] font-bold text-purple-700 uppercase block">RESOLVED</span>
+              <span className="text-[10px] font-bold text-purple-700 uppercase block">{ui("RESOLVED")}</span>
               <span className="text-base font-black text-purple-900 mt-0.5 block">{kpi.resolvedIssues}</span>
             </div>
           </div>
@@ -2274,18 +2266,18 @@ export default function CandidateWarRoomDashboard() {
             <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80 space-y-1">
               <div className="flex items-center justify-between">
                 <span className="font-bold text-slate-900">
-                  <span className="text-blue-600 font-mono">TKT-9210</span> Water Supply
+                  <span className="text-blue-600 font-mono">{ui("TKT-9210")}</span> {ui("Water Supply")}
                 </span>
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">HIGH</span>
-                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">OPEN</span>
+                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">{ui("HIGH")}</span>
+                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">{ui("OPEN")}</span>
                 </div>
               </div>
               <p className="text-[11px] text-slate-600 leading-relaxed">
-                Entire Dahanukar Colony Lane 3 has faced low municipal pressure for 5 straight days...
+                {ui("Entire Dahanukar Colony Lane 3 has faced low municipal pressure for 5 straight days...")}
               </p>
               <p className="text-[10px] text-slate-400">
-                Visitor: Narayan Govind Joshi • Assigned: Sachin Babar (Prabhaag Incharge)
+                {ui("Visitor: Narayan Govind Joshi • Assigned: Sachin Babar (Prabhaag Incharge)")}
               </p>
             </div>
 
@@ -2293,18 +2285,18 @@ export default function CandidateWarRoomDashboard() {
             <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80 space-y-1">
               <div className="flex items-center justify-between">
                 <span className="font-bold text-slate-900">
-                  <span className="text-blue-600 font-mono">TKT-9208</span> Pension
+                  <span className="text-blue-600 font-mono">{ui("TKT-9208")}</span> {ui("Pension")}
                 </span>
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-100 text-blue-800">MEDIUM</span>
-                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-100 text-blue-800">IN PROGRESS</span>
+                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-100 text-blue-800">{ui("MEDIUM")}</span>
+                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-100 text-blue-800">{ui("IN PROGRESS")}</span>
                 </div>
               </div>
               <p className="text-[11px] text-slate-600 leading-relaxed">
-                Sanjay Gandhi Niradhar Yojana monthly pension not credited into bank for 3...
+                {ui("Sanjay Gandhi Niradhar Yojana monthly pension not credited into bank for 3...")}
               </p>
               <p className="text-[10px] text-slate-400">
-                Visitor: Shabana Begum Mansuri • Assigned: Office Helpdesk (Sanjay Shinde)
+                {ui("Visitor: Shabana Begum Mansuri • Assigned: Office Helpdesk (Sanjay Shinde)")}
               </p>
             </div>
 
@@ -2312,18 +2304,18 @@ export default function CandidateWarRoomDashboard() {
             <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80 space-y-1">
               <div className="flex items-center justify-between">
                 <span className="font-bold text-slate-900">
-                  <span className="text-blue-600 font-mono">TKT-9195</span> Roads &amp; Infrastructure
+                  <span className="text-blue-600 font-mono">{ui("TKT-9195")}</span> {ui("Roads & Infrastructure")}
                 </span>
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-800">CRITICAL</span>
-                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-purple-100 text-purple-800">RESOLVED</span>
+                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-800">{ui("CRITICAL")}</span>
+                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-purple-100 text-purple-800">{ui("RESOLVED")}</span>
                 </div>
               </div>
               <p className="text-[11px] text-slate-600 leading-relaxed">
-                Deep pothole causing accidents near Erandwane fire station crossing.
+                {ui("Deep pothole causing accidents near Erandwane fire station crossing.")}
               </p>
               <p className="text-[10px] text-slate-400">
-                Visitor: Mahesh Balkrishna Kadam • Assigned: Sachin Babar
+                {ui("Visitor: Mahesh Balkrishna Kadam • Assigned: Sachin Babar")}
               </p>
             </div>
           </div>
@@ -2338,24 +2330,24 @@ export default function CandidateWarRoomDashboard() {
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <PieChart className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-              <h3 className="font-bold text-slate-900 dark:text-white text-sm">Voter Intelligence &amp; Demographic Distribution</h3>
+              <h3 className="font-bold text-slate-900 dark:text-white text-sm">{ui("Voter Intelligence & Demographic Distribution")}</h3>
               {selectedLeaning !== "ALL" && (
                 <button
                   type="button"
                   onClick={() => setSelectedLeaning("ALL")}
                   className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-600 text-white hover:bg-blue-700 cursor-pointer transition-colors"
-                  title="Click to reset demographic filter"
+                  title={ui("Click to reset demographic filter")}
                 >
-                  Filtered: {activeDemographicProfile.label} ×
+                  {ui("Filtered:")} {activeDemographicProfile.label} ×
                 </button>
               )}
             </div>
             <p className="text-xs text-slate-500 dark:text-[#94A3B8] mt-0.5">
-              Constituency voter segmentation across age cohorts, gender ratio, and social clusters.
+              {ui("Constituency voter segmentation across age cohorts, gender ratio, and social clusters.")}
             </p>
           </div>
           <Link href="/candidate/voters" className="text-xs font-bold text-blue-600 hover:text-blue-700 dark:text-blue-400">
-            Explore Full Board &rarr;
+            {ui("Explore Full Board →")}
           </Link>
         </div>
 
@@ -2363,13 +2355,13 @@ export default function CandidateWarRoomDashboard() {
           {/* Col 1: Age Demographics */}
           <div className="p-4 bg-slate-50 dark:bg-[#1B2638] rounded-xl border border-slate-200/80 dark:border-[#29364A] space-y-3">
             <div className="flex justify-between font-bold text-slate-900 dark:text-white">
-              <span>Age Demographics</span>
+              <span>{ui("Age Demographics")}</span>
               <span className="text-slate-500 dark:text-slate-400 font-mono">{activeDemographicProfile.totalLabel}</span>
             </div>
             <div className="space-y-2.5">
               <div>
                 <div className="flex justify-between text-slate-700 dark:text-slate-200 font-medium mb-1">
-                  <span>18 - 25 Yrs (Youth First-Time)</span>
+                  <span>{ui("18 - 25 Yrs (Youth First-Time)")}</span>
                   <span className="font-bold">{activeDemographicProfile.age.youth}</span>
                 </div>
                 <div className="w-full bg-slate-200 dark:bg-slate-800 rounded-full h-1.5 overflow-hidden">
@@ -2378,7 +2370,7 @@ export default function CandidateWarRoomDashboard() {
               </div>
               <div>
                 <div className="flex justify-between text-slate-700 dark:text-slate-200 font-medium mb-1">
-                  <span>26 - 40 Yrs (Working Core)</span>
+                  <span>{ui("26 - 40 Yrs (Working Core)")}</span>
                   <span className="font-bold">{activeDemographicProfile.age.working}</span>
                 </div>
                 <div className="w-full bg-slate-200 dark:bg-slate-800 rounded-full h-1.5 overflow-hidden">
@@ -2387,7 +2379,7 @@ export default function CandidateWarRoomDashboard() {
               </div>
               <div>
                 <div className="flex justify-between text-slate-700 dark:text-slate-200 font-medium mb-1">
-                  <span>41 - 60 Yrs (Family Heads)</span>
+                  <span>{ui("41 - 60 Yrs (Family Heads)")}</span>
                   <span className="font-bold">{activeDemographicProfile.age.family}</span>
                 </div>
                 <div className="w-full bg-slate-200 dark:bg-slate-800 rounded-full h-1.5 overflow-hidden">
@@ -2396,7 +2388,7 @@ export default function CandidateWarRoomDashboard() {
               </div>
               <div>
                 <div className="flex justify-between text-slate-700 dark:text-slate-200 font-medium mb-1">
-                  <span>60+ Yrs (Senior Citizens)</span>
+                  <span>{ui("60+ Yrs (Senior Citizens)")}</span>
                   <span className="font-bold">{activeDemographicProfile.age.senior}</span>
                 </div>
                 <div className="w-full bg-slate-200 dark:bg-slate-800 rounded-full h-1.5 overflow-hidden">
@@ -2409,7 +2401,7 @@ export default function CandidateWarRoomDashboard() {
           {/* Col 2: Gender Ratio & Turnout */}
           <div className="p-4 bg-slate-50 dark:bg-[#1B2638] rounded-xl border border-slate-200/80 dark:border-[#29364A] space-y-3">
             <div className="flex justify-between font-bold text-slate-900 dark:text-white">
-              <span>Gender Ratio &amp; Turnout Inclination</span>
+              <span>{ui("Gender Ratio & Turnout Inclination")}</span>
               <span className="px-2 py-0.5 rounded-md text-[10px] bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800">
                 {activeDemographicProfile.genderRatio}
               </span>
@@ -2417,12 +2409,12 @@ export default function CandidateWarRoomDashboard() {
 
             <div className="grid grid-cols-2 gap-2 text-center pt-1">
               <div className="p-2.5 bg-white dark:bg-[#151E2D] rounded-lg border border-slate-200 dark:border-[#29364A]">
-                <span className="text-[10px] text-slate-400 font-bold uppercase block">MALE VOTERS</span>
+                <span className="text-[10px] text-slate-400 font-bold uppercase block">{ui("MALE VOTERS")}</span>
                 <span className="text-base font-black text-slate-900 dark:text-white block mt-0.5">{activeDemographicProfile.maleCount}</span>
                 <span className="text-[10px] text-slate-500 dark:text-slate-400 block mt-0.5">{activeDemographicProfile.maleSub}</span>
               </div>
               <div className="p-2.5 bg-white dark:bg-[#151E2D] rounded-lg border border-slate-200 dark:border-[#29364A]">
-                <span className="text-[10px] text-slate-400 font-bold uppercase block">FEMALE VOTERS</span>
+                <span className="text-[10px] text-slate-400 font-bold uppercase block">{ui("FEMALE VOTERS")}</span>
                 <span className="text-base font-black text-slate-900 dark:text-white block mt-0.5">{activeDemographicProfile.femaleCount}</span>
                 <span className="text-[10px] text-slate-500 dark:text-slate-400 block mt-0.5">{activeDemographicProfile.femaleSub}</span>
               </div>
@@ -2437,8 +2429,8 @@ export default function CandidateWarRoomDashboard() {
           {/* Col 3: Social & Demographic Clusters */}
           <div className="p-4 bg-slate-50 dark:bg-[#1B2638] rounded-xl border border-slate-200/80 dark:border-[#29364A] space-y-3">
             <div className="flex justify-between font-bold text-slate-900 dark:text-white">
-              <span>Social &amp; Demographic Clusters</span>
-              <span className="text-slate-400 text-[11px]">{IS_DEV_PREVIEW && selectedLeaning === "ALL" ? "Sample Model" : activeDemographicProfile.label}</span>
+              <span>{ui("Social & Demographic Clusters")}</span>
+              <span className="text-slate-400 text-[11px]">{IS_DEV_PREVIEW && selectedLeaning === "ALL" ? ui("Sample Model") : activeDemographicProfile.label}</span>
             </div>
 
             <div className="space-y-2 font-medium text-slate-700 dark:text-slate-200">
@@ -2459,13 +2451,13 @@ export default function CandidateWarRoomDashboard() {
         <div className="pt-4 border-t border-slate-100 dark:border-[#29364A] space-y-3">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <div>
-              <h4 className="font-bold text-slate-900 dark:text-white text-sm">Voter Classification &amp; Political Leaning Intelligence</h4>
+              <h4 className="font-bold text-slate-900 dark:text-white text-sm">{ui("Voter Classification & Political Leaning Intelligence")}</h4>
               <p className="text-xs text-slate-500 dark:text-[#94A3B8] mt-0.5">
-                Electoral sentiment segmentation derived from verified field surveys and household interactions. Click a card to filter demographics above.
+                {ui("Electoral sentiment segmentation derived from verified field surveys and household interactions. Click a card to filter demographics above.")}
               </p>
             </div>
             <span className="px-2.5 py-1 rounded-md text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800">
-              {fmtDashCount(kpi.visitedCount)} SAMPLED ({kpi.reachPct}% SURVEYED)
+              {fmtDashCount(kpi.visitedCount)} {ui("SAMPLED (")}{kpi.reachPct}{ui("% SURVEYED)")}
             </span>
           </div>
 
@@ -2539,7 +2531,7 @@ export default function CandidateWarRoomDashboard() {
                 >
                   {isSelected && (
                     <span className="absolute top-1.5 right-1.5 px-1.5 py-0.2 rounded text-[8px] font-black uppercase bg-slate-900 text-white dark:bg-white dark:text-slate-900">
-                      Active
+                      {ui("Active")}
                     </span>
                   )}
                   <span className="text-[10px] font-bold uppercase block">{item.title}</span>
@@ -2552,13 +2544,13 @@ export default function CandidateWarRoomDashboard() {
 
           {/* Net Leaning Bar */}
           <div className="pt-2">
-            <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 block mb-1">Constituency Field Leaning Balance</span>
+            <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 block mb-1">{ui("Constituency Field Leaning Balance")}</span>
             <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-3 overflow-hidden flex">
-              <div className="bg-blue-600 h-3" style={{ width: "46.8%" }} title="Supporters: 46.8%" />
-              <div className="bg-cyan-500 h-3" style={{ width: "14.0%" }} title="Leaning Favorable: 14.0%" />
-              <div className="bg-amber-400 h-3" style={{ width: "16.0%" }} title="Neutral: 16.0%" />
-              <div className="bg-purple-500 h-3" style={{ width: "18.5%" }} title="Swing: 18.5%" />
-              <div className="bg-rose-500 h-3" style={{ width: "4.8%" }} title="Opposition: 4.8%" />
+              <div className="bg-blue-600 h-3" style={{ width: "46.8%" }} title={ui("Supporters: 46.8%")} />
+              <div className="bg-cyan-500 h-3" style={{ width: "14.0%" }} title={ui("Leaning Favorable: 14.0%")} />
+              <div className="bg-amber-400 h-3" style={{ width: "16.0%" }} title={ui("Neutral: 16.0%")} />
+              <div className="bg-purple-500 h-3" style={{ width: "18.5%" }} title={ui("Swing: 18.5%")} />
+              <div className="bg-rose-500 h-3" style={{ width: "4.8%" }} title={ui("Opposition: 4.8%")} />
             </div>
           </div>
         </div>
@@ -2572,23 +2564,23 @@ export default function CandidateWarRoomDashboard() {
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <Users className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-              <h3 className="font-bold text-slate-900 dark:text-white text-sm">Community &amp; Local Stakeholder Statistics</h3>
+              <h3 className="font-bold text-slate-900 dark:text-white text-sm">{ui("Community & Local Stakeholder Statistics")}</h3>
               <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/60">
-                LIVE CENTRALIZED RECORDS
+                {ui("LIVE CENTRALIZED RECORDS")}
               </span>
             </div>
             <p className="text-xs text-slate-500 dark:text-[#94A3B8] mt-0.5">
-              Aggregate real-time intelligence on voluntary farmer, worker, cooperative, and grassroots associations across authorized elector rolls.
+              {ui("Aggregate real-time intelligence on voluntary farmer, worker, cooperative, and grassroots associations across authorized elector rolls.")}
             </p>
           </div>
 
           <div className="flex items-center gap-3 self-start sm:self-auto text-xs">
             <span className="text-slate-400 font-mono flex items-center gap-1">
               <Clock className="w-3.5 h-3.5" />
-              <span>Last Refreshed: 22:50</span>
+              <span>{ui("Last Refreshed: 22:50")}</span>
             </span>
             <Link href="/candidate/voters" className="font-bold text-blue-600 hover:text-blue-700 dark:text-blue-400 whitespace-nowrap">
-              Filter Voters &rarr;
+              {ui("Filter Voters →")}
             </Link>
           </div>
         </div>
@@ -2599,48 +2591,48 @@ export default function CandidateWarRoomDashboard() {
             <div className="absolute top-2.5 right-2.5">
               <InfoTooltip
                 align="right"
-                text="Total unique registered voters in the system, regardless of group membership."
+                text={ui("Total unique registered voters in the system, regardless of group membership.")}
               />
             </div>
-            <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 uppercase block pr-5">TOTAL VOTERS</span>
+            <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 uppercase block pr-5">{ui("TOTAL VOTERS")}</span>
             <span className="text-xl font-black text-emerald-900 dark:text-emerald-200 mt-1 block">10</span>
-            <span className="text-[10px] text-emerald-700/80 dark:text-slate-400 block mt-0.5">All Registered Voters</span>
+            <span className="text-[10px] text-emerald-700/80 dark:text-slate-400 block mt-0.5">{ui("All Registered Voters")}</span>
           </div>
 
           <div className="relative p-3.5 bg-blue-50/80 dark:bg-blue-950/40 rounded-xl border border-blue-200 dark:border-blue-800/60">
             <div className="absolute top-2.5 right-2.5">
               <InfoTooltip
                 align="right"
-                text="Total group memberships recorded across all voters (one voter can belong to multiple groups)."
+                text={ui("Total group memberships recorded across all voters (one voter can belong to multiple groups).")}
               />
             </div>
-            <span className="text-[10px] font-bold text-blue-700 dark:text-blue-400 uppercase block pr-5">TOTAL COMMUNITIES</span>
+            <span className="text-[10px] font-bold text-blue-700 dark:text-blue-400 uppercase block pr-5">{ui("TOTAL COMMUNITIES")}</span>
             <span className="text-xl font-black text-blue-900 dark:text-blue-200 mt-1 block">12</span>
-            <span className="text-[10px] text-blue-700/80 dark:text-slate-400 block mt-0.5">Active Community Groups</span>
+            <span className="text-[10px] text-blue-700/80 dark:text-slate-400 block mt-0.5">{ui("Active Community Groups")}</span>
           </div>
 
           <div className="relative p-3.5 bg-amber-50/80 dark:bg-amber-950/40 rounded-xl border border-amber-200 dark:border-amber-800/60">
             <div className="absolute top-2.5 right-2.5">
               <InfoTooltip
                 align="right"
-                text="Voters who opted out of sharing their community group details."
+                text={ui("Voters who opted out of sharing their community group details.")}
               />
             </div>
-            <span className="text-[10px] font-bold text-amber-700 dark:text-amber-400 uppercase block pr-5">NOT DISCLOSED</span>
+            <span className="text-[10px] font-bold text-amber-700 dark:text-amber-400 uppercase block pr-5">{ui("NOT DISCLOSED")}</span>
             <span className="text-xl font-black text-amber-900 dark:text-amber-200 mt-1 block">1</span>
-            <span className="text-[10px] text-amber-700/80 dark:text-slate-400 block mt-0.5">Declaration Opt-out</span>
+            <span className="text-[10px] text-amber-700/80 dark:text-slate-400 block mt-0.5">{ui("Declaration Opt-out")}</span>
           </div>
 
           <div className="relative p-3.5 bg-purple-50/80 dark:bg-purple-950/40 rounded-xl border border-purple-200 dark:border-purple-800/60">
             <div className="absolute top-2.5 right-2.5">
               <InfoTooltip
                 align="right"
-                text="Voters confirmed to be independent with no group memberships."
+                text={ui("Voters confirmed to be independent with no group memberships.")}
               />
             </div>
-            <span className="text-[10px] font-bold text-purple-700 dark:text-purple-400 uppercase block pr-5">NOT ASSOCIATED</span>
+            <span className="text-[10px] font-bold text-purple-700 dark:text-purple-400 uppercase block pr-5">{ui("NOT ASSOCIATED")}</span>
             <span className="text-xl font-black text-purple-900 dark:text-purple-200 mt-1 block">1</span>
-            <span className="text-[10px] text-purple-700/80 dark:text-slate-400 block mt-0.5">Confirmed Independent</span>
+            <span className="text-[10px] text-purple-700/80 dark:text-slate-400 block mt-0.5">{ui("Confirmed Independent")}</span>
           </div>
         </div>
 
@@ -2649,10 +2641,10 @@ export default function CandidateWarRoomDashboard() {
           {/* Panel 1: Community Group Distribution */}
           <div className="lg:col-span-2 p-4 bg-slate-50/80 dark:bg-[#1B2638] rounded-xl border border-slate-200/80 dark:border-[#29364A] space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-bold text-slate-900 dark:text-white">1. Community Group Distribution</span>
+              <span className="font-bold text-slate-900 dark:text-white">{ui("1. Community Group Distribution")}</span>
               <InfoTooltip
                 align="right"
-                text="Ranked count and percentage share of each community category across all recorded group memberships."
+                text={ui("Ranked count and percentage share of each community category across all recorded group memberships.")}
               />
             </div>
 
@@ -2661,14 +2653,14 @@ export default function CandidateWarRoomDashboard() {
                 <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
-                  placeholder="Search categories..."
+                  placeholder={ui("Search categories...")}
                   value={communitySearch}
                   onChange={(e) => setCommunitySearch(e.target.value)}
                   className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 dark:border-[#29364A] bg-white dark:bg-[#151E2D] text-xs text-slate-800 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-500"
                 />
               </div>
               <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">
-                {COMMUNITY_DISTRIBUTION_LIST.length} Categories
+                {COMMUNITY_DISTRIBUTION_LIST.length} {ui("Categories")}
               </span>
             </div>
 
@@ -2696,7 +2688,7 @@ export default function CandidateWarRoomDashboard() {
               })}
 
               {filteredCommunityBars.length === 0 && (
-                <p className="text-center text-slate-400 py-3">No community categories match &ldquo;{communitySearch}&rdquo;.</p>
+                <p className="text-center text-slate-400 py-3">{ui("No community categories match “")}{communitySearch}{ui("”.")}</p>
               )}
             </div>
 
@@ -2708,7 +2700,7 @@ export default function CandidateWarRoomDashboard() {
                   className="text-xs font-bold text-blue-600 hover:text-blue-700 dark:text-blue-400 cursor-pointer"
                 >
                   {showAllCommunities
-                    ? "− Show Fewer Categories"
+                    ? ui("− Show Fewer Categories")
                     : `+ See ${COMMUNITY_DISTRIBUTION_LIST.length - 8} More Categories`}
                 </button>
               </div>
@@ -2720,14 +2712,14 @@ export default function CandidateWarRoomDashboard() {
             <div className="space-y-3">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <span className="font-bold text-slate-900 dark:text-white block">2. Constituency-wise Distribution</span>
-                  <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block mt-1">Segment</span>
+                  <span className="font-bold text-slate-900 dark:text-white block">{ui("2. Constituency-wise Distribution")}</span>
+                  <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block mt-1">{ui("Segment")}</span>
                 </div>
                 <div className="flex flex-col items-end gap-1">
-                  <span className="text-slate-400 text-[10px] font-semibold whitespace-nowrap">By Assembly Segment</span>
+                  <span className="text-slate-400 text-[10px] font-semibold whitespace-nowrap">{ui("By Assembly Segment")}</span>
                   <InfoTooltip
                     align="right"
-                    text="Geographic split of recorded community group memberships across assembly segments."
+                    text={ui("Geographic split of recorded community group memberships across assembly segments.")}
                   />
                 </div>
               </div>
@@ -2735,7 +2727,7 @@ export default function CandidateWarRoomDashboard() {
               <div className="space-y-3 pt-1">
                 <div className="space-y-1.5">
                   <div className="flex justify-between font-semibold text-slate-800 dark:text-slate-100">
-                    <span>215 - Kasba Peth</span>
+                    <span>{ui("215 - Kasba Peth")}</span>
                     <span className="font-bold font-mono">7 (58%)</span>
                   </div>
                   <div className="w-full bg-slate-200/80 dark:bg-slate-800 rounded-full h-2 overflow-hidden">
@@ -2745,7 +2737,7 @@ export default function CandidateWarRoomDashboard() {
 
                 <div className="space-y-1.5">
                   <div className="flex justify-between font-semibold text-slate-800 dark:text-slate-100">
-                    <span>214 - Kothrud</span>
+                    <span>{ui("214 - Kothrud")}</span>
                     <span className="font-bold font-mono">5 (42%)</span>
                   </div>
                   <div className="w-full bg-slate-200/80 dark:bg-slate-800 rounded-full h-2 overflow-hidden">
@@ -2756,7 +2748,7 @@ export default function CandidateWarRoomDashboard() {
             </div>
 
             <div className="pt-2 border-t border-slate-200/70 dark:border-[#29364A] flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
-              <span>Total Recorded Memberships</span>
+              <span>{ui("Total Recorded Memberships")}</span>
               <span className="font-bold text-slate-800 dark:text-white font-mono">12</span>
             </div>
           </div>
@@ -2774,11 +2766,11 @@ export default function CandidateWarRoomDashboard() {
               <div className="flex items-center gap-2">
                 <Users className="w-4 h-4 text-blue-500" />
                 <h3 className="font-bold text-slate-900 dark:text-white text-sm sm:text-base">
-                  Field Operations &amp; Workforce Intelligence
+                  {ui("Field Operations & Workforce Intelligence")}
                 </h3>
               </div>
               <p className="text-xs text-slate-500 dark:text-[#94A3B8] mt-0.5">
-                Real-time tracking of karyakarta deployments, surveys executed, voter slip delivery, and live field status.
+                {ui("Real-time tracking of karyakarta deployments, surveys executed, voter slip delivery, and live field status.")}
               </p>
             </div>
 
@@ -2786,7 +2778,7 @@ export default function CandidateWarRoomDashboard() {
               href="/candidate/users"
               className="text-xs font-bold text-blue-600 hover:text-blue-700 dark:text-blue-400 whitespace-nowrap self-start sm:self-center"
             >
-              Manage Karyakartas &rarr;
+              {ui("Manage Karyakartas →")}
             </Link>
           </div>
 
@@ -2794,82 +2786,82 @@ export default function CandidateWarRoomDashboard() {
           <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5 text-center text-xs">
             <div className="relative p-3 bg-slate-50 dark:bg-[#1B2638] rounded-xl border border-slate-200/80 dark:border-[#29364A]">
               <div className="absolute top-2 right-2">
-                <InfoTooltip align="left" text="Total field workers registered in the system across all prabhaags and booths." />
+                <InfoTooltip align="left" text={ui("Total field workers registered in the system across all prabhaags and booths.")} />
               </div>
-              <span className="text-[10px] font-bold text-slate-500 dark:text-[#94A3B8] uppercase block pr-4">TOTAL KARYAKARTA</span>
+              <span className="text-[10px] font-bold text-slate-500 dark:text-[#94A3B8] uppercase block pr-4">{ui("TOTAL KARYAKARTA")}</span>
               <span className="text-lg font-black text-slate-900 dark:text-white mt-0.5 block">{kpi.totalKaryakartas.toLocaleString("en-IN")}</span>
-              <span className="text-[10px] text-slate-400 dark:text-[#94A3B8] block">Registered Karyakartas</span>
+              <span className="text-[10px] text-slate-400 dark:text-[#94A3B8] block">{ui("Registered Karyakartas")}</span>
             </div>
 
             <div className="relative p-3 bg-blue-50 dark:bg-blue-950/40 rounded-xl border border-blue-200/80 dark:border-blue-800/60">
               <div className="absolute top-2 right-2">
-                <InfoTooltip text="Karyakartas currently logged in with active GPS tracking on the field." />
+                <InfoTooltip text={ui("Karyakartas currently logged in with active GPS tracking on the field.")} />
               </div>
-              <span className="text-[10px] font-bold text-blue-700 dark:text-blue-400 uppercase block pr-4">ACTIVE ON FIELD</span>
+              <span className="text-[10px] font-bold text-blue-700 dark:text-blue-400 uppercase block pr-4">{ui("ACTIVE ON FIELD")}</span>
               <span className="text-lg font-black text-blue-900 dark:text-blue-300 mt-0.5 block">{kpi.activeKaryakartas.toLocaleString("en-IN")}</span>
-              <span className="text-[10px] text-blue-600 dark:text-blue-400 block">Real-time deployed</span>
+              <span className="text-[10px] text-blue-600 dark:text-blue-400 block">{ui("Real-time deployed")}</span>
             </div>
 
             <div className="relative p-3 bg-slate-50 dark:bg-[#1B2638] rounded-xl border border-slate-200/80 dark:border-[#29364A]">
               <div className="absolute top-2 right-2">
-                <InfoTooltip text="Registered karyakartas currently offline or on reserve duty." />
+                <InfoTooltip text={ui("Registered karyakartas currently offline or on reserve duty.")} />
               </div>
-              <span className="text-[10px] font-bold text-slate-500 dark:text-[#94A3B8] uppercase block pr-4">INACTIVE / STANDBY</span>
+              <span className="text-[10px] font-bold text-slate-500 dark:text-[#94A3B8] uppercase block pr-4">{ui("INACTIVE / STANDBY")}</span>
               <span className="text-lg font-black text-slate-700 dark:text-slate-300 mt-0.5 block">{kpi.inactiveKaryakartas.toLocaleString("en-IN")}</span>
-              <span className="text-[10px] text-slate-400 dark:text-[#94A3B8] block">Available for reserve</span>
+              <span className="text-[10px] text-slate-400 dark:text-[#94A3B8] block">{ui("Available for reserve")}</span>
             </div>
 
             <div className="relative p-3 bg-indigo-50 dark:bg-indigo-950/40 rounded-xl border border-indigo-200/80 dark:border-indigo-800/60">
               <div className="absolute top-2 right-2">
-                <InfoTooltip text="Total voter household surveys submitted by field karyakartas against the target." />
+                <InfoTooltip text={ui("Total voter household surveys submitted by field karyakartas against the target.")} />
               </div>
-              <span className="text-[10px] font-bold text-indigo-700 dark:text-indigo-400 uppercase block pr-4">SURVEYS DONE</span>
+              <span className="text-[10px] font-bold text-indigo-700 dark:text-indigo-400 uppercase block pr-4">{ui("SURVEYS DONE")}</span>
               <span className="text-lg font-black text-indigo-900 dark:text-indigo-300 mt-0.5 block">{fmtDashCount(kpi.visitedCount)}</span>
-              <span className="text-[10px] text-indigo-600 dark:text-indigo-400 block">{kpi.reachPct}% Completion</span>
+              <span className="text-[10px] text-indigo-600 dark:text-indigo-400 block">{kpi.reachPct}{ui("% Completion")}</span>
             </div>
 
             <div className="relative p-3 bg-emerald-50 dark:bg-emerald-950/40 rounded-xl border border-emerald-200/80 dark:border-emerald-800/60">
               <div className="absolute top-2 right-2">
-                <InfoTooltip text="Total physical or digital voter slips delivered to voters by karyakartas so far." />
+                <InfoTooltip text={ui("Total physical or digital voter slips delivered to voters by karyakartas so far.")} />
               </div>
-              <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 uppercase block pr-4">VOTER SLIPS HANDED</span>
+              <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 uppercase block pr-4">{ui("VOTER SLIPS HANDED")}</span>
               <span className="text-lg font-black text-emerald-900 dark:text-emerald-300 mt-0.5 block">{fmtDashCount(kpi.totalSlipsDelivered)}</span>
-              <span className="text-[10px] text-emerald-600 dark:text-emerald-400 block">{kpi.slipsPct}% Distributed</span>
+              <span className="text-[10px] text-emerald-600 dark:text-emerald-400 block">{kpi.slipsPct}{ui("% Distributed")}</span>
             </div>
 
             <div className="relative p-3 bg-purple-50 dark:bg-purple-950/40 rounded-xl border border-purple-200/80 dark:border-purple-800/60">
               <div className="absolute top-2 right-2">
-                <InfoTooltip text="Polling booths that have at least one active karyakarta or table agent assigned." />
+                <InfoTooltip text={ui("Polling booths that have at least one active karyakarta or table agent assigned.")} />
               </div>
-              <span className="text-[10px] font-bold text-purple-700 dark:text-purple-400 uppercase block pr-4">ASSIGNED BOOTHS</span>
+              <span className="text-[10px] font-bold text-purple-700 dark:text-purple-400 uppercase block pr-4">{ui("ASSIGNED BOOTHS")}</span>
               <span className="text-lg font-black text-purple-900 dark:text-purple-300 mt-0.5 block">{kpi.assignedBooths.toLocaleString("en-IN")}</span>
-              <span className="text-[10px] text-purple-600 dark:text-purple-400 block">{kpi.boothCoveragePct}% Booth coverage</span>
+              <span className="text-[10px] text-purple-600 dark:text-purple-400 block">{kpi.boothCoveragePct}{ui("% Booth coverage")}</span>
             </div>
 
             <div className="relative p-3 bg-amber-50 dark:bg-amber-950/40 rounded-xl border border-amber-200/80 dark:border-amber-800/60">
               <div className="absolute top-2 right-2">
-                <InfoTooltip align="right" text="Polling booths currently without an assigned karyakarta that need immediate coverage." />
+                <InfoTooltip align="right" text={ui("Polling booths currently without an assigned karyakarta that need immediate coverage.")} />
               </div>
-              <span className="text-[10px] font-bold text-amber-700 dark:text-amber-400 uppercase block pr-4">UNASSIGNED BOOTHS</span>
+              <span className="text-[10px] font-bold text-amber-700 dark:text-amber-400 uppercase block pr-4">{ui("UNASSIGNED BOOTHS")}</span>
               <span className="text-lg font-black text-amber-900 dark:text-amber-300 mt-0.5 block">{kpi.unassignedBooths.toLocaleString("en-IN")}</span>
-              <span className="text-[10px] text-amber-600 dark:text-amber-400 block">Requires table agents</span>
+              <span className="text-[10px] text-amber-600 dark:text-amber-400 block">{ui("Requires table agents")}</span>
             </div>
           </div>
 
           {/* Table Section Header & Tooltip */}
           <div className="flex items-center justify-between gap-2 pt-1">
             <div className="flex items-center gap-2">
-              <h4 className="font-bold text-slate-900 dark:text-white text-xs sm:text-sm">Live Karyakarta Activity</h4>
+              <h4 className="font-bold text-slate-900 dark:text-white text-xs sm:text-sm">{ui("Live Karyakarta Activity")}</h4>
               <InfoTooltip
                 align="left"
-                text="Real-time log of individual karyakartas showing their assigned booth, completed surveys, voter slips distributed, and live GPS status."
+                text={ui("Real-time log of individual karyakartas showing their assigned booth, completed surveys, voter slips distributed, and live GPS status.")}
               />
             </div>
             <Link
               href="/candidate/users"
               className="text-xs font-bold text-blue-600 hover:text-blue-700 dark:text-blue-400 whitespace-nowrap"
             >
-              View All {kpi.totalKaryakartas.toLocaleString("en-IN")} Karyakartas &rarr;
+              {ui("View All")} {kpi.totalKaryakartas.toLocaleString("en-IN")} {ui("Karyakartas →")}
             </Link>
           </div>
 
@@ -2878,12 +2870,12 @@ export default function CandidateWarRoomDashboard() {
             <table className="w-full text-left text-xs">
               <thead className="sticky top-0 z-10 bg-slate-50 dark:bg-[#1B2638] border-b border-slate-200 dark:border-[#29364A] text-slate-500 dark:text-[#94A3B8] font-bold uppercase text-[10px] tracking-wider">
                 <tr>
-                  <th className="py-3 px-3">KARYAKARTA NAME</th>
-                  <th className="py-3 px-3">PRABHAAG &amp; ASSIGNED BOOTH</th>
-                  <th className="py-3 px-3">SURVEYS COMPLETED</th>
-                  <th className="py-3 px-3">VOTER SLIPS HANDED</th>
-                  <th className="py-3 px-3">FIELD STATUS</th>
-                  <th className="py-3 px-3 text-right">ACTION</th>
+                  <th className="py-3 px-3">{ui("KARYAKARTA NAME")}</th>
+                  <th className="py-3 px-3">{ui("PRABHAAG & ASSIGNED BOOTH")}</th>
+                  <th className="py-3 px-3">{ui("SURVEYS COMPLETED")}</th>
+                  <th className="py-3 px-3">{ui("VOTER SLIPS HANDED")}</th>
+                  <th className="py-3 px-3">{ui("FIELD STATUS")}</th>
+                  <th className="py-3 px-3 text-right">{ui("ACTION")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-[#29364A] font-medium">
@@ -2939,11 +2931,11 @@ export default function CandidateWarRoomDashboard() {
                     <td className="py-3 px-3">
                       {k.online ? (
                         <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/60 whitespace-nowrap">
-                          Active on Field
+                          {ui("Active on Field")}
                         </span>
                       ) : (
                         <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 whitespace-nowrap">
-                          Offline
+                          {ui("Offline")}
                         </span>
                       )}
                     </td>
@@ -2953,7 +2945,7 @@ export default function CandidateWarRoomDashboard() {
                         onClick={() => showToast(k.online ? "info" : "warning", k.online ? "GPS Locator" : "GPS Offline", k.ping)}
                         className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-[#29364A] bg-white dark:bg-[#1E293B] hover:bg-slate-50 dark:hover:bg-[#2A374A] text-slate-700 dark:text-white font-bold text-[11px] whitespace-nowrap cursor-pointer"
                       >
-                        Locate GPS
+                        {ui("Locate GPS")}
                       </button>
                     </td>
                   </tr>
@@ -2969,10 +2961,10 @@ export default function CandidateWarRoomDashboard() {
             <div>
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                <h3 className="font-bold text-slate-900 dark:text-white text-sm">War Room Task Management</h3>
+                <h3 className="font-bold text-slate-900 dark:text-white text-sm">{ui("War Room Task Management")}</h3>
               </div>
               <p className="text-xs text-slate-500 dark:text-[#94A3B8] mt-0.5">
-                Operational directives assigned to booth adhyaksh, karyakartas, and war room coordinators.
+                {ui("Operational directives assigned to booth adhyaksh, karyakartas, and war room coordinators.")}
               </p>
             </div>
 
@@ -2998,27 +2990,27 @@ export default function CandidateWarRoomDashboard() {
           {/* 6 Summary Boxes (Screenshot 10) */}
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-center text-xs">
             <div className="p-2.5 bg-slate-50 dark:bg-[#1B2638] rounded-xl border border-slate-200 dark:border-[#29364A]">
-              <span className="text-[10px] font-bold text-slate-400 dark:text-[#94A3B8] uppercase block">TOTAL TASKS</span>
+              <span className="text-[10px] font-bold text-slate-400 dark:text-[#94A3B8] uppercase block">{ui("TOTAL TASKS")}</span>
               <span className="text-base font-black text-slate-900 dark:text-white block mt-0.5">{IS_DEV_PREVIEW ? 6 : "—"}</span>
             </div>
             <div className="p-2.5 bg-blue-50/60 dark:bg-blue-950/40 rounded-xl border border-blue-200 dark:border-blue-800/60">
-              <span className="text-[10px] font-bold text-blue-700 dark:text-blue-400 uppercase block">ASSIGNED</span>
+              <span className="text-[10px] font-bold text-blue-700 dark:text-blue-400 uppercase block">{ui("ASSIGNED")}</span>
               <span className="text-base font-black text-blue-900 dark:text-blue-300 block mt-0.5">{IS_DEV_PREVIEW ? 6 : "—"}</span>
             </div>
             <div className="p-2.5 bg-cyan-50/60 dark:bg-cyan-950/40 rounded-xl border border-cyan-200 dark:border-cyan-800/60">
-              <span className="text-[10px] font-bold text-cyan-700 dark:text-cyan-400 uppercase block">IN PROGRESS</span>
+              <span className="text-[10px] font-bold text-cyan-700 dark:text-cyan-400 uppercase block">{ui("IN PROGRESS")}</span>
               <span className="text-base font-black text-cyan-900 dark:text-cyan-300 block mt-0.5">{IS_DEV_PREVIEW ? 3 : "—"}</span>
             </div>
             <div className="p-2.5 bg-yellow-50/60 dark:bg-yellow-950/40 rounded-xl border border-yellow-200 dark:border-yellow-800/60">
-              <span className="text-[10px] font-bold text-yellow-700 dark:text-yellow-400 uppercase block">PENDING</span>
+              <span className="text-[10px] font-bold text-yellow-700 dark:text-yellow-400 uppercase block">{ui("PENDING")}</span>
               <span className="text-base font-black text-yellow-900 dark:text-yellow-300 block mt-0.5">{IS_DEV_PREVIEW ? 1 : "—"}</span>
             </div>
             <div className="p-2.5 bg-rose-50/60 dark:bg-rose-950/40 rounded-xl border border-rose-200 dark:border-rose-800/60">
-              <span className="text-[10px] font-bold text-rose-700 dark:text-rose-400 uppercase block">OVERDUE</span>
+              <span className="text-[10px] font-bold text-rose-700 dark:text-rose-400 uppercase block">{ui("OVERDUE")}</span>
               <span className="text-base font-black text-rose-900 dark:text-rose-300 block mt-0.5">{IS_DEV_PREVIEW ? 1 : "—"}</span>
             </div>
             <div className="p-2.5 bg-purple-50/60 dark:bg-purple-950/40 rounded-xl border border-purple-200 dark:border-purple-800/60">
-              <span className="text-[10px] font-bold text-purple-700 dark:text-purple-400 uppercase block">COMPLETED</span>
+              <span className="text-[10px] font-bold text-purple-700 dark:text-purple-400 uppercase block">{ui("COMPLETED")}</span>
               <span className="text-base font-black text-purple-900 dark:text-purple-300 block mt-0.5">{IS_DEV_PREVIEW ? 1 : "—"}</span>
             </div>
           </div>
@@ -3028,17 +3020,17 @@ export default function CandidateWarRoomDashboard() {
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 dark:bg-[#1B2638] border-b border-slate-200 dark:border-[#29364A] text-slate-500 dark:text-[#94A3B8] font-bold uppercase text-[10px] tracking-wider">
                 <tr>
-                  <th className="py-3 px-3">TASK ID &amp; DIRECTIVE</th>
-                  <th className="py-3 px-3">ASSIGNED PERSON &amp; ROLE</th>
-                  <th className="py-3 px-3">BOOTH</th>
-                  <th className="py-3 px-3">PRIORITY</th>
-                  <th className="py-3 px-3">DEADLINE</th>
-                  <th className="py-3 px-3">STATUS</th>
+                  <th className="py-3 px-3">{ui("TASK ID & DIRECTIVE")}</th>
+                  <th className="py-3 px-3">{ui("ASSIGNED PERSON & ROLE")}</th>
+                  <th className="py-3 px-3">{ui("BOOTH")}</th>
+                  <th className="py-3 px-3">{ui("PRIORITY")}</th>
+                  <th className="py-3 px-3">{ui("DEADLINE")}</th>
+                  <th className="py-3 px-3">{ui("STATUS")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-[#29364A] font-medium">
                 {!IS_DEV_PREVIEW && (
-                  <tr><td colSpan={6} className="px-4 py-3 text-xs">Task history is unavailable.</td></tr>
+                  <tr><td colSpan={6} className="px-4 py-3 text-xs">{ui("Task history is unavailable.")}</td></tr>
                 )}
                 {filteredTasks.map((t) => (
                   <tr key={t.id} className="hover:bg-slate-50/80 dark:hover:bg-[#1B2638]/60 transition-colors">
@@ -3050,7 +3042,7 @@ export default function CandidateWarRoomDashboard() {
                       <p className="font-bold text-slate-900 dark:text-white">{t.assignedTo}</p>
                       <p className="text-[11px] text-slate-400 dark:text-[#94A3B8]">{t.assignedRole}</p>
                     </td>
-                    <td className="py-3 px-3 font-mono font-semibold text-slate-700 dark:text-slate-200">Booth #{t.boothNumber}</td>
+                    <td className="py-3 px-3 font-mono font-semibold text-slate-700 dark:text-slate-200">{ui("Booth #")}{t.boothNumber}</td>
                     <td className="py-3 px-3">
                       <span
                         className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
@@ -3100,14 +3092,14 @@ export default function CandidateWarRoomDashboard() {
             <div>
               <div className="flex items-center gap-2">
                 <Radio className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                <h3 className="font-bold text-slate-900 dark:text-white text-sm">Live War Room Monitoring</h3>
+                <h3 className="font-bold text-slate-900 dark:text-white text-sm">{ui("Live War Room Monitoring")}</h3>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-300 mt-0.5">
-                Live telemetry aggregated from active Android terminals, web kiosks, and field dispatchers.
+                {ui("Live telemetry aggregated from active Android terminals, web kiosks, and field dispatchers.")}
               </p>
             </div>
             <span className="px-2.5 py-1 rounded-md text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800/60">
-              Real-Time Sync
+              {ui("Real-Time Sync")}
             </span>
           </div>
 
@@ -3119,10 +3111,10 @@ export default function CandidateWarRoomDashboard() {
                 </div>
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
-                    <h4 className="font-bold text-slate-900 dark:text-white text-xs truncate">Active Polling Stations</h4>
-                    <InfoTooltip align="left" text="Percentage and count of polling booths currently active with an assigned karyakarta or booth agent logged in." />
+                    <h4 className="font-bold text-slate-900 dark:text-white text-xs truncate">{ui("Active Polling Stations")}</h4>
+                    <InfoTooltip align="left" text={ui("Percentage and count of polling booths currently active with an assigned karyakarta or booth agent logged in.")} />
                   </div>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-300 font-medium">{kpi.assignedBooths.toLocaleString("en-IN")} of {kpi.totalBooths.toLocaleString("en-IN")} operational</p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-300 font-medium">{kpi.assignedBooths.toLocaleString("en-IN")} {ui("of")} {kpi.totalBooths.toLocaleString("en-IN")} {ui("operational")}</p>
                 </div>
               </div>
               <span className="font-black text-sm text-blue-700 dark:text-blue-400 shrink-0">{kpi.boothCoveragePct}%</span>
@@ -3135,10 +3127,10 @@ export default function CandidateWarRoomDashboard() {
                 </div>
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
-                    <h4 className="font-bold text-slate-900 dark:text-white text-xs truncate">Active Karyakartas</h4>
-                    <InfoTooltip text="Number of karyakartas currently active on the ground whose mobile app updated their GPS location in the last 15 minutes." />
+                    <h4 className="font-bold text-slate-900 dark:text-white text-xs truncate">{ui("Active Karyakartas")}</h4>
+                    <InfoTooltip text={ui("Number of karyakartas currently active on the ground whose mobile app updated their GPS location in the last 15 minutes.")} />
                   </div>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-300 font-medium">GPS pinging within 15 mins</p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-300 font-medium">{ui("GPS pinging within 15 mins")}</p>
                 </div>
               </div>
               <span className="font-black text-sm text-emerald-700 dark:text-emerald-400 shrink-0">3,120</span>
@@ -3151,10 +3143,10 @@ export default function CandidateWarRoomDashboard() {
                 </div>
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
-                    <h4 className="font-bold text-slate-900 dark:text-white text-xs truncate">Critical Flagged Issues</h4>
-                    <InfoTooltip text="Urgent alerts triggered automatically when a booth has no active karyakartas/agents assigned, or reported manually from the field, requiring the candidate or war-room team to deploy reserve karyakartas." />
+                    <h4 className="font-bold text-slate-900 dark:text-white text-xs truncate">{ui("Critical Flagged Issues")}</h4>
+                    <InfoTooltip text={ui("Urgent alerts triggered automatically when a booth has no active karyakartas/agents assigned, or reported manually from the field, requiring the candidate or war-room team to deploy reserve karyakartas.")} />
                   </div>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-300 font-medium">Action required by candidate / war room</p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-300 font-medium">{ui("Action required by candidate / war room")}</p>
                 </div>
               </div>
               <span className="font-black text-sm text-amber-700 dark:text-amber-400 shrink-0">4</span>
@@ -3167,13 +3159,13 @@ export default function CandidateWarRoomDashboard() {
                 </div>
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
-                    <h4 className="font-bold text-slate-900 dark:text-white text-xs truncate">Last Global Telemetry Sync</h4>
-                    <InfoTooltip align="right" text="Timestamp of the most recent live data update synced across all karyakarta mobile apps, booth desks, and voter records." />
+                    <h4 className="font-bold text-slate-900 dark:text-white text-xs truncate">{ui("Last Global Telemetry Sync")}</h4>
+                    <InfoTooltip align="right" text={ui("Timestamp of the most recent live data update synced across all karyakarta mobile apps, booth desks, and voter records.")} />
                   </div>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-300 font-medium">ECI server connection verified</p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-300 font-medium">{ui("ECI server connection verified")}</p>
                 </div>
               </div>
-              <span className="font-black text-sm text-purple-700 dark:text-purple-400 shrink-0">Just now</span>
+              <span className="font-black text-sm text-purple-700 dark:text-purple-400 shrink-0">{ui("Just now")}</span>
             </div>
           </div>
         </div>
@@ -3184,10 +3176,10 @@ export default function CandidateWarRoomDashboard() {
             <div>
               <div className="flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400" />
-                <h3 className="font-bold text-slate-900 dark:text-white text-sm">Alerts &amp; Attention Required</h3>
+                <h3 className="font-bold text-slate-900 dark:text-white text-sm">{ui("Alerts & Attention Required")}</h3>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-300 mt-0.5">
-                Actionable operational bottlenecks, lagging booth coverage, and overdue assignments requiring intervention.
+                {ui("Actionable operational bottlenecks, lagging booth coverage, and overdue assignments requiring intervention.")}
               </p>
             </div>
 
@@ -3203,7 +3195,7 @@ export default function CandidateWarRoomDashboard() {
                       : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
                   }`}
                 >
-                  {tab === "ALL" ? "All Alerts" : tab}
+                  {tab === "ALL" ? ui("All Alerts") : tab}
                 </button>
               ))}
             </div>
@@ -3211,7 +3203,7 @@ export default function CandidateWarRoomDashboard() {
 
           {/* Stack of Alert Cards */}
           <div className="space-y-3">
-            {!IS_DEV_PREVIEW && <p className="text-xs">Dashboard alert history is unavailable.</p>}
+            {!IS_DEV_PREVIEW && <p className="text-xs">{ui("Dashboard alert history is unavailable.")}</p>}
             {filteredAlerts.map((alt) => (
               <div
                 key={alt.id}
@@ -3246,7 +3238,7 @@ export default function CandidateWarRoomDashboard() {
                   <h4 className="font-bold text-slate-900 dark:text-white text-xs sm:text-sm">{alt.title}</h4>
                   <p className="text-xs text-slate-600 dark:text-slate-200 leading-relaxed font-normal">{alt.description}</p>
                   <p className="text-[11px] text-slate-500 dark:text-slate-300 font-medium">
-                    <span className="text-slate-400 dark:text-slate-400">Affected Area:</span> {alt.affectedArea}
+                    <span className="text-slate-400 dark:text-slate-400">{ui("Affected Area:")}</span> {alt.affectedArea}
                   </p>
                 </div>
 
@@ -3276,19 +3268,19 @@ export default function CandidateWarRoomDashboard() {
             <div>
               <div className="flex items-center gap-2">
                 <ShieldCheck className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                <h3 className="font-bold text-slate-900 dark:text-white text-sm">Data Quality &amp; Electoral Roll Integrity Metrics</h3>
+                <h3 className="font-bold text-slate-900 dark:text-white text-sm">{ui("Data Quality & Electoral Roll Integrity Metrics")}</h3>
               </div>
               <p className="text-xs text-slate-500 dark:text-[#94A3B8] mt-0.5">
-                Audit status of voter contacts, geospatial booth coordinates, and duplicate indices.
+                {ui("Audit status of voter contacts, geospatial booth coordinates, and duplicate indices.")}
               </p>
             </div>
             <div className="flex items-center gap-1.5">
               <span className="px-2.5 py-1 rounded-md text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800/60">
-                ROLL HEALTH: 96.2% OPTIMAL
+                {ui("ROLL HEALTH: 96.2% OPTIMAL")}
               </span>
               <InfoTooltip
                 align="right"
-                text="Combined database health score across mobile seeding, booth geotagging, and duplicate cleanup. The remaining 3.8% indicates records needing review or mapping."
+                text={ui("Combined database health score across mobile seeding, booth geotagging, and duplicate cleanup. The remaining 3.8% indicates records needing review or mapping.")}
               />
             </div>
           </div>
@@ -3297,10 +3289,10 @@ export default function CandidateWarRoomDashboard() {
             {/* Dark Card 1: Mobile Contact Seeding */}
             <div className="relative p-4 rounded-xl bg-[#0B1527] border border-slate-800 text-white space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] text-slate-400 font-medium">Mobile Contact Seeding:</span>
+                <span className="text-[11px] text-slate-400 font-medium">{ui("Mobile Contact Seeding:")}</span>
                 <InfoTooltip
                   align="left"
-                  text="Voters with a valid mobile number linked for digital WhatsApp slips, SMS, or calls. The remaining 10.6% have no phone number and require door-to-door physical visits."
+                  text={ui("Voters with a valid mobile number linked for digital WhatsApp slips, SMS, or calls. The remaining 10.6% have no phone number and require door-to-door physical visits.")}
                 />
               </div>
               <div className="flex justify-between items-baseline">
@@ -3309,15 +3301,15 @@ export default function CandidateWarRoomDashboard() {
               <div className="w-full bg-slate-800 rounded-full h-1.5 overflow-hidden">
                 <div className="bg-blue-500 h-1.5 rounded-full" style={{ width: "89.4%" }} />
               </div>
-              <span className="text-[10px] text-slate-400 block">19.25 L reachable phones</span>
+              <span className="text-[10px] text-slate-400 block">{ui("19.25 L reachable phones")}</span>
             </div>
 
             {/* Dark Card 2: Geotagged Booth Mapping */}
             <div className="relative p-4 rounded-xl bg-[#0B1527] border border-slate-800 text-white space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] text-slate-400 font-medium">Geotagged Booth Mapping:</span>
+                <span className="text-[11px] text-slate-400 font-medium">{ui("Geotagged Booth Mapping:")}</span>
                 <InfoTooltip
-                  text="Polling booth locations mapped with verified GPS coordinates inside the correct Prabhaag / Ward boundary so karyakartas and voters can locate the exact polling station. The remaining 5.3% still need GPS pinning."
+                  text={ui("Polling booth locations mapped with verified GPS coordinates inside the correct Prabhaag / Ward boundary so karyakartas and voters can locate the exact polling station. The remaining 5.3% still need GPS pinning.")}
                 />
               </div>
               <div className="flex justify-between items-baseline">
@@ -3326,25 +3318,25 @@ export default function CandidateWarRoomDashboard() {
               <div className="w-full bg-slate-800 rounded-full h-1.5 overflow-hidden">
                 <div className="bg-purple-500 h-1.5 rounded-full" style={{ width: "94.7%" }} />
               </div>
-              <span className="text-[10px] text-slate-400 block">Booth locations mapped to Prabhaag</span>
+              <span className="text-[10px] text-slate-400 block">{ui("Booth locations mapped to Prabhaag")}</span>
             </div>
 
             {/* Dark Card 3: Duplicate Detection Index */}
             <div className="relative p-4 rounded-xl bg-[#0B1527] border border-slate-800 text-white space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] text-slate-400 font-medium">Duplicate Detection Index:</span>
+                <span className="text-[11px] text-slate-400 font-medium">{ui("Duplicate Detection Index:")}</span>
                 <InfoTooltip
                   align="right"
-                  text="Potential duplicate voter entries flagged across booths for merging or removal—meaning 99.7% of your voter records are confirmed unique."
+                  text={ui("Potential duplicate voter entries flagged across booths for merging or removal—meaning 99.7% of your voter records are confirmed unique.")}
                 />
               </div>
               <div className="flex justify-between items-baseline">
-                <span className="text-xl font-black text-white">0.3% (Low Risk)</span>
+                <span className="text-xl font-black text-white">{ui("0.3% (Low Risk)")}</span>
               </div>
               <div className="w-full bg-slate-800 rounded-full h-1.5 overflow-hidden">
                 <div className="bg-slate-600 h-1.5 rounded-full" style={{ width: "0.3%" }} />
               </div>
-              <span className="text-[10px] text-slate-400 block">Cross-booth deduplicated</span>
+              <span className="text-[10px] text-slate-400 block">{ui("Cross-booth deduplicated")}</span>
             </div>
           </div>
         </div>
@@ -3355,14 +3347,14 @@ export default function CandidateWarRoomDashboard() {
             <div>
               <div className="flex items-center gap-2">
                 <Activity className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                <h3 className="font-bold text-slate-900 dark:text-white text-sm">Recent Activity Feed</h3>
+                <h3 className="font-bold text-slate-900 dark:text-white text-sm">{ui("Recent Activity Feed")}</h3>
               </div>
               <p className="text-xs text-slate-500 dark:text-[#94A3B8] mt-0.5">
-                Chronological operational log across voter registrations, surveys, tasks, and grievances.
+                {ui("Chronological operational log across voter registrations, surveys, tasks, and grievances.")}
               </p>
             </div>
             <Link href="/candidate/audit-log" className="text-xs font-bold text-blue-600 hover:text-blue-700 dark:text-blue-400">
-              View Full Audit Trail &rarr;
+              {ui("View Full Audit Trail →")}
             </Link>
           </div>
 
@@ -3418,50 +3410,50 @@ export default function CandidateWarRoomDashboard() {
             <div>
               <div className="flex items-center gap-2">
                 <MessageSquare className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                <h3 className="font-bold text-slate-900 dark:!text-white text-sm">Live Feedback &amp; Citizen Reactions</h3>
+                <h3 className="font-bold text-slate-900 dark:!text-white text-sm">{ui("Live Feedback & Citizen Reactions")}</h3>
                 <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/60">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping" />
-                  Live Stream
+                  {ui("Live Stream")}
                 </span>
               </div>
               <p className="text-xs text-slate-500 dark:!text-slate-300 mt-0.5">
-                Real-time feedback collected by booth karyakartas, WhatsApp citizen lines, and outbound IVR calls.
+                {ui("Real-time feedback collected by booth karyakartas, WhatsApp citizen lines, and outbound IVR calls.")}
               </p>
             </div>
             <Link href="/candidate/feedback" className="text-xs font-bold text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300">
-              Open Live Feedback Hub &rarr;
+              {ui("Open Live Feedback Hub →")}
             </Link>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
             <div className="p-3 bg-emerald-50/50 dark:bg-[#13231D] rounded-xl border border-emerald-100 dark:border-emerald-800/50 space-y-1">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300 dark:border dark:border-emerald-800/50">POSITIVE</span>
-                <span className="text-slate-400 dark:!text-slate-300 text-[10px] font-medium">4m ago</span>
+                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300 dark:border dark:border-emerald-800/50">{ui("POSITIVE")}</span>
+                <span className="text-slate-400 dark:!text-slate-300 text-[10px] font-medium">{ui("4m ago")}</span>
               </div>
-              <h5 className="font-bold text-slate-900 dark:!text-white mt-1">Ramesh N. Joshi (Booth #101)</h5>
-              <p className="text-slate-600 dark:!text-slate-200 text-xs leading-relaxed font-normal">Voter slip delivered at home. Entire 5-member family confirmed support for our candidate.</p>
-              <p className="text-slate-400 dark:!text-slate-400 text-[11px] font-medium">Reported by: <span className="text-slate-500 dark:!text-slate-200 font-semibold">Pooja Jadhav (Karyakarta)</span></p>
+              <h5 className="font-bold text-slate-900 dark:!text-white mt-1">{ui("Ramesh N. Joshi (Booth #101)")}</h5>
+              <p className="text-slate-600 dark:!text-slate-200 text-xs leading-relaxed font-normal">{ui("Voter slip delivered at home. Entire 5-member family confirmed support for our candidate.")}</p>
+              <p className="text-slate-400 dark:!text-slate-400 text-[11px] font-medium">{ui("Reported by:")} <span className="text-slate-500 dark:!text-slate-200 font-semibold">{ui("Pooja Jadhav (Karyakarta)")}</span></p>
             </div>
 
             <div className="p-3 bg-rose-50/50 dark:bg-[#221318] rounded-xl border border-rose-100 dark:border-rose-900/50 space-y-1">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 dark:bg-rose-950/80 dark:text-rose-300 dark:border dark:border-rose-800/50">URGENT</span>
-                <span className="text-slate-400 dark:!text-slate-300 text-[10px] font-medium">12m ago</span>
+                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 dark:bg-rose-950/80 dark:text-rose-300 dark:border dark:border-rose-800/50">{ui("URGENT")}</span>
+                <span className="text-slate-400 dark:!text-slate-300 text-[10px] font-medium">{ui("12m ago")}</span>
               </div>
-              <h5 className="font-bold text-slate-900 dark:!text-white mt-1">Sunita A. Deshmukh (Booth #102)</h5>
-              <p className="text-slate-600 dark:!text-slate-200 text-xs leading-relaxed font-normal">Drinking water low pressure in Dahanukar Colony Lane 3. Tanker requested urgently.</p>
-              <p className="text-slate-400 dark:!text-slate-400 text-[11px] font-medium">Via: <span className="text-slate-500 dark:!text-slate-200 font-semibold">Citizen WhatsApp Line</span></p>
+              <h5 className="font-bold text-slate-900 dark:!text-white mt-1">{ui("Sunita A. Deshmukh (Booth #102)")}</h5>
+              <p className="text-slate-600 dark:!text-slate-200 text-xs leading-relaxed font-normal">{ui("Drinking water low pressure in Dahanukar Colony Lane 3. Tanker requested urgently.")}</p>
+              <p className="text-slate-400 dark:!text-slate-400 text-[11px] font-medium">{ui("Via:")} <span className="text-slate-500 dark:!text-slate-200 font-semibold">{ui("Citizen WhatsApp Line")}</span></p>
             </div>
 
             <div className="p-3 bg-amber-50/50 dark:bg-[#22170D] rounded-xl border border-amber-100 dark:border-amber-900/50 space-y-1">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300 dark:border dark:border-amber-800/50">SWING</span>
-                <span className="text-slate-400 dark:!text-slate-300 text-[10px] font-medium">28m ago</span>
+                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300 dark:border dark:border-amber-800/50">{ui("SWING")}</span>
+                <span className="text-slate-400 dark:!text-slate-300 text-[10px] font-medium">{ui("28m ago")}</span>
               </div>
-              <h5 className="font-bold text-slate-900 dark:!text-white mt-1">Amit S. Kulkarni (Booth #103)</h5>
-              <p className="text-slate-600 dark:!text-slate-200 text-xs leading-relaxed font-normal">Answered AI voice call. Expressed satisfaction with candidate, asked for Paud Phata traffic solution.</p>
-              <p className="text-slate-400 dark:!text-slate-400 text-[11px] font-medium">Via: <span className="text-slate-500 dark:!text-slate-200 font-semibold">AI Outbound Call Survey</span></p>
+              <h5 className="font-bold text-slate-900 dark:!text-white mt-1">{ui("Amit S. Kulkarni (Booth #103)")}</h5>
+              <p className="text-slate-600 dark:!text-slate-200 text-xs leading-relaxed font-normal">{ui("Answered AI voice call. Expressed satisfaction with candidate, asked for Paud Phata traffic solution.")}</p>
+              <p className="text-slate-400 dark:!text-slate-400 text-[11px] font-medium">{ui("Via:")} <span className="text-slate-500 dark:!text-slate-200 font-semibold">{ui("AI Outbound Call Survey")}</span></p>
             </div>
           </div>
         </div>
@@ -3477,100 +3469,100 @@ export default function CandidateWarRoomDashboard() {
             <div>
               <div className="flex items-center gap-2">
                 <Printer className="w-4 h-4 text-blue-600" />
-                <h3 className="font-bold text-slate-900 text-sm">Voter Slip Generation &amp; Distribution Analytics</h3>
+                <h3 className="font-bold text-slate-900 text-sm">{ui("Voter Slip Generation & Distribution Analytics")}</h3>
               </div>
               <p className="text-xs text-slate-500 mt-0.5">
-                Constituency-wide throughput of printed, digital WhatsApp slips, and door-to-door handovers.
+                {ui("Constituency-wide throughput of printed, digital WhatsApp slips, and door-to-door handovers.")}
               </p>
             </div>
             <Link href="/candidate/voters" className="text-xs font-bold text-blue-600 hover:text-blue-700">
-              Launch Slip Batch Generator &rarr;
+              {ui("Launch Slip Batch Generator →")}
             </Link>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-center text-xs">
             <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
-              <span className="text-[10px] font-bold text-slate-500 uppercase block">TOTAL SLIPS NEEDED</span>
+              <span className="text-[10px] font-bold text-slate-500 uppercase block">{ui("TOTAL SLIPS NEEDED")}</span>
               <span className="text-base font-black text-slate-900 block mt-0.5">{fmtDashCount(kpi.totalVoters)}</span>
-              <span className="text-[10px] text-slate-400 mt-0.5 block">100% Electors</span>
+              <span className="text-[10px] text-slate-400 mt-0.5 block">{ui("100% Electors")}</span>
             </div>
             <div className="p-3 bg-blue-50/70 rounded-xl border border-blue-200">
-              <span className="text-[10px] font-bold text-blue-700 uppercase block">SLIPS GENERATED</span>
+              <span className="text-[10px] font-bold text-blue-700 uppercase block">{ui("SLIPS GENERATED")}</span>
               <span className="text-base font-black text-blue-900 block mt-0.5">{fmtDashCount(kpi.totalSlipsDelivered)}</span>
-              <span className="text-[10px] text-blue-600 mt-0.5 block">{kpi.slipsPct}% Prepared</span>
+              <span className="text-[10px] text-blue-600 mt-0.5 block">{kpi.slipsPct}{ui("% Prepared")}</span>
             </div>
             <div className="p-3 bg-purple-50/70 rounded-xl border border-purple-200">
-              <span className="text-[10px] font-bold text-purple-700 uppercase block">DELIVERED TO ELECTORS</span>
+              <span className="text-[10px] font-bold text-purple-700 uppercase block">{ui("DELIVERED TO ELECTORS")}</span>
               <span className="text-base font-black text-purple-900 block mt-0.5">{fmtDashCount(kpi.totalSlipsDelivered)}</span>
-              <span className="text-[10px] text-purple-600 mt-0.5 block">{kpi.slipsPct}% Handed Over</span>
+              <span className="text-[10px] text-purple-600 mt-0.5 block">{kpi.slipsPct}{ui("% Handed Over")}</span>
             </div>
             <div className="p-3 bg-teal-50/70 rounded-xl border border-teal-200">
-              <span className="text-[10px] font-bold text-teal-700 uppercase block">DIGITAL WHATSAPP SLIPS</span>
+              <span className="text-[10px] font-bold text-teal-700 uppercase block">{ui("DIGITAL WHATSAPP SLIPS")}</span>
               <span className="text-base font-black text-teal-900 block mt-0.5">{fmtDashCount(kpi.totalSlipsDelivered)}</span>
-              <span className="text-[10px] text-teal-600 mt-0.5 block">Delivered on mobile</span>
+              <span className="text-[10px] text-teal-600 mt-0.5 block">{ui("Delivered on mobile")}</span>
             </div>
             <div className="p-3 bg-indigo-50/70 rounded-xl border border-indigo-200">
-              <span className="text-[10px] font-bold text-indigo-700 uppercase block">THERMAL PRINTED SLIPS</span>
+              <span className="text-[10px] font-bold text-indigo-700 uppercase block">{ui("THERMAL PRINTED SLIPS")}</span>
               <span className="text-base font-black text-indigo-900 block mt-0.5">{IS_DEV_PREVIEW ? "5.78 L" : "0"}</span>
-              <span className="text-[10px] text-indigo-600 mt-0.5 block">Field printer dispatched</span>
+              <span className="text-[10px] text-indigo-600 mt-0.5 block">{ui("Field printer dispatched")}</span>
             </div>
             <div className="p-3 bg-amber-50/70 rounded-xl border border-amber-200">
-              <span className="text-[10px] font-bold text-amber-700 uppercase block">PENDING SLIPS</span>
+              <span className="text-[10px] font-bold text-amber-700 uppercase block">{ui("PENDING SLIPS")}</span>
               <span className="text-base font-black text-amber-900 block mt-0.5">{fmtDashCount(Math.max(0, kpi.totalVoters - kpi.totalSlipsDelivered))}</span>
-              <span className="text-[10px] text-amber-600 mt-0.5 block">Target for remaining days</span>
+              <span className="text-[10px] text-amber-600 mt-0.5 block">{ui("Target for remaining days")}</span>
             </div>
           </div>
 
           {/* Booth-Wise Slip Distribution Performance Sample */}
           <div className="pt-2">
             <div className="flex justify-between items-center mb-2 text-xs">
-              <span className="font-bold text-slate-800">Booth-Wise Slip Distribution Performance Sample</span>
-              <span className="text-slate-400 text-[11px]">Showing representative sample of polling stations</span>
+              <span className="font-bold text-slate-800">{ui("Booth-Wise Slip Distribution Performance Sample")}</span>
+              <span className="text-slate-400 text-[11px]">{ui("Showing representative sample of polling stations")}</span>
             </div>
 
             <div className="space-y-3">
               {/* Booth 101 */}
               <div>
                 <div className="flex justify-between text-xs font-semibold mb-1">
-                  <span className="text-slate-800">Booth #101: Kothrud Depot Road</span>
+                  <span className="text-slate-800">{ui("Booth #101: Kothrud Depot Road")}</span>
                   <span className="text-blue-600 font-bold">92%</span>
                 </div>
                 <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
                   <div className="bg-blue-600 h-2 rounded-full" style={{ width: "92%" }} />
                 </div>
                 <div className="flex justify-between text-[11px] text-slate-400 mt-0.5">
-                  <span>1,051 delivered</span>
-                  <span>91 remaining</span>
+                  <span>{ui("1,051 delivered")}</span>
+                  <span>{ui("91 remaining")}</span>
                 </div>
               </div>
 
               {/* Booth 102 */}
               <div>
                 <div className="flex justify-between text-xs font-semibold mb-1">
-                  <span className="text-slate-800">Booth #102: Kothrud Depot Road</span>
+                  <span className="text-slate-800">{ui("Booth #102: Kothrud Depot Road")}</span>
                   <span className="text-blue-600 font-bold">88%</span>
                 </div>
                 <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
                   <div className="bg-blue-600 h-2 rounded-full" style={{ width: "88%" }} />
                 </div>
                 <div className="flex justify-between text-[11px] text-slate-400 mt-0.5">
-                  <span>1,060 delivered</span>
-                  <span>145 remaining</span>
+                  <span>{ui("1,060 delivered")}</span>
+                  <span>{ui("145 remaining")}</span>
                 </div>
               </div>
 
               {/* Booth 103 */}
               <div>
                 <div className="flex justify-between text-xs font-semibold mb-1">
-                  <span className="text-slate-800">Booth #103: Paud Phata</span>
+                  <span className="text-slate-800">{ui("Booth #103: Paud Phata")}</span>
                   <span className="text-amber-600 font-bold">74%</span>
                 </div>
                 <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
                   <div className="bg-amber-500 h-2 rounded-full" style={{ width: "74%" }} />
                 </div>
                 <div className="flex justify-between text-[11px] text-slate-400 mt-0.5">
-                  <span>725 delivered</span>
-                  <span>255 remaining</span>
+                  <span>{ui("725 delivered")}</span>
+                  <span>{ui("255 remaining")}</span>
                 </div>
               </div>
             </div>

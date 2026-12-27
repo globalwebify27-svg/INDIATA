@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import * as XLSX from "xlsx";
@@ -339,6 +340,7 @@ export function GlobalAiModeModal({
   constituencyName,
   roleLabel = "Candidate Admin",
 }: GlobalAiModeModalProps) {
+  const ui = useUiText("candidateDashboard");
   const router = useRouter();
   const { showToast } = useToast();
 
@@ -415,7 +417,7 @@ export function GlobalAiModeModal({
           name: file.name,
           summary: `File "${file.name}" contains ${rows.length} rows (Columns: ${cols}).`,
         });
-        showToast("success", "Data File Attached", `Loaded ${rows.length} rows from ${file.name}.`);
+        showToast("success", ui("Data File Attached"), ui("Loaded") + " " + String(rows.length) + " " + ui("rows from") + " " + String(file.name) + ".");
       } catch {
         setAttachedFile({
           name: file.name,
@@ -427,7 +429,7 @@ export function GlobalAiModeModal({
         name: file.name,
         summary: `Attached document "${file.name}" (${Math.round(file.size / 1024)} KB).`,
       });
-      showToast("info", "Document Attached", `${file.name} ready for analysis.`);
+      showToast("info", ui("Document Attached"), String(file.name) + " " + ui("ready for analysis."));
     }
 
     e.target.value = "";
@@ -545,7 +547,7 @@ export function GlobalAiModeModal({
     a.download = `indata-ai-export-${Date.now()}.csv`;
     a.click();
     URL.revokeObjectURL(url);
-    showToast("success", "CSV Exported", "AI query table downloaded.");
+    showToast("success", ui("CSV Exported"), ui("AI query table downloaded."));
   };
 
   const groups: Array<AiConversationThread["group"]> = [
@@ -573,19 +575,19 @@ export function GlobalAiModeModal({
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <h2 className="text-sm font-black text-slate-900 dark:text-white tracking-tight">
-                  INDATA Global AI Mode
+                  {ui("INDATA Global AI Mode")}
                 </h2>
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800">
                   <span className="w-1.5 h-1.5 rounded-full bg-sky-500" />
-                  AI Available
+                  {ui("AI Available")}
                 </span>
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-violet-50 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800">
                   <ShieldCheck className="w-3 h-3" />
-                  AI Mode Active
+                  {ui("AI Mode Active")}
                 </span>
               </div>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                Electoral intelligence for {constituencyName}
+                {ui("Electoral intelligence for")} {constituencyName}
               </p>
             </div>
           </div>
@@ -597,12 +599,12 @@ export function GlobalAiModeModal({
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>New Chat</span>
+              <span>{ui("New Chat")}</span>
             </button>
             <button
               type="button"
               onClick={() => setIsExpanded((prev) => !prev)}
-              title={isExpanded ? "Restore window" : "Expand fullscreen"}
+              title={isExpanded ? ui("Restore window") : ui("Expand fullscreen")}
               className="p-2 rounded-xl text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
             >
               {isExpanded ? (
@@ -614,7 +616,7 @@ export function GlobalAiModeModal({
             <button
               type="button"
               onClick={onClose}
-              title="Close Global AI Mode"
+              title={ui("Close Global AI Mode")}
               className="p-2 rounded-xl text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
             >
               <X className="w-4 h-4" />
@@ -633,7 +635,7 @@ export function GlobalAiModeModal({
                   type="text"
                   value={chatSearch}
                   onChange={(e) => setChatSearch(e.target.value)}
-                  placeholder="Search chats..."
+                  placeholder={ui("Search chats...")}
                   className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-violet-500"
                 />
               </div>
@@ -644,7 +646,7 @@ export function GlobalAiModeModal({
                 return (
                   <div key={grp} className="space-y-1">
                     <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                      {grp}
+                      {ui(grp)}
                     </div>
                     {items.map((item) => {
                       const active = item.id === activeThread.id;
@@ -670,9 +672,9 @@ export function GlobalAiModeModal({
             </div>
 
             <div className="px-4 py-2.5 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-500">
-              <span>Conversations saved</span>
+              <span>{ui("Conversations saved")}</span>
               <span className="font-mono font-bold text-slate-700 dark:text-slate-300">
-                {threads.length} total
+                {threads.length} {ui("total")}
               </span>
             </div>
           </aside>
@@ -687,10 +689,10 @@ export function GlobalAiModeModal({
                     <Sparkles className="w-6 h-6" />
                   </div>
                   <h3 className="text-lg font-black text-slate-900 dark:text-white">
-                    Ask Anything About Your Election System
+                    {ui("Ask Anything About Your Election System")}
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                    Query voters by age, booth, gender, or missing mobile numbers, review Karyakarta slip progress, inspect office tickets, or attach CSV/Excel datasets for instant analysis.
+                    {ui("Query voters by age, booth, gender, or missing mobile numbers, review Karyakarta slip progress, inspect office tickets, or attach CSV/Excel datasets for instant analysis.")}
                   </p>
                 </div>
               ) : (
@@ -809,7 +811,7 @@ export function GlobalAiModeModal({
                                 className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-50 cursor-pointer"
                               >
                                 <Download className="w-3 h-3" />
-                                <span>Export CSV</span>
+                                <span>{ui("Export CSV")}</span>
                               </button>
                             )}
                           </div>
@@ -826,7 +828,7 @@ export function GlobalAiModeModal({
               {isSending && (
                 <div className="flex items-center gap-2 text-xs text-violet-600 font-semibold pl-11">
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Querying authorized electoral pipeline...</span>
+                  <span>{ui("Querying authorized electoral pipeline...")}</span>
                 </div>
               )}
               <div ref={messagesEndRef} />
@@ -837,7 +839,7 @@ export function GlobalAiModeModal({
               {/* Quick Ask Bar */}
               <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-thin">
                 <span className="text-[11px] font-bold text-slate-400 shrink-0">
-                  Quick Ask:
+                  {ui("Quick Ask:")}
                 </span>
                 {QUICK_ASKS.map((q) => (
                   <button
@@ -846,7 +848,7 @@ export function GlobalAiModeModal({
                     onClick={() => handleSendPrompt(q)}
                     className="px-3 py-1 rounded-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:border-violet-400 hover:bg-violet-50/70 text-[11px] font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap cursor-pointer transition"
                   >
-                    {q}
+                    {ui(q)}
                   </button>
                 ))}
               </div>
@@ -877,7 +879,7 @@ export function GlobalAiModeModal({
                       void handleSendPrompt();
                     }
                   }}
-                  placeholder="Ask anything about your election data... (Shift + Enter for new line)"
+                  placeholder={ui("Ask anything about your election data... (Shift + Enter for new line)")}
                   className="w-full resize-none bg-transparent text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none"
                 />
 
@@ -896,10 +898,10 @@ export function GlobalAiModeModal({
                       className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold text-slate-600 dark:text-slate-300 cursor-pointer"
                     >
                       <Paperclip className="w-3.5 h-3.5" />
-                      <span>Attach Data</span>
+                      <span>{ui("Attach Data")}</span>
                     </button>
                     <span className="text-[10px] text-slate-400 hidden sm:inline">
-                      Supports CSV, Excel, PDF
+                      {ui("Supports CSV, Excel, PDF")}
                     </span>
                   </div>
 
@@ -909,7 +911,7 @@ export function GlobalAiModeModal({
                     onClick={() => handleSendPrompt()}
                     className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:opacity-95 disabled:opacity-50 text-white text-xs font-bold shadow-xs cursor-pointer"
                   >
-                    <span>Send</span>
+                    <span>{ui("Send")}</span>
                     <Send className="w-3.5 h-3.5" />
                   </button>
                 </div>
@@ -917,10 +919,10 @@ export function GlobalAiModeModal({
 
               <div className="flex items-center justify-between text-[10px] text-slate-400 px-1">
                 <span>
-                  Authorized electoral reporting pipeline &bull; Role: {roleLabel}
+                  {ui("Authorized electoral reporting pipeline • Role:")} {roleLabel}
                 </span>
                 <span className="hidden sm:inline">
-                  Press Enter to submit, Shift + Enter for line break
+                  {ui("Press Enter to submit, Shift + Enter for line break")}
                 </span>
               </div>
             </div>

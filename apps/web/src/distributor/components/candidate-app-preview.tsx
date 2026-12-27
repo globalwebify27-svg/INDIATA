@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState } from "react";
 import {
   Smartphone,
@@ -17,6 +18,7 @@ interface CandidateAppPreviewProps {
 }
 
 export function CandidateAppPreview({ candidate }: CandidateAppPreviewProps) {
+  const ui = useUiText("distributor");
   const [activePreviewMode, setActivePreviewMode] = useState<"app" | "slip" | "whatsapp">("app");
 
   return (
@@ -26,18 +28,17 @@ export function CandidateAppPreview({ candidate }: CandidateAppPreviewProps) {
         <div>
           <div className="flex items-center gap-2 mb-1">
             <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-600 dark:text-emerald-300 border border-emerald-500/30">
-              Live Real-Time Reflection
+              {ui("Live Real-Time Reflection")}
             </span>
             <span className="text-[10px] font-mono text-slate-400">
-              ID: {candidate.id}
+              {ui("ID:")} {candidate.id}
             </span>
           </div>
           <h3 className="text-lg font-black tracking-tight text-slate-900 dark:text-[#F8FAFC]">
-            Candidate App &amp; Voter Slip Live Preview
+            {ui("Candidate App & Voter Slip Live Preview")}
           </h3>
           <p className="text-xs text-slate-500 dark:text-[#94A3B8] mt-1 max-w-2xl">
-            This simulator demonstrates exactly how profile information and major images updated through the
-            Distributor Portal instantly reflect on the Candidate Mobile App and Voter Slips.
+            {ui("This simulator demonstrates exactly how profile information and major images updated through the Distributor Portal instantly reflect on the Candidate Mobile App and Voter Slips.")}
           </p>
         </div>
 
@@ -53,7 +54,7 @@ export function CandidateAppPreview({ candidate }: CandidateAppPreviewProps) {
             }`}
           >
             <Smartphone className="w-3.5 h-3.5" />
-            <span>Mobile App UI</span>
+            <span>{ui("Mobile App UI")}</span>
           </button>
 
           <button
@@ -66,7 +67,7 @@ export function CandidateAppPreview({ candidate }: CandidateAppPreviewProps) {
             }`}
           >
             <FileText className="w-3.5 h-3.5" />
-            <span>Voter Slip Output</span>
+            <span>{ui("Voter Slip Output")}</span>
           </button>
 
           <button
@@ -79,7 +80,7 @@ export function CandidateAppPreview({ candidate }: CandidateAppPreviewProps) {
             }`}
           >
             <Share2 className="w-3.5 h-3.5" />
-            <span>WhatsApp Slip</span>
+            <span>{ui("WhatsApp Slip")}</span>
           </button>
         </div>
       </div>
@@ -125,7 +126,7 @@ export function CandidateAppPreview({ candidate }: CandidateAppPreviewProps) {
                         className="w-4 h-4 rounded-md object-contain"
                       />
                       <span className="text-[10px] font-bold text-white tracking-wide">
-                        INDIATA Candidate
+                        {ui("INDIATA Candidate")}
                       </span>
                     </div>
 
@@ -168,24 +169,24 @@ export function CandidateAppPreview({ candidate }: CandidateAppPreviewProps) {
 
                   {/* Slogan Banner */}
                   <div className="mx-4 p-2.5 rounded-xl bg-blue-950/60 border border-blue-800/60 text-blue-200 text-[11px] font-marathi text-center font-bold">
-                    &ldquo;{candidate.slogan}&rdquo;
+                    {ui("“")}{candidate.slogan}{ui("”")}
                   </div>
 
                   {/* Live War Room KPI Cards */}
                   <div className="mx-4 grid grid-cols-3 gap-2 text-center">
                     <div className="p-2 rounded-xl bg-slate-800/80 border border-slate-700/60">
-                      <span className="text-[10px] text-slate-400 block">Voters</span>
+                      <span className="text-[10px] text-slate-400 block">{ui("Voters")}</span>
                       <strong className="text-xs text-white">
                         {candidate.totalVoters ? candidate.totalVoters.toLocaleString() : "3.42L"}
                       </strong>
                     </div>
                     <div className="p-2 rounded-xl bg-slate-800/80 border border-slate-700/60">
-                      <span className="text-[10px] text-slate-400 block">Booths</span>
+                      <span className="text-[10px] text-slate-400 block">{ui("Booths")}</span>
                       <strong className="text-xs text-white">{candidate.totalBooths || 284}</strong>
                     </div>
                     <div className="p-2 rounded-xl bg-slate-800/80 border border-slate-700/60">
-                      <span className="text-[10px] text-slate-400 block">Polling</span>
-                      <strong className="text-xs text-emerald-400">{candidate.pollingDate || "20 Nov"}</strong>
+                      <span className="text-[10px] text-slate-400 block">{ui("Polling")}</span>
+                      <strong className="text-xs text-emerald-400">{candidate.pollingDate || ui("20 Nov")}</strong>
                     </div>
                   </div>
 
@@ -197,8 +198,8 @@ export function CandidateAppPreview({ candidate }: CandidateAppPreviewProps) {
                           <Users className="w-4 h-4" />
                         </div>
                         <div>
-                          <span className="font-bold text-white block text-xs">Voter Directory 2026</span>
-                          <span className="text-[10.5px] text-slate-400">Search 100% booth-wise electors</span>
+                          <span className="font-bold text-white block text-xs">{ui("Voter Directory 2026")}</span>
+                          <span className="text-[10.5px] text-slate-400">{ui("Search 100% booth-wise electors")}</span>
                         </div>
                       </div>
                       <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
@@ -210,8 +211,8 @@ export function CandidateAppPreview({ candidate }: CandidateAppPreviewProps) {
                           <FileText className="w-4 h-4" />
                         </div>
                         <div>
-                          <span className="font-bold text-white block text-xs">Print Official Slips</span>
-                          <span className="text-[10.5px] text-slate-400">Doorstep voter slips with photo</span>
+                          <span className="font-bold text-white block text-xs">{ui("Print Official Slips")}</span>
+                          <span className="text-[10.5px] text-slate-400">{ui("Doorstep voter slips with photo")}</span>
                         </div>
                       </div>
                       <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
@@ -236,7 +237,7 @@ export function CandidateAppPreview({ candidate }: CandidateAppPreviewProps) {
 
                     <div className="text-center border-b border-slate-200 pb-2">
                       <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
-                        Official ECI Voter Slip 2026
+                        {ui("Official ECI Voter Slip 2026")}
                       </span>
                       <strong className="text-sm font-black text-slate-900 block">
                         {candidate.constituency}
@@ -246,12 +247,12 @@ export function CandidateAppPreview({ candidate }: CandidateAppPreviewProps) {
                     {/* Elector Mock Data */}
                     <div className="grid grid-cols-3 gap-2 text-[10.5px] py-1 border-b border-slate-200">
                       <div className="col-span-2 space-y-0.5">
-                        <span className="text-slate-500 block">Voter Name:</span>
-                        <strong className="font-bold text-slate-900 text-xs block">Ramesh S. Kulkarni</strong>
+                        <span className="text-slate-500 block">{ui("Voter Name:")}</span>
+                        <strong className="font-bold text-slate-900 text-xs block">{ui("Ramesh S. Kulkarni")}</strong>
                         <span className="font-marathi text-slate-600">रमेश एस. कुलकर्णी</span>
                         <div className="mt-1">
-                          <span className="text-slate-500">EPIC: </span>
-                          <strong className="font-mono font-bold">MH/12/214/098124</strong>
+                          <span className="text-slate-500">{ui("EPIC:")} </span>
+                          <strong className="font-mono font-bold">{ui("MH/12/214/098124")}</strong>
                         </div>
                       </div>
 
@@ -264,18 +265,18 @@ export function CandidateAppPreview({ candidate }: CandidateAppPreviewProps) {
                             className="w-full h-full object-contain"
                           />
                         </div>
-                        <span className="text-[9.5px] font-bold text-slate-600">Symbol</span>
+                        <span className="text-[9.5px] font-bold text-slate-600">{ui("Symbol")}</span>
                       </div>
                     </div>
 
                     <div className="grid grid-cols-2 gap-2 text-[10px] bg-slate-50 p-2 rounded-lg">
                       <div>
-                        <span className="text-slate-500 block">Booth Number:</span>
+                        <span className="text-slate-500 block">{ui("Booth Number:")}</span>
                         <strong className="font-bold text-xs text-blue-700">#101 Navbharat High School</strong>
                       </div>
                       <div className="text-right">
-                        <span className="text-slate-500 block">Serial No:</span>
-                        <strong className="font-mono font-bold text-xs">482 (Part 42)</strong>
+                        <span className="text-slate-500 block">{ui("Serial No:")}</span>
+                        <strong className="font-mono font-bold text-xs">{ui("482 (Part 42)")}</strong>
                       </div>
                     </div>
 
@@ -298,7 +299,7 @@ export function CandidateAppPreview({ candidate }: CandidateAppPreviewProps) {
 
                       <div className="text-right">
                         <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-blue-100 text-blue-800">
-                          Vote for Change
+                          {ui("Vote for Change")}
                         </span>
                       </div>
                     </div>
@@ -312,7 +313,7 @@ export function CandidateAppPreview({ candidate }: CandidateAppPreviewProps) {
                   <div className="bg-[#1f2c34] rounded-2xl p-3 space-y-2 border border-white/5 text-xs">
                     <div className="flex items-center gap-2 text-[#25d366] text-[11px] font-bold">
                       <Share2 className="w-3.5 h-3.5" />
-                      <span>WhatsApp Campaign Slip Message</span>
+                      <span>{ui("WhatsApp Campaign Slip Message")}</span>
                     </div>
 
                     {/* Shared Image Card */}
@@ -353,11 +354,10 @@ export function CandidateAppPreview({ candidate }: CandidateAppPreviewProps) {
           <div className="bg-white dark:bg-[#151E2D] rounded-3xl p-6 border border-slate-200 dark:border-[#29364A] shadow-premium-xs space-y-4">
             <h4 className="font-bold text-sm text-slate-900 dark:text-[#F8FAFC] flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-blue-600" />
-              <span>Live Image Asset Cross-Mapping</span>
+              <span>{ui("Live Image Asset Cross-Mapping")}</span>
             </h4>
             <p className="text-xs text-slate-500 dark:text-[#94A3B8]">
-              When a distributor changes any of the 6 major images or basic information in the distributor panel,
-              the following client modules update automatically:
+              {ui("When a distributor changes any of the 6 major images or basic information in the distributor panel, the following client modules update automatically:")}
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
@@ -366,8 +366,8 @@ export function CandidateAppPreview({ candidate }: CandidateAppPreviewProps) {
                   1
                 </div>
                 <div>
-                  <strong className="text-slate-900 dark:text-[#F8FAFC] block font-bold">Candidate Profile Photo</strong>
-                  <span className="text-[11px] text-slate-500">Reflects in mobile app header, directory avatars, and voter slips.</span>
+                  <strong className="text-slate-900 dark:text-[#F8FAFC] block font-bold">{ui("Candidate Profile Photo")}</strong>
+                  <span className="text-[11px] text-slate-500">{ui("Reflects in mobile app header, directory avatars, and voter slips.")}</span>
                 </div>
               </div>
 
@@ -376,8 +376,8 @@ export function CandidateAppPreview({ candidate }: CandidateAppPreviewProps) {
                   2
                 </div>
                 <div>
-                  <strong className="text-slate-900 dark:text-[#F8FAFC] block font-bold">Cover Banner Image</strong>
-                  <span className="text-[11px] text-slate-500">Hero background for candidate war room app &amp; campaign web pages.</span>
+                  <strong className="text-slate-900 dark:text-[#F8FAFC] block font-bold">{ui("Cover Banner Image")}</strong>
+                  <span className="text-[11px] text-slate-500">{ui("Hero background for candidate war room app & campaign web pages.")}</span>
                 </div>
               </div>
 
@@ -386,8 +386,8 @@ export function CandidateAppPreview({ candidate }: CandidateAppPreviewProps) {
                   3
                 </div>
                 <div>
-                  <strong className="text-slate-900 dark:text-[#F8FAFC] block font-bold">Party Symbol (Chunav Chinha)</strong>
-                  <span className="text-[11px] text-slate-500">Printed on official voter slips and EVM election guides.</span>
+                  <strong className="text-slate-900 dark:text-[#F8FAFC] block font-bold">{ui("Party Symbol (Chunav Chinha)")}</strong>
+                  <span className="text-[11px] text-slate-500">{ui("Printed on official voter slips and EVM election guides.")}</span>
                 </div>
               </div>
 
@@ -396,8 +396,8 @@ export function CandidateAppPreview({ candidate }: CandidateAppPreviewProps) {
                   4
                 </div>
                 <div>
-                  <strong className="text-slate-900 dark:text-[#F8FAFC] block font-bold">Voter Slip Header Banner</strong>
-                  <span className="text-[11px] text-slate-500">Official bilingual header printed on door-to-door slips.</span>
+                  <strong className="text-slate-900 dark:text-[#F8FAFC] block font-bold">{ui("Voter Slip Header Banner")}</strong>
+                  <span className="text-[11px] text-slate-500">{ui("Official bilingual header printed on door-to-door slips.")}</span>
                 </div>
               </div>
             </div>
@@ -407,11 +407,10 @@ export function CandidateAppPreview({ candidate }: CandidateAppPreviewProps) {
           <div className="p-4 rounded-2xl bg-blue-50/60 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-900/40 text-xs text-blue-900 dark:text-blue-200 flex items-start gap-3">
             <CheckCircle2 className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
             <div>
-              <strong className="block font-bold">Shared Data Source Compliance</strong>
+              <strong className="block font-bold">{ui("Shared Data Source Compliance")}</strong>
               <p className="text-[11.5px] text-blue-800 dark:text-blue-300 mt-0.5 leading-relaxed">
-                Both the Candidate Listing, Candidate 360° Profile, and Mobile Simulator consume the same central
-                <code className="mx-1 font-mono font-bold">candidateStore</code>. No duplicate copies exist,
-                guaranteeing complete data consistency across the Distributor Portal demo.
+                {ui("Both the Candidate Listing, Candidate 360° Profile, and Mobile Simulator consume the same central")}
+                <code className="mx-1 font-mono font-bold">{ui("candidateStore")}</code>{ui(". No duplicate copies exist, guaranteeing complete data consistency across the Distributor Portal demo.")}
               </p>
             </div>
           </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState } from "react";
 import {
   BarChart3,
@@ -64,6 +65,7 @@ interface CanvasPanel {
 }
 
 export function PreviousElectionStrategyView() {
+  const ui = useUiText("candidateDashboard");
   const { showToast } = useToast();
   const { user } = useAuth();
   const ent = user?.featureEntitlements;
@@ -302,31 +304,31 @@ export function PreviousElectionStrategyView() {
           </div>
           <div>
             <span className="px-3 py-1 rounded-full text-xs font-bold bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300">
-              Module Locked • Subscription Required
+              {ui("Module Locked • Subscription Required")}
             </span>
             <h1 className="text-2xl font-black text-slate-900 dark:text-white mt-2">
-              Previous Election & Strategy
+              {ui("Previous Election & Strategy")}
             </h1>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-2 leading-relaxed">
-              Previous Election & Strategy is not included in your current subscription. Upgrade your candidate profile to unlock both <strong>Manual Mode</strong> (Power BI Analytics) and <strong>Strategic AI Mode</strong> (Conversational Election Intelligence).
+              {ui("Previous Election & Strategy is not included in your current subscription. Upgrade your candidate profile to unlock both")} <strong>{ui("Manual Mode")}</strong> {ui("(Power BI Analytics) and")} <strong>{ui("Strategic AI Mode")}</strong> {ui("(Conversational Election Intelligence).")}
             </p>
           </div>
           <div className="grid grid-cols-2 gap-3 text-left p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs">
             <div className="flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-blue-600" />
-              <span>Manual Mode (Data Studio)</span>
+              <span>{ui("Manual Mode (Data Studio)")}</span>
             </div>
             <div className="flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-purple-600" />
-              <span>Strategic AI Mode Assistant</span>
+              <span>{ui("Strategic AI Mode Assistant")}</span>
             </div>
             <div className="flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-blue-600" />
-              <span>Historical Booth Analysis</span>
+              <span>{ui("Historical Booth Analysis")}</span>
             </div>
             <div className="flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-purple-600" />
-              <span>Documented Strategy Records</span>
+              <span>{ui("Documented Strategy Records")}</span>
             </div>
           </div>
           <div className="flex items-center justify-center gap-3 pt-2">
@@ -334,13 +336,13 @@ export function PreviousElectionStrategyView() {
               onClick={() => setIsLocked(false)}
               className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 border hover:bg-slate-100 dark:hover:bg-slate-800 transition"
             >
-              Demo Unlock (Test View)
+              {ui("Demo Unlock (Test View)")}
             </button>
             <button
               onClick={() => notify("Navigating to Subscription Plans module...", "info")}
               className="px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 shadow-sm transition"
             >
-              View Eligible Plans & Upgrade
+              {ui("View Eligible Plans & Upgrade")}
             </button>
           </div>
         </div>
@@ -355,27 +357,27 @@ export function PreviousElectionStrategyView() {
         <div>
           <div className="flex items-center gap-2 mb-1">
             <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-              Analytics & Strategy
+              {ui("Analytics & Strategy")}
             </span>
             <span className="text-slate-300 dark:text-slate-700">/</span>
             <span className="text-xs font-bold text-blue-600 dark:text-blue-400">
-              Previous Election & Strategy
+              {ui("Previous Election & Strategy")}
             </span>
             <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800/60 ml-1">
               {tierNames[subscriptionTier]}
             </span>
           </div>
           <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-            Previous Election & Strategy
+            {ui("Previous Election & Strategy")}
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Candidate:{" "}
-            <span className="font-bold text-slate-800 dark:text-slate-200">Anand Shinde</span>
+            {ui("Candidate:")}{" "}
+            <span className="font-bold text-slate-800 dark:text-slate-200">{ui("Anand Shinde")}</span>
             {" • "}
-            Constituency:{" "}
-            <span className="font-bold text-blue-600 dark:text-blue-400">215 - Kasba Peth</span>
+            {ui("Constituency:")}{" "}
+            <span className="font-bold text-blue-600 dark:text-blue-400">{ui("215 - Kasba Peth")}</span>
             {" • "}
-            Data Updated: 18-Apr-2024
+            {ui("Data Updated: 18-Apr-2024")}
           </p>
         </div>
 
@@ -386,24 +388,24 @@ export function PreviousElectionStrategyView() {
               className="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition flex items-center gap-1.5"
             >
               <Home className="w-3.5 h-3.5" />
-              <span>Module Home</span>
+              <span>{ui("Module Home")}</span>
             </button>
           )}
           <button
             onClick={cycleTier}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/60 hover:bg-blue-100 dark:hover:bg-blue-900/50 transition"
-            title="Cycle Active Subscription Plan Tier (Tier 1: 2024 only, Tier 4: Full Archives)"
+            title={ui("Cycle Active Subscription Plan Tier (Tier 1: 2024 only, Tier 4: Full Archives)")}
           >
             <Sparkles className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-            <span>Tier {subscriptionTier}</span>
+            <span>{ui("Tier")} {subscriptionTier}</span>
           </button>
           <button
             onClick={() => setIsLocked(true)}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:white border border-slate-200 dark:border-slate-700 transition"
-            title="Simulate locked subscription state"
+            title={ui("Simulate locked subscription state")}
           >
             <Lock className="w-3.5 h-3.5" />
-            <span>Lock Test</span>
+            <span>{ui("Lock Test")}</span>
           </button>
         </div>
       </div>
@@ -424,47 +426,47 @@ export function PreviousElectionStrategyView() {
                     <BarChart3 className="w-6 h-6" />
                   </div>
                   <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/20 text-blue-200 border border-blue-400/30">
-                    Mode 1 • Power BI Visual Workspace
+                    {ui("Mode 1 • Power BI Visual Workspace")}
                   </span>
                 </div>
                 <h2 className="text-xl font-black tracking-tight">
-                  Manual Mode – Election Analytics
+                  {ui("Manual Mode – Election Analytics")}
                 </h2>
                 <p className="text-xs text-blue-200/90 mt-1 leading-relaxed">
-                  &ldquo;Explore all available historical election data, voter information, booth records and other authorized datasets. Build your own dashboards, charts, comparisons and reports.&rdquo;
+                  {ui("“Explore all available historical election data, voter information, booth records and other authorized datasets. Build your own dashboards, charts, comparisons and reports.”")}
                 </p>
 
                 <div className="grid grid-cols-2 gap-2 mt-4 text-[11px] font-semibold text-blue-100">
                   <div className="flex items-center gap-1.5">
                     <Database className="w-3.5 h-3.5 text-blue-400" />
-                    <span>Complete Data Explorer</span>
+                    <span>{ui("Complete Data Explorer")}</span>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <LayoutDashboard className="w-3.5 h-3.5 text-blue-400" />
-                    <span>Interactive Dashboards</span>
+                    <span>{ui("Interactive Dashboards")}</span>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <PieChart className="w-3.5 h-3.5 text-blue-400" />
-                    <span>Custom Charts & Graphs</span>
+                    <span>{ui("Custom Charts & Graphs")}</span>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <History className="w-3.5 h-3.5 text-blue-400" />
-                    <span>Historical Election Comparisons</span>
+                    <span>{ui("Historical Election Comparisons")}</span>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <MapPin className="w-3.5 h-3.5 text-blue-400" />
-                    <span>Booth & Locality Analysis</span>
+                    <span>{ui("Booth & Locality Analysis")}</span>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <FileSpreadsheet className="w-3.5 h-3.5 text-blue-400" />
-                    <span>Historical Data Tables</span>
+                    <span>{ui("Historical Data Tables")}</span>
                   </div>
                 </div>
               </div>
 
               <div className="mt-6 pt-4 border-t border-white/10 flex items-center justify-between">
                 <span className="text-xs font-bold text-blue-300 group-hover:text-white transition">
-                  Open Manual Mode
+                  {ui("Open Manual Mode")}
                 </span>
                 <ChevronRight className="w-4 h-4 text-blue-300 group-hover:translate-x-1 transition-transform" />
               </div>
@@ -482,47 +484,47 @@ export function PreviousElectionStrategyView() {
                     <Bot className="w-6 h-6" />
                   </div>
                   <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-purple-500/20 text-purple-200 border border-purple-400/30">
-                    Mode 2 • Dedicated AI Assistant
+                    {ui("Mode 2 • Dedicated AI Assistant")}
                   </span>
                 </div>
                 <h2 className="text-xl font-black tracking-tight">
-                  Strategic AI – Election Intelligence Assistant
+                  {ui("Strategic AI – Election Intelligence Assistant")}
                 </h2>
                 <p className="text-xs text-purple-200/90 mt-1 leading-relaxed">
-                  &ldquo;Explore your constituency&apos;s historical election performance through a dedicated AI assistant. Ask questions, understand previous election outcomes, review documented strategies and receive evidence-based analytical insights.&rdquo;
+                  {ui("“Explore your constituency's historical election performance through a dedicated AI assistant. Ask questions, understand previous election outcomes, review documented strategies and receive evidence-based analytical insights.”")}
                 </p>
 
                 <div className="grid grid-cols-2 gap-2 mt-4 text-[11px] font-semibold text-purple-100">
                   <div className="flex items-center gap-1.5">
                     <History className="w-3.5 h-3.5 text-purple-400" />
-                    <span>Historical Election Analysis</span>
+                    <span>{ui("Historical Election Analysis")}</span>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <Target className="w-3.5 h-3.5 text-purple-400" />
-                    <span>Previous Strategy Analysis</span>
+                    <span>{ui("Previous Strategy Analysis")}</span>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <MapPin className="w-3.5 h-3.5 text-purple-400" />
-                    <span>Booth Performance Insights</span>
+                    <span>{ui("Booth Performance Insights")}</span>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <TrendingUp className="w-3.5 h-3.5 text-purple-400" />
-                    <span>Election Trend Analysis</span>
+                    <span>{ui("Election Trend Analysis")}</span>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <FileBarChart className="w-3.5 h-3.5 text-purple-400" />
-                    <span>AI-Generated Analytical Reports</span>
+                    <span>{ui("AI-Generated Analytical Reports")}</span>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <Lightbulb className="w-3.5 h-3.5 text-purple-400" />
-                    <span>Strategic Planning Support</span>
+                    <span>{ui("Strategic Planning Support")}</span>
                   </div>
                 </div>
               </div>
 
               <div className="mt-6 pt-4 border-t border-white/10 flex items-center justify-between">
                 <span className="text-xs font-bold text-purple-300 group-hover:text-white transition">
-                  Open Strategic AI
+                  {ui("Open Strategic AI")}
                 </span>
                 <ChevronRight className="w-4 h-4 text-purple-300 group-hover:translate-x-1 transition-transform" />
               </div>
@@ -531,10 +533,10 @@ export function PreviousElectionStrategyView() {
               <div className="p-6 rounded-3xl bg-slate-100 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 flex flex-col justify-center items-center text-center space-y-2">
                 <Lock className="w-6 h-6 text-slate-400" />
                 <div className="text-sm font-bold text-slate-700 dark:text-slate-200">
-                  Strategic AI Mode Disabled
+                  {ui("Strategic AI Mode Disabled")}
                 </div>
                 <p className="text-xs text-slate-500 dark:text-slate-400 max-w-xs">
-                  Strategic AI has been disabled in your workspace feature entitlements. Manual analytics mode remains available.
+                  {ui("Strategic AI has been disabled in your workspace feature entitlements. Manual analytics mode remains available.")}
                 </p>
               </div>
             )}
@@ -543,59 +545,59 @@ export function PreviousElectionStrategyView() {
           {/* Authorized Data Availability Overview */}
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-xs space-y-3">
             <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-              Authorized Data Availability Overview
+              {ui("Authorized Data Availability Overview")}
             </h3>
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
               <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700">
                 <span className="text-[10px] uppercase font-bold text-slate-400 block">
-                  Historical Elections
+                  {ui("Historical Elections")}
                 </span>
                 <div className="text-lg font-black text-slate-900 dark:text-white mt-0.5">
-                  3 Available
+                  {ui("3 Available")}
                 </div>
                 <span className="text-[10px] text-slate-500">2009, 2014, 2019</span>
               </div>
 
               <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700">
                 <span className="text-[10px] uppercase font-bold text-blue-600 block">
-                  Historical Booths
+                  {ui("Historical Booths")}
                 </span>
-                <div className="text-lg font-black text-blue-600 mt-0.5">2,045 Records</div>
-                <span className="text-[10px] text-slate-500">With Turnout Matrix</span>
+                <div className="text-lg font-black text-blue-600 mt-0.5">{ui("2,045 Records")}</div>
+                <span className="text-[10px] text-slate-500">{ui("With Turnout Matrix")}</span>
               </div>
 
               <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700">
                 <span className="text-[10px] uppercase font-bold text-purple-600 block">
-                  Current Voter Records
+                  {ui("Current Voter Records")}
                 </span>
-                <div className="text-lg font-black text-purple-600 mt-0.5">2,48,650 Roll</div>
-                <span className="text-[10px] text-slate-500">Kasba Peth Baseline</span>
+                <div className="text-lg font-black text-purple-600 mt-0.5">{ui("2,48,650 Roll")}</div>
+                <span className="text-[10px] text-slate-500">{ui("Kasba Peth Baseline")}</span>
               </div>
 
               <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700">
                 <span className="text-[10px] uppercase font-bold text-slate-400 block">
-                  Candidate & Parties
+                  {ui("Candidate & Parties")}
                 </span>
                 <div className="text-lg font-black text-slate-900 dark:text-white mt-0.5">
-                  42 Candidates
+                  {ui("42 Candidates")}
                 </div>
-                <span className="text-[10px] text-slate-500">8 Recognized Parties</span>
+                <span className="text-[10px] text-slate-500">{ui("8 Recognized Parties")}</span>
               </div>
 
               <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700">
                 <span className="text-[10px] uppercase font-bold text-amber-600 block">
-                  Strategy Documents
+                  {ui("Strategy Documents")}
                 </span>
-                <div className="text-lg font-black text-amber-600 mt-0.5">3 Dossiers</div>
-                <span className="text-[10px] text-slate-500">Documented Outcomes</span>
+                <div className="text-lg font-black text-amber-600 mt-0.5">{ui("3 Dossiers")}</div>
+                <span className="text-[10px] text-slate-500">{ui("Documented Outcomes")}</span>
               </div>
 
               <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700">
                 <span className="text-[10px] uppercase font-bold text-blue-600 block">
-                  Field Ops & Cadre
+                  {ui("Field Ops & Cadre")}
                 </span>
-                <div className="text-lg font-black text-blue-600 mt-0.5">4,850 Workers</div>
-                <span className="text-[10px] text-slate-500">Survey History</span>
+                <div className="text-lg font-black text-blue-600 mt-0.5">{ui("4,850 Workers")}</div>
+                <span className="text-[10px] text-slate-500">{ui("Survey History")}</span>
               </div>
             </div>
           </div>
@@ -611,9 +613,9 @@ export function PreviousElectionStrategyView() {
               <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2">
                 <div className="flex items-center gap-1.5 font-bold text-xs text-slate-900 dark:text-white">
                   <Database className="w-4 h-4 text-blue-600" />
-                  <span>Available Data Explorer</span>
+                  <span>{ui("Available Data Explorer")}</span>
                 </div>
-                <span className="text-[10px] text-slate-400">5 Repositories</span>
+                <span className="text-[10px] text-slate-400">{ui("5 Repositories")}</span>
               </div>
 
               <div className="space-y-2">
@@ -653,9 +655,9 @@ export function PreviousElectionStrategyView() {
                         : "border-slate-200 dark:border-slate-800 hover:border-slate-300 text-slate-700 dark:text-slate-300"
                     }`}
                   >
-                    <div className="font-bold">{item.title}</div>
+                    <div className="font-bold">{ui(item.title)}</div>
                     <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 leading-tight">
-                      {item.desc}
+                      {ui(item.desc)}
                     </div>
                   </div>
                 ))}
@@ -663,7 +665,7 @@ export function PreviousElectionStrategyView() {
 
               <div className="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-2">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                  Saved Dashboards
+                  {ui("Saved Dashboards")}
                 </span>
                 {savedDashboards.map((item) => (
                   <div
@@ -672,15 +674,15 @@ export function PreviousElectionStrategyView() {
                     className="cursor-pointer p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs flex items-center justify-between hover:border-blue-400 transition"
                   >
                     <span className="truncate font-medium">{item.name}</span>
-                    <span className="text-[9px] text-slate-400 shrink-0">{item.panels} panels</span>
+                    <span className="text-[9px] text-slate-400 shrink-0">{item.panels} {ui("panels")}</span>
                   </div>
                 ))}
               </div>
             </div>
 
             <div className="p-2.5 bg-blue-50/60 dark:bg-blue-950/40 rounded-xl border border-blue-200 dark:border-blue-900 text-[10px] text-blue-900 dark:text-blue-200 mt-4">
-              <span className="font-bold block">Power BI Mode Active</span>
-              <span>All datasets bound to 215 - Kasba Peth scope.</span>
+              <span className="font-bold block">{ui("Power BI Mode Active")}</span>
+              <span>{ui("All datasets bound to 215 - Kasba Peth scope.")}</span>
             </div>
           </div>
 
@@ -691,10 +693,10 @@ export function PreviousElectionStrategyView() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
                 <div>
                   <h3 className="font-black text-slate-900 dark:text-white">
-                    Manual Analysis Builder
+                    {ui("Manual Analysis Builder")}
                   </h3>
                   <span className="text-[11px] text-slate-500">
-                    Source: <span className="font-bold text-blue-600">{selectedSource}</span>
+                    {ui("Source:")} <span className="font-bold text-blue-600">{selectedSource}</span>
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
@@ -715,7 +717,7 @@ export function PreviousElectionStrategyView() {
                     className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 shadow-xs transition"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    <span>Add Panel to Canvas</span>
+                    <span>{ui("Add Panel to Canvas")}</span>
                   </button>
                 </div>
               </div>
@@ -724,41 +726,41 @@ export function PreviousElectionStrategyView() {
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                 <div>
                   <label className="block text-[10px] uppercase font-bold text-slate-400 mb-1">
-                    Target Metric
+                    {ui("Target Metric")}
                   </label>
                   <select
                     value={selectedMetric}
                     onChange={(e) => setSelectedMetric(e.target.value)}
                     className="w-full p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-semibold"
                   >
-                    <option>Vote Share (%)</option>
-                    <option>Total Votes Polled</option>
-                    <option>Winning Margin</option>
-                    <option>Turnout Rate (%)</option>
-                    <option>Voter Demographics Count</option>
+                    <option value={"Vote Share (%)"}>{ui("Vote Share (%)")}</option>
+                    <option value={"Total Votes Polled"}>{ui("Total Votes Polled")}</option>
+                    <option value={"Winning Margin"}>{ui("Winning Margin")}</option>
+                    <option value={"Turnout Rate (%)"}>{ui("Turnout Rate (%)")}</option>
+                    <option value={"Voter Demographics Count"}>{ui("Voter Demographics Count")}</option>
                   </select>
                 </div>
 
                 <div>
                   <label className="block text-[10px] uppercase font-bold text-slate-400 mb-1">
-                    Dimension Grouping
+                    {ui("Dimension Grouping")}
                   </label>
                   <select
                     value={selectedDimension}
                     onChange={(e) => setSelectedDimension(e.target.value)}
                     className="w-full p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-semibold"
                   >
-                    <option>By Booth (#101 to #108)</option>
-                    <option>By Assembly Ward</option>
-                    <option>By Political Party</option>
-                    <option>By Election Year</option>
-                    <option>By Age Bracket</option>
+                    <option value={"By Booth (#101 to #108)"}>{ui("By Booth (#101 to #108)")}</option>
+                    <option value={"By Assembly Ward"}>{ui("By Assembly Ward")}</option>
+                    <option value={"By Political Party"}>{ui("By Political Party")}</option>
+                    <option value={"By Election Year"}>{ui("By Election Year")}</option>
+                    <option value={"By Age Bracket"}>{ui("By Age Bracket")}</option>
                   </select>
                 </div>
 
                 <div>
                   <label className="block text-[10px] uppercase font-bold text-slate-400 mb-1">
-                    Historical Scope ({tierNames[subscriptionTier]})
+                    {ui("Historical Scope (")}{tierNames[subscriptionTier]})
                   </label>
                   <select
                     value={selectedScope}
@@ -775,7 +777,7 @@ export function PreviousElectionStrategyView() {
 
                 <div>
                   <label className="block text-[10px] uppercase font-bold text-slate-400 mb-1">
-                    Visualization Format
+                    {ui("Visualization Format")}
                   </label>
                   <div className="flex items-center gap-1">
                     {[
@@ -794,7 +796,7 @@ export function PreviousElectionStrategyView() {
                             : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:border-slate-300"
                         }`}
                       >
-                        {item.label}
+                        {ui(item.label)}
                       </button>
                     ))}
                   </div>
@@ -805,8 +807,8 @@ export function PreviousElectionStrategyView() {
             {/* Dashboard Panels Canvas */}
             <div className="flex-1 overflow-y-auto p-5 space-y-4">
               <div className="flex items-center justify-between text-xs text-slate-500">
-                <span>Dashboard Canvas ({panels.length} Active Panels)</span>
-                <span>Click panel controls to switch chart types, drill down, or reorder.</span>
+                <span>{ui("Dashboard Canvas (")}{panels.length} {ui("Active Panels)")}</span>
+                <span>{ui("Click panel controls to switch chart types, drill down, or reorder.")}</span>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -824,7 +826,7 @@ export function PreviousElectionStrategyView() {
                           <button
                             onClick={() => setPanels((prev) => prev.filter((item) => item.id !== p.id))}
                             className="p-1 text-slate-400 hover:text-rose-600 transition"
-                            title="Remove Panel"
+                            title={ui("Remove Panel")}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -847,9 +849,9 @@ export function PreviousElectionStrategyView() {
                           <div key={idx} className="space-y-0.5 text-[11px]">
                             <div className="flex justify-between">
                               <span className="font-medium text-slate-700 dark:text-slate-300">
-                                {candidate.label}
+                                {ui(candidate.label)}
                               </span>
-                              <span className="font-bold">{candidate.text}</span>
+                              <span className="font-bold">{ui(candidate.text)}</span>
                             </div>
                             <div className="w-full bg-slate-100 dark:bg-slate-800 h-2 rounded-full overflow-hidden">
                               <div
@@ -863,12 +865,12 @@ export function PreviousElectionStrategyView() {
                     </div>
 
                     <div className="mt-3 pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[10px] text-slate-400">
-                      <span>{p.recordsCount.toLocaleString()} Records Analyzed</span>
+                      <span>{p.recordsCount.toLocaleString()} {ui("Records Analyzed")}</span>
                       <button
                         onClick={() => notify(`Opened drill-down table for ${p.title}`, "info")}
                         className="font-bold text-blue-600 hover:underline"
                       >
-                        Drill Down
+                        {ui("Drill Down")}
                       </button>
                     </div>
                   </div>
@@ -893,11 +895,11 @@ export function PreviousElectionStrategyView() {
                 className="w-full py-2 px-3 rounded-xl text-xs font-bold text-white bg-purple-600 hover:bg-purple-700 shadow-xs flex items-center justify-center gap-1.5 transition"
               >
                 <Sparkles className="w-3.5 h-3.5" />
-                <span>New Strategy Inquiry</span>
+                <span>{ui("New Strategy Inquiry")}</span>
               </button>
 
               <div className="text-[10px] uppercase font-bold text-slate-400 tracking-wider px-1">
-                Strategy Conversation History
+                {ui("Strategy Conversation History")}
               </div>
 
               <div className="space-y-1 overflow-y-auto max-h-[52vh] scrollbar-thin">
@@ -924,10 +926,10 @@ export function PreviousElectionStrategyView() {
             <div className="p-3 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 text-[10px] space-y-1 mt-4">
               <div className="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1">
                 <Database className="w-3 h-3 text-purple-600" />
-                <span>Strategy AI Context</span>
+                <span>{ui("Strategy AI Context")}</span>
               </div>
               <p className="text-slate-500 leading-tight">
-                Authorized: Kasba Peth | 2009-2019 Polls | Current Voter Roll | Past Strategy Records
+                {ui("Authorized: Kasba Peth | 2009-2019 Polls | Current Voter Roll | Past Strategy Records")}
               </p>
             </div>
           </div>
@@ -939,14 +941,14 @@ export function PreviousElectionStrategyView() {
               <div className="flex items-center gap-2">
                 <span className="font-black text-slate-900 dark:text-white flex items-center gap-1.5">
                   <Bot className="w-4 h-4 text-purple-600" />
-                  Strategic AI – Election Intelligence Assistant
+                  {ui("Strategic AI – Election Intelligence Assistant")}
                 </span>
                 <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-purple-50 dark:bg-purple-950/50 text-purple-700 dark:text-purple-300 border border-purple-200">
-                  Illustrative Demo Data Active
+                  {ui("Illustrative Demo Data Active")}
                 </span>
               </div>
               <span className="text-[11px] text-slate-400">
-                Context: Authorized Kasba Peth Repositories
+                {ui("Context: Authorized Kasba Peth Repositories")}
               </span>
             </div>
 
@@ -959,10 +961,10 @@ export function PreviousElectionStrategyView() {
                   </div>
                   <div>
                     <h2 className="text-lg font-black text-slate-900 dark:text-white">
-                      &ldquo;Your Election Intelligence Assistant&rdquo;
+                      {ui("“Your Election Intelligence Assistant”")}
                     </h2>
                     <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-xl mx-auto">
-                      Explore historical election records, understand booth performance, compare candidates and parties, and review previous campaign strategies. Ask a question and receive clear, data-supported analysis.
+                      {ui("Explore historical election records, understand booth performance, compare candidates and parties, and review previous campaign strategies. Ask a question and receive clear, data-supported analysis.")}
                     </p>
                   </div>
 
@@ -981,13 +983,13 @@ export function PreviousElectionStrategyView() {
                         className="cursor-pointer p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-purple-400 bg-slate-50 dark:bg-slate-800/40 transition space-y-0.5"
                       >
                         <span className="text-[9px] uppercase font-bold text-purple-600 block">
-                          {item.cat}
+                          {ui(item.cat)}
                         </span>
                         <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                          &ldquo;{item.q}&rdquo;
+                          {ui("“")}{ui(item.q)}{ui("”")}
                         </div>
                         <div className="text-[10px] text-slate-400 font-medium">
-                          &ldquo;{item.mr}&rdquo;
+                          {ui("“")}{item.mr}{ui("”")}
                         </div>
                       </div>
                     ))}
@@ -1009,7 +1011,7 @@ export function PreviousElectionStrategyView() {
                       {msg.isSimulatedDemo && (
                         <div className="text-[10px] font-bold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800/60 px-2 py-0.5 rounded-md mb-2 flex items-center gap-1">
                           <AlertCircle className="w-3 h-3" />
-                          <span>Illustrative Demo Data – Not Actual Election Results</span>
+                          <span>{ui("Illustrative Demo Data – Not Actual Election Results")}</span>
                         </div>
                       )}
 
@@ -1095,7 +1097,7 @@ export function PreviousElectionStrategyView() {
             {/* Suggested Prompts Quick Bar */}
             <div className="px-3 pt-2 pb-1 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/80 flex items-center gap-1.5 overflow-x-auto text-[11px] scrollbar-none">
               <span className="font-bold text-[10px] uppercase text-purple-600 dark:text-purple-400 shrink-0 flex items-center gap-1">
-                <Sparkles className="w-3 h-3" /> Suggested:
+                <Sparkles className="w-3 h-3" /> {ui("Suggested:")}
               </span>
               {[
                 "Identify swing booths with under 500 victory margin",
@@ -1110,7 +1112,7 @@ export function PreviousElectionStrategyView() {
                   onClick={() => handleSendMessage(p)}
                   className="px-2.5 py-1 rounded-full whitespace-nowrap bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-purple-400 hover:text-purple-600 dark:hover:text-purple-400 transition text-[10px] font-medium text-slate-700 dark:text-slate-300 shrink-0"
                 >
-                  &ldquo;{p}&rdquo;
+                  {ui("“")}{ui(p)}{ui("”")}
                 </button>
               ))}
             </div>
@@ -1128,7 +1130,7 @@ export function PreviousElectionStrategyView() {
                       handleSendMessage(inputText);
                     }
                   }}
-                  placeholder="Ask Strategic AI about historical election margins, booth swings, voter demographics, or past campaign strategies... (Shift+Enter for newline)"
+                  placeholder={ui("Ask Strategic AI about historical election margins, booth swings, voter demographics, or past campaign strategies... (Shift+Enter for newline)")}
                   className="w-full p-3 pr-28 rounded-2xl text-xs bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-purple-500"
                 />
                 <button
@@ -1137,7 +1139,7 @@ export function PreviousElectionStrategyView() {
                   className="absolute right-3 px-4 py-2 rounded-xl text-xs font-bold text-white bg-purple-600 hover:bg-purple-700 disabled:opacity-40 transition shadow-sm flex items-center gap-1.5"
                 >
                   <Send className="w-3.5 h-3.5" />
-                  <span>Ask AI</span>
+                  <span>{ui("Ask AI")}</span>
                 </button>
               </div>
             </div>

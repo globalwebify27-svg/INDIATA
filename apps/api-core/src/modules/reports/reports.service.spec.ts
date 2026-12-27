@@ -14,11 +14,7 @@ describe("ReportsService", () => {
 
   it("computes scoped tenant report metrics across 10 modules", async () => {
     const prisma = {
-      voter: { count: jest.fn().mockResolvedValue(248650) },
-      pollingBooth: { count: jest.fn().mockResolvedValue(8) },
-      user: { count: jest.fn().mockResolvedValue(42) },
-      issueTicket: { count: jest.fn().mockResolvedValue(15) },
-      voterSlipDispatch: { count: jest.fn().mockResolvedValue(192000) },
+      $queryRaw: jest.fn().mockResolvedValue([{ votersCount: 248650, boothsCount: 8, karyakartaCount: 42, ticketsCount: 15, slipsCount: 192000 }]),
     };
 
     const service = new ReportsService(prisma as never);

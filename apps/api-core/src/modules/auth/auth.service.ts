@@ -37,7 +37,7 @@ import {
   maskAadhaar,
   normalizeIndianMobile,
   parseFlaggedFields,
-  promoteStagedKycFile,
+  withPromotedKycFiles,
 } from "../../common/utils/distributor-kyc.util";
 import { AuthNotificationService } from "./auth-notification.service";
 
@@ -456,6 +456,7 @@ export class AuthService {
           : dist.companyName || dist.contactName;
 
       const baseDistUser: AuthenticatedUser = {
+        state: dist.state,
         id: user.id,
         email: user.email,
         phone: user.phone,
@@ -611,6 +612,7 @@ export class AuthService {
     });
 
     const authenticatedUser: AuthenticatedUser & { distributorId?: string } = {
+      state: user.role === UserRole.SUPER_ADMIN ? null : user.role === UserRole.DISTRIBUTOR ? user.distributorProfile?.state ?? null : user.organization?.state ?? null,
       id: user.id,
       email: user.email,
       phone: user.phone,
@@ -824,6 +826,7 @@ export class AuthService {
     });
 
     const authenticatedUser: AuthenticatedUser = {
+      state: user.organization?.state ?? null,
       id: user.id,
       email: user.email,
       phone: user.phone,
@@ -1007,7 +1010,7 @@ export class AuthService {
   > {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      include: { organization: true },
+      include: { organization: true, distributorProfile: { select: { state: true, id: true } } },
     });
 
     if (!user) {
@@ -1024,6 +1027,8 @@ export class AuthService {
       : undefined;
 
     return {
+      state: user.role === UserRole.SUPER_ADMIN ? null : user.role === UserRole.DISTRIBUTOR ? user.distributorProfile?.state ?? null : user.organization?.state ?? null,
+      distributorId: user.distributorProfile?.id,
       id: user.id,
       email: user.email,
       phone: user.phone,
@@ -1230,7 +1235,11 @@ export class AuthService {
     const aEncrypted = encryptAadhaar(aadhaarDigits);
     const aMasked = maskAadhaar(aadhaarDigits);
 
-    const created = await this.prisma.$transaction(
+    const staged = [dto.aadhaarFrontUrl, dto.aadhaarBackUrl, dto.panCardUrl];
+    if (dto.bankDetails?.cancelledChequeUrl) staged.push(dto.bankDetails.cancelledChequeUrl);
+    const created = await withPromotedKycFiles(distributorId, staged, (
+      [aadhaarFrontUrl, aadhaarBackUrl, panCardUrl, cancelledChequeUrl],
+    ) => this.prisma.$transaction(
       async (tx) => {
         const user = await tx.user.create({
           data: {
@@ -1277,11 +1286,11 @@ export class AuthService {
             aadhaarHash: aHash,
             aadhaarEncrypted: aEncrypted,
             aadhaarMasked: aMasked,
-            aadhaarFrontUrl: dto.aadhaarFrontUrl,
-            aadhaarBackUrl: dto.aadhaarBackUrl,
+            aadhaarFrontUrl,
+            aadhaarBackUrl,
             panNumber,
-            panCardUrl: dto.panCardUrl,
-            cancelledChequeUrl: dto.bankDetails?.cancelledChequeUrl || null,
+            panCardUrl,
+            cancelledChequeUrl,
             bankAccountName: dto.bankDetails?.accountHolderName?.trim() || null,
             bankName: dto.bankDetails?.bankName?.trim() || null,
             bankAccountNumber: dto.bankDetails?.accountNumber?.trim() || null,
@@ -1292,31 +1301,7 @@ export class AuthService {
         return distributor;
       },
       { maxWait: 10000, timeout: 25000 },
-    );
-
-    const aadhaarFrontUrl = promoteStagedKycFile(dto.aadhaarFrontUrl, distributorId);
-    const aadhaarBackUrl = promoteStagedKycFile(dto.aadhaarBackUrl, distributorId);
-    const panCardUrl = promoteStagedKycFile(dto.panCardUrl, distributorId);
-    const cancelledChequeUrl = dto.bankDetails?.cancelledChequeUrl
-      ? promoteStagedKycFile(dto.bankDetails.cancelledChequeUrl, distributorId)
-      : null;
-
-    if (
-      aadhaarFrontUrl !== dto.aadhaarFrontUrl ||
-      aadhaarBackUrl !== dto.aadhaarBackUrl ||
-      panCardUrl !== dto.panCardUrl ||
-      cancelledChequeUrl !== (dto.bankDetails?.cancelledChequeUrl || null)
-    ) {
-      await this.prisma.distributor.update({
-        where: { id: created.id },
-        data: {
-          aadhaarFrontUrl,
-          aadhaarBackUrl,
-          panCardUrl,
-          cancelledChequeUrl,
-        },
-      });
-    }
+    ));
 
     await this.prisma.auditLog.create({
       data: {

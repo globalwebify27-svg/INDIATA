@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React from "react";
 import { Search, X, Filter, SlidersHorizontal, Users, CheckCircle2, Star, Phone } from "lucide-react";
 import { useKaryakartaLanguage } from "../../context/karyakarta-language-context";
@@ -21,6 +22,7 @@ export function VoterSearchBar({
   onOpenAdvancedFilter,
   totalCount,
 }: VoterSearchBarProps) {
+  const ui = useUiText("karyakarta");
   const { t } = useKaryakartaLanguage();
 
   const quickFilters = [
@@ -66,7 +68,7 @@ export function VoterSearchBar({
             className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 shadow-xs cursor-pointer transition-colors shrink-0"
           >
             <SlidersHorizontal className="w-4 h-4 text-[#2087FE]" />
-            <span>Advanced Filters</span>
+            <span>{ui("Advanced Filters")}</span>
           </button>
         )}
       </div>
@@ -88,14 +90,14 @@ export function VoterSearchBar({
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
-                <span>{qf.label}</span>
+                <span>{ui(qf.label)}</span>
               </button>
             );
           })}
         </div>
 
         <span className="text-[11px] font-mono font-medium text-slate-500 dark:text-slate-400">
-          {totalCount.toLocaleString()} Matching Voters
+          {totalCount.toLocaleString()} {ui("Matching Voters")}
         </span>
       </div>
     </div>

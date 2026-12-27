@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
@@ -64,6 +65,7 @@ export function AiGovernanceView({
   onNavigateView,
   onOpenSubscriptions,
 }: AiGovernanceViewProps) {
+  const ui = useUiText("superadmin");
   const { toast } = useToast();
   const [view, setView] = useState<AiGovernanceViewMode>(activeView);
   const [loading, setLoading] = useState(true);
@@ -129,11 +131,11 @@ export function AiGovernanceView({
         setDashboardData(res.data);
       }
     } catch {
-      toast("Failed to load AI Dashboard & Active Plans.", "error");
+      toast(ui("Failed to load AI Dashboard & Active Plans."), "error");
     } finally {
       setLoading(false);
     }
-  }, [toast]);
+  }, [toast, ui]);
 
   const loadAccessControl = useCallback(
     async (candId?: string) => {
@@ -154,12 +156,12 @@ export function AiGovernanceView({
           setDailyLimitDrafts(drafts);
         }
       } catch {
-        toast("Failed to load Karyakarta AI access control.", "error");
+        toast(ui("Failed to load Karyakarta AI access control."), "error");
       } finally {
         setLoading(false);
       }
     },
-    [selectedCandidateId, toast],
+    [selectedCandidateId, toast, ui],
   );
 
   useEffect(() => {
@@ -176,7 +178,7 @@ export function AiGovernanceView({
       const res = await superAdminApi.toggleCandidateAiAccess(candidateId, next);
       if (res.success) {
         toast(
-          `Master AI access ${next ? "enabled" : "revoked"} for candidate.`,
+          ui("Master AI access") + " " + String(next ? "enabled" : "revoked") + " " + ui("for candidate."),
           next ? "success" : "info",
         );
         if (view === "dashboard") await loadDashboard();
@@ -197,7 +199,7 @@ export function AiGovernanceView({
     if (!topUpModal) return;
     const qty = Math.max(0, Number(topUpModal.credits || 0));
     if (!qty) {
-      toast("Enter positive AI credit pool amount.", "error");
+      toast(ui("Enter positive AI credit pool amount."), "error");
       return;
     }
     setBusyAction(true);
@@ -205,7 +207,7 @@ export function AiGovernanceView({
       const res = await superAdminApi.topUpAiPool(topUpModal.candidateId, qty);
       if (res.success) {
         toast(
-          `Added +${qty.toLocaleString("en-IN")} AI credits to ${topUpModal.candidateName}.`,
+          ui("Added +") + String(qty.toLocaleString("en-IN")) + " " + ui("AI credits to") + " " + String(topUpModal.candidateName) + ".",
           "success",
         );
         setTopUpModal(null);
@@ -234,7 +236,7 @@ export function AiGovernanceView({
       const res = await superAdminApi.updateKaryakartaAiAccess(targetId, payload);
       if (res.success && res.data) {
         setAccessData(res.data);
-        toast("Karyakarta AI permissions & limits updated.", "success");
+        toast(ui("Karyakarta AI permissions & limits updated."), "success");
       }
     } catch (err: unknown) {
       toast(
@@ -282,11 +284,11 @@ export function AiGovernanceView({
           <div className="flex items-center gap-2">
             <Bot className="w-5 h-5 text-[#2087FE]" />
             <h2 className="text-base font-bold text-[#010627] dark:text-[#F5F6F6]">
-              Plan-Driven AI Governance &amp; Credit Pool
+              {ui("Plan-Driven AI Governance & Credit Pool")}
             </h2>
           </div>
           <p className="text-xs text-[#717785] dark:text-[#94A3B8] mt-1">
-            AI availability is automatically unlocked by Subscription Plans; manage credit pools and Karyakarta seat quotas here.
+            {ui("AI availability is automatically unlocked by Subscription Plans; manage credit pools and Karyakarta seat quotas here.")}
           </p>
         </div>
 
@@ -300,7 +302,7 @@ export function AiGovernanceView({
             }`}
           >
             <Cpu className="w-3.5 h-3.5" />
-            AI Dashboard &amp; Active Plans
+            {ui("AI Dashboard & Active Plans")}
           </button>
           <button
             onClick={() => switchView("access-control")}
@@ -311,7 +313,7 @@ export function AiGovernanceView({
             }`}
           >
             <Sliders className="w-3.5 h-3.5" />
-            Candidate &amp; Karyakarta Access
+            {ui("Candidate & Karyakarta Access")}
           </button>
         </div>
       </div>
@@ -367,12 +369,12 @@ export function AiGovernanceView({
                 className="p-4 rounded-xl bg-white dark:bg-[#062237] border border-[#ACB9D1] dark:border-[#0e3554] shadow-xs"
               >
                 <p className="text-[10.5px] font-semibold text-[#717785] dark:text-[#94A3B8]">
-                  {card.label}
+                  {ui(card.label)}
                 </p>
                 <p className={`text-lg font-extrabold mt-1 ${card.accent}`}>
                   {card.val}
                 </p>
-                <p className="text-[10px] text-[#717785] mt-0.5">{card.sub}</p>
+                <p className="text-[10px] text-[#717785] mt-0.5">{ui(card.sub)}</p>
               </div>
             ))}
           </div>
@@ -382,10 +384,10 @@ export function AiGovernanceView({
             <div className="px-5 py-3.5 border-b border-[#E2E8F0] dark:border-[#0e3554] flex items-center justify-between">
               <div>
                 <h3 className="text-xs font-bold uppercase tracking-wider text-[#010627] dark:text-white">
-                  Active AI Plans ({activePlans.length})
+                  {ui("Active AI Plans (")}{activePlans.length})
                 </h3>
                 <p className="text-[11px] text-[#717785]">
-                  Showing only candidates whose subscription plan unlocks AI capabilities. Candidates without AI upgrade via Subscriptions &amp; Licences.
+                  {ui("Showing only candidates whose subscription plan unlocks AI capabilities. Candidates without AI upgrade via Subscriptions & Licences.")}
                 </p>
               </div>
               <button
@@ -393,19 +395,19 @@ export function AiGovernanceView({
                 className="text-xs font-semibold text-[#2087FE] flex items-center gap-1"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-                Refresh
+                {ui("Refresh")}
               </button>
             </div>
 
             <table className="w-full text-left border-collapse min-w-[920px]">
               <thead className="bg-[#F8FAFC] dark:bg-[#041827] border-b border-[#E2E8F0] dark:border-[#0e3554] text-[11px] font-bold uppercase text-[#717785]">
                 <tr>
-                  <th className="py-3 px-4">Candidate</th>
-                  <th className="py-3 px-4">Subscription Plan</th>
-                  <th className="py-3 px-4">Credit Pool Utilization</th>
-                  <th className="py-3 px-4 text-center">Karyakarta Slots</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
+                  <th className="py-3 px-4">{ui("Candidate")}</th>
+                  <th className="py-3 px-4">{ui("Subscription Plan")}</th>
+                  <th className="py-3 px-4">{ui("Credit Pool Utilization")}</th>
+                  <th className="py-3 px-4 text-center">{ui("Karyakarta Slots")}</th>
+                  <th className="py-3 px-4">{ui("Status")}</th>
+                  <th className="py-3 px-4 text-right">{ui("Actions")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#0e3554] text-xs">
@@ -427,7 +429,7 @@ export function AiGovernanceView({
                         {p.planName}
                       </span>
                       <p className="text-[10.5px] text-[#717785] mt-1">
-                        Expires: {p.expiresAt}
+                        {ui("Expires:")} {p.expiresAt}
                       </p>
                     </td>
                     <td className="py-3.5 px-4 min-w-[200px]">
@@ -455,17 +457,17 @@ export function AiGovernanceView({
                     <td className="py-3.5 px-4">
                       {!p.hasAiMode ? (
                         <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800">
-                          Revoked
+                          {ui("Revoked")}
                         </span>
                       ) : p.lowBalanceAlert ? (
                         <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 inline-flex items-center gap-1">
                           <AlertTriangle className="w-3 h-3" />
-                          Low Balance
+                          {ui("Low Balance")}
                         </span>
                       ) : (
                         <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 inline-flex items-center gap-1">
                           <CheckCircle2 className="w-3 h-3" />
-                          Active
+                          {ui("Active")}
                         </span>
                       )}
                     </td>
@@ -477,7 +479,7 @@ export function AiGovernanceView({
                           className="px-2.5 py-1 rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] text-[11px] font-semibold inline-flex items-center gap-1"
                         >
                           <Eye className="w-3 h-3" />
-                          View Utilization
+                          {ui("View Utilization")}
                         </button>
                         <button
                           type="button"
@@ -487,7 +489,7 @@ export function AiGovernanceView({
                           }}
                           className="px-2.5 py-1 rounded-lg bg-blue-50 text-[#2087FE] border border-[#2087FE]/30 text-[11px] font-bold"
                         >
-                          Manage Access
+                          {ui("Manage Access")}
                         </button>
                         <button
                           type="button"
@@ -501,7 +503,7 @@ export function AiGovernanceView({
                           className="px-2.5 py-1 rounded-lg bg-[#2087FE] text-white text-[11px] font-bold inline-flex items-center gap-1"
                         >
                           <Plus className="w-3 h-3" />
-                          Top-up
+                          {ui("Top-up")}
                         </button>
                         <button
                           type="button"
@@ -515,7 +517,7 @@ export function AiGovernanceView({
                               : "bg-emerald-600 text-white"
                           }`}
                         >
-                          {p.hasAiMode ? "Revoke" : "Restore"}
+                          {p.hasAiMode ? ui("Revoke") : ui("Restore")}
                         </button>
                       </div>
                     </td>
@@ -524,7 +526,7 @@ export function AiGovernanceView({
                 {activePlans.length === 0 && (
                   <tr>
                     <td colSpan={6} className="py-10 text-center text-xs text-[#717785]">
-                      No active AI subscription plans currently provisioned.
+                      {ui("No active AI subscription plans currently provisioned.")}
                     </td>
                   </tr>
                 )}
@@ -542,7 +544,7 @@ export function AiGovernanceView({
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="flex-1 max-w-md">
                 <label className="block text-[10.5px] font-bold uppercase text-[#717785] mb-1">
-                  Select Candidate Workspace
+                  {ui("Select Candidate Workspace")}
                 </label>
                 <select
                   value={selectedCandidateId || selectedCand?.id || ""}
@@ -565,18 +567,18 @@ export function AiGovernanceView({
                   {/* AI User Slot Meter */}
                   <div className="px-4 py-2 rounded-xl bg-[#F8FAFC] dark:bg-[#041827] border border-[#E2E8F0] dark:border-[#0e3554] text-xs">
                     <p className="text-[10px] font-bold uppercase text-[#717785]">
-                      AI User Slot Meter
+                      {ui("AI User Slot Meter")}
                     </p>
                     <p className="font-extrabold text-[#2087FE]">
                       {selectedCand.aiSeatsUsed} / {selectedCand.aiSeatsLimit}{" "}
-                      Karyakartas Enabled
+                      {ui("Karyakartas Enabled")}
                     </p>
                   </div>
 
                   {/* Credit Pool Meter */}
                   <div className="px-4 py-2 rounded-xl bg-[#F8FAFC] dark:bg-[#041827] border border-[#E2E8F0] dark:border-[#0e3554] text-xs">
                     <p className="text-[10px] font-bold uppercase text-[#717785]">
-                      Candidate Credit Pool
+                      {ui("Candidate Credit Pool")}
                     </p>
                     <p className="font-extrabold text-[#010627] dark:text-white">
                       {Math.max(
@@ -599,7 +601,7 @@ export function AiGovernanceView({
                     className="px-3.5 py-2 rounded-xl border border-[#2087FE] text-[#2087FE] text-xs font-bold flex items-center gap-1.5"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    Top-up Credits
+                    {ui("Top-up Credits")}
                   </button>
 
                   <button
@@ -620,12 +622,12 @@ export function AiGovernanceView({
                     {selectedCand.hasAiMode ? (
                       <>
                         <ShieldCheck className="w-4 h-4" />
-                        Master AI: Enabled
+                        {ui("Master AI: Enabled")}
                       </>
                     ) : (
                       <>
                         <ShieldAlert className="w-4 h-4" />
-                        Master AI: Revoked
+                        {ui("Master AI: Revoked")}
                       </>
                     )}
                   </button>
@@ -636,8 +638,8 @@ export function AiGovernanceView({
             {selectedCand && !selectedCand.planIncludesAi && (
               <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-300 text-amber-800 dark:text-amber-300 text-xs flex flex-wrap items-center justify-between gap-3">
                 <span>
-                  <strong>AI not included in current subscription plan ({selectedCand.planName}).</strong>{" "}
-                  Upgrade candidate plan under Subscriptions &amp; Licences to unlock full AI features.
+                  <strong>{ui("AI not included in current subscription plan (")}{selectedCand.planName}).</strong>{" "}
+                  {ui("Upgrade candidate plan under Subscriptions & Licences to unlock full AI features.")}
                 </span>
                 {onOpenSubscriptions && (
                   <button
@@ -645,7 +647,7 @@ export function AiGovernanceView({
                     onClick={onOpenSubscriptions}
                     className="px-3 py-1.5 rounded-lg bg-amber-600 text-white font-bold text-[11px]"
                   >
-                    Open Subscriptions &amp; Licences
+                    {ui("Open Subscriptions & Licences")}
                   </button>
                 )}
               </div>
@@ -659,7 +661,7 @@ export function AiGovernanceView({
                 <div className="flex items-center gap-2">
                   <Users className="w-4 h-4 text-[#2087FE]" />
                   <h3 className="text-xs font-bold uppercase tracking-wider text-[#010627] dark:text-white">
-                    Karyakarta AI Seat Matrix ({filteredKaryakartas.length})
+                    {ui("Karyakarta AI Seat Matrix (")}{filteredKaryakartas.length})
                   </h3>
                 </div>
 
@@ -670,7 +672,7 @@ export function AiGovernanceView({
                       type="text"
                       value={userSearch}
                       onChange={(e) => setUserSearch(e.target.value)}
-                      placeholder="Search Karyakarta or booth..."
+                      placeholder={ui("Search Karyakarta or booth...")}
                       className="pl-8 pr-3 py-1.5 text-xs rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] bg-[#F8FAFC] dark:bg-[#041827] text-[#010627] dark:text-white"
                     />
                   </div>
@@ -687,10 +689,10 @@ export function AiGovernanceView({
                       }`}
                     >
                       {pill === "ALL"
-                        ? "All"
+                        ? ui("All")
                         : pill === "ENABLED"
-                          ? "AI Enabled"
-                          : "AI Disabled"}
+                          ? ui("AI Enabled")
+                          : ui("AI Disabled")}
                     </button>
                   ))}
 
@@ -701,7 +703,7 @@ export function AiGovernanceView({
                     className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-[11px] font-bold inline-flex items-center gap-1"
                   >
                     <Sparkles className="w-3 h-3" />
-                    Bulk Grant (Up to Plan Cap)
+                    {ui("Bulk Grant (Up to Plan Cap)")}
                   </button>
                   <button
                     type="button"
@@ -709,7 +711,7 @@ export function AiGovernanceView({
                     onClick={() => handleUpdateKaryakartas({ mode: "revoke_all" })}
                     className="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-bold"
                   >
-                    Bulk Revoke All
+                    {ui("Bulk Revoke All")}
                   </button>
                 </div>
               </div>
@@ -717,12 +719,12 @@ export function AiGovernanceView({
               <table className="w-full text-left border-collapse min-w-[780px]">
                 <thead className="bg-[#F8FAFC] dark:bg-[#041827] border-b border-[#E2E8F0] dark:border-[#0e3554] text-[11px] font-bold uppercase text-[#717785]">
                   <tr>
-                    <th className="py-3 px-4">Karyakarta</th>
-                    <th className="py-3 px-4">Assigned Booths</th>
-                    <th className="py-3 px-4">Tokens Consumed</th>
-                    <th className="py-3 px-4">Daily Token Limit</th>
-                    <th className="py-3 px-4">AI Access</th>
-                    <th className="py-3 px-4 text-right">Toggle</th>
+                    <th className="py-3 px-4">{ui("Karyakarta")}</th>
+                    <th className="py-3 px-4">{ui("Assigned Booths")}</th>
+                    <th className="py-3 px-4">{ui("Tokens Consumed")}</th>
+                    <th className="py-3 px-4">{ui("Daily Token Limit")}</th>
+                    <th className="py-3 px-4">{ui("AI Access")}</th>
+                    <th className="py-3 px-4 text-right">{ui("Toggle")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#0e3554] text-xs">
@@ -737,7 +739,7 @@ export function AiGovernanceView({
                       <td className="py-3.5 px-4 text-[#475569] dark:text-slate-300">
                         {k.booths.length > 0
                           ? `Booths: ${k.booths.join(", ")}`
-                          : "All Assigned Booths"}
+                          : ui("All Assigned Booths")}
                       </td>
                       <td className="py-3.5 px-4 font-mono">
                         {k.aiTokensUsed.toLocaleString("en-IN")}
@@ -775,7 +777,7 @@ export function AiGovernanceView({
                             }
                             className="px-2 py-1 rounded-lg bg-[#F1F5F9] dark:bg-[#041827] border border-[#ACB9D1] dark:border-[#0e3554] text-[10.5px] font-bold text-[#2087FE]"
                           >
-                            Save
+                            {ui("Save")}
                           </button>
                         </div>
                       </td>
@@ -787,7 +789,7 @@ export function AiGovernanceView({
                               : "bg-slate-200 text-slate-700"
                           }`}
                         >
-                          {k.hasAiSeat ? "Enabled" : "Disabled"}
+                          {k.hasAiSeat ? ui("Enabled") : ui("Disabled")}
                         </span>
                       </td>
                       <td className="py-3.5 px-4 text-right">
@@ -808,7 +810,7 @@ export function AiGovernanceView({
                               : "bg-[#2087FE] text-white"
                           }`}
                         >
-                          {k.hasAiSeat ? "Turn OFF" : "Turn ON"}
+                          {k.hasAiSeat ? ui("Turn OFF") : ui("Turn ON")}
                         </button>
                       </td>
                     </tr>
@@ -816,7 +818,7 @@ export function AiGovernanceView({
                   {filteredKaryakartas.length === 0 && (
                     <tr>
                       <td colSpan={6} className="py-8 text-center text-xs text-[#717785]">
-                        No Karyakartas enrolled under this candidate workspace match your filters.
+                        {ui("No Karyakartas enrolled under this candidate workspace match your filters.")}
                       </td>
                     </tr>
                   )}
@@ -836,7 +838,7 @@ export function AiGovernanceView({
           >
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold text-[#010627] dark:text-white">
-                Top-up AI Credit Pool
+                {ui("Top-up AI Credit Pool")}
               </h3>
               <button
                 type="button"
@@ -847,11 +849,11 @@ export function AiGovernanceView({
               </button>
             </div>
             <p className="text-xs text-[#717785]">
-              Add extra AI tokens/credits to <strong>{topUpModal.candidateName}</strong>.
+              {ui("Add extra AI tokens/credits to")} <strong>{topUpModal.candidateName}</strong>.
             </p>
             <div>
               <label className="block text-[11px] font-bold uppercase text-[#717785] mb-1">
-                Credits to Add
+                {ui("Credits to Add")}
               </label>
               <input
                 type="number"
@@ -871,14 +873,14 @@ export function AiGovernanceView({
                 onClick={() => setTopUpModal(null)}
                 className="px-4 py-2 rounded-xl border border-[#ACB9D1] text-xs font-bold"
               >
-                Cancel
+                {ui("Cancel")}
               </button>
               <button
                 type="submit"
                 disabled={busyAction}
                 className="px-4 py-2 rounded-xl bg-[#2087FE] text-white text-xs font-bold"
               >
-                {busyAction ? "Applying..." : "Apply Top-up"}
+                {busyAction ? ui("Applying...") : ui("Apply Top-up")}
               </button>
             </div>
           </form>
@@ -908,25 +910,25 @@ export function AiGovernanceView({
             </div>
             <div className="grid grid-cols-2 gap-3 p-4 rounded-xl bg-[#F8FAFC] dark:bg-[#041827] border border-[#E2E8F0] dark:border-[#0e3554]">
               <div>
-                <p className="text-[10px] uppercase text-[#717785]">Pool Allocated</p>
+                <p className="text-[10px] uppercase text-[#717785]">{ui("Pool Allocated")}</p>
                 <p className="font-bold text-sm">
                   {utilizationModal.aiCreditsPool.toLocaleString("en-IN")}
                 </p>
               </div>
               <div>
-                <p className="text-[10px] uppercase text-[#717785]">Used</p>
+                <p className="text-[10px] uppercase text-[#717785]">{ui("Used")}</p>
                 <p className="font-bold text-sm text-indigo-600">
                   {utilizationModal.aiCreditsUsed.toLocaleString("en-IN")}
                 </p>
               </div>
               <div>
-                <p className="text-[10px] uppercase text-[#717785]">Remaining</p>
+                <p className="text-[10px] uppercase text-[#717785]">{ui("Remaining")}</p>
                 <p className="font-bold text-sm text-emerald-600">
                   {utilizationModal.remainingPool.toLocaleString("en-IN")}
                 </p>
               </div>
               <div>
-                <p className="text-[10px] uppercase text-[#717785]">Karyakarta Slots</p>
+                <p className="text-[10px] uppercase text-[#717785]">{ui("Karyakarta Slots")}</p>
                 <p className="font-bold text-sm">
                   {utilizationModal.aiSeatsUsed} / {utilizationModal.aiSeatsLimit}
                 </p>
@@ -943,7 +945,7 @@ export function AiGovernanceView({
                 }}
                 className="px-4 py-2 rounded-xl bg-[#2087FE] text-white font-bold"
               >
-                Configure Karyakartas
+                {ui("Configure Karyakartas")}
               </button>
             </div>
           </div>

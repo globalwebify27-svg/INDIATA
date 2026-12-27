@@ -1,10 +1,12 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import { Lock } from "lucide-react";
 import { HarkatObjectionsView } from "@/components/candidate/modules/harkat-objections-view";
 import { useKaryakartaAuth } from "@/karyakarta/context/karyakarta-auth-context";
 
 export default function KaryakartaHarkatPage() {
+  const ui = useUiText("karyakarta");
   const { user } = useKaryakartaAuth();
   const allowed = (user?.extraPermissions || []).includes("HARKAT_OBJECTIONS");
 
@@ -15,10 +17,10 @@ export default function KaryakartaHarkatPage() {
           <Lock className="w-6 h-6" />
         </div>
         <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
-          Harkat Objections Access Restricted
+          {ui("Harkat Objections Access Restricted")}
         </h2>
         <p className="text-xs text-slate-500 dark:text-slate-400">
-          Your Candidate administrator has not enabled Harkat Objections permission for your account.
+          {ui("Your Candidate administrator has not enabled Harkat Objections permission for your account.")}
         </p>
       </div>
     );

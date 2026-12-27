@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -243,6 +244,7 @@ export function Sidebar({
   mobileOpen,
   onCloseMobile,
 }: SidebarProps) {
+  const ui = useUiText("nav");
   const pathname = usePathname();
   const { user, logout } = useAuth();
   const [usersExpanded, setUsersExpanded] = useState<boolean>(false);
@@ -316,7 +318,7 @@ export function Sidebar({
 
       {/* CANDIDATE SIDEBAR: OBSIDIAN DARK NAVY THEME (#080D16) */}
       <aside
-        aria-label="INDIATA Candidate Navigation"
+        aria-label={ui("INDIATA Candidate Navigation")}
         className={`fixed top-0 left-0 bottom-0 z-50 flex flex-col justify-between h-screen bg-[#080D16] text-slate-300 border-r border-[#29364A]/60 shadow-xl select-none transition-all duration-200 ease-in-out ${
           collapsed ? "md:w-20" : "md:w-64"
         } ${
@@ -332,9 +334,9 @@ export function Sidebar({
               <Link
                 href="/candidate"
                 className="w-10 h-10 mx-auto rounded-xl bg-gradient-to-br from-blue-600 via-indigo-600 to-purple-600 flex items-center justify-center text-white font-black shadow-lg shadow-indigo-500/20 text-sm hover:scale-105 transition-transform"
-                title="INDIATA Candidate War Room"
+                title={ui("INDIATA Candidate War Room")}
               >
-                IN
+                {ui("IN")}
               </Link>
             </div>
           ) : (
@@ -345,16 +347,16 @@ export function Sidebar({
                 className="flex items-center gap-3 group"
               >
                 <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 via-indigo-600 to-purple-600 flex items-center justify-center text-white shadow-lg shadow-indigo-500/20 font-black text-sm tracking-wide shrink-0">
-                  IN
+                  {ui("IN")}
                 </div>
                 <div>
                   <span className="font-extrabold text-base tracking-tight text-white leading-tight flex items-center gap-1.5">
-                    INDATA
+                    {ui("INDATA")}
                     <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" />
                   </span>
                   <span className="text-[10px] font-bold tracking-wider uppercase block">
-                    <span className="text-amber-400 font-bold">CANDIDATE </span>
-                    <span className="text-cyan-400 font-bold">PORTAL</span>
+                    <span className="text-amber-400 font-bold">{ui("CANDIDATE")} </span>
+                    <span className="text-cyan-400 font-bold">{ui("PORTAL")}</span>
                   </span>
                 </div>
               </Link>
@@ -365,8 +367,8 @@ export function Sidebar({
                     type="button"
                     onClick={onToggleCollapse}
                     className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 hidden md:flex items-center justify-center transition-colors cursor-pointer"
-                    aria-label="Toggle sidebar collapse"
-                    title="Toggle sidebar"
+                    aria-label={ui("Toggle sidebar collapse")}
+                    title={ui("Toggle sidebar")}
                   >
                     <ChevronLeft className="w-4 h-4" />
                   </button>
@@ -375,7 +377,7 @@ export function Sidebar({
                   type="button"
                   onClick={onCloseMobile}
                   className="md:hidden p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-900 cursor-pointer"
-                  aria-label="Close menu"
+                  aria-label={ui("Close menu")}
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -390,7 +392,7 @@ export function Sidebar({
             <div key={group.groupTitle} className="space-y-1">
               {!collapsed && (
                 <p className="px-3 text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2 select-none">
-                  {group.groupTitle}
+                  {ui(group.groupTitle)}
                 </p>
               )}
 
@@ -407,7 +409,7 @@ export function Sidebar({
                               ? "bg-[#1D61E0] text-white shadow-md shadow-blue-500/20"
                               : "text-teal-400 hover:text-white hover:bg-white/10"
                           }`}
-                          title="Users & Karyakarta"
+                          title={ui("Users & Karyakarta")}
                         >
                           <Users className={`w-4 h-4 shrink-0 ${isUsersActive ? "text-white" : "text-teal-400"}`} />
                           <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-amber-400" />
@@ -415,7 +417,7 @@ export function Sidebar({
                             role="tooltip"
                             className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-3.5 z-50 whitespace-nowrap rounded-xl bg-slate-900 border border-slate-800 text-white px-3 py-1.5 text-xs font-semibold shadow-xl opacity-0 transition-opacity duration-150 group-hover:opacity-100 flex items-center gap-2"
                           >
-                            <span>Karyakarta User</span>
+                            <span>{ui("Karyakarta User")}</span>
                             <div className="absolute right-full top-1/2 -translate-y-1/2 border-4 border-transparent border-r-slate-900" />
                           </div>
                         </Link>
@@ -433,7 +435,7 @@ export function Sidebar({
                         >
                           <div className="flex items-center gap-3">
                             <Users className={`w-4 h-4 shrink-0 ${isUsersActive ? "text-white" : "text-teal-400"}`} />
-                            <span>Karyakarta User</span>
+                            <span>{ui("Karyakarta User")}</span>
                           </div>
                           <div className="flex items-center gap-1.5">
                             <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" />
@@ -459,7 +461,7 @@ export function Sidebar({
                                   : "text-slate-400 hover:text-white hover:bg-slate-800/40 font-medium"
                               }`}
                             >
-                              User Management
+                              {ui("User Management")}
                             </Link>
                             <Link
                               href="/candidate/users/add"
@@ -470,7 +472,7 @@ export function Sidebar({
                                   : "text-slate-400 hover:text-white hover:bg-slate-800/40 font-medium"
                               }`}
                             >
-                              + Add User
+                              {ui("+ Add User")}
                             </Link>
                             <Link
                               href="/candidate/members"
@@ -481,7 +483,7 @@ export function Sidebar({
                                   : "text-slate-400 hover:text-white hover:bg-slate-800/40 font-medium"
                               }`}
                             >
-                              Members / Karyakartas
+                              {ui("Members / Karyakartas")}
                             </Link>
                             <Link
                               href="/candidate/update-requests"
@@ -492,7 +494,7 @@ export function Sidebar({
                                   : "text-slate-400 hover:text-white hover:bg-slate-800/40 font-medium"
                               }`}
                             >
-                              <span>Update Requests</span>
+                              <span>{ui("Update Requests")}</span>
                               <span className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold bg-amber-500/20 text-amber-400 border border-amber-500/40">
                                 3
                               </span>
@@ -506,7 +508,7 @@ export function Sidebar({
                                   : "text-slate-400 hover:text-white hover:bg-slate-800/40 font-medium"
                               }`}
                             >
-                              <span>Karyakarta Notifications</span>
+                              <span>{ui("Karyakarta Notifications")}</span>
                             </Link>
                           </div>
                         )}
@@ -538,7 +540,7 @@ export function Sidebar({
                             type="button"
                             onClick={logout}
                             className="w-10 h-10 rounded-xl flex items-center justify-center transition-all duration-150 relative group text-rose-400 hover:text-rose-300 hover:bg-rose-950/30"
-                            title={item.label}
+                            title={ui(item.label)}
                           >
                             <IconComp className="w-4 h-4 shrink-0" />
                             {/* Floating Tooltip */}
@@ -546,7 +548,7 @@ export function Sidebar({
                               role="tooltip"
                               className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-3.5 z-50 whitespace-nowrap rounded-xl bg-slate-900 border border-slate-800 text-rose-300 px-3 py-1.5 text-xs font-semibold shadow-xl opacity-0 transition-opacity duration-150 group-hover:opacity-100 flex items-center gap-2"
                             >
-                              <span>{item.label}</span>
+                              <span>{ui(item.label)}</span>
                               <div className="absolute right-full top-1/2 -translate-y-1/2 border-4 border-transparent border-r-slate-900" />
                             </div>
                           </button>
@@ -563,7 +565,7 @@ export function Sidebar({
                               ? "bg-[#1D61E0] text-white shadow-md shadow-blue-500/20"
                               : `${item.iconColor} hover:text-white hover:bg-white/10`
                           }`}
-                          title={item.label}
+                          title={ui(item.label)}
                         >
                           <IconComp className={`w-4 h-4 shrink-0 ${active ? "text-white" : item.iconColor}`} />
 
@@ -582,7 +584,7 @@ export function Sidebar({
                             role="tooltip"
                             className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-3.5 z-50 whitespace-nowrap rounded-xl bg-slate-900 border border-slate-800 text-white px-3 py-1.5 text-xs font-semibold shadow-xl opacity-0 transition-opacity duration-150 group-hover:opacity-100 flex items-center gap-2"
                           >
-                            <span>{item.label}</span>
+                            <span>{ui(item.label)}</span>
                             {item.badge && (
                               <span className="text-[10px] px-1.5 py-0.5 rounded-full font-bold bg-amber-400 text-slate-950">
                                 {item.badge}
@@ -607,7 +609,7 @@ export function Sidebar({
                         className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-[13px] font-semibold transition-all text-rose-400 hover:text-rose-300 hover:bg-rose-950/30 cursor-pointer"
                       >
                         <IconComp className="w-4 h-4 shrink-0 text-rose-400" />
-                        <span className="flex-1 text-left truncate">{item.label}</span>
+                        <span className="flex-1 text-left truncate">{ui(item.label)}</span>
                       </button>
                     );
                   }
@@ -628,7 +630,7 @@ export function Sidebar({
                           active ? "text-white" : item.iconColor
                         }`}
                       />
-                      <span className="flex-1 truncate">{item.label}</span>
+                      <span className="flex-1 truncate">{ui(item.label)}</span>
 
                       {/* Live Field Map / Polling Cyan Pulse Dot */}
                       {item.pulseDot && (
@@ -671,9 +673,9 @@ export function Sidebar({
                   role="tooltip"
                   className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-3.5 z-50 whitespace-nowrap rounded-xl bg-slate-900 border border-slate-800 text-white p-3 text-xs font-semibold shadow-xl opacity-0 transition-opacity duration-150 group-hover:opacity-100"
                 >
-                  <p className="font-bold text-slate-100">{user?.name || "Adv. Vikram Patil"}</p>
+                  <p className="font-bold text-slate-100">{user?.name || ui("Adv. Vikram Patil")}</p>
                   <p className="text-[11px] text-slate-400 font-normal">
-                    {user?.constituencyName || "Pune Constituency"}
+                    {user?.constituencyName || ui("Pune Constituency")}
                   </p>
                   <div className="absolute right-full top-1/2 -translate-y-1/2 border-4 border-transparent border-r-slate-900" />
                 </div>
@@ -689,10 +691,10 @@ export function Sidebar({
               </div>
               <div className="min-w-0 leading-tight">
                 <div className="text-[13px] font-bold text-white truncate">
-                  {user?.name || "Adv. Vikram Patil"}
+                  {user?.name || ui("Adv. Vikram Patil")}
                 </div>
                 <div className="text-[11px] text-slate-400 truncate">
-                  {user?.constituencyName || "Pune Constituency"}
+                  {user?.constituencyName || ui("Pune Constituency")}
                 </div>
               </div>
             </div>

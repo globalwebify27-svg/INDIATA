@@ -1,5 +1,7 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
+import { useImageUpload, imageSource } from "@/hooks/use-image-upload";
 import React, { useState, useMemo, useEffect } from "react";
 import {
   User,
@@ -50,7 +52,7 @@ import {
 
 export interface CandidateOnboardingWizardProps {
   distributors: DistributorRecord[];
-  onCandidateCreated: (candidate: CandidateRecord) => void;
+  onCandidateCreated: (candidate: CandidateRecord) => void | Promise<void>;
   onCancel: () => void;
 }
 
@@ -211,6 +213,7 @@ export function CandidateOnboardingWizard({
   onCandidateCreated,
   onCancel,
 }: CandidateOnboardingWizardProps) {
+  const ui = useUiText("superadmin");
   const { toast } = useToast();
   const [currentStep, setCurrentStep] = useState(1);
   const totalSteps = WIZARD_STEPS.length;
@@ -280,6 +283,7 @@ export function CandidateOnboardingWizard({
   const [acDropdownOpen, setAcDropdownOpen] = useState(false);
   const [acSearch, setAcSearch] = useState("");
   const [uploadingSlot, setUploadingSlot] = useState<Partial<Record<BrandingImageField, boolean>>>({});
+  const images = useImageUpload();
   const [uploadNames, setUploadNames] = useState<Partial<Record<BrandingImageField, string>>>({});
   const [isProvisioning, setIsProvisioning] = useState(false);
   const [plans, setPlans] = useState<OnboardingPlanOption[]>(IS_DEV_PREVIEW ? ONBOARDING_PLANS : []);
@@ -315,12 +319,12 @@ export function CandidateOnboardingWizard({
         setPlans(mapped);
       })
       .catch(() => {
-        if (active && !IS_DEV_PREVIEW) toast("Subscription plans could not be loaded.", "error");
+        if (active && !IS_DEV_PREVIEW) toast(ui("Subscription plans could not be loaded."), "error");
       });
     return () => {
       active = false;
     };
-  }, [toast]);
+  }, [toast, ui]);
 
   const selectedLanguageMeta = useMemo(
     () => getLanguageOptionByCode(formData.nativeLanguage),
@@ -406,35 +410,26 @@ export function CandidateOnboardingWizard({
   const handleBrandingUpload = async (field: BrandingImageField, file?: File) => {
     if (!file) return;
     if (!["image/png", "image/jpeg", "image/jpg", "image/webp"].includes(file.type)) {
-      toast("Only PNG, JPG, or WEBP images are allowed.", "error");
+      toast(ui("Only PNG, JPG, or WEBP images are allowed."), "error");
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      toast("Image size must be 5 MB or less.", "error");
+      toast(ui("Image size must be 5 MB or less."), "error");
       return;
     }
     setUploadNames((prev) => ({ ...prev, [field]: file.name }));
     setUploadingSlot((prev) => ({ ...prev, [field]: true }));
 
     // Read local preview first
-    const dataUrl = await new Promise<string>((resolve) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : "");
-      reader.readAsDataURL(file);
-    });
-    if (dataUrl) updateField(field, dataUrl);
-
-    if (!IS_DEV_PREVIEW) {
-      try {
-        const res = await superAdminApi.uploadBrandingAsset(file);
-        if (res.success && res.data?.url) {
-          updateField(field, res.data.url);
-        }
-      } catch {
-        // Keep dataUrl preview if server upload unavailable
-      }
+    try {
+      const url = await images.upload(field, file, "branding", "/superadmin/uploads/branding");
+      if (url) updateField(field, url);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Upload failed.";
+      toast(message, "error");
+    } finally {
+      setUploadingSlot(prev => ({ ...prev, [field]: false }));
     }
-    setUploadingSlot((prev) => ({ ...prev, [field]: false }));
   };
 
   const validateStep = (step: number): boolean => {
@@ -501,77 +496,65 @@ export function CandidateOnboardingWizard({
     return formData.mlcSegment;
   };
 
-  const handleFinalActivation = () => {
+  const handleFinalActivation = async () => {
     if (!selectedPlan) {
-      toast("An active subscription plan is required to provision this account.", "error");
+      toast(ui("An active subscription plan is required to provision this account."), "error");
       return;
     }
     setIsProvisioning(true);
-    const geographySummary = buildGeographySummary();
-    const isDemo =
-      formData.accountType === "Demo" || selectedPlan.planType === OrganizationPlanType.TRIAL_5D;
+    try {
+      const geographySummary = buildGeographySummary();
+      const isDemo =
+        formData.accountType === "Demo" || selectedPlan.planType === OrganizationPlanType.TRIAL_5D;
 
-    const payload: CandidateRecord & Record<string, any> = {
-      id: `CAN-${Math.floor(8100 + Math.random() * 900)}`,
-      name: formData.nameEnglish.trim(),
-      marathiName: formData.nameNative.trim() || formData.nameEnglish.trim(),
-      nativeLanguage: formData.nativeLanguage,
-      candidateType: formData.candidateType,
-      username: formData.username.trim(),
-      email: formData.email.trim().toLowerCase(),
-      phone: formData.phone.trim(),
-      party: formData.partyEnglish.trim(),
-      partyMarathi: formData.partyNative.trim(),
-      symbol: formData.votingSymbol.trim(),
-      electionType: formData.electionType,
-      electionName: formData.electionProject.trim() || `${geographySummary} Election`,
-      electionYear: formData.electionYear.trim(),
-      electionProject: formData.electionProject.trim(),
-      state: formData.state,
-      district: formData.district,
-      geography: geographySummary,
-      geographyDetails: {
-        parliamentaryConstituency: formData.parliamentaryConstituency,
-        assemblySegments: formData.assemblySegments,
-        assemblyConstituency: formData.assemblyConstituency,
-        ward: formData.ward,
-        electoralCircle: formData.electoralCircle,
-        gat: formData.gat,
-        taluka: formData.taluka,
-        gramPanchayat: formData.gramPanchayat,
-        mlcCategory: formData.mlcCategory,
-        mlcSegment: formData.mlcSegment,
-        boothRange: formData.boothRange,
-        voterDatasetScope: formData.voterDatasetScope,
-      },
-      accountType: isDemo ? "Demo" : "Sale",
-      status: "Active",
-      subscriptionStatus: "Active",
-      planName: selectedPlan.title,
-      planType: selectedPlan.planType,
-      usersUsed: 1,
-      usersAllowed: selectedPlan.usersAllowed,
-      aiAccess: selectedPlan.hasAi && formData.featureEntitlements.aiMode.enabled,
-      aiSeats: selectedPlan.hasAi ? selectedPlan.aiSeats : 0,
-      campaignStatus: "Active",
-      acquisitionSource: "Direct",
-      acquisitionDistributor: "Direct Platform",
-      pendingEnquiries: 0,
-      appName: formData.appName.trim() || `${formData.nameEnglish} Connect`,
-      slipUrl: "",
-      facebookUrl: formData.facebookUrl.trim(),
-      instagramUrl: formData.instagramUrl.trim(),
-      supportNumber: formData.supportNumber.trim(),
-      splashScreenUrl: formData.splashScreenUrl,
-      appIconUrl: formData.appIconUrl,
-      whatsappSplashUrl: formData.whatsappSplashUrl,
-      printerSplashBwUrl: formData.printerSplashBwUrl,
-      pdfAccess: formData.pdfExcelImport,
-      excelAccess: formData.pdfExcelImport,
-      imageAccess: formData.allowImage,
-      apkAccess: formData.buildApk,
-      whiteLabel: {
-        appTitle: formData.appName.trim() || "r Connect",
+      const payload: CandidateRecord & Record<string, any> = {
+        id: `CAN-${Math.floor(8100 + Math.random() * 900)}`,
+        name: formData.nameEnglish.trim(),
+        marathiName: formData.nameNative.trim() || formData.nameEnglish.trim(),
+        nativeLanguage: formData.nativeLanguage,
+        candidateType: formData.candidateType,
+        username: formData.username.trim(),
+        email: formData.email.trim().toLowerCase(),
+        phone: formData.phone.trim(),
+        party: formData.partyEnglish.trim(),
+        partyMarathi: formData.partyNative.trim(),
+        symbol: formData.votingSymbol.trim(),
+        electionType: formData.electionType,
+        electionName: formData.electionProject.trim() || `${geographySummary} Election`,
+        electionYear: formData.electionYear.trim(),
+        electionProject: formData.electionProject.trim(),
+        state: formData.state,
+        district: formData.district,
+        geography: geographySummary,
+        geographyDetails: {
+          parliamentaryConstituency: formData.parliamentaryConstituency,
+          assemblySegments: formData.assemblySegments,
+          assemblyConstituency: formData.assemblyConstituency,
+          ward: formData.ward,
+          electoralCircle: formData.electoralCircle,
+          gat: formData.gat,
+          taluka: formData.taluka,
+          gramPanchayat: formData.gramPanchayat,
+          mlcCategory: formData.mlcCategory,
+          mlcSegment: formData.mlcSegment,
+          boothRange: formData.boothRange,
+          voterDatasetScope: formData.voterDatasetScope,
+        },
+        accountType: isDemo ? "Demo" : "Sale",
+        status: "Active",
+        subscriptionStatus: "Active",
+        planName: selectedPlan.title,
+        planType: selectedPlan.planType,
+        usersUsed: 1,
+        usersAllowed: selectedPlan.usersAllowed,
+        aiAccess: selectedPlan.hasAi && formData.featureEntitlements.aiMode.enabled,
+        aiSeats: selectedPlan.hasAi ? selectedPlan.aiSeats : 0,
+        campaignStatus: "Active",
+        acquisitionSource: "Direct",
+        acquisitionDistributor: "Direct Platform",
+        pendingEnquiries: 0,
+        appName: formData.appName.trim() || `${formData.nameEnglish} Connect`,
+        slipUrl: "",
         facebookUrl: formData.facebookUrl.trim(),
         instagramUrl: formData.instagramUrl.trim(),
         supportNumber: formData.supportNumber.trim(),
@@ -579,21 +562,36 @@ export function CandidateOnboardingWizard({
         appIconUrl: formData.appIconUrl,
         whatsappSplashUrl: formData.whatsappSplashUrl,
         printerSplashBwUrl: formData.printerSplashBwUrl,
-        pdfExcelImport: formData.pdfExcelImport,
-        allowImage: formData.allowImage,
-        buildApk: formData.buildApk,
-      },
-      featureEntitlements: formData.featureEntitlements,
-      defaultKaryakartaPermissions: formData.defaultKaryakartaPermissions,
-      deliveryChannel: formData.deliveryChannel,
-      createdAt: new Date().toISOString().split("T")[0]!,
-      expiresAt: isDemo
-        ? new Date(Date.now() + 14 * 86400000).toISOString().split("T")[0]!
-        : new Date(Date.now() + 365 * 86400000).toISOString().split("T")[0]!,
-    };
+        pdfAccess: formData.pdfExcelImport,
+        excelAccess: formData.pdfExcelImport,
+        imageAccess: formData.allowImage,
+        apkAccess: formData.buildApk,
+        whiteLabel: {
+          appTitle: formData.appName.trim() || "r Connect",
+          facebookUrl: formData.facebookUrl.trim(),
+          instagramUrl: formData.instagramUrl.trim(),
+          supportNumber: formData.supportNumber.trim(),
+          splashScreenUrl: formData.splashScreenUrl,
+          appIconUrl: formData.appIconUrl,
+          whatsappSplashUrl: formData.whatsappSplashUrl,
+          printerSplashBwUrl: formData.printerSplashBwUrl,
+          pdfExcelImport: formData.pdfExcelImport,
+          allowImage: formData.allowImage,
+          buildApk: formData.buildApk,
+        },
+        featureEntitlements: formData.featureEntitlements,
+        defaultKaryakartaPermissions: formData.defaultKaryakartaPermissions,
+        deliveryChannel: formData.deliveryChannel,
+        createdAt: new Date().toISOString().split("T")[0]!,
+        expiresAt: isDemo
+          ? new Date(Date.now() + 14 * 86400000).toISOString().split("T")[0]!
+          : new Date(Date.now() + 365 * 86400000).toISOString().split("T")[0]!,
+      };
 
-    onCandidateCreated(payload);
-    setIsProvisioning(false);
+      await Promise.resolve(onCandidateCreated(payload));
+    } finally {
+      setIsProvisioning(false);
+    }
   };
 
   const progressPercentage = Math.round((currentStep / totalSteps) * 100);
@@ -604,10 +602,10 @@ export function CandidateOnboardingWizard({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#ACB9D1] dark:border-[#0e3554]">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#010627] dark:text-[#F5F6F6]">
-            Candidate Onboarding Wizard
+            {ui("Candidate Onboarding Wizard")}
           </h1>
           <p className="text-xs text-[#717785] dark:text-[#94A3B8] mt-0.5">
-            Provision candidate accounts, all-India jurisdiction, white-label branding, plan, and access rights.
+            {ui("Provision candidate accounts, all-India jurisdiction, white-label branding, plan, and access rights.")}
           </p>
         </div>
         <Button
@@ -616,7 +614,7 @@ export function CandidateOnboardingWizard({
           onClick={onCancel}
           leftIcon={<X className="w-3.5 h-3.5" />}
         >
-          Cancel Onboarding
+          {ui("Cancel Onboarding")}
         </Button>
       </div>
 
@@ -624,13 +622,13 @@ export function CandidateOnboardingWizard({
       <div className="p-4 rounded-xl border border-[#ACB9D1] dark:border-[#0e3554] bg-[#FDFEFE] dark:bg-[#062237] shadow-xs space-y-3">
         <div className="flex items-center justify-between text-xs">
           <span className="font-semibold text-[#010627] dark:text-[#F5F6F6]">
-            Step {currentStep} of {totalSteps}:{" "}
+            {ui("Step")} {currentStep} {ui("of")} {totalSteps}:{" "}
             <span className="text-[#2087FE] dark:text-[#0D79FD]">
               {WIZARD_STEPS[currentStep - 1]?.title}
             </span>
           </span>
           <span className="text-[#717785] dark:text-[#94A3B8] font-mono text-[11px]">
-            {progressPercentage}% Complete
+            {progressPercentage}{ui("% Complete")}
           </span>
         </div>
 
@@ -663,7 +661,7 @@ export function CandidateOnboardingWizard({
                 ) : (
                   <span>{s.id}.</span>
                 )}
-                <span>{s.short}</span>
+                <span>{ui(s.short)}</span>
               </button>
             );
           })}
@@ -681,17 +679,17 @@ export function CandidateOnboardingWizard({
               <div>
                 <h2 className="text-base font-bold text-[#010627] dark:text-[#F5F6F6] flex items-center gap-2">
                   <User className="w-4 h-4 text-[#2087FE]" />
-                  Step 1: Account Classification &amp; Candidate Credentials
+                  {ui("Step 1: Account Classification & Candidate Credentials")}
                 </h2>
                 <p className="text-xs text-[#717785] dark:text-[#94A3B8] mt-1">
-                  Configure candidate credentials, bilingual native naming, state/city context, and account type.
+                  {ui("Configure candidate credentials, bilingual native naming, state/city context, and account type.")}
                 </p>
               </div>
 
               {/* Account Classification */}
               <div className="p-4 rounded-xl border border-[#ACB9D1] dark:border-[#0e3554] bg-[#F3F8FD]/50 dark:bg-[#072439] space-y-3">
                 <label className="block text-xs font-semibold text-[#010627] dark:text-[#F5F6F6]">
-                  Account Classification Type
+                  {ui("Account Classification Type")}
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <button
@@ -704,13 +702,13 @@ export function CandidateOnboardingWizard({
                     }`}
                   >
                     <div className="flex items-center justify-between mb-1">
-                      <span className="text-xs font-bold">Sale (Commercial Deployment)</span>
+                      <span className="text-xs font-bold">{ui("Sale (Commercial Deployment)")}</span>
                       {formData.accountType === "Sale" && (
                         <CheckCircle2 className="w-4 h-4 text-[#2087FE]" />
                       )}
                     </div>
                     <span className="text-[11px]">
-                      Standard annual/6M validity, 50+ workers capacity, unwatermarked exports, and full AI access.
+                      {ui("Standard annual/6M validity, 50+ workers capacity, unwatermarked exports, and full AI access.")}
                     </span>
                   </button>
 
@@ -724,13 +722,13 @@ export function CandidateOnboardingWizard({
                     }`}
                   >
                     <div className="flex items-center justify-between mb-1">
-                      <span className="text-xs font-bold">Demo (14-Day Pilot)</span>
+                      <span className="text-xs font-bold">{ui("Demo (14-Day Pilot)")}</span>
                       {formData.accountType === "Demo" && (
                         <CheckCircle2 className="w-4 h-4 text-[#FC7C36]" />
                       )}
                     </div>
                     <span className="text-[11px]">
-                      Strict 14-day validity, capped at 10 team workers, demo watermark on slips, no paid AI quotas.
+                      {ui("Strict 14-day validity, capped at 10 team workers, demo watermark on slips, no paid AI quotas.")}
                     </span>
                   </button>
                 </div>
@@ -739,7 +737,7 @@ export function CandidateOnboardingWizard({
               {/* State/City + Native Language Selector (drives native language input) */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <Select
-                  label="State / Union Territory"
+                  label={ui("State / Union Territory")}
                   value={formData.state}
                   onChange={(e) => handleStateChange(e.target.value)}
                   options={INDIA_STATES_AND_UTS.map((s) => ({
@@ -748,13 +746,13 @@ export function CandidateOnboardingWizard({
                   }))}
                 />
                 <Select
-                  label="City / District Hub"
+                  label={ui("City / District Hub")}
                   value={formData.district}
                   onChange={(e) => updateField("district", e.target.value)}
                   options={availableDistricts.map((d) => ({ value: d, label: d }))}
                 />
                 <Select
-                  label="Native Language (Auto / Select)"
+                  label={ui("Native Language (Auto / Select)")}
                   value={formData.nativeLanguage}
                   onChange={(e) => updateField("nativeLanguage", e.target.value)}
                   options={INDIAN_NATIVE_LANGUAGES.map((l) => ({
@@ -767,11 +765,11 @@ export function CandidateOnboardingWizard({
               {/* Bilingual Name Fields directly below Account Classification */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <Input
-                  label="Candidate Full Name (English)"
+                  label={ui("Candidate Full Name (English)")}
                   required
                   value={formData.nameEnglish}
                   onChange={(e) => updateField("nameEnglish", e.target.value)}
-                  placeholder="e.g., Rameshwar Anand Patil"
+                  placeholder={ui("e.g., Rameshwar Anand Patil")}
                   error={errors.nameEnglish}
                 />
                 <Input
@@ -779,7 +777,7 @@ export function CandidateOnboardingWizard({
                   value={formData.nameNative}
                   onChange={(e) => updateField("nameNative", e.target.value)}
                   placeholder={selectedLanguageMeta.namePlaceholder}
-                  helperText="Rendered on voter slips and mobile app headers."
+                  helperText={ui("Rendered on voter slips and mobile app headers.")}
                 />
               </div>
 
@@ -787,14 +785,14 @@ export function CandidateOnboardingWizard({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
                 <div className="space-y-1">
                   <label className="block text-[11px] font-bold uppercase tracking-wider text-[#010627] dark:text-[#F5F6F6]">
-                    Candidate Unique Username <span className="text-rose-500">*</span>
+                    {ui("Candidate Unique Username")} <span className="text-rose-500">*</span>
                   </label>
                   <div className="flex items-center gap-1.5">
                     <input
                       type="text"
                       value={formData.username}
                       onChange={(e) => updateField("username", e.target.value)}
-                      placeholder="e.g., rameshwar_patil"
+                      placeholder={ui("e.g., rameshwar_patil")}
                       className="flex-1 px-3 py-2 rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] bg-white dark:bg-[#072439] text-xs font-mono"
                     />
                     <button
@@ -803,35 +801,35 @@ export function CandidateOnboardingWizard({
                       className="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg bg-[#E0EDFE] dark:bg-[#0D79FD]/20 text-[#2087FE] dark:text-[#38BDF8] text-[11px] font-bold border border-[#2087FE]/30 hover:bg-[#2087FE] hover:text-white transition cursor-pointer shrink-0"
                     >
                       <Sparkles className="w-3 h-3" />
-                      Auto Generate
+                      {ui("Auto Generate")}
                     </button>
                   </div>
                   {errors.username && (
                     <p className="text-[11px] text-rose-500">{errors.username}</p>
                   )}
                   <p className="text-[10.5px] text-[#717785]">
-                    Unique login identifier for the candidate.
+                    {ui("Unique login identifier for the candidate.")}
                   </p>
                 </div>
 
                 <Input
-                  label="Primary Contact Phone"
+                  label={ui("Primary Contact Phone")}
                   required
                   value={formData.phone}
                   onChange={(e) => updateField("phone", e.target.value)}
                   placeholder="+91 98220 00000"
                   error={errors.phone}
-                  helperText="Used to dispatch one-time activation links."
+                  helperText={ui("Used to dispatch one-time activation links.")}
                 />
               </div>
 
               <Input
-                label="Primary Email Address"
+                label={ui("Primary Email Address")}
                 type="email"
                 required
                 value={formData.email}
                 onChange={(e) => updateField("email", e.target.value)}
-                placeholder="candidate@campaign.in"
+                placeholder={ui("candidate@campaign.in")}
                 error={errors.email}
               />
 
@@ -839,9 +837,9 @@ export function CandidateOnboardingWizard({
                 <Shield className="w-4 h-4 text-[#2087FE] flex-shrink-0 mt-0.5" />
                 <div>
                   <strong className="text-[#010627] dark:text-[#F5F6F6] block font-semibold">
-                    Encrypted Activation Flow Enforced
+                    {ui("Encrypted Activation Flow Enforced")}
                   </strong>
-                  Plaintext passwords are never set manually. The candidate receives a time-limited one-time activation link upon creation.
+                  {ui("Plaintext passwords are never set manually. The candidate receives a time-limited one-time activation link upon creation.")}
                 </div>
               </div>
             </div>
@@ -855,20 +853,20 @@ export function CandidateOnboardingWizard({
               <div>
                 <h2 className="text-base font-bold text-[#010627] dark:text-[#F5F6F6] flex items-center gap-2">
                   <Building className="w-4 h-4 text-[#2087FE]" />
-                  Step 2: Political Party &amp; Voting Symbol Assets
+                  {ui("Step 2: Political Party & Voting Symbol Assets")}
                 </h2>
                 <p className="text-xs text-[#717785] dark:text-[#94A3B8] mt-1">
-                  Configure political affiliation in English &amp; {selectedLanguageMeta.label} and official voting symbol.
+                  {ui("Configure political affiliation in English &")} {selectedLanguageMeta.label} {ui("and official voting symbol.")}
                 </p>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <Input
-                  label="Party Name (English)"
+                  label={ui("Party Name (English)")}
                   required
                   value={formData.partyEnglish}
                   onChange={(e) => updateField("partyEnglish", e.target.value)}
-                  placeholder="e.g., Bharatiya Janata Party"
+                  placeholder={ui("e.g., Bharatiya Janata Party")}
                   error={errors.partyEnglish}
                 />
                 <Input
@@ -881,15 +879,15 @@ export function CandidateOnboardingWizard({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
                 <Input
-                  label="Official Voting Symbol"
+                  label={ui("Official Voting Symbol")}
                   required
                   value={formData.votingSymbol}
                   onChange={(e) => updateField("votingSymbol", e.target.value)}
-                  placeholder="e.g., Lotus / Clock / Bow"
+                  placeholder={ui("e.g., Lotus / Clock / Bow")}
                   error={errors.votingSymbol}
                 />
                 <Select
-                  label="Candidate Contestant Type"
+                  label={ui("Candidate Contestant Type")}
                   value={formData.candidateType}
                   onChange={(e) => updateField("candidateType", e.target.value)}
                   options={[
@@ -902,9 +900,9 @@ export function CandidateOnboardingWizard({
 
               <div className="p-3 rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] bg-[#F3F8FD] dark:bg-[#072439] flex items-center justify-between text-xs max-w-sm">
                 <span className="font-medium text-[#010627] dark:text-[#F5F6F6]">
-                  Standard_Symbol_SVG.svg
+                  {ui("Standard_Symbol_SVG.svg")}
                 </span>
-                <Badge variant="success">Verified</Badge>
+                <Badge variant="success">{ui("Verified")}</Badge>
               </div>
             </div>
           )}
@@ -917,10 +915,10 @@ export function CandidateOnboardingWizard({
               <div>
                 <h2 className="text-base font-bold text-[#010627] dark:text-[#F5F6F6] flex items-center gap-2">
                   <MapPin className="w-4 h-4 text-[#2087FE]" />
-                  Step 3: Election Project &amp; Dynamic Geographic Jurisdiction
+                  {ui("Step 3: Election Project & Dynamic Geographic Jurisdiction")}
                 </h2>
                 <p className="text-xs text-[#717785] dark:text-[#94A3B8] mt-1">
-                  Define the electoral tier and select dynamic cascading boundaries across all 28 States &amp; 8 UTs.
+                  {ui("Define the electoral tier and select dynamic cascading boundaries across all 28 States & 8 UTs.")}
                 </p>
               </div>
 
@@ -928,13 +926,13 @@ export function CandidateOnboardingWizard({
               <div className="p-4 rounded-xl border border-[#ACB9D1] dark:border-[#0e3554] bg-[#F3F8FD]/50 dark:bg-[#072439] space-y-3">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <Select
-                    label="Election Category *"
+                    label={ui("Election Category *")}
                     value={formData.electionType}
                     onChange={(e) => updateField("electionType", e.target.value as ElectionType)}
                     options={ELECTION_CATEGORIES}
                   />
                   <Input
-                    label="Election Year *"
+                    label={ui("Election Year *")}
                     value={formData.electionYear}
                     onChange={(e) => updateField("electionYear", e.target.value)}
                     placeholder="2024"
@@ -942,11 +940,11 @@ export function CandidateOnboardingWizard({
                   />
                 </div>
                 <Input
-                  label="Official Project Title / Code"
+                  label={ui("Official Project Title / Code")}
                   value={formData.electionProject}
                   onChange={(e) => updateField("electionProject", e.target.value)}
-                  placeholder="e.g., Lok Sabha General Election 2024 - Pune Segment"
-                  helperText="Internal code name used for Super Admin metrics and reporting."
+                  placeholder={ui("e.g., Lok Sabha General Election 2024 - Pune Segment")}
+                  helperText={ui("Internal code name used for Super Admin metrics and reporting.")}
                 />
               </div>
 
@@ -955,18 +953,18 @@ export function CandidateOnboardingWizard({
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <div>
                     <div className="text-xs font-bold text-[#010627] dark:text-[#F5F6F6]">
-                      Dynamic Electoral Jurisdiction &amp; Target Voter Data Selection
+                      {ui("Dynamic Electoral Jurisdiction & Target Voter Data Selection")}
                     </div>
                     <div className="text-[11px] text-[#717785]">
-                      Cascading location dropdowns adapt dynamically across all 28 States &amp; 8 UTs
+                      {ui("Cascading location dropdowns adapt dynamically across all 28 States & 8 UTs")}
                     </div>
                   </div>
-                  <Badge variant="purple">Active Structure: {formData.electionType}</Badge>
+                  <Badge variant="purple">{ui("Active Structure:")} {formData.electionType}</Badge>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <Select
-                    label="State / Union Territory *"
+                    label={ui("State / Union Territory *")}
                     value={formData.state}
                     onChange={(e) => handleStateChange(e.target.value)}
                     options={INDIA_STATES_AND_UTS.map((s) => ({
@@ -975,7 +973,7 @@ export function CandidateOnboardingWizard({
                     }))}
                   />
                   <Select
-                    label="District / Administrative Hub *"
+                    label={ui("District / Administrative Hub *")}
                     value={formData.district}
                     onChange={(e) => updateField("district", e.target.value)}
                     options={availableDistricts.map((d) => ({ value: d, label: d }))}
@@ -987,7 +985,7 @@ export function CandidateOnboardingWizard({
                     <div>
                       {availablePCs.length > 0 ? (
                         <Select
-                          label="Parliamentary Constituency (PC) *"
+                          label={ui("Parliamentary Constituency (PC) *")}
                           value={formData.parliamentaryConstituency}
                           onChange={(e) => {
                             const nextPc = availablePCs.find((p) => p.label === e.target.value);
@@ -1001,16 +999,16 @@ export function CandidateOnboardingWizard({
                         />
                       ) : (
                         <Input
-                          label="Parliamentary Constituency (PC) *"
+                          label={ui("Parliamentary Constituency (PC) *")}
                           value={formData.parliamentaryConstituency}
                           onChange={(e) => updateField("parliamentaryConstituency", e.target.value)}
-                          placeholder="e.g., PC-01 Constituency"
+                          placeholder={ui("e.g., PC-01 Constituency")}
                         />
                       )}
                       {activePC && (
                         <p className="text-[10.5px] text-[#717785] mt-1">
-                          Total Voters: {activePC.totalVoters.toLocaleString("en-IN")} •{" "}
-                          {activePC.assemblies.length} Assembly Segments
+                          {ui("Total Voters:")} {activePC.totalVoters.toLocaleString("en-IN")} •{" "}
+                          {activePC.assemblies.length} {ui("Assembly Segments")}
                         </p>
                       )}
                     </div>
@@ -1018,7 +1016,7 @@ export function CandidateOnboardingWizard({
                     {/* Searchable Multi-Select Dropdown for Assembly Segments */}
                     <div className="relative">
                       <label className="block text-[11px] font-bold uppercase tracking-wider text-[#010627] dark:text-[#F5F6F6] mb-1">
-                        Assembly Constituencies (AC) / Segments *
+                        {ui("Assembly Constituencies (AC) / Segments *")}
                       </label>
                       <button
                         type="button"
@@ -1028,10 +1026,10 @@ export function CandidateOnboardingWizard({
                         <span className="truncate font-medium">
                           {formData.assemblySegments.length > 0
                             ? `${formData.assemblySegments.length} Assembly Segments Selected`
-                            : "Select Assembly Segments..."}
+                            : ui("Select Assembly Segments...")}
                         </span>
                         <span className="text-[10px] text-[#2087FE] font-bold">
-                          {acDropdownOpen ? "Done" : "Select ▾"}
+                          {acDropdownOpen ? ui("Done") : ui("Select ▾")}
                         </span>
                       </button>
 
@@ -1041,12 +1039,12 @@ export function CandidateOnboardingWizard({
                             type="text"
                             value={acSearch}
                             onChange={(e) => setAcSearch(e.target.value)}
-                            placeholder="Search assembly segment..."
+                            placeholder={ui("Search assembly segment...")}
                             className="w-full px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] dark:border-[#0e3554] bg-[#F8FAFC] dark:bg-[#072439] text-xs"
                           />
                           {(activePC?.assemblies || []).length === 0 ? (
                             <p className="text-[11px] text-[#717785] p-2">
-                              Enter custom AC below or pick Maharashtra/Gujarat/UP/Karnataka PC.
+                              {ui("Enter custom AC below or pick Maharashtra/Gujarat/UP/Karnataka PC.")}
                             </p>
                           ) : (
                             (activePC?.assemblies || [])
@@ -1063,7 +1061,7 @@ export function CandidateOnboardingWizard({
                                     <div>
                                       <div className="font-semibold">{ac.name}</div>
                                       <div className="text-[10px] text-[#717785]">
-                                        {ac.voters.toLocaleString("en-IN")} Voters • {ac.booths} Booths
+                                        {ac.voters.toLocaleString("en-IN")} {ui("Voters •")} {ac.booths} {ui("Booths")}
                                       </div>
                                     </div>
                                     <input
@@ -1088,19 +1086,19 @@ export function CandidateOnboardingWizard({
 
                 {formData.electionType === "Vidhan Sabha" && (
                   <Input
-                    label="Assembly Constituency (AC) *"
+                    label={ui("Assembly Constituency (AC) *")}
                     value={formData.assemblyConstituency}
                     onChange={(e) => updateField("assemblyConstituency", e.target.value)}
-                    placeholder="e.g., AC-210 Kothrud"
+                    placeholder={ui("e.g., AC-210 Kothrud")}
                   />
                 )}
 
                 {formData.electionType === "Municipal Corporation" && (
                   <Input
-                    label="Ward / Prabhag *"
+                    label={ui("Ward / Prabhag *")}
                     value={formData.ward}
                     onChange={(e) => updateField("ward", e.target.value)}
-                    placeholder="e.g., Ward 14 - Deccan"
+                    placeholder={ui("e.g., Ward 14 - Deccan")}
                   />
                 )}
 
@@ -1112,8 +1110,8 @@ export function CandidateOnboardingWizard({
                     <Input
                       label={
                         formData.electionType === "Zilla Parishad"
-                          ? "ZP Electoral Circle *"
-                          : "Taluka / Block *"
+                          ? ui("ZP Electoral Circle *")
+                          : ui("Taluka / Block *")
                       }
                       value={
                         formData.electionType === "Zilla Parishad"
@@ -1130,10 +1128,10 @@ export function CandidateOnboardingWizard({
                     <Input
                       label={
                         formData.electionType === "Zilla Parishad"
-                          ? "Gat / Sub-Division"
+                          ? ui("Gat / Sub-Division")
                           : formData.electionType === "Gram Panchayat"
-                          ? "Gram Panchayat & Village Wards"
-                          : "Electoral Circle / Wards"
+                          ? ui("Gram Panchayat & Village Wards")
+                          : ui("Electoral Circle / Wards")
                       }
                       value={
                         formData.electionType === "Zilla Parishad"
@@ -1159,7 +1157,7 @@ export function CandidateOnboardingWizard({
                 {formData.electionType === "Legislative Council (MLC)" && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <Select
-                      label="Constituency Category"
+                      label={ui("Constituency Category")}
                       value={formData.mlcCategory}
                       onChange={(e) => updateField("mlcCategory", e.target.value)}
                       options={[
@@ -1169,7 +1167,7 @@ export function CandidateOnboardingWizard({
                       ]}
                     />
                     <Input
-                      label="Constituency Segment"
+                      label={ui("Constituency Segment")}
                       value={formData.mlcSegment}
                       onChange={(e) => updateField("mlcSegment", e.target.value)}
                     />
@@ -1179,7 +1177,7 @@ export function CandidateOnboardingWizard({
                 {/* Booth Range & Voter Dataset Scope */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <Select
-                    label="Polling Booth Range / Coverage *"
+                    label={ui("Polling Booth Range / Coverage *")}
                     value={formData.boothRange}
                     onChange={(e) => updateField("boothRange", e.target.value)}
                     options={[
@@ -1189,7 +1187,7 @@ export function CandidateOnboardingWizard({
                     ]}
                   />
                   <Select
-                    label="Voter Dataset Scope *"
+                    label={ui("Voter Dataset Scope *")}
                     value={formData.voterDatasetScope}
                     onChange={(e) => updateField("voterDatasetScope", e.target.value)}
                     options={[
@@ -1211,7 +1209,7 @@ export function CandidateOnboardingWizard({
               <div className="p-3.5 rounded-xl bg-[#E0EDFE]/50 dark:bg-[#072439] border border-[#2087FE]/20 space-y-2">
                 <div className="flex items-center gap-1.5 text-xs font-bold text-[#010627] dark:text-[#F5F6F6]">
                   <Info className="w-3.5 h-3.5 text-[#2087FE]" />
-                  <span>India Election Category Schema Matrix (Dynamic Jurisdictional Adapters)</span>
+                  <span>{ui("India Election Category Schema Matrix (Dynamic Jurisdictional Adapters)")}</span>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-1.5 text-[11px]">
                   {ELECTION_SCHEMA_MATRIX.map((row) => (
@@ -1240,30 +1238,30 @@ export function CandidateOnboardingWizard({
               <div>
                 <h2 className="text-base font-bold text-[#010627] dark:text-[#F5F6F6] flex items-center gap-2">
                   <Smartphone className="w-4 h-4 text-[#2087FE]" />
-                  Step 4: White-label Application Setup
+                  {ui("Step 4: White-label Application Setup")}
                 </h2>
                 <p className="text-xs text-[#717785] dark:text-[#94A3B8] mt-1">
-                  Configure candidate branding, social links, support helpline, official imagery, and APK compilation settings.
+                  {ui("Configure candidate branding, social links, support helpline, official imagery, and APK compilation settings.")}
                 </p>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <Input
-                  label="Branded Application Title"
+                  label={ui("Branded Application Title")}
                   value={formData.appName}
                   onChange={(e) => updateField("appName", e.target.value)}
-                  placeholder="r Connect"
-                  helperText="Displayed in mobile app header and APK manifest."
+                  placeholder={ui("r Connect")}
+                  helperText={ui("Displayed in mobile app header and APK manifest.")}
                 />
                 <Input
-                  label="Facebook Link"
+                  label={ui("Facebook Link")}
                   value={formData.facebookUrl}
                   onChange={(e) => updateField("facebookUrl", e.target.value)}
                   placeholder="https://facebook.com/..."
                   error={errors.facebookUrl}
                 />
                 <Input
-                  label="Instagram Link"
+                  label={ui("Instagram Link")}
                   value={formData.instagramUrl}
                   onChange={(e) => updateField("instagramUrl", e.target.value)}
                   placeholder="https://instagram.com/..."
@@ -1273,22 +1271,22 @@ export function CandidateOnboardingWizard({
 
               <div className="max-w-xs">
                 <Input
-                  label="Candidate Support No."
+                  label={ui("Candidate Support No.")}
                   value={formData.supportNumber}
                   onChange={(e) => updateField("supportNumber", e.target.value)}
                   placeholder="+91 98765 43210"
-                  helperText="Helpline number for voter support and candidate inquiries."
+                  helperText={ui("Helpline number for voter support and candidate inquiries.")}
                 />
               </div>
 
               {/* 4 Image Upload Endpoints */}
               <div className="space-y-2">
                 <span className="text-xs font-bold text-[#010627] dark:text-[#F5F6F6] block">
-                  Upload Images (Branded Media Assets)
+                  {ui("Upload Images (Branded Media Assets)")}
                 </span>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                   {BRANDING_SLOTS.map((slot) => {
-                    const currentVal = formData[slot.key];
+                    const currentVal = images.previews[slot.key] || imageSource(formData[slot.key] || "");
                     const busy = Boolean(uploadingSlot[slot.key]);
                     return (
                       <div
@@ -1296,14 +1294,14 @@ export function CandidateOnboardingWizard({
                         className="p-3 rounded-xl border border-[#ACB9D1] dark:border-[#0e3554] bg-[#F3F8FD]/50 dark:bg-[#072439] space-y-2"
                       >
                         <div className="text-xs font-bold text-[#010627] dark:text-[#F5F6F6]">
-                          {slot.label}
+                          {ui(slot.label)}
                         </div>
                         <div
                           className={`text-[10.5px] ${
                             slot.hintDanger ? "text-rose-500 font-semibold" : "text-[#FC7C36]"
                           }`}
                         >
-                          {slot.hint}
+                          {ui(slot.hint)}
                         </div>
                         <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FC7C36] hover:bg-[#ea6a24] text-white text-[11px] font-bold cursor-pointer">
                           {busy ? (
@@ -1311,7 +1309,7 @@ export function CandidateOnboardingWizard({
                           ) : (
                             <Upload className="w-3 h-3" />
                           )}
-                          <span>Choose File</span>
+                          <span>{ui("Choose File")}</span>
                           <input
                             type="file"
                             accept="image/png,image/jpeg,image/webp"
@@ -1345,7 +1343,7 @@ export function CandidateOnboardingWizard({
                       onChange={(e) => updateField(cap.key, e.target.checked)}
                       className="w-4 h-4 rounded text-[#2087FE]"
                     />
-                    <span>{cap.label}</span>
+                    <span>{ui(cap.label)}</span>
                   </label>
                 ))}
               </div>
@@ -1360,17 +1358,17 @@ export function CandidateOnboardingWizard({
               <div>
                 <h2 className="text-base font-bold text-[#010627] dark:text-[#F5F6F6] flex items-center gap-2">
                   <CreditCard className="w-4 h-4 text-[#2087FE]" />
-                  Step 5: Subscription Plan Selection
+                  {ui("Step 5: Subscription Plan Selection")}
                 </h2>
                 <p className="text-xs text-[#717785] dark:text-[#94A3B8] mt-1">
-                  Select the candidate&apos;s active subscription tier. AI Governance access and worker quotas sync automatically.
+                  {ui("Select the candidate's active subscription tier. AI Governance access and worker quotas sync automatically.")}
                 </p>
               </div>
 
               {/* 1. Election Module Plans */}
               <div className="space-y-2">
                 <div className="text-[11px] font-bold uppercase tracking-wider text-[#717785]">
-                  1. Election Module Plans (Validity: Election End Date + 15 Days Grace Period)
+                  {ui("1. Election Module Plans (Validity: Election End Date + 15 Days Grace Period)")}
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   {plans.filter((p) => p.group === "ELECTION").map((plan) => {
@@ -1406,7 +1404,7 @@ export function CandidateOnboardingWizard({
               {/* 2. Office Module Plans */}
               <div className="space-y-2">
                 <div className="text-[11px] font-bold uppercase tracking-wider text-[#717785]">
-                  2. Office Module Plans (Continuous Office &amp; Grievance Governance)
+                  {ui("2. Office Module Plans (Continuous Office & Grievance Governance)")}
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                   {plans.filter((p) => p.group === "OFFICE").map((plan) => {
@@ -1439,7 +1437,7 @@ export function CandidateOnboardingWizard({
               {/* 3. Evaluation Sandbox */}
               <div className="space-y-2">
                 <div className="text-[11px] font-bold uppercase tracking-wider text-[#717785]">
-                  3. Evaluation Sandbox
+                  {ui("3. Evaluation Sandbox")}
                 </div>
                 {plans.filter((p) => p.group === "SANDBOX").map((plan) => {
                   const selected = formData.selectedPlanId === plan.id;
@@ -1482,10 +1480,10 @@ export function CandidateOnboardingWizard({
               <div>
                 <h2 className="text-base font-bold text-[#010627] dark:text-[#F5F6F6] flex items-center gap-2">
                   <KeyRound className="w-4 h-4 text-[#2087FE]" />
-                  Step 6: Access &amp; Rights (Candidate &amp; Karyakarta Permissions)
+                  {ui("Step 6: Access & Rights (Candidate & Karyakarta Permissions)")}
                 </h2>
                 <p className="text-xs text-[#717785] dark:text-[#94A3B8] mt-1">
-                  Configure candidate portal modules and default Karyakarta permissions. Per-Karyakarta access can be customized in the Candidate Central Profile once Karyakartas are added.
+                  {ui("Configure candidate portal modules and default Karyakarta permissions. Per-Karyakarta access can be customized in the Candidate Central Profile once Karyakartas are added.")}
                 </p>
               </div>
 
@@ -1510,16 +1508,16 @@ export function CandidateOnboardingWizard({
               <div>
                 <h2 className="text-base font-bold text-[#010627] dark:text-[#F5F6F6] flex items-center gap-2">
                   <FileCheck className="w-4 h-4 text-[#2087FE]" />
-                  Step 7: Review Before Account Creation
+                  {ui("Step 7: Review Before Account Creation")}
                 </h2>
                 <p className="text-xs text-[#717785] dark:text-[#94A3B8] mt-1">
-                  Confirm candidate details, jurisdiction, branding, plan, and access rights before provisioning.
+                  {ui("Confirm candidate details, jurisdiction, branding, plan, and access rights before provisioning.")}
                 </p>
               </div>
 
               <div className="p-4 rounded-xl border border-[#ACB9D1] dark:border-[#0e3554] bg-[#F3F8FD]/50 dark:bg-[#072439] text-xs space-y-2.5">
                 <div className="flex justify-between pb-2 border-b border-[#ACB9D1]/30">
-                  <span className="text-[#717785]">Candidate Name</span>
+                  <span className="text-[#717785]">{ui("Candidate Name")}</span>
                   <div className="text-right">
                     <span className="font-bold block">{formData.nameEnglish}</span>
                     <span className="text-[#717785]">
@@ -1528,34 +1526,34 @@ export function CandidateOnboardingWizard({
                   </div>
                 </div>
                 <div className="flex justify-between pb-2 border-b border-[#ACB9D1]/30">
-                  <span className="text-[#717785]">Username &amp; Contact</span>
+                  <span className="text-[#717785]">{ui("Username & Contact")}</span>
                   <span className="font-mono">
                     @{formData.username} • {formData.phone} • {formData.email}
                   </span>
                 </div>
                 <div className="flex justify-between pb-2 border-b border-[#ACB9D1]/30">
-                  <span className="text-[#717785]">Party &amp; Symbol</span>
+                  <span className="text-[#717785]">{ui("Party & Symbol")}</span>
                   <span className="font-semibold">
                     {formData.partyEnglish} ({formData.votingSymbol})
                   </span>
                 </div>
                 <div className="flex justify-between pb-2 border-b border-[#ACB9D1]/30">
-                  <span className="text-[#717785]">Election &amp; Jurisdiction</span>
+                  <span className="text-[#717785]">{ui("Election & Jurisdiction")}</span>
                   <span className="font-semibold">
                     {formData.electionType} • {formData.state} → {formData.district} →{" "}
                     {buildGeographySummary()}
                   </span>
                 </div>
                 <div className="flex justify-between pb-2 border-b border-[#ACB9D1]/30">
-                  <span className="text-[#717785]">Selected Plan</span>
+                  <span className="text-[#717785]">{ui("Selected Plan")}</span>
                   <span className="font-bold text-[#2087FE]">
                     {selectedPlan ? `${selectedPlan.title} (${selectedPlan.price})` : "—"}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[#717785]">White-Label App</span>
+                  <span className="text-[#717785]">{ui("White-Label App")}</span>
                   <span className="font-semibold">
-                    {formData.appName} • Support: {formData.supportNumber}
+                    {formData.appName} {ui("• Support:")} {formData.supportNumber}
                   </span>
                 </div>
               </div>
@@ -1571,10 +1569,10 @@ export function CandidateOnboardingWizard({
                 <CheckCircle2 className="w-8 h-8" />
               </div>
               <h2 className="text-lg font-bold text-[#010627] dark:text-[#F5F6F6]">
-                Ready to Provision Candidate Account
+                {ui("Ready to Provision Candidate Account")}
               </h2>
               <p className="text-xs text-[#717785] dark:text-[#94A3B8] max-w-md mx-auto">
-                Confirming will provision the workspace, assign the {selectedPlan?.title ?? "—"} plan, and dispatch the activation link to:
+                {ui("Confirming will provision the workspace, assign the")} {selectedPlan?.title ?? "—"} {ui("plan, and dispatch the activation link to:")}
               </p>
 
               <div className="p-3.5 rounded-lg bg-[#F3F8FD] dark:bg-[#072439] border border-[#ACB9D1] dark:border-[#0e3554] text-xs font-mono max-w-sm mx-auto">
@@ -1586,7 +1584,7 @@ export function CandidateOnboardingWizard({
 
               <div className="text-left space-y-1.5 max-w-sm mx-auto pt-2">
                 <label className="block text-xs font-semibold text-[#010627] dark:text-[#F5F6F6]">
-                  Select Dispatch Channel:
+                  {ui("Select Dispatch Channel:")}
                 </label>
                 <div className="grid grid-cols-3 gap-2">
                   {[
@@ -1604,7 +1602,7 @@ export function CandidateOnboardingWizard({
                           : "border-[#ACB9D1] dark:border-[#0e3554] text-[#717785]"
                       }`}
                     >
-                      {ch.label}
+                      {ui(ch.label)}
                     </button>
                   ))}
                 </div>
@@ -1618,7 +1616,7 @@ export function CandidateOnboardingWizard({
                   isLoading={isProvisioning}
                   leftIcon={<Send className="w-4 h-4" />}
                 >
-                  Confirm &amp; Provision Account
+                  {ui("Confirm & Provision Account")}
                 </Button>
               </div>
             </div>
@@ -1635,7 +1633,7 @@ export function CandidateOnboardingWizard({
               onClick={handleBack}
               leftIcon={<ArrowLeft className="w-3.5 h-3.5" />}
             >
-              Previous Step
+              {ui("Previous Step")}
             </Button>
 
             <Button
@@ -1645,8 +1643,8 @@ export function CandidateOnboardingWizard({
               rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
             >
               {currentStep === totalSteps - 1
-                ? "Proceed to Activation"
-                : "Continue to Next Step"}
+                ? ui("Proceed to Activation")
+                : ui("Continue to Next Step")}
             </Button>
           </div>
         )}

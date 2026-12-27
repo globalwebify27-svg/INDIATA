@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React from "react";
 import Link from "next/link";
 import {
@@ -20,6 +21,7 @@ import { useDistributorLiveData } from "../../../distributor/hooks/use-distribut
 import { Badge } from "@rajtantra/ui/feedback";
 
 export default function DistributorDashboardPage() {
+  const ui = useUiText("distributor");
   const { distributor } = useDistributorAuth();
   const { candidates, enquiries, loading, error } = useDistributorLiveData(distributor?.id);
 
@@ -123,27 +125,27 @@ export default function DistributorDashboardPage() {
 
   return (
     <DistributorLayout
-      title="Distributor Operations Center"
+      title={ui("Distributor Operations Center")}
       subtitle={`Franchise ID: ${distributor?.distributorCode || "—"}`}
     >
-      {(loading || error) && <p role="status" className="text-sm">{loading ? "Loading dashboard?" : error}</p>}
+      {(loading || error) && <p role="status" className="text-sm">{loading ? ui("Loading dashboard?") : error}</p>}
       <div className="space-y-6">
         {/* Franchise Welcome & Action Banner */}
         <div className="rounded-2xl bg-gradient-to-r from-[#010627] to-[#0A1950] p-6 text-white shadow-premium flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border border-blue-900/50">
           <div>
             <div className="flex items-center gap-2 mb-1.5">
               <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#2087FE]/20 text-[#2087FE] border border-[#2087FE]/40">
-                DISTRIBUTOR FRANCHISE ACTIVE
+                {ui("DISTRIBUTOR FRANCHISE ACTIVE")}
               </span>
               <span className="text-xs text-slate-400">
-                Tenant ID: {distributor?.distributorCode || "—"}
+                {ui("Tenant ID:")} {distributor?.distributorCode || "—"}
               </span>
             </div>
             <h2 className="text-xl font-bold">
-              Welcome, {distributor?.name || "—"}
+              {ui("Welcome,")} {distributor?.name || "—"}
             </h2>
             <p className="text-xs text-slate-300 mt-1 max-w-xl">
-              You are managing candidates and service enquiries across any area without territorial restrictions.
+              {ui("You are managing candidates and service enquiries across any area without territorial restrictions.")}
             </p>
           </div>
 
@@ -153,14 +155,14 @@ export default function DistributorDashboardPage() {
               className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 dark:bg-[#1D61E0] dark:hover:bg-[#2563EB] text-white shadow-premium-sm transition-all"
             >
               <UserPlus className="w-4 h-4" />
-              <span>Onboard Candidate</span>
+              <span>{ui("Onboard Candidate")}</span>
             </Link>
             <Link
               href="/distributor/pricing-manual"
               className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/20 text-white border border-white/10 transition-all"
             >
               <BookOpen className="w-4 h-4" />
-              <span>Pricing Manual</span>
+              <span>{ui("Pricing Manual")}</span>
             </Link>
           </div>
         </div>
@@ -179,7 +181,7 @@ export default function DistributorDashboardPage() {
               >
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-xs font-semibold text-slate-600 dark:text-[#94A3B8] group-hover:text-slate-900 dark:group-hover:text-white transition-colors">
-                    {kpi.title}
+                    {ui(kpi.title)}
                   </span>
                   <div className={`w-8 h-8 rounded-lg flex items-center justify-center border ${colorClass}`}>
                     <Icon className="w-4 h-4" />
@@ -189,7 +191,7 @@ export default function DistributorDashboardPage() {
                   {kpi.value}
                 </div>
                 <div className="text-[11px] text-slate-600 dark:text-[#94A3B8] mt-0.5 flex items-center justify-between">
-                  <span>{kpi.subtitle}</span>
+                  <span>{ui(kpi.subtitle)}</span>
                   <ArrowRight className="w-3 h-3 opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 text-blue-600 dark:text-[#2087FE] transition-all" />
                 </div>
               </Link>
@@ -202,17 +204,17 @@ export default function DistributorDashboardPage() {
           <div className="p-5 border-b border-slate-200 dark:border-[#29364A] flex items-center justify-between">
             <div>
               <h3 className="font-bold text-sm text-slate-900 dark:text-[#F8FAFC]">
-                Onboarded Candidates
+                {ui("Onboarded Candidates")}
               </h3>
               <p className="text-xs text-slate-600 dark:text-[#94A3B8] mt-0.5">
-                Candidates onboarded under distributor {distributor?.distributorCode || "—"} ({candidates.length} total)
+                {ui("Candidates onboarded under distributor")} {distributor?.distributorCode || "—"} ({candidates.length} {ui("total)")}
               </p>
             </div>
             <Link
               href="/distributor/candidates"
               className="flex items-center gap-1 text-xs font-bold text-blue-600 dark:text-[#2087FE] hover:underline"
             >
-              <span>View All Directory</span>
+              <span>{ui("View All Directory")}</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
@@ -221,13 +223,13 @@ export default function DistributorDashboardPage() {
             <table className="candidate-table dark-theme-table w-full text-left text-xs text-slate-600 dark:text-[#94A3B8]">
               <thead className="bg-slate-50 dark:bg-[#111A28] text-slate-700 dark:text-[#94A3B8] font-bold border-b border-slate-200 dark:border-[#29364A]">
                 <tr>
-                  <th className="px-5 py-3.5">Candidate Name</th>
-                  <th className="px-4 py-3.5">Party</th>
-                  <th className="px-4 py-3.5">Election & Locus</th>
-                  <th className="px-4 py-3.5">Account Type</th>
-                  <th className="px-4 py-3.5">Status</th>
-                  <th className="px-4 py-3.5">Subscription Tier</th>
-                  <th className="px-5 py-3.5 text-right">Actions</th>
+                  <th className="px-5 py-3.5">{ui("Candidate Name")}</th>
+                  <th className="px-4 py-3.5">{ui("Party")}</th>
+                  <th className="px-4 py-3.5">{ui("Election & Locus")}</th>
+                  <th className="px-4 py-3.5">{ui("Account Type")}</th>
+                  <th className="px-4 py-3.5">{ui("Status")}</th>
+                  <th className="px-4 py-3.5">{ui("Subscription Tier")}</th>
+                  <th className="px-5 py-3.5 text-right">{ui("Actions")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-transparent">
@@ -287,7 +289,7 @@ export default function DistributorDashboardPage() {
                         {cand.subscriptionTier}
                       </div>
                       <div className="text-[10px] text-slate-600 dark:text-[#94A3B8]">
-                        Expires: {cand.subscriptionExpiresAt}
+                        {ui("Expires:")} {cand.subscriptionExpiresAt}
                       </div>
                     </td>
                     <td className="px-5 py-3.5 text-right">
@@ -295,7 +297,7 @@ export default function DistributorDashboardPage() {
                         href={`/distributor/candidates/${cand.id}`}
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold text-blue-600 dark:text-[#F8FAFC] bg-blue-50 dark:bg-[#1B2638] hover:bg-blue-100 dark:hover:bg-[#243247] border border-transparent dark:border-[#29364A] transition"
                       >
-                        <span>Manage</span>
+                        <span>{ui("Manage")}</span>
                         <ExternalLink className="w-3 h-3" />
                       </Link>
                     </td>
@@ -311,17 +313,17 @@ export default function DistributorDashboardPage() {
           <div className="p-5 border-b border-slate-200 dark:border-[#29364A] flex items-center justify-between">
             <div>
               <h3 className="font-bold text-sm text-slate-900 dark:text-[#F8FAFC]">
-                Recent Generated Enquiries
+                {ui("Recent Generated Enquiries")}
               </h3>
               <p className="text-xs text-slate-600 dark:text-[#94A3B8] mt-0.5">
-                Tracking with independent Enquiry, Payment, and Fulfilment statuses
+                {ui("Tracking with independent Enquiry, Payment, and Fulfilment statuses")}
               </p>
             </div>
             <Link
               href="/distributor/enquiries"
               className="flex items-center gap-1 text-xs font-bold text-blue-600 dark:text-[#2087FE] hover:underline"
             >
-              <span>View All Enquiries</span>
+              <span>{ui("View All Enquiries")}</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
@@ -330,12 +332,12 @@ export default function DistributorDashboardPage() {
             <table className="candidate-table dark-theme-table w-full text-left text-xs text-slate-600 dark:text-[#94A3B8]">
               <thead className="bg-slate-50 dark:bg-[#111A28] text-slate-700 dark:text-[#94A3B8] font-bold border-b border-slate-200 dark:border-[#29364A]">
                 <tr>
-                  <th className="px-5 py-3.5">Enquiry ID & Date</th>
-                  <th className="px-4 py-3.5">Candidate Name</th>
-                  <th className="px-4 py-3.5">Requested Package</th>
-                  <th className="px-4 py-3.5">Enquiry Status</th>
-                  <th className="px-4 py-3.5">Payment Status</th>
-                  <th className="px-4 py-3.5">Fulfilment Status</th>
+                  <th className="px-5 py-3.5">{ui("Enquiry ID & Date")}</th>
+                  <th className="px-4 py-3.5">{ui("Candidate Name")}</th>
+                  <th className="px-4 py-3.5">{ui("Requested Package")}</th>
+                  <th className="px-4 py-3.5">{ui("Enquiry Status")}</th>
+                  <th className="px-4 py-3.5">{ui("Payment Status")}</th>
+                  <th className="px-4 py-3.5">{ui("Fulfilment Status")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-transparent">

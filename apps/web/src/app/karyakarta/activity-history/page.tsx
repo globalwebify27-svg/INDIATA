@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState, useMemo } from "react";
 import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";
 import {
@@ -19,6 +20,7 @@ import { MOCK_ACTIVITIES } from "../../../karyakarta/data/mock-karyakarta-data";
 import { ActivityLogRecord } from "../../../karyakarta/types/karyakarta.types";
 
 export default function ActivityHistoryPage() {
+  const ui = useUiText("karyakarta");
   const { user } = useKaryakartaAuth();
   const { t } = useKaryakartaLanguage();
 
@@ -74,16 +76,16 @@ export default function ActivityHistoryPage() {
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12">
-      {!IS_DEV_PREVIEW && <p role="status" className="text-sm text-slate-500">Live activity history is unavailable.</p>}
+      {!IS_DEV_PREVIEW && <p role="status" className="text-sm text-slate-500">{ui("Live activity history is unavailable.")}</p>}
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
         <div>
           <div className="flex items-center gap-2 mb-1">
             <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-400">
-              Audit Trail & Telemetry
+              {ui("Audit Trail & Telemetry")}
             </span>
             <span className="text-xs text-slate-500 font-medium">
-              Field Cadre: {user?.name || "Karyakarta"} ({user?.id ? user.id.slice(-6).toUpperCase() : "CADRE"})
+              {ui("Field Cadre:")} {user?.name || ui("Karyakarta")} ({user?.id ? user.id.slice(-6).toUpperCase() : ui("CADRE")})
             </span>
           </div>
           <h1 className="text-2xl font-black text-slate-900 dark:text-white flex items-center gap-2">
@@ -91,7 +93,7 @@ export default function ActivityHistoryPage() {
             {t("activity.title", "Field Activity Audit History")}
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Immutable timeline of door-to-door surveys, voter slip dispatches, grievance tickets, and data updates synced with Candidate War Room.
+            {ui("Immutable timeline of door-to-door surveys, voter slip dispatches, grievance tickets, and data updates synced with Candidate War Room.")}
           </p>
         </div>
 
@@ -100,7 +102,7 @@ export default function ActivityHistoryPage() {
           className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-bold rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors shadow-xs"
         >
           <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
-          Export Activity Audit CSV
+          {ui("Export Activity Audit CSV")}
         </button>
       </div>
 
@@ -112,7 +114,7 @@ export default function ActivityHistoryPage() {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search activity, target, or citizen name..."
+            placeholder={ui("Search activity, target, or citizen name...")}
             className="w-full pl-10 pr-4 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-[#2087fe]"
           />
         </div>
@@ -135,7 +137,7 @@ export default function ActivityHistoryPage() {
                   : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700"
               }`}
             >
-              {tab.label}
+              {ui(tab.label)}
             </button>
           ))}
         </div>
@@ -171,7 +173,7 @@ export default function ActivityHistoryPage() {
                   </div>
 
                   <div className="text-xs font-semibold text-[#2087fe] mb-1">
-                    Target: {act.target}
+                    {ui("Target:")} {act.target}
                   </div>
 
                   <p className="text-xs text-slate-600 dark:text-slate-400">

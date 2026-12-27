@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState } from "react";
 import { Check, ChevronRight, UserPlus, Building, CreditCard, Sparkles } from "lucide-react";
 import { Dialog } from "../ui/dialog";
@@ -22,6 +23,7 @@ export function AddCandidateDialog({
   onClose,
   onCandidateAdded,
 }: AddCandidateDialogProps) {
+  const ui = useUiText("superadmin");
   const { toast } = useToast();
   const [currentStep, setCurrentStep] = useState(1);
 
@@ -43,12 +45,12 @@ export function AddCandidateDialog({
   const handleNext = () => {
     if (currentStep === 1) {
       if (!fullName.trim() || !phone.trim()) {
-        toast("Full Name and Contact Number are required.", "warning");
+        toast(ui("Full Name and Contact Number are required."), "warning");
         return;
       }
     } else if (currentStep === 2) {
       if (!constituency.trim()) {
-        toast("Constituency details are required.", "warning");
+        toast(ui("Constituency details are required."), "warning");
         return;
       }
     }
@@ -102,7 +104,7 @@ export function AddCandidateDialog({
 
       onCandidateAdded(newCand);
       setIsSubmitting(false);
-      toast(`Candidate ${newCand.name} (${newCand.id}) successfully provisioned. Welcome SMS dispatched.`, "success");
+      toast(ui("Candidate") + " " + String(newCand.name) + " (" + String(newCand.id) + ui(") successfully provisioned. Welcome SMS dispatched."), "success");
       onClose();
       // Reset form
       setCurrentStep(1);
@@ -125,8 +127,8 @@ export function AddCandidateDialog({
     <Dialog
       isOpen={isOpen}
       onClose={onClose}
-      title="Provision New Candidate Account"
-      description="Step-by-step tenant creation, jurisdiction scope, quotas, and mobile app configuration."
+      title={ui("Provision New Candidate Account")}
+      description={ui("Step-by-step tenant creation, jurisdiction scope, quotas, and mobile app configuration.")}
       maxWidth="xl"
       footer={
         <div className="flex items-center justify-between w-full">
@@ -135,7 +137,7 @@ export function AddCandidateDialog({
             size="sm"
             onClick={currentStep === 1 ? onClose : handlePrev}
           >
-            {currentStep === 1 ? "Cancel" : "Back"}
+            {currentStep === 1 ? ui("Cancel") : ui("Back")}
           </Button>
 
           <div className="flex items-center gap-2">
@@ -146,7 +148,7 @@ export function AddCandidateDialog({
                 onClick={handleNext}
                 rightIcon={<ChevronRight className="w-3.5 h-3.5" />}
               >
-                Proceed to Step {currentStep + 1}
+                {ui("Proceed to Step")} {currentStep + 1}
               </Button>
             ) : (
               <Button
@@ -156,7 +158,7 @@ export function AddCandidateDialog({
                 isLoading={isSubmitting}
                 leftIcon={<Check className="w-3.5 h-3.5" />}
               >
-                Complete Provisioning
+                {ui("Complete Provisioning")}
               </Button>
             )}
           </div>
@@ -187,7 +189,7 @@ export function AddCandidateDialog({
                       : "text-slate-400 dark:text-[#94A3B8]"
                   }`}
                 >
-                  {s.label}
+                  {ui(s.label)}
                 </span>
               </div>
               {idx < steps.length - 1 && (
@@ -202,14 +204,14 @@ export function AddCandidateDialog({
           <div className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Input
-                label="Candidate Full Name (English)*"
-                placeholder="e.g. Rameshwar Patil"
+                label={ui("Candidate Full Name (English)*")}
+                placeholder={ui("e.g. Rameshwar Patil")}
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 required
               />
               <Input
-                label="Candidate Name (Marathi)*"
+                label={ui("Candidate Name (Marathi)*")}
                 placeholder="उदा. रामेश्वर पाटील"
                 value={marathiName}
                 onChange={(e) => setMarathiName(e.target.value)}
@@ -217,15 +219,15 @@ export function AddCandidateDialog({
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Input
-                label="Primary Contact Phone (10 Digits)*"
+                label={ui("Primary Contact Phone (10 Digits)*")}
                 placeholder="+91 98220 00000"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 required
               />
               <Input
-                label="Official Campaign Email"
-                placeholder="office@candidatecampaign.in"
+                label={ui("Official Campaign Email")}
+                placeholder={ui("office@candidatecampaign.in")}
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -239,7 +241,7 @@ export function AddCandidateDialog({
           <div className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Select
-                label="Election Type Hierarchy*"
+                label={ui("Election Type Hierarchy*")}
                 value={electionType}
                 onChange={(e) => setElectionType(e.target.value as ElectionType)}
                 options={[
@@ -252,8 +254,8 @@ export function AddCandidateDialog({
                 ]}
               />
               <Input
-                label="Constituency / Area / Ward*"
-                placeholder="e.g. Pune Cantonment (AC-214)"
+                label={ui("Constituency / Area / Ward*")}
+                placeholder={ui("e.g. Pune Cantonment (AC-214)")}
                 value={constituency}
                 onChange={(e) => setConstituency(e.target.value)}
                 required
@@ -261,7 +263,7 @@ export function AddCandidateDialog({
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Select
-                label="Political Party"
+                label={ui("Political Party")}
                 value={party}
                 onChange={(e) => setParty(e.target.value)}
                 options={[
@@ -273,9 +275,9 @@ export function AddCandidateDialog({
                 ]}
               />
               <Input
-                label="Public Voter Slip Subdomain Slug"
-                placeholder="e.g. pune214"
-                helperText="Will map to slips.indiata.gov.in/<slug>"
+                label={ui("Public Voter Slip Subdomain Slug")}
+                placeholder={ui("e.g. pune214")}
+                helperText={ui("Will map to slips.indiata.gov.in/<slug>")}
               />
             </div>
           </div>
@@ -286,7 +288,7 @@ export function AddCandidateDialog({
           <div className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Select
-                label="Commercial Account Tier*"
+                label={ui("Commercial Account Tier*")}
                 value={accountType}
                 onChange={(e) => setAccountType(e.target.value as "Sale" | "Demo")}
                 options={[
@@ -295,7 +297,7 @@ export function AddCandidateDialog({
                 ]}
               />
               <Input
-                label="Maximum Field Workers Allowed*"
+                label={ui("Maximum Field Workers Allowed*")}
                 type="number"
                 value={maxWorkers}
                 onChange={(e) => setMaxWorkers(e.target.value)}
@@ -306,17 +308,17 @@ export function AddCandidateDialog({
               <Switch
                 checked={aiAccess}
                 onChange={setAiAccess}
-                label="Enable Agentic AI Digital Karyakarta"
-                description="Allows natural-language query filters, instant report generation, and strategy assistant."
+                label={ui("Enable Agentic AI Digital Karyakarta")}
+                description={ui("Allows natural-language query filters, instant report generation, and strategy assistant.")}
               />
               {aiAccess && (
                 <div className="pt-2 border-t border-slate-200 dark:border-[#0e3554]">
                   <Input
-                    label="Allocated AI Seats Quota"
+                    label={ui("Allocated AI Seats Quota")}
                     type="number"
                     value={aiSeats}
                     onChange={(e) => setAiSeats(e.target.value)}
-                    helperText="Number of war-room strategists entitled to concurrent AI mode."
+                    helperText={ui("Number of war-room strategists entitled to concurrent AI mode.")}
                   />
                 </div>
               )}
@@ -328,25 +330,25 @@ export function AddCandidateDialog({
         {currentStep === 4 && (
           <div className="space-y-4">
             <Input
-              label="Mobile Application Display Name"
-              placeholder="e.g. Patil Express 2024"
+              label={ui("Mobile Application Display Name")}
+              placeholder={ui("e.g. Patil Express 2024")}
               value={appName}
               onChange={(e) => setAppName(e.target.value)}
-              helperText="The branded title displayed on workers' Android & iOS home screens."
+              helperText={ui("The branded title displayed on workers' Android & iOS home screens.")}
             />
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-lg border border-slate-200 dark:border-[#0e3554] bg-slate-50 dark:bg-[#072439]/60">
               <div className="text-xs text-slate-700 dark:text-[#F5F6F6]">
-                <span className="font-semibold block mb-1">Deployment Flags:</span>
+                <span className="font-semibold block mb-1">{ui("Deployment Flags:")}</span>
                 <ul className="space-y-1 text-slate-500 dark:text-[#94A3B8] list-disc list-inside">
-                  <li>Automatic Welcome SMS with initial passwords</li>
-                  <li>Prisma tenant isolation initialization</li>
-                  <li>Default 22 caste/scheme filter schemas</li>
+                  <li>{ui("Automatic Welcome SMS with initial passwords")}</li>
+                  <li>{ui("Prisma tenant isolation initialization")}</li>
+                  <li>{ui("Default 22 caste/scheme filter schemas")}</li>
                 </ul>
               </div>
               <div className="text-xs text-slate-700 dark:text-[#F5F6F6]">
-                <span className="font-semibold block mb-1">Immediate Provisioning:</span>
+                <span className="font-semibold block mb-1">{ui("Immediate Provisioning:")}</span>
                 <p className="text-slate-500 dark:text-[#94A3B8]">
-                  Clicking Complete Provisioning writes the client organization, triggers database schemas, and adds the tenant to the global catalog.
+                  {ui("Clicking Complete Provisioning writes the client organization, triggers database schemas, and adds the tenant to the global catalog.")}
                 </p>
               </div>
             </div>

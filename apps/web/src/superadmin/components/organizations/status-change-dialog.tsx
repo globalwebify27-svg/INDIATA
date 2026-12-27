@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState } from "react";
 import { AlertTriangle, ShieldAlert, CheckCircle2 } from "lucide-react";
 import { OrganizationRecord } from "../../types/superadmin.types";
@@ -21,6 +22,7 @@ export function StatusChangeDialog({
   organization,
   onConfirm,
 }: StatusChangeDialogProps) {
+  const ui = useUiText("superadmin");
   const [selectedStatus, setSelectedStatus] = useState<OrganizationStatus>(
     organization?.status || OrganizationStatus.ACTIVE
   );
@@ -61,13 +63,13 @@ export function StatusChangeDialog({
     <Dialog
       isOpen={isOpen}
       onClose={onClose}
-      title="Change Organization Status"
-      description={`Update administrative status and operational access for ${organization.name}.`}
+      title={ui("Change Organization Status")}
+      description={ui("Update administrative status and operational access for") + " " + String(organization.name) + "."}
       maxWidth="md"
       footer={
         <div className="flex items-center justify-end gap-2.5">
           <Button variant="outline" size="sm" onClick={onClose} disabled={isSubmitting}>
-            Cancel
+            {ui("Cancel")}
           </Button>
           <Button
             variant={isDestructive ? "danger" : "primary"}
@@ -76,7 +78,7 @@ export function StatusChangeDialog({
             isLoading={isSubmitting}
             disabled={isUnchanged}
           >
-            {isSuspension ? "Suspend Organization" : "Apply Status Change"}
+            {isSuspension ? ui("Suspend Organization") : ui("Apply Status Change")}
           </Button>
         </div>
       }
@@ -106,17 +108,17 @@ export function StatusChangeDialog({
             </Badge>
           </div>
           <div className="text-slate-500 dark:text-[#94A3B8]">
-            Slug: <span className="font-mono text-slate-700 dark:text-[#F5F6F6]">{organization.slug}</span> • Candidate: {organization.associatedCandidateName}
+            {ui("Slug:")} <span className="font-mono text-slate-700 dark:text-[#F5F6F6]">{organization.slug}</span> {ui("• Candidate:")} {organization.associatedCandidateName}
           </div>
           <div className="text-slate-500 dark:text-[#94A3B8]">
-            Constituency: {organization.constituencyName} ({organization.electionType})
+            {ui("Constituency:")} {organization.constituencyName} ({organization.electionType})
           </div>
         </div>
 
         {/* Status Selection */}
         <div className="space-y-1.5">
           <label className="block text-xs font-semibold text-slate-700 dark:text-[#F5F6F6]">
-            New Organization Status
+            {ui("New Organization Status")}
           </label>
           <div className="grid grid-cols-2 gap-2">
             {[
@@ -165,13 +167,13 @@ export function StatusChangeDialog({
                 }`}
               >
                 <div className="flex items-center justify-between w-full mb-1">
-                  <span className="text-xs font-semibold">{opt.label}</span>
+                  <span className="text-xs font-semibold">{ui(opt.label)}</span>
                   {selectedStatus === opt.status && (
                     <CheckCircle2 className="w-3.5 h-3.5 text-current" />
                   )}
                 </div>
                 <span className="text-[11px] text-slate-500 dark:text-[#94A3B8]">
-                  {opt.desc}
+                  {ui(opt.desc)}
                 </span>
               </button>
             ))}
@@ -183,9 +185,9 @@ export function StatusChangeDialog({
           <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/20 border border-rose-300 dark:border-rose-800 flex items-start gap-2.5 text-rose-800 dark:text-rose-300">
             <ShieldAlert className="w-4 h-4 mt-0.5 flex-shrink-0 text-rose-600 dark:text-rose-400" />
             <div className="text-xs space-y-1">
-              <span className="font-semibold block">Critical Compliance Block</span>
+              <span className="font-semibold block">{ui("Critical Compliance Block")}</span>
               <p className="text-[11px] leading-relaxed text-rose-700 dark:text-rose-300/90">
-                Blocking this organization immediately blacklists the tenant, disables all WhatsApp automations and voter slips, revokes field worker mobile logins, and records an audit flag.
+                {ui("Blocking this organization immediately blacklists the tenant, disables all WhatsApp automations and voter slips, revokes field worker mobile logins, and records an audit flag.")}
               </p>
             </div>
           </div>
@@ -195,9 +197,9 @@ export function StatusChangeDialog({
           <div className="p-3 rounded-lg bg-rose-50 dark:bg-[#F48637]/10 border border-rose-200 dark:border-[#F48637]/30 flex items-start gap-2.5 text-rose-800 dark:text-[#F48637]">
             <ShieldAlert className="w-4 h-4 mt-0.5 flex-shrink-0 text-rose-600 dark:text-[#F48637]" />
             <div className="text-xs space-y-1">
-              <span className="font-semibold block">Security & Access Impact</span>
+              <span className="font-semibold block">{ui("Security & Access Impact")}</span>
               <p className="text-[11px] leading-relaxed text-rose-700 dark:text-[#F48637]/90">
-                Suspending this organization immediately terminates active JWT voter sessions, locks out all {organization.activeWorkersCount} field worker accounts, and blocks voter slip exports.
+                {ui("Suspending this organization immediately terminates active JWT voter sessions, locks out all")} {organization.activeWorkersCount} {ui("field worker accounts, and blocks voter slip exports.")}
               </p>
             </div>
           </div>
@@ -207,9 +209,9 @@ export function StatusChangeDialog({
           <div className="p-3 rounded-lg bg-amber-50 dark:bg-[#F48637]/10 border border-amber-200 dark:border-[#F48637]/30 flex items-start gap-2.5 text-amber-800 dark:text-[#F48637]">
             <AlertTriangle className="w-4 h-4 mt-0.5 flex-shrink-0 text-amber-600 dark:text-[#F48637]" />
             <div className="text-xs space-y-1">
-              <span className="font-semibold block">Subscription Lapsed Notice</span>
+              <span className="font-semibold block">{ui("Subscription Lapsed Notice")}</span>
               <p className="text-[11px] leading-relaxed text-amber-700 dark:text-[#F48637]/90">
-                Setting this tenant to Expired disables automated WhatsApp voter broadcast pipelines and switches field staff to read-only archival view.
+                {ui("Setting this tenant to Expired disables automated WhatsApp voter broadcast pipelines and switches field staff to read-only archival view.")}
               </p>
             </div>
           </div>
@@ -218,12 +220,12 @@ export function StatusChangeDialog({
         {/* Reason / Audit Note */}
         <div className="space-y-1.5">
           <label className="block text-xs font-semibold text-slate-700 dark:text-[#F5F6F6]">
-            Administrative Audit Reason <span className="font-normal text-slate-400 dark:text-[#94A3B8]">(Optional)</span>
+            {ui("Administrative Audit Reason")} <span className="font-normal text-slate-400 dark:text-[#94A3B8]">{ui("(Optional)")}</span>
           </label>
           <textarea
             value={reason}
             onChange={(e) => setReason(e.target.value)}
-            placeholder="e.g., Requested by distributor, campaign cycle concluded, compliance check..."
+            placeholder={ui("e.g., Requested by distributor, campaign cycle concluded, compliance check...")}
             rows={2}
             className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-[#0e3554] bg-white dark:bg-[#072439] text-slate-900 dark:text-[#F5F6F6] placeholder:text-slate-400 dark:placeholder:text-[#94A3B8] focus:outline-hidden focus:ring-1 focus:ring-[#0D79FD] focus:border-[#0D79FD] transition-colors resize-none"
           />

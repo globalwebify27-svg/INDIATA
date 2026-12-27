@@ -259,7 +259,7 @@ export class HouseholdsService {
         votersUpdated += changes.length;
       }
     }
-    if (votersUpdated) void this.redis?.invalidatePrefix(`stats:${organizationId}:`);
+    if (votersUpdated) await this.redis?.invalidatePrefix(`stats:${organizationId}:`);
     return { dryRun: dto.dryRun, scannedVoters, familiesFormed, votersUpdated, lockedPreserved, preview, nextBoothCursor };
   }
 
@@ -472,7 +472,7 @@ export class HouseholdsService {
       assignManualHead(tx, organizationId, { id: dto.voterId, familyId: dto.familyId }, scope, true, true),
     );
 
-    void this.redis?.invalidatePrefix(`stats:${organizationId}:`);
+    await this.redis?.invalidatePrefix(`stats:${organizationId}:`);
     return {
       familyId: dto.familyId,
       headVoterId: target.id,
@@ -502,7 +502,7 @@ export class HouseholdsService {
       if (updated.count !== members.length) throw new ConflictException("Household membership changed.");
       return { familyId, classification: dto.classification, updatedCount: updated.count, memberIds };
     });
-    void this.redis?.invalidatePrefix(`stats:${organizationId}:`);
+    await this.redis?.invalidatePrefix(`stats:${organizationId}:`);
     return result;
   }
 

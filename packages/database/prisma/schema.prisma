@@ -917,6 +917,10 @@ model Voter {
   hasPhoto              Boolean                @default(false)
   photoUrl              String?                @db.VarChar(255)
   
+  coverImage            String?                @db.VarChar(255)
+  colorCode             String?                @db.VarChar(40)
+  newAddress            String?                @db.VarChar(500)
+
   // 2. Demographic Profile
   age                  Int?
   gender               String?                @db.VarChar(10)
@@ -1032,6 +1036,7 @@ model Voter {
   // Optimized high-selectivity composite indexes for 22-30L scale
   @@index([organizationId, boothNumber, serialNumber])
   @@index([organizationId, serialNumber])
+  @@index([organizationId, serialNumber, id])
   @@index([organizationId, epicId])
   @@index([organizationId, phone])
   @@index([organizationId, familyId])

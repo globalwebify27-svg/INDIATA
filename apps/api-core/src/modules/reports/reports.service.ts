@@ -1,4 +1,5 @@
-import { Injectable } from "@nestjs/common";
+import { RedisService } from "../../redis/redis.service";
+import { BadRequestException, Injectable, Optional } from "@nestjs/common";
 import type { AuthenticatedUser } from "@rajtantra/common-types";
 import { PrismaService } from "../../prisma/prisma.service";
 import type { GenerateReportExportDto } from "./reports.dto";
@@ -6,29 +7,28 @@ import { assertOrganizationEntitlement } from "../../common/utils/feature-entitl
 
 @Injectable()
 export class ReportsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, @Optional() private readonly redis?: RedisService) {}
 
   async getTenantMetrics(organizationId: string) {
-    const [votersCount, boothsCount, karyakartaCount, ticketsCount, slipsCount] =
-      await Promise.all([
-        this.prisma.voter.count({ where: { organizationId } }),
-        this.prisma.pollingBooth.count({ where: { organizationId } }),
-        this.prisma.user.count({
-          where: { organizationId, role: "KARYAKARTA" },
-        }),
-        this.prisma.issueTicket.count({ where: { organizationId } }),
-        this.prisma.voterSlipDispatch.count({ where: { organizationId } }),
-      ]);
+    if (!organizationId) throw new BadRequestException("An organization is required.");
+    const key = await this.redis?.statsKey(organizationId, "reports") ?? "";
+    const cached = await this.redis?.getJson<Awaited<ReturnType<ReportsService["computeMetrics"]>>>(key);
+    if (cached) return cached;
+    const metrics = await this.computeMetrics(organizationId);
+    await this.redis?.setJson(key, metrics, 45);
+    return metrics;
+  }
 
-    return {
-      organizationId,
-      votersCount,
-      boothsCount,
-      karyakartaCount,
-      ticketsCount,
-      slipsCount,
-      modulesCount: 10,
-    };
+  private async computeMetrics(organizationId: string) {
+    const [row] = await this.prisma.$queryRaw<Array<Record<string, bigint>>>`SELECT
+      (SELECT COUNT(*) FROM voters WHERE organizationId = ${organizationId}) AS votersCount,
+      (SELECT COUNT(*) FROM polling_booths WHERE organizationId = ${organizationId}) AS boothsCount,
+      (SELECT COUNT(*) FROM users WHERE organizationId = ${organizationId} AND role = 'KARYAKARTA') AS karyakartaCount,
+      (SELECT COUNT(*) FROM issue_tickets WHERE organizationId = ${organizationId}) AS ticketsCount,
+      (SELECT COUNT(*) FROM voter_slip_dispatches WHERE organizationId = ${organizationId}) AS slipsCount`;
+    return { organizationId, votersCount: Number(row?.votersCount), boothsCount: Number(row?.boothsCount),
+      karyakartaCount: Number(row?.karyakartaCount), ticketsCount: Number(row?.ticketsCount),
+      slipsCount: Number(row?.slipsCount), modulesCount: 10 };
   }
 
   async generateReportExport(

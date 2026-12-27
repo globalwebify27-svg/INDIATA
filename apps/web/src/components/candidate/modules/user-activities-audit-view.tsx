@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState, useEffect, useMemo } from "react";
 import {
   Search,
@@ -80,6 +81,7 @@ const SOURCE_LABELS: Record<AuditSourceCategory, { label: string; cls: string }>
 };
 
 export function UserActivitiesAuditView() {
+  const ui = useUiText("candidateDashboard");
   const { showToast } = useToast();
   const [logs, setLogs] = useState<AuditEventRecord[]>(() =>
     SEED_SYNCED_AUDIT_LOGS.filter(isVisibleToCandidateAudit)
@@ -149,8 +151,8 @@ export function UserActivitiesAuditView() {
     if (pendingQueueCount === 0 || isSyncing) {
       showToast(
         "info",
-        "Master Database Up to Date",
-        "All associated Karyakarta app databases are already synced and merged."
+        ui("Master Database Up to Date"),
+        ui("All associated Karyakarta app databases are already synced and merged.")
       );
       return;
     }
@@ -163,8 +165,8 @@ export function UserActivitiesAuditView() {
       setIsSyncing(false);
       showToast(
         "success",
-        "Karyakarta DB Synced & Merged",
-        `${mergedCount} Karyakarta operation(s) merged into master database and unlocked with dual timestamps in Audit Log & Recent Activity Feed.`
+        ui("Karyakarta DB Synced & Merged"),
+        String(mergedCount) + " " + ui("Karyakarta operation(s) merged into master database and unlocked with dual timestamps in Audit Log & Recent Activity Feed.")
       );
     }, 250);
   };
@@ -222,8 +224,8 @@ export function UserActivitiesAuditView() {
 
     showToast(
       "success",
-      "Export Complete",
-      `Exported ${filteredLogs.length} synchronized audit log events to CSV.`
+      ui("Export Complete"),
+      ui("Exported") + " " + String(filteredLogs.length) + " " + ui("synchronized audit log events to CSV.")
     );
   };
 
@@ -234,24 +236,24 @@ export function UserActivitiesAuditView() {
         <div>
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-xs font-bold text-slate-500 dark:text-[#94A3B8] uppercase tracking-wider">
-              Centralized Governance &amp; Compliance
+              {ui("Centralized Governance & Compliance")}
             </span>
             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
               <ShieldCheck className="w-3 h-3" />
-              <span>Sync-Gated Visibility Active</span>
+              <span>{ui("Sync-Gated Visibility Active")}</span>
             </span>
             {pendingQueueCount > 0 && (
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
                 <Database className="w-3 h-3" />
-                <span>{pendingQueueCount} Unsynced Karyakarta Batch(es) Held Back</span>
+                <span>{pendingQueueCount} {ui("Unsynced Karyakarta Batch(es) Held Back")}</span>
               </span>
             )}
           </div>
           <h1 className="text-xl md:text-2xl font-extrabold text-slate-900 dark:text-white mt-1">
-            Audit Trails
+            {ui("Audit Trails")}
           </h1>
           <p className="text-xs text-slate-500 dark:text-[#94A3B8] mt-0.5">
-            Complete chronological log of all actions performed by the Candidate across the portal.
+            {ui("Complete chronological log of all actions performed by the Candidate across the portal.")}
           </p>
         </div>
 
@@ -270,7 +272,7 @@ export function UserActivitiesAuditView() {
             <span>
               {pendingQueueCount > 0
                 ? `Sync & Merge Karyakarta DB (${pendingQueueCount})`
-                : "Verify Master DB Sync"}
+                : ui("Verify Master DB Sync")}
             </span>
           </button>
 
@@ -280,7 +282,7 @@ export function UserActivitiesAuditView() {
             className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs transition-colors shadow-xs cursor-pointer"
           >
             <Download className="w-4 h-4" />
-            <span>Export Audit Trail CSV</span>
+            <span>{ui("Export Audit Trail CSV")}</span>
           </button>
         </div>
       </div>
@@ -289,8 +291,8 @@ export function UserActivitiesAuditView() {
       <div className="p-3.5 rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800/60 flex items-start gap-2.5 text-xs">
         <ShieldCheck className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
         <p className="text-slate-700 dark:text-slate-300 leading-relaxed">
-          <strong className="text-slate-900 dark:text-white">Database Synchronization Policy:</strong>{" "}
-          Karyakarta app actions are withheld from both this Audit Log and the War Room Recent Activity Feed until their updated mobile database is successfully synced and merged into the Candidate&apos;s master database. Each synced Karyakarta record preserves both its <strong>Original Action Timestamp</strong> and <strong>Master DB Sync Timestamp</strong>.
+          <strong className="text-slate-900 dark:text-white">{ui("Database Synchronization Policy:")}</strong>{" "}
+          {ui("Karyakarta app actions are withheld from both this Audit Log and the War Room Recent Activity Feed until their updated mobile database is successfully synced and merged into the Candidate's master database. Each synced Karyakarta record preserves both its")} <strong>{ui("Original Action Timestamp")}</strong> {ui("and")} <strong>{ui("Master DB Sync Timestamp")}</strong>.
         </p>
       </div>
 
@@ -313,7 +315,7 @@ export function UserActivitiesAuditView() {
                   : "bg-white dark:bg-[#151E2D] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-[#29364A] hover:bg-slate-50 dark:hover:bg-slate-800"
               }`}
             >
-              <span>{tab.label}</span>
+              <span>{ui(tab.label)}</span>
               <span
                 className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
                   isActive
@@ -334,7 +336,7 @@ export function UserActivitiesAuditView() {
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
-            placeholder="Search audit trail by action, module, record, or details..."
+            placeholder={ui("Search audit trail by action, module, record, or details...")}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full pl-10 pr-4 py-2 bg-slate-50 dark:bg-[#0B101A] border border-slate-200 dark:border-[#29364A] rounded-xl text-xs focus:ring-2 focus:ring-blue-500 text-slate-800 dark:text-white"
@@ -349,7 +351,7 @@ export function UserActivitiesAuditView() {
           >
             {AUDIT_TYPE_OPTIONS.map((opt) => (
               <option key={opt.value} value={opt.value}>
-                {opt.label}
+                {ui(opt.label)}
               </option>
             ))}
           </select>
@@ -361,7 +363,7 @@ export function UserActivitiesAuditView() {
             onChange={(e) => setModuleFilter(e.target.value)}
             className="w-full py-2 px-3 bg-slate-50 dark:bg-[#0B101A] border border-slate-200 dark:border-[#29364A] rounded-xl text-xs font-medium text-slate-700 dark:text-white focus:ring-2 focus:ring-blue-500 cursor-pointer"
           >
-            <option value="ALL">All Modules</option>
+            <option value="ALL">{ui("All Modules")}</option>
             {uniqueModules.map((mod) => (
               <option key={mod} value={mod}>
                 {mod}
@@ -376,9 +378,9 @@ export function UserActivitiesAuditView() {
             onChange={(e) => setOutcomeFilter(e.target.value)}
             className="w-full py-2 px-3 bg-slate-50 dark:bg-[#0B101A] border border-slate-200 dark:border-[#29364A] rounded-xl text-xs font-medium text-slate-700 dark:text-white focus:ring-2 focus:ring-blue-500 cursor-pointer"
           >
-            <option value="ALL">All Outcomes</option>
-            <option value="SUCCESS">SUCCESS</option>
-            <option value="FAILED">FAILED</option>
+            <option value="ALL">{ui("All Outcomes")}</option>
+            <option value="SUCCESS">{ui("SUCCESS")}</option>
+            <option value="FAILED">{ui("FAILED")}</option>
           </select>
         </div>
       </div>
@@ -389,13 +391,13 @@ export function UserActivitiesAuditView() {
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="bg-slate-50 dark:bg-[#0B101A] text-slate-600 dark:text-slate-400 font-bold border-b border-slate-200 dark:border-[#29364A] uppercase tracking-wider text-[10px]">
-                <th className="py-3 px-4">Date / Time &amp; Sync Status</th>
-                <th className="py-3 px-4">Performed By</th>
-                <th className="py-3 px-4">Module</th>
-                <th className="py-3 px-4">Operation Description</th>
-                <th className="py-3 px-4">Before &rarr; After Changes</th>
-                <th className="py-3 px-4">Outcome</th>
-                <th className="py-3 px-4 text-right">Inspect</th>
+                <th className="py-3 px-4">{ui("Date / Time & Sync Status")}</th>
+                <th className="py-3 px-4">{ui("Performed By")}</th>
+                <th className="py-3 px-4">{ui("Module")}</th>
+                <th className="py-3 px-4">{ui("Operation Description")}</th>
+                <th className="py-3 px-4">{ui("Before → After Changes")}</th>
+                <th className="py-3 px-4">{ui("Outcome")}</th>
+                <th className="py-3 px-4 text-right">{ui("Inspect")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-[#29364A] text-slate-700 dark:text-slate-300">
@@ -410,11 +412,11 @@ export function UserActivitiesAuditView() {
                     <td className="py-3 px-4 whitespace-nowrap space-y-1">
                       <div className="font-mono text-[11px] font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1">
                         <Clock className="w-3 h-3 text-slate-400" />
-                        <span>Action: {item.timestamp}</span>
+                        <span>{ui("Action:")} {item.timestamp}</span>
                       </div>
                       {item.sourceCategory === "KARYAKARTA_APP" && item.syncedAt && (
                         <div className="font-mono text-[10px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 px-1.5 py-0.5 rounded inline-block">
-                          DB Synced: {item.syncedAt}
+                          {ui("DB Synced:")} {item.syncedAt}
                         </div>
                       )}
                     </td>
@@ -499,7 +501,7 @@ export function UserActivitiesAuditView() {
                         type="button"
                         onClick={() => setSelectedEvent(item)}
                         className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
-                        title="Inspect Operation & Diff"
+                        title={ui("Inspect Operation & Diff")}
                       >
                         <Eye className="w-4 h-4" />
                       </button>
@@ -511,7 +513,7 @@ export function UserActivitiesAuditView() {
               {filteredLogs.length === 0 && (
                 <tr>
                   <td colSpan={7} className="py-12 text-center text-slate-400">
-                    No synchronized audit log entries match the active filters.
+                    {ui("No synchronized audit log entries match the active filters.")}
                   </td>
                 </tr>
               )}
@@ -530,7 +532,7 @@ export function UserActivitiesAuditView() {
                   {selectedEvent.id} • {SOURCE_LABELS[selectedEvent.sourceCategory].label}
                 </span>
                 <h3 className="font-bold text-slate-900 dark:text-white text-base">
-                  Audit Operation Record
+                  {ui("Audit Operation Record")}
                 </h3>
               </div>
               <button
@@ -545,25 +547,25 @@ export function UserActivitiesAuditView() {
             <div className="space-y-3 text-xs">
               <div className="grid grid-cols-2 gap-2.5 bg-slate-50 dark:bg-slate-800/70 p-3 rounded-xl border border-slate-200 dark:border-slate-700">
                 <div>
-                  <span className="text-slate-400 block text-[10px]">Performed By:</span>
+                  <span className="text-slate-400 block text-[10px]">{ui("Performed By:")}</span>
                   <span className="font-bold text-slate-900 dark:text-white">
                     {selectedEvent.actor}
                   </span>
                 </div>
                 <div>
-                  <span className="text-slate-400 block text-[10px]">Module:</span>
+                  <span className="text-slate-400 block text-[10px]">{ui("Module:")}</span>
                   <span className="font-bold text-blue-700 dark:text-blue-400">
                     {selectedEvent.module}
                   </span>
                 </div>
                 <div>
-                  <span className="text-slate-400 block text-[10px]">Original Action Timestamp:</span>
+                  <span className="text-slate-400 block text-[10px]">{ui("Original Action Timestamp:")}</span>
                   <span className="font-mono text-slate-800 dark:text-slate-200">
                     {selectedEvent.timestamp}
                   </span>
                 </div>
                 <div>
-                  <span className="text-slate-400 block text-[10px]">Master DB Sync Timestamp:</span>
+                  <span className="text-slate-400 block text-[10px]">{ui("Master DB Sync Timestamp:")}</span>
                   <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400">
                     {selectedEvent.syncedAt || selectedEvent.timestamp}
                   </span>
@@ -572,7 +574,7 @@ export function UserActivitiesAuditView() {
 
               <div>
                 <span className="font-bold text-slate-800 dark:text-slate-200 block mb-1">
-                  Operation Description:
+                  {ui("Operation Description:")}
                 </span>
                 <p className="p-2.5 bg-slate-50 dark:bg-slate-800/70 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-medium">
                   {selectedEvent.operationDescription}
@@ -582,7 +584,7 @@ export function UserActivitiesAuditView() {
               {selectedEvent.beforeAfter && selectedEvent.beforeAfter.length > 0 && (
                 <div>
                   <span className="font-bold text-slate-800 dark:text-slate-200 block mb-1">
-                    Before &amp; After Changes:
+                    {ui("Before & After Changes:")}
                   </span>
                   <div className="space-y-1.5">
                     {selectedEvent.beforeAfter.map((diff, idx) => (
@@ -610,7 +612,7 @@ export function UserActivitiesAuditView() {
 
               <div>
                 <span className="font-bold text-slate-800 dark:text-slate-200 block mb-1">
-                  Audit Details &amp; Related Record:
+                  {ui("Audit Details & Related Record:")}
                 </span>
                 <p className="p-3 bg-slate-50 dark:bg-slate-800/70 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 leading-relaxed">
                   {selectedEvent.details}
@@ -619,7 +621,7 @@ export function UserActivitiesAuditView() {
 
               <div className="text-[11px] text-slate-400 pt-2 border-t border-slate-100 dark:border-slate-800">
                 <span>
-                  Origin: {selectedEvent.ipAddress} • {selectedEvent.device}
+                  {ui("Origin:")} {selectedEvent.ipAddress} • {selectedEvent.device}
                 </span>
               </div>
             </div>
@@ -630,7 +632,7 @@ export function UserActivitiesAuditView() {
                 onClick={() => setSelectedEvent(null)}
                 className="px-4 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-200 font-bold rounded-xl text-xs transition-colors cursor-pointer"
               >
-                Close Inspector
+                {ui("Close Inspector")}
               </button>
             </div>
           </div>

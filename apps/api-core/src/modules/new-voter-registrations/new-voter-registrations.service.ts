@@ -1,3 +1,5 @@
+import { Optional } from "@nestjs/common";
+import { StorageService } from "../storage/storage.service";
 import {
   BadRequestException,
   ForbiddenException,
@@ -77,7 +79,7 @@ export function calculateAgeFromDob(dob: string): number {
 
 @Injectable()
 export class NewVoterRegistrationsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, @Optional() private readonly storage: StorageService = new StorageService()) {}
 
   private getSafeFolderKey(organizationId: string): string {
     return organizationId.replace(/[^a-z0-9_-]/gi, "");
@@ -129,6 +131,9 @@ export class NewVoterRegistrationsService {
     const trimmed = rawUrl.trim();
     const safeOrg = this.getSafeFolderKey(organizationId);
 
+    const folder = this.storage.folder(`orgs/${safeOrg}/form6`) + "/";
+    if (trimmed.startsWith(folder) && /^[a-f0-9-]{36}\.(jpg|png|pdf)$/.test(trimmed.slice(folder.length))) return trimmed;
+
     // Match signed API document route: /api/v1/new-voter-registrations/documents/:orgId/:fileName?...
     const docRouteMatch = trimmed.match(
       /\/new-voter-registrations\/documents\/([a-z0-9_-]+)\/([a-z0-9._-]+)(?:\?.*)?$/i,
@@ -173,8 +178,11 @@ export class NewVoterRegistrationsService {
     const signIfLocal = (raw?: string | null): string | null => {
       if (!raw) return null;
       const m = raw.match(/^\/uploads\/form6\/([a-z0-9_-]+)\/([a-z0-9._-]+)$/i);
-      if (!m) return raw;
-      return this.signDocumentUrl(m[1]!, m[2]!);
+      if (!m) {
+        const folder = this.storage.folder(`orgs/${record.organizationId}/form6`) + "/";
+        return raw.startsWith(folder) ? this.signDocumentUrl(record.organizationId, raw.slice(folder.length)) : null;
+      }
+      return m[1] === record.organizationId ? this.signDocumentUrl(m[1]!, m[2]!) : null;
     };
 
     return {

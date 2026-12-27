@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useEffect } from "react";
 import {
   X,
@@ -36,6 +37,7 @@ export function OrganizationDetailsDrawer({
   onEdit,
   onChangeStatus,
 }: OrganizationDetailsDrawerProps) {
+  const ui = useUiText("superadmin");
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape" && isOpen) {
@@ -91,7 +93,7 @@ export function OrganizationDetailsDrawer({
                 {organization.name}
               </h2>
               <p className="text-xs font-mono text-[#717785] dark:text-[#94A3B8]">
-                slug: {organization.slug}
+                {ui("slug:")} {organization.slug}
               </p>
             </div>
             <button
@@ -108,7 +110,7 @@ export function OrganizationDetailsDrawer({
             <div className="grid grid-cols-2 gap-3">
               <div className="p-3 rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] bg-[#F3F8FD]/50 dark:bg-[#072439]">
                 <span className="text-[11px] text-[#717785] dark:text-[#94A3B8] block mb-1">
-                  Commercial Plan
+                  {ui("Commercial Plan")}
                 </span>
                 <span className="font-semibold text-[#010627] dark:text-[#F5F6F6] block">
                   {organization.planType.replace("_", " ")}
@@ -116,7 +118,7 @@ export function OrganizationDetailsDrawer({
               </div>
               <div className="p-3 rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] bg-[#F3F8FD]/50 dark:bg-[#072439]">
                 <span className="text-[11px] text-[#717785] dark:text-[#94A3B8] block mb-1">
-                  AI Intelligence Mode
+                  {ui("AI Intelligence Mode")}
                 </span>
                 <div className="flex items-center gap-1.5">
                   <Sparkles
@@ -125,7 +127,7 @@ export function OrganizationDetailsDrawer({
                     }`}
                   />
                   <span className="font-semibold text-[#010627] dark:text-[#F5F6F6]">
-                    {organization.hasAiMode ? `${organization.aiSeatsLimit} Seats Enabled` : "Disabled"}
+                    {organization.hasAiMode ? `${organization.aiSeatsLimit} Seats Enabled` : ui("Disabled")}
                   </span>
                 </div>
               </div>
@@ -135,23 +137,23 @@ export function OrganizationDetailsDrawer({
             <div className="space-y-2.5 p-4 rounded-xl border border-[#ACB9D1] dark:border-[#0e3554] bg-[#FDFEFE] dark:bg-[#062237]">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-[#717785] dark:text-[#94A3B8] flex items-center gap-1.5">
                 <User className="w-3.5 h-3.5 text-[#2087FE] dark:text-[#0D79FD]" />
-                Associated Candidate & Client Contact
+                {ui("Associated Candidate & Client Contact")}
               </h3>
               <div className="space-y-2 pt-1">
                 <div className="flex justify-between items-center py-1 border-b border-[#ACB9D1]/30 dark:border-[#0e3554]/50">
-                  <span className="text-[#717785] dark:text-[#94A3B8]">Candidate Name</span>
+                  <span className="text-[#717785] dark:text-[#94A3B8]">{ui("Candidate Name")}</span>
                   <span className="font-medium text-[#010627] dark:text-[#F5F6F6]">
                     {organization.associatedCandidateName}
                   </span>
                 </div>
                 <div className="flex justify-between items-center py-1 border-b border-[#ACB9D1]/30 dark:border-[#0e3554]/50">
-                  <span className="text-[#717785] dark:text-[#94A3B8]">Primary Contact</span>
+                  <span className="text-[#717785] dark:text-[#94A3B8]">{ui("Primary Contact")}</span>
                   <span className="text-[#010627] dark:text-[#F5F6F6] font-medium">
                     {organization.clientContactName}
                   </span>
                 </div>
                 <div className="flex justify-between items-center py-1 border-b border-[#ACB9D1]/30 dark:border-[#0e3554]/50">
-                  <span className="text-[#717785] dark:text-[#94A3B8]">WhatsApp / Phone</span>
+                  <span className="text-[#717785] dark:text-[#94A3B8]">{ui("WhatsApp / Phone")}</span>
                   <div className="flex items-center gap-1.5">
                     <a
                       href={`tel:${organization.clientPhone}`}
@@ -160,13 +162,13 @@ export function OrganizationDetailsDrawer({
                       <Phone className="w-3 h-3" />
                       {organization.clientPhone}
                     </a>
-                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20" title="Immutable WhatsApp Integration">
-                      <Lock className="w-2.5 h-2.5" /> Immutable
+                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20" title={ui("Immutable WhatsApp Integration")}>
+                      <Lock className="w-2.5 h-2.5" /> {ui("Immutable")}
                     </span>
                   </div>
                 </div>
                 <div className="flex justify-between items-center py-1">
-                  <span className="text-[#717785] dark:text-[#94A3B8]">Contact Email</span>
+                  <span className="text-[#717785] dark:text-[#94A3B8]">{ui("Contact Email")}</span>
                   <a
                     href={`mailto:${organization.clientEmail}`}
                     className="text-[#2087FE] dark:text-[#0D79FD] hover:underline flex items-center gap-1"
@@ -182,28 +184,28 @@ export function OrganizationDetailsDrawer({
             <div className="space-y-2.5 p-4 rounded-xl border border-[#ACB9D1] dark:border-[#0e3554] bg-[#FDFEFE] dark:bg-[#062237]">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-[#717785] dark:text-[#94A3B8] flex items-center gap-1.5">
                 <MapPin className="w-3.5 h-3.5 text-[#2087FE] dark:text-[#0D79FD]" />
-                Electoral Scope & Jurisdiction
+                {ui("Electoral Scope & Jurisdiction")}
               </h3>
               <div className="space-y-2 pt-1">
                 <div className="flex justify-between items-center py-1 border-b border-[#ACB9D1]/30 dark:border-[#0e3554]/50">
-                  <span className="text-[#717785] dark:text-[#94A3B8]">Election Type</span>
+                  <span className="text-[#717785] dark:text-[#94A3B8]">{ui("Election Type")}</span>
                   <Badge variant="purple">{organization.electionType}</Badge>
                 </div>
                 <div className="flex justify-between items-center py-1 border-b border-[#ACB9D1]/30 dark:border-[#0e3554]/50">
-                  <span className="text-[#717785] dark:text-[#94A3B8]">Constituency</span>
+                  <span className="text-[#717785] dark:text-[#94A3B8]">{ui("Constituency")}</span>
                   <span className="font-medium text-[#010627] dark:text-[#F5F6F6]">
                     {organization.constituencyName}
                   </span>
                 </div>
                 <div className="flex justify-between items-center py-1 border-b border-[#ACB9D1]/30 dark:border-[#0e3554]/50">
-                  <span className="text-[#717785] dark:text-[#94A3B8]">State / District</span>
+                  <span className="text-[#717785] dark:text-[#94A3B8]">{ui("State / District")}</span>
                   <span className="text-[#010627] dark:text-[#F5F6F6]">
                     {organization.state} • {organization.district}
                   </span>
                 </div>
                 {organization.pollingDate && (
                   <div className="flex justify-between items-center py-1">
-                    <span className="text-[#717785] dark:text-[#94A3B8]">Polling Date</span>
+                    <span className="text-[#717785] dark:text-[#94A3B8]">{ui("Polling Date")}</span>
                     <span className="text-[#010627] dark:text-[#F5F6F6] flex items-center gap-1">
                       <Calendar className="w-3 h-3 text-[#717785] dark:text-[#94A3B8]" />
                       {organization.pollingDate}
@@ -217,11 +219,11 @@ export function OrganizationDetailsDrawer({
             <div className="space-y-2.5 p-4 rounded-xl border border-[#ACB9D1] dark:border-[#0e3554] bg-[#FDFEFE] dark:bg-[#062237]">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-[#717785] dark:text-[#94A3B8] flex items-center gap-1.5">
                 <Users className="w-3.5 h-3.5 text-[#2087FE] dark:text-[#0D79FD]" />
-                Worker Seats & Quota Utilization
+                {ui("Worker Seats & Quota Utilization")}
               </h3>
               <div className="space-y-2 pt-1">
                 <div className="flex justify-between items-center">
-                  <span className="text-[#717785] dark:text-[#94A3B8]">Active Field Workers</span>
+                  <span className="text-[#717785] dark:text-[#94A3B8]">{ui("Active Field Workers")}</span>
                   <span className="font-semibold text-[#010627] dark:text-[#F5F6F6]">
                     {organization.activeWorkersCount} / {organization.maxWorkersLimit}
                   </span>
@@ -239,7 +241,7 @@ export function OrganizationDetailsDrawer({
                   />
                 </div>
                 <p className="text-[11px] text-[#717785] dark:text-[#94A3B8]">
-                  {workerUsagePercent}% of allocated field worker seats currently in active service.
+                  {workerUsagePercent}{ui("% of allocated field worker seats currently in active service.")}
                 </p>
               </div>
             </div>
@@ -248,11 +250,11 @@ export function OrganizationDetailsDrawer({
             <div className="space-y-2.5 p-4 rounded-xl border border-[#ACB9D1] dark:border-[#0e3554] bg-[#FDFEFE] dark:bg-[#062237]">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-[#717785] dark:text-[#94A3B8] flex items-center gap-1.5">
                 <Layers className="w-3.5 h-3.5 text-[#2087FE] dark:text-[#0D79FD]" />
-                Channel Partner & Distributor
+                {ui("Channel Partner & Distributor")}
               </h3>
               <div className="space-y-2 pt-1">
                 <div className="flex justify-between items-center py-1">
-                  <span className="text-[#717785] dark:text-[#94A3B8]">Channel Source</span>
+                  <span className="text-[#717785] dark:text-[#94A3B8]">{ui("Channel Source")}</span>
                   <span className="font-medium text-[#010627] dark:text-[#F5F6F6]">
                     {organization.distributorName ? (
                       <span className="flex items-center gap-1 text-[#2087FE] dark:text-[#0D79FD]">
@@ -266,7 +268,7 @@ export function OrganizationDetailsDrawer({
                 </div>
                 {organization.distributorId && (
                   <div className="flex justify-between items-center py-1 border-t border-[#ACB9D1]/30 dark:border-[#0e3554]/50">
-                    <span className="text-[#717785] dark:text-[#94A3B8]">Distributor ID</span>
+                    <span className="text-[#717785] dark:text-[#94A3B8]">{ui("Distributor ID")}</span>
                     <span className="font-mono text-[#010627] dark:text-[#F5F6F6]">
                       {organization.distributorId}
                     </span>
@@ -278,11 +280,11 @@ export function OrganizationDetailsDrawer({
             {/* 6. Entity Metadata */}
             <div className="p-3 rounded-lg bg-[#F3F8FD] dark:bg-[#072439] border border-[#ACB9D1] dark:border-[#0e3554] text-[11px] text-[#717785] dark:text-[#94A3B8] space-y-1">
               <div className="flex justify-between">
-                <span>Created On</span>
+                <span>{ui("Created On")}</span>
                 <span>{organization.createdAt}</span>
               </div>
               <div className="flex justify-between">
-                <span>Last Updated</span>
+                <span>{ui("Last Updated")}</span>
                 <span>{organization.updatedAt}</span>
               </div>
             </div>
@@ -296,7 +298,7 @@ export function OrganizationDetailsDrawer({
               onClick={() => onChangeStatus(organization)}
               leftIcon={<Shield className="w-3.5 h-3.5" />}
             >
-              Change Status
+              {ui("Change Status")}
             </Button>
             <div className="flex items-center gap-2">
               <Button
@@ -305,10 +307,10 @@ export function OrganizationDetailsDrawer({
                 onClick={() => onEdit(organization)}
                 leftIcon={<Edit2 className="w-3.5 h-3.5" />}
               >
-                Edit Organization
+                {ui("Edit Organization")}
               </Button>
               <Button variant="outline" size="sm" onClick={onClose}>
-                Close
+                {ui("Close")}
               </Button>
             </div>
           </div>

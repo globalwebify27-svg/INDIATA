@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import {
   IndianRupee,
@@ -103,6 +104,7 @@ async function readScopedList<T>(endpoint: string, field: string, signal: AbortS
 }
 
 export default function DistributorEarningsDashboardPage() {
+  const ui = useUiText("distributor");
   const { distributor } = useDistributorAuth();
   const { showToast } = useToast();
 
@@ -236,7 +238,7 @@ export default function DistributorEarningsDashboardPage() {
     if (isRequestingPayout) return;
     const amount = Number(payoutAmount);
     if (!Number.isFinite(amount) || amount <= 0) {
-      showToast("error", "Payout Request Failed", "Enter a valid withdrawal amount.");
+      showToast("error", ui("Payout Request Failed"), ui("Enter a valid withdrawal amount."));
       return;
     }
 
@@ -255,33 +257,33 @@ export default function DistributorEarningsDashboardPage() {
 
       showToast(
         "success",
-        "Payout Request Submitted",
-        `Withdrawal request for ₹ ${response.payout.amount.toLocaleString("en-IN")} submitted to Super Admin Treasury.`,
+        ui("Payout Request Submitted"),
+        ui("Withdrawal request for ₹") + " " + String(response.payout.amount.toLocaleString("en-IN")) + " " + ui("submitted to Super Admin Treasury."),
       );
       setIsPayoutModalOpen(false);
       const ledgerRefreshed = await loadLedgerData().catch(() => false);
       if (!ledgerRefreshed) {
-        showToast("warning", "Ledger Refresh Failed", "The payout request was submitted. Reload the page to see the updated balance.");
+        showToast("warning", ui("Ledger Refresh Failed"), ui("The payout request was submitted. Reload the page to see the updated balance."));
       }
     } catch (error) {
-      showToast("error", "Payout Request Failed", error instanceof Error ? error.message : "Unable to submit the payout request.");
+      showToast("error", ui("Payout Request Failed"), error instanceof Error ? error.message : "Unable to submit the payout request.");
     } finally {
       setIsRequestingPayout(false);
     }
   };
 
   const handleDownloadInvoice = () => {
-    showToast("info", "Download Unavailable", "A verified document is currently unavailable for download.");
+    showToast("info", ui("Download Unavailable"), ui("A verified document is currently unavailable for download."));
   };
 
   return (
     <DistributorLayout
-      title="Price & Earnings Command Center"
-      subtitle="Comprehensive revenue oversight, pricing matrix, candidate commission breakdowns, and transaction settlements."
+      title={ui("Price & Earnings Command Center")}
+      subtitle={ui("Comprehensive revenue oversight, pricing matrix, candidate commission breakdowns, and transaction settlements.")}
     >
       <div className="space-y-6">
         <div role="status" hidden={!ledgerLoading && !ledgerError}>
-          {ledgerLoading ? "Loading earnings…" : "Some earnings records could not be loaded."}
+          {ledgerLoading ? ui("Loading earnings…") : ui("Some earnings records could not be loaded.")}
         </div>
         {/* =================================================================== */}
         {/* TOP HERO KPI OVERVIEW CARDS                                         */}
@@ -290,7 +292,7 @@ export default function DistributorEarningsDashboardPage() {
           {/* Card 1: Gross Franchise Turnover */}
           <div className="p-5 rounded-2xl bg-white dark:bg-[#151E2D] border border-slate-200 dark:border-[#29364A] shadow-xs space-y-2">
             <div className="flex items-center justify-between text-slate-500 dark:text-[#94A3B8]">
-              <span className="text-xs font-semibold">Total Territory Turnover</span>
+              <span className="text-xs font-semibold">{ui("Total Territory Turnover")}</span>
               <Building className="w-4 h-4 text-blue-600 dark:text-blue-400" />
             </div>
             <div className="text-2xl font-black text-slate-900 dark:text-[#F8FAFC] font-tabular">
@@ -299,50 +301,50 @@ export default function DistributorEarningsDashboardPage() {
             <div className="text-[11px] text-slate-500 dark:text-[#94A3B8] flex items-center gap-1">
               <ArrowUpRight className="w-3.5 h-3.5 text-emerald-600" />
               <span className="font-semibold text-emerald-600">{turnoverChange == null ? "—" : `${turnoverChange > 0 ? "+" : ""}${turnoverChange.toFixed(1)}%`}</span>
-              <span>vs previous month</span>
+              <span>{ui("vs previous month")}</span>
             </div>
           </div>
 
           {/* Card 2: Total Commission Earned (20%) */}
           <div className="p-5 rounded-2xl bg-white dark:bg-[#151E2D] border border-blue-200 dark:border-blue-900/50 shadow-xs space-y-2 bg-gradient-to-br from-blue-500/5 to-transparent">
             <div className="flex items-center justify-between text-blue-600 dark:text-blue-400">
-              <span className="text-xs font-semibold">Distributor Share ({commissionRate})</span>
+              <span className="text-xs font-semibold">{ui("Distributor Share (")}{commissionRate})</span>
               <IndianRupee className="w-4 h-4" />
             </div>
             <div className="text-2xl font-black text-blue-600 dark:text-blue-400 font-tabular">
               {formatAmount(ledgerSummary?.totalCommission)}
             </div>
-            <div className="text-[11px] text-blue-600/80 dark:text-blue-400/80 font-bold">Current franchise commission rate</div>
+            <div className="text-[11px] text-blue-600/80 dark:text-blue-400/80 font-bold">{ui("Current franchise commission rate")}</div>
           </div>
 
           {/* Card 3: Disbursed Settled Amount */}
           <div className="p-5 rounded-2xl bg-white dark:bg-[#151E2D] border border-emerald-200 dark:border-emerald-900/50 shadow-xs space-y-2 bg-gradient-to-br from-emerald-500/5 to-transparent">
             <div className="flex items-center justify-between text-emerald-600 dark:text-emerald-400">
-              <span className="text-xs font-semibold">Disbursed / Received</span>
+              <span className="text-xs font-semibold">{ui("Disbursed / Received")}</span>
               <CheckCircle2 className="w-4 h-4" />
             </div>
             <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400 font-tabular">
               {formatAmount(ledgerSummary?.settledPayouts)}
             </div>
-            <div className="text-[11px] text-emerald-600/80 dark:text-emerald-400/80 font-bold">Transferred directly to bank account</div>
+            <div className="text-[11px] text-emerald-600/80 dark:text-emerald-400/80 font-bold">{ui("Transferred directly to bank account")}</div>
           </div>
 
           {/* Card 4: Pending Payout Balance */}
           <div className="p-5 rounded-2xl bg-white dark:bg-[#151E2D] border border-amber-200 dark:border-amber-900/50 shadow-xs space-y-2 bg-gradient-to-br from-amber-500/5 to-transparent">
             <div className="flex items-center justify-between text-amber-600 dark:text-amber-400">
-              <span className="text-xs font-semibold">Available for Payout</span>
+              <span className="text-xs font-semibold">{ui("Available for Payout")}</span>
               <Wallet className="w-4 h-4" />
             </div>
             <div className="text-2xl font-black text-amber-600 dark:text-amber-400 font-tabular">
               {formatAmount(pendingPayoutBalance)}
             </div>
             <div className="flex items-center justify-between pt-1">
-              <span className="text-[10px] text-slate-400 dark:text-[#94A3B8]">{formatAmount(ledgerSummary?.pendingPayouts)} pending payout</span>
+              <span className="text-[10px] text-slate-400 dark:text-[#94A3B8]">{formatAmount(ledgerSummary?.pendingPayouts)} {ui("pending payout")}</span>
               <button
                 onClick={openPayoutModal}
                 className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 dark:text-amber-300 hover:underline cursor-pointer"
               >
-                <span>Request Payout</span>
+                <span>{ui("Request Payout")}</span>
                 <ArrowUpRight className="w-3 h-3" />
               </button>
             </div>
@@ -362,7 +364,7 @@ export default function DistributorEarningsDashboardPage() {
             }`}
           >
             <TrendingUp className="w-3.5 h-3.5" />
-            <span>Overview & Breakdown</span>
+            <span>{ui("Overview & Breakdown")}</span>
           </button>
 
           <button
@@ -374,7 +376,7 @@ export default function DistributorEarningsDashboardPage() {
             }`}
           >
             <Users className="w-3.5 h-3.5" />
-            <span>Earnings by Candidate ({transactions && candidateIdentities ? candidateCount : "—"})</span>
+            <span>{ui("Earnings by Candidate (")}{transactions && candidateIdentities ? candidateCount : "—"})</span>
           </button>
 
           <button
@@ -386,7 +388,7 @@ export default function DistributorEarningsDashboardPage() {
             }`}
           >
             <IndianRupee className="w-3.5 h-3.5" />
-            <span>Commercial Pricing Matrix</span>
+            <span>{ui("Commercial Pricing Matrix")}</span>
           </button>
 
           <button
@@ -398,7 +400,7 @@ export default function DistributorEarningsDashboardPage() {
             }`}
           >
             <Receipt className="w-3.5 h-3.5" />
-            <span>Payouts & Transactions Ledger</span>
+            <span>{ui("Payouts & Transactions Ledger")}</span>
           </button>
         </div>
 
@@ -412,11 +414,11 @@ export default function DistributorEarningsDashboardPage() {
               <div className="p-5 rounded-2xl bg-white dark:bg-[#151E2D] border border-slate-200 dark:border-[#29364A] shadow-xs space-y-4">
                 <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-[#29364A]">
                   <div>
-                    <h3 className="text-sm font-bold text-slate-900 dark:text-[#F8FAFC]">Active Franchise Performance</h3>
-                    <p className="text-xs text-slate-500 dark:text-[#94A3B8]">Completed ledger revenue split by subscription type.</p>
+                    <h3 className="text-sm font-bold text-slate-900 dark:text-[#F8FAFC]">{ui("Active Franchise Performance")}</h3>
+                    <p className="text-xs text-slate-500 dark:text-[#94A3B8]">{ui("Completed ledger revenue split by subscription type.")}</p>
                   </div>
                   <span className="text-xs font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/60 px-2.5 py-1 rounded-lg border border-emerald-200 dark:border-emerald-800">
-                    Territory: {distributor?.territory || "—"}
+                    {ui("Territory:")} {distributor?.territory || "—"}
                   </span>
                 </div>
 
@@ -431,7 +433,7 @@ export default function DistributorEarningsDashboardPage() {
                     return (
                       <div key={group.label}>
                         <div className="flex justify-between text-xs font-semibold mb-1">
-                          <span className="text-slate-700 dark:text-slate-300">{group.label} ({transactions ? `${accounts} Accounts` : "—"})</span>
+                          <span className="text-slate-700 dark:text-slate-300">{ui(group.label)} ({transactions ? `${accounts} Accounts` : "—"})</span>
                           <span className="text-slate-900 dark:text-[#F8FAFC] font-bold font-tabular">{transactions ? `${formatAmount(gross)} (Earned: ${formatAmount(commission)})` : "—"}</span>
                         </div>
                         <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-[#0B101A] overflow-hidden">
@@ -446,18 +448,18 @@ export default function DistributorEarningsDashboardPage() {
               {/* Quick candidate list */}
               <div className="p-5 rounded-2xl bg-white dark:bg-[#151E2D] border border-slate-200 dark:border-[#29364A] shadow-xs space-y-3">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-[#F8FAFC]">Recent Candidate Earnings</h3>
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-[#F8FAFC]">{ui("Recent Candidate Earnings")}</h3>
                   <button
                     onClick={() => setActiveTab("candidates")}
                     className="text-xs font-bold text-blue-600 dark:text-[#2087FE] hover:underline"
                   >
-                    View All &rarr;
+                    {ui("View All →")}
                   </button>
                 </div>
 
                 <div className="divide-y divide-slate-100 dark:divide-[#29364A]">
                   {transactions && candidateIdentities && candidateEarnings.length === 0 && (
-                    <p className="text-xs text-slate-500 dark:text-[#94A3B8]">No candidate earnings recorded.</p>
+                    <p className="text-xs text-slate-500 dark:text-[#94A3B8]">{ui("No candidate earnings recorded.")}</p>
                   )}
                   {recentCandidateEarnings.map((c) => (
                     <div key={c.id} className="py-3 flex items-center justify-between text-xs">
@@ -484,34 +486,34 @@ export default function DistributorEarningsDashboardPage() {
             {/* Right 1 Col: Payout Information & Bank Vitals */}
             <div className="space-y-6">
         <div role="status" hidden={!ledgerLoading && !ledgerError}>
-          {ledgerLoading ? "Loading earnings…" : "Some earnings records could not be loaded."}
+          {ledgerLoading ? ui("Loading earnings…") : ui("Some earnings records could not be loaded.")}
         </div>
               <div className="p-5 rounded-2xl bg-white dark:bg-[#151E2D] border border-slate-200 dark:border-[#29364A] shadow-xs space-y-4">
                 <div className="flex items-center gap-2 pb-2 border-b border-slate-100 dark:border-[#29364A]">
                   <CreditCard className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-[#F8FAFC]">Franchise Bank Settlement</h3>
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-[#F8FAFC]">{ui("Franchise Bank Settlement")}</h3>
                 </div>
 
                 <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#1B2638] border border-slate-200 dark:border-[#29364A] text-xs space-y-2">
                   <div className="flex justify-between">
-                    <span className="text-slate-500 dark:text-[#94A3B8]">Bank Name:</span>
+                    <span className="text-slate-500 dark:text-[#94A3B8]">{ui("Bank Name:")}</span>
                     <span className="font-bold text-slate-900 dark:text-[#F8FAFC]">{bankDetails?.bankName || "—"}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-slate-500 dark:text-[#94A3B8]">Account No:</span>
+                    <span className="text-slate-500 dark:text-[#94A3B8]">{ui("Account No:")}</span>
                     <span className="font-mono font-bold text-slate-900 dark:text-[#F8FAFC]">{maskedAccount}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-slate-500 dark:text-[#94A3B8]">IFSC Code:</span>
+                    <span className="text-slate-500 dark:text-[#94A3B8]">{ui("IFSC Code:")}</span>
                     <span className="font-mono font-bold text-slate-900 dark:text-[#F8FAFC]">{bankDetails?.bankIfsc || "—"}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-slate-500 dark:text-[#94A3B8]">Beneficiary:</span>
+                    <span className="text-slate-500 dark:text-[#94A3B8]">{ui("Beneficiary:")}</span>
                     <span className="font-bold text-slate-900 dark:text-[#F8FAFC]">{bankDetails?.bankAccountName || "—"}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-slate-500 dark:text-[#94A3B8]">Settlement Cycle:</span>
-                    <span className="font-bold text-blue-600 dark:text-blue-400">1st & 15th of Every Month</span>
+                    <span className="text-slate-500 dark:text-[#94A3B8]">{ui("Settlement Cycle:")}</span>
+                    <span className="font-bold text-blue-600 dark:text-blue-400">{ui("1st & 15th of Every Month")}</span>
                   </div>
                 </div>
 
@@ -520,7 +522,7 @@ export default function DistributorEarningsDashboardPage() {
                   className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs transition-colors cursor-pointer flex items-center justify-center gap-1.5"
                 >
                   <Wallet className="w-4 h-4" />
-                  <span>Request Instant Payout ({formatAmount(pendingPayoutBalance)})</span>
+                  <span>{ui("Request Instant Payout (")}{formatAmount(pendingPayoutBalance)})</span>
                 </button>
               </div>
 
@@ -528,10 +530,10 @@ export default function DistributorEarningsDashboardPage() {
               <div className="p-4 rounded-2xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/60 text-xs space-y-2">
                 <div className="flex items-center gap-1.5 font-bold text-blue-900 dark:text-blue-200">
                   <ShieldCheck className="w-4 h-4 text-[#2087FE]" />
-                  <span>Franchise Commercial Guarantee</span>
+                  <span>{ui("Franchise Commercial Guarantee")}</span>
                 </div>
                 <p className="text-slate-600 dark:text-slate-300 text-[11px] leading-relaxed">
-                  Every candidate account provisioned in your allocated territory is subject to your franchise commission rate. Commission is credited upon Super Admin clearance.
+                  {ui("Every candidate account provisioned in your allocated territory is subject to your franchise commission rate. Commission is credited upon Super Admin clearance.")}
                 </p>
               </div>
             </div>
@@ -545,15 +547,15 @@ export default function DistributorEarningsDashboardPage() {
           <div className="p-5 rounded-2xl bg-white dark:bg-[#151E2D] border border-slate-200 dark:border-[#29364A] shadow-xs space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-[#29364A]">
               <div>
-                <h3 className="text-sm font-bold text-slate-900 dark:text-[#F8FAFC]">Earnings by Candidate Account</h3>
-                <p className="text-xs text-slate-500 dark:text-[#94A3B8]">Granular accounting of gross license revenue and net distributor commission per candidate.</p>
+                <h3 className="text-sm font-bold text-slate-900 dark:text-[#F8FAFC]">{ui("Earnings by Candidate Account")}</h3>
+                <p className="text-xs text-slate-500 dark:text-[#94A3B8]">{ui("Granular accounting of gross license revenue and net distributor commission per candidate.")}</p>
               </div>
 
               <div className="relative">
                 <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
-                  placeholder="Search candidate or constituency..."
+                  placeholder={ui("Search candidate or constituency...")}
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   className="pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-xs text-slate-900 dark:text-[#F8FAFC] placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-blue-500 w-56 sm:w-64"
@@ -565,19 +567,19 @@ export default function DistributorEarningsDashboardPage() {
               <table className="candidate-table dark-theme-table w-full text-left text-xs">
                 <thead className="bg-slate-50 dark:bg-[#111A28] text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-[#94A3B8] border-b border-slate-200 dark:border-[#29364A]">
                   <tr>
-                    <th className="py-3 px-3.5">Candidate / Code</th>
-                    <th className="py-3 px-3.5">Constituency</th>
-                    <th className="py-3 px-3.5">Package Enrolled</th>
-                    <th className="py-3 px-3.5">Transaction Date</th>
-                    <th className="py-3 px-3.5">Gross Billing</th>
-                    <th className="py-3 px-3.5">Commission</th>
-                    <th className="py-3 px-3.5 text-right">Transaction Status</th>
+                    <th className="py-3 px-3.5">{ui("Candidate / Code")}</th>
+                    <th className="py-3 px-3.5">{ui("Constituency")}</th>
+                    <th className="py-3 px-3.5">{ui("Package Enrolled")}</th>
+                    <th className="py-3 px-3.5">{ui("Transaction Date")}</th>
+                    <th className="py-3 px-3.5">{ui("Gross Billing")}</th>
+                    <th className="py-3 px-3.5">{ui("Commission")}</th>
+                    <th className="py-3 px-3.5 text-right">{ui("Transaction Status")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-transparent">
                   {transactions && candidateIdentities && filteredCandidateEarnings.length === 0 && (
                     <tr><td colSpan={7} className="text-xs text-slate-500 dark:text-[#94A3B8] px-4 py-3">
-                      {candidateEarnings.length ? "No matching candidate earnings." : "No candidate earnings recorded."}
+                      {candidateEarnings.length ? ui("No matching candidate earnings.") : ui("No candidate earnings recorded.")}
                     </td></tr>
                   )}
                   {filteredCandidateEarnings.map((c) => (
@@ -626,90 +628,90 @@ export default function DistributorEarningsDashboardPage() {
         {activeTab === "pricing" && (
           <div className="p-5 rounded-2xl bg-white dark:bg-[#151E2D] border border-slate-200 dark:border-[#29364A] shadow-xs space-y-4">
             <div className="pb-3 border-b border-slate-100 dark:border-[#29364A]">
-              <h3 className="text-sm font-bold text-slate-900 dark:text-[#F8FAFC]">Commercial Pricing & Margins Schedule</h3>
-              <p className="text-xs text-slate-500 dark:text-[#94A3B8]">Reference purchase prices, suggested retail prices, and example margins per package.</p>
+              <h3 className="text-sm font-bold text-slate-900 dark:text-[#F8FAFC]">{ui("Commercial Pricing & Margins Schedule")}</h3>
+              <p className="text-xs text-slate-500 dark:text-[#94A3B8]">{ui("Reference purchase prices, suggested retail prices, and example margins per package.")}</p>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
               {/* Plan 1 */}
               <div className="p-4 rounded-2xl border-2 border-blue-500/40 bg-white dark:bg-[#151E2D] shadow-sm space-y-3 relative">
                 <span className="absolute top-3 right-3 text-[10px] font-extrabold uppercase bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 px-2 py-0.5 rounded">
-                  Most Popular
+                  {ui("Most Popular")}
                 </span>
-                <div className="text-xs font-bold text-slate-500 dark:text-slate-400">PLAN-EL-AI</div>
-                <h4 className="text-base font-black text-slate-900 dark:text-[#F8FAFC] leading-tight">Election Module with AI Mode</h4>
+                <div className="text-xs font-bold text-slate-500 dark:text-slate-400">{ui("PLAN-EL-AI")}</div>
+                <h4 className="text-base font-black text-slate-900 dark:text-[#F8FAFC] leading-tight">{ui("Election Module with AI Mode")}</h4>
                 <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0B101A] border border-slate-200/60 dark:border-[#29364A] space-y-1.5 text-xs">
                   <div className="flex justify-between">
-                    <span className="text-slate-500 dark:text-[#94A3B8]">Client Retail:</span>
+                    <span className="text-slate-500 dark:text-[#94A3B8]">{ui("Client Retail:")}</span>
                     <span className="font-bold text-slate-900 dark:text-[#F8FAFC]">₹ 1,50,000</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-slate-500 dark:text-[#94A3B8]">Distributor Base:</span>
+                    <span className="text-slate-500 dark:text-[#94A3B8]">{ui("Distributor Base:")}</span>
                     <span className="font-bold text-slate-900 dark:text-[#F8FAFC]">₹ 1,20,000</span>
                   </div>
                   <div className="flex justify-between pt-1 border-t border-slate-200 dark:border-[#29364A] font-bold text-emerald-600 dark:text-emerald-400">
-                    <span>Net Margin (20%):</span>
-                    <span>₹ 30,000 / account</span>
+                    <span>{ui("Net Margin (20%):")}</span>
+                    <span>{ui("₹ 30,000 / account")}</span>
                   </div>
                 </div>
               </div>
 
               {/* Plan 2 */}
               <div className="p-4 rounded-2xl border border-slate-200 dark:border-[#29364A] bg-white dark:bg-[#151E2D] shadow-xs space-y-3">
-                <div className="text-xs font-bold text-slate-500 dark:text-slate-400">PLAN-EL-STD</div>
-                <h4 className="text-base font-black text-slate-900 dark:text-[#F8FAFC] leading-tight">Election Module Standard</h4>
+                <div className="text-xs font-bold text-slate-500 dark:text-slate-400">{ui("PLAN-EL-STD")}</div>
+                <h4 className="text-base font-black text-slate-900 dark:text-[#F8FAFC] leading-tight">{ui("Election Module Standard")}</h4>
                 <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0B101A] border border-slate-200/60 dark:border-[#29364A] space-y-1.5 text-xs">
                   <div className="flex justify-between">
-                    <span className="text-slate-500 dark:text-[#94A3B8]">Client Retail:</span>
+                    <span className="text-slate-500 dark:text-[#94A3B8]">{ui("Client Retail:")}</span>
                     <span className="font-bold text-slate-900 dark:text-[#F8FAFC]">₹ 95,000</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-slate-500 dark:text-[#94A3B8]">Distributor Base:</span>
+                    <span className="text-slate-500 dark:text-[#94A3B8]">{ui("Distributor Base:")}</span>
                     <span className="font-bold text-slate-900 dark:text-[#F8FAFC]">₹ 76,000</span>
                   </div>
                   <div className="flex justify-between pt-1 border-t border-slate-200 dark:border-[#29364A] font-bold text-emerald-600 dark:text-emerald-400">
-                    <span>Net Margin (20%):</span>
-                    <span>₹ 19,000 / account</span>
+                    <span>{ui("Net Margin (20%):")}</span>
+                    <span>{ui("₹ 19,000 / account")}</span>
                   </div>
                 </div>
               </div>
 
               {/* Plan 3 */}
               <div className="p-4 rounded-2xl border border-slate-200 dark:border-[#29364A] bg-white dark:bg-[#151E2D] shadow-xs space-y-3">
-                <div className="text-xs font-bold text-slate-500 dark:text-slate-400">PLAN-OFF-12M</div>
-                <h4 className="text-base font-black text-slate-900 dark:text-[#F8FAFC] leading-tight">Constituency Office 12-Month</h4>
+                <div className="text-xs font-bold text-slate-500 dark:text-slate-400">{ui("PLAN-OFF-12M")}</div>
+                <h4 className="text-base font-black text-slate-900 dark:text-[#F8FAFC] leading-tight">{ui("Constituency Office 12-Month")}</h4>
                 <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0B101A] border border-slate-200/60 dark:border-[#29364A] space-y-1.5 text-xs">
                   <div className="flex justify-between">
-                    <span className="text-slate-500 dark:text-[#94A3B8]">Client Retail:</span>
+                    <span className="text-slate-500 dark:text-[#94A3B8]">{ui("Client Retail:")}</span>
                     <span className="font-bold text-slate-900 dark:text-[#F8FAFC]">₹ 1,20,000</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-slate-500 dark:text-[#94A3B8]">Distributor Base:</span>
+                    <span className="text-slate-500 dark:text-[#94A3B8]">{ui("Distributor Base:")}</span>
                     <span className="font-bold text-slate-900 dark:text-[#F8FAFC]">₹ 96,000</span>
                   </div>
                   <div className="flex justify-between pt-1 border-t border-slate-200 dark:border-[#29364A] font-bold text-emerald-600 dark:text-emerald-400">
-                    <span>Net Margin (20%):</span>
-                    <span>₹ 24,000 / account</span>
+                    <span>{ui("Net Margin (20%):")}</span>
+                    <span>{ui("₹ 24,000 / account")}</span>
                   </div>
                 </div>
               </div>
 
               {/* Plan 4 */}
               <div className="p-4 rounded-2xl border border-slate-200 dark:border-[#29364A] bg-white dark:bg-[#151E2D] shadow-xs space-y-3">
-                <div className="text-xs font-bold text-slate-500 dark:text-slate-400">PLAN-OFF-6M</div>
-                <h4 className="text-base font-black text-slate-900 dark:text-[#F8FAFC] leading-tight">Constituency Office 6-Month</h4>
+                <div className="text-xs font-bold text-slate-500 dark:text-slate-400">{ui("PLAN-OFF-6M")}</div>
+                <h4 className="text-base font-black text-slate-900 dark:text-[#F8FAFC] leading-tight">{ui("Constituency Office 6-Month")}</h4>
                 <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0B101A] border border-slate-200/60 dark:border-[#29364A] space-y-1.5 text-xs">
                   <div className="flex justify-between">
-                    <span className="text-slate-500 dark:text-[#94A3B8]">Client Retail:</span>
+                    <span className="text-slate-500 dark:text-[#94A3B8]">{ui("Client Retail:")}</span>
                     <span className="font-bold text-slate-900 dark:text-[#F8FAFC]">₹ 40,000</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-slate-500 dark:text-[#94A3B8]">Distributor Base:</span>
+                    <span className="text-slate-500 dark:text-[#94A3B8]">{ui("Distributor Base:")}</span>
                     <span className="font-bold text-slate-900 dark:text-[#F8FAFC]">₹ 32,000</span>
                   </div>
                   <div className="flex justify-between pt-1 border-t border-slate-200 dark:border-[#29364A] font-bold text-emerald-600 dark:text-emerald-400">
-                    <span>Net Margin (20%):</span>
-                    <span>₹ 8,000 / account</span>
+                    <span>{ui("Net Margin (20%):")}</span>
+                    <span>{ui("₹ 8,000 / account")}</span>
                   </div>
                 </div>
               </div>
@@ -724,8 +726,8 @@ export default function DistributorEarningsDashboardPage() {
           <div className="p-5 rounded-2xl bg-white dark:bg-[#151E2D] border border-slate-200 dark:border-[#29364A] shadow-xs space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-[#29364A]">
               <div>
-                <h3 className="text-sm font-bold text-slate-900 dark:text-[#F8FAFC]">Financial Transactions & Payouts Ledger</h3>
-                <p className="text-xs text-slate-500 dark:text-[#94A3B8]">Recorded ledger transactions, payout requests, and UTR tracking numbers.</p>
+                <h3 className="text-sm font-bold text-slate-900 dark:text-[#F8FAFC]">{ui("Financial Transactions & Payouts Ledger")}</h3>
+                <p className="text-xs text-slate-500 dark:text-[#94A3B8]">{ui("Recorded ledger transactions, payout requests, and UTR tracking numbers.")}</p>
               </div>
 
               <button
@@ -733,7 +735,7 @@ export default function DistributorEarningsDashboardPage() {
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-[#3E4F68] bg-white dark:bg-[#243247] text-xs font-semibold text-slate-700 dark:text-[#F8FAFC] hover:bg-slate-50 dark:hover:bg-[#1B2638] cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5 text-slate-500 dark:text-[#94A3B8]" />
-                <span>Export Statement (PDF)</span>
+                <span>{ui("Export Statement (PDF)")}</span>
               </button>
             </div>
 
@@ -741,19 +743,19 @@ export default function DistributorEarningsDashboardPage() {
               <table className="w-full text-left text-xs candidate-table dark-theme-table">
                 <thead className="bg-slate-50 dark:bg-[#111A28] text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-[#94A3B8] border-b border-slate-200 dark:border-[#29364A]">
                   <tr>
-                    <th className="py-3 px-3.5">Txn Reference</th>
-                    <th className="py-3 px-3.5">Date</th>
-                    <th className="py-3 px-3.5">Description</th>
-                    <th className="py-3 px-3.5">Method & UTR</th>
-                    <th className="py-3 px-3.5">Commission / Payout Amount</th>
-                    <th className="py-3 px-3.5">Status</th>
-                    <th className="py-3 px-3.5 text-right">Receipt</th>
+                    <th className="py-3 px-3.5">{ui("Txn Reference")}</th>
+                    <th className="py-3 px-3.5">{ui("Date")}</th>
+                    <th className="py-3 px-3.5">{ui("Description")}</th>
+                    <th className="py-3 px-3.5">{ui("Method & UTR")}</th>
+                    <th className="py-3 px-3.5">{ui("Commission / Payout Amount")}</th>
+                    <th className="py-3 px-3.5">{ui("Status")}</th>
+                    <th className="py-3 px-3.5 text-right">{ui("Receipt")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-white/[0.18]">
                   {transactions && payouts && ledgerRows.length === 0 && (
                     <tr><td colSpan={7} className="text-xs text-slate-500 dark:text-[#94A3B8] px-4 py-3">
-                      No transactions or payouts recorded.
+                      {ui("No transactions or payouts recorded.")}
                     </td></tr>
                   )}
                   {ledgerRows.map((txn) => (
@@ -788,7 +790,7 @@ export default function DistributorEarningsDashboardPage() {
                           type="button"
                           onClick={handleDownloadInvoice}
                           className="p-1 hover:bg-slate-100 dark:hover:bg-[#243247] rounded-lg text-slate-500 dark:text-[#94A3B8] hover:text-blue-600 dark:hover:text-[#38BDF8] cursor-pointer"
-                          title="Download Receipt"
+                          title={ui("Download Receipt")}
                         >
                           <Download className="w-4 h-4" />
                         </button>
@@ -813,27 +815,27 @@ export default function DistributorEarningsDashboardPage() {
             </div>
 
             <div className="space-y-1">
-              <h3 className="text-base font-bold text-slate-900 dark:text-[#F8FAFC]">Request Commission Payout</h3>
+              <h3 className="text-base font-bold text-slate-900 dark:text-[#F8FAFC]">{ui("Request Commission Payout")}</h3>
               <p className="text-xs text-slate-500 dark:text-[#94A3B8]">
-                Eligible funds will be transferred to your verified franchise bank account
+                {ui("Eligible funds will be transferred to your verified franchise bank account")}
                 {bankDetails?.bankName && maskedAccount !== "—" ? ` (${bankDetails.bankName} ${maskedAccount})` : ""}.
               </p>
             </div>
 
             <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0B101A] border border-slate-200 dark:border-[#29364A] text-xs space-y-1.5">
               <div className="flex justify-between">
-                <span className="text-slate-500 dark:text-[#94A3B8]">Available Balance:</span>
+                <span className="text-slate-500 dark:text-[#94A3B8]">{ui("Available Balance:")}</span>
                 <span className="font-bold text-emerald-600 font-tabular">{formatAmount(pendingPayoutBalance)}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-500 dark:text-[#94A3B8]">Transfer Time:</span>
-                <span className="font-bold text-slate-900 dark:text-[#F8FAFC]">Same-day RTGS / NEFT</span>
+                <span className="text-slate-500 dark:text-[#94A3B8]">{ui("Transfer Time:")}</span>
+                <span className="font-bold text-slate-900 dark:text-[#F8FAFC]">{ui("Same-day RTGS / NEFT")}</span>
               </div>
             </div>
 
             <div className="space-y-1.5">
               <label className="block text-[11px] font-bold text-slate-700 dark:text-white">
-                Withdrawal Amount (₹)
+                {ui("Withdrawal Amount (₹)")}
               </label>
               <input
                 type="number"
@@ -850,7 +852,7 @@ export default function DistributorEarningsDashboardPage() {
                 onClick={() => setIsPayoutModalOpen(false)}
                 className="px-4 py-2 rounded-xl border border-slate-200 dark:border-[#3E4F68] bg-white dark:bg-[#243247] hover:bg-slate-50 dark:hover:bg-[#1B2638] text-slate-700 dark:text-[#F8FAFC] text-xs font-semibold cursor-pointer"
               >
-                Cancel
+                {ui("Cancel")}
               </button>
               <button
                 type="button"
@@ -859,7 +861,7 @@ export default function DistributorEarningsDashboardPage() {
                 aria-busy={isRequestingPayout}
                 className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs cursor-pointer"
               >
-                Confirm Withdrawal
+                {ui("Confirm Withdrawal")}
               </button>
             </div>
           </div>

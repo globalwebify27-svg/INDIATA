@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import {
@@ -270,6 +271,7 @@ export const SEED_TEMPLATES: TemplateItem[] = [
 ];
 
 export function CampaignControlView() {
+  const ui = useUiText("candidateDashboard");
   const { showToast } = useToast();
 
   // Navigation Tabs (preserve sub-view state independently per channel)
@@ -480,8 +482,8 @@ export function CampaignControlView() {
     }
     showToast(
       "info",
-      "Campaign Updated",
-      `Campaign ${nextStatus === "RUNNING" ? "resumed" : "paused"} successfully.`
+      ui("Campaign Updated"),
+      ui("Campaign") + " " + String(nextStatus === "RUNNING" ? "resumed" : "paused") + " " + ui("successfully.")
     );
   };
 
@@ -531,8 +533,8 @@ export function CampaignControlView() {
 
     showToast(
       "success",
-      "Campaign Launched",
-      `Campaign "${newCamp.name}" queued for multi-channel dispatch.`
+      ui("Campaign Launched"),
+      ui("Campaign \"") + String(newCamp.name) + ui("\" queued for multi-channel dispatch.")
     );
   };
 
@@ -543,19 +545,19 @@ export function CampaignControlView() {
         <div>
           <div className="flex items-center gap-2 mb-1 flex-wrap">
             <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-              Outreach & Communication
+              {ui("Outreach & Communication")}
             </span>
             <span className="text-slate-300">/</span>
-            <span className="text-xs font-bold text-blue-600">Campaign Control Centre</span>
+            <span className="text-xs font-bold text-blue-600">{ui("Campaign Control Centre")}</span>
             <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200 ml-1">
-              215 - Kasba Peth
+              {ui("215 - Kasba Peth")}
             </span>
           </div>
           <h1 className="text-2xl font-black text-slate-900 tracking-tight">
-            Multi-Channel Communication Management
+            {ui("Multi-Channel Communication Management")}
           </h1>
           <p className="text-xs text-slate-500 mt-1 max-w-3xl leading-relaxed">
-            Execute and monitor WhatsApp blasts, SMS broadcasts, AI Voice outbound calls, and automated trigger sequences with end-to-end delivery verification.
+            {ui("Execute and monitor WhatsApp blasts, SMS broadcasts, AI Voice outbound calls, and automated trigger sequences with end-to-end delivery verification.")}
           </p>
         </div>
 
@@ -573,7 +575,7 @@ export function CampaignControlView() {
               className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200 transition cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5 text-blue-600" />
-              <span>+ Request Quota</span>
+              <span>{ui("+ Request Quota")}</span>
             </button>
 
             {/* Generate Campaign Primary Button */}
@@ -586,7 +588,7 @@ export function CampaignControlView() {
               className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 shadow-sm transition cursor-pointer"
             >
               <Plus className="w-4 h-4" />
-              <span>+ Generate Campaign</span>
+              <span>{ui("+ Generate Campaign")}</span>
             </button>
           </div>
 
@@ -596,7 +598,7 @@ export function CampaignControlView() {
             className="flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 shadow-2xs transition cursor-pointer"
           >
             <MapPin className="w-3.5 h-3.5 text-indigo-600" />
-            <span>Geo Fencing campaign</span>
+            <span>{ui("Geo Fencing campaign")}</span>
           </Link>
         </div>
       </div>
@@ -613,7 +615,7 @@ export function CampaignControlView() {
           }`}
         >
           <TrendingUp className="w-4 h-4 shrink-0" />
-          <span className="truncate">Campaign Dashboard</span>
+          <span className="truncate">{ui("Campaign Dashboard")}</span>
         </button>
 
         <button
@@ -627,7 +629,7 @@ export function CampaignControlView() {
         >
           <MessageSquare className="w-4 h-4 shrink-0" />
           <span className="truncate">
-            WhatsApp &ndash; {credits.whatsapp.toLocaleString()} Credits
+            {ui("WhatsApp –")} {credits.whatsapp.toLocaleString()} {ui("Credits")}
           </span>
         </button>
 
@@ -642,7 +644,7 @@ export function CampaignControlView() {
         >
           <Mail className="w-4 h-4 shrink-0" />
           <span className="truncate">
-            SMS &ndash; {credits.sms.toLocaleString()} Credits
+            {ui("SMS –")} {credits.sms.toLocaleString()} {ui("Credits")}
           </span>
         </button>
 
@@ -657,7 +659,7 @@ export function CampaignControlView() {
         >
           <Headphones className="w-4 h-4 shrink-0 text-purple-500" />
           <span className="truncate">
-            AI Voice &ndash; {credits.voice.toLocaleString()} Credits
+            {ui("AI Voice –")} {credits.voice.toLocaleString()} {ui("Credits")}
           </span>
         </button>
 
@@ -671,7 +673,7 @@ export function CampaignControlView() {
           }`}
         >
           <CreditCard className="w-4 h-4 shrink-0 text-amber-500" />
-          <span className="truncate">Recharge &amp; Billing</span>
+          <span className="truncate">{ui("Recharge & Billing")}</span>
         </button>
       </div>
 
@@ -682,35 +684,35 @@ export function CampaignControlView() {
           <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
             <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs">
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                Total Campaigns
+                {ui("Total Campaigns")}
               </span>
               <div className="text-xl font-black text-slate-900 mt-1">{stats.total}</div>
             </div>
 
             <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs">
               <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600 block">
-                Active Live
+                {ui("Active Live")}
               </span>
               <div className="text-xl font-black text-blue-600 mt-1">{stats.active}</div>
             </div>
 
             <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs">
               <span className="text-[10px] font-bold uppercase tracking-wider text-purple-600 block">
-                Scheduled
+                {ui("Scheduled")}
               </span>
               <div className="text-xl font-black text-purple-600 mt-1">{stats.scheduled}</div>
             </div>
 
             <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs">
               <span className="text-[10px] font-bold uppercase tracking-wider text-blue-700 block">
-                Completed
+                {ui("Completed")}
               </span>
               <div className="text-xl font-black text-blue-700 mt-1">{stats.completed}</div>
             </div>
 
             <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs">
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                Total Sent
+                {ui("Total Sent")}
               </span>
               <div className="text-xl font-black text-slate-900 mt-1">
                 {stats.totalSent.toLocaleString()}
@@ -719,7 +721,7 @@ export function CampaignControlView() {
 
             <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs">
               <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600 block">
-                Calls Made
+                {ui("Calls Made")}
               </span>
               <div className="text-xl font-black text-blue-600 mt-1">
                 {stats.callsMade.toLocaleString()}
@@ -728,14 +730,14 @@ export function CampaignControlView() {
 
             <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs">
               <span className="text-[10px] font-bold uppercase tracking-wider text-rose-600 block">
-                Failed Comms
+                {ui("Failed Comms")}
               </span>
               <div className="text-xl font-black text-rose-600 mt-1">{stats.failedComms}</div>
             </div>
 
             <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs">
               <span className="text-[10px] font-bold uppercase tracking-wider text-amber-600 block">
-                Avail Credits
+                {ui("Avail Credits")}
               </span>
               <div className="text-xl font-black text-amber-600 mt-1">{stats.availCredits}</div>
             </div>
@@ -752,36 +754,36 @@ export function CampaignControlView() {
                       <MessageSquare className="w-4 h-4" />
                     </div>
                     <div>
-                      <h3 className="font-bold text-sm text-slate-900 dark:text-white">WhatsApp Business API</h3>
-                      <span className="text-[10px] text-blue-600 dark:text-blue-400 font-bold">Meta Cloud Verified</span>
+                      <h3 className="font-bold text-sm text-slate-900 dark:text-white">{ui("WhatsApp Business API")}</h3>
+                      <span className="text-[10px] text-blue-600 dark:text-blue-400 font-bold">{ui("Meta Cloud Verified")}</span>
                     </div>
                   </div>
                   <span className="text-xs font-mono font-bold text-slate-700 dark:text-slate-300">
-                    {credits.whatsapp.toLocaleString()} Credits
+                    {credits.whatsapp.toLocaleString()} {ui("Credits")}
                   </span>
                 </div>
 
                 <div className="grid grid-cols-4 gap-2 text-center text-xs py-2 bg-slate-50 dark:bg-[#0B101A] rounded-xl my-3 border border-slate-100 dark:border-[#29364A]">
                   <div>
-                    <span className="text-[10px] uppercase font-bold text-slate-400 dark:text-[#94A3B8] block">Sent</span>
+                    <span className="text-[10px] uppercase font-bold text-slate-400 dark:text-[#94A3B8] block">{ui("Sent")}</span>
                     <span className="font-bold text-slate-900 dark:text-white">
                       {channelStats.whatsapp.sent.toLocaleString()}
                     </span>
                   </div>
                   <div>
-                    <span className="text-[10px] uppercase font-bold text-blue-600 dark:text-blue-400 block">Delivered</span>
+                    <span className="text-[10px] uppercase font-bold text-blue-600 dark:text-blue-400 block">{ui("Delivered")}</span>
                     <span className="font-bold text-blue-600 dark:text-blue-400">
                       {channelStats.whatsapp.delivered.toLocaleString()}
                     </span>
                   </div>
                   <div>
-                    <span className="text-[10px] uppercase font-bold text-blue-700 dark:text-blue-300 block">Read</span>
+                    <span className="text-[10px] uppercase font-bold text-blue-700 dark:text-blue-300 block">{ui("Read")}</span>
                     <span className="font-bold text-blue-700 dark:text-blue-300">
                       {channelStats.whatsapp.read.toLocaleString()}
                     </span>
                   </div>
                   <div>
-                    <span className="text-[10px] uppercase font-bold text-rose-600 dark:text-rose-400 block">Failed</span>
+                    <span className="text-[10px] uppercase font-bold text-rose-600 dark:text-rose-400 block">{ui("Failed")}</span>
                     <span className="font-bold text-rose-600 dark:text-rose-400">{channelStats.whatsapp.failed}</span>
                   </div>
                 </div>
@@ -795,7 +797,7 @@ export function CampaignControlView() {
                 }}
                 className="w-full mt-2 py-2 rounded-xl text-xs font-bold text-blue-700 dark:text-white bg-blue-50 dark:bg-blue-600 hover:bg-blue-100 dark:hover:bg-blue-500 border border-blue-200 dark:border-blue-500 transition flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
               >
-                <span>Open WhatsApp Dashboard</span>
+                <span>{ui("Open WhatsApp Dashboard")}</span>
                 <ChevronRight className="w-3.5 h-3.5" />
               </button>
             </div>
@@ -809,34 +811,34 @@ export function CampaignControlView() {
                       <Mail className="w-4 h-4" />
                     </div>
                     <div>
-                      <h3 className="font-bold text-sm text-slate-900 dark:text-white">DLT Transactional SMS</h3>
-                      <span className="text-[10px] text-blue-600 dark:text-blue-400 font-bold">TRAI DLT Registered Header</span>
+                      <h3 className="font-bold text-sm text-slate-900 dark:text-white">{ui("DLT Transactional SMS")}</h3>
+                      <span className="text-[10px] text-blue-600 dark:text-blue-400 font-bold">{ui("TRAI DLT Registered Header")}</span>
                     </div>
                   </div>
                   <span className="text-xs font-mono font-bold text-slate-700 dark:text-slate-300">
-                    {credits.sms.toLocaleString()} Credits
+                    {credits.sms.toLocaleString()} {ui("Credits")}
                   </span>
                 </div>
 
                 <div className="grid grid-cols-4 gap-2 text-center text-xs py-2 bg-slate-50 dark:bg-[#0B101A] rounded-xl my-3 border border-slate-100 dark:border-[#29364A]">
                   <div>
-                    <span className="text-[10px] uppercase font-bold text-slate-400 dark:text-[#94A3B8] block">Sent</span>
+                    <span className="text-[10px] uppercase font-bold text-slate-400 dark:text-[#94A3B8] block">{ui("Sent")}</span>
                     <span className="font-bold text-slate-900 dark:text-white">
                       {channelStats.sms.sent.toLocaleString()}
                     </span>
                   </div>
                   <div>
-                    <span className="text-[10px] uppercase font-bold text-blue-600 dark:text-blue-400 block">Delivered</span>
+                    <span className="text-[10px] uppercase font-bold text-blue-600 dark:text-blue-400 block">{ui("Delivered")}</span>
                     <span className="font-bold text-blue-600 dark:text-blue-400">
                       {channelStats.sms.delivered.toLocaleString()}
                     </span>
                   </div>
                   <div>
-                    <span className="text-[10px] uppercase font-bold text-slate-400 dark:text-[#94A3B8] block">Segments</span>
+                    <span className="text-[10px] uppercase font-bold text-slate-400 dark:text-[#94A3B8] block">{ui("Segments")}</span>
                     <span className="font-bold text-slate-900 dark:text-white">{channelStats.sms.segments}</span>
                   </div>
                   <div>
-                    <span className="text-[10px] uppercase font-bold text-rose-600 dark:text-rose-400 block">Failed</span>
+                    <span className="text-[10px] uppercase font-bold text-rose-600 dark:text-rose-400 block">{ui("Failed")}</span>
                     <span className="font-bold text-rose-600 dark:text-rose-400">{channelStats.sms.failed}</span>
                   </div>
                 </div>
@@ -850,7 +852,7 @@ export function CampaignControlView() {
                 }}
                 className="w-full mt-2 py-2 rounded-xl text-xs font-bold text-blue-700 dark:text-white bg-blue-50 dark:bg-blue-600 hover:bg-blue-100 dark:hover:bg-blue-500 border border-blue-200 dark:border-blue-500 transition flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
               >
-                <span>Open SMS Dashboard</span>
+                <span>{ui("Open SMS Dashboard")}</span>
                 <ChevronRight className="w-3.5 h-3.5" />
               </button>
             </div>
@@ -864,34 +866,34 @@ export function CampaignControlView() {
                       <Headphones className="w-4 h-4" />
                     </div>
                     <div>
-                      <h3 className="font-bold text-sm text-slate-900 dark:text-white">AI Voice Outbound Engine</h3>
-                      <span className="text-[10px] text-purple-600 dark:text-purple-400 font-bold">Marathi Cloned Speech</span>
+                      <h3 className="font-bold text-sm text-slate-900 dark:text-white">{ui("AI Voice Outbound Engine")}</h3>
+                      <span className="text-[10px] text-purple-600 dark:text-purple-400 font-bold">{ui("Marathi Cloned Speech")}</span>
                     </div>
                   </div>
                   <span className="text-xs font-mono font-bold text-slate-700 dark:text-slate-300">
-                    {credits.voice.toLocaleString()} Credits
+                    {credits.voice.toLocaleString()} {ui("Credits")}
                   </span>
                 </div>
 
                 <div className="grid grid-cols-4 gap-2 text-center text-xs py-2 bg-slate-50 dark:bg-[#0B101A] rounded-xl my-3 border border-slate-100 dark:border-[#29364A]">
                   <div>
-                    <span className="text-[10px] uppercase font-bold text-slate-400 dark:text-[#94A3B8] block">Calls Made</span>
+                    <span className="text-[10px] uppercase font-bold text-slate-400 dark:text-[#94A3B8] block">{ui("Calls Made")}</span>
                     <span className="font-bold text-slate-900 dark:text-white">
                       {channelStats.voice.sent.toLocaleString()}
                     </span>
                   </div>
                   <div>
-                    <span className="text-[10px] uppercase font-bold text-purple-600 dark:text-purple-400 block">Answered</span>
+                    <span className="text-[10px] uppercase font-bold text-purple-600 dark:text-purple-400 block">{ui("Answered")}</span>
                     <span className="font-bold text-purple-600 dark:text-purple-400">
                       {channelStats.voice.answered.toLocaleString()}
                     </span>
                   </div>
                   <div>
-                    <span className="text-[10px] uppercase font-bold text-slate-400 dark:text-[#94A3B8] block">Avg Dur.</span>
+                    <span className="text-[10px] uppercase font-bold text-slate-400 dark:text-[#94A3B8] block">{ui("Avg Dur.")}</span>
                     <span className="font-bold text-slate-900 dark:text-white">{channelStats.voice.avgDur}</span>
                   </div>
                   <div>
-                    <span className="text-[10px] uppercase font-bold text-rose-600 dark:text-rose-400 block">Failed</span>
+                    <span className="text-[10px] uppercase font-bold text-rose-600 dark:text-rose-400 block">{ui("Failed")}</span>
                     <span className="font-bold text-rose-600 dark:text-rose-400">{channelStats.voice.failed}</span>
                   </div>
                 </div>
@@ -905,7 +907,7 @@ export function CampaignControlView() {
                 }}
                 className="w-full mt-2 py-2 rounded-xl text-xs font-bold text-purple-700 dark:text-white bg-purple-50 dark:bg-[#7C3AED] hover:bg-purple-100 dark:hover:bg-[#6D28D9] border border-purple-200 dark:border-purple-500 transition flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
               >
-                <span>Open AI Voice Dashboard</span>
+                <span>{ui("Open AI Voice Dashboard")}</span>
                 <ChevronRight className="w-3.5 h-3.5" />
               </button>
             </div>
@@ -917,10 +919,10 @@ export function CampaignControlView() {
               <div>
                 <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
                   <Megaphone className="w-4 h-4 text-blue-600" />
-                  <span>Recent Multi-Channel Broadcast Activity</span>
+                  <span>{ui("Recent Multi-Channel Broadcast Activity")}</span>
                 </h2>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Real-time broadcast execution pipeline across WhatsApp, SMS, and Outbound Voice Agents.
+                  {ui("Real-time broadcast execution pipeline across WhatsApp, SMS, and Outbound Voice Agents.")}
                 </p>
               </div>
 
@@ -929,7 +931,7 @@ export function CampaignControlView() {
                   <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
-                    placeholder="Search campaign name or audience..."
+                    placeholder={ui("Search campaign name or audience...")}
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     className="pl-8 pr-3 py-1.5 rounded-xl text-xs bg-slate-50 border border-slate-200 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-500"
@@ -941,11 +943,11 @@ export function CampaignControlView() {
                   onChange={(e) => setChannelFilter(e.target.value)}
                   className="px-2.5 py-1.5 rounded-xl text-xs bg-slate-50 border border-slate-200 font-semibold text-slate-700 cursor-pointer"
                 >
-                  <option value="ALL">All Channels</option>
-                  <option value="WHATSAPP">WhatsApp</option>
-                  <option value="SMS">SMS</option>
-                  <option value="AI_VOICE">AI Voice</option>
-                  <option value="BULK">Bulk</option>
+                  <option value="ALL">{ui("All Channels")}</option>
+                  <option value="WHATSAPP">{ui("WhatsApp")}</option>
+                  <option value="SMS">{ui("SMS")}</option>
+                  <option value="AI_VOICE">{ui("AI Voice")}</option>
+                  <option value="BULK">{ui("Bulk")}</option>
                 </select>
 
                 <select
@@ -953,12 +955,12 @@ export function CampaignControlView() {
                   onChange={(e) => setStatusFilter(e.target.value)}
                   className="px-2.5 py-1.5 rounded-xl text-xs bg-slate-50 border border-slate-200 font-semibold text-slate-700 cursor-pointer"
                 >
-                  <option value="ALL">All Statuses</option>
-                  <option value="RUNNING">Running</option>
-                  <option value="SCHEDULED">Scheduled</option>
-                  <option value="COMPLETED">Completed</option>
-                  <option value="PAUSED">Paused</option>
-                  <option value="DRAFT">Draft</option>
+                  <option value="ALL">{ui("All Statuses")}</option>
+                  <option value="RUNNING">{ui("Running")}</option>
+                  <option value="SCHEDULED">{ui("Scheduled")}</option>
+                  <option value="COMPLETED">{ui("Completed")}</option>
+                  <option value="PAUSED">{ui("Paused")}</option>
+                  <option value="DRAFT">{ui("Draft")}</option>
                 </select>
               </div>
             </div>
@@ -967,13 +969,13 @@ export function CampaignControlView() {
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
                   <tr className="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                    <th className="py-2.5 px-3">Campaign Name</th>
-                    <th className="py-2.5 px-3">Channel</th>
-                    <th className="py-2.5 px-3">Campaign Type</th>
-                    <th className="py-2.5 px-3">Audience & Reach</th>
-                    <th className="py-2.5 px-3">Scheduled / Sent Date</th>
-                    <th className="py-2.5 px-3">Status</th>
-                    <th className="py-2.5 px-3 text-right">Actions</th>
+                    <th className="py-2.5 px-3">{ui("Campaign Name")}</th>
+                    <th className="py-2.5 px-3">{ui("Channel")}</th>
+                    <th className="py-2.5 px-3">{ui("Campaign Type")}</th>
+                    <th className="py-2.5 px-3">{ui("Audience & Reach")}</th>
+                    <th className="py-2.5 px-3">{ui("Scheduled / Sent Date")}</th>
+                    <th className="py-2.5 px-3">{ui("Status")}</th>
+                    <th className="py-2.5 px-3 text-right">{ui("Actions")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
@@ -1003,14 +1005,14 @@ export function CampaignControlView() {
                         </span>
                       </td>
                       <td className="py-3 px-3 text-slate-700">
-                        {c.campaignType || "General Announcement"}
+                        {c.campaignType || ui("General Announcement")}
                       </td>
                       <td className="py-3 px-3">
                         <div className="font-semibold text-slate-900 truncate max-w-xs">
                           {c.targetAudience}
                         </div>
                         <div className="text-[10px] text-slate-500">
-                          {c.recipientCount.toLocaleString()} Contacts
+                          {c.recipientCount.toLocaleString()} {ui("Contacts")}
                         </div>
                       </td>
                       <td className="py-3 px-3 text-slate-500 whitespace-nowrap">
@@ -1043,7 +1045,7 @@ export function CampaignControlView() {
                               type="button"
                               onClick={() => toggleCampaignStatus(c.id, c.status)}
                               className="p-1 rounded-lg hover:bg-slate-100 text-slate-600 cursor-pointer"
-                              title={c.status === "RUNNING" ? "Pause Campaign" : "Resume Campaign"}
+                              title={c.status === "RUNNING" ? ui("Pause Campaign") : ui("Resume Campaign")}
                             >
                               {c.status === "RUNNING" ? (
                                 <Pause className="w-3.5 h-3.5 text-amber-600" />
@@ -1057,7 +1059,7 @@ export function CampaignControlView() {
                             onClick={() => setSelectedCampaign(c)}
                             className="px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 transition cursor-pointer"
                           >
-                            Details
+                            {ui("Details")}
                           </button>
                         </div>
                       </td>
@@ -1066,7 +1068,7 @@ export function CampaignControlView() {
                   {filteredCampaigns.length === 0 && (
                     <tr>
                       <td colSpan={7} className="py-12 text-center text-slate-400">
-                        No broadcast campaigns match your current filters.
+                        {ui("No broadcast campaigns match your current filters.")}
                       </td>
                     </tr>
                   )}
@@ -1098,7 +1100,7 @@ export function CampaignControlView() {
             setCampaigns((prev) =>
               prev.map((c) => (c.id === id ? { ...c, status: nextStatus } : c))
             );
-            showToast("info", "Campaign Status Updated", `Campaign ${id} marked ${nextStatus}.`);
+            showToast("info", ui("Campaign Status Updated"), ui("Campaign") + " " + String(id) + " " + ui("marked") + " " + String(nextStatus) + ".");
           }}
           onSelectCampaign={(camp) => setSelectedCampaign(camp)}
           onOpenQuickWizard={() => {
@@ -1117,14 +1119,14 @@ export function CampaignControlView() {
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-lg font-black text-slate-900">
-                  Communication Quotas &amp; Super Admin Approval Requests
+                  {ui("Communication Quotas & Super Admin Approval Requests")}
                 </h2>
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
-                  <ShieldCheck className="w-3 h-3" /> Super Admin Controlled Allocation
+                  <ShieldCheck className="w-3 h-3" /> {ui("Super Admin Controlled Allocation")}
                 </span>
               </div>
               <p className="text-xs text-slate-500 mt-0.5">
-                Request multi-channel Combo Plans or individual top-ups. Credits are added automatically only after Super Admin approval.
+                {ui("Request multi-channel Combo Plans or individual top-ups. Credits are added automatically only after Super Admin approval.")}
               </p>
             </div>
             <button
@@ -1134,7 +1136,7 @@ export function CampaignControlView() {
               }
               className="px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 shadow-sm cursor-pointer shrink-0"
             >
-              + Request Quota
+              {ui("+ Request Quota")}
             </button>
           </div>
 
@@ -1142,49 +1144,49 @@ export function CampaignControlView() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
               <span className="text-[10px] font-bold uppercase tracking-wider text-blue-700 block">
-                WhatsApp Balance
+                {ui("WhatsApp Balance")}
               </span>
               <div className="text-2xl font-black text-slate-900 mt-1">
                 {credits.whatsapp.toLocaleString()}
               </div>
               <span className="text-[11px] text-slate-500 block mt-0.5">
-                Available message credits (Rate: ₹{channelRates.whatsappPerMessageInr.toFixed(2)})
+                {ui("Available message credits (Rate: ₹")}{channelRates.whatsappPerMessageInr.toFixed(2)})
               </span>
             </div>
 
             <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
               <span className="text-[10px] font-bold uppercase tracking-wider text-blue-700 block">
-                DLT SMS Balance
+                {ui("DLT SMS Balance")}
               </span>
               <div className="text-2xl font-black text-slate-900 mt-1">
                 {credits.sms.toLocaleString()}
               </div>
               <span className="text-[11px] text-slate-500 block mt-0.5">
-                Available SMS credits (Rate: ₹{channelRates.smsPerMessageInr.toFixed(2)})
+                {ui("Available SMS credits (Rate: ₹")}{channelRates.smsPerMessageInr.toFixed(2)})
               </span>
             </div>
 
             <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
               <span className="text-[10px] font-bold uppercase tracking-wider text-purple-700 block">
-                AI Voice Balance
+                {ui("AI Voice Balance")}
               </span>
               <div className="text-2xl font-black text-slate-900 mt-1">
                 {credits.voice.toLocaleString()}
               </div>
               <span className="text-[11px] text-slate-500 block mt-0.5">
-                Available calling mins (Rate: ₹{channelRates.voicePerCallInr.toFixed(2)})
+                {ui("Available calling mins (Rate: ₹")}{channelRates.voicePerCallInr.toFixed(2)})
               </span>
             </div>
 
             <div className="bg-amber-50/70 p-4 rounded-2xl border border-amber-200 shadow-xs">
               <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800 block">
-                Pending Quota Requests
+                {ui("Pending Quota Requests")}
               </span>
               <div className="text-2xl font-black text-amber-900 mt-1">
                 {quotaRequests.filter((r) => r.status === "PENDING_SUPER_ADMIN").length}
               </div>
               <span className="text-[11px] text-amber-800 block mt-0.5">
-                Awaiting Super Admin approval
+                {ui("Awaiting Super Admin approval")}
               </span>
             </div>
           </div>
@@ -1196,10 +1198,10 @@ export function CampaignControlView() {
           >
             <div>
               <h3 className="text-sm font-black text-slate-900">
-                All-Three Channel Combo Plans (WhatsApp + DLT SMS + AI Voice)
+                {ui("All-Three Channel Combo Plans (WhatsApp + DLT SMS + AI Voice)")}
               </h3>
               <p className="text-xs text-slate-500">
-                Select a fixed multi-channel quota package and submit to Super Admin for approval.
+                {ui("Select a fixed multi-channel quota package and submit to Super Admin for approval.")}
               </p>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -1217,7 +1219,7 @@ export function CampaignControlView() {
                       <span className="text-xs font-black text-blue-700">{plan.name}</span>
                       {plan.popular && (
                         <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-blue-600 text-white">
-                          POPULAR
+                          {ui("POPULAR")}
                         </span>
                       )}
                     </div>
@@ -1225,9 +1227,9 @@ export function CampaignControlView() {
                       ₹{plan.priceInr.toLocaleString("en-IN")}
                     </div>
                     <ul className="mt-3 space-y-1.5 text-xs text-slate-700 font-semibold">
-                      <li>&bull; {plan.whatsapp.toLocaleString("en-IN")} WhatsApp Credits</li>
-                      <li>&bull; {plan.sms.toLocaleString("en-IN")} DLT SMS Credits</li>
-                      <li>&bull; {plan.voice.toLocaleString("en-IN")} AI Voice Calls</li>
+                      <li>{ui("•")} {plan.whatsapp.toLocaleString("en-IN")} {ui("WhatsApp Credits")}</li>
+                      <li>{ui("•")} {plan.sms.toLocaleString("en-IN")} {ui("DLT SMS Credits")}</li>
+                      <li>{ui("•")} {plan.voice.toLocaleString("en-IN")} {ui("AI Voice Calls")}</li>
                     </ul>
                   </div>
                   <button
@@ -1245,7 +1247,7 @@ export function CampaignControlView() {
                     }}
                     className="mt-4 w-full py-2.5 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 cursor-pointer transition"
                   >
-                    Make Request
+                    {ui("Make Request")}
                   </button>
                 </div>
               ))}
@@ -1256,10 +1258,10 @@ export function CampaignControlView() {
           <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4">
             <div>
               <h3 className="text-sm font-black text-slate-900">
-                Individual Channel Quota Top-Ups (Configurable Rate Calculator)
+                {ui("Individual Channel Quota Top-Ups (Configurable Rate Calculator)")}
               </h3>
               <p className="text-xs text-slate-500">
-                Choose a single channel slab below to preview estimated cost and submit a request.
+                {ui("Choose a single channel slab below to preview estimated cost and submit a request.")}
               </p>
             </div>
 
@@ -1301,9 +1303,9 @@ export function CampaignControlView() {
                   >
                     <div className="space-y-3">
                       <div>
-                        <h4 className="font-black text-sm text-slate-900">{ch.title}</h4>
+                        <h4 className="font-black text-sm text-slate-900">{ui(ch.title)}</h4>
                         <span className="text-[11px] text-slate-500">
-                          Configured Rate: ₹{ch.rate.toFixed(2)} per unit
+                          {ui("Configured Rate: ₹")}{ch.rate.toFixed(2)} {ui("per unit")}
                         </span>
                       </div>
 
@@ -1321,7 +1323,7 @@ export function CampaignControlView() {
                                   : "bg-white text-slate-700 border-slate-200 hover:bg-slate-100"
                               }`}
                             >
-                              {slab.toLocaleString("en-IN")} {ch.unitLabel}
+                              {slab.toLocaleString("en-IN")} {ui(ch.unitLabel)}
                             </button>
                           );
                         })}
@@ -1329,13 +1331,13 @@ export function CampaignControlView() {
 
                       <div className={`p-3 rounded-xl border ${ch.accent}`}>
                         <div className="flex justify-between">
-                          <span>Selected Quota:</span>
+                          <span>{ui("Selected Quota:")}</span>
                           <span className="font-bold">
-                            {ch.selectedSlab.toLocaleString("en-IN")} {ch.unitLabel}
+                            {ch.selectedSlab.toLocaleString("en-IN")} {ui(ch.unitLabel)}
                           </span>
                         </div>
                         <div className="flex justify-between mt-1">
-                          <span>Estimated Amount:</span>
+                          <span>{ui("Estimated Amount:")}</span>
                           <span className="font-black text-sm">
                             ₹{estTotal.toLocaleString("en-IN")}
                           </span>
@@ -1358,7 +1360,7 @@ export function CampaignControlView() {
                       }}
                       className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold cursor-pointer"
                     >
-                      Make Request
+                      {ui("Make Request")}
                     </button>
                   </div>
                 );
@@ -1370,24 +1372,24 @@ export function CampaignControlView() {
           <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4">
             <div>
               <h3 className="text-sm font-black text-slate-900">
-                Quota Request History ({quotaRequests.length})
+                {ui("Quota Request History (")}{quotaRequests.length})
               </h3>
               <p className="text-xs text-slate-500">
-                Live approval audit ledger tracking Super Admin quota decisions and credit allocations.
+                {ui("Live approval audit ledger tracking Super Admin quota decisions and credit allocations.")}
               </p>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
                   <tr className="bg-slate-50 text-slate-600 font-bold border-b border-slate-200 uppercase text-[10px]">
-                    <th className="py-2.5 px-3">Request ID</th>
-                    <th className="py-2.5 px-3">Date &amp; Time</th>
-                    <th className="py-2.5 px-3">Channel / Plan</th>
-                    <th className="py-2.5 px-3">Quota</th>
-                    <th className="py-2.5 px-3">Estimated Amount</th>
-                    <th className="py-2.5 px-3">Status</th>
-                    <th className="py-2.5 px-3">Approved By</th>
-                    <th className="py-2.5 px-3">Approval Timestamp</th>
+                    <th className="py-2.5 px-3">{ui("Request ID")}</th>
+                    <th className="py-2.5 px-3">{ui("Date & Time")}</th>
+                    <th className="py-2.5 px-3">{ui("Channel / Plan")}</th>
+                    <th className="py-2.5 px-3">{ui("Quota")}</th>
+                    <th className="py-2.5 px-3">{ui("Estimated Amount")}</th>
+                    <th className="py-2.5 px-3">{ui("Status")}</th>
+                    <th className="py-2.5 px-3">{ui("Approved By")}</th>
+                    <th className="py-2.5 px-3">{ui("Approval Timestamp")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -1422,10 +1424,10 @@ export function CampaignControlView() {
                           }`}
                         >
                           {req.status === "APPROVED_CREDITED"
-                            ? "APPROVED & CREDITED"
+                            ? ui("APPROVED & CREDITED")
                             : req.status === "REJECTED"
-                            ? "REJECTED"
-                            : "PENDING APPROVAL"}
+                            ? ui("REJECTED")
+                            : ui("PENDING APPROVAL")}
                         </span>
                         {req.rejectionReason && (
                           <span className="block text-[10px] text-rose-600 mt-0.5">
@@ -1453,7 +1455,7 @@ export function CampaignControlView() {
             <div className="p-5 border-b border-slate-200 flex items-center justify-between bg-slate-50/70">
               <div>
                 <span className="text-[10px] font-bold text-blue-600 uppercase tracking-wider">
-                  Step {wizardStep} of 4 • Guided Campaign Engine
+                  {ui("Step")} {wizardStep} {ui("of 4 • Guided Campaign Engine")}
                 </span>
                 <h3 className="text-lg font-black text-slate-900 mt-0.5">
                   {wizardStep === 1 && "Step 1: Select Channel & Mode"}
@@ -1475,7 +1477,7 @@ export function CampaignControlView() {
               {wizardStep === 1 && (
                 <div className="space-y-4">
                   <p className="text-xs text-slate-500">
-                    Select communication pipeline and batch targeting mode:
+                    {ui("Select communication pipeline and batch targeting mode:")}
                   </p>
                   <div className="grid grid-cols-2 gap-4">
                     <div
@@ -1487,9 +1489,9 @@ export function CampaignControlView() {
                       }`}
                     >
                       <Layers className="w-5 h-5 text-blue-600 mb-2" />
-                      <h4 className="font-bold text-sm text-slate-900">A. Bulk Campaign</h4>
+                      <h4 className="font-bold text-sm text-slate-900">{ui("A. Bulk Campaign")}</h4>
                       <p className="text-xs text-slate-500 mt-1">
-                        Broadcast to thousands of verified electors, entire booths, or segmented lists.
+                        {ui("Broadcast to thousands of verified electors, entire booths, or segmented lists.")}
                       </p>
                     </div>
 
@@ -1502,14 +1504,14 @@ export function CampaignControlView() {
                       }`}
                     >
                       <User className="w-5 h-5 text-purple-600 mb-2" />
-                      <h4 className="font-bold text-sm text-slate-900">B. Individual Communication</h4>
+                      <h4 className="font-bold text-sm text-slate-900">{ui("B. Individual Communication")}</h4>
                       <p className="text-xs text-slate-500 mt-1">
-                        Send a 1-to-1 message or audio call to a single voter with CRM history tracking.
+                        {ui("Send a 1-to-1 message or audio call to a single voter with CRM history tracking.")}
                       </p>
                     </div>
                   </div>
 
-                  <h4 className="font-bold text-xs text-slate-700 mt-4 mb-2">Select Pipeline:</h4>
+                  <h4 className="font-bold text-xs text-slate-700 mt-4 mb-2">{ui("Select Pipeline:")}</h4>
                   <div className="grid grid-cols-3 gap-3">
                     {[
                       {
@@ -1536,9 +1538,9 @@ export function CampaignControlView() {
                         }`}
                       >
                         <ch.icon className="w-4 h-4 text-blue-600 mb-1" />
-                        <span className="font-bold text-xs block text-slate-900">{ch.label}</span>
+                        <span className="font-bold text-xs block text-slate-900">{ui(ch.label)}</span>
                         <span className="text-[10px] text-slate-400 font-mono">
-                          {ch.bal.toLocaleString()} credits
+                          {ch.bal.toLocaleString()} {ui("credits")}
                         </span>
                       </div>
                     ))}
@@ -1549,24 +1551,24 @@ export function CampaignControlView() {
               {wizardStep === 2 && (
                 <div className="space-y-4">
                   <p className="text-xs text-slate-500">
-                    Choose campaign intent to load pre-cleared templates and compliance headers:
+                    {ui("Choose campaign intent to load pre-cleared templates and compliance headers:")}
                   </p>
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Campaign Name *
+                      {ui("Campaign Name *")}
                     </label>
                     <input
                       type="text"
                       value={wizardName}
                       onChange={(e) => setWizardName(e.target.value)}
-                      placeholder="e.g. Polling Day Turnout Push"
+                      placeholder={ui("e.g. Polling Day Turnout Push")}
                       className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-blue-500"
                     />
                   </div>
 
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-2">
-                      Campaign Type & Goal *
+                      {ui("Campaign Type & Goal *")}
                     </label>
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                       {[
@@ -1587,7 +1589,7 @@ export function CampaignControlView() {
                               : "bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100"
                           }`}
                         >
-                          {t}
+                          {ui(t)}
                         </div>
                       ))}
                     </div>
@@ -1613,14 +1615,14 @@ export function CampaignControlView() {
                             : "bg-slate-50 border-slate-200 text-slate-600"
                         }`}
                       >
-                        {aud.label}
+                        {ui(aud.label)}
                       </button>
                     ))}
                   </div>
 
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Message Content / Voice Script *
+                      {ui("Message Content / Voice Script *")}
                     </label>
                     <textarea
                       rows={4}
@@ -1629,7 +1631,7 @@ export function CampaignControlView() {
                       className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono focus:ring-2 focus:ring-blue-500"
                     />
                     <div className="flex gap-2 mt-2">
-                      <span className="text-[10px] text-slate-400">Insert tag:</span>
+                      <span className="text-[10px] text-slate-400">{ui("Insert tag:")}</span>
                       {["{Voter Name}", "{Booth Number}", "{Polling Station}"].map((tag) => (
                         <button
                           key={tag}
@@ -1637,7 +1639,7 @@ export function CampaignControlView() {
                           onClick={() => setWizardMessage((prev) => prev + " " + tag)}
                           className="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-mono cursor-pointer"
                         >
-                          {tag}
+                          {ui(tag)}
                         </button>
                       ))}
                     </div>
@@ -1649,25 +1651,25 @@ export function CampaignControlView() {
                 <div className="space-y-4">
                   <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2 text-xs">
                     <div className="flex justify-between">
-                      <span className="text-slate-500">Campaign Name:</span>
+                      <span className="text-slate-500">{ui("Campaign Name:")}</span>
                       <span className="font-bold text-slate-900">{wizardName}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-500">Pipeline Channel:</span>
+                      <span className="text-slate-500">{ui("Pipeline Channel:")}</span>
                       <span className="font-bold text-blue-600 font-mono">{wizardChannel}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-500">Target Reach:</span>
-                      <span className="font-bold text-slate-900">5,000 Verified Electors</span>
+                      <span className="text-slate-500">{ui("Target Reach:")}</span>
+                      <span className="font-bold text-slate-900">{ui("5,000 Verified Electors")}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-500">Estimated Cost:</span>
-                      <span className="font-bold text-amber-600 font-mono">5,000 Credits</span>
+                      <span className="text-slate-500">{ui("Estimated Cost:")}</span>
+                      <span className="font-bold text-amber-600 font-mono">{ui("5,000 Credits")}</span>
                     </div>
                   </div>
 
                   <div className="flex items-center gap-3">
-                    <label className="text-xs font-bold text-slate-700">Dispatch Time:</label>
+                    <label className="text-xs font-bold text-slate-700">{ui("Dispatch Time:")}</label>
                     <div className="flex gap-2">
                       <button
                         type="button"
@@ -1678,7 +1680,7 @@ export function CampaignControlView() {
                             : "bg-slate-100 text-slate-700"
                         }`}
                       >
-                        Dispatch Immediately
+                        {ui("Dispatch Immediately")}
                       </button>
                       <button
                         type="button"
@@ -1689,7 +1691,7 @@ export function CampaignControlView() {
                             : "bg-slate-100 text-slate-700"
                         }`}
                       >
-                        Schedule for Later
+                        {ui("Schedule for Later")}
                       </button>
                     </div>
                   </div>
@@ -1704,7 +1706,7 @@ export function CampaignControlView() {
                   onClick={() => setWizardStep((prev) => prev - 1)}
                   className="px-4 py-2 rounded-xl text-xs font-bold text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 cursor-pointer"
                 >
-                  Back
+                  {ui("Back")}
                 </button>
               ) : (
                 <div />
@@ -1716,7 +1718,7 @@ export function CampaignControlView() {
                   onClick={() => setWizardStep((prev) => prev + 1)}
                   className="px-5 py-2 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 cursor-pointer"
                 >
-                  Next Step
+                  {ui("Next Step")}
                 </button>
               ) : (
                 <button
@@ -1724,7 +1726,7 @@ export function CampaignControlView() {
                   onClick={handleLaunchCampaign}
                   className="px-5 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 cursor-pointer shadow-sm"
                 >
-                  Confirm & Launch Campaign
+                  {ui("Confirm & Launch Campaign")}
                 </button>
               )}
             </div>
@@ -1738,9 +1740,9 @@ export function CampaignControlView() {
           <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden p-6 animate-scale-up space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div>
-                <h3 className="font-black text-slate-900 text-base">Confirm Quota Request</h3>
+                <h3 className="font-black text-slate-900 text-base">{ui("Confirm Quota Request")}</h3>
                 <p className="text-[11px] text-slate-500">
-                  Submitted directly to Super Admin for approval
+                  {ui("Submitted directly to Super Admin for approval")}
                 </p>
               </div>
               <button
@@ -1755,14 +1757,14 @@ export function CampaignControlView() {
             <div className="space-y-3 text-xs">
               <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Selected Package / Channel:</span>
+                  <span className="text-slate-500">{ui("Selected Package / Channel:")}</span>
                   <span className="font-black text-slate-900">
                     {pendingQuotaDraft.planOrChannelLabel}
                   </span>
                 </div>
                 {pendingQuotaDraft.whatsappCredits > 0 && (
                   <div className="flex justify-between">
-                    <span className="text-slate-500">WhatsApp Credits:</span>
+                    <span className="text-slate-500">{ui("WhatsApp Credits:")}</span>
                     <span className="font-bold text-emerald-700">
                       +{pendingQuotaDraft.whatsappCredits.toLocaleString("en-IN")}
                     </span>
@@ -1770,7 +1772,7 @@ export function CampaignControlView() {
                 )}
                 {pendingQuotaDraft.smsCredits > 0 && (
                   <div className="flex justify-between">
-                    <span className="text-slate-500">DLT SMS Credits:</span>
+                    <span className="text-slate-500">{ui("DLT SMS Credits:")}</span>
                     <span className="font-bold text-blue-700">
                       +{pendingQuotaDraft.smsCredits.toLocaleString("en-IN")}
                     </span>
@@ -1778,14 +1780,14 @@ export function CampaignControlView() {
                 )}
                 {pendingQuotaDraft.voiceCredits > 0 && (
                   <div className="flex justify-between">
-                    <span className="text-slate-500">AI Voice Credits:</span>
+                    <span className="text-slate-500">{ui("AI Voice Credits:")}</span>
                     <span className="font-bold text-purple-700">
                       +{pendingQuotaDraft.voiceCredits.toLocaleString("en-IN")}
                     </span>
                   </div>
                 )}
                 <div className="flex justify-between pt-2 border-t border-slate-200">
-                  <span className="font-bold text-slate-700">Estimated Cost:</span>
+                  <span className="font-bold text-slate-700">{ui("Estimated Cost:")}</span>
                   <span className="font-black text-sm text-slate-900">
                     ₹{pendingQuotaDraft.estimatedAmountInr.toLocaleString("en-IN")}
                   </span>
@@ -1794,13 +1796,13 @@ export function CampaignControlView() {
 
               <div>
                 <label className="block font-bold text-slate-700 mb-1">
-                  Optional Remarks / PO Note
+                  {ui("Optional Remarks / PO Note")}
                 </label>
                 <textarea
                   rows={2}
                   value={quotaRemarks}
                   onChange={(e) => setQuotaRemarks(e.target.value)}
-                  placeholder="Enter approval remarks, PO reference, or urgent campaign notes..."
+                  placeholder={ui("Enter approval remarks, PO reference, or urgent campaign notes...")}
                   className="w-full p-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
               </div>
@@ -1811,7 +1813,7 @@ export function CampaignControlView() {
                   onClick={() => setPendingQuotaDraft(null)}
                   className="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 font-bold cursor-pointer"
                 >
-                  Cancel
+                  {ui("Cancel")}
                 </button>
                 <button
                   type="button"
@@ -1848,13 +1850,13 @@ export function CampaignControlView() {
                     setPendingQuotaDraft(null);
                     showToast(
                       "success",
-                      "Quota Request Submitted",
-                      `Quota request (#${created.id}) sent to Super Admin for approval.`
+                      ui("Quota Request Submitted"),
+                      ui("Quota request (#") + String(created.id) + ui(") sent to Super Admin for approval.")
                     );
                   }}
                   className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold shadow-xs cursor-pointer"
                 >
-                  Submit Quota Request
+                  {ui("Submit Quota Request")}
                 </button>
               </div>
             </div>
@@ -1885,37 +1887,37 @@ export function CampaignControlView() {
             <div className="space-y-4 text-xs">
               <div className="grid grid-cols-2 gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
                 <div>
-                  <span className="text-slate-400 block text-[10px]">Channel:</span>
+                  <span className="text-slate-400 block text-[10px]">{ui("Channel:")}</span>
                   <span className="font-mono font-bold text-blue-600">
                     {selectedCampaign.channel}
                   </span>
                 </div>
                 <div>
-                  <span className="text-slate-400 block text-[10px]">Status:</span>
+                  <span className="text-slate-400 block text-[10px]">{ui("Status:")}</span>
                   <span className="font-bold text-slate-900">{selectedCampaign.status}</span>
                 </div>
                 <div>
-                  <span className="text-slate-400 block text-[10px]">Type:</span>
+                  <span className="text-slate-400 block text-[10px]">{ui("Type:")}</span>
                   <span className="font-semibold text-slate-800">
                     {selectedCampaign.campaignType}
                   </span>
                 </div>
                 <div>
-                  <span className="text-slate-400 block text-[10px]">Schedule:</span>
+                  <span className="text-slate-400 block text-[10px]">{ui("Schedule:")}</span>
                   <span className="font-mono text-slate-800">{selectedCampaign.scheduledTime}</span>
                 </div>
               </div>
 
               <div>
-                <span className="font-bold text-slate-800 block mb-1">Target Audience:</span>
+                <span className="font-bold text-slate-800 block mb-1">{ui("Target Audience:")}</span>
                 <p className="p-2.5 bg-slate-50 rounded-xl border border-slate-200 text-slate-700">
                   {selectedCampaign.targetAudience} ({selectedCampaign.recipientCount.toLocaleString()}{" "}
-                  voters)
+                  {ui("voters)")}
                 </p>
               </div>
 
               <div>
-                <span className="font-bold text-slate-800 block mb-1">Message Template:</span>
+                <span className="font-bold text-slate-800 block mb-1">{ui("Message Template:")}</span>
                 <p className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-slate-700 font-mono text-[11px] leading-relaxed">
                   {selectedCampaign.messageTemplate}
                 </p>
@@ -1923,13 +1925,13 @@ export function CampaignControlView() {
 
               <div className="grid grid-cols-3 gap-2 text-center py-2 bg-slate-50 rounded-xl">
                 <div>
-                  <span className="text-[10px] text-slate-400 block">Delivered</span>
+                  <span className="text-[10px] text-slate-400 block">{ui("Delivered")}</span>
                   <span className="font-bold text-blue-600">
                     {selectedCampaign.deliveredCount?.toLocaleString() || 0}
                   </span>
                 </div>
                 <div>
-                  <span className="text-[10px] text-slate-400 block">Read / Answered</span>
+                  <span className="text-[10px] text-slate-400 block">{ui("Read / Answered")}</span>
                   <span className="font-bold text-purple-600">
                     {selectedCampaign.readCount?.toLocaleString() ||
                       selectedCampaign.answeredCount?.toLocaleString() ||
@@ -1937,7 +1939,7 @@ export function CampaignControlView() {
                   </span>
                 </div>
                 <div>
-                  <span className="text-[10px] text-slate-400 block">Failed</span>
+                  <span className="text-[10px] text-slate-400 block">{ui("Failed")}</span>
                   <span className="font-bold text-rose-600">
                     {selectedCampaign.failedCount || 0}
                   </span>
@@ -1951,7 +1953,7 @@ export function CampaignControlView() {
                 onClick={() => setSelectedCampaign(null)}
                 className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition cursor-pointer"
               >
-                Close Details
+                {ui("Close Details")}
               </button>
             </div>
           </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState } from "react";
 import {
   Bell,
@@ -51,6 +52,7 @@ export function NotificationManagementPanel({
   onSaveTemplates,
   saving,
 }: NotificationManagementPanelProps) {
+  const ui = useUiText("settings");
   const [delivery, setDelivery] = useState<NotificationDeliveryConfig>(initialDelivery);
   const [templates, setTemplates] = useState<NotificationTemplateConfig[]>(initialTemplates);
   const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
@@ -148,18 +150,18 @@ export function NotificationManagementPanel({
             <div className="flex items-center gap-2">
               <Clock className="w-5 h-5 text-[#2087FE]" />
               <h3 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">
-                Notification Delivery Frequency &amp; Rate Controls
+                {ui("Notification Delivery Frequency & Rate Controls")}
               </h3>
             </div>
             <p className="text-xs text-slate-500 mt-1">
-              Configure platform-wide cadence, hourly carrier rate limits, and quiet-hour scheduling across all election portals.
+              {ui("Configure platform-wide cadence, hourly carrier rate limits, and quiet-hour scheduling across all election portals.")}
             </p>
           </div>
 
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              DLT &amp; Gateway Active
+              {ui("DLT & Gateway Active")}
             </span>
           </div>
         </div>
@@ -167,7 +169,7 @@ export function NotificationManagementPanel({
         {/* Global Delivery Frequency Radio Cards */}
         <div>
           <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-2">
-            Default Delivery Frequency Cadence
+            {ui("Default Delivery Frequency Cadence")}
           </label>
           <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-3">
             {FREQUENCY_OPTIONS.map((opt) => {
@@ -183,7 +185,7 @@ export function NotificationManagementPanel({
                   }`}
                 >
                   <div className="flex items-center justify-between mb-1.5">
-                    <span className="text-xs font-bold text-slate-900 dark:text-white">{opt.label}</span>
+                    <span className="text-xs font-bold text-slate-900 dark:text-white">{ui(opt.label)}</span>
                     <input
                       type="radio"
                       checked={isSelected}
@@ -192,7 +194,7 @@ export function NotificationManagementPanel({
                     />
                   </div>
                   <p className="text-[10.5px] text-slate-500 dark:text-slate-400 leading-tight">
-                    {opt.desc}
+                    {ui(opt.desc)}
                   </p>
                 </div>
               );
@@ -206,9 +208,9 @@ export function NotificationManagementPanel({
           <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 space-y-3">
             <div className="flex items-center justify-between">
               <div>
-                <span className="text-xs font-bold text-slate-900 dark:text-white">Quiet Hours Suppression</span>
+                <span className="text-xs font-bold text-slate-900 dark:text-white">{ui("Quiet Hours Suppression")}</span>
                 <p className="text-[11px] text-slate-500 mt-0.5">
-                  Suppress non-critical SMS, push, and audio alerts to candidate cadres during rest hours.
+                  {ui("Suppress non-critical SMS, push, and audio alerts to candidate cadres during rest hours.")}
                 </p>
               </div>
               <input
@@ -223,7 +225,7 @@ export function NotificationManagementPanel({
               <div className="grid grid-cols-2 gap-4 pt-2">
                 <div>
                   <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 block mb-1">
-                    Quiet Hours Start Time
+                    {ui("Quiet Hours Start Time")}
                   </label>
                   <input
                     type="time"
@@ -234,7 +236,7 @@ export function NotificationManagementPanel({
                 </div>
                 <div>
                   <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 block mb-1">
-                    Quiet Hours End Time
+                    {ui("Quiet Hours End Time")}
                   </label>
                   <input
                     type="time"
@@ -250,12 +252,12 @@ export function NotificationManagementPanel({
           {/* Granular Throttle & Rate Caps */}
           <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 space-y-3">
             <span className="text-xs font-bold text-slate-900 dark:text-white block">
-              Channel Hourly Surge &amp; Rate Caps
+              {ui("Channel Hourly Surge & Rate Caps")}
             </span>
             <div className="grid grid-cols-3 gap-3">
               <div>
                 <label className="text-[10px] font-semibold text-slate-500 block mb-1">
-                  Max SMS / Hr
+                  {ui("Max SMS / Hr")}
                 </label>
                 <input
                   type="number"
@@ -268,7 +270,7 @@ export function NotificationManagementPanel({
               </div>
               <div>
                 <label className="text-[10px] font-semibold text-slate-500 block mb-1">
-                  Max WhatsApp / Day
+                  {ui("Max WhatsApp / Day")}
                 </label>
                 <input
                   type="number"
@@ -281,7 +283,7 @@ export function NotificationManagementPanel({
               </div>
               <div>
                 <label className="text-[10px] font-semibold text-slate-500 block mb-1">
-                  Max Push / Hr
+                  {ui("Max Push / Hr")}
                 </label>
                 <input
                   type="number"
@@ -294,7 +296,7 @@ export function NotificationManagementPanel({
               </div>
             </div>
             <p className="text-[10px] text-slate-400">
-              Guards against carrier rate-limiting and telecom DLT spam penalties.
+              {ui("Guards against carrier rate-limiting and telecom DLT spam penalties.")}
             </p>
           </div>
         </div>
@@ -307,7 +309,7 @@ export function NotificationManagementPanel({
             className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2087FE] hover:bg-blue-600 text-white font-bold text-xs transition shadow-xs"
           >
             <Save className="w-3.5 h-3.5" />
-            <span>{saving ? "Saving..." : "Save Delivery Cadence & Rate Caps"}</span>
+            <span>{saving ? ui("Saving...") : ui("Save Delivery Cadence & Rate Caps")}</span>
           </button>
         </div>
       </div>
@@ -319,11 +321,11 @@ export function NotificationManagementPanel({
             <div className="flex items-center gap-2">
               <MessageSquare className="w-5 h-5 text-purple-500" />
               <h3 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">
-                Notification Template Customization &amp; Redirection Engine
+                {ui("Notification Template Customization & Redirection Engine")}
               </h3>
             </div>
             <p className="text-xs text-slate-500 mt-1">
-              Customize subject and message copy for each alert type, enable multi-channel delivery, and configure deep-link routing.
+              {ui("Customize subject and message copy for each alert type, enable multi-channel delivery, and configure deep-link routing.")}
             </p>
           </div>
 
@@ -333,7 +335,7 @@ export function NotificationManagementPanel({
             className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-purple-50 dark:bg-purple-950/40 text-purple-600 dark:text-purple-400 border border-purple-200 dark:border-purple-800 hover:bg-purple-100 transition"
           >
             <Play className="w-3.5 h-3.5" />
-            <span>Test Simulate &amp; Preview</span>
+            <span>{ui("Test Simulate & Preview")}</span>
           </button>
         </div>
 
@@ -350,7 +352,7 @@ export function NotificationManagementPanel({
                   : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700"
               }`}
             >
-              {cat}
+              {ui(cat)}
             </button>
           ))}
         </div>
@@ -382,7 +384,7 @@ export function NotificationManagementPanel({
                           : "bg-slate-100 text-slate-500 dark:bg-slate-800"
                       }`}
                     >
-                      {item.isActive ? "Active" : "Disabled"}
+                      {item.isActive ? ui("Active") : ui("Disabled")}
                     </span>
                   </div>
                   <h4 className="text-xs font-bold text-slate-900 dark:text-white leading-snug">
@@ -392,7 +394,7 @@ export function NotificationManagementPanel({
                     {item.description}
                   </p>
                   <div className="flex items-center gap-2 mt-2 text-[10px] text-slate-400">
-                    <span>Route: <strong className="text-slate-600 dark:text-slate-300">{item.redirection.targetPortal}</strong></span>
+                    <span>{ui("Route:")} <strong className="text-slate-600 dark:text-slate-300">{item.redirection.targetPortal}</strong></span>
                     <span>•</span>
                     <span>{item.frequency}</span>
                   </div>
@@ -410,7 +412,7 @@ export function NotificationManagementPanel({
                   <h4 className="text-sm font-bold text-slate-900 dark:text-white">
                     {activeTemplate.name}
                   </h4>
-                  <p className="text-[11px] text-slate-500">ID: {activeTemplate.id} • Type: {activeTemplate.type}</p>
+                  <p className="text-[11px] text-slate-500">{ui("ID:")} {activeTemplate.id} {ui("• Type:")} {activeTemplate.type}</p>
                 </div>
                 <div className="flex items-center gap-3">
                   <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
@@ -420,7 +422,7 @@ export function NotificationManagementPanel({
                       onChange={(e) => handleUpdateActiveTemplate({ isActive: e.target.checked })}
                       className="rounded text-[#2087FE] focus:ring-[#2087FE]"
                     />
-                    <span>Template Enabled</span>
+                    <span>{ui("Template Enabled")}</span>
                   </label>
                 </div>
               </div>
@@ -428,7 +430,7 @@ export function NotificationManagementPanel({
               {/* Multi-Channel Dispatch Selector */}
               <div>
                 <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5">
-                  Enabled Dispatch Channels
+                  {ui("Enabled Dispatch Channels")}
                 </label>
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
                   {[
@@ -469,7 +471,7 @@ export function NotificationManagementPanel({
               {/* Template Subject Field */}
               <div>
                 <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                  Notification Title / Subject
+                  {ui("Notification Title / Subject")}
                 </label>
                 <input
                   type="text"
@@ -483,10 +485,10 @@ export function NotificationManagementPanel({
               <div>
                 <div className="flex items-center justify-between mb-1">
                   <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                    Message Body Template
+                    {ui("Message Body Template")}
                   </label>
                   <span className="text-[10px] text-slate-400">
-                    Supports Unicode &amp; DLT Marathi/English tags
+                    {ui("Supports Unicode & DLT Marathi/English tags")}
                   </span>
                 </div>
                 <textarea
@@ -499,7 +501,7 @@ export function NotificationManagementPanel({
                 {/* Tag helper pills */}
                 <div className="mt-2 flex flex-wrap items-center gap-1.5">
                   <span className="text-[10px] font-bold text-slate-400 flex items-center gap-1">
-                    <Sparkles className="w-3 h-3 text-amber-500" /> Click to Insert Tag:
+                    <Sparkles className="w-3 h-3 text-amber-500" /> {ui("Click to Insert Tag:")}
                   </span>
                   {activeTemplate.availablePlaceholders.map((ph) => (
                     <button
@@ -519,14 +521,14 @@ export function NotificationManagementPanel({
                 <div className="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-2">
                   <ExternalLink className="w-4 h-4 text-[#2087FE]" />
                   <span className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
-                    Redirection Link &amp; Destination Navigation
+                    {ui("Redirection Link & Destination Navigation")}
                   </span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                   <div>
                     <label className="font-semibold text-slate-600 dark:text-slate-300 block mb-1">
-                      Target Role / Portal
+                      {ui("Target Role / Portal")}
                     </label>
                     <select
                       value={activeTemplate.redirection.targetPortal}
@@ -542,7 +544,7 @@ export function NotificationManagementPanel({
                     >
                       {TARGET_PORTALS.map((tp) => (
                         <option key={tp.value} value={tp.value}>
-                          {tp.label}
+                          {ui(tp.label)}
                         </option>
                       ))}
                     </select>
@@ -550,7 +552,7 @@ export function NotificationManagementPanel({
 
                   <div>
                     <label className="font-semibold text-slate-600 dark:text-slate-300 block mb-1">
-                      Target Deep-Link Path
+                      {ui("Target Deep-Link Path")}
                     </label>
                     <input
                       type="text"
@@ -563,7 +565,7 @@ export function NotificationManagementPanel({
 
                   <div>
                     <label className="font-semibold text-slate-600 dark:text-slate-300 block mb-1">
-                      Fallback URL (If unauthenticated / permission missing)
+                      {ui("Fallback URL (If unauthenticated / permission missing)")}
                     </label>
                     <input
                       type="text"
@@ -583,7 +585,7 @@ export function NotificationManagementPanel({
                       className="rounded text-[#2087FE] focus:ring-[#2087FE]"
                     />
                     <label htmlFor="passParamsCheck" className="text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer">
-                      Pass Source &amp; Notification Ref in URL query parameters
+                      {ui("Pass Source & Notification Ref in URL query parameters")}
                     </label>
                   </div>
                 </div>
@@ -597,7 +599,7 @@ export function NotificationManagementPanel({
                   className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 transition"
                 >
                   <Play className="w-3.5 h-3.5 text-purple-500" />
-                  <span>Preview Rendered Message</span>
+                  <span>{ui("Preview Rendered Message")}</span>
                 </button>
 
                 <button
@@ -607,7 +609,7 @@ export function NotificationManagementPanel({
                   className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#2087FE] hover:bg-blue-600 text-white font-bold text-xs transition shadow-xs"
                 >
                   <Save className="w-3.5 h-3.5" />
-                  <span>{saving ? "Saving Changes..." : "Save Template Customizations"}</span>
+                  <span>{saving ? ui("Saving Changes...") : ui("Save Template Customizations")}</span>
                 </button>
               </div>
             </div>
@@ -623,7 +625,7 @@ export function NotificationManagementPanel({
               <div className="flex items-center gap-2">
                 <Send className="w-4 h-4 text-purple-500" />
                 <h4 className="text-sm font-bold text-slate-900 dark:text-white">
-                  Live Dispatch &amp; Redirection Preview
+                  {ui("Live Dispatch & Redirection Preview")}
                 </h4>
               </div>
               <button
@@ -631,14 +633,14 @@ export function NotificationManagementPanel({
                 onClick={() => setTestSimulatorOpen(false)}
                 className="text-xs text-slate-400 hover:text-slate-700 dark:hover:text-white"
               >
-                ✕ Close
+                {ui("✕ Close")}
               </button>
             </div>
 
             <div className="space-y-3">
               <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
-                  Rendered Notification Subject
+                  {ui("Rendered Notification Subject")}
                 </span>
                 <p className="text-xs font-bold text-slate-900 dark:text-white">
                   {simulatedOutput.subject}
@@ -647,7 +649,7 @@ export function NotificationManagementPanel({
 
               <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
-                  Rendered Message Copy (With Sample Variables Interpolated)
+                  {ui("Rendered Message Copy (With Sample Variables Interpolated)")}
                 </span>
                 <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed font-medium">
                   {simulatedOutput.body}
@@ -656,7 +658,7 @@ export function NotificationManagementPanel({
 
               <div className="p-3 rounded-xl border border-blue-100 dark:border-blue-900/40 bg-blue-50/50 dark:bg-blue-950/20">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-[#2087FE] block mb-1 flex items-center gap-1">
-                  <ExternalLink className="w-3 h-3" /> Configured Redirection URL Destination
+                  <ExternalLink className="w-3 h-3" /> {ui("Configured Redirection URL Destination")}
                 </span>
                 <p className="text-xs font-mono text-slate-800 dark:text-slate-200 break-all select-all">
                   {simulatedOutput.url}
@@ -670,7 +672,7 @@ export function NotificationManagementPanel({
                 onClick={() => setTestSimulatorOpen(false)}
                 className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 transition"
               >
-                Done
+                {ui("Done")}
               </button>
               <a
                 href={activeTemplate?.redirection?.routePath || "/candidate"}
@@ -678,7 +680,7 @@ export function NotificationManagementPanel({
                 rel="noreferrer"
                 className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-[#2087FE] text-white hover:bg-blue-600 transition"
               >
-                <span>Test Live Destination Link</span>
+                <span>{ui("Test Live Destination Link")}</span>
                 <ExternalLink className="w-3.5 h-3.5" />
               </a>
             </div>

@@ -14,6 +14,7 @@ import { BoothGrade, BoothSupportLevel } from "@rajtantra/common-types";
 describe("BoothsService", () => {
   let service: BoothsService;
   let prisma: {
+    $queryRaw: jest.Mock;
     pollingBooth: {
       findMany: jest.Mock;
       findFirst: jest.Mock;
@@ -82,6 +83,7 @@ describe("BoothsService", () => {
 
   beforeEach(async () => {
     prisma = {
+      $queryRaw: jest.fn(),
       pollingBooth: {
         findMany: jest.fn(),
         findFirst: jest.fn(),
@@ -178,7 +180,7 @@ describe("BoothsService", () => {
 
   describe("getStats", () => {
     it("should aggregate vitals and grade breakdown", async () => {
-      prisma.pollingBooth.findMany.mockResolvedValue([mockBooth]);
+      prisma.$queryRaw.mockResolvedValue([{ totalBooths: 1n, totalVoters: 1142n, sumTurnout: 74, blosCount: 1n, gradeA: 1n }]);
       prisma.user.findMany.mockResolvedValue([
         { assignedBooths: "101,102" },
       ]);

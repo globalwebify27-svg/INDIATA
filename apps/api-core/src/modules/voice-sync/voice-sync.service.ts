@@ -1,3 +1,5 @@
+import { RedisService } from "../../redis/redis.service";
+import { Optional } from "@nestjs/common";
 import {
   ForbiddenException,
   Injectable,
@@ -44,7 +46,7 @@ export interface VoiceParsedFields {
 export class VoiceSyncService {
   private readonly logger = new Logger(VoiceSyncService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, @Optional() private readonly redis?: RedisService) {}
 
   private async checkAiAccess(
     organizationId: string,
@@ -452,6 +454,7 @@ export class VoiceSyncService {
       return { updatedVoter, ticketCreated };
     });
 
+    await this.redis?.invalidatePrefix(`stats:${organizationId}:`);
     this.logger.log(
       `Applied voice auto-fill updates (${appliedFields.join(", ")}) for voter ${voter.id}`,
     );

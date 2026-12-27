@@ -18,6 +18,8 @@
     "clean": "rimraf dist"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1197.0",
+    "@aws-sdk/s3-request-presigner": "^3.1197.0",
     "@nestjs/common": "^11.0.11",
     "@nestjs/core": "^11.0.11",
     "@nestjs/jwt": "^11.0.0",
@@ -30,6 +32,7 @@
     "@rajtantra/rbac": "workspace:*",
     "bcryptjs": "^3.0.2",
     "bullmq": "^6.7.15",
+    "cloudinary": "^2.12.1",
     "compression": "^1.8.2",
     "express": "^5.2.1",
     "helmet": "^8.0.0",

@@ -1,3 +1,4 @@
+import { assetUrlSchema } from "./asset.schema";
 import { z } from "zod";
 import {
   DistributorTransactionStatus,
@@ -38,19 +39,6 @@ export const QueryCandidatesDtoSchema = z.object({
 
 export type QueryCandidatesDto = z.infer<typeof QueryCandidatesDtoSchema>;
 
-const BRANDING_URL_OR_DATA_IMAGE = z
-  .string()
-  .trim()
-  .max(7_000_000)
-  .refine(
-    (v) =>
-      v === "" ||
-      v.startsWith("/uploads/branding/") ||
-      /^https?:\/\/.+/i.test(v) ||
-      /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/i.test(v),
-    "Must be a valid uploaded branding image, http(s) URL, or base64 PNG/JPG/WEBP image",
-  );
-
 const OPTIONAL_HTTP_URL = z
   .string()
   .trim()
@@ -65,10 +53,10 @@ export const WhiteLabelAppSetupSchema = z.object({
   facebookUrl: OPTIONAL_HTTP_URL.optional(),
   instagramUrl: OPTIONAL_HTTP_URL.optional(),
   supportNumber: z.string().trim().max(30).optional(),
-  splashScreenUrl: BRANDING_URL_OR_DATA_IMAGE.optional(),
-  appIconUrl: BRANDING_URL_OR_DATA_IMAGE.optional(),
-  whatsappSplashUrl: BRANDING_URL_OR_DATA_IMAGE.optional(),
-  printerSplashBwUrl: BRANDING_URL_OR_DATA_IMAGE.optional(),
+  splashScreenUrl: assetUrlSchema.optional(),
+  appIconUrl: assetUrlSchema.optional(),
+  whatsappSplashUrl: assetUrlSchema.optional(),
+  printerSplashBwUrl: assetUrlSchema.optional(),
   pdfExcelImport: z.boolean().optional().default(false),
   allowImage: z.boolean().optional().default(false),
   buildApk: z.boolean().optional().default(false),

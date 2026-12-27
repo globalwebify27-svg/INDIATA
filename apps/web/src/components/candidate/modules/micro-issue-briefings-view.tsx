@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useCallback, useEffect, useState } from "react";
 import {
   MapPin,
@@ -44,6 +45,7 @@ export function MicroIssueBriefingsView({
 }: {
   portalMode?: "CANDIDATE" | "KARYAKARTA";
 }) {
+  const ui = useUiText("candidateDashboard");
   const { showToast } = useToast();
   const [cards, setCards] = useState<BriefingCardItem[]>([]);
   const [logs, setLogs] = useState<BriefingLogItem[]>([]);
@@ -71,13 +73,13 @@ export function MicroIssueBriefingsView({
     } catch (err) {
       showToast(
         "error",
-        "Briefings Error",
+        ui("Briefings Error"),
         err instanceof Error ? err.message : "Failed to load briefing cards",
       );
     } finally {
       setLoading(false);
     }
-  }, [showToast]);
+  }, [showToast, ui]);
 
   useEffect(() => {
     loadBriefings();
@@ -92,12 +94,12 @@ export function MicroIssueBriefingsView({
       });
       showToast(
         "success",
-        "Briefing Cards Updated",
-        `Generated ${res.data.generatedCount} localized micro-issue briefing card(s).`,
+        ui("Briefing Cards Updated"),
+        ui("Generated") + " " + String(res.data.generatedCount) + " " + ui("localized micro-issue briefing card(s)."),
       );
       await loadBriefings();
     } catch (err) {
-      showToast("error", "Generation Failed", err instanceof Error ? err.message : "Error");
+      showToast("error", ui("Generation Failed"), err instanceof Error ? err.message : "Error");
     } finally {
       setGenerating(false);
     }
@@ -124,24 +126,24 @@ export function MicroIssueBriefingsView({
       const first = res.data?.triggeredBriefings?.[0];
       if (first) {
         setActiveAlert(first);
-        showToast("info", `Geo-Briefing: Entered ${first.wardCode}`, first.briefingSummary);
+        showToast("info", ui("Geo-Briefing: Entered") + " " + String(first.wardCode), first.briefingSummary);
       } else {
         setActiveAlert(null);
         showToast(
           "info",
-          "Outside Ward Geofences",
-          "No ward briefing geofence matched those GPS coordinates.",
+          ui("Outside Ward Geofences"),
+          ui("No ward briefing geofence matched those GPS coordinates."),
         );
       }
       await loadBriefings();
     } catch (err) {
-      showToast("error", "Geo-Check Failed", err instanceof Error ? err.message : "Error");
+      showToast("error", ui("Geo-Check Failed"), err instanceof Error ? err.message : "Error");
     }
   };
 
   const handleUseBrowserGps = () => {
     if (!navigator.geolocation) {
-      showToast("error", "GPS Unavailable", "Browser geolocation is not supported.");
+      showToast("error", ui("GPS Unavailable"), ui("Browser geolocation is not supported."));
       return;
     }
     navigator.geolocation.getCurrentPosition(
@@ -153,7 +155,7 @@ export function MicroIssueBriefingsView({
         runGeoCheck(Number(nextLat), Number(nextLng));
       },
       () => {
-        showToast("error", "GPS Permission Denied", "Enter coordinates or simulate a ward visit.");
+        showToast("error", ui("GPS Permission Denied"), ui("Enter coordinates or simulate a ward visit."));
       },
     );
   };
@@ -166,11 +168,11 @@ export function MicroIssueBriefingsView({
           <div className="flex items-center gap-2">
             <MapPin className="w-5 h-5 text-cyan-500" />
             <h1 className="text-xl font-extrabold text-slate-900 dark:text-white">
-              Micro-Issue Visit Briefing & Geo-Triggered Alerts
+              {ui("Micro-Issue Visit Briefing & Geo-Triggered Alerts")}
             </h1>
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Analyze ward complaints and first-time youth demographics to trigger real-time Candidate speech briefing cards upon entering a locality.
+            {ui("Analyze ward complaints and first-time youth demographics to trigger real-time Candidate speech briefing cards upon entering a locality.")}
           </p>
         </div>
 
@@ -180,7 +182,7 @@ export function MicroIssueBriefingsView({
             onClick={loadBriefings}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold cursor-pointer"
           >
-            <RefreshCw className="w-3.5 h-3.5" /> Refresh
+            <RefreshCw className="w-3.5 h-3.5" /> {ui("Refresh")}
           </button>
           {portalMode === "CANDIDATE" && (
             <button
@@ -190,7 +192,7 @@ export function MicroIssueBriefingsView({
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer"
             >
               <Sparkles className="w-4 h-4" />
-              {generating ? "Analyzing Wards..." : "Generate Ward Briefings"}
+              {generating ? ui("Analyzing Wards...") : ui("Generate Ward Briefings")}
             </button>
           )}
         </div>
@@ -202,7 +204,7 @@ export function MicroIssueBriefingsView({
           <BellRing className="w-6 h-6 shrink-0 mt-0.5" />
           <div>
             <div className="text-xs font-black uppercase tracking-wider opacity-90">
-              Geo-Triggered Candidate Briefing ({activeAlert.wardCode} • {activeAlert.distanceMeters}m away)
+              {ui("Geo-Triggered Candidate Briefing (")}{activeAlert.wardCode} • {activeAlert.distanceMeters}{ui("m away)")}
             </div>
             <div className="text-sm font-bold mt-1">{activeAlert.briefingSummary}</div>
           </div>
@@ -214,7 +216,7 @@ export function MicroIssueBriefingsView({
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <span className="font-bold text-slate-700 dark:text-slate-200">
-              GPS Entry Check (Lat / Lng):
+              {ui("GPS Entry Check (Lat / Lng):")}
             </span>
             <input
               value={lat}
@@ -231,7 +233,7 @@ export function MicroIssueBriefingsView({
               onClick={() => runGeoCheck(Number(lat), Number(lng))}
               className="px-3.5 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-700 text-white font-bold cursor-pointer"
             >
-              Trigger Geo-Briefing
+              {ui("Trigger Geo-Briefing")}
             </button>
           </div>
           <button
@@ -240,7 +242,7 @@ export function MicroIssueBriefingsView({
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-bold cursor-pointer"
           >
             <Navigation className="w-3.5 h-3.5 text-cyan-500" />
-            Use My Live GPS
+            {ui("Use My Live GPS")}
           </button>
         </div>
       )}
@@ -248,11 +250,11 @@ export function MicroIssueBriefingsView({
       {/* Ward Briefing Cards */}
       {loading ? (
         <div className="p-10 text-center text-xs text-slate-500 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800">
-          Loading ward briefing cards...
+          {ui("Loading ward briefing cards...")}
         </div>
       ) : cards.length === 0 ? (
         <div className="p-10 text-center text-xs text-slate-500 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800">
-          No ward briefing cards generated yet. Click &ldquo;Generate Ward Briefings&rdquo; to aggregate door-to-door survey &amp; ticket issues.
+          {ui("No ward briefing cards generated yet. Click “Generate Ward Briefings” to aggregate door-to-door survey & ticket issues.")}
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -281,17 +283,17 @@ export function MicroIssueBriefingsView({
 
               <div className="grid grid-cols-3 gap-2 text-center text-xs">
                 <div className="p-2 rounded-lg bg-slate-50 dark:bg-slate-800/50">
-                  <div className="text-[10px] text-slate-500">Households</div>
+                  <div className="text-[10px] text-slate-500">{ui("Households")}</div>
                   <div className="font-extrabold">{card.householdsCount}</div>
                 </div>
                 <div className="p-2 rounded-lg bg-indigo-50/70 dark:bg-indigo-950/30">
-                  <div className="text-[10px] text-indigo-600">Youth (18–25)</div>
+                  <div className="text-[10px] text-indigo-600">{ui("Youth (18–25)")}</div>
                   <div className="font-extrabold text-indigo-700 dark:text-indigo-300">
                     {card.firstTimeYouthCount}
                   </div>
                 </div>
                 <div className="p-2 rounded-lg bg-amber-50/70 dark:bg-amber-950/30">
-                  <div className="text-[10px] text-amber-600">Seniors (60+)</div>
+                  <div className="text-[10px] text-amber-600">{ui("Seniors (60+)")}</div>
                   <div className="font-extrabold text-amber-700 dark:text-amber-300">
                     {card.seniorCitizensCount}
                   </div>
@@ -328,7 +330,7 @@ export function MicroIssueBriefingsView({
                   className="w-full py-2 rounded-xl border border-indigo-200 dark:border-indigo-800 text-indigo-600 dark:text-indigo-300 text-xs font-bold hover:bg-indigo-50 dark:hover:bg-indigo-950/30 inline-flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <AlertCircle className="w-3.5 h-3.5" />
-                  Simulate Entering This Ward
+                  {ui("Simulate Entering This Ward")}
                 </button>
               )}
             </div>
@@ -340,19 +342,19 @@ export function MicroIssueBriefingsView({
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden">
         <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center gap-2 font-extrabold text-sm text-slate-900 dark:text-white">
           <Users className="w-4 h-4 text-indigo-500" />
-          Geo-Triggered Briefing Notification Log
+          {ui("Geo-Triggered Briefing Notification Log")}
         </div>
         <div className="divide-y divide-slate-100 dark:divide-slate-800">
           {logs.length === 0 ? (
             <div className="p-6 text-center text-xs text-slate-500">
-              No geo-triggered visits logged yet.
+              {ui("No geo-triggered visits logged yet.")}
             </div>
           ) : (
             logs.map((l) => (
               <div key={l.id} className="p-4 text-xs flex items-center justify-between gap-3">
                 <div>
                   <div className="font-bold text-slate-900 dark:text-white">
-                    {l.briefingCard?.wardCode || "Ward"} ({l.distanceMeters ?? 0}m)
+                    {l.briefingCard?.wardCode || ui("Ward")} ({l.distanceMeters ?? 0}m)
                   </div>
                   <div className="text-slate-600 dark:text-slate-300">{l.messageText}</div>
                 </div>

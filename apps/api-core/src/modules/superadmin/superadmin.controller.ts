@@ -1,3 +1,5 @@
+import { Optional } from "@nestjs/common";
+import { StorageService } from "../storage/storage.service";
 import {
   BadRequestException,
   Body,
@@ -13,9 +15,6 @@ import {
   UseInterceptors,
 } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
-import { existsSync, mkdirSync, writeFileSync } from "fs";
-import { randomUUID } from "node:crypto";
-import { extname, join } from "path";
 import {
   AuthenticatedUser,
   ReviewDistributorApplicationDto,
@@ -30,7 +29,7 @@ import { SuperAdminService } from "./superadmin.service";
 @Controller("superadmin")
 @Roles(UserRole.SUPER_ADMIN)
 export class SuperAdminController {
-  constructor(private readonly superAdminService: SuperAdminService) {}
+  constructor(private readonly superAdminService: SuperAdminService, @Optional() private readonly storage: StorageService = new StorageService()) {}
 
   @Get("dashboard")
   @HttpCode(HttpStatus.OK)
@@ -182,63 +181,15 @@ export class SuperAdminController {
 
   @Post("uploads/branding")
   @HttpCode(HttpStatus.CREATED)
-  @UseInterceptors(FileInterceptor("file"))
+  @UseInterceptors(FileInterceptor("file", { limits: { fileSize: 5 * 1024 * 1024 } }))
   async uploadBrandingAsset(
+    @CurrentUser() user: AuthenticatedUser,
     @UploadedFile()
     file: { originalname: string; mimetype: string; buffer: Buffer; size: number } | undefined,
   ) {
-    if (!file) {
-      throw new BadRequestException("No branding image uploaded.");
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      throw new BadRequestException("Image exceeds maximum 5 MB size limit.");
-    }
-    const allowed = ["image/png", "image/jpeg", "image/jpg", "image/webp"];
-    if (!allowed.includes(file.mimetype)) {
-      throw new BadRequestException("Only PNG, JPG, or WEBP branding images are allowed.");
-    }
-
-    const buf = file.buffer;
-    const isJpeg = buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
-    const isPng =
-      buf.length >= 4 &&
-      buf[0] === 0x89 &&
-      buf[1] === 0x50 &&
-      buf[2] === 0x4e &&
-      buf[3] === 0x47;
-    const isWebp =
-      buf.length >= 12 &&
-      buf.subarray(0, 4).toString("ascii") === "RIFF" &&
-      buf.subarray(8, 12).toString("ascii") === "WEBP";
-    if (
-      (file.mimetype === "image/png" && !isPng) ||
-      ((file.mimetype === "image/jpeg" || file.mimetype === "image/jpg") && !isJpeg) ||
-      (file.mimetype === "image/webp" && !isWebp)
-    ) {
-      throw new BadRequestException("Uploaded image content does not match its declared file type.");
-    }
-
-    const dir = join(process.cwd(), "uploads", "branding", "superadmin");
-    if (!existsSync(dir)) {
-      mkdirSync(dir, { recursive: true });
-    }
-    const extByMime: Record<string, string> = {
-      "image/png": ".png",
-      "image/jpeg": ".jpg",
-      "image/jpg": ".jpg",
-      "image/webp": ".webp",
-    };
-    const ext = extname(file.originalname).toLowerCase() || extByMime[file.mimetype] || ".png";
-    const safeExt = [".png", ".jpg", ".jpeg", ".webp"].includes(ext)
-      ? ext
-      : extByMime[file.mimetype] || ".png";
-    const storedName = `${randomUUID()}${safeExt}`;
-    writeFileSync(join(dir, storedName), buf);
-
-    return {
-      url: `/uploads/branding/superadmin/${storedName}`,
-      fileName: file.originalname,
-    };
+    if (!file || file.size > 5 * 1024 * 1024) throw new BadRequestException("Choose a branding image under 5 MB.");
+    const stored = await this.storage.upload(file, `platform/${user.id}/branding`);
+    return { ...stored, fileName: file.originalname };
   }
 
   @Get("candidates/requests")

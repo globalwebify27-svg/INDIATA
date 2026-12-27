@@ -1,3 +1,4 @@
+import { StorageService, MultipartFile } from "../storage/storage.service";
 import {
   BadRequestException,
   Body,
@@ -6,7 +7,7 @@ import {
   Get,
   HttpCode,
   HttpStatus,
-  NotFoundException,
+  Optional,
   Param,
   Post,
   Query,
@@ -17,9 +18,8 @@ import {
 } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { Throttle } from "@nestjs/throttler";
-import { randomUUID } from "crypto";
 import type { Response } from "express";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "fs";
+import { existsSync, readFileSync } from "fs";
 import { basename, extname, join } from "path";
 import { AuthenticatedUser, UserRole } from "@rajtantra/common-types";
 import { z } from "zod";
@@ -87,69 +87,15 @@ const UpsertForm6Schema = z.object({
 
 @Controller("new-voter-registrations")
 export class NewVoterRegistrationsController {
-  constructor(private readonly service: NewVoterRegistrationsService) {}
+  constructor(private readonly service: NewVoterRegistrationsService, @Optional() private readonly storage: StorageService = new StorageService()) {}
 
-  private hasValidFileSignature(buffer: Buffer, mimetype: string, docType?: string): boolean {
-    if (!buffer || buffer.length < 4) return false;
-    const isJpeg = buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
-    const isPng =
-      buffer[0] === 0x89 &&
-      buffer[1] === 0x50 &&
-      buffer[2] === 0x4e &&
-      buffer[3] === 0x47;
-    const isPdf = buffer.subarray(0, 4).toString("ascii") === "%PDF";
-
-    if (docType === "photo") {
-      return (mimetype === "image/jpeg" || mimetype === "image/jpg" || mimetype === "image/png") && (isJpeg || isPng);
+  private async saveDocument(org: string, file: MultipartFile | undefined, docType?: string) {
+    if (!file || file.size > 5 * 1024 * 1024 || !["image/png", "image/jpeg", "image/jpg", ...(docType === "photo" ? [] : ["application/pdf"])].includes(file.mimetype)) {
+      throw new BadRequestException("Choose a supported document under 5 MB.");
     }
-
-    if (mimetype === "application/pdf") return isPdf;
-    if (mimetype === "image/jpeg" || mimetype === "image/jpg") return isJpeg;
-    if (mimetype === "image/png") return isPng;
-    return false;
-  }
-
-  private saveUploadedFileToLocal(
-    folderKey: string,
-    file: { originalname: string; mimetype: string; buffer: Buffer; size: number } | undefined,
-    docType?: string,
-  ) {
-    if (!file) {
-      throw new BadRequestException("No file uploaded.");
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      throw new BadRequestException("File exceeds maximum 5 MB size limit.");
-    }
-    const allowed =
-      docType === "photo"
-        ? ["image/jpeg", "image/jpg", "image/png"]
-        : ["image/jpeg", "image/jpg", "image/png", "application/pdf"];
-    if (!allowed.includes(file.mimetype)) {
-      throw new BadRequestException(
-        docType === "photo"
-          ? "Passport-size photograph must be a JPG or PNG image."
-          : "Only JPG, PNG, or PDF files are allowed.",
-      );
-    }
-    if (!this.hasValidFileSignature(file.buffer, file.mimetype, docType)) {
-      throw new BadRequestException("Uploaded file content does not match its declared file type.");
-    }
-
-    const safeFolder = folderKey.replace(/[^a-z0-9_-]/gi, "");
-    const dir = join(process.cwd(), "uploads", "form6", safeFolder);
-    if (!existsSync(dir)) {
-      mkdirSync(dir, { recursive: true });
-    }
-
-    const ext = extname(file.originalname) || (file.mimetype === "application/pdf" ? ".pdf" : ".png");
-    const storedName = `${randomUUID()}${ext.toLowerCase()}`;
-    writeFileSync(join(dir, storedName), file.buffer);
-
-    return {
-      url: this.service.signDocumentUrl(safeFolder, storedName),
-      storagePath: `/uploads/form6/${safeFolder}/${storedName}`,
-      fileName: file.originalname,
-    };
+    const stored = await this.storage.upload(file, `orgs/${org}/form6`);
+    const url = this.service.signDocumentUrl(org, basename(stored.key));
+    return { url, storagePath: stored.key, fileName: file.originalname };
   }
 
   @Get("documents/:orgId/:fileName")
@@ -170,9 +116,8 @@ export class NewVoterRegistrationsController {
     const safeOrg = orgId.replace(/[^a-z0-9_-]/gi, "");
     const safeFile = basename(fileName);
     const fullPath = join(process.cwd(), "uploads", "form6", safeOrg, safeFile);
-    if (!existsSync(fullPath)) {
-      throw new NotFoundException("Document file not found.");
-    }
+    const scope = `orgs/${safeOrg}/form6`;
+    const buffer = existsSync(fullPath) ? readFileSync(fullPath) : await this.storage.privateContent(scope, this.storage.folder(scope) + "/" + safeFile);
 
     const ext = extname(safeFile).toLowerCase();
     const contentType =
@@ -189,12 +134,12 @@ export class NewVoterRegistrationsController {
       "Content-Disposition",
       `inline; filename="${safeFile}"`,
     );
-    res.send(readFileSync(fullPath));
+    res.send(buffer);
   }
 
   @Post("upload")
   @UseGuards(TenantIsolationGuard)
-  @UseInterceptors(FileInterceptor("file"))
+  @UseInterceptors(FileInterceptor("file", { limits: { fileSize: 5 * 1024 * 1024 } }))
   @HttpCode(HttpStatus.CREATED)
   @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN, UserRole.KARYAKARTA)
   async uploadDocument(
@@ -203,13 +148,13 @@ export class NewVoterRegistrationsController {
     @UploadedFile()
     file: { originalname: string; mimetype: string; buffer: Buffer; size: number } | undefined,
   ) {
-    return this.saveUploadedFileToLocal(tenantId, file, docType);
+    return this.saveDocument(tenantId, file, docType);
   }
 
   @Post("public/:code/upload")
   @Public()
   @Throttle({ default: { limit: 20, ttl: 60000 } })
-  @UseInterceptors(FileInterceptor("file"))
+  @UseInterceptors(FileInterceptor("file", { limits: { fileSize: 5 * 1024 * 1024 } }))
   @HttpCode(HttpStatus.CREATED)
   async uploadPublicDocument(
     @Param("code") code: string,
@@ -218,7 +163,7 @@ export class NewVoterRegistrationsController {
     file: { originalname: string; mimetype: string; buffer: Buffer; size: number } | undefined,
   ) {
     const org = await this.service.getPublicContext(code);
-    return this.saveUploadedFileToLocal(org.id, file, docType);
+    return this.saveDocument(org.id, file, docType);
   }
 
   @Get("share-link")

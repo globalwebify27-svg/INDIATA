@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React from "react";
 import {
   Printer,
@@ -30,6 +31,7 @@ export function TabVoterSlipCampaigns({
   onUpdateSms,
   onUpdateVoice,
 }: TabVoterSlipCampaignsProps) {
+  const ui = useUiText("settings");
   const q = searchQuery.trim().toLowerCase();
   const matches = (keywords: string) =>
     !q || keywords.toLowerCase().includes(q);
@@ -61,10 +63,10 @@ export function TabVoterSlipCampaigns({
           <div className="border-b border-slate-100 dark:border-[#29364A] pb-3">
             <h3 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
               <Printer className="w-4 h-4 text-blue-600" />
-              Voter Slip Dimensions, Border &amp; Live Interactive Preview
+              {ui("Voter Slip Dimensions, Border & Live Interactive Preview")}
             </h3>
             <p className="text-[11px] text-slate-500 dark:text-[#94A3B8]">
-              Adjust thermal paper dimensions, border thickness, padding, and content visibility—the preview updates live.
+              {ui("Adjust thermal paper dimensions, border thickness, padding, and content visibility—the preview updates live.")}
             </p>
           </div>
 
@@ -73,7 +75,7 @@ export function TabVoterSlipCampaigns({
             <div className="lg:col-span-6 space-y-4">
               <div>
                 <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                  Printer Preset
+                  {ui("Printer Preset")}
                 </label>
                 <div className="grid grid-cols-3 gap-2">
                   {(
@@ -102,7 +104,7 @@ export function TabVoterSlipCampaigns({
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Slip Width (mm)
+                    {ui("Slip Width (mm)")}
                   </label>
                   <input
                     type="number"
@@ -119,7 +121,7 @@ export function TabVoterSlipCampaigns({
                 <div>
                   <div className="flex items-center justify-between mb-1">
                     <label className="font-bold text-slate-700 dark:text-slate-300">
-                      Slip Height
+                      {ui("Slip Height")}
                     </label>
                     <label className="inline-flex items-center gap-1 text-[10px] font-bold text-blue-600 cursor-pointer">
                       <input
@@ -127,7 +129,7 @@ export function TabVoterSlipCampaigns({
                         checked={slip.slipHeightAuto}
                         onChange={(e) => setSlipField("slipHeightAuto", e.target.checked)}
                       />
-                      Auto-Fit
+                      {ui("Auto-Fit")}
                     </label>
                   </div>
                   <input
@@ -146,7 +148,7 @@ export function TabVoterSlipCampaigns({
 
               <div>
                 <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Slip URL (Optional Digital Landing Link)
+                  {ui("Slip URL (Optional Digital Landing Link)")}
                 </label>
                 <input
                   type="url"
@@ -161,7 +163,7 @@ export function TabVoterSlipCampaigns({
               <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0B101A] border border-slate-200 dark:border-[#29364A] space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-slate-800 dark:text-white">
-                    Outer Border Controls
+                    {ui("Outer Border Controls")}
                   </span>
                   <label className="inline-flex items-center gap-1.5 font-bold cursor-pointer">
                     <input
@@ -169,14 +171,14 @@ export function TabVoterSlipCampaigns({
                       checked={slip.showOuterBorder}
                       onChange={(e) => setSlipField("showOuterBorder", e.target.checked)}
                     />
-                    Show Outer Border
+                    {ui("Show Outer Border")}
                   </label>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">
-                      Border Width
+                      {ui("Border Width")}
                     </label>
                     <select
                       disabled={!slip.showOuterBorder}
@@ -186,15 +188,15 @@ export function TabVoterSlipCampaigns({
                       }
                       className="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#151E2D] font-bold disabled:opacity-50"
                     >
-                      <option value={0}>0px</option>
-                      <option value={1}>1px</option>
-                      <option value={2}>2px</option>
-                      <option value={3}>3px</option>
+                      <option value={0}>{ui("0px")}</option>
+                      <option value={1}>{ui("1px")}</option>
+                      <option value={2}>{ui("2px")}</option>
+                      <option value={3}>{ui("3px")}</option>
                     </select>
                   </div>
                   <div>
                     <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">
-                      Border Style
+                      {ui("Border Style")}
                     </label>
                     <select
                       disabled={!slip.showOuterBorder}
@@ -207,16 +209,16 @@ export function TabVoterSlipCampaigns({
                       }
                       className="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#151E2D] font-bold disabled:opacity-50"
                     >
-                      <option value="solid">Solid</option>
-                      <option value="dashed">Dashed</option>
-                      <option value="double">Double</option>
+                      <option value="solid">{ui("Solid")}</option>
+                      <option value="dashed">{ui("Dashed")}</option>
+                      <option value="double">{ui("Double")}</option>
                     </select>
                   </div>
                 </div>
 
                 <div>
                   <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">
-                    Inner Padding (Top / Bottom / Left / Right in mm)
+                    {ui("Inner Padding (Top / Bottom / Left / Right in mm)")}
                   </label>
                   <div className="grid grid-cols-4 gap-2">
                     {(
@@ -248,7 +250,7 @@ export function TabVoterSlipCampaigns({
               {/* Slip Content Checkboxes */}
               <div className="space-y-2">
                 <span className="font-bold text-slate-700 dark:text-slate-300 block">
-                  Slip Content Elements
+                  {ui("Slip Content Elements")}
                 </span>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {(
@@ -280,8 +282,8 @@ export function TabVoterSlipCampaigns({
             {/* Right Column: Live Interactive Thermal/Digital Slip Preview */}
             <div className="lg:col-span-6 bg-slate-100 dark:bg-[#0B101A] rounded-2xl border border-slate-200 dark:border-[#29364A] p-5 flex flex-col items-center justify-center min-h-[430px]">
               <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-3">
-                Live Preview ({slip.slipWidthMm}mm &bull;{" "}
-                {slip.slipHeightAuto ? "Auto-Fit Height" : `${slip.slipHeightMm}mm`})
+                {ui("Live Preview (")}{slip.slipWidthMm}{ui("mm •")}{" "}
+                {slip.slipHeightAuto ? ui("Auto-Fit Height") : `${slip.slipHeightMm}mm`})
               </div>
 
               <div
@@ -322,7 +324,7 @@ export function TabVoterSlipCampaigns({
                     </div>
                     {slip.showBilingualDetails && (
                       <div className="font-bold text-[10px] text-slate-700">
-                        {settings.partyNameLocal} &bull; मतदाता पर्ची
+                        {settings.partyNameLocal} {ui("• मतदाता पर्ची")}
                       </div>
                     )}
                     <div className="font-extrabold text-blue-800 mt-0.5">
@@ -335,7 +337,7 @@ export function TabVoterSlipCampaigns({
                     <div className="bg-slate-50 border border-dashed border-slate-400 rounded px-2 py-1 text-center">
                       <div className="font-bold text-[10px]">{settings.electionNameEn}</div>
                       <div className="text-[10px] text-slate-700">
-                        Polling Time: {settings.pollingStartTime} – {settings.pollingEndTime}
+                        {ui("Polling Time:")} {settings.pollingStartTime} – {settings.pollingEndTime}
                       </div>
                     </div>
                   )}
@@ -355,32 +357,32 @@ export function TabVoterSlipCampaigns({
                         ))}
                       </svg>
                       <div className="w-7 h-7 border-2 border-slate-900 flex items-center justify-center font-mono text-[8px] font-black">
-                        QR
+                        {ui("QR")}
                       </div>
                     </div>
                   )}
 
                   <div className="border border-dashed border-slate-400 rounded p-2 space-y-1 text-[10px]">
                     <div>
-                      <strong>{slip.showBilingualDetails ? "Name / नाव:" : "Name:"}</strong>{" "}
-                      Rajesh Kumar Verma
+                      <strong>{slip.showBilingualDetails ? ui("Name / नाव:") : ui("Name:")}</strong>{" "}
+                      {ui("Rajesh Kumar Verma")}
                     </div>
                     <div className="flex justify-between">
-                      <span><strong>Part:</strong> 325</span>
-                      <span><strong>Serial:</strong> 14</span>
-                      <span><strong>Booth:</strong> #101</span>
+                      <span><strong>{ui("Part:")}</strong> 325</span>
+                      <span><strong>{ui("Serial:")}</strong> 14</span>
+                      <span><strong>{ui("Booth:")}</strong> #101</span>
                     </div>
                     <div>
-                      <strong>EPIC:</strong> MH34089211
+                      <strong>{ui("EPIC:")}</strong> {ui("MH34089211")}
                     </div>
                     <div>
-                      <strong>Polling Station:</strong> PMC School No. 12, Kasba Peth
+                      <strong>{ui("Polling Station:")}</strong> {ui("PMC School No. 12, Kasba Peth")}
                     </div>
                   </div>
 
                   {slip.showKaryakartaFooter && (
                     <div className="bg-slate-100 rounded p-1.5 text-[10px] text-center font-semibold">
-                      Karyakarta Help: {settings.supportHelplinePhone}
+                      {ui("Karyakarta Help:")} {settings.supportHelplinePhone}
                       {slip.slipUrl && (
                         <div className="text-[9px] font-mono text-blue-700 truncate">
                           {slip.slipUrl}
@@ -405,11 +407,11 @@ export function TabVoterSlipCampaigns({
           <div className="bg-white dark:bg-[#151E2D] rounded-2xl border border-slate-200 dark:border-[#29364A] p-5 shadow-xs space-y-3">
             <h4 className="font-black text-sm text-slate-900 dark:text-white flex items-center gap-2 border-b border-slate-100 dark:border-[#29364A] pb-2">
               <MessageSquare className="w-4 h-4 text-emerald-600" />
-              WhatsApp Settings
+              {ui("WhatsApp Settings")}
             </h4>
             <div>
               <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
-                Approved WhatsApp Business Number
+                {ui("Approved WhatsApp Business Number")}
               </label>
               <input
                 type="text"
@@ -425,7 +427,7 @@ export function TabVoterSlipCampaigns({
             </div>
             <div>
               <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
-                Default Slip Attachment
+                {ui("Default Slip Attachment")}
               </label>
               <select
                 value={settings.whatsappSettings.defaultAttachment}
@@ -437,13 +439,13 @@ export function TabVoterSlipCampaigns({
                 }
                 className="w-full p-2 rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] font-bold"
               >
-                <option value="PDF">PDF Voter Slip</option>
-                <option value="IMAGE">Image Voter Slip (PNG)</option>
+                <option value="PDF">{ui("PDF Voter Slip")}</option>
+                <option value="IMAGE">{ui("Image Voter Slip (PNG)")}</option>
               </select>
             </div>
             <div>
               <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
-                Daily Throttle Limit
+                {ui("Daily Throttle Limit")}
               </label>
               <input
                 type="number"
@@ -458,7 +460,7 @@ export function TabVoterSlipCampaigns({
               />
             </div>
             <label className="flex items-center justify-between pt-1 font-semibold cursor-pointer">
-              <span>Auto-Stop on STOP Reply</span>
+              <span>{ui("Auto-Stop on STOP Reply")}</span>
               <input
                 type="checkbox"
                 checked={settings.whatsappSettings.autoStopOnStopReply}
@@ -477,11 +479,11 @@ export function TabVoterSlipCampaigns({
           <div className="bg-white dark:bg-[#151E2D] rounded-2xl border border-slate-200 dark:border-[#29364A] p-5 shadow-xs space-y-3">
             <h4 className="font-black text-sm text-slate-900 dark:text-white flex items-center gap-2 border-b border-slate-100 dark:border-[#29364A] pb-2">
               <Mail className="w-4 h-4 text-blue-600" />
-              SMS Settings (DLT)
+              {ui("SMS Settings (DLT)")}
             </h4>
             <div>
               <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
-                DLT Principal Entity ID
+                {ui("DLT Principal Entity ID")}
               </label>
               <input
                 type="text"
@@ -494,7 +496,7 @@ export function TabVoterSlipCampaigns({
             </div>
             <div>
               <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
-                Approved Sender ID
+                {ui("Approved Sender ID")}
               </label>
               <input
                 type="text"
@@ -509,7 +511,7 @@ export function TabVoterSlipCampaigns({
               />
             </div>
             <label className="flex items-center justify-between pt-2 font-semibold cursor-pointer">
-              <span>Marathi / Hindi Unicode Encoding</span>
+              <span>{ui("Marathi / Hindi Unicode Encoding")}</span>
               <input
                 type="checkbox"
                 checked={settings.smsSettings.unicodeEnabled}
@@ -523,7 +525,7 @@ export function TabVoterSlipCampaigns({
               />
             </label>
             <label className="flex items-center justify-between pt-1 font-semibold cursor-pointer">
-              <span>TRAI DND Filter Enforcement</span>
+              <span>{ui("TRAI DND Filter Enforcement")}</span>
               <input
                 type="checkbox"
                 checked={settings.smsSettings.dndFilterEnabled}
@@ -542,11 +544,11 @@ export function TabVoterSlipCampaigns({
           <div className="bg-white dark:bg-[#151E2D] rounded-2xl border border-slate-200 dark:border-[#29364A] p-5 shadow-xs space-y-3">
             <h4 className="font-black text-sm text-slate-900 dark:text-white flex items-center gap-2 border-b border-slate-100 dark:border-[#29364A] pb-2">
               <Headphones className="w-4 h-4 text-purple-600" />
-              AI Voice Call Settings
+              {ui("AI Voice Call Settings")}
             </h4>
             <div>
               <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
-                Outbound Caller ID
+                {ui("Outbound Caller ID")}
               </label>
               <input
                 type="text"
@@ -562,7 +564,7 @@ export function TabVoterSlipCampaigns({
             </div>
             <div>
               <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
-                Approved Candidate Voice Profile
+                {ui("Approved Candidate Voice Profile")}
               </label>
               <input
                 type="text"
@@ -579,7 +581,7 @@ export function TabVoterSlipCampaigns({
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
-                  Allowed Window
+                  {ui("Allowed Window")}
                 </label>
                 <input
                   type="text"
@@ -595,7 +597,7 @@ export function TabVoterSlipCampaigns({
               </div>
               <div>
                 <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
-                  Max Retries
+                  {ui("Max Retries")}
                 </label>
                 <select
                   value={settings.voiceSettings.maxRetries}
@@ -607,15 +609,15 @@ export function TabVoterSlipCampaigns({
                   }
                   className="w-full p-2 rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] font-bold"
                 >
-                  <option value={0}>0 Retries</option>
-                  <option value={1}>1 Retry</option>
-                  <option value={2}>2 Retries</option>
+                  <option value={0}>{ui("0 Retries")}</option>
+                  <option value={1}>{ui("1 Retry")}</option>
+                  <option value={2}>{ui("2 Retries")}</option>
                 </select>
               </div>
             </div>
             <div>
               <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
-                DTMF Keypad Mapping
+                {ui("DTMF Keypad Mapping")}
               </label>
               <input
                 type="text"

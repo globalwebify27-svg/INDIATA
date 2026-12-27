@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import {
@@ -41,6 +42,7 @@ import { KaryakartaAppScreenShortcut } from "@rajtantra/common-types";
 import { KaryakartaNotificationsCenter } from "@/karyakarta/components/notifications/karyakarta-notifications-center";
 
 export default function KaryakartaMobileViewSimulator() {
+  const ui = useUiText("karyakarta");
   const { user } = useKaryakartaAuth();
   // Simulator configuration
   const [deviceFrame, setDeviceFrame] = useState<"iphone" | "android" | "clean">("iphone");
@@ -177,17 +179,17 @@ export default function KaryakartaMobileViewSimulator() {
       <header className="w-full max-w-5xl bg-slate-900 border border-slate-800 rounded-2xl p-4 mb-6 shadow-xl flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 via-indigo-600 to-purple-600 flex items-center justify-center font-black text-white shadow-md">
-            IN
+            {ui("IN")}
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="font-black text-base tracking-tight text-white">INDIATA Karyakarta</h1>
+              <h1 className="font-black text-base tracking-tight text-white">{ui("INDIATA Karyakarta")}</h1>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#E0EDFE] text-[#2087FE] border border-blue-200/80 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800/80">
-                MOBILE PROTOTYPE
+                {ui("MOBILE PROTOTYPE")}
               </span>
             </div>
             <p className="text-xs text-slate-400">
-              Interactive 8-Module Prototype for Client Review & Approval
+              {ui("Interactive 8-Module Prototype for Client Review & Approval")}
             </p>
           </div>
         </div>
@@ -204,7 +206,7 @@ export default function KaryakartaMobileViewSimulator() {
               }`}
             >
               <Smartphone className="w-3.5 h-3.5" />
-              <span>iPhone 15</span>
+              <span>{ui("iPhone 15")}</span>
             </button>
             <button
               onClick={() => setDeviceFrame("android")}
@@ -215,7 +217,7 @@ export default function KaryakartaMobileViewSimulator() {
               }`}
             >
               <Smartphone className="w-3.5 h-3.5" />
-              <span>Galaxy S24</span>
+              <span>{ui("Galaxy S24")}</span>
             </button>
             <button
               onClick={() => setDeviceFrame("clean")}
@@ -226,7 +228,7 @@ export default function KaryakartaMobileViewSimulator() {
               }`}
             >
               <Maximize2 className="w-3.5 h-3.5" />
-              <span>Full Screen</span>
+              <span>{ui("Full Screen")}</span>
             </button>
           </div>
 
@@ -238,14 +240,14 @@ export default function KaryakartaMobileViewSimulator() {
                 ? "bg-emerald-950/60 border border-emerald-800 text-emerald-300"
                 : "bg-amber-950/60 border border-amber-800 text-amber-300"
             }`}
-            title="Toggle offline/online mode"
+            title={ui("Toggle offline/online mode")}
           >
             <span
               className={`w-2 h-2 rounded-full ${
                 networkOnline ? "bg-emerald-400 animate-pulse" : "bg-amber-400"
               }`}
             />
-            <span>{networkOnline ? "Online (Synced)" : "Offline (Drift Cache)"}</span>
+            <span>{networkOnline ? ui("Online (Synced)") : ui("Offline (Drift Cache)")}</span>
           </button>
 
           {/* Return to Desktop Portal Link */}
@@ -254,7 +256,7 @@ export default function KaryakartaMobileViewSimulator() {
             className="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 flex items-center gap-1.5"
           >
             <Laptop className="w-3.5 h-3.5 text-cyan-400" />
-            <span>Desktop Portal</span>
+            <span>{ui("Desktop Portal")}</span>
           </Link>
         </div>
       </header>
@@ -264,7 +266,7 @@ export default function KaryakartaMobileViewSimulator() {
       {/* ========================================================= */}
       <div className="w-full max-w-5xl flex items-center gap-2 overflow-x-auto pb-3 mb-4 scrollbar-none text-xs">
         <span className="text-slate-500 font-bold uppercase tracking-wider text-[11px] shrink-0 mr-1">
-          Quick Jump:
+          {ui("Quick Jump:")}
         </span>
         {[
           { id: "M1", label: "M1: 5-Tab Shell", tab: "home" },
@@ -290,7 +292,7 @@ export default function KaryakartaMobileViewSimulator() {
             }}
             className="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 hover:text-white hover:border-[#2087FE] shrink-0 font-medium transition-colors cursor-pointer"
           >
-            {mod.label}
+            {ui(mod.label)}
           </button>
         ))}
       </div>
@@ -369,7 +371,7 @@ export default function KaryakartaMobileViewSimulator() {
           {!networkOnline && (
             <div className="bg-amber-600 text-slate-950 font-bold text-[10px] py-1 px-3 text-center flex items-center justify-center gap-1.5 animate-pulse shrink-0">
               <AlertTriangle className="w-3 h-3" />
-              <span>OFFLINE MODE — Local SQLite Active (Will auto-sync on reconnect)</span>
+              <span>{ui("OFFLINE MODE — Local SQLite Active (Will auto-sync on reconnect)")}</span>
             </div>
           )}
 
@@ -384,26 +386,26 @@ export default function KaryakartaMobileViewSimulator() {
               <div className="p-6 flex flex-col justify-between min-h-full">
                 <div className="space-y-6 pt-4 text-center">
                   <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-blue-600 via-indigo-600 to-purple-600 mx-auto flex items-center justify-center shadow-lg shadow-indigo-600/30">
-                    <span className="text-2xl font-black text-white">IN</span>
+                    <span className="text-2xl font-black text-white">{ui("IN")}</span>
                   </div>
 
                   <div>
-                    <h2 className="text-xl font-black text-white tracking-tight">INDIATA Karyakarta</h2>
+                    <h2 className="text-xl font-black text-white tracking-tight">{ui("INDIATA Karyakarta")}</h2>
                     <p className="text-xs text-slate-400 mt-1">
-                      Field Command & Citizen Outreach System
+                      {ui("Field Command & Citizen Outreach System")}
                     </p>
                   </div>
 
                   <div className="p-3 rounded-xl bg-slate-900 border border-slate-800 text-left space-y-1">
                     <div className="text-[10px] text-slate-400 uppercase font-bold tracking-wider">
-                      Candidate Organization
+                      {ui("Candidate Organization")}
                     </div>
                     <div className="text-sm font-bold text-white flex items-center gap-1.5">
                       <Building className="w-3.5 h-3.5 text-[#2087FE]" />
-                      <span>Anand Shinde Campaign</span>
+                      <span>{ui("Anand Shinde Campaign")}</span>
                     </div>
                     <div className="text-xs text-slate-400">
-                      Constituency: 215 - Kasba Peth Assembly
+                      {ui("Constituency: 215 - Kasba Peth Assembly")}
                     </div>
                   </div>
 
@@ -411,7 +413,7 @@ export default function KaryakartaMobileViewSimulator() {
                   <div className="space-y-3 text-left">
                     <div>
                       <label className="text-[11px] font-bold text-slate-300 block mb-1">
-                        6-Digit Activation Key (सक्रियीकरण कोड)
+                        {ui("6-Digit Activation Key (सक्रियीकरण कोड)")}
                       </label>
                       <input
                         type="text"
@@ -425,20 +427,20 @@ export default function KaryakartaMobileViewSimulator() {
 
                     <div>
                       <label className="text-[11px] font-bold text-slate-300 block mb-1">
-                        Registered Mobile Number (मोबाईल क्रमांक)
+                        {ui("Registered Mobile Number (मोबाईल क्रमांक)")}
                       </label>
                       <input
                         type="tel"
                         value={mobilePhone}
                         onChange={(e) => setMobilePhone(e.target.value)}
-                        placeholder="10-digit mobile"
+                        placeholder={ui("10-digit mobile")}
                         className="w-full bg-slate-900 border border-slate-800 rounded-xl px-4 py-2.5 text-sm font-bold text-white focus:border-[#2087FE] focus:outline-hidden"
                       />
                     </div>
 
                     <div className="text-[10px] text-slate-400 flex items-center gap-1.5 pt-1">
                       <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                      <span>Device UUID will pair cryptographically to prevent sharing.</span>
+                      <span>{ui("Device UUID will pair cryptographically to prevent sharing.")}</span>
                     </div>
                   </div>
 
@@ -448,7 +450,7 @@ export default function KaryakartaMobileViewSimulator() {
                       onClick={() => setIsActivated(true)}
                       className="w-full py-3 rounded-xl bg-gradient-to-r from-[#2087FE] to-indigo-600 hover:from-blue-600 hover:to-indigo-700 font-bold text-sm text-white shadow-md transition-all cursor-pointer"
                     >
-                      Verify & Activate App (प्रवेश करा)
+                      {ui("Verify & Activate App (प्रवेश करा)")}
                     </button>
 
                     <button
@@ -459,13 +461,13 @@ export default function KaryakartaMobileViewSimulator() {
                       }}
                       className="w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300 transition-colors cursor-pointer"
                     >
-                      ⚡ Fast Client Demo Login
+                      {ui("⚡ Fast Client Demo Login")}
                     </button>
                   </div>
                 </div>
 
                 <div className="text-[10px] text-slate-500 text-center py-4">
-                  Secured by INDIATA Campaign Defense • Version 2.4.0
+                  {ui("Secured by INDIATA Campaign Defense • Version 2.4.0")}
                 </div>
               </div>
             ) : (
@@ -480,31 +482,31 @@ export default function KaryakartaMobileViewSimulator() {
                       <div className="flex items-center justify-between mb-2">
                         <span className="px-2 py-0.5 rounded-full text-[9px] font-mono font-bold tracking-wider uppercase bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center gap-1">
                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                          <span>FIELD CADRE ACTIVE</span>
+                          <span>{ui("FIELD CADRE ACTIVE")}</span>
                         </span>
                         <span className="text-[10px] text-slate-300 font-bold flex items-center gap-1">
                           <Building className="w-3 h-3 text-[#2087FE]" />
-                          <span>Anand Shinde</span>
+                          <span>{ui("Anand Shinde")}</span>
                         </span>
                       </div>
 
-                      <h2 className="text-base font-black text-white">{user?.name || "Karyakarta"}</h2>
+                      <h2 className="text-base font-black text-white">{user?.name || ui("Karyakarta")}</h2>
                       <p className="text-[11px] text-slate-300">
-                        215 - Kasba Peth • <span className="text-cyan-300">Shaniwar Peth Central</span>
+                        {ui("215 - Kasba Peth •")} <span className="text-cyan-300">{ui("Shaniwar Peth Central")}</span>
                       </p>
 
                       {/* Allocated Booths Chips */}
                       <div className="mt-2.5 flex items-center gap-1.5 flex-wrap">
                         <span className="text-[10px] text-slate-400 font-bold flex items-center gap-1">
                           <MapPin className="w-3 h-3 text-cyan-400" />
-                          <span>Booths:</span>
+                          <span>{ui("Booths:")}</span>
                         </span>
                         {["#101", "#102", "#103"].map((b) => (
                           <span
                             key={b}
                             className="px-2 py-0.5 rounded-md bg-white/10 text-cyan-300 font-mono text-[10px] font-bold border border-white/15"
                           >
-                            Booth {b}
+                            {ui("Booth")} {b}
                           </span>
                         ))}
                       </div>
@@ -517,10 +519,10 @@ export default function KaryakartaMobileViewSimulator() {
                     >
                       <div className="flex items-center gap-2">
                         <Search className="w-4 h-4 text-slate-400" />
-                        <span>Search Voter by Name, EPIC or House...</span>
+                        <span>{ui("Search Voter by Name, EPIC or House...")}</span>
                       </div>
                       <span className="text-[10px] font-bold px-1.5 py-0.5 bg-slate-800 rounded-md text-slate-300 border border-slate-700">
-                        50ms
+                        {ui("50ms")}
                       </span>
                     </button>
 
@@ -529,14 +531,14 @@ export default function KaryakartaMobileViewSimulator() {
                       <div className="flex items-center justify-between mb-2">
                         <h3 className="text-xs font-black text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
                           <Sliders className="w-3.5 h-3.5 text-[#2087FE]" />
-                          <span>Field Telemetry (15 Metrics)</span>
+                          <span>{ui("Field Telemetry (15 Metrics)")}</span>
                         </h3>
                         {kpiFilter !== "all" && (
                           <button
                             onClick={() => setKpiFilter("all")}
                             className="text-[10px] text-cyan-400 font-bold hover:underline cursor-pointer"
                           >
-                            Reset Filter
+                            {ui("Reset Filter")}
                           </button>
                         )}
                       </div>
@@ -659,7 +661,7 @@ export default function KaryakartaMobileViewSimulator() {
                             className={`p-3 rounded-xl border ${kpi.bg} cursor-pointer hover:brightness-125 transition-all shadow-xs`}
                           >
                             <div className="text-[10px] font-semibold opacity-90 truncate">
-                              {kpi.label}
+                              {ui(kpi.label)}
                             </div>
                             <div className="text-lg font-black mt-0.5 text-white">{kpi.count}</div>
                             <div className="text-[9px] opacity-75 truncate">{kpi.sub}</div>
@@ -675,7 +677,7 @@ export default function KaryakartaMobileViewSimulator() {
                         className="p-3 rounded-xl bg-gradient-to-r from-orange-600 to-amber-600 font-bold text-xs text-white flex items-center justify-center gap-1.5 shadow-md cursor-pointer"
                       >
                         <AlertTriangle className="w-4 h-4" />
-                        <span>+ Raise Grievance</span>
+                        <span>{ui("+ Raise Grievance")}</span>
                       </button>
 
                       <button
@@ -683,7 +685,7 @@ export default function KaryakartaMobileViewSimulator() {
                         className="p-3 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 font-bold text-xs text-white flex items-center justify-center gap-1.5 shadow-md cursor-pointer"
                       >
                         <Sparkles className="w-4 h-4 text-cyan-300" />
-                        <span>Indic AI Copilot</span>
+                        <span>{ui("Indic AI Copilot")}</span>
                       </button>
                     </div>
                   </div>
@@ -701,7 +703,7 @@ export default function KaryakartaMobileViewSimulator() {
                         type="text"
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
-                        placeholder="Search English / मराठी / EPIC / House..."
+                        placeholder={ui("Search English / मराठी / EPIC / House...")}
                         className="w-full bg-slate-900 border border-slate-800 rounded-xl pl-9 pr-8 py-2.5 text-xs text-white placeholder-slate-500 focus:border-[#2087FE] focus:outline-hidden"
                       />
                       {searchQuery && (
@@ -733,7 +735,7 @@ export default function KaryakartaMobileViewSimulator() {
                               : "bg-slate-900 text-slate-400 hover:text-white border border-slate-800"
                           }`}
                         >
-                          {chip.label}
+                          {ui(chip.label)}
                         </button>
                       ))}
                     </div>
@@ -741,11 +743,11 @@ export default function KaryakartaMobileViewSimulator() {
                     {/* Voter Count Result Banner */}
                     <div className="flex items-center justify-between text-[11px] text-slate-400 px-1">
                       <span>
-                        Showing <strong className="text-white">{filteredVoters.length}</strong> voters
+                        {ui("Showing")} <strong className="text-white">{filteredVoters.length}</strong> {ui("voters")}
                       </span>
                       {kpiFilter !== "all" && (
                         <span className="text-[10px] text-cyan-400 font-semibold">
-                          Filter: {kpiFilter}
+                          {ui("Filter:")} {kpiFilter}
                         </span>
                       )}
                     </div>
@@ -766,7 +768,7 @@ export default function KaryakartaMobileViewSimulator() {
                                 </span>
                               </div>
                               <div className="text-[10px] text-slate-400 mt-0.5">
-                                Age {voter.age} • {voter.gender} • H.No {voter.houseNo} • Booth{" "}
+                                {ui("Age")} {voter.age} • {voter.gender} {ui("• H.No")} {voter.houseNo} {ui("• Booth")}{" "}
                                 {voter.boothNumber}
                               </div>
                             </div>
@@ -801,7 +803,7 @@ export default function KaryakartaMobileViewSimulator() {
                                 <a
                                   href={`tel:${voter.phone}`}
                                   className="p-1.5 rounded-lg bg-emerald-950/60 text-emerald-400 border border-emerald-800 hover:bg-emerald-900"
-                                  title="Call voter"
+                                  title={ui("Call voter")}
                                 >
                                   <Phone className="w-3 h-3" />
                                 </a>
@@ -814,7 +816,7 @@ export default function KaryakartaMobileViewSimulator() {
                                   target="_blank"
                                   rel="noreferrer"
                                   className="p-1.5 rounded-lg bg-emerald-950/60 text-emerald-400 border border-emerald-800 hover:bg-emerald-900"
-                                  title="WhatsApp"
+                                  title={ui("WhatsApp")}
                                 >
                                   <MessageSquare className="w-3 h-3" />
                                 </a>
@@ -824,7 +826,7 @@ export default function KaryakartaMobileViewSimulator() {
                               <button
                                 onClick={() => setSlipModalVoter(voter)}
                                 className="p-1.5 rounded-lg bg-blue-950/60 text-blue-400 border border-blue-800 hover:bg-blue-900 cursor-pointer"
-                                title="Print / Share Slip"
+                                title={ui("Print / Share Slip")}
                               >
                                 <Printer className="w-3 h-3" />
                               </button>
@@ -837,7 +839,7 @@ export default function KaryakartaMobileViewSimulator() {
                                 }}
                                 className="px-2 py-1 rounded-lg bg-[#2087FE] hover:bg-blue-600 text-white text-[10px] font-bold flex items-center gap-1 cursor-pointer"
                               >
-                                <span>Profile</span>
+                                <span>{ui("Profile")}</span>
                                 <ChevronRight className="w-3 h-3" />
                               </button>
                             </div>
@@ -856,16 +858,16 @@ export default function KaryakartaMobileViewSimulator() {
                     <div className="p-4 rounded-2xl bg-gradient-to-r from-blue-950 via-slate-900 to-indigo-950 border border-blue-800/50">
                       <h3 className="text-sm font-black text-white flex items-center gap-1.5">
                         <FileText className="w-4 h-4 text-[#2087FE]" />
-                        <span>26-Question Doorstep Survey</span>
+                        <span>{ui("26-Question Doorstep Survey")}</span>
                       </h3>
                       <p className="text-[11px] text-slate-300 mt-1">
-                        Select an assigned voter to capture political leaning, caste dynamics, and welfare schemes with GPS validation.
+                        {ui("Select an assigned voter to capture political leaning, caste dynamics, and welfare schemes with GPS validation.")}
                       </p>
                     </div>
 
                     <div className="space-y-2">
                       <div className="text-xs font-bold text-slate-400 uppercase tracking-wider">
-                        Pending Doorstep Visits ({voterList.filter((v) => !v.isVisited).length})
+                        {ui("Pending Doorstep Visits (")}{voterList.filter((v) => !v.isVisited).length})
                       </div>
                       {voterList
                         .filter((v) => !v.isVisited)
@@ -877,7 +879,7 @@ export default function KaryakartaMobileViewSimulator() {
                             <div>
                               <div className="font-bold text-xs text-white">{voter.name}</div>
                               <div className="text-[10px] text-slate-400">
-                                {voter.marathiName} • H.No {voter.houseNo}
+                                {voter.marathiName} {ui("• H.No")} {voter.houseNo}
                               </div>
                             </div>
 
@@ -888,7 +890,7 @@ export default function KaryakartaMobileViewSimulator() {
                               }}
                               className="px-3 py-1.5 rounded-lg bg-[#2087FE] hover:bg-blue-600 text-white text-xs font-bold shadow-xs cursor-pointer"
                             >
-                              Conduct Survey
+                              {ui("Conduct Survey")}
                             </button>
                           </div>
                         ))}
@@ -908,10 +910,10 @@ export default function KaryakartaMobileViewSimulator() {
                           <Printer className="w-4 h-4" />
                         </div>
                         <div>
-                          <div className="text-xs font-bold text-white">ESC/POS Bluetooth Printer</div>
+                          <div className="text-xs font-bold text-white">{ui("ESC/POS Bluetooth Printer")}</div>
                           <div className="text-[10px] text-emerald-400 flex items-center gap-1 font-semibold">
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                            <span>TP-5801 Connected (Paper: {slipPaperSize})</span>
+                            <span>{ui("TP-5801 Connected (Paper:")} {slipPaperSize})</span>
                           </div>
                         </div>
                       </div>
@@ -922,12 +924,12 @@ export default function KaryakartaMobileViewSimulator() {
                         }}
                         className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px] font-bold border border-slate-700 cursor-pointer"
                       >
-                        Toggle {slipPaperSize === "58mm" ? "80mm" : "58mm"}
+                        {ui("Toggle")} {slipPaperSize === "58mm" ? ui("80mm") : ui("58mm")}
                       </button>
                     </div>
 
                     <div className="text-xs font-bold text-slate-400 uppercase tracking-wider">
-                      Quick Slip Printing Roll
+                      {ui("Quick Slip Printing Roll")}
                     </div>
 
                     <div className="space-y-2">
@@ -939,7 +941,7 @@ export default function KaryakartaMobileViewSimulator() {
                           <div>
                             <div className="font-bold text-xs text-white">{voter.name}</div>
                             <div className="text-[10px] text-slate-400">
-                              Sr. No #{voter.serialNumber || 42} • Booth {voter.boothNumber} • EPIC {voter.epicId}
+                              {ui("Sr. No #")}{voter.serialNumber || 42} {ui("• Booth")} {voter.boothNumber} {ui("• EPIC")} {voter.epicId}
                             </div>
                           </div>
 
@@ -948,7 +950,7 @@ export default function KaryakartaMobileViewSimulator() {
                             className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1 shadow-xs cursor-pointer"
                           >
                             <Printer className="w-3 h-3" />
-                            <span>Preview Slip</span>
+                            <span>{ui("Preview Slip")}</span>
                           </button>
                         </div>
                       ))}
@@ -969,14 +971,14 @@ export default function KaryakartaMobileViewSimulator() {
                             <Sparkles className="w-4 h-4 text-white" />
                           </div>
                           <div>
-                            <h3 className="text-xs font-black text-white">Indic Election AI Copilot</h3>
+                            <h3 className="text-xs font-black text-white">{ui("Indic Election AI Copilot")}</h3>
                             <p className="text-[10px] text-cyan-300 font-semibold">
-                              Marathi & English Ground Strategy
+                              {ui("Marathi & English Ground Strategy")}
                             </p>
                           </div>
                         </div>
                         <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                          Active
+                          {ui("Active")}
                         </span>
                       </div>
 
@@ -999,7 +1001,7 @@ export default function KaryakartaMobileViewSimulator() {
                       {/* Prompt Quick Chips */}
                       <div className="space-y-1.5">
                         <div className="text-[10px] font-bold text-slate-400">
-                          Suggested Strategy Prompts:
+                          {ui("Suggested Strategy Prompts:")}
                         </div>
                         <div className="flex flex-col gap-1.5">
                           {[
@@ -1012,7 +1014,7 @@ export default function KaryakartaMobileViewSimulator() {
                               onClick={() => handleAiPrompt(prompt)}
                               className="text-left text-[11px] p-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 flex items-center justify-between group cursor-pointer"
                             >
-                              <span>{prompt}</span>
+                              <span>{ui(prompt)}</span>
                               <ChevronRight className="w-3 h-3 text-slate-500 group-hover:text-cyan-400" />
                             </button>
                           ))}
@@ -1023,11 +1025,11 @@ export default function KaryakartaMobileViewSimulator() {
                     {/* App Settings List */}
                     <div className="space-y-1 text-xs">
                       <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-1">
-                        Application Settings
+                        {ui("Application Settings")}
                       </div>
 
                       <div className="p-3 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-between">
-                        <span>Language / भाषा</span>
+                        <span>{ui("Language / भाषा")}</span>
                         <div className="flex items-center gap-1 bg-slate-800 p-0.5 rounded-lg text-[10px] font-bold">
                           {(["mr", "en", "hi"] as const).map((l) => (
                             <button
@@ -1044,15 +1046,15 @@ export default function KaryakartaMobileViewSimulator() {
                       </div>
 
                       <div className="p-3 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-between">
-                        <span>Device Binding ID</span>
-                        <span className="font-mono text-[10px] text-cyan-400">dev-pixel-7a-01</span>
+                        <span>{ui("Device Binding ID")}</span>
+                        <span className="font-mono text-[10px] text-cyan-400">{ui("dev-pixel-7a-01")}</span>
                       </div>
 
                       <button
                         onClick={() => setIsActivated(false)}
                         className="w-full p-3 rounded-xl bg-rose-950/40 border border-rose-900/60 text-rose-300 font-bold text-center hover:bg-rose-900/50 transition-colors cursor-pointer"
                       >
-                        Unlink Device & Logout
+                        {ui("Unlink Device & Logout")}
                       </button>
                     </div>
                   </div>
@@ -1084,7 +1086,7 @@ export default function KaryakartaMobileViewSimulator() {
                     }`}
                   >
                     <IconComponent className={`w-4 h-4 ${isActive ? "stroke-[2.5]" : ""}`} />
-                    <span className="text-[9px] font-bold tracking-tight">{tab.label}</span>
+                    <span className="text-[9px] font-bold tracking-tight">{ui(tab.label)}</span>
                   </button>
                 );
               })}
@@ -1108,7 +1110,7 @@ export default function KaryakartaMobileViewSimulator() {
                       <span className="text-xs text-slate-400">({selectedVoter.marathiName})</span>
                     </div>
                     <div className="text-[10px] text-slate-400">
-                      EPIC: {selectedVoter.epicId} • H.No {selectedVoter.houseNo}
+                      {ui("EPIC:")} {selectedVoter.epicId} {ui("• H.No")} {selectedVoter.houseNo}
                     </div>
                   </div>
                   <button
@@ -1138,7 +1140,7 @@ export default function KaryakartaMobileViewSimulator() {
                           : "text-slate-400 hover:text-white bg-slate-800/60"
                       }`}
                     >
-                      {tab.label}
+                      {ui(tab.label)}
                     </button>
                   ))}
                 </div>
@@ -1149,25 +1151,25 @@ export default function KaryakartaMobileViewSimulator() {
                     <div className="space-y-2">
                       <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 grid grid-cols-2 gap-2">
                         <div>
-                          <span className="text-[10px] text-slate-400 block">Father/Husband</span>
-                          <span className="font-semibold text-white">{selectedVoter.relativeName || "Vithal Patil"}</span>
+                          <span className="text-[10px] text-slate-400 block">{ui("Father/Husband")}</span>
+                          <span className="font-semibold text-white">{selectedVoter.relativeName || ui("Vithal Patil")}</span>
                         </div>
                         <div>
-                          <span className="text-[10px] text-slate-400 block">Age / Gender</span>
+                          <span className="text-[10px] text-slate-400 block">{ui("Age / Gender")}</span>
                           <span className="font-semibold text-white">
-                            {selectedVoter.age} Yrs / {selectedVoter.gender}
+                            {selectedVoter.age} {ui("Yrs /")} {selectedVoter.gender}
                           </span>
                         </div>
                         <div>
-                          <span className="text-[10px] text-slate-400 block">Polling Booth</span>
+                          <span className="text-[10px] text-slate-400 block">{ui("Polling Booth")}</span>
                           <span className="font-semibold text-cyan-400">
-                            Booth {selectedVoter.boothNumber}
+                            {ui("Booth")} {selectedVoter.boothNumber}
                           </span>
                         </div>
                         <div>
-                          <span className="text-[10px] text-slate-400 block">Mobile Phone</span>
+                          <span className="text-[10px] text-slate-400 block">{ui("Mobile Phone")}</span>
                           <span className="font-semibold text-white">
-                            {selectedVoter.phone || "Missing"}
+                            {selectedVoter.phone || ui("Missing")}
                           </span>
                         </div>
                       </div>
@@ -1177,7 +1179,7 @@ export default function KaryakartaMobileViewSimulator() {
                   {activeDossierTab === "family" && (
                     <div className="space-y-2">
                       <div className="text-[10px] font-bold text-slate-400 uppercase">
-                        Household Members (House #{selectedVoter.houseNo})
+                        {ui("Household Members (House #")}{selectedVoter.houseNo})
                       </div>
                       {[
                         { name: "Rajesh V. Patil", rel: "Head (Self)", age: 48, role: "Supporter" },
@@ -1190,13 +1192,13 @@ export default function KaryakartaMobileViewSimulator() {
                           className="p-2.5 rounded-lg bg-slate-950 border border-slate-800 flex items-center justify-between"
                         >
                           <div>
-                            <div className="font-bold text-xs text-white">{m.name}</div>
+                            <div className="font-bold text-xs text-white">{ui(m.name)}</div>
                             <div className="text-[10px] text-slate-400">
-                              {m.rel} • Age {m.age}
+                              {ui(m.rel)} {ui("• Age")} {m.age}
                             </div>
                           </div>
                           <span className="text-[9px] px-2 py-0.5 rounded-md font-bold bg-white/10 text-cyan-300">
-                            {m.role}
+                            {ui(m.role)}
                           </span>
                         </div>
                       ))}
@@ -1207,7 +1209,7 @@ export default function KaryakartaMobileViewSimulator() {
                     <div className="space-y-3">
                       <div>
                         <label className="text-[10px] font-bold text-slate-400 block mb-1">
-                          Political Sentiment Leaning
+                          {ui("Political Sentiment Leaning")}
                         </label>
                         <div className="grid grid-cols-2 gap-1.5">
                           {["Supporter", "Doubtful", "Opponent", "Neutral"].map((s) => (
@@ -1231,7 +1233,7 @@ export default function KaryakartaMobileViewSimulator() {
                                   : "bg-slate-950 border-slate-800 text-slate-400"
                               }`}
                             >
-                              {s}
+                              {ui(s)}
                             </button>
                           ))}
                         </div>
@@ -1242,7 +1244,7 @@ export default function KaryakartaMobileViewSimulator() {
                   {activeDossierTab === "slip" && (
                     <div className="text-center space-y-2">
                       <p className="text-[10px] text-slate-400">
-                        Official ECI slip format with QR verification.
+                        {ui("Official ECI slip format with QR verification.")}
                       </p>
                       <button
                         onClick={() => {
@@ -1251,7 +1253,7 @@ export default function KaryakartaMobileViewSimulator() {
                         }}
                         className="w-full py-2.5 rounded-xl bg-blue-600 font-bold text-xs text-white cursor-pointer"
                       >
-                        Open Slip Chit Generator
+                        {ui("Open Slip Chit Generator")}
                       </button>
                     </div>
                   )}
@@ -1259,7 +1261,7 @@ export default function KaryakartaMobileViewSimulator() {
                   {activeDossierTab === "issues" && (
                     <div className="text-center space-y-2">
                       <p className="text-[10px] text-slate-400">
-                        Civic issues logged for this citizen.
+                        {ui("Civic issues logged for this citizen.")}
                       </p>
                       <button
                         onClick={() => {
@@ -1268,7 +1270,7 @@ export default function KaryakartaMobileViewSimulator() {
                         }}
                         className="w-full py-2.5 rounded-xl bg-orange-600 font-bold text-xs text-white cursor-pointer"
                       >
-                        + Log New Issue for Voter
+                        {ui("+ Log New Issue for Voter")}
                       </button>
                     </div>
                   )}
@@ -1276,11 +1278,11 @@ export default function KaryakartaMobileViewSimulator() {
                   {activeDossierTab === "edit" && (
                     <div className="space-y-2">
                       <label className="text-[10px] font-bold text-slate-400 block">
-                        Propose Phone / Name Correction for War Room Quarantine
+                        {ui("Propose Phone / Name Correction for War Room Quarantine")}
                       </label>
                       <input
                         type="text"
-                        placeholder="New mobile or name"
+                        placeholder={ui("New mobile or name")}
                         className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-xs"
                       />
                       <button
@@ -1290,7 +1292,7 @@ export default function KaryakartaMobileViewSimulator() {
                         }}
                         className="w-full py-2 bg-emerald-600 rounded-lg text-xs font-bold text-white cursor-pointer"
                       >
-                        Submit Correction Request
+                        {ui("Submit Correction Request")}
                       </button>
                     </div>
                   )}
@@ -1308,10 +1310,10 @@ export default function KaryakartaMobileViewSimulator() {
                 <div className="flex items-center justify-between border-b border-slate-800 pb-2">
                   <div>
                     <h3 className="font-bold text-xs text-white">
-                      Doorstep Survey: {surveyModalVoter.name}
+                      {ui("Doorstep Survey:")} {surveyModalVoter.name}
                     </h3>
                     <p className="text-[10px] text-slate-400">
-                      House #{surveyModalVoter.houseNo} • Booth {surveyModalVoter.boothNumber}
+                      {ui("House #")}{surveyModalVoter.houseNo} {ui("• Booth")} {surveyModalVoter.boothNumber}
                     </p>
                   </div>
                   <button
@@ -1326,7 +1328,7 @@ export default function KaryakartaMobileViewSimulator() {
                   {/* Step 1: Sentiment */}
                   <div>
                     <label className="text-[10px] font-bold text-slate-400 block mb-1">
-                      1. Citizen Sentiment Leaning
+                      {ui("1. Citizen Sentiment Leaning")}
                     </label>
                     <div className="grid grid-cols-2 gap-1.5">
                       {["Supporter", "Doubtful", "Opponent", "Neutral"].map((s) => (
@@ -1339,7 +1341,7 @@ export default function KaryakartaMobileViewSimulator() {
                               : "bg-slate-950 border-slate-800 text-slate-400"
                           }`}
                         >
-                          {s}
+                          {ui(s)}
                         </button>
                       ))}
                     </div>
@@ -1348,7 +1350,7 @@ export default function KaryakartaMobileViewSimulator() {
                   {/* Step 2: Welfare Schemes */}
                   <div>
                     <label className="text-[10px] font-bold text-slate-400 block mb-1">
-                      2. Government Scheme Beneficiary
+                      {ui("2. Government Scheme Beneficiary")}
                     </label>
                     <div className="space-y-1">
                       {["Ladki Bahin Yojana", "PM Awas Yojana", "Ayushman Bharat", "Ration Scheme"].map(
@@ -1368,7 +1370,7 @@ export default function KaryakartaMobileViewSimulator() {
                                   : "bg-slate-950 border-slate-800 text-slate-400"
                               }`}
                             >
-                              <span>{scheme}</span>
+                              <span>{ui(scheme)}</span>
                               {isChecked && <Check className="w-3.5 h-3.5 text-indigo-400" />}
                             </button>
                           );
@@ -1380,14 +1382,14 @@ export default function KaryakartaMobileViewSimulator() {
                   {/* Step 3: GPS Geotag Verification */}
                   <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-1">
                     <div className="text-[10px] text-slate-400 font-bold uppercase flex items-center justify-between">
-                      <span>GPS Telemetry Verification</span>
+                      <span>{ui("GPS Telemetry Verification")}</span>
                       <span className="text-emerald-400 font-mono">GPS_VERIFIED</span>
                     </div>
                     <div className="text-xs font-mono text-cyan-300">
-                      Lat: 18.5196° N, Lng: 73.8553° E (Accuracy: 4.2m)
+                      {ui("Lat: 18.5196° N, Lng: 73.8553° E (Accuracy: 4.2m)")}
                     </div>
                     <div className="text-[10px] text-slate-500">
-                      Geotag locks visit authenticity for War Room integrity.
+                      {ui("Geotag locks visit authenticity for War Room integrity.")}
                     </div>
                   </div>
                 </div>
@@ -1406,7 +1408,7 @@ export default function KaryakartaMobileViewSimulator() {
                   }}
                   className="w-full py-3 rounded-xl bg-[#2087FE] hover:bg-blue-600 font-bold text-xs text-white shadow-md cursor-pointer"
                 >
-                  Save & Geotag Survey (जतन करा)
+                  {ui("Save & Geotag Survey (जतन करा)")}
                 </button>
               </div>
             </div>
@@ -1421,7 +1423,7 @@ export default function KaryakartaMobileViewSimulator() {
                 <div className="flex items-center justify-between border-b border-slate-800 pb-2">
                   <div className="flex items-center gap-1.5">
                     <Printer className="w-4 h-4 text-blue-400" />
-                    <h3 className="font-bold text-xs text-white">Voter Slip (मतदार माहिती पावती)</h3>
+                    <h3 className="font-bold text-xs text-white">{ui("Voter Slip (मतदार माहिती पावती)")}</h3>
                   </div>
                   <button
                     onClick={() => setSlipModalVoter(null)}
@@ -1446,11 +1448,11 @@ export default function KaryakartaMobileViewSimulator() {
                       <strong className="text-slate-900">{slipModalVoter.marathiName}</strong>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-500">English:</span>
+                      <span className="text-slate-500">{ui("English:")}</span>
                       <span>{slipModalVoter.name}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-500">मतदार ओळखपत्र (EPIC):</span>
+                      <span className="text-slate-500">{ui("मतदार ओळखपत्र (EPIC):")}</span>
                       <strong className="font-bold">{slipModalVoter.epicId}</strong>
                     </div>
                     <div className="flex justify-between">
@@ -1475,7 +1477,7 @@ export default function KaryakartaMobileViewSimulator() {
 
                 {/* Slip Format & Paper Size Toggles */}
                 <div className="flex items-center justify-between text-xs pt-1">
-                  <span className="text-slate-400 font-bold text-[11px]">Paper Width:</span>
+                  <span className="text-slate-400 font-bold text-[11px]">{ui("Paper Width:")}</span>
                   <div className="flex items-center gap-1 bg-slate-950 p-1 rounded-lg border border-slate-800">
                     <button
                       onClick={() => setSlipPaperSize("58mm")}
@@ -1483,7 +1485,7 @@ export default function KaryakartaMobileViewSimulator() {
                         slipPaperSize === "58mm" ? "bg-blue-600 text-white" : "text-slate-400"
                       }`}
                     >
-                      58mm (Pocket)
+                      {ui("58mm (Pocket)")}
                     </button>
                     <button
                       onClick={() => setSlipPaperSize("80mm")}
@@ -1491,7 +1493,7 @@ export default function KaryakartaMobileViewSimulator() {
                         slipPaperSize === "80mm" ? "bg-blue-600 text-white" : "text-slate-400"
                       }`}
                     >
-                      80mm (Counter)
+                      {ui("80mm (Counter)")}
                     </button>
                   </div>
                 </div>
@@ -1511,7 +1513,7 @@ export default function KaryakartaMobileViewSimulator() {
                     className="py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 font-bold text-xs text-white flex items-center justify-center gap-1.5 shadow-md cursor-pointer"
                   >
                     <Printer className="w-3.5 h-3.5" />
-                    <span>{isPrintingAnimation ? "Printing..." : "Print Thermal Slip"}</span>
+                    <span>{isPrintingAnimation ? ui("Printing...") : ui("Print Thermal Slip")}</span>
                   </button>
 
                   <button
@@ -1522,7 +1524,7 @@ export default function KaryakartaMobileViewSimulator() {
                     className="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-bold text-xs text-white flex items-center justify-center gap-1.5 shadow-md cursor-pointer"
                   >
                     <Share2 className="w-3.5 h-3.5" />
-                    <span>Share WhatsApp</span>
+                    <span>{ui("Share WhatsApp")}</span>
                   </button>
                 </div>
               </div>
@@ -1538,7 +1540,7 @@ export default function KaryakartaMobileViewSimulator() {
                 <div className="flex items-center justify-between border-b border-slate-800 pb-2">
                   <div className="flex items-center gap-1.5">
                     <AlertTriangle className="w-4 h-4 text-orange-400" />
-                    <h3 className="font-bold text-xs text-white">+ Raise Civic Grievance</h3>
+                    <h3 className="font-bold text-xs text-white">{ui("+ Raise Civic Grievance")}</h3>
                   </div>
                   <button
                     onClick={() => setIsCreateIssueOpen(false)}
@@ -1552,7 +1554,7 @@ export default function KaryakartaMobileViewSimulator() {
                   {/* Category Grid */}
                   <div>
                     <label className="text-[10px] font-bold text-slate-400 block mb-1">
-                      Problem Category
+                      {ui("Problem Category")}
                     </label>
                     <div className="grid grid-cols-2 gap-1.5">
                       {(
@@ -1582,7 +1584,7 @@ export default function KaryakartaMobileViewSimulator() {
                   {/* 60-Second Audio Voice Recorder */}
                   <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
                     <div className="text-[10px] font-bold text-slate-400 flex items-center justify-between">
-                      <span>Audio Voice Note Memo (नागरिकाचा ऑडिओ)</span>
+                      <span>{ui("Audio Voice Note Memo (नागरिकाचा ऑडिओ)")}</span>
                       <span className="font-mono text-cyan-400">
                         00:{voiceRecordSeconds < 10 ? `0${voiceRecordSeconds}` : voiceRecordSeconds} / 01:00
                       </span>
@@ -1616,16 +1618,16 @@ export default function KaryakartaMobileViewSimulator() {
                       <div className="flex-1">
                         {isRecordingVoice ? (
                           <div className="text-[11px] text-red-400 font-bold animate-pulse">
-                            ● Recording citizen complaint... Tap mic to stop.
+                            {ui("● Recording citizen complaint... Tap mic to stop.")}
                           </div>
                         ) : hasRecordedVoice ? (
                           <div className="flex items-center gap-2 text-[11px] text-emerald-400 font-bold">
                             <CheckCircle2 className="w-4 h-4" />
-                            <span>Voice Memo Attached (00:{voiceRecordSeconds}s)</span>
+                            <span>{ui("Voice Memo Attached (00:")}{voiceRecordSeconds}s)</span>
                           </div>
                         ) : (
                           <div className="text-[11px] text-slate-400">
-                            Tap mic to record 60-second voice note for illiterate citizens.
+                            {ui("Tap mic to record 60-second voice note for illiterate citizens.")}
                           </div>
                         )}
                       </div>
@@ -1635,12 +1637,12 @@ export default function KaryakartaMobileViewSimulator() {
                   {/* Notes Text */}
                   <div>
                     <label className="text-[10px] font-bold text-slate-400 block mb-1">
-                      Written Description
+                      {ui("Written Description")}
                     </label>
                     <textarea
                       value={issueDescription}
                       onChange={(e) => setIssueDescription(e.target.value)}
-                      placeholder="Enter specific landmark, street, or resident complaints..."
+                      placeholder={ui("Enter specific landmark, street, or resident complaints...")}
                       rows={2}
                       className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-xs text-white focus:outline-hidden focus:border-orange-500"
                     />
@@ -1675,7 +1677,7 @@ export default function KaryakartaMobileViewSimulator() {
                   }}
                   className="w-full py-3 rounded-xl bg-orange-600 hover:bg-orange-500 font-bold text-xs text-white shadow-md cursor-pointer"
                 >
-                  Log Grievance to War Room (तक्रार दाखल करा)
+                  {ui("Log Grievance to War Room (तक्रार दाखल करा)")}
                 </button>
               </div>
             </div>

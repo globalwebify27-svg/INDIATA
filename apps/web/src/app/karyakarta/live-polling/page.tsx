@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState, useMemo, useEffect } from "react";
 import {
   Radio,
@@ -37,6 +38,7 @@ type RowAlertStatus =
   | { state: "FAILED"; detail: string };
 
 export default function KaryakartaLivePollingPage() {
+  const ui = useUiText("karyakarta");
   const { user, assignedBooths } = useKaryakartaAuth();
   const { showToast } = useToast();
 
@@ -155,30 +157,30 @@ export default function KaryakartaLivePollingPage() {
           ? { ...row, isVoted: true, hasVoted: true, votedAt, votedBy }
           : row));
       } catch (error) {
-        showToast("error", "Turnout Update Failed", error instanceof Error ? error.message : "Unable to record turnout.");
+        showToast("error", ui("Turnout Update Failed"), error instanceof Error ? error.message : "Unable to record turnout.");
         return;
       } finally {
         setIsSavingTurnout(false);
       }
     }
-    showToast("success", "Voter Turnout Recorded", `${voter.name} marked as VOTED.`);
+    showToast("success", ui("Voter Turnout Recorded"), String(voter.name) + " " + ui("marked as VOTED."));
     setConfirmVoteVoter(null);
   };
 
   const handleConfirmCorrection = () => {
     if (!correctStatusVoter) return;
     if (!correctionReason.trim()) {
-      showToast("error", "Reason Mandatory", "Please enter a justification note to correct voting status.");
+      showToast("error", ui("Reason Mandatory"), ui("Please enter a justification note to correct voting status."));
       return;
     }
     if (!IS_DEV_PREVIEW) {
-      showToast("warning", "Turnout Correction Unavailable", "The current service cannot record the required correction reason.");
+      showToast("warning", ui("Turnout Correction Unavailable"), ui("The current service cannot record the required correction reason."));
       return;
     }
     setVoters((previous) => previous.map((row) => row.id === correctStatusVoter.id
       ? { ...row, isVoted: false, hasVoted: false, votedAt: undefined, votedBy: undefined }
       : row));
-    showToast("info", "Turnout Status Reverted", `Status for ${correctStatusVoter.name} reverted to Not Voted.`);
+    showToast("info", ui("Turnout Status Reverted"), ui("Status for") + " " + String(correctStatusVoter.name) + " " + ui("reverted to Not Voted."));
     setCorrectStatusVoter(null);
     setCorrectionReason("");
   };
@@ -243,7 +245,7 @@ export default function KaryakartaLivePollingPage() {
   // Flow A (single row or 1 checked) vs Flow B (>=2 checked -> confirm modal)
   const handleSendLowCrowdAlert = async (targets: VoterRecord[]) => {
     if (targets.length === 0) {
-      showToast("info", "Select Voters", "Check at least 1 voter or click a row Send Alert button.");
+      showToast("info", ui("Select Voters"), ui("Check at least 1 voter or click a row Send Alert button."));
       return;
     }
 
@@ -258,14 +260,14 @@ export default function KaryakartaLivePollingPage() {
       if (res.skippedMissingMobile > 0) {
         showToast(
           "warning",
-          "Skipped Missing Mobile",
-          "1 voter skipped due to missing mobile number."
+          ui("Skipped Missing Mobile"),
+          ui("1 voter skipped due to missing mobile number.")
         );
       } else {
         showToast(
           "success",
-          "WhatsApp Redirect Opened",
-          `Opened direct WhatsApp chat for ${targets[0]!.name} ("Booth ${targets[0]!.boothNumber.replace(/^#/, "")} crowd is low, come and vote!").`
+          ui("WhatsApp Redirect Opened"),
+          ui("Opened direct WhatsApp chat for") + " " + String(targets[0]!.name) + " " + ui("(\"Booth") + " " + String(targets[0]!.boothNumber.replace(/^#/, "")) + " " + ui("crowd is low, come and vote!\").")
         );
       }
       return;
@@ -287,17 +289,15 @@ export default function KaryakartaLivePollingPage() {
     if (res.confirmed && res.sentCount > 0) {
       showToast(
         "success",
-        "Bulk Low Crowd Alerts Sent",
-        `Confirmed delivery to ${res.sentCount} voter(s).${
-          res.skippedMissingMobile > 0
+        ui("Bulk Low Crowd Alerts Sent"),
+        ui("Confirmed delivery to") + " " + String(res.sentCount) + " " + ui("voter(s).") + String(res.skippedMissingMobile > 0
             ? ` ${res.skippedMissingMobile} voters skipped due to missing mobile number.`
-            : ""
-        }`
+            : "")
       );
     } else {
       showToast(
         "error",
-        "Bulk WhatsApp Delivery Not Confirmed",
+        ui("Bulk WhatsApp Delivery Not Confirmed"),
         `${res.errors[0] || "Provider credentials not configured."}${
           res.skippedMissingMobile > 0
             ? ` (${res.skippedMissingMobile} voters skipped due to missing mobile number.)`
@@ -317,18 +317,18 @@ export default function KaryakartaLivePollingPage() {
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 uppercase tracking-wider">
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-              Live Polling Day
+              {ui("Live Polling Day")}
             </span>
             <span className="text-xs text-slate-400">
-              Assigned Booths: {assignedBooths?.map((b) => `Booth #${b}`).join(", ") || "101, 102"}
+              {ui("Assigned Booths:")} {assignedBooths?.map((b) => `Booth #${b}`).join(", ") || "101, 102"}
             </span>
           </div>
           <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white flex items-center gap-2">
             <Radio className="w-6 h-6 text-[#2087FE] animate-pulse" />
-            <span>Booth Live Turnout Console</span>
+            <span>{ui("Booth Live Turnout Console")}</span>
           </h1>
           <p className="text-xs text-slate-300">
-            Real-time voter turnout recording, demographic velocity, and ECI queue audit ledger.
+            {ui("Real-time voter turnout recording, demographic velocity, and ECI queue audit ledger.")}
           </p>
         </div>
 
@@ -336,9 +336,9 @@ export default function KaryakartaLivePollingPage() {
           <div className="px-4 py-2 rounded-xl bg-white/10 backdrop-blur-md border border-white/10 text-right">
             <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1 justify-end">
               <Clock className="w-3 h-3 text-cyan-400" />
-              Polls Active
+              {ui("Polls Active")}
             </div>
-            <div className="text-sm font-mono font-black text-cyan-300">07:00 AM – 06:00 PM IST</div>
+            <div className="text-sm font-mono font-black text-cyan-300">{ui("07:00 AM – 06:00 PM IST")}</div>
           </div>
         </div>
       </div>
@@ -349,38 +349,38 @@ export default function KaryakartaLivePollingPage() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs space-y-1">
           <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
-            <span className="text-xs font-semibold">Total Assigned Voters</span>
+            <span className="text-xs font-semibold">{ui("Total Assigned Voters")}</span>
             <Users className="w-4 h-4 text-blue-600 dark:text-blue-400" />
           </div>
           <div className="text-2xl font-black text-slate-900 dark:text-white font-tabular">{totalElectors}</div>
-          <div className="text-[11px] text-slate-400">Across allocated polling stations</div>
+          <div className="text-[11px] text-slate-400">{ui("Across allocated polling stations")}</div>
         </div>
 
         <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-900/50 shadow-xs space-y-1 bg-gradient-to-br from-emerald-500/5 to-transparent">
           <div className="flex items-center justify-between text-emerald-600 dark:text-emerald-400">
-            <span className="text-xs font-semibold">Total Votes Cast</span>
+            <span className="text-xs font-semibold">{ui("Total Votes Cast")}</span>
             <CheckCircle2 className="w-4 h-4" />
           </div>
           <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400 font-tabular">{totalVotesCast}</div>
-          <div className="text-[11px] text-emerald-600/80 font-bold">{turnoutPercentage}% Overall Turnout</div>
+          <div className="text-[11px] text-emerald-600/80 font-bold">{turnoutPercentage}{ui("% Overall Turnout")}</div>
         </div>
 
         <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-900/50 shadow-xs space-y-1 bg-gradient-to-br from-amber-500/5 to-transparent">
           <div className="flex items-center justify-between text-amber-600 dark:text-amber-400">
-            <span className="text-xs font-semibold">Remaining Unvoted</span>
+            <span className="text-xs font-semibold">{ui("Remaining Unvoted")}</span>
             <Clock className="w-4 h-4" />
           </div>
           <div className="text-2xl font-black text-amber-600 dark:text-amber-400 font-tabular">{remainingElectors}</div>
-          <div className="text-[11px] text-amber-600/80 font-bold">Target for field mobilization</div>
+          <div className="text-[11px] text-amber-600/80 font-bold">{ui("Target for field mobilization")}</div>
         </div>
 
         <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs space-y-1">
           <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
-            <span className="text-xs font-semibold">Current Turnout Rate</span>
+            <span className="text-xs font-semibold">{ui("Current Turnout Rate")}</span>
             <TrendingUp className="w-4 h-4 text-purple-600 dark:text-purple-400" />
           </div>
           <div className="text-2xl font-black text-purple-600 dark:text-purple-400 font-tabular">{turnoutPercentage}%</div>
-          <div className="text-[11px] text-slate-400">Male: {maleTurnout}% • Female: {femaleTurnout}%</div>
+          <div className="text-[11px] text-slate-400">{ui("Male:")} {maleTurnout}{ui("% • Female:")} {femaleTurnout}%</div>
         </div>
       </div>
 
@@ -393,7 +393,7 @@ export default function KaryakartaLivePollingPage() {
           <div className="flex items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-200">
             <span className="flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-blue-500" />
-              Male Turnout: {maleVotes} / {maleVoters.length}
+              {ui("Male Turnout:")} {maleVotes} / {maleVoters.length}
             </span>
             <span className="text-blue-600 dark:text-blue-400">{maleTurnout}%</span>
           </div>
@@ -407,7 +407,7 @@ export default function KaryakartaLivePollingPage() {
           <div className="flex items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-200">
             <span className="flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-pink-500" />
-              Female Turnout: {femaleVotes} / {femaleVoters.length}
+              {ui("Female Turnout:")} {femaleVotes} / {femaleVoters.length}
             </span>
             <span className="text-pink-600 dark:text-pink-400">{femaleTurnout}%</span>
           </div>
@@ -425,10 +425,10 @@ export default function KaryakartaLivePollingPage() {
           <div>
             <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <Vote className="w-4 h-4 text-[#2087FE]" />
-              <span>Polling Booth Voter Queue</span>
+              <span>{ui("Polling Booth Voter Queue")}</span>
             </h3>
             <p className="text-[11px] text-slate-500">
-              Search by EPIC or Name to verify elector and record official turnout in 1 click.
+              {ui("Search by EPIC or Name to verify elector and record official turnout in 1 click.")}
             </p>
           </div>
 
@@ -441,7 +441,7 @@ export default function KaryakartaLivePollingPage() {
                   turnoutFilter === "all" ? "bg-white dark:bg-slate-700 text-blue-600 dark:text-white shadow-xs" : "text-slate-600 dark:text-slate-400"
                 }`}
               >
-                All ({scopedVoters.length})
+                {ui("All (")}{scopedVoters.length})
               </button>
               <button
                 onClick={() => setTurnoutFilter("unvoted")}
@@ -449,7 +449,7 @@ export default function KaryakartaLivePollingPage() {
                   turnoutFilter === "unvoted" ? "bg-white dark:bg-slate-700 text-amber-600 dark:text-amber-400 shadow-xs" : "text-slate-600 dark:text-slate-400"
                 }`}
               >
-                Unvoted ({remainingElectors})
+                {ui("Unvoted (")}{remainingElectors})
               </button>
               <button
                 onClick={() => setTurnoutFilter("voted")}
@@ -457,7 +457,7 @@ export default function KaryakartaLivePollingPage() {
                   turnoutFilter === "voted" ? "bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-400 shadow-xs" : "text-slate-600 dark:text-slate-400"
                 }`}
               >
-                Voted ({totalVotesCast})
+                {ui("Voted (")}{totalVotesCast})
               </button>
             </div>
           </div>
@@ -469,7 +469,7 @@ export default function KaryakartaLivePollingPage() {
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
-              placeholder="Search EPIC, voter name, Marathi spelling, mobile..."
+              placeholder={ui("Search EPIC, voter name, Marathi spelling, mobile...")}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-500"
@@ -482,10 +482,10 @@ export default function KaryakartaLivePollingPage() {
               onChange={(e) => setSelectedBoothFilter(e.target.value)}
               className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-xs font-semibold text-slate-800 dark:text-slate-200"
             >
-              <option value="all">All Assigned Booths</option>
+              <option value="all">{ui("All Assigned Booths")}</option>
               {assignedBooths.map((b) => (
                 <option key={b} value={b}>
-                  Booth #{String(b).replace(/^#/, "")}
+                  {ui("Booth #")}{String(b).replace(/^#/, "")}
                 </option>
               ))}
             </select>
@@ -497,7 +497,7 @@ export default function KaryakartaLivePollingPage() {
               onClick={handleSelectAllUnvoted}
               className="px-3 py-2 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 text-xs font-bold hover:bg-amber-100 cursor-pointer"
             >
-              Select All Unvoted
+              {ui("Select All Unvoted")}
             </button>
             <button
               type="button"
@@ -507,10 +507,10 @@ export default function KaryakartaLivePollingPage() {
             >
               <MessageSquare className="w-3.5 h-3.5" />
               <span>
-                Send Low Crowd Alert{" "}
+                {ui("Send Low Crowd Alert")}{" "}
                 {selectedVotersList.length > 0
                   ? selectedVotersList.length === 1
-                    ? "(1-on-1)"
+                    ? ui("(1-on-1)")
                     : `(${selectedVotersList.length} via Bulk API)`
                   : ""}
               </span>
@@ -532,10 +532,10 @@ export default function KaryakartaLivePollingPage() {
               <div className="space-y-0.5">
                 <div className="font-bold">
                   {lastAlertResult.status === "REDIRECTED"
-                    ? "1-on-1 WhatsApp Alert Opened (wa.me Redirect)"
+                    ? ui("1-on-1 WhatsApp Alert Opened (wa.me Redirect)")
                     : lastAlertResult.confirmed
                     ? `Low Crowd Alert Sent ✓ (${lastAlertResult.sentCount}/${lastAlertResult.eligibleCount})`
-                    : "WhatsApp Business API Delivery Not Confirmed"}
+                    : ui("WhatsApp Business API Delivery Not Confirmed")}
                 </div>
                 {lastAlertResult.errors.map((e, i) => (
                   <div key={i} className="text-[11px]">
@@ -544,7 +544,7 @@ export default function KaryakartaLivePollingPage() {
                 ))}
                 {lastAlertResult.skippedMissingMobile > 0 && (
                   <div className="text-[11px] font-bold">
-                    {lastAlertResult.skippedMissingMobile} voters skipped due to missing mobile number
+                    {lastAlertResult.skippedMissingMobile} {ui("voters skipped due to missing mobile number")}
                   </div>
                 )}
               </div>
@@ -570,23 +570,23 @@ export default function KaryakartaLivePollingPage() {
                     checked={isAllVisibleSelected}
                     onChange={toggleSelectAllVisible}
                     className="w-3.5 h-3.5 rounded border-slate-300 text-blue-600 cursor-pointer"
-                    title="Select all visible voters"
+                    title={ui("Select all visible voters")}
                   />
                 </th>
-                <th className="py-3 px-3.5">EPIC / ID</th>
-                <th className="py-3 px-3.5">Voter Name</th>
-                <th className="py-3 px-3.5">Demographics</th>
-                <th className="py-3 px-3.5">Booth #</th>
-                <th className="py-3 px-3.5">Turnout Status</th>
-                <th className="py-3 px-3.5">Alert Status</th>
-                <th className="py-3 px-3.5 text-right">Actions</th>
+                <th className="py-3 px-3.5">{ui("EPIC / ID")}</th>
+                <th className="py-3 px-3.5">{ui("Voter Name")}</th>
+                <th className="py-3 px-3.5">{ui("Demographics")}</th>
+                <th className="py-3 px-3.5">{ui("Booth #")}</th>
+                <th className="py-3 px-3.5">{ui("Turnout Status")}</th>
+                <th className="py-3 px-3.5">{ui("Alert Status")}</th>
+                <th className="py-3 px-3.5 text-right">{ui("Actions")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {displayQueue.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="py-8 text-center text-slate-400">
-                    {loadStatus || "No voters found matching your search or filters."}
+                    {loadStatus || ui("No voters found matching your search or filters.")}
                   </td>
                 </tr>
               ) : (
@@ -611,7 +611,7 @@ export default function KaryakartaLivePollingPage() {
                       </td>
                       <td className="py-3 px-3.5">
                         <span className="font-mono font-bold text-slate-900 dark:text-slate-100">{v.epicId}</span>
-                        <div className="text-[10px] text-slate-400">Sr. #{v.serialNumber}</div>
+                        <div className="text-[10px] text-slate-400">{ui("Sr. #")}{v.serialNumber}</div>
                       </td>
                       <td className="py-3 px-3.5">
                         <div className="font-bold text-slate-900 dark:text-white">{v.name}</div>
@@ -619,28 +619,28 @@ export default function KaryakartaLivePollingPage() {
                       </td>
                       <td className="py-3 px-3.5">
                         <span className="inline-flex items-center gap-1 font-semibold text-slate-700 dark:text-slate-300">
-                          {v.gender === "M" ? "Male" : v.gender === "F" ? "Female" : "Other"} • {v.age} yrs
+                          {v.gender === "M" ? ui("Male") : v.gender === "F" ? ui("Female") : ui("Other")} • {v.age} {ui("yrs")}
                         </span>
                         {v.phone ? (
                           <div className="text-[10px] text-slate-500 font-mono">{v.phone}</div>
                         ) : (
-                          <div className="text-[10px] text-amber-600 font-semibold">No Mobile</div>
+                          <div className="text-[10px] text-amber-600 font-semibold">{ui("No Mobile")}</div>
                         )}
                       </td>
                       <td className="py-3 px-3.5">
-                        <span className="font-bold text-blue-600 dark:text-blue-400">Booth #{String(v.boothNumber).replace(/^#/, "")}</span>
+                        <span className="font-bold text-blue-600 dark:text-blue-400">{ui("Booth #")}{String(v.boothNumber).replace(/^#/, "")}</span>
                       </td>
                       <td className="py-3 px-3.5">
                         {isVoted ? (
                           <div>
                             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300">
-                              <Check className="w-3 h-3" /> Voted
+                              <Check className="w-3 h-3" /> {ui("Voted")}
                             </span>
                             <div className="text-[10px] text-slate-400 mt-0.5">{v.votedAt || "—"}</div>
                           </div>
                         ) : (
                           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-300">
-                            <Clock className="w-3 h-3" /> Unvoted
+                            <Clock className="w-3 h-3" /> {ui("Unvoted")}
                           </span>
                         )}
                       </td>
@@ -669,13 +669,13 @@ export default function KaryakartaLivePollingPage() {
                             onClick={() => handleSendLowCrowdAlert([v])}
                             title={
                               hasValidMobile
-                                ? "Send 1-on-1 Low Crowd Alert via WhatsApp"
-                                : "Skipped: Missing valid 10-digit mobile number"
+                                ? ui("Send 1-on-1 Low Crowd Alert via WhatsApp")
+                                : ui("Skipped: Missing valid 10-digit mobile number")
                             }
                             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-green-600 hover:bg-green-700 text-white text-[11px] font-bold shadow-xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                           >
                             <MessageSquare className="w-3 h-3" />
-                            <span>Send Alert</span>
+                            <span>{ui("Send Alert")}</span>
                           </button>
 
                           {isVoted ? (
@@ -685,7 +685,7 @@ export default function KaryakartaLivePollingPage() {
                               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs font-semibold cursor-pointer"
                             >
                               <RotateCcw className="w-3 h-3 text-slate-400" />
-                              <span>Correct</span>
+                              <span>{ui("Correct")}</span>
                             </button>
                           ) : (
                             <button
@@ -694,7 +694,7 @@ export default function KaryakartaLivePollingPage() {
                               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs transition-colors cursor-pointer"
                             >
                               <Vote className="w-3.5 h-3.5" />
-                              <span>Mark as Voted</span>
+                              <span>{ui("Mark as Voted")}</span>
                             </button>
                           )}
                         </div>
@@ -720,16 +720,16 @@ export default function KaryakartaLivePollingPage() {
 
             <div className="space-y-1">
               <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                Send Bulk Low Crowd Alert
+                {ui("Send Bulk Low Crowd Alert")}
               </h3>
               <p className="text-xs text-slate-500">
-                Send Low Crowd Alert via WhatsApp to{" "}
-                <strong>{bulkAlertModalVoters.length}</strong> selected voters?
+                {ui("Send Low Crowd Alert via WhatsApp to")}{" "}
+                <strong>{bulkAlertModalVoters.length}</strong> {ui("selected voters?")}
               </p>
             </div>
 
             <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-[11px] font-mono text-slate-700 dark:text-slate-300">
-              Template: &quot;Booth &#123;&#123;booth_no&#125;&#125; crowd is low, come and vote!&quot;
+              {ui("Template: \"Booth {{booth_no}} crowd is low, come and vote!\"")}
             </div>
 
             <div className="flex items-center justify-end gap-2.5 pt-2">
@@ -738,7 +738,7 @@ export default function KaryakartaLivePollingPage() {
                 onClick={() => setBulkAlertModalVoters([])}
                 className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-pointer"
               >
-                Cancel
+                {ui("Cancel")}
               </button>
               <button
                 type="button"
@@ -746,7 +746,7 @@ export default function KaryakartaLivePollingPage() {
                 onClick={handleConfirmBulkLowCrowdAlert}
                 className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs cursor-pointer disabled:opacity-60"
               >
-                {isSendingAlert ? "Sending..." : "Confirm & Send"}
+                {isSendingAlert ? ui("Sending...") : ui("Confirm & Send")}
               </button>
             </div>
           </div>
@@ -764,9 +764,9 @@ export default function KaryakartaLivePollingPage() {
             </div>
 
             <div className="space-y-1">
-              <h3 className="text-base font-bold text-slate-900 dark:text-white">Confirm Voter Turnout</h3>
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">{ui("Confirm Voter Turnout")}</h3>
               <p className="text-xs text-slate-500">
-                Are you sure you want to mark this elector as voted? This will update the live polling rate and log an official audit timestamp.
+                {ui("Are you sure you want to mark this elector as voted? This will update the live polling rate and log an official audit timestamp.")}
               </p>
             </div>
 
@@ -774,9 +774,9 @@ export default function KaryakartaLivePollingPage() {
               <div className="font-bold text-slate-900 dark:text-white">{confirmVoteVoter.name}</div>
               <div className="text-[11px] text-slate-400 font-devanagari">{confirmVoteVoter.marathiName}</div>
               <div className="flex items-center gap-2 pt-1 font-mono text-[11px] text-blue-600 dark:text-blue-400">
-                <span>EPIC: {confirmVoteVoter.epicId}</span>
+                <span>{ui("EPIC:")} {confirmVoteVoter.epicId}</span>
                 <span>•</span>
-                <span>Booth #{confirmVoteVoter.boothNumber}</span>
+                <span>{ui("Booth #")}{confirmVoteVoter.boothNumber}</span>
               </div>
             </div>
 
@@ -786,7 +786,7 @@ export default function KaryakartaLivePollingPage() {
                 onClick={() => setConfirmVoteVoter(null)}
                 className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-pointer"
               >
-                Cancel
+                {ui("Cancel")}
               </button>
               <button
                 type="button"
@@ -794,7 +794,7 @@ export default function KaryakartaLivePollingPage() {
                 disabled={isSavingTurnout}
                 className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs cursor-pointer"
               >
-                Confirm Vote
+                {ui("Confirm Vote")}
               </button>
             </div>
           </div>
@@ -812,9 +812,9 @@ export default function KaryakartaLivePollingPage() {
             </div>
 
             <div className="space-y-1">
-              <h3 className="text-base font-bold text-slate-900 dark:text-white">Correct Voting Status</h3>
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">{ui("Correct Voting Status")}</h3>
               <p className="text-xs text-slate-500">
-                To revert an elector to "Not Voted", an audit justification reason is required by statutory election rules.
+                {ui("To revert an elector to \"Not Voted\", an audit justification reason is required by statutory election rules.")}
               </p>
             </div>
 
@@ -825,11 +825,11 @@ export default function KaryakartaLivePollingPage() {
 
             <div className="space-y-1.5">
               <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300">
-                Reason for Reversal / Correction <span className="text-red-500">*</span>
+                {ui("Reason for Reversal / Correction")} <span className="text-red-500">*</span>
               </label>
               <textarea
                 rows={3}
-                placeholder="e.g. Inadvertent click during queue verification, clerical error..."
+                placeholder={ui("e.g. Inadvertent click during queue verification, clerical error...")}
                 value={correctionReason}
                 onChange={(e) => setCorrectionReason(e.target.value)}
                 className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-amber-500"
@@ -845,14 +845,14 @@ export default function KaryakartaLivePollingPage() {
                 }}
                 className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-pointer"
               >
-                Cancel
+                {ui("Cancel")}
               </button>
               <button
                 type="button"
                 onClick={handleConfirmCorrection}
                 className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-xs cursor-pointer"
               >
-                Confirm Correction
+                {ui("Confirm Correction")}
               </button>
             </div>
           </div>

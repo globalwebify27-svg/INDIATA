@@ -1,5 +1,7 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
+import { useImageUpload, imageSource } from "@/hooks/use-image-upload";
 import React, { useState, useEffect, useMemo } from "react";
 import { Camera, Check, Edit3, Image as ImageIcon, RotateCcw, Trash2, Upload, X } from "lucide-react";
 import type { ElectorRecord } from "../voter-management-view";
@@ -120,6 +122,7 @@ export function EditVoterProfileModal({
   welfareSchemes,
   onSave,
 }: EditVoterProfileModalProps) {
+  const ui = useUiText("voters");
   const { getActiveNames } = useMasterFilterOptions();
   const occupationOptions = getActiveNames("Primary Occupation");
   const employmentOptions = getActiveNames("Employment Status");
@@ -230,7 +233,8 @@ export function EditVoterProfileModal({
       .join("")
       .toUpperCase() || "VT";
 
-  const handleImageFileChange = (
+  const images = useImageUpload();
+  const handleImageFileChange = async (
     e: React.ChangeEvent<HTMLInputElement>,
     target: "photo" | "cover"
   ) => {
@@ -241,14 +245,12 @@ export function EditVoterProfileModal({
       return;
     }
     setImageError(null);
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        if (target === "photo") setHeroPhotoUrl(reader.result);
-        else setHeroCoverImage(reader.result);
-      }
-    };
-    reader.readAsDataURL(file);
+    try {
+      const url = await images.upload(target, file, "voters");
+      if (url) (target === "photo" ? setHeroPhotoUrl : setHeroCoverImage)(url);
+    } catch (error) {
+      setImageError(error instanceof Error ? error.message : "Image upload failed.");
+    }
   };
 
   const toggleScheme = (schemeName: string) => {
@@ -261,6 +263,8 @@ export function EditVoterProfileModal({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (images.busy) return;
+    if ([heroPhotoUrl, heroCoverImage].some(value => /^\s*(data|blob):/i.test(value))) { setImageError("Please upload an image or enter its HTTPS URL."); return; }
     const parsedAge = Math.max(18, Math.min(120, Number(age) || voter.age || 35));
 
     if (section === "hero_profile") {
@@ -345,7 +349,7 @@ export function EditVoterProfileModal({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close modal"
+            aria-label={ui("Close modal")}
             className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
           >
             <X className="w-5 h-5" />
@@ -362,11 +366,11 @@ export function EditVoterProfileModal({
               <div
                 className="rounded-2xl p-4 border border-slate-800 text-white relative overflow-hidden"
                 style={
-                  heroCoverImage
+                  (images.previews.cover || heroCoverImage)
                     ? isGradientCover
-                      ? { background: heroCoverImage }
+                      && !images.previews.cover ? { background: heroCoverImage }
                       : {
-                          backgroundImage: `linear-gradient(135deg, rgba(7,11,20,0.70), rgba(15,23,42,0.78)), url(${heroCoverImage})`,
+                          backgroundImage: `linear-gradient(135deg, rgba(7,11,20,0.70), rgba(15,23,42,0.78)), url(${images.previews.cover || imageSource(heroCoverImage)})`,
                           backgroundSize: "cover",
                           backgroundPosition: "center",
                         }
@@ -375,9 +379,9 @@ export function EditVoterProfileModal({
               >
                 <div className="flex items-center gap-4">
                   <div className="w-16 h-16 rounded-2xl bg-slate-800 border-2 border-white/20 overflow-hidden flex flex-col items-center justify-center shrink-0">
-                    {heroPhotoUrl ? (
+                    {images.previews.photo || heroPhotoUrl ? (
                       <img
-                        src={heroPhotoUrl}
+                        src={images.previews.photo || imageSource(heroPhotoUrl)}
                         alt={fullName}
                         className="w-full h-full object-cover"
                       />
@@ -385,7 +389,7 @@ export function EditVoterProfileModal({
                       <>
                         <span className="text-base font-black text-amber-400">{initials}</span>
                         <span className="text-[8px] uppercase font-bold text-slate-300">
-                          ROLL PHOTO
+                          {ui("ROLL PHOTO")}
                         </span>
                       </>
                     )}
@@ -393,7 +397,7 @@ export function EditVoterProfileModal({
                   <div>
                     <div className="text-sm font-black">{fullName || voter.fullName}</div>
                     <div className="text-[11px] text-slate-300 mt-0.5">
-                      {age || voter.age} Yrs • {gender} • {mobile || "No Mobile"}
+                      {age || voter.age} {ui("Yrs •")} {gender} • {mobile || ui("No Mobile")}
                     </div>
                   </div>
                 </div>
@@ -411,7 +415,7 @@ export function EditVoterProfileModal({
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
                       <Camera className="w-3.5 h-3.5 text-blue-600" />
-                      Profile Image
+                      {ui("Profile Image")}
                     </span>
                     {heroPhotoUrl && (
                       <button
@@ -420,13 +424,13 @@ export function EditVoterProfileModal({
                         className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-600 hover:underline cursor-pointer"
                       >
                         <Trash2 className="w-3 h-3" />
-                        Remove
+                        {ui("Remove")}
                       </button>
                     )}
                   </div>
                   <label className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-dashed border-blue-300 dark:border-blue-700 bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 font-bold cursor-pointer hover:bg-blue-50/60 dark:hover:bg-slate-800 transition">
                     <Upload className="w-3.5 h-3.5" />
-                    <span>Upload Profile Photo</span>
+                    <span>{ui("Upload Profile Photo")}</span>
                     <input
                       type="file"
                       accept="image/*"
@@ -438,7 +442,7 @@ export function EditVoterProfileModal({
                     type="text"
                     value={heroPhotoUrl}
                     onChange={(e) => setHeroPhotoUrl(e.target.value)}
-                    placeholder="Or paste photo URL (https://...)"
+                    placeholder={ui("Or paste photo URL (https://...)")}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-[11px] font-medium focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                 </div>
@@ -448,7 +452,7 @@ export function EditVoterProfileModal({
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
                       <ImageIcon className="w-3.5 h-3.5 text-indigo-600" />
-                      Cover Banner
+                      {ui("Cover Banner")}
                     </span>
                     {heroCoverImage && (
                       <button
@@ -457,7 +461,7 @@ export function EditVoterProfileModal({
                         className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:underline cursor-pointer"
                       >
                         <RotateCcw className="w-3 h-3" />
-                        Reset
+                        {ui("Reset")}
                       </button>
                     )}
                   </div>
@@ -467,7 +471,7 @@ export function EditVoterProfileModal({
                         key={preset.label}
                         type="button"
                         onClick={() => setHeroCoverImage(preset.value)}
-                        title={preset.label}
+                        title={ui(preset.label)}
                         className={`w-7 h-7 rounded-lg border cursor-pointer transition ${
                           heroCoverImage === preset.value
                             ? "ring-2 ring-blue-500 border-white"
@@ -478,7 +482,7 @@ export function EditVoterProfileModal({
                     ))}
                     <label className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 font-bold text-[11px] cursor-pointer hover:bg-slate-100">
                       <Upload className="w-3 h-3" />
-                      <span>Upload</span>
+                      <span>{ui("Upload")}</span>
                       <input
                         type="file"
                         accept="image/*"
@@ -491,7 +495,7 @@ export function EditVoterProfileModal({
                     type="text"
                     value={isGradientCover ? "" : heroCoverImage}
                     onChange={(e) => setHeroCoverImage(e.target.value)}
-                    placeholder="Or paste cover image URL..."
+                    placeholder={ui("Or paste cover image URL...")}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-[11px] font-medium focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                 </div>
@@ -500,7 +504,7 @@ export function EditVoterProfileModal({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                    Full Name
+                    {ui("Full Name")}
                   </label>
                   <input
                     type="text"
@@ -513,7 +517,7 @@ export function EditVoterProfileModal({
 
                 <div>
                   <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                    Primary Mobile Number
+                    {ui("Primary Mobile Number")}
                   </label>
                   <input
                     type="text"
@@ -525,7 +529,7 @@ export function EditVoterProfileModal({
 
                 <div>
                   <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                    Age
+                    {ui("Age")}
                   </label>
                   <input
                     type="number"
@@ -540,16 +544,16 @@ export function EditVoterProfileModal({
 
                 <div>
                   <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                    Gender
+                    {ui("Gender")}
                   </label>
                   <select
                     value={gender}
                     onChange={(e) => setGender(e.target.value as "MALE" | "FEMALE" | "OTHER")}
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
                   >
-                    <option value="MALE">MALE</option>
-                    <option value="FEMALE">FEMALE</option>
-                    <option value="OTHER">OTHER</option>
+                    <option value="MALE">{ui("MALE")}</option>
+                    <option value="FEMALE">{ui("FEMALE")}</option>
+                    <option value="OTHER">{ui("OTHER")}</option>
                   </select>
                 </div>
               </div>
@@ -564,7 +568,7 @@ export function EditVoterProfileModal({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                    Full Name (ECI Roll)
+                    {ui("Full Name (ECI Roll)")}
                   </label>
                   <input
                     type="text"
@@ -577,7 +581,7 @@ export function EditVoterProfileModal({
 
                 <div>
                   <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                    EPIC / Voter ID Number
+                    {ui("EPIC / Voter ID Number")}
                   </label>
                   <input
                     type="text"
@@ -590,7 +594,7 @@ export function EditVoterProfileModal({
 
                 <div>
                   <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                    Part Number
+                    {ui("Part Number")}
                   </label>
                   <input
                     type="number"
@@ -604,7 +608,7 @@ export function EditVoterProfileModal({
 
                 <div>
                   <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                    Serial Number
+                    {ui("Serial Number")}
                   </label>
                   <input
                     type="number"
@@ -618,7 +622,7 @@ export function EditVoterProfileModal({
 
                 <div>
                   <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                    House Number
+                    {ui("House Number")}
                   </label>
                   <input
                     type="text"
@@ -630,7 +634,7 @@ export function EditVoterProfileModal({
 
                 <div>
                   <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                    Prabhaag / Ward
+                    {ui("Prabhaag / Ward")}
                   </label>
                   <input
                     type="text"
@@ -643,7 +647,7 @@ export function EditVoterProfileModal({
 
               <div>
                 <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                  Assembly Segment
+                  {ui("Assembly Segment")}
                 </label>
                 <input
                   type="text"
@@ -655,7 +659,7 @@ export function EditVoterProfileModal({
 
               <div>
                 <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                  Full Residential Address
+                  {ui("Full Residential Address")}
                 </label>
                 <textarea
                   rows={2}
@@ -674,7 +678,7 @@ export function EditVoterProfileModal({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                  Full Name (ECI Roll)
+                  {ui("Full Name (ECI Roll)")}
                 </label>
                 <input
                   type="text"
@@ -687,7 +691,7 @@ export function EditVoterProfileModal({
 
               <div>
                 <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                  Father&apos;s / Relative&apos;s Name
+                  {ui("Father's / Relative's Name")}
                 </label>
                 <input
                   type="text"
@@ -700,22 +704,22 @@ export function EditVoterProfileModal({
 
               <div>
                 <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                  Gender
+                  {ui("Gender")}
                 </label>
                 <select
                   value={gender}
                   onChange={(e) => setGender(e.target.value as "MALE" | "FEMALE" | "OTHER")}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
                 >
-                  <option value="MALE">MALE</option>
-                  <option value="FEMALE">FEMALE</option>
-                  <option value="OTHER">OTHER</option>
+                  <option value="MALE">{ui("MALE")}</option>
+                  <option value="FEMALE">{ui("FEMALE")}</option>
+                  <option value="OTHER">{ui("OTHER")}</option>
                 </select>
               </div>
 
               <div>
                 <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                  Blood Group
+                  {ui("Blood Group")}
                 </label>
                 <select
                   value={bloodGroup}
@@ -724,7 +728,7 @@ export function EditVoterProfileModal({
                 >
                   {BLOOD_GROUPS.map((bg) => (
                     <option key={bg} value={bg}>
-                      {bg}
+                      {ui(bg)}
                     </option>
                   ))}
                 </select>
@@ -732,7 +736,7 @@ export function EditVoterProfileModal({
 
               <div>
                 <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                  Date of Birth
+                  {ui("Date of Birth")}
                 </label>
                 <input
                   type="date"
@@ -744,7 +748,7 @@ export function EditVoterProfileModal({
 
               <div>
                 <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                  Age
+                  {ui("Age")}
                 </label>
                 <input
                   type="number"
@@ -759,7 +763,7 @@ export function EditVoterProfileModal({
 
               <div>
                 <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                  Primary Mobile Number
+                  {ui("Primary Mobile Number")}
                 </label>
                 <input
                   type="text"
@@ -771,7 +775,7 @@ export function EditVoterProfileModal({
 
               <div>
                 <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                  Alternate Contact Number
+                  {ui("Alternate Contact Number")}
                 </label>
                 <input
                   type="text"
@@ -783,7 +787,7 @@ export function EditVoterProfileModal({
 
               <div>
                 <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                  Email Address
+                  {ui("Email Address")}
                 </label>
                 <input
                   type="email"
@@ -795,7 +799,7 @@ export function EditVoterProfileModal({
 
               <div>
                 <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                  Education / Qualification
+                  {ui("Education / Qualification")}
                 </label>
                 <select
                   value={qualification}
@@ -812,7 +816,7 @@ export function EditVoterProfileModal({
 
               <div className="sm:col-span-2">
                 <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                  Caste Cluster
+                  {ui("Caste Cluster")}
                 </label>
                 <select
                   value={caste}
@@ -837,7 +841,7 @@ export function EditVoterProfileModal({
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
                   <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                    Primary Occupation
+                    {ui("Primary Occupation")}
                   </label>
                   <select
                     value={occupation}
@@ -854,7 +858,7 @@ export function EditVoterProfileModal({
 
                 <div>
                   <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                    Employment Status
+                    {ui("Employment Status")}
                   </label>
                   <select
                     value={empStatus}
@@ -871,7 +875,7 @@ export function EditVoterProfileModal({
 
                 <div>
                   <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                    Estimated Income Tier
+                    {ui("Estimated Income Tier")}
                   </label>
                   <select
                     value={estIncomeTier}
@@ -889,7 +893,7 @@ export function EditVoterProfileModal({
 
               <div className="space-y-2 pt-1">
                 <label className="block font-bold text-slate-700 dark:text-slate-300">
-                  Availing Government Welfare Schemes ({selectedSchemes.length} selected)
+                  {ui("Availing Government Welfare Schemes (")}{selectedSchemes.length} {ui("selected)")}
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {mergedSchemes.map((schemeName) => {
@@ -929,13 +933,14 @@ export function EditVoterProfileModal({
               onClick={onClose}
               className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-bold hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
             >
-              Cancel
+              {ui("Cancel")}
             </button>
             <button
               type="submit"
+              disabled={images.busy}
               className="px-5 py-2 rounded-xl bg-[#1D61E0] hover:bg-blue-700 text-white font-bold shadow-xs cursor-pointer"
             >
-              Save Changes
+              {ui("Save Changes")}
             </button>
           </div>
         </form>

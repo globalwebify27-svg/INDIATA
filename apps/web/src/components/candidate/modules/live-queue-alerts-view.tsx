@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useCallback, useEffect, useState } from "react";
 import {
   Activity,
@@ -64,6 +65,7 @@ export function LiveQueueAlertsView({
 }: {
   portalMode?: "CANDIDATE" | "KARYAKARTA";
 }) {
+  const ui = useUiText("candidateDashboard");
   const { showToast } = useToast();
   const [boothStatuses, setBoothStatuses] = useState<BoothQueueItem[]>([]);
   const [supporterAlerts, setSupporterAlerts] = useState<SupporterAlertItem[]>([]);
@@ -99,13 +101,13 @@ export function LiveQueueAlertsView({
     } catch (err) {
       showToast(
         "error",
-        "Queue Telemetry Error",
+        ui("Queue Telemetry Error"),
         err instanceof Error ? err.message : "Failed to load queue status",
       );
     } finally {
       setLoading(false);
     }
-  }, [showToast]);
+  }, [showToast, ui]);
 
   useEffect(() => {
     loadData();
@@ -134,21 +136,21 @@ export function LiveQueueAlertsView({
       if (res.data?.notifiedCount > 0) {
         showToast(
           "success",
-          "Queue Updated & Supporters Alerted",
-          `Sent ${alertChannel} alert to ${res.data.notifiedCount} unvoted supporters at Booth #${selectedBooth.boothNumber}.`,
+          ui("Queue Updated & Supporters Alerted"),
+          ui("Sent") + " " + String(alertChannel) + " " + ui("alert to") + " " + String(res.data.notifiedCount) + " " + ui("unvoted supporters at Booth #") + String(selectedBooth.boothNumber) + ".",
         );
       } else {
         showToast(
           "success",
-          "Booth Queue Updated",
-          `Booth #${selectedBooth.boothNumber} marked ${queueLevel}.`,
+          ui("Booth Queue Updated"),
+          ui("Booth #") + String(selectedBooth.boothNumber) + " " + ui("marked") + " " + String(queueLevel) + ".",
         );
       }
       setSelectedBooth(null);
       setCrowdNotes("");
       await loadData();
     } catch (err) {
-      showToast("error", "Queue Update Failed", err instanceof Error ? err.message : "Error");
+      showToast("error", ui("Queue Update Failed"), err instanceof Error ? err.message : "Error");
     } finally {
       setSubmittingQueue(false);
     }
@@ -169,12 +171,12 @@ export function LiveQueueAlertsView({
       );
       showToast(
         res.data.newlyTriggeredCount > 0 ? "info" : "success",
-        "Predictive Turnout Check Complete",
-        `${res.data.newlyTriggeredCount} new lagging booth alert(s) triggered for War Room dispatch.`,
+        ui("Predictive Turnout Check Complete"),
+        String(res.data.newlyTriggeredCount) + " " + ui("new lagging booth alert(s) triggered for War Room dispatch."),
       );
       await loadData();
     } catch (err) {
-      showToast("error", "Evaluation Failed", err instanceof Error ? err.message : "Error");
+      showToast("error", ui("Evaluation Failed"), err instanceof Error ? err.message : "Error");
     } finally {
       setEvaluating(false);
     }
@@ -192,12 +194,12 @@ export function LiveQueueAlertsView({
       });
       showToast(
         "success",
-        "Vehicles Dispatched",
-        `Mobilization transport assigned to Booth #${alert.boothNumber}.`,
+        ui("Vehicles Dispatched"),
+        ui("Mobilization transport assigned to Booth #") + String(alert.boothNumber) + ".",
       );
       await loadData();
     } catch (err) {
-      showToast("error", "Update Failed", err instanceof Error ? err.message : "Error");
+      showToast("error", ui("Update Failed"), err instanceof Error ? err.message : "Error");
     }
   };
 
@@ -207,10 +209,10 @@ export function LiveQueueAlertsView({
         method: "PATCH",
         body: JSON.stringify({ status: "RESOLVED" }),
       });
-      showToast("success", "Alert Resolved", "Turnout mobilization alert closed.");
+      showToast("success", ui("Alert Resolved"), ui("Turnout mobilization alert closed."));
       await loadData();
     } catch (err) {
-      showToast("error", "Update Failed", err instanceof Error ? err.message : "Error");
+      showToast("error", ui("Update Failed"), err instanceof Error ? err.message : "Error");
     }
   };
 
@@ -227,11 +229,11 @@ export function LiveQueueAlertsView({
           <div className="flex items-center gap-2">
             <Activity className="w-5 h-5 text-emerald-500" />
             <h1 className="text-xl font-extrabold text-slate-900 dark:text-white">
-              Election Day Live Queue Status & Predictive Alerts
+              {ui("Election Day Live Queue Status & Predictive Alerts")}
             </h1>
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Monitor booth crowd levels in real time, auto-alert senior & working supporters during zero-queue windows, and dispatch vehicles to lagging booths.
+            {ui("Monitor booth crowd levels in real time, auto-alert senior & working supporters during zero-queue windows, and dispatch vehicles to lagging booths.")}
           </p>
         </div>
 
@@ -240,32 +242,32 @@ export function LiveQueueAlertsView({
           onClick={loadData}
           className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold cursor-pointer self-start"
         >
-          <RefreshCw className="w-3.5 h-3.5" /> Refresh Live Queue
+          <RefreshCw className="w-3.5 h-3.5" /> {ui("Refresh Live Queue")}
         </button>
       </div>
 
       {/* KPIs */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4">
-          <div className="text-[11px] font-bold text-slate-500 uppercase">Monitored Booths</div>
+          <div className="text-[11px] font-bold text-slate-500 uppercase">{ui("Monitored Booths")}</div>
           <div className="text-2xl font-black text-slate-900 dark:text-white mt-1">
             {boothStatuses.length}
           </div>
         </div>
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4">
-          <div className="text-[11px] font-bold text-emerald-600 uppercase">Low / Zero Queue Booths</div>
+          <div className="text-[11px] font-bold text-emerald-600 uppercase">{ui("Low / Zero Queue Booths")}</div>
           <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-1">
             {lowQueueBooths}
           </div>
         </div>
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4">
-          <div className="text-[11px] font-bold text-indigo-600 uppercase">Supporter Queue Alerts</div>
+          <div className="text-[11px] font-bold text-indigo-600 uppercase">{ui("Supporter Queue Alerts")}</div>
           <div className="text-2xl font-black text-indigo-600 dark:text-indigo-400 mt-1">
             {supporterAlerts.length}
           </div>
         </div>
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4">
-          <div className="text-[11px] font-bold text-rose-600 uppercase">Open War-Room Lag Alerts</div>
+          <div className="text-[11px] font-bold text-rose-600 uppercase">{ui("Open War-Room Lag Alerts")}</div>
           <div className="text-2xl font-black text-rose-600 dark:text-rose-400 mt-1">
             {openWarAlerts}
           </div>
@@ -279,24 +281,24 @@ export function LiveQueueAlertsView({
             <div>
               <h2 className="text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4 text-rose-500" />
-                Predictive Turnout Lag & Vehicle Dispatch Alerts
+                {ui("Predictive Turnout Lag & Vehicle Dispatch Alerts")}
               </h2>
               <p className="text-xs text-slate-500">
-                Flag booths falling below expected noon/hourly turnout benchmarks to dispatch transport immediately.
+                {ui("Flag booths falling below expected noon/hourly turnout benchmarks to dispatch transport immediately.")}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <input
                 value={checkpointLabel}
                 onChange={(e) => setCheckpointLabel(e.target.value)}
-                placeholder="Checkpoint Label"
+                placeholder={ui("Checkpoint Label")}
                 className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 w-44"
               />
               <input
                 type="number"
                 value={expectedPct}
                 onChange={(e) => setExpectedPct(e.target.value)}
-                placeholder="Expected %"
+                placeholder={ui("Expected %")}
                 className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 w-24"
               />
               <button
@@ -305,7 +307,7 @@ export function LiveQueueAlertsView({
                 onClick={handleEvaluateTurnout}
                 className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer"
               >
-                {evaluating ? "Evaluating..." : "Run Predictive Turnout Check"}
+                {evaluating ? ui("Evaluating...") : ui("Run Predictive Turnout Check")}
               </button>
             </div>
           </div>
@@ -320,11 +322,11 @@ export function LiveQueueAlertsView({
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <div className="font-extrabold text-slate-900 dark:text-white">
-                        Booth #{alert.boothNumber} — {alert.boothName}
+                        {ui("Booth #")}{alert.boothNumber} — {alert.boothName}
                       </div>
                       <div className="text-[11px] text-rose-600 dark:text-rose-400 font-bold mt-0.5">
-                        Actual: {Number(alert.actualTurnoutPct)}% vs Expected:{" "}
-                        {Number(alert.expectedTurnoutPct)}% (Gap: -{Number(alert.gapPct)}%)
+                        {ui("Actual:")} {Number(alert.actualTurnoutPct)}{ui("% vs Expected:")}{" "}
+                        {Number(alert.expectedTurnoutPct)}{ui("% (Gap: -")}{Number(alert.gapPct)}%)
                       </div>
                     </div>
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
@@ -342,7 +344,7 @@ export function LiveQueueAlertsView({
                         className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-indigo-600 text-white font-bold text-[11px] hover:bg-indigo-700 cursor-pointer"
                       >
                         <Car className="w-3.5 h-3.5" />
-                        Dispatch 2 Vehicles
+                        {ui("Dispatch 2 Vehicles")}
                       </button>
                       <button
                         type="button"
@@ -350,7 +352,7 @@ export function LiveQueueAlertsView({
                         className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold text-[11px] hover:bg-emerald-700 cursor-pointer"
                       >
                         <CheckCircle2 className="w-3.5 h-3.5" />
-                        Resolve
+                        {ui("Resolve")}
                       </button>
                     </div>
                   )}
@@ -364,7 +366,7 @@ export function LiveQueueAlertsView({
       {/* Booth Live Queue Grid */}
       {loading ? (
         <div className="p-10 text-center text-xs text-slate-500 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800">
-          Loading booth crowd telemetry...
+          {ui("Loading booth crowd telemetry...")}
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -376,7 +378,7 @@ export function LiveQueueAlertsView({
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <div className="font-extrabold text-sm text-slate-900 dark:text-white">
-                    Booth #{b.boothNumber}
+                    {ui("Booth #")}{b.boothNumber}
                   </div>
                   <div className="text-xs text-slate-500 line-clamp-1">{b.boothName}</div>
                 </div>
@@ -391,9 +393,9 @@ export function LiveQueueAlertsView({
 
               <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-300">
                 <span className="inline-flex items-center gap-1">
-                  <Clock className="w-3.5 h-3.5 text-slate-400" /> Wait: ~{b.estimatedWaitMins} mins
+                  <Clock className="w-3.5 h-3.5 text-slate-400" /> {ui("Wait: ~")}{b.estimatedWaitMins} {ui("mins")}
                 </span>
-                <span>Notified: {b.notifiedSupportersCount} supporters</span>
+                <span>{ui("Notified:")} {b.notifiedSupportersCount} {ui("supporters")}</span>
               </div>
 
               <button
@@ -406,7 +408,7 @@ export function LiveQueueAlertsView({
                 className="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <Bell className="w-3.5 h-3.5" />
-                Update Queue & Trigger Alerts
+                {ui("Update Queue & Trigger Alerts")}
               </button>
             </div>
           ))}
@@ -417,19 +419,19 @@ export function LiveQueueAlertsView({
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden">
         <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center gap-2 font-extrabold text-sm text-slate-900 dark:text-white">
           <MessageSquare className="w-4 h-4 text-emerald-500" />
-          Automated Low-Queue Supporter Alerts Dispatched
+          {ui("Automated Low-Queue Supporter Alerts Dispatched")}
         </div>
         <div className="divide-y divide-slate-100 dark:divide-slate-800">
           {supporterAlerts.length === 0 ? (
             <div className="p-6 text-center text-xs text-slate-500">
-              No low-queue supporter alerts triggered yet. Update any booth to NO_QUEUE or LOW to trigger.
+              {ui("No low-queue supporter alerts triggered yet. Update any booth to NO_QUEUE or LOW to trigger.")}
             </div>
           ) : (
             supporterAlerts.map((al) => (
               <div key={al.id} className="p-4 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
                   <div className="font-bold text-slate-900 dark:text-white">
-                    Booth #{al.boothNumber} • {al.channel} • {al.targetSegment} ({al.recipientCount} recipients)
+                    {ui("Booth #")}{al.boothNumber} • {al.channel} • {al.targetSegment} ({al.recipientCount} {ui("recipients)")}
                   </div>
                   <p className="text-slate-600 dark:text-slate-300 mt-0.5">{al.messageText}</p>
                 </div>
@@ -451,7 +453,7 @@ export function LiveQueueAlertsView({
           >
             <div className="flex items-center justify-between">
               <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
-                Update Queue: Booth #{selectedBooth.boothNumber}
+                {ui("Update Queue: Booth #")}{selectedBooth.boothNumber}
               </h3>
               <button type="button" onClick={() => setSelectedBooth(null)}>
                 <X className="w-4 h-4 text-slate-400" />
@@ -463,17 +465,17 @@ export function LiveQueueAlertsView({
                 onChange={(e) => setQueueLevel(e.target.value)}
                 className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
               >
-                <option value="NO_QUEUE">No Queue (0–5 min)</option>
-                <option value="LOW">Low Crowd (5–15 min)</option>
-                <option value="MEDIUM">Medium Crowd (15–30 min)</option>
-                <option value="HEAVY">Heavy Rush (30+ min)</option>
+                <option value="NO_QUEUE">{ui("No Queue (0–5 min)")}</option>
+                <option value="LOW">{ui("Low Crowd (5–15 min)")}</option>
+                <option value="MEDIUM">{ui("Medium Crowd (15–30 min)")}</option>
+                <option value="HEAVY">{ui("Heavy Rush (30+ min)")}</option>
               </select>
               <input
                 type="number"
                 min={0}
                 value={estimatedWaitMins}
                 onChange={(e) => setEstimatedWaitMins(e.target.value)}
-                placeholder="Wait (mins)"
+                placeholder={ui("Wait (mins)")}
                 className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
               />
             </div>
@@ -484,7 +486,7 @@ export function LiveQueueAlertsView({
                 checked={autoTriggerAlerts}
                 onChange={(e) => setAutoTriggerAlerts(e.target.checked)}
               />
-              Auto-alert unvoted Supporters when crowd is Low / No Queue
+              {ui("Auto-alert unvoted Supporters when crowd is Low / No Queue")}
             </label>
 
             {autoTriggerAlerts && (
@@ -494,17 +496,17 @@ export function LiveQueueAlertsView({
                   onChange={(e) => setAlertChannel(e.target.value)}
                   className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
                 >
-                  <option value="WHATSAPP">WhatsApp</option>
-                  <option value="SMS">SMS</option>
+                  <option value="WHATSAPP">{ui("WhatsApp")}</option>
+                  <option value="SMS">{ui("SMS")}</option>
                 </select>
                 <select
                   value={targetSegment}
                   onChange={(e) => setTargetSegment(e.target.value)}
                   className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
                 >
-                  <option value="SENIOR_AND_WORKING">Senior + Working</option>
-                  <option value="SENIOR_CITIZENS">Senior Citizens (60+)</option>
-                  <option value="ALL_SUPPORTERS">All Unvoted Supporters</option>
+                  <option value="SENIOR_AND_WORKING">{ui("Senior + Working")}</option>
+                  <option value="SENIOR_CITIZENS">{ui("Senior Citizens (60+)")}</option>
+                  <option value="ALL_SUPPORTERS">{ui("All Unvoted Supporters")}</option>
                 </select>
               </div>
             )}
@@ -512,7 +514,7 @@ export function LiveQueueAlertsView({
             <input
               value={crowdNotes}
               onChange={(e) => setCrowdNotes(e.target.value)}
-              placeholder="Optional booth agent note..."
+              placeholder={ui("Optional booth agent note...")}
               className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
             />
             <div className="flex justify-end gap-2 pt-2">
@@ -521,14 +523,14 @@ export function LiveQueueAlertsView({
                 onClick={() => setSelectedBooth(null)}
                 className="px-4 py-2 text-xs font-bold rounded-xl border border-slate-200 dark:border-slate-700"
               >
-                Cancel
+                {ui("Cancel")}
               </button>
               <button
                 type="submit"
                 disabled={submittingQueue}
                 className="px-4 py-2 text-xs font-bold rounded-xl bg-emerald-600 text-white hover:bg-emerald-700"
               >
-                {submittingQueue ? "Saving..." : "Save & Trigger"}
+                {submittingQueue ? ui("Saving...") : ui("Save & Trigger")}
               </button>
             </div>
           </form>

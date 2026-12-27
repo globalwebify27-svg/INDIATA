@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -18,6 +19,7 @@ interface OnboardingStatusPayload {
 }
 
 export default function DistributorReuploadPage() {
+  const ui = useUiText("distributor");
   const router = useRouter();
   const [statusData, setStatusData] = useState<OnboardingStatusPayload | null>(null);
   const [loading, setLoading] = useState(true);
@@ -69,7 +71,7 @@ export default function DistributorReuploadPage() {
     if (!file) return;
     setError(null);
     if (file.size > 5 * 1024 * 1024) {
-      setError("File exceeds 5 MB maximum upload limit.");
+      setError(ui("File exceeds 5 MB maximum upload limit."));
       return;
     }
 
@@ -96,7 +98,7 @@ export default function DistributorReuploadPage() {
       if (fieldKey === "PAN_CARD") setPanCardUrl(data.fileKey);
       if (fieldKey === "BANK_CHEQUE") setCancelledChequeUrl(data.fileKey);
     } catch {
-      setError("Could not upload replacement file.");
+      setError(ui("Could not upload replacement file."));
     } finally {
       setUploadingKey(null);
     }
@@ -145,7 +147,7 @@ export default function DistributorReuploadPage() {
   if (loading) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center text-xs font-semibold text-slate-500">
-        Loading Super Admin review remarks...
+        {ui("Loading Super Admin review remarks...")}
       </div>
     );
   }
@@ -162,20 +164,20 @@ export default function DistributorReuploadPage() {
             <AlertTriangle className="w-7 h-7" />
           </div>
           <span className="inline-block px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold">
-            MORE_INFO_REQUIRED • {statusData?.applicationId || "Application"}
+            {ui("MORE_INFO_REQUIRED •")} {statusData?.applicationId || ui("Application")}
           </span>
           <h1 className="text-xl font-black text-slate-900 dark:text-white">
-            Action Required: Update Flagged Items
+            {ui("Action Required: Update Flagged Items")}
           </h1>
           <p className="text-xs text-slate-500">
-            Super Admin reviewed your application ({statusData?.displayName}) and requested updates only for the flagged items below.
+            {ui("Super Admin reviewed your application (")}{statusData?.displayName}{ui(") and requested updates only for the flagged items below.")}
           </p>
         </div>
 
         <div className="p-4 rounded-2xl bg-amber-50/80 border border-amber-200 text-xs space-y-1">
-          <div className="font-bold text-amber-900">Super Admin Remarks:</div>
+          <div className="font-bold text-amber-900">{ui("Super Admin Remarks:")}</div>
           <p className="text-amber-800 leading-relaxed">
-            {statusData?.adminRemarks || "Please upload clearer documents for the flagged items."}
+            {statusData?.adminRemarks || ui("Please upload clearer documents for the flagged items.")}
           </p>
         </div>
 
@@ -189,7 +191,7 @@ export default function DistributorReuploadPage() {
         <form onSubmit={handleResubmit} className="space-y-4">
           {flagged.length === 0 ? (
             <p className="text-xs text-slate-500">
-              No specific document fields are currently flagged. Contact Super Admin support.
+              {ui("No specific document fields are currently flagged. Contact Super Admin support.")}
             </p>
           ) : (
             flagged.map((key) => {
@@ -202,7 +204,7 @@ export default function DistributorReuploadPage() {
                       maxLength={12}
                       value={aadhaarNumber}
                       onChange={(e) => setAadhaarNumber(e.target.value.replace(/\D/g, ""))}
-                      placeholder="Re-enter 12-digit Aadhaar number"
+                      placeholder={ui("Re-enter 12-digit Aadhaar number")}
                       className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-mono"
                       required
                     />
@@ -218,7 +220,7 @@ export default function DistributorReuploadPage() {
                       maxLength={10}
                       value={panNumber}
                       onChange={(e) => setPanNumber(e.target.value.toUpperCase())}
-                      placeholder="ABCDE1234F"
+                      placeholder={ui("ABCDE1234F")}
                       className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-mono uppercase"
                       required
                     />
@@ -234,7 +236,7 @@ export default function DistributorReuploadPage() {
                       maxLength={6}
                       value={pinCode}
                       onChange={(e) => setPinCode(e.target.value.replace(/\D/g, ""))}
-                      placeholder="6-digit PIN Code"
+                      placeholder={ui("6-digit PIN Code")}
                       className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono bg-white"
                       required
                     />
@@ -242,7 +244,7 @@ export default function DistributorReuploadPage() {
                       rows={2}
                       value={fullAddress}
                       onChange={(e) => setFullAddress(e.target.value)}
-                      placeholder="Updated complete address"
+                      placeholder={ui("Updated complete address")}
                       className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white"
                       required
                     />
@@ -258,10 +260,10 @@ export default function DistributorReuploadPage() {
                     <div className="text-xs font-bold text-slate-800">{labelFor(key)} *</div>
                     <div className="text-[11px] text-slate-500">
                       {uploadingKey === key
-                        ? "Uploading replacement..."
+                        ? ui("Uploading replacement...")
                         : uploadedNames[key]
                         ? `Uploaded: ${uploadedNames[key]}`
-                        : "Upload JPG, PNG, or PDF (max 5 MB)"}
+                        : ui("Upload JPG, PNG, or PDF (max 5 MB)")}
                     </div>
                   </div>
                   <UploadCloud className="w-5 h-5 text-[#2087FE] shrink-0" />
@@ -288,7 +290,7 @@ export default function DistributorReuploadPage() {
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600"
             >
               <LogOut className="w-3.5 h-3.5" />
-              <span>Sign Out</span>
+              <span>{ui("Sign Out")}</span>
             </Link>
 
             {flagged.length > 0 && (
@@ -298,7 +300,7 @@ export default function DistributorReuploadPage() {
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#2087FE] text-white text-xs font-bold hover:bg-blue-700 disabled:opacity-60 cursor-pointer"
               >
                 <CheckCircle2 className="w-4 h-4" />
-                <span>{submitting ? "Submitting Updates..." : "Resubmit Flagged Documents"}</span>
+                <span>{submitting ? ui("Submitting Updates...") : ui("Resubmit Flagged Documents")}</span>
               </button>
             )}
           </div>

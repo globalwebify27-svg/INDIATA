@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState, useEffect, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import {
@@ -47,6 +48,7 @@ function resolveInitialEnquiryFilter(searchParams: ReturnType<typeof useSearchPa
 }
 
 function GeneratedEnquiriesContent() {
+  const ui = useUiText("distributor");
   const { distributor } = useDistributorAuth();
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -214,11 +216,11 @@ function GeneratedEnquiriesContent() {
 
   return (
     <DistributorLayout
-      title="Generated Enquiries & Service Tracking"
-      subtitle="Track add-on campaigns and subscription requests with 3 independent status lifecycles"
+      title={ui("Generated Enquiries & Service Tracking")}
+      subtitle={ui("Track add-on campaigns and subscription requests with 3 independent status lifecycles")}
     >
       <div className="space-y-6">
-        {(loading || loadError) && <p role="status" className="text-sm">{loading ? "Loading enquiries?" : loadError}</p>}
+        {(loading || loadError) && <p role="status" className="text-sm">{loading ? ui("Loading enquiries?") : loadError}</p>}
         {/* Top Mode Tabs: Service Enquiries vs. Read-Only Referred Candidate Subscription Requests */}
         <div className="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-[#151E2D] rounded-2xl p-3 border border-slate-200 dark:border-[#29364A]">
           <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-[#0B101A] p-1 rounded-xl text-xs">
@@ -231,7 +233,7 @@ function GeneratedEnquiriesContent() {
                   : "text-slate-600 dark:text-[#94A3B8] hover:text-slate-900"
               }`}
             >
-              Service &amp; Add-on Enquiries ({filteredEnquiries.length})
+              {ui("Service & Add-on Enquiries (")}{filteredEnquiries.length})
             </button>
             <button
               type="button"
@@ -242,13 +244,13 @@ function GeneratedEnquiriesContent() {
                   : "text-slate-600 dark:text-[#94A3B8] hover:text-slate-900"
               }`}
             >
-              Referred Candidate Requests ({referredRequests.length})
+              {ui("Referred Candidate Requests (")}{referredRequests.length})
             </button>
           </div>
           {activeTab === "REFERRED_SUBSCRIPTIONS" && (
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
               <Lock className="w-3 h-3" />
-              Read-Only • Super Admin Controlled
+              {ui("Read-Only • Super Admin Controlled")}
             </span>
           )}
         </div>
@@ -258,10 +260,10 @@ function GeneratedEnquiriesContent() {
             <div className="p-4 border-b border-slate-100 dark:border-[#29364A] flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="font-bold text-sm text-slate-900 dark:text-[#F8FAFC]">
-                  Referred Candidate Subscription Requests (Read-Only)
+                  {ui("Referred Candidate Subscription Requests (Read-Only)")}
                 </h3>
                 <p className="text-[11px] text-slate-500 dark:text-[#94A3B8]">
-                  Live status tracking for candidates onboarded via your referral ({distributor?.distributorCode || "DIS-101"}). Only Super Admin can approve or decline subscriptions.
+                  {ui("Live status tracking for candidates onboarded via your referral (")}{distributor?.distributorCode || ui("DIS-101")}{ui("). Only Super Admin can approve or decline subscriptions.")}
                 </p>
               </div>
             </div>
@@ -269,12 +271,12 @@ function GeneratedEnquiriesContent() {
               <table className="w-full text-left text-xs text-slate-600 dark:text-[#94A3B8]">
                 <thead className="bg-slate-50 dark:bg-[#111A28] font-bold text-slate-700 dark:text-[#94A3B8] border-b border-slate-200 dark:border-[#29364A]">
                   <tr>
-                    <th className="px-5 py-3.5">Reference ID</th>
-                    <th className="px-4 py-3.5">Candidate</th>
-                    <th className="px-4 py-3.5">State &amp; Constituency</th>
-                    <th className="px-4 py-3.5">Selected Plan</th>
-                    <th className="px-4 py-3.5">Submitted On</th>
-                    <th className="px-5 py-3.5 text-right">Live Approval Status</th>
+                    <th className="px-5 py-3.5">{ui("Reference ID")}</th>
+                    <th className="px-4 py-3.5">{ui("Candidate")}</th>
+                    <th className="px-4 py-3.5">{ui("State & Constituency")}</th>
+                    <th className="px-4 py-3.5">{ui("Selected Plan")}</th>
+                    <th className="px-4 py-3.5">{ui("Submitted On")}</th>
+                    <th className="px-5 py-3.5 text-right">{ui("Live Approval Status")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-white/[0.12]">
@@ -294,7 +296,7 @@ function GeneratedEnquiriesContent() {
                           {req.constituency}
                         </div>
                         <div className="text-[10px] text-slate-500">
-                          {req.state} &bull; {req.electionType}
+                          {req.state} {ui("•")} {req.electionType}
                         </div>
                       </td>
                       <td className="px-4 py-3.5">
@@ -315,10 +317,10 @@ function GeneratedEnquiriesContent() {
                           }`}
                         >
                           {req.status === "ACTIVE"
-                            ? "Approved"
+                            ? ui("Approved")
                             : req.status === "DECLINED"
-                            ? "Declined"
-                            : "Pending"}
+                            ? ui("Declined")
+                            : ui("Pending")}
                         </span>
                       </td>
                     </tr>
@@ -347,7 +349,7 @@ function GeneratedEnquiriesContent() {
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search by Enquiry No, Candidate, or Service..."
+              placeholder={ui("Search by Enquiry No, Candidate, or Service...")}
               className="w-full pl-10 pr-4 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50/50 dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC] placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#1D61E0]/20"
             />
           </div>
@@ -359,14 +361,14 @@ function GeneratedEnquiriesContent() {
               onChange={(e) => setEnquiryStatusFilter(e.target.value)}
               className="px-3 py-2 text-xs font-medium rounded-xl border border-slate-200 dark:border-[#29364A] bg-white dark:bg-[#0B101A] text-slate-700 dark:text-[#F8FAFC]"
             >
-              <option value="ALL">All Enquiry Statuses</option>
-              <option value="APPROVED_FULFILLED">Approved &amp; Fulfilled (Approved / Completed)</option>
-              <option value="PENDING_GROUP">Pending &amp; Under Review</option>
-              <option value="Pending">Pending</option>
-              <option value="Under Review">Under Review</option>
-              <option value="Approved">Approved</option>
-              <option value="Completed">Completed</option>
-              <option value="Rejected">Rejected</option>
+              <option value="ALL">{ui("All Enquiry Statuses")}</option>
+              <option value="APPROVED_FULFILLED">{ui("Approved & Fulfilled (Approved / Completed)")}</option>
+              <option value="PENDING_GROUP">{ui("Pending & Under Review")}</option>
+              <option value="Pending">{ui("Pending")}</option>
+              <option value="Under Review">{ui("Under Review")}</option>
+              <option value="Approved">{ui("Approved")}</option>
+              <option value="Completed">{ui("Completed")}</option>
+              <option value="Rejected">{ui("Rejected")}</option>
             </select>
 
             {hasActiveFilters && (
@@ -375,7 +377,7 @@ function GeneratedEnquiriesContent() {
                 onClick={handleClearFilters}
                 className="px-3 py-2 text-xs font-bold text-blue-600 dark:text-[#38BDF8] hover:underline cursor-pointer"
               >
-                Reset
+                {ui("Reset")}
               </button>
             )}
 
@@ -384,11 +386,11 @@ function GeneratedEnquiriesContent() {
               onChange={(e) => setPaymentStatusFilter(e.target.value)}
               className="px-3 py-2 text-xs font-medium rounded-xl border border-slate-200 dark:border-[#29364A] bg-white dark:bg-[#0B101A] text-slate-700 dark:text-[#F8FAFC]"
             >
-              <option value="ALL">All Payment Statuses</option>
-              <option value="Payment Pending">Payment Pending</option>
-              <option value="Payment Received">Payment Received</option>
-              <option value="Payment Verified">Payment Verified</option>
-              <option value="Payment Failed">Payment Failed</option>
+              <option value="ALL">{ui("All Payment Statuses")}</option>
+              <option value="Payment Pending">{ui("Payment Pending")}</option>
+              <option value="Payment Received">{ui("Payment Received")}</option>
+              <option value="Payment Verified">{ui("Payment Verified")}</option>
+              <option value="Payment Failed">{ui("Payment Failed")}</option>
             </select>
 
             <select
@@ -396,12 +398,12 @@ function GeneratedEnquiriesContent() {
               onChange={(e) => setFulfilmentStatusFilter(e.target.value)}
               className="px-3 py-2 text-xs font-medium rounded-xl border border-slate-200 dark:border-[#29364A] bg-white dark:bg-[#0B101A] text-slate-700 dark:text-[#F8FAFC]"
             >
-              <option value="ALL">All Fulfilment Statuses</option>
-              <option value="Awaiting Payment">Awaiting Payment</option>
-              <option value="Awaiting Verification">Awaiting Verification</option>
-              <option value="Awaiting Fulfilment">Awaiting Fulfilment</option>
-              <option value="In Progress">In Progress</option>
-              <option value="Fulfilled">Fulfilled</option>
+              <option value="ALL">{ui("All Fulfilment Statuses")}</option>
+              <option value="Awaiting Payment">{ui("Awaiting Payment")}</option>
+              <option value="Awaiting Verification">{ui("Awaiting Verification")}</option>
+              <option value="Awaiting Fulfilment">{ui("Awaiting Fulfilment")}</option>
+              <option value="In Progress">{ui("In Progress")}</option>
+              <option value="Fulfilled">{ui("Fulfilled")}</option>
             </select>
 
             <button
@@ -409,7 +411,7 @@ function GeneratedEnquiriesContent() {
               className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 dark:bg-[#1D61E0] dark:hover:bg-[#2563EB] text-white shadow-premium-xs transition"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>Raise Enquiry</span>
+              <span>{ui("Raise Enquiry")}</span>
             </button>
           </div>
         </div>
@@ -422,15 +424,15 @@ function GeneratedEnquiriesContent() {
             </div>
             <div>
               <div className="font-bold text-slate-900 dark:text-[#F8FAFC]">
-                Independent 3-Status Lifecycle Engine
+                {ui("Independent 3-Status Lifecycle Engine")}
               </div>
               <div className="text-[11px] text-slate-600 dark:text-[#94A3B8]">
-                1. Enquiry Status (Commercial) • 2. Payment Status (Finance Verification) • 3. Fulfilment Status (Tech Rollout)
+                {ui("1. Enquiry Status (Commercial) • 2. Payment Status (Finance Verification) • 3. Fulfilment Status (Tech Rollout)")}
               </div>
             </div>
           </div>
           <span className="text-[11px] font-bold text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-900/40 px-2.5 py-1 rounded-full">
-            Payment Verification: Super Admin Controlled
+            {ui("Payment Verification: Super Admin Controlled")}
           </span>
         </div>
 
@@ -440,27 +442,27 @@ function GeneratedEnquiriesContent() {
             <table className="w-full text-left text-xs text-slate-600 dark:text-[#94A3B8] candidate-table dark-theme-table">
               <thead className="bg-slate-50 dark:bg-[#111A28] font-bold text-slate-700 dark:text-[#94A3B8] border-b border-slate-200 dark:border-[#29364A]">
                 <tr>
-                  <th className="px-5 py-3.5">Enquiry Number</th>
-                  <th className="px-4 py-3.5">Candidate Name</th>
-                  <th className="px-4 py-3.5">Service / Add-on</th>
-                  <th className="px-4 py-3.5">Enquiry Status</th>
-                  <th className="px-4 py-3.5">Payment Status</th>
-                  <th className="px-4 py-3.5">Fulfilment Status</th>
-                  <th className="px-5 py-3.5 text-right">Actions</th>
+                  <th className="px-5 py-3.5">{ui("Enquiry Number")}</th>
+                  <th className="px-4 py-3.5">{ui("Candidate Name")}</th>
+                  <th className="px-4 py-3.5">{ui("Service / Add-on")}</th>
+                  <th className="px-4 py-3.5">{ui("Enquiry Status")}</th>
+                  <th className="px-4 py-3.5">{ui("Payment Status")}</th>
+                  <th className="px-4 py-3.5">{ui("Fulfilment Status")}</th>
+                  <th className="px-5 py-3.5 text-right">{ui("Actions")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-white/[0.18]">
                 {filteredEnquiries.length === 0 ? (
                   <tr>
                     <td colSpan={7} className="px-5 py-10 text-center text-xs text-slate-500 dark:text-[#94A3B8]">
-                      No enquiries match the selected filters.{" "}
+                      {ui("No enquiries match the selected filters.")}{" "}
                       {hasActiveFilters && (
                         <button
                           type="button"
                           onClick={handleClearFilters}
                           className="font-bold text-blue-600 dark:text-[#38BDF8] hover:underline ml-1 cursor-pointer"
                         >
-                          Reset Filters
+                          {ui("Reset Filters")}
                         </button>
                       )}
                     </td>
@@ -492,7 +494,7 @@ function GeneratedEnquiriesContent() {
                         {enq.requestedPackage}
                       </div>
                       <div className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
-                        Est: {enq.amount}
+                        {ui("Est:")} {enq.amount}
                       </div>
                     </td>
                     <td className="px-4 py-3.5">
@@ -540,7 +542,7 @@ function GeneratedEnquiriesContent() {
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold text-blue-600 dark:text-[#38BDF8] bg-blue-50 dark:bg-[#1B2638] hover:bg-blue-100 dark:hover:bg-[#243247] transition"
                       >
                         <Eye className="w-3.5 h-3.5" />
-                        <span>Inspect</span>
+                        <span>{ui("Inspect")}</span>
                       </button>
                     </td>
                   </tr>
@@ -558,10 +560,10 @@ function GeneratedEnquiriesContent() {
               <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-[#29364A]">
                 <div>
                   <h3 className="font-bold text-sm text-slate-900 dark:text-[#F8FAFC]">
-                    Enquiry Details: {selectedEnquiry.enquiryNumber}
+                    {ui("Enquiry Details:")} {selectedEnquiry.enquiryNumber}
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-[#94A3B8]">
-                    Logged on {selectedEnquiry.createdAt}
+                    {ui("Logged on")} {selectedEnquiry.createdAt}
                   </p>
                 </div>
                 <button
@@ -575,25 +577,25 @@ function GeneratedEnquiriesContent() {
               <div className="space-y-3 text-xs">
                 <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0B101A] border border-slate-200/60 dark:border-[#29364A] space-y-1.5">
                   <div className="flex justify-between">
-                    <span className="text-slate-500 dark:text-[#94A3B8]">Candidate:</span>
+                    <span className="text-slate-500 dark:text-[#94A3B8]">{ui("Candidate:")}</span>
                     <span className="font-bold text-slate-900 dark:text-[#F8FAFC]">
                       {selectedEnquiry.candidateName}
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-slate-500 dark:text-[#94A3B8]">Constituency:</span>
+                    <span className="text-slate-500 dark:text-[#94A3B8]">{ui("Constituency:")}</span>
                     <span className="font-medium text-slate-800 dark:text-[#F8FAFC]">
                       {selectedEnquiry.constituency}
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-slate-500 dark:text-[#94A3B8]">Requested Package:</span>
+                    <span className="text-slate-500 dark:text-[#94A3B8]">{ui("Requested Package:")}</span>
                     <span className="font-bold text-blue-600 dark:text-[#38BDF8]">
                       {selectedEnquiry.requestedPackage}
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-slate-500 dark:text-[#94A3B8]">Amount:</span>
+                    <span className="text-slate-500 dark:text-[#94A3B8]">{ui("Amount:")}</span>
                     <span className="font-bold font-mono text-emerald-600 dark:text-emerald-400">{selectedEnquiry.amount}</span>
                   </div>
                 </div>
@@ -601,21 +603,21 @@ function GeneratedEnquiriesContent() {
                 {/* 3 Status Details */}
                 <div className="grid grid-cols-3 gap-2 text-center">
                   <div className="p-2.5 rounded-xl border border-slate-200 dark:border-[#29364A]">
-                    <div className="text-[10px] text-slate-500 dark:text-[#94A3B8] font-bold mb-1">Enquiry</div>
+                    <div className="text-[10px] text-slate-500 dark:text-[#94A3B8] font-bold mb-1">{ui("Enquiry")}</div>
                     <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
                       {selectedEnquiry.enquiryStatus}
                     </span>
                   </div>
 
                   <div className="p-2.5 rounded-xl border border-slate-200 dark:border-[#29364A]">
-                    <div className="text-[10px] text-slate-500 dark:text-[#94A3B8] font-bold mb-1">Payment</div>
+                    <div className="text-[10px] text-slate-500 dark:text-[#94A3B8] font-bold mb-1">{ui("Payment")}</div>
                     <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300">
                       {selectedEnquiry.paymentStatus}
                     </span>
                   </div>
 
                   <div className="p-2.5 rounded-xl border border-slate-200 dark:border-[#29364A]">
-                    <div className="text-[10px] text-slate-500 dark:text-[#94A3B8] font-bold mb-1">Fulfilment</div>
+                    <div className="text-[10px] text-slate-500 dark:text-[#94A3B8] font-bold mb-1">{ui("Fulfilment")}</div>
                     <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300">
                       {selectedEnquiry.fulfilmentStatus}
                     </span>
@@ -623,7 +625,7 @@ function GeneratedEnquiriesContent() {
                 </div>
 
                 <div className="p-3 rounded-xl border border-slate-200 dark:border-[#29364A] text-[11px] text-slate-600 dark:text-[#94A3B8]">
-                  <span className="font-bold text-slate-700 dark:text-[#F8FAFC]">Administrative Note:</span> {selectedEnquiry.notes || "No additional notes recorded."}
+                  <span className="font-bold text-slate-700 dark:text-[#F8FAFC]">{ui("Administrative Note:")}</span> {selectedEnquiry.notes || ui("No additional notes recorded.")}
                 </div>
               </div>
 
@@ -632,7 +634,7 @@ function GeneratedEnquiriesContent() {
                   onClick={() => setSelectedEnquiry(null)}
                   className="px-4 py-2 rounded-xl text-xs font-bold border border-slate-200 dark:border-[#3E4F68] bg-slate-100 dark:bg-[#243247] hover:bg-slate-200 dark:hover:bg-[#1B2638] text-slate-700 dark:text-[#F8FAFC] transition cursor-pointer"
                 >
-                  Close
+                  {ui("Close")}
                 </button>
               </div>
             </div>
@@ -646,10 +648,10 @@ function GeneratedEnquiriesContent() {
               <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-[#29364A]">
                 <div>
                   <h3 className="font-bold text-sm text-slate-900 dark:text-[#F8FAFC]">
-                    Raise Candidate Service Enquiry
+                    {ui("Raise Candidate Service Enquiry")}
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-[#94A3B8]">
-                    Request an add-on service or package upgrade for your candidate
+                    {ui("Request an add-on service or package upgrade for your candidate")}
                   </p>
                 </div>
                 <button
@@ -664,7 +666,7 @@ function GeneratedEnquiriesContent() {
                 {createError && <p role="alert" className="text-red-600">{createError}</p>}
                 <div>
                   <label className="block font-bold text-slate-700 dark:text-white mb-1">
-                    Select Assigned Candidate *
+                    {ui("Select Assigned Candidate *")}
                   </label>
                   <select
                     value={newCandidateId}
@@ -681,7 +683,7 @@ function GeneratedEnquiriesContent() {
 
                 <div>
                   <label className="block font-bold text-slate-700 dark:text-white mb-1">
-                    Requested Add-on / Service *
+                    {ui("Requested Add-on / Service *")}
                   </label>
                   <select
                     value={newPackage}
@@ -689,29 +691,29 @@ function GeneratedEnquiriesContent() {
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC]"
                   >
                     <option value="AI Voice Caller 10,000 Minutes Pack">
-                      AI Voice Caller 10,000 Minutes Pack (₹ 45,000)
+                      {ui("AI Voice Caller 10,000 Minutes Pack (₹ 45,000)")}
                     </option>
                     <option value="Official WhatsApp Verified Blue-Tick Bot">
-                      Official WhatsApp Verified Blue-Tick Bot (₹ 25,000)
+                      {ui("Official WhatsApp Verified Blue-Tick Bot (₹ 25,000)")}
                     </option>
                     <option value="Voter Family Tree AI Clustering Module">
-                      Voter Family Tree AI Clustering Module (₹ 35,000)
+                      {ui("Voter Family Tree AI Clustering Module (₹ 35,000)")}
                     </option>
                     <option value="Booth Slip PDF High-Speed Cloud Server">
-                      Booth Slip PDF High-Speed Cloud Server (₹ 20,000)
+                      {ui("Booth Slip PDF High-Speed Cloud Server (₹ 20,000)")}
                     </option>
                   </select>
                 </div>
 
                 <div>
                   <label className="block font-bold text-slate-700 dark:text-white mb-1">
-                    Candidate Campaign Notes
+                    {ui("Candidate Campaign Notes")}
                   </label>
                   <textarea
                     rows={3}
                     value={newNotes}
                     onChange={(e) => setNewNotes(e.target.value)}
-                    placeholder="Enter special timing requirements or campaign urgency..."
+                    placeholder={ui("Enter special timing requirements or campaign urgency...")}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC] dark:placeholder-slate-500"
                   />
                 </div>
@@ -722,14 +724,14 @@ function GeneratedEnquiriesContent() {
                     onClick={() => setIsCreateModalOpen(false)}
                     className="px-4 py-2 rounded-xl font-bold border border-slate-200 dark:border-[#3E4F68] bg-slate-100 dark:bg-[#243247] hover:bg-slate-200 dark:hover:bg-[#1B2638] text-slate-700 dark:text-[#F8FAFC] transition cursor-pointer"
                   >
-                    Cancel
+                    {ui("Cancel")}
                   </button>
                   <button
                     type="submit"
                   disabled={creating}
                     className="px-5 py-2 rounded-xl font-bold bg-blue-600 hover:bg-blue-700 dark:bg-[#1D61E0] dark:hover:bg-[#2563EB] text-white shadow-premium-xs transition cursor-pointer"
                   >
-                    Generate Enquiry
+                    {ui("Generate Enquiry")}
                   </button>
                 </div>
               </form>
@@ -744,8 +746,9 @@ function GeneratedEnquiriesContent() {
 }
 
 export default function GeneratedEnquiriesPage() {
+  const ui = useUiText("distributor");
   return (
-    <Suspense fallback={<div className="p-6 text-xs text-slate-500">Loading enquiries...</div>}>
+    <Suspense fallback={<div className="p-6 text-xs text-slate-500">{ui("Loading enquiries...")}</div>}>
       <GeneratedEnquiriesContent />
     </Suspense>
   );

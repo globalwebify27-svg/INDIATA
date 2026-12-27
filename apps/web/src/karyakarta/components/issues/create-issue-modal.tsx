@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState, useEffect } from "react";
 import {
   X,
@@ -51,6 +52,7 @@ export function CreateIssueModal({
   initialBooth,
   initialPhone,
 }: CreateIssueModalProps) {
+  const ui = useUiText("karyakarta");
   const { user } = useKaryakartaAuth();
 
   // Voter Search & Association State
@@ -245,10 +247,10 @@ export function CreateIssueModal({
               </div>
               <div>
                 <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-                  Log Voter Grievance / Field Issue
+                  {ui("Log Voter Grievance / Field Issue")}
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Search &amp; link central voter record, or create a new citizen profile on the fly
+                  {ui("Search & link central voter record, or create a new citizen profile on the fly")}
                 </p>
               </div>
             </div>
@@ -273,15 +275,15 @@ export function CreateIssueModal({
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-1.5 font-bold text-slate-800 dark:text-slate-200">
                   <User className="w-4 h-4 text-blue-600" />
-                  <span>Citizen / Elector Association</span>
+                  <span>{ui("Citizen / Elector Association")}</span>
                 </div>
                 {selectedVoter ? (
                   <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
                     <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>Linked to Central Record</span>
+                    <span>{ui("Linked to Central Record")}</span>
                   </span>
                 ) : (
-                  <span className="text-[11px] text-slate-400">Search existing or create new</span>
+                  <span className="text-[11px] text-slate-400">{ui("Search existing or create new")}</span>
                 )}
               </div>
 
@@ -309,7 +311,7 @@ export function CreateIssueModal({
                               type="button"
                               onClick={() => handleCopyEpic(selectedVoter.epicId)}
                               className="cursor-pointer text-slate-400 hover:text-blue-600"
-                              title="Copy EPIC ID"
+                              title={ui("Copy EPIC ID")}
                             >
                               {copiedEpic ? <Check className="w-2.5 h-2.5 text-emerald-500" /> : <Copy className="w-2.5 h-2.5" />}
                             </button>
@@ -323,9 +325,9 @@ export function CreateIssueModal({
                             </span>
                           )}
                           {selectedVoter.phone && <span>•</span>}
-                          <span>Booth {selectedVoter.boothNumber}</span>
+                          <span>{ui("Booth")} {selectedVoter.boothNumber}</span>
                           <span>•</span>
-                          <span>Record ID: <code className="font-mono">{selectedVoter.id}</code></span>
+                          <span>{ui("Record ID:")} <code className="font-mono">{selectedVoter.id}</code></span>
                         </div>
 
                         {selectedVoter.address && (
@@ -344,7 +346,7 @@ export function CreateIssueModal({
                         className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold rounded-lg border border-blue-200 dark:border-blue-800 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950 cursor-pointer"
                       >
                         <Eye className="w-3 h-3" />
-                        <span>View 360° Profile</span>
+                        <span>{ui("View 360° Profile")}</span>
                       </button>
 
                       <button
@@ -352,7 +354,7 @@ export function CreateIssueModal({
                         onClick={handleUnlinkVoter}
                         className="text-[10.5px] font-semibold text-rose-500 hover:underline cursor-pointer"
                       >
-                        Change / Unlink Voter
+                        {ui("Change / Unlink Voter")}
                       </button>
                     </div>
                   </div>
@@ -369,7 +371,7 @@ export function CreateIssueModal({
                         setSearchQuery(e.target.value);
                         handlePerformSearch(e.target.value);
                       }}
-                      placeholder="Search voter by name, Marathi spelling, EPIC ID, or phone..."
+                      placeholder={ui("Search voter by name, Marathi spelling, EPIC ID, or phone...")}
                       className="w-full pl-9 pr-9 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-[#2087fe]"
                     />
                     {isSearching ? (
@@ -393,8 +395,8 @@ export function CreateIssueModal({
                   {searchResults.length > 0 && (
                     <div className="p-2 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 max-h-52 overflow-y-auto space-y-1.5 shadow-md">
                       <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 flex justify-between">
-                        <span>Matching Electors ({searchResults.length})</span>
-                        <span>Click to associate with ticket</span>
+                        <span>{ui("Matching Electors (")}{searchResults.length})</span>
+                        <span>{ui("Click to associate with ticket")}</span>
                       </div>
 
                       {searchResults.map(({ voter, matchType }) => (
@@ -420,7 +422,7 @@ export function CreateIssueModal({
                                     : "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300"
                                 }`}
                               >
-                                {matchType === "exact" ? "Exact Match" : "Fuzzy Match"}
+                                {matchType === "exact" ? ui("Exact Match") : ui("Fuzzy Match")}
                               </span>
                             </div>
 
@@ -429,7 +431,7 @@ export function CreateIssueModal({
                                 {voter.epicId}
                               </span>
                               <span>•</span>
-                              <span>Booth {voter.boothNumber}</span>
+                              <span>{ui("Booth")} {voter.boothNumber}</span>
                               {voter.phone && <span>•</span>}
                               {voter.phone && <span>{voter.phone}</span>}
                             </div>
@@ -443,7 +445,7 @@ export function CreateIssueModal({
                             }}
                             className="px-2.5 py-1 text-[11px] font-bold rounded-md bg-[#2087FE] text-white hover:bg-blue-600 shadow-2xs"
                           >
-                            Select &rarr;
+                            {ui("Select →")}
                           </button>
                         </div>
                       ))}
@@ -456,10 +458,9 @@ export function CreateIssueModal({
                       <div className="flex items-start gap-2">
                         <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                         <div>
-                          <p className="font-bold text-xs">No Matching Voter Found</p>
+                          <p className="font-bold text-xs">{ui("No Matching Voter Found")}</p>
                           <p className="text-[11px] text-amber-800 dark:text-amber-400 mt-0.5">
-                            No registered elector in your assigned booths matched &ldquo;{searchQuery}&rdquo;.
-                            You can create a complete Central Voter Profile right now without losing this grievance ticket.
+                            {ui("No registered elector in your assigned booths matched “")}{searchQuery}{ui("”. You can create a complete Central Voter Profile right now without losing this grievance ticket.")}
                           </p>
                         </div>
                       </div>
@@ -471,10 +472,10 @@ export function CreateIssueModal({
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 text-white font-bold text-xs shadow-sm cursor-pointer transition-transform active:scale-95"
                         >
                           <UserPlus className="w-3.5 h-3.5" />
-                          <span>Create New Voter Profile</span>
+                          <span>{ui("Create New Voter Profile")}</span>
                         </button>
                         <span className="text-[10px] text-amber-700 dark:text-amber-400">
-                          (All fields optional • Follows Central Voter Profile)
+                          {ui("(All fields optional • Follows Central Voter Profile)")}
                         </span>
                       </div>
                     </div>
@@ -490,7 +491,7 @@ export function CreateIssueModal({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Citizen / Voter Name *
+                    {ui("Citizen / Voter Name *")}
                   </label>
                   <div className="relative">
                     <User className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
@@ -498,7 +499,7 @@ export function CreateIssueModal({
                       type="text"
                       value={voterName}
                       onChange={(e) => setVoterName(e.target.value)}
-                      placeholder="e.g. Ramesh S. Kulkarni"
+                      placeholder={ui("e.g. Ramesh S. Kulkarni")}
                       className={`w-full pl-9 pr-3 py-2 rounded-lg border ${
                         errors.voterName
                           ? "border-rose-500 bg-rose-50/30"
@@ -513,7 +514,7 @@ export function CreateIssueModal({
 
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Citizen Mobile Number <span className="text-slate-400 font-normal">(Optional)</span>
+                    {ui("Citizen Mobile Number")} <span className="text-slate-400 font-normal">{ui("(Optional)")}</span>
                   </label>
                   <div className="relative">
                     <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
@@ -535,7 +536,7 @@ export function CreateIssueModal({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Assigned Booth
+                  {ui("Assigned Booth")}
                 </label>
                 <select
                   value={boothNumber}
@@ -544,19 +545,19 @@ export function CreateIssueModal({
                 >
                   {user?.assignedBooths?.map((b) => (
                     <option key={b} value={b}>
-                      Booth {b}
+                      {ui("Booth")} {b}
                     </option>
                   ))}
-                  <option value="#101">Booth #101</option>
-                  <option value="#102">Booth #102</option>
-                  <option value="#103">Booth #103</option>
-                  <option value="#104">Booth #104</option>
+                  <option value="#101">{ui("Booth #101")}</option>
+                  <option value="#102">{ui("Booth #102")}</option>
+                  <option value="#103">{ui("Booth #103")}</option>
+                  <option value="#104">{ui("Booth #104")}</option>
                 </select>
               </div>
 
               <div>
                 <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Landmark / Mohalla / Lane <span className="text-slate-400 font-normal">(Optional)</span>
+                  {ui("Landmark / Mohalla / Lane")} <span className="text-slate-400 font-normal">{ui("(Optional)")}</span>
                 </label>
                 <div className="relative">
                   <MapPin className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
@@ -564,7 +565,7 @@ export function CreateIssueModal({
                     type="text"
                     value={locationLandmark}
                     onChange={(e) => setLocationLandmark(e.target.value)}
-                    placeholder="Near Ganpati Temple, Lane 3"
+                    placeholder={ui("Near Ganpati Temple, Lane 3")}
                     className="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-[#2087fe]"
                   />
                 </div>
@@ -577,7 +578,7 @@ export function CreateIssueModal({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Issue Category *
+                  {ui("Issue Category *")}
                 </label>
                 <div className="relative">
                   <Tag className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
@@ -597,7 +598,7 @@ export function CreateIssueModal({
 
               <div>
                 <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Urgency / Priority *
+                  {ui("Urgency / Priority *")}
                 </label>
                 <div className="grid grid-cols-4 gap-1.5">
                   {(["LOW", "MEDIUM", "HIGH", "URGENT"] as TicketPriority[]).map((p) => {
@@ -630,13 +631,13 @@ export function CreateIssueModal({
             {/* Optional Title */}
             <div>
               <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Grievance Title <span className="text-slate-400 font-normal">(Optional)</span>
+                {ui("Grievance Title")} <span className="text-slate-400 font-normal">{ui("(Optional)")}</span>
               </label>
               <input
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g. Low municipal water pressure in Lane 3"
+                placeholder={ui("e.g. Low municipal water pressure in Lane 3")}
                 className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-[#2087fe]"
               />
             </div>
@@ -647,7 +648,7 @@ export function CreateIssueModal({
             <div>
               <div className="flex items-center justify-between mb-1">
                 <label className="block font-semibold text-slate-700 dark:text-slate-300">
-                  Detailed Grievance Description *
+                  {ui("Detailed Grievance Description *")}
                 </label>
                 <button
                   type="button"
@@ -662,17 +663,17 @@ export function CreateIssueModal({
                 >
                   <Mic className="w-3.5 h-3.5" />
                   {isVoiceRecording
-                    ? "Recording audio... (Click stop)"
+                    ? ui("Recording audio... (Click stop)")
                     : voiceNoteRecorded
-                    ? "Voice note attached"
-                    : "Record voice note"}
+                    ? ui("Voice note attached")
+                    : ui("Record voice note")}
                 </button>
               </div>
               <textarea
                 rows={3}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="Describe the problem, citizen expectations, commitments made, or municipal follow-up needed..."
+                placeholder={ui("Describe the problem, citizen expectations, commitments made, or municipal follow-up needed...")}
                 className={`w-full p-3 text-xs rounded-xl border ${
                   errors.description
                     ? "border-rose-500 bg-rose-50/30"
@@ -688,7 +689,7 @@ export function CreateIssueModal({
             <div className="p-3 rounded-xl bg-blue-50/70 dark:bg-blue-950/40 border border-blue-200/60 dark:border-blue-900/40 text-[11px] text-blue-800 dark:text-blue-300 flex items-start gap-2">
               <FileText className="w-4 h-4 shrink-0 mt-0.5" />
               <div>
-                <span className="font-semibold">Candidate War Room Sync:</span> Registered ticket will link to {selectedVoter ? `elector profile #${selectedVoter.id}` : "manual resident"} and dispatch immediately to Candidate Office.
+                <span className="font-semibold">{ui("Candidate War Room Sync:")}</span> {ui("Registered ticket will link to")} {selectedVoter ? `elector profile #${selectedVoter.id}` : ui("manual resident")} {ui("and dispatch immediately to Candidate Office.")}
               </div>
             </div>
 
@@ -702,7 +703,7 @@ export function CreateIssueModal({
                 disabled={isSubmitting}
                 className="px-4 py-2 font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-colors cursor-pointer disabled:opacity-50"
               >
-                Cancel
+                {ui("Cancel")}
               </button>
               <button
                 type="submit"
@@ -712,12 +713,12 @@ export function CreateIssueModal({
                 {isSubmitting ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Registering Ticket...</span>
+                    <span>{ui("Registering Ticket...")}</span>
                   </>
                 ) : (
                   <>
                     <CheckCircle2 className="w-4 h-4" />
-                    <span>Register Grievance</span>
+                    <span>{ui("Register Grievance")}</span>
                   </>
                 )}
               </button>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   BellRing,
@@ -74,6 +75,7 @@ const DEV_SEED_ACTIVE_KARYAKARTAS: ActiveKaryakartaRecipient[] = [
 ];
 
 export function KaryakartaNotificationsView() {
+  const ui = useUiText("karyakarta");
   const { user, isDevPreview } = useAuth();
   const { showToast } = useToast();
 
@@ -179,14 +181,14 @@ export function KaryakartaNotificationsView() {
           setActiveRecipients([]);
           setUsingOfflineFallback(true);
           if (err instanceof ApiError) {
-            showToast("error", "Failed to load Active Karyakartas", err.message);
+            showToast("error", ui("Failed to load Active Karyakartas"), err.message);
           }
         }
       }
     } finally {
       setLoadingRecipients(false);
     }
-  }, [isDevPreview, populateFallbackRecipients, showToast]);
+  }, [isDevPreview, populateFallbackRecipients, showToast, ui]);
 
   useEffect(() => {
     loadActiveRecipients();
@@ -428,21 +430,21 @@ export function KaryakartaNotificationsView() {
     const trimmedMessage = message.trim();
 
     if (!trimmedTitle) {
-      showToast("warning", "Headline Required", "Enter a subject / headline up to 80 characters.");
+      showToast("warning", ui("Headline Required"), ui("Enter a subject / headline up to 80 characters."));
       return;
     }
     if (!trimmedMessage) {
       showToast(
         "warning",
-        "Message Required",
-        "Enter the instruction or announcement message body.",
+        ui("Message Required"),
+        ui("Enter the instruction or announcement message body."),
       );
       return;
     }
     if (resolvedTargets.length === 0) {
       showToast(
         "warning",
-        "Select Recipients",
+        ui("Select Recipients"),
         targetMode === KaryakartaNotificationTargetMode.ONE_ON_ONE
           ? "Select one Active Karyakarta to receive this direct instruction."
           : "At least one Active Karyakarta is required to send this notification.",
@@ -489,7 +491,7 @@ export function KaryakartaNotificationsView() {
       } catch (err) {
         // Surface strict 4xx security / validation errors cleanly from backend
         if (err instanceof ApiError && err.statusCode >= 400 && err.statusCode < 500) {
-          showToast("error", "Dispatch Rejected", err.message);
+          showToast("error", ui("Dispatch Rejected"), err.message);
           return;
         }
         // Only allow localStorage fallback in offline/dev preview if backend table/service isn't reachable yet
@@ -539,8 +541,8 @@ export function KaryakartaNotificationsView() {
 
       showToast(
         "success",
-        "In-App Notification Dispatched",
-        `In-app notification sent to ${targetedCount} Karyakarta${targetedCount === 1 ? "" : "s"}.`,
+        ui("In-App Notification Dispatched"),
+        ui("In-app notification sent to") + " " + String(targetedCount) + " " + ui("Karyakarta") + String(targetedCount === 1 ? "" : "s") + ".",
       );
 
       // Reset composer cleanly
@@ -578,10 +580,10 @@ export function KaryakartaNotificationsView() {
           </div>
           <div>
             <h1 className="text-xl font-black text-slate-900 dark:text-white tracking-tight">
-              Karyakarta Notifications
+              {ui("Karyakarta Notifications")}
             </h1>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Compose and dispatch In-App Candidate Orders, Announcements, and Booth Reminders directly to your Active Karyakartas.
+              {ui("Compose and dispatch In-App Candidate Orders, Announcements, and Booth Reminders directly to your Active Karyakartas.")}
             </p>
           </div>
         </div>
@@ -589,19 +591,19 @@ export function KaryakartaNotificationsView() {
         <div className="flex items-center gap-2 flex-wrap">
           <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
             <Smartphone className="w-3.5 h-3.5" />
-            <span>In-App Channel Only • 0 Credits Used</span>
+            <span>{ui("In-App Channel Only • 0 Credits Used")}</span>
           </span>
           <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
             <ShieldCheck className="w-3.5 h-3.5" />
             <span>
               {loadingRecipients
-                ? "Loading Active Karyakartas..."
+                ? ui("Loading Active Karyakartas...")
                 : `${activeRecipients.length} Active Karyakartas`}
             </span>
           </span>
           {usingOfflineFallback && (
             <span className="inline-flex items-center px-2.5 py-1 rounded-xl text-[10px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-              Preview Cache Mode
+              {ui("Preview Cache Mode")}
             </span>
           )}
         </div>
@@ -617,10 +619,10 @@ export function KaryakartaNotificationsView() {
           <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
             <div>
               <h2 className="text-base font-black text-slate-900 dark:text-white">
-                Compose In-App Karyakarta Notification
+                {ui("Compose In-App Karyakarta Notification")}
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Strict Candidate-only targeting — only Active Karyakartas under your profile are selectable
+                {ui("Strict Candidate-only targeting — only Active Karyakartas under your profile are selectable")}
               </p>
             </div>
           </div>
@@ -628,7 +630,7 @@ export function KaryakartaNotificationsView() {
           {/* 1. RECIPIENT TARGETING MODE (3-TAB SELECTOR) */}
           <div className="space-y-3">
             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-              1. Recipient Targeting Mode
+              {ui("1. Recipient Targeting Mode")}
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               {[
@@ -670,7 +672,7 @@ export function KaryakartaNotificationsView() {
                       }`}
                     />
                     <div className="min-w-0">
-                      <div className="text-xs font-bold leading-tight">{tab.label}</div>
+                      <div className="text-xs font-bold leading-tight">{ui(tab.label)}</div>
                       <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5">
                         {tab.hint}
                       </div>
@@ -684,10 +686,10 @@ export function KaryakartaNotificationsView() {
             {targetMode === KaryakartaNotificationTargetMode.ALL_ACTIVE && (
               <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-3 text-xs">
                 <span className="font-semibold text-slate-700 dark:text-slate-200">
-                  Broadcast announcement automatically targets all Active Karyakartas under this Candidate account.
+                  {ui("Broadcast announcement automatically targets all Active Karyakartas under this Candidate account.")}
                 </span>
                 <span className="px-2.5 py-1 rounded-full bg-blue-600 text-white font-black text-[11px] shrink-0">
-                  {activeRecipients.length} Active Karyakartas
+                  {activeRecipients.length} {ui("Active Karyakartas")}
                 </span>
               </div>
             )}
@@ -702,13 +704,13 @@ export function KaryakartaNotificationsView() {
                       type="text"
                       value={multiSearch}
                       onChange={(e) => setMultiSearch(e.target.value)}
-                      placeholder="Search Karyakarta by name, mobile, Prabhaag or booth..."
+                      placeholder={ui("Search Karyakarta by name, mobile, Prabhaag or booth...")}
                       className="w-full pl-8 pr-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-blue-500"
                     />
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <span className="px-2.5 py-1 rounded-lg bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-200 text-[11px] font-black">
-                      {selectedRecipientIds.length} Selected
+                      {selectedRecipientIds.length} {ui("Selected")}
                     </span>
                     {selectedRecipientIds.length > 0 && (
                       <button
@@ -716,7 +718,7 @@ export function KaryakartaNotificationsView() {
                         onClick={() => setSelectedRecipientIds([])}
                         className="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer"
                       >
-                        Clear
+                        {ui("Clear")}
                       </button>
                     )}
                   </div>
@@ -726,7 +728,7 @@ export function KaryakartaNotificationsView() {
                 {(availablePrabhaags.length > 0 || availableBooths.length > 0) && (
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <span className="text-[10px] font-bold uppercase text-slate-400 mr-1">
-                      Quick Select:
+                      {ui("Quick Select:")}
                     </span>
                     {availablePrabhaags.map((p) => (
                       <button
@@ -735,7 +737,7 @@ export function KaryakartaNotificationsView() {
                         onClick={() => handleQuickSelectPrabhaag(p)}
                         className="px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-blue-500 text-[10px] font-bold text-slate-700 dark:text-slate-200 cursor-pointer"
                       >
-                        + Select All in {p}
+                        {ui("+ Select All in")} {p}
                       </button>
                     ))}
                     {availableBooths.slice(0, 8).map((b) => (
@@ -745,7 +747,7 @@ export function KaryakartaNotificationsView() {
                         onClick={() => handleQuickSelectBooth(b)}
                         className="px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-blue-500 text-[10px] font-bold text-slate-700 dark:text-slate-200 cursor-pointer"
                       >
-                        + Booth #{b}
+                        {ui("+ Booth #")}{b}
                       </button>
                     ))}
                   </div>
@@ -754,7 +756,7 @@ export function KaryakartaNotificationsView() {
                 <div className="max-h-48 overflow-y-auto space-y-1.5 pr-1">
                   {filteredMultiRecipients.length === 0 ? (
                     <div className="text-xs text-slate-400 text-center py-4">
-                      No matching Active Karyakartas found.
+                      {ui("No matching Active Karyakartas found.")}
                     </div>
                   ) : (
                     filteredMultiRecipients.map((k) => {
@@ -808,7 +810,7 @@ export function KaryakartaNotificationsView() {
                     type="text"
                     value={oneOnOneSearch}
                     onChange={(e) => setOneOnOneSearch(e.target.value)}
-                    placeholder="Filter Active Karyakarta by name, mobile, or booth..."
+                    placeholder={ui("Filter Active Karyakarta by name, mobile, or booth...")}
                     className="w-full pl-8 pr-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                 </div>
@@ -817,13 +819,13 @@ export function KaryakartaNotificationsView() {
                   onChange={(e) => setSelectedOneOnOneId(e.target.value)}
                   className="w-full px-3 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
                 >
-                  <option value="">-- Select One Active Karyakarta --</option>
+                  <option value="">{ui("-- Select One Active Karyakarta --")}</option>
                   {filteredOneOnOneRecipients.map((k) => (
                     <option key={k.id} value={k.id}>
                       {k.name} • {k.phone} •{" "}
                       {k.assignedBooths.length > 0
                         ? `Booth #${k.assignedBooths.join(", #")}`
-                        : "Unassigned Booth"}
+                        : ui("Unassigned Booth")}
                     </option>
                   ))}
                 </select>
@@ -834,7 +836,7 @@ export function KaryakartaNotificationsView() {
           {/* 2. NOTIFICATION INTENT / CATEGORY TAG (RADIO PILLS) */}
           <div className="space-y-2">
             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-              2. Notification Intent / Category Tag
+              {ui("2. Notification Intent / Category Tag")}
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               {Object.values(KaryakartaNotificationCategory).map((cat) => {
@@ -870,7 +872,7 @@ export function KaryakartaNotificationsView() {
                 htmlFor="kn-headline"
                 className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider"
               >
-                3. Subject / Headline *
+                {ui("3. Subject / Headline *")}
               </label>
               <span className="text-[11px] font-mono text-slate-400">
                 {title.length} / 80
@@ -883,7 +885,7 @@ export function KaryakartaNotificationsView() {
               maxLength={80}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder='e.g., "Complete Booth #104 Slip Delivery by 6:00 PM"'
+              placeholder={ui("e.g., \"Complete Booth #104 Slip Delivery by 6:00 PM\"")}
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>
@@ -895,7 +897,7 @@ export function KaryakartaNotificationsView() {
                 htmlFor="kn-body"
                 className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider"
               >
-                4. Instruction / Announcement Message Body *
+                {ui("4. Instruction / Announcement Message Body *")}
               </label>
               <span className="text-[11px] font-mono text-slate-400">
                 {message.length} / 500
@@ -908,7 +910,7 @@ export function KaryakartaNotificationsView() {
               maxLength={500}
               value={message}
               onChange={(e) => setMessage(e.target.value)}
-              placeholder="Write clear instructions for your Karyakartas (supports English, मराठी, हिंदी)..."
+              placeholder={ui("Write clear instructions for your Karyakartas (supports English, मराठी, हिंदी)...")}
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs font-medium leading-relaxed focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>
@@ -920,7 +922,7 @@ export function KaryakartaNotificationsView() {
                 htmlFor="kn-shortcut"
                 className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider"
               >
-                5. Optional Mobile App Screen Shortcut
+                {ui("5. Optional Mobile App Screen Shortcut")}
               </label>
               <select
                 id="kn-shortcut"
@@ -941,10 +943,10 @@ export function KaryakartaNotificationsView() {
             <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-3">
               <div>
                 <div className="text-xs font-bold text-slate-900 dark:text-white">
-                  Require Acknowledgment
+                  {ui("Require Acknowledgment")}
                 </div>
                 <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
-                  Karyakarta must tap &ldquo;Acknowledge / Understood&rdquo; on mobile pop-up
+                  {ui("Karyakarta must tap “Acknowledge / Understood” on mobile pop-up")}
                 </p>
               </div>
               <button
@@ -968,7 +970,7 @@ export function KaryakartaNotificationsView() {
           {/* PRIMARY ACTION BUTTON */}
           <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3 flex-wrap">
             <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-              In-app notification only • Zero external communication credits consumed
+              {ui("In-app notification only • Zero external communication credits consumed")}
             </span>
             <button
               type="submit"
@@ -981,7 +983,7 @@ export function KaryakartaNotificationsView() {
                 <Send className="w-4 h-4" />
               )}
               <span>
-                {isSending ? "Sending In-App Notification..." : "Send In-App Notification"}
+                {isSending ? ui("Sending In-App Notification...") : ui("Send In-App Notification")}
               </span>
             </button>
           </div>
@@ -991,10 +993,10 @@ export function KaryakartaNotificationsView() {
         <div className="lg:col-span-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-xs space-y-4">
           <div className="border-b border-slate-100 dark:border-slate-800 pb-3">
             <h2 className="text-xs font-black uppercase tracking-wider text-slate-900 dark:text-white">
-              NOTIFICATION TEMPLATE PREVIEW
+              {ui("NOTIFICATION TEMPLATE PREVIEW")}
             </h2>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-              Plain template preview — shows message layout only. Actual pop-ups appear only on targeted Karyakarta Mobile App screens.
+              {ui("Plain template preview — shows message layout only. Actual pop-ups appear only on targeted Karyakarta Mobile App screens.")}
             </p>
           </div>
 
@@ -1003,7 +1005,7 @@ export function KaryakartaNotificationsView() {
             {/* Top Tag Row */}
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <span className="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                MESSAGE FROM CANDIDATE
+                {ui("MESSAGE FROM CANDIDATE")}
               </span>
               <span
                 className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${activeCategoryMeta.pillClass}`}
@@ -1025,11 +1027,11 @@ export function KaryakartaNotificationsView() {
             {/* Plain Message Content */}
             <div className="space-y-2 min-h-[110px]">
               <div className="text-sm font-black text-slate-900 dark:text-white break-words">
-                {title.trim() || "Subject / Headline will appear here"}
+                {title.trim() || ui("Subject / Headline will appear here")}
               </div>
               <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-wrap break-words">
                 {message.trim() ||
-                  "Instruction or announcement body text will update live here as you type..."}
+                  ui("Instruction or announcement body text will update live here as you type...")}
               </p>
             </div>
 
@@ -1037,15 +1039,15 @@ export function KaryakartaNotificationsView() {
             <div className="pt-3 border-t border-slate-200 dark:border-slate-700 space-y-1 text-[11px] text-slate-600 dark:text-slate-300">
               <div>
                 <span className="font-bold text-slate-700 dark:text-slate-200">
-                  Action Button:
+                  {ui("Action Button:")}
                 </span>{" "}
                 {SHORTCUT_LABELS[screenShortcut]}
               </div>
               <div>
                 <span className="font-bold text-slate-700 dark:text-slate-200">
-                  Acknowledgment Required:
+                  {ui("Acknowledgment Required:")}
                 </span>{" "}
-                {requireAcknowledgment ? "Yes" : "No"}
+                {requireAcknowledgment ? ui("Yes") : ui("No")}
               </div>
             </div>
           </div>
@@ -1057,10 +1059,10 @@ export function KaryakartaNotificationsView() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
           <div>
             <h2 className="text-base font-black text-slate-900 dark:text-white">
-              Sent In-App Notifications &amp; Acknowledgment Ledger
+              {ui("Sent In-App Notifications & Acknowledgment Ledger")}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Track delivery, read status, and explicit Karyakarta acknowledgment progress across every notification sent by the Candidate.
+              {ui("Track delivery, read status, and explicit Karyakarta acknowledgment progress across every notification sent by the Candidate.")}
             </p>
           </div>
           <button
@@ -1070,7 +1072,7 @@ export function KaryakartaNotificationsView() {
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer shrink-0"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loadingSent ? "animate-spin" : ""}`} />
-            <span>Refresh Ledger</span>
+            <span>{ui("Refresh Ledger")}</span>
           </button>
         </div>
 
@@ -1082,7 +1084,7 @@ export function KaryakartaNotificationsView() {
               type="text"
               value={filterSearch}
               onChange={(e) => setFilterSearch(e.target.value)}
-              placeholder="Search by title, message, or recipient..."
+              placeholder={ui("Search by title, message, or recipient...")}
               className="w-full pl-8 pr-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>
@@ -1091,10 +1093,10 @@ export function KaryakartaNotificationsView() {
             <select
               value={filterCategory}
               onChange={(e) => setFilterCategory(e.target.value)}
-              aria-label="Filter by Intent Type"
+              aria-label={ui("Filter by Intent Type")}
               className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800 text-xs font-semibold cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
-              <option value="ALL">All Intent Types</option>
+              <option value="ALL">{ui("All Intent Types")}</option>
               {Object.values(KaryakartaNotificationCategory).map((cat) => (
                 <option key={cat} value={cat}>
                   {CATEGORY_LABELS[cat].shortLabel}
@@ -1107,10 +1109,10 @@ export function KaryakartaNotificationsView() {
             <select
               value={filterTargetMode}
               onChange={(e) => setFilterTargetMode(e.target.value)}
-              aria-label="Filter by Target Mode"
+              aria-label={ui("Filter by Target Mode")}
               className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800 text-xs font-semibold cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
-              <option value="ALL">All Target Modes</option>
+              <option value="ALL">{ui("All Target Modes")}</option>
               {Object.values(KaryakartaNotificationTargetMode).map((mode) => (
                 <option key={mode} value={mode}>
                   {TARGET_MODE_LABELS[mode]}
@@ -1126,16 +1128,16 @@ export function KaryakartaNotificationsView() {
                 type="date"
                 value={filterDateFrom}
                 onChange={(e) => setFilterDateFrom(e.target.value)}
-                title="From Date"
+                title={ui("From Date")}
                 className="w-full pl-7 pr-2 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800 text-[11px] font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>
-            <span className="text-[11px] text-slate-400">to</span>
+            <span className="text-[11px] text-slate-400">{ui("to")}</span>
             <input
               type="date"
               value={filterDateTo}
               onChange={(e) => setFilterDateTo(e.target.value)}
-              title="To Date"
+              title={ui("To Date")}
               className="flex-1 px-2 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800 text-[11px] font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>
@@ -1158,7 +1160,7 @@ export function KaryakartaNotificationsView() {
                 className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl text-[11px] font-bold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer"
               >
                 <Filter className="w-3 h-3" />
-                <span>Clear</span>
+                <span>{ui("Clear")}</span>
               </button>
             )}
           </div>
@@ -1169,12 +1171,12 @@ export function KaryakartaNotificationsView() {
           <table className="w-full text-left border-collapse text-xs">
             <thead>
               <tr className="bg-slate-50 dark:bg-slate-800/70 text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
-                <th className="py-3 px-4 whitespace-nowrap">DATE &amp; TIME SENT</th>
-                <th className="py-3 px-4 whitespace-nowrap">INTENT TYPE</th>
-                <th className="py-3 px-4 min-w-[230px]">TITLE &amp; MESSAGE PREVIEW</th>
-                <th className="py-3 px-4 whitespace-nowrap">RECIPIENTS</th>
-                <th className="py-3 px-4 min-w-[210px]">READ &amp; ACKNOWLEDGMENT PROGRESS</th>
-                <th className="py-3 px-4 text-right whitespace-nowrap">ACTION</th>
+                <th className="py-3 px-4 whitespace-nowrap">{ui("DATE & TIME SENT")}</th>
+                <th className="py-3 px-4 whitespace-nowrap">{ui("INTENT TYPE")}</th>
+                <th className="py-3 px-4 min-w-[230px]">{ui("TITLE & MESSAGE PREVIEW")}</th>
+                <th className="py-3 px-4 whitespace-nowrap">{ui("RECIPIENTS")}</th>
+                <th className="py-3 px-4 min-w-[210px]">{ui("READ & ACKNOWLEDGMENT PROGRESS")}</th>
+                <th className="py-3 px-4 text-right whitespace-nowrap">{ui("ACTION")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -1182,13 +1184,13 @@ export function KaryakartaNotificationsView() {
                 <tr>
                   <td colSpan={6} className="py-10 text-center text-slate-400">
                     <Loader2 className="w-5 h-5 animate-spin inline mr-2" />
-                    Loading sent notification history...
+                    {ui("Loading sent notification history...")}
                   </td>
                 </tr>
               ) : sentItems.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="py-10 text-center text-slate-400">
-                    No In-App Karyakarta Notifications matched your filters yet. Compose and dispatch one above to track delivery and acknowledgment progress.
+                    {ui("No In-App Karyakarta Notifications matched your filters yet. Compose and dispatch one above to track delivery and acknowledgment progress.")}
                   </td>
                 </tr>
               ) : (
@@ -1227,7 +1229,7 @@ export function KaryakartaNotificationsView() {
                         </div>
                         {item.screenShortcut !== KaryakartaAppScreenShortcut.NONE && (
                           <div className="text-[10px] font-semibold text-blue-600 dark:text-blue-400 mt-0.5 truncate">
-                            Shortcut: {SHORTCUT_LABELS[item.screenShortcut]}
+                            {ui("Shortcut:")} {SHORTCUT_LABELS[item.screenShortcut]}
                           </div>
                         )}
                       </td>
@@ -1238,7 +1240,7 @@ export function KaryakartaNotificationsView() {
                         <div className="space-y-1.5">
                           <div className="text-[11px] font-bold text-slate-700 dark:text-slate-200 flex items-center justify-between gap-2">
                             <span>
-                              {item.deliveredCount} / {item.totalTargeted} Delivered •{" "}
+                              {item.deliveredCount} / {item.totalTargeted} {ui("Delivered •")}{" "}
                               {item.requireAcknowledgment
                                 ? `${item.acknowledgedCount} Acknowledged`
                                 : `${item.seenCount} Seen`}
@@ -1266,7 +1268,7 @@ export function KaryakartaNotificationsView() {
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-blue-950/40 hover:border-blue-400 text-slate-700 dark:text-slate-200 font-bold text-[11px] transition cursor-pointer"
                         >
                           <Eye className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                          <span>View Receipt Details</span>
+                          <span>{ui("View Receipt Details")}</span>
                         </button>
                       </td>
                     </tr>
@@ -1307,7 +1309,7 @@ export function KaryakartaNotificationsView() {
               <button
                 type="button"
                 onClick={() => setDrawerNotification(null)}
-                aria-label="Close receipt details drawer"
+                aria-label={ui("Close receipt details drawer")}
                 className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" />
@@ -1320,7 +1322,7 @@ export function KaryakartaNotificationsView() {
                 <div className="font-black text-sm text-slate-900 dark:text-white">
                   {drawerReceipts.length || drawerNotification.totalTargeted}
                 </div>
-                <div className="text-[10px] font-bold text-slate-400">Targeted</div>
+                <div className="text-[10px] font-bold text-slate-400">{ui("Targeted")}</div>
               </div>
               <div className="p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                 <div className="font-black text-sm text-blue-600">
@@ -1332,19 +1334,19 @@ export function KaryakartaNotificationsView() {
                     ).length
                   }
                 </div>
-                <div className="text-[10px] font-bold text-slate-400">Delivered</div>
+                <div className="text-[10px] font-bold text-slate-400">{ui("Delivered")}</div>
               </div>
               <div className="p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                 <div className="font-black text-sm text-indigo-600">
                   {drawerReceipts.filter((r) => r.seenAt !== null).length}
                 </div>
-                <div className="text-[10px] font-bold text-slate-400">Seen</div>
+                <div className="text-[10px] font-bold text-slate-400">{ui("Seen")}</div>
               </div>
               <div className="p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                 <div className="font-black text-sm text-emerald-600">
                   {drawerReceipts.filter((r) => r.acknowledgedAt !== null).length}
                 </div>
-                <div className="text-[10px] font-bold text-slate-400">Acknowledged</div>
+                <div className="text-[10px] font-bold text-slate-400">{ui("Acknowledged")}</div>
               </div>
             </div>
 
@@ -1356,7 +1358,7 @@ export function KaryakartaNotificationsView() {
                   type="text"
                   value={drawerSearch}
                   onChange={(e) => setDrawerSearch(e.target.value)}
-                  placeholder="Search Karyakarta name, phone, or booth..."
+                  placeholder={ui("Search Karyakarta name, phone, or booth...")}
                   className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
               </div>
@@ -1365,16 +1367,16 @@ export function KaryakartaNotificationsView() {
                 onChange={(e) => setDrawerStatusFilter(e.target.value)}
                 className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold cursor-pointer"
               >
-                <option value="ALL">All Statuses</option>
-                <option value={KaryakartaReceiptStatus.PENDING}>Pending</option>
-                <option value={KaryakartaReceiptStatus.DELIVERED}>Delivered</option>
-                <option value={KaryakartaReceiptStatus.SEEN}>Seen</option>
-                <option value={KaryakartaReceiptStatus.ACKNOWLEDGED}>Acknowledged</option>
+                <option value="ALL">{ui("All Statuses")}</option>
+                <option value={KaryakartaReceiptStatus.PENDING}>{ui("Pending")}</option>
+                <option value={KaryakartaReceiptStatus.DELIVERED}>{ui("Delivered")}</option>
+                <option value={KaryakartaReceiptStatus.SEEN}>{ui("Seen")}</option>
+                <option value={KaryakartaReceiptStatus.ACKNOWLEDGED}>{ui("Acknowledged")}</option>
               </select>
               <button
                 type="button"
                 onClick={() => openReceiptDrawer(drawerNotification)}
-                title="Refresh Receipts"
+                title={ui("Refresh Receipts")}
                 className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${loadingDrawer ? "animate-spin" : ""}`} />
@@ -1386,11 +1388,11 @@ export function KaryakartaNotificationsView() {
               {loadingDrawer ? (
                 <div className="py-12 text-center text-xs text-slate-400">
                   <Loader2 className="w-5 h-5 animate-spin inline mr-2" />
-                  Loading per-Karyakarta receipts...
+                  {ui("Loading per-Karyakarta receipts...")}
                 </div>
               ) : filteredDrawerReceipts.length === 0 ? (
                 <div className="py-12 text-center text-xs text-slate-400">
-                  No Karyakarta receipts matched this filter.
+                  {ui("No Karyakarta receipts matched this filter.")}
                 </div>
               ) : (
                 filteredDrawerReceipts.map((r) => {

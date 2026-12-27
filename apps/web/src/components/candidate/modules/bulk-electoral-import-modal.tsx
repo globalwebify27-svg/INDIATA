@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { MAX_ELECTORAL_IMPORT_CHUNK_ROWS, type ExcelVoterRowDto } from "@rajtantra/common-types";
 import { useVirtualizer } from "@tanstack/react-virtual";
@@ -49,6 +50,7 @@ export function BulkElectoralImportModal({
   onClose,
   onImportCompleted,
 }: BulkElectoralImportModalProps) {
+  const ui = useUiText("voters");
   const { showToast } = useToast();
   const [fileName, setFileName] = useState<string>("");
   const [sheetName, setSheetName] = useState<string>("");
@@ -114,7 +116,7 @@ export function BulkElectoralImportModal({
     };
     const failParsing = (message: string) => {
       finishParsing();
-      showToast("error", "Parse Failed", message);
+      showToast("error", ui("Parse Failed"), message);
     };
 
     try {
@@ -135,8 +137,8 @@ export function BulkElectoralImportModal({
         setFileName(file.name);
         setSheetName(data.sheetName);
         setParsedRows(rows);
-        showToast("success", "Excel Parsed",
-          `Loaded ${rows.length.toLocaleString()} rows from "${data.sheetName}".`);
+        showToast("success", ui("Excel Parsed"),
+          ui("Loaded") + " " + String(rows.length.toLocaleString()) + " " + ui("rows from \"") + String(data.sheetName) + "\".");
       };
       parser.onerror = () => failParsing("Could not read Excel/CSV file.");
       parser.onmessageerror = () => failParsing("Could not read rows from the workbook parser.");
@@ -194,7 +196,7 @@ export function BulkElectoralImportModal({
       setHasMoreErrors(page < data.meta.totalPages);
     } catch {
       setHasMoreErrors(true);
-      showToast("error", "Import diagnostics unavailable", "Try loading the flagged rows again.");
+      showToast("error", ui("Import diagnostics unavailable"), ui("Try loading the flagged rows again."));
     } finally {
       setLoadingErrors(false);
     }
@@ -334,7 +336,7 @@ export function BulkElectoralImportModal({
 
           if (dispatchFinished && Date.now() - lastActivityAt >= PROCESSING_IDLE_TIMEOUT_MS) {
             if (pollError) throw pollError;
-            showToast("info", "Import progress paused", "No new rows were processed for 10 minutes. Check this batch again to continue tracking it.");
+            showToast("info", ui("Import progress paused"), ui("No new rows were processed for 10 minutes. Check this batch again to continue tracking it."));
             return;
           }
           await wait(POLL_INTERVAL_MS);
@@ -380,14 +382,14 @@ export function BulkElectoralImportModal({
 
       showToast(
         "success",
-        "Bulk Import Completed",
-        `Processed ${finalProgress.processedRows.toLocaleString()} voter rows.`,
+        ui("Bulk Import Completed"),
+        ui("Processed") + " " + String(finalProgress.processedRows.toLocaleString()) + " " + ui("voter rows."),
       );
       onImportCompleted();
     } catch (err: any) {
       showToast(
         "error",
-        "Import Error",
+        ui("Import Error"),
         err?.message || `Failed to import against ${getApiBaseUrl()}`,
       );
     } finally {
@@ -412,10 +414,10 @@ export function BulkElectoralImportModal({
             </div>
             <div>
               <h3 className="text-sm font-black text-slate-900 dark:text-white">
-                Bulk Electoral Roll Upload
+                {ui("Bulk Electoral Roll Upload")}
               </h3>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Virtualized preview + BullMQ async queue with automatic duplicate &amp; error detection
+                {ui("Virtualized preview + BullMQ async queue with automatic duplicate & error detection")}
               </p>
             </div>
           </div>
@@ -435,13 +437,13 @@ export function BulkElectoralImportModal({
             <Upload className="w-6 h-6 text-blue-600" />
             <div className="font-bold text-slate-800 dark:text-slate-200">
               {isParsing
-                ? "Parsing Excel / CSV worksheet..."
+                ? ui("Parsing Excel / CSV worksheet...")
                 : fileName
                   ? `${fileName} (${sheetName})`
-                  : "Click to select ECI Electoral Roll (.xlsx / .csv)"}
+                  : ui("Click to select ECI Electoral Roll (.xlsx / .csv)")}
             </div>
             <div className="text-[11px] text-slate-500 dark:text-slate-400">
-              Uploads up to {CHUNK_SIZE.toLocaleString()} rows per request
+              {ui("Uploads up to")} {CHUNK_SIZE.toLocaleString()} {ui("rows per request")}
             </div>
             <input
               type="file"
@@ -456,19 +458,19 @@ export function BulkElectoralImportModal({
           {parsedRows.length > 0 && (
             <div className="grid grid-cols-3 gap-3">
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
-                <div className="text-[11px] text-slate-500">Parsed Rows</div>
+                <div className="text-[11px] text-slate-500">{ui("Parsed Rows")}</div>
                 <div className="text-base font-black text-slate-900 dark:text-white">
                   {previewSummary.total.toLocaleString()}
                 </div>
               </div>
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
-                <div className="text-[11px] text-slate-500">Detected Booths / Parts</div>
+                <div className="text-[11px] text-slate-500">{ui("Detected Booths / Parts")}</div>
                 <div className="text-base font-black text-blue-600">
                   {previewSummary.boothsCount}
                 </div>
               </div>
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
-                <div className="text-[11px] text-slate-500">Missing EPIC Warnings</div>
+                <div className="text-[11px] text-slate-500">{ui("Missing EPIC Warnings")}</div>
                 <div className="text-base font-black text-amber-600">
                   {previewSummary.missingEpic.toLocaleString()}
                 </div>
@@ -486,14 +488,14 @@ export function BulkElectoralImportModal({
                   ) : isUploading ? (
                     <Loader2 className="w-4 h-4 text-blue-600 animate-spin" />
                   ) : null}
-                  Batch {progress.batchId.slice(0, 8)} • {progress.status}
+                  {ui("Batch")} {progress.batchId.slice(0, 8)} • {progress.status}
                 </span>
               </div>
               <div className="flex justify-between gap-2">
-                <span>Uploaded {uploadedRows.toLocaleString()} / {parsedRows.length.toLocaleString()} rows</span>
+                <span>{ui("Uploaded")} {uploadedRows.toLocaleString()} / {parsedRows.length.toLocaleString()} {ui("rows")}</span>
                 <span className="text-blue-600 font-black">{uploadPercent}%</span>
               </div>
-              <div role="progressbar" aria-label="Rows uploaded" aria-valuenow={uploadPercent}
+              <div role="progressbar" aria-label={ui("Rows uploaded")} aria-valuenow={uploadPercent}
                 className="w-full h-2.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
                 <div
                   className="h-full bg-blue-600 transition-all duration-300"
@@ -501,10 +503,10 @@ export function BulkElectoralImportModal({
                 />
               </div>
               <div className="flex justify-between gap-2">
-                <span>Processed {progress.processedRows.toLocaleString()} / {progress.totalRows.toLocaleString()} rows</span>
+                <span>{ui("Processed")} {progress.processedRows.toLocaleString()} / {progress.totalRows.toLocaleString()} {ui("rows")}</span>
                 <span className="text-emerald-700 dark:text-emerald-400 font-black">{progress.percent}%</span>
               </div>
-              <div role="progressbar" aria-label="Rows processed" aria-valuenow={progress.percent}
+              <div role="progressbar" aria-label={ui("Rows processed")} aria-valuenow={progress.percent}
                 className="w-full h-2.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
                 <div
                   className="h-full bg-emerald-600 transition-all duration-300"
@@ -512,9 +514,9 @@ export function BulkElectoralImportModal({
                 />
               </div>
               <div className="grid grid-cols-3 gap-2 text-[11px] pt-1">
-                <div className="text-emerald-700 dark:text-emerald-400">Inserted: <b>{progress.totalInserted.toLocaleString()}</b></div>
-                <div className="text-blue-700 dark:text-blue-400">Updated: <b>{progress.totalUpdated.toLocaleString()}</b></div>
-                <div className="text-amber-700 dark:text-amber-400">Warnings/Errors: <b>{(progress.totalWarnings + progress.totalErrors).toLocaleString()}</b></div>
+                <div className="text-emerald-700 dark:text-emerald-400">{ui("Inserted:")} <b>{progress.totalInserted.toLocaleString()}</b></div>
+                <div className="text-blue-700 dark:text-blue-400">{ui("Updated:")} <b>{progress.totalUpdated.toLocaleString()}</b></div>
+                <div className="text-amber-700 dark:text-amber-400">{ui("Warnings/Errors:")} <b>{(progress.totalWarnings + progress.totalErrors).toLocaleString()}</b></div>
               </div>
             </div>
           )}
@@ -523,12 +525,12 @@ export function BulkElectoralImportModal({
           {parsedRows.length > 0 && (
             <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
               <div className="grid grid-cols-12 bg-slate-100 dark:bg-slate-800 px-3 py-2 font-bold text-[11px] text-slate-700 dark:text-slate-300">
-                <div className="col-span-1">Row</div>
-                <div className="col-span-2">Booth / Sr</div>
-                <div className="col-span-2">EPIC ID</div>
-                <div className="col-span-4">Elector Name</div>
-                <div className="col-span-1">Age/Sex</div>
-                <div className="col-span-2">House No</div>
+                <div className="col-span-1">{ui("Row")}</div>
+                <div className="col-span-2">{ui("Booth / Sr")}</div>
+                <div className="col-span-2">{ui("EPIC ID")}</div>
+                <div className="col-span-4">{ui("Elector Name")}</div>
+                <div className="col-span-1">{ui("Age/Sex")}</div>
+                <div className="col-span-2">{ui("House No")}</div>
               </div>
               <div
                 ref={previewParentRef}
@@ -567,7 +569,7 @@ export function BulkElectoralImportModal({
                           {row.epicId || "—"}
                         </div>
                         <div className="col-span-4 truncate font-medium text-slate-900 dark:text-slate-100">
-                          {row.name || row.marathiName || "Missing Name"}
+                          {row.name || row.marathiName || ui("Missing Name")}
                         </div>
                         <div className="col-span-1">
                           {row.age ?? "—"}/{row.gender || "—"}
@@ -588,7 +590,7 @@ export function BulkElectoralImportModal({
             <div className="p-3 rounded-xl border border-amber-200 dark:border-amber-900 bg-amber-50/50 dark:bg-amber-950/20 space-y-1.5">
               <div className="font-bold text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
                 <AlertTriangle className="w-4 h-4" />
-                <span>Flagged rows ({importErrors.length} loaded)</span>
+                <span>{ui("Flagged rows (")}{importErrors.length} {ui("loaded)")}</span>
               </div>
               <div ref={errorsParentRef} className="max-h-40 overflow-y-auto text-[11px]">
                 <div className="relative" style={{ height: errorVirtualizer.getTotalSize() }}>
@@ -598,7 +600,7 @@ export function BulkElectoralImportModal({
                       <div key={err.id} data-index={row.index} ref={errorVirtualizer.measureElement}
                         className="absolute inset-x-0 top-0 flex justify-between gap-2 py-1 text-slate-700 dark:text-slate-300"
                         style={{ transform: `translateY(${row.start}px)` }}>
-                        <span>Row #{err.sourceRowNumber}: <b>{err.errorCode}</b> — {err.message}</span>
+                        <span>{ui("Row #")}{err.sourceRowNumber}: <b>{err.errorCode}</b> — {err.message}</span>
                         <span className="font-mono text-slate-500">{err.epicId || ""}</span>
                       </div>
                     );
@@ -608,7 +610,7 @@ export function BulkElectoralImportModal({
               {hasMoreErrors && progress && (
                 <button type="button" disabled={loadingErrors} className="text-xs underline"
                   onClick={() => void loadErrorPage(progress.batchId, errorPage + 1)}>
-                  {loadingErrors ? "Loading…" : "Load more flagged rows"}
+                  {loadingErrors ? ui("Loading…") : ui("Load more flagged rows")}
                 </button>
               )}
             </div>
@@ -622,7 +624,7 @@ export function BulkElectoralImportModal({
             disabled={isUploading}
             className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 cursor-pointer"
           >
-            Close
+            {ui("Close")}
           </button>
           <button
             type="button"
@@ -633,9 +635,9 @@ export function BulkElectoralImportModal({
             {isUploading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
             <span>
               {isUploading
-                ? !queuedBatchId ? "Starting import…" : uploadedRows < parsedRows.length ? "Uploading rows…" : "Processing import…"
+                ? !queuedBatchId ? ui("Starting import…") : uploadedRows < parsedRows.length ? ui("Uploading rows…") : ui("Processing import…")
                 : queuedBatchId
-                  ? uploadedRows < parsedRows.length ? "Resume upload" : "Check batch progress"
+                  ? uploadedRows < parsedRows.length ? ui("Resume upload") : ui("Check batch progress")
                   : `Start Bulk Import (${parsedRows.length.toLocaleString()} Rows)`}
             </span>
           </button>

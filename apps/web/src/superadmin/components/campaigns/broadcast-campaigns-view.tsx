@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Activity,
@@ -112,6 +113,7 @@ export function BroadcastCampaignsView({
   onNavigateView,
   onOpenCandidateCampaign,
 }: BroadcastCampaignsViewProps) {
+  const ui = useUiText("superadmin");
   const { toast } = useToast();
   const [view, setView] = useState<CampaignViewMode>(activeView);
   const [loading, setLoading] = useState(true);
@@ -182,7 +184,7 @@ export function BroadcastCampaignsView({
         setTelemetry(res.data);
       }
     } catch {
-      toast("Failed to load live campaign telemetry.", "error");
+      toast(ui("Failed to load live campaign telemetry."), "error");
     } finally {
       setLoading(false);
     }
@@ -196,7 +198,7 @@ export function BroadcastCampaignsView({
     toDate,
     view,
     toast,
-  ]);
+   ui]);
 
   useEffect(() => {
     void loadTelemetry();
@@ -216,7 +218,7 @@ export function BroadcastCampaignsView({
       );
       if (res.success) {
         toast(
-          `${channel.replace("_", " ")} channel ${enabled ? "enabled" : "disabled"} for candidate.`,
+          String(channel.replace("_", " ")) + " " + ui("channel") + " " + String(enabled ? "enabled" : "disabled") + " " + ui("for candidate."),
           "success",
         );
         await loadTelemetry();
@@ -236,7 +238,7 @@ export function BroadcastCampaignsView({
     if (!rechargeModal) return;
     const qty = Math.max(0, Number(rechargeModal.credits || 0));
     if (!qty) {
-      toast("Enter a positive credit / minute allocation.", "error");
+      toast(ui("Enter a positive credit / minute allocation."), "error");
       return;
     }
     setBusyId(rechargeModal.orgId);
@@ -253,9 +255,7 @@ export function BroadcastCampaignsView({
       );
       if (res.success) {
         toast(
-          `Recharged +${qty.toLocaleString("en-IN")} ${
-            rechargeModal.channel === "AI_VOICE" ? "mins" : "credits"
-          } for ${rechargeModal.candidateName}.`,
+          ui("Recharged +") + String(qty.toLocaleString("en-IN")) + " " + String(rechargeModal.channel === "AI_VOICE" ? "mins" : "credits") + " " + ui("for") + " " + String(rechargeModal.candidateName) + ".",
           "success",
         );
         setRechargeModal(null);
@@ -276,7 +276,7 @@ export function BroadcastCampaignsView({
     try {
       const res = await superAdminApi.approveCampaignQuotaRequest(id);
       if (res.success) {
-        toast("Recharge request approved and candidate balance credited.", "success");
+        toast(ui("Recharge request approved and candidate balance credited."), "success");
         await loadTelemetry();
       }
     } catch (err: unknown) {
@@ -296,7 +296,7 @@ export function BroadcastCampaignsView({
         rejectModal.reason.trim() || "Rejected by Super Admin",
       );
       if (res.success) {
-        toast("Recharge request rejected.", "info");
+        toast(ui("Recharge request rejected."), "info");
         setRejectModal(null);
         await loadTelemetry();
       }
@@ -364,11 +364,11 @@ export function BroadcastCampaignsView({
           <div className="flex items-center gap-2">
             <Megaphone className="w-5 h-5 text-[#2087FE]" />
             <h2 className="text-base font-bold text-[#010627] dark:text-[#F5F6F6]">
-              Broadcast Campaigns Command Center
+              {ui("Broadcast Campaigns Command Center")}
             </h2>
           </div>
           <p className="text-xs text-[#717785] dark:text-[#94A3B8] mt-1">
-            Cross-channel telemetry, candidate quota toggles, DLT/WhatsApp credits, AI Voice minutes, and recharge approvals.
+            {ui("Cross-channel telemetry, candidate quota toggles, DLT/WhatsApp credits, AI Voice minutes, and recharge approvals.")}
           </p>
         </div>
 
@@ -433,7 +433,7 @@ export function BroadcastCampaignsView({
                 className="p-3.5 rounded-xl bg-white dark:bg-[#062237] border border-[#ACB9D1] dark:border-[#0e3554] shadow-xs"
               >
                 <p className="text-[10.5px] font-semibold text-[#717785] dark:text-[#94A3B8] truncate">
-                  {card.label}
+                  {ui(card.label)}
                 </p>
                 <p className={`text-lg font-extrabold mt-1 ${card.accent}`}>
                   {card.val}
@@ -446,14 +446,14 @@ export function BroadcastCampaignsView({
           <div className="p-4 rounded-2xl bg-white dark:bg-[#062237] border border-[#ACB9D1] dark:border-[#0e3554] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-3 items-end">
             <div>
               <label className="block text-[10px] font-bold uppercase text-[#717785] mb-1">
-                Candidate
+                {ui("Candidate")}
               </label>
               <select
                 value={candidateFilter}
                 onChange={(e) => setCandidateFilter(e.target.value)}
                 className="w-full px-2.5 py-2 text-xs rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] bg-[#F8FAFC] dark:bg-[#041827] text-[#010627] dark:text-white"
               >
-                <option value="ALL">All Candidates</option>
+                <option value="ALL">{ui("All Candidates")}</option>
                 {(telemetry?.filterOptions?.candidates || []).map((c: any) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
@@ -464,14 +464,14 @@ export function BroadcastCampaignsView({
 
             <div>
               <label className="block text-[10px] font-bold uppercase text-[#717785] mb-1">
-                Distributor
+                {ui("Distributor")}
               </label>
               <select
                 value={distributorFilter}
                 onChange={(e) => setDistributorFilter(e.target.value)}
                 className="w-full px-2.5 py-2 text-xs rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] bg-[#F8FAFC] dark:bg-[#041827] text-[#010627] dark:text-white"
               >
-                <option value="ALL">All Distributors</option>
+                <option value="ALL">{ui("All Distributors")}</option>
                 {(telemetry?.filterOptions?.distributors || []).map((d: any) => (
                   <option key={d.id} value={d.id}>
                     {d.name}
@@ -482,47 +482,47 @@ export function BroadcastCampaignsView({
 
             <div>
               <label className="block text-[10px] font-bold uppercase text-[#717785] mb-1">
-                Channel
+                {ui("Channel")}
               </label>
               <select
                 value={channelFilter}
                 onChange={(e) => setChannelFilter(e.target.value)}
                 className="w-full px-2.5 py-2 text-xs rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] bg-[#F8FAFC] dark:bg-[#041827] text-[#010627] dark:text-white"
               >
-                <option value="ALL">All Channels</option>
-                <option value="WHATSAPP">WhatsApp</option>
-                <option value="SMS">SMS</option>
-                <option value="AI_VOICE">AI Voice</option>
+                <option value="ALL">{ui("All Channels")}</option>
+                <option value="WHATSAPP">{ui("WhatsApp")}</option>
+                <option value="SMS">{ui("SMS")}</option>
+                <option value="AI_VOICE">{ui("AI Voice")}</option>
               </select>
             </div>
 
             <div>
               <label className="block text-[10px] font-bold uppercase text-[#717785] mb-1">
-                Status
+                {ui("Status")}
               </label>
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
                 className="w-full px-2.5 py-2 text-xs rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] bg-[#F8FAFC] dark:bg-[#041827] text-[#010627] dark:text-white"
               >
-                <option value="ALL">All Statuses</option>
-                <option value="Active">Active</option>
-                <option value="Scheduled">Scheduled</option>
-                <option value="Completed">Completed</option>
-                <option value="Inactive">Inactive</option>
+                <option value="ALL">{ui("All Statuses")}</option>
+                <option value="Active">{ui("Active")}</option>
+                <option value="Scheduled">{ui("Scheduled")}</option>
+                <option value="Completed">{ui("Completed")}</option>
+                <option value="Inactive">{ui("Inactive")}</option>
               </select>
             </div>
 
             <div>
               <label className="block text-[10px] font-bold uppercase text-[#717785] mb-1">
-                Election Type
+                {ui("Election Type")}
               </label>
               <select
                 value={electionFilter}
                 onChange={(e) => setElectionFilter(e.target.value)}
                 className="w-full px-2.5 py-2 text-xs rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] bg-[#F8FAFC] dark:bg-[#041827] text-[#010627] dark:text-white"
               >
-                <option value="ALL">All Elections</option>
+                <option value="ALL">{ui("All Elections")}</option>
                 {(telemetry?.filterOptions?.electionTypes || []).map((t: string) => (
                   <option key={t} value={t}>
                     {t}
@@ -533,7 +533,7 @@ export function BroadcastCampaignsView({
 
             <div>
               <label className="block text-[10px] font-bold uppercase text-[#717785] mb-1">
-                From Date
+                {ui("From Date")}
               </label>
               <input
                 type="date"
@@ -545,7 +545,7 @@ export function BroadcastCampaignsView({
 
             <div>
               <label className="block text-[10px] font-bold uppercase text-[#717785] mb-1">
-                To Date
+                {ui("To Date")}
               </label>
               <input
                 type="date"
@@ -560,27 +560,27 @@ export function BroadcastCampaignsView({
           <div className="rounded-2xl bg-white dark:bg-[#062237] border border-[#ACB9D1] dark:border-[#0e3554] overflow-x-auto shadow-xs">
             <div className="px-5 py-3.5 border-b border-[#E2E8F0] dark:border-[#0e3554] flex items-center justify-between">
               <h3 className="text-xs font-bold uppercase tracking-wider text-[#010627] dark:text-white">
-                Global Campaign Telemetry ({campaigns.length})
+                {ui("Global Campaign Telemetry (")}{campaigns.length})
               </h3>
               <button
                 onClick={() => void loadTelemetry()}
                 className="text-xs font-semibold text-[#2087FE] flex items-center gap-1"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-                Refresh
+                {ui("Refresh")}
               </button>
             </div>
             <table className="w-full text-left border-collapse min-w-[900px]">
               <thead className="bg-[#F8FAFC] dark:bg-[#041827] border-b border-[#E2E8F0] dark:border-[#0e3554] text-[11px] font-bold uppercase text-[#717785]">
                 <tr>
-                  <th className="py-3 px-4">Campaign</th>
-                  <th className="py-3 px-4">Candidate</th>
-                  <th className="py-3 px-4">Distributor</th>
-                  <th className="py-3 px-4">Channel</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4">Audience</th>
-                  <th className="py-3 px-4">Usage</th>
-                  <th className="py-3 px-4 text-right">Cost</th>
+                  <th className="py-3 px-4">{ui("Campaign")}</th>
+                  <th className="py-3 px-4">{ui("Candidate")}</th>
+                  <th className="py-3 px-4">{ui("Distributor")}</th>
+                  <th className="py-3 px-4">{ui("Channel")}</th>
+                  <th className="py-3 px-4">{ui("Status")}</th>
+                  <th className="py-3 px-4">{ui("Audience")}</th>
+                  <th className="py-3 px-4">{ui("Usage")}</th>
+                  <th className="py-3 px-4 text-right">{ui("Cost")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#0e3554] text-xs">
@@ -605,7 +605,7 @@ export function BroadcastCampaignsView({
                           CHANNEL_BADGE[c.channel] || ""
                         }`}
                       >
-                        {c.channel === "AI_VOICE" ? "AI Voice" : c.channel}
+                        {c.channel === "AI_VOICE" ? ui("AI Voice") : c.channel}
                       </span>
                     </td>
                     <td className="py-3 px-4">
@@ -633,7 +633,7 @@ export function BroadcastCampaignsView({
                 {campaigns.length === 0 && (
                   <tr>
                     <td colSpan={8} className="py-8 text-center text-xs text-[#717785]">
-                      No broadcast campaigns match the active filters.
+                      {ui("No broadcast campaigns match the active filters.")}
                     </td>
                   </tr>
                 )}
@@ -643,7 +643,7 @@ export function BroadcastCampaignsView({
 
           {/* Combined Enquiries Hub */}
           <EnquiriesTableCard
-            title="Combined Channel Recharge & Control Enquiries"
+            title={ui("Combined Channel Recharge & Control Enquiries")}
             showChannelPills
             enquiryFilter={enquiryFilter}
             onChangeFilter={setEnquiryFilter}
@@ -688,7 +688,7 @@ export function BroadcastCampaignsView({
                   key={k.label}
                   className="p-3.5 rounded-xl bg-white dark:bg-[#062237] border border-[#ACB9D1] dark:border-[#0e3554]"
                 >
-                  <p className="text-[10.5px] font-semibold text-[#717785]">{k.label}</p>
+                  <p className="text-[10.5px] font-semibold text-[#717785]">{ui(k.label)}</p>
                   <p className={`text-lg font-extrabold mt-1 ${k.accent}`}>{k.val}</p>
                 </div>
               ))}
@@ -724,24 +724,24 @@ export function BroadcastCampaignsView({
             <div className="px-5 py-3.5 border-b border-[#E2E8F0] dark:border-[#0e3554] flex items-center justify-between">
               <h3 className="text-xs font-bold uppercase tracking-wider text-[#010627] dark:text-white">
                 {view === "whatsapp"
-                  ? "Candidate-Wise WhatsApp Summary"
+                  ? ui("Candidate-Wise WhatsApp Summary")
                   : view === "sms"
-                    ? "Candidate SMS Access & Quota Summary"
-                    : "Candidate-Wise AI Voice Summary"}
+                    ? ui("Candidate SMS Access & Quota Summary")
+                    : ui("Candidate-Wise AI Voice Summary")}
               </h3>
             </div>
             <table className="w-full text-left border-collapse min-w-[820px]">
               <thead className="bg-[#F8FAFC] dark:bg-[#041827] border-b border-[#E2E8F0] dark:border-[#0e3554] text-[11px] font-bold uppercase text-[#717785]">
                 <tr>
-                  <th className="py-3 px-4">Candidate</th>
-                  <th className="py-3 px-4">Party &amp; Election</th>
-                  <th className="py-3 px-4">Access</th>
+                  <th className="py-3 px-4">{ui("Candidate")}</th>
+                  <th className="py-3 px-4">{ui("Party & Election")}</th>
+                  <th className="py-3 px-4">{ui("Access")}</th>
                   <th className="py-3 px-4">
-                    {view === "voice" ? "Calls / Usage (Mins)" : "Messages Sent"}
+                    {view === "voice" ? ui("Calls / Usage (Mins)") : ui("Messages Sent")}
                   </th>
-                  <th className="py-3 px-4">Remaining Balance</th>
-                  <th className="py-3 px-4 text-center">Active Campaigns</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
+                  <th className="py-3 px-4">{ui("Remaining Balance")}</th>
+                  <th className="py-3 px-4 text-center">{ui("Active Campaigns")}</th>
+                  <th className="py-3 px-4 text-right">{ui("Actions")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#0e3554] text-xs">
@@ -801,7 +801,7 @@ export function BroadcastCampaignsView({
                               : "bg-rose-100 text-rose-800 dark:bg-rose-900/30 dark:text-rose-300"
                           }`}
                         >
-                          {enabled ? "ON" : "OFF"}
+                          {enabled ? ui("ON") : ui("OFF")}
                         </button>
                       </td>
                       <td className="py-3.5 px-4 font-mono">{usedText}</td>
@@ -825,7 +825,7 @@ export function BroadcastCampaignsView({
                           className="px-2.5 py-1 rounded-lg bg-[#2087FE] text-white text-[11px] font-bold inline-flex items-center gap-1"
                         >
                           <Plus className="w-3 h-3" />
-                          Recharge
+                          {ui("Recharge")}
                         </button>
                         {onOpenCandidateCampaign && (
                           <button
@@ -833,7 +833,7 @@ export function BroadcastCampaignsView({
                             onClick={() => onOpenCandidateCampaign(c.id)}
                             className="px-2.5 py-1 rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] text-[11px] font-semibold text-[#010627] dark:text-white"
                           >
-                            Manage
+                            {ui("Manage")}
                           </button>
                         )}
                       </td>
@@ -843,7 +843,7 @@ export function BroadcastCampaignsView({
                 {candidateSummaries.length === 0 && (
                   <tr>
                     <td colSpan={7} className="py-8 text-center text-xs text-[#717785]">
-                      No candidate workspaces found.
+                      {ui("No candidate workspaces found.")}
                     </td>
                   </tr>
                 )}
@@ -856,10 +856,10 @@ export function BroadcastCampaignsView({
             <div className="px-5 py-3.5 border-b border-[#E2E8F0] dark:border-[#0e3554] flex flex-wrap items-center justify-between gap-3">
               <h3 className="text-xs font-bold uppercase tracking-wider text-[#010627] dark:text-white">
                 {view === "whatsapp"
-                  ? "WhatsApp Campaigns Roster"
+                  ? ui("WhatsApp Campaigns Roster")
                   : view === "sms"
-                    ? "SMS Campaigns Directory"
-                    : "AI Voice Campaigns Table"}{" "}
+                    ? ui("SMS Campaigns Directory")
+                    : ui("AI Voice Campaigns Table")}{" "}
                 ({campaigns.length})
               </h3>
               <div className="flex items-center gap-2">
@@ -869,7 +869,7 @@ export function BroadcastCampaignsView({
                     type="text"
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
-                    placeholder="Search campaigns..."
+                    placeholder={ui("Search campaigns...")}
                     className="pl-8 pr-3 py-1.5 text-xs rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] bg-[#F8FAFC] dark:bg-[#041827] text-[#010627] dark:text-white"
                   />
                 </div>
@@ -878,25 +878,25 @@ export function BroadcastCampaignsView({
                   onChange={(e) => setStatusFilter(e.target.value)}
                   className="px-2.5 py-1.5 text-xs rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] bg-[#F8FAFC] dark:bg-[#041827] text-[#010627] dark:text-white"
                 >
-                  <option value="ALL">All Statuses</option>
-                  <option value="Active">Active</option>
-                  <option value="Scheduled">Scheduled</option>
-                  <option value="Completed">Completed</option>
+                  <option value="ALL">{ui("All Statuses")}</option>
+                  <option value="Active">{ui("Active")}</option>
+                  <option value="Scheduled">{ui("Scheduled")}</option>
+                  <option value="Completed">{ui("Completed")}</option>
                 </select>
               </div>
             </div>
             <table className="w-full text-left border-collapse min-w-[780px]">
               <thead className="bg-[#F8FAFC] dark:bg-[#041827] border-b border-[#E2E8F0] dark:border-[#0e3554] text-[11px] font-bold uppercase text-[#717785]">
                 <tr>
-                  <th className="py-3 px-4">Campaign</th>
-                  <th className="py-3 px-4">Candidate</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4">Audience</th>
+                  <th className="py-3 px-4">{ui("Campaign")}</th>
+                  <th className="py-3 px-4">{ui("Candidate")}</th>
+                  <th className="py-3 px-4">{ui("Status")}</th>
+                  <th className="py-3 px-4">{ui("Audience")}</th>
                   <th className="py-3 px-4">
-                    {view === "voice" ? "Minutes / Answered" : "Delivered / Failed"}
+                    {view === "voice" ? ui("Minutes / Answered") : ui("Delivered / Failed")}
                   </th>
-                  <th className="py-3 px-4">Cost</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
+                  <th className="py-3 px-4">{ui("Cost")}</th>
+                  <th className="py-3 px-4 text-right">{ui("Actions")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#0e3554] text-xs">
@@ -936,7 +936,7 @@ export function BroadcastCampaignsView({
                         className="px-2.5 py-1 rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] text-[11px] font-semibold inline-flex items-center gap-1"
                       >
                         <Eye className="w-3 h-3" />
-                        Report
+                        {ui("Report")}
                       </button>
                     </td>
                   </tr>
@@ -944,7 +944,7 @@ export function BroadcastCampaignsView({
                 {campaigns.length === 0 && (
                   <tr>
                     <td colSpan={7} className="py-8 text-center text-xs text-[#717785]">
-                      No campaigns found on this channel.
+                      {ui("No campaigns found on this channel.")}
                     </td>
                   </tr>
                 )}
@@ -988,7 +988,7 @@ export function BroadcastCampaignsView({
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold text-[#010627] dark:text-white flex items-center gap-2">
                 <Wallet className="w-4 h-4 text-[#2087FE]" />
-                Recharge {rechargeModal.channel.replace("_", " ")} Quota
+                {ui("Recharge")} {rechargeModal.channel.replace("_", " ")} {ui("Quota")}
               </h3>
               <button
                 type="button"
@@ -999,13 +999,13 @@ export function BroadcastCampaignsView({
               </button>
             </div>
             <p className="text-xs text-[#717785]">
-              Credit allocation for <strong>{rechargeModal.candidateName}</strong>
+              {ui("Credit allocation for")} <strong>{rechargeModal.candidateName}</strong>
             </p>
             <div>
               <label className="block text-[11px] font-bold uppercase text-[#717785] mb-1">
                 {rechargeModal.channel === "AI_VOICE"
-                  ? "Additional Voice Minutes"
-                  : "Additional Message Credits"}
+                  ? ui("Additional Voice Minutes")
+                  : ui("Additional Message Credits")}
               </label>
               <input
                 type="number"
@@ -1025,14 +1025,14 @@ export function BroadcastCampaignsView({
                 onClick={() => setRechargeModal(null)}
                 className="px-4 py-2 rounded-xl border border-[#ACB9D1] text-xs font-bold"
               >
-                Cancel
+                {ui("Cancel")}
               </button>
               <button
                 type="submit"
                 disabled={busyId === rechargeModal.orgId}
                 className="px-4 py-2 rounded-xl bg-[#2087FE] text-white text-xs font-bold"
               >
-                {busyId === rechargeModal.orgId ? "Crediting..." : "Apply Recharge"}
+                {busyId === rechargeModal.orgId ? ui("Crediting...") : ui("Apply Recharge")}
               </button>
             </div>
           </form>
@@ -1048,7 +1048,7 @@ export function BroadcastCampaignsView({
           >
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold text-[#010627] dark:text-white">
-                Reject Recharge Request ({rejectModal.id})
+                {ui("Reject Recharge Request (")}{rejectModal.id})
               </h3>
               <button
                 type="button"
@@ -1065,7 +1065,7 @@ export function BroadcastCampaignsView({
               onChange={(e) =>
                 setRejectModal({ ...rejectModal, reason: e.target.value })
               }
-              placeholder="Provide reason for declining this recharge request..."
+              placeholder={ui("Provide reason for declining this recharge request...")}
               className="w-full px-3 py-2 text-xs rounded-xl border border-[#ACB9D1] dark:border-[#0e3554] bg-[#F8FAFC] dark:bg-[#041827]"
             />
             <div className="flex justify-end gap-2">
@@ -1074,13 +1074,13 @@ export function BroadcastCampaignsView({
                 onClick={() => setRejectModal(null)}
                 className="px-4 py-2 rounded-xl border border-[#ACB9D1] text-xs font-bold"
               >
-                Cancel
+                {ui("Cancel")}
               </button>
               <button
                 type="submit"
                 className="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold"
               >
-                Confirm Rejection
+                {ui("Confirm Rejection")}
               </button>
             </div>
           </form>
@@ -1111,29 +1111,29 @@ export function BroadcastCampaignsView({
             </div>
             <div className="grid grid-cols-2 gap-3 p-4 rounded-xl bg-[#F8FAFC] dark:bg-[#041827] border border-[#E2E8F0] dark:border-[#0e3554]">
               <div>
-                <p className="text-[10px] uppercase text-[#717785]">Target Audience</p>
+                <p className="text-[10px] uppercase text-[#717785]">{ui("Target Audience")}</p>
                 <p className="font-bold text-sm">{inspectCampaign.audienceCount.toLocaleString("en-IN")}</p>
               </div>
               <div>
-                <p className="text-[10px] uppercase text-[#717785]">Delivered / Answered</p>
+                <p className="text-[10px] uppercase text-[#717785]">{ui("Delivered / Answered")}</p>
                 <p className="font-bold text-sm text-emerald-600">
                   {inspectCampaign.deliveredCount.toLocaleString("en-IN")}
                 </p>
               </div>
               <div>
-                <p className="text-[10px] uppercase text-[#717785]">Read / Engaged</p>
+                <p className="text-[10px] uppercase text-[#717785]">{ui("Read / Engaged")}</p>
                 <p className="font-bold text-sm">{inspectCampaign.readCount.toLocaleString("en-IN")}</p>
               </div>
               <div>
-                <p className="text-[10px] uppercase text-[#717785]">Failed / Dropped</p>
+                <p className="text-[10px] uppercase text-[#717785]">{ui("Failed / Dropped")}</p>
                 <p className="font-bold text-sm text-rose-600">{inspectCampaign.failedCount}</p>
               </div>
               <div>
-                <p className="text-[10px] uppercase text-[#717785]">Channel</p>
+                <p className="text-[10px] uppercase text-[#717785]">{ui("Channel")}</p>
                 <p className="font-bold">{inspectCampaign.channel}</p>
               </div>
               <div>
-                <p className="text-[10px] uppercase text-[#717785]">Estimated Spend</p>
+                <p className="text-[10px] uppercase text-[#717785]">{ui("Estimated Spend")}</p>
                 <p className="font-bold">₹{inspectCampaign.costInr.toLocaleString("en-IN")}</p>
               </div>
             </div>
@@ -1143,7 +1143,7 @@ export function BroadcastCampaignsView({
                 onClick={() => setInspectCampaign(null)}
                 className="px-4 py-2 rounded-xl bg-[#2087FE] text-white font-bold"
               >
-                Close Report
+                {ui("Close Report")}
               </button>
             </div>
           </div>
@@ -1172,6 +1172,7 @@ function EnquiriesTableCard({
   onApprove: (id: string) => void;
   onOpenReject: (req: QuotaRequestItem) => void;
 }) {
+  const ui = useUiText("superadmin");
   return (
     <div className="rounded-2xl bg-white dark:bg-[#062237] border border-[#ACB9D1] dark:border-[#0e3554] overflow-x-auto shadow-xs">
       <div className="px-5 py-3.5 border-b border-[#E2E8F0] dark:border-[#0e3554] flex flex-wrap items-center justify-between gap-3">
@@ -1209,13 +1210,13 @@ function EnquiriesTableCard({
       <table className="w-full text-left border-collapse min-w-[820px]">
         <thead className="bg-[#F8FAFC] dark:bg-[#041827] border-b border-[#E2E8F0] dark:border-[#0e3554] text-[11px] font-bold uppercase text-[#717785]">
           <tr>
-            <th className="py-3 px-4">Request ID</th>
-            <th className="py-3 px-4">Candidate</th>
-            <th className="py-3 px-4">Channel / Pack</th>
-            <th className="py-3 px-4">Requested Allocation</th>
-            <th className="py-3 px-4">Amount</th>
-            <th className="py-3 px-4">Status</th>
-            <th className="py-3 px-4 text-right">Actions</th>
+            <th className="py-3 px-4">{ui("Request ID")}</th>
+            <th className="py-3 px-4">{ui("Candidate")}</th>
+            <th className="py-3 px-4">{ui("Channel / Pack")}</th>
+            <th className="py-3 px-4">{ui("Requested Allocation")}</th>
+            <th className="py-3 px-4">{ui("Amount")}</th>
+            <th className="py-3 px-4">{ui("Status")}</th>
+            <th className="py-3 px-4 text-right">{ui("Actions")}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#0e3554] text-xs">
@@ -1263,7 +1264,7 @@ function EnquiriesTableCard({
                       className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold inline-flex items-center gap-1"
                     >
                       <CheckCircle2 className="w-3 h-3" />
-                      Approve
+                      {ui("Approve")}
                     </button>
                     <button
                       type="button"
@@ -1272,7 +1273,7 @@ function EnquiriesTableCard({
                       className="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-bold inline-flex items-center gap-1"
                     >
                       <XCircle className="w-3 h-3" />
-                      Reject
+                      {ui("Reject")}
                     </button>
                   </>
                 )}
@@ -1282,7 +1283,7 @@ function EnquiriesTableCard({
           {requests.length === 0 && (
             <tr>
               <td colSpan={7} className="py-8 text-center text-xs text-[#717785]">
-                No channel recharge or quota enquiries pending.
+                {ui("No channel recharge or quota enquiries pending.")}
               </td>
             </tr>
           )}

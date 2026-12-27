@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState } from "react";
 import {
   MapPin,
@@ -541,6 +542,7 @@ type DetailEntity =
 // ============================================================================
 
 export function LiveFieldMapView() {
+  const ui = useUiText("candidateDashboard");
   const { showToast } = useToast();
 
   const [zoomScale, setZoomScale] = useState<number>(1);
@@ -639,14 +641,14 @@ export function LiveFieldMapView() {
             <div className="flex items-center gap-2">
               <span className="w-2.5 h-2.5 rounded-full bg-blue-600 animate-pulse" />
               <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-                GIS Operations &amp; Field Intelligence
+                {ui("GIS Operations & Field Intelligence")}
               </span>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
-                Mock Illustrative Map Telemetry
+                {ui("Mock Illustrative Map Telemetry")}
               </span>
             </div>
             <h1 className="text-lg md:text-xl font-extrabold text-slate-900 mt-0.5 tracking-tight">
-              Live Field Map &amp; Voter Slip Delivery Monitor
+              {ui("Live Field Map & Voter Slip Delivery Monitor")}
             </h1>
           </div>
 
@@ -661,7 +663,7 @@ export function LiveFieldMapView() {
                   : "hover:text-slate-900"
               }`}
             >
-              All Layers
+              {ui("All Layers")}
             </button>
             <button
               type="button"
@@ -672,7 +674,7 @@ export function LiveFieldMapView() {
                   : "hover:text-slate-900"
               }`}
             >
-              Karyakartas ({KARYAKARTAS_DATA.length})
+              {ui("Karyakartas (")}{KARYAKARTAS_DATA.length})
             </button>
             <button
               type="button"
@@ -683,7 +685,7 @@ export function LiveFieldMapView() {
                   : "hover:text-slate-900"
               }`}
             >
-              Voter Slips ({SLIPS_DATA.length})
+              {ui("Voter Slips (")}{SLIPS_DATA.length})
             </button>
             <button
               type="button"
@@ -694,7 +696,7 @@ export function LiveFieldMapView() {
                   : "hover:text-slate-900"
               }`}
             >
-              Booths ({BOOTHS_DATA.length})
+              {ui("Booths (")}{BOOTHS_DATA.length})
             </button>
             <button
               type="button"
@@ -705,7 +707,7 @@ export function LiveFieldMapView() {
                   : "hover:text-slate-900"
               }`}
             >
-              Issues ({ISSUES_DATA.length})
+              {ui("Issues (")}{ISSUES_DATA.length})
             </button>
           </div>
         </div>
@@ -716,7 +718,7 @@ export function LiveFieldMapView() {
         <div className="pt-2 border-t border-slate-100 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2 text-xs">
           <div>
             <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
-              Prabhaag
+              {ui("Prabhaag")}
             </label>
             <div className="relative">
               <select
@@ -724,10 +726,10 @@ export function LiveFieldMapView() {
                 onChange={(e) => setPrabhaagFilter(e.target.value)}
                 className="w-full py-1.5 pl-2.5 pr-7 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 font-medium focus:ring-2 focus:ring-blue-500 appearance-none cursor-pointer"
               >
-                <option value="ALL">All Prabhaags</option>
-                <option value="Kothrud">Prabhaag 12 - Kothrud West</option>
-                <option value="Erandwane">Prabhaag 13 - Erandwane</option>
-                <option value="Shivajinagar">Prabhaag 14 - Shivajinagar</option>
+                <option value="ALL">{ui("All Prabhaags")}</option>
+                <option value="Kothrud">{ui("Prabhaag 12 - Kothrud West")}</option>
+                <option value="Erandwane">{ui("Prabhaag 13 - Erandwane")}</option>
+                <option value="Shivajinagar">{ui("Prabhaag 14 - Shivajinagar")}</option>
               </select>
               <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>
@@ -735,7 +737,7 @@ export function LiveFieldMapView() {
 
           <div>
             <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
-              Booth Number
+              {ui("Booth Number")}
             </label>
             <div className="relative">
               <select
@@ -743,10 +745,10 @@ export function LiveFieldMapView() {
                 onChange={(e) => setBoothFilter(e.target.value)}
                 className="w-full py-1.5 pl-2.5 pr-7 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 font-medium focus:ring-2 focus:ring-blue-500 appearance-none cursor-pointer"
               >
-                <option value="ALL">All 8 Booths</option>
+                <option value="ALL">{ui("All 8 Booths")}</option>
                 {BOOTHS_DATA.map((b) => (
                   <option key={b.boothNumber} value={b.boothNumber.toString()}>
-                    Booth #{b.boothNumber} ({b.locality})
+                    {ui("Booth #")}{b.boothNumber} ({ui(b.locality)})
                   </option>
                 ))}
               </select>
@@ -756,7 +758,7 @@ export function LiveFieldMapView() {
 
           <div>
             <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
-              Activity Type
+              {ui("Activity Type")}
             </label>
             <div className="relative">
               <select
@@ -764,9 +766,9 @@ export function LiveFieldMapView() {
                 onChange={(e) => setActivityTypeFilter(e.target.value)}
                 className="w-full py-1.5 pl-2.5 pr-7 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 font-medium focus:ring-2 focus:ring-blue-500 appearance-none cursor-pointer"
               >
-                <option value="ALL">All Activities</option>
-                <option value="SLIPS">Slip Deliveries Only</option>
-                <option value="ISSUES">Grievances Only</option>
+                <option value="ALL">{ui("All Activities")}</option>
+                <option value="SLIPS">{ui("Slip Deliveries Only")}</option>
+                <option value="ISSUES">{ui("Grievances Only")}</option>
               </select>
               <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>
@@ -774,7 +776,7 @@ export function LiveFieldMapView() {
 
           <div>
             <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
-              Date Range
+              {ui("Date Range")}
             </label>
             <div className="relative">
               <select
@@ -782,10 +784,10 @@ export function LiveFieldMapView() {
                 onChange={(e) => setDateRangeFilter(e.target.value)}
                 className="w-full py-1.5 pl-2.5 pr-7 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 font-medium focus:ring-2 focus:ring-blue-500 appearance-none cursor-pointer"
               >
-                <option value="ALL">All Dates</option>
-                <option value="TODAY">Today (Live)</option>
-                <option value="LAST_3_DAYS">Last 3 Days</option>
-                <option value="THIS_WEEK">This Week</option>
+                <option value="ALL">{ui("All Dates")}</option>
+                <option value="TODAY">{ui("Today (Live)")}</option>
+                <option value="LAST_3_DAYS">{ui("Last 3 Days")}</option>
+                <option value="THIS_WEEK">{ui("This Week")}</option>
               </select>
               <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>
@@ -793,7 +795,7 @@ export function LiveFieldMapView() {
 
           <div>
             <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
-              Status
+              {ui("Status")}
             </label>
             <div className="relative">
               <select
@@ -801,10 +803,10 @@ export function LiveFieldMapView() {
                 onChange={(e) => setStatusFilter(e.target.value)}
                 className="w-full py-1.5 pl-2.5 pr-7 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 font-medium focus:ring-2 focus:ring-blue-500 appearance-none cursor-pointer"
               >
-                <option value="ALL">All Statuses</option>
-                <option value="ACTIVE">Active / Online</option>
-                <option value="COMPLETED">Delivered / Resolved</option>
-                <option value="PENDING">Pending Handover</option>
+                <option value="ALL">{ui("All Statuses")}</option>
+                <option value="ACTIVE">{ui("Active / Online")}</option>
+                <option value="COMPLETED">{ui("Delivered / Resolved")}</option>
+                <option value="PENDING">{ui("Pending Handover")}</option>
               </select>
               <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>
@@ -812,7 +814,7 @@ export function LiveFieldMapView() {
 
           <div>
             <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
-              Slip Format
+              {ui("Slip Format")}
             </label>
             <div className="relative">
               <select
@@ -820,9 +822,9 @@ export function LiveFieldMapView() {
                 onChange={(e) => setSlipFormatFilter(e.target.value)}
                 className="w-full py-1.5 pl-2.5 pr-7 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 font-medium focus:ring-2 focus:ring-blue-500 appearance-none cursor-pointer"
               >
-                <option value="ALL">All Slip Types</option>
-                <option value="DIGITAL_WHATSAPP">WhatsApp Digital QR Slip</option>
-                <option value="PRINTED_THERMAL">58mm Thermal Printed Slip</option>
+                <option value="ALL">{ui("All Slip Types")}</option>
+                <option value="DIGITAL_WHATSAPP">{ui("WhatsApp Digital QR Slip")}</option>
+                <option value="PRINTED_THERMAL">{ui("58mm Thermal Printed Slip")}</option>
               </select>
               <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>
@@ -933,7 +935,7 @@ export function LiveFieldMapView() {
                   >
                     <MapPin className="w-3.5 h-3.5 shrink-0" />
                     <span className="text-[11px] font-bold whitespace-nowrap">
-                      Booth #{booth.boothNumber}
+                      {ui("Booth #")}{booth.boothNumber}
                     </span>
                   </div>
                 </div>
@@ -967,7 +969,7 @@ export function LiveFieldMapView() {
                       {karyakarta.name[0]}
                     </div>
                     <span className="mt-1 px-2 py-0.5 rounded-full bg-slate-900/95 text-white text-[9px] font-bold border border-slate-700 whitespace-nowrap shadow-md group-hover:border-blue-400">
-                      {karyakarta.name} ({karyakarta.surveysCompleted} surveys)
+                      {karyakarta.name} ({karyakarta.surveysCompleted} {ui("surveys)")}
                     </span>
                   </div>
                 </div>
@@ -1001,7 +1003,7 @@ export function LiveFieldMapView() {
                     }`}
                   >
                     {slip.voterName.split(" ")[0]} (
-                    {slip.slipType === "PRINTED_THERMAL" ? "58mm Print" : "WhatsApp QR"})
+                    {slip.slipType === "PRINTED_THERMAL" ? ui("58mm Print") : ui("WhatsApp QR")})
                   </span>
                 </div>
               </div>
@@ -1041,7 +1043,7 @@ export function LiveFieldMapView() {
             type="button"
             onClick={() => setZoomScale((prev) => Math.min(1.8, prev + 0.2))}
             className="w-9 h-9 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-white border border-slate-700 flex items-center justify-center shadow-md transition-colors cursor-pointer"
-            title="Zoom In"
+            title={ui("Zoom In")}
           >
             <ZoomIn className="w-4 h-4" />
           </button>
@@ -1049,7 +1051,7 @@ export function LiveFieldMapView() {
             type="button"
             onClick={() => setZoomScale((prev) => Math.max(0.8, prev - 0.2))}
             className="w-9 h-9 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-white border border-slate-700 flex items-center justify-center shadow-md transition-colors cursor-pointer"
-            title="Zoom Out"
+            title={ui("Zoom Out")}
           >
             <ZoomOut className="w-4 h-4" />
           </button>
@@ -1057,7 +1059,7 @@ export function LiveFieldMapView() {
             type="button"
             onClick={() => setZoomScale(1)}
             className="w-9 h-9 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-white border border-slate-700 flex items-center justify-center shadow-md transition-colors cursor-pointer"
-            title="Reset Center View"
+            title={ui("Reset Center View")}
           >
             <Maximize2 className="w-4 h-4" />
           </button>
@@ -1068,33 +1070,33 @@ export function LiveFieldMapView() {
         {/* =================================================================== */}
         <div className="absolute bottom-4 left-4 bg-slate-900/90 backdrop-blur-md p-3.5 rounded-2xl border border-slate-800 text-[10px] text-slate-300 space-y-1.5 z-30 shadow-2xl max-w-xs">
           <div className="flex items-center justify-between font-bold text-white border-b border-slate-800 pb-1 mb-1">
-            <span>Map Legend ({totalVisible} Visible)</span>
+            <span>{ui("Map Legend (")}{totalVisible} {ui("Visible)")}</span>
             <span className="text-[9px] text-blue-400 font-normal flex items-center gap-1">
               <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
-              Live GPS
+              {ui("Live GPS")}
             </span>
           </div>
 
           <div className="grid grid-cols-2 gap-x-3 gap-y-1">
             <div className="flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-full bg-blue-600" />
-              <span>Online Karyakarta</span>
+              <span>{ui("Online Karyakarta")}</span>
             </div>
             <div className="flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-full bg-blue-500" />
-              <span>Polling Station</span>
+              <span>{ui("Polling Station")}</span>
             </div>
             <div className="flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-full bg-cyan-400" />
-              <span>Digital WhatsApp Slip</span>
+              <span>{ui("Digital WhatsApp Slip")}</span>
             </div>
             <div className="flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-full bg-indigo-500" />
-              <span>58mm Thermal Print Slip</span>
+              <span>{ui("58mm Thermal Print Slip")}</span>
             </div>
             <div className="flex items-center gap-1.5 col-span-2">
               <span className="w-2.5 h-2.5 rounded-full bg-rose-500" />
-              <span>Citizen Grievance Hotspot</span>
+              <span>{ui("Citizen Grievance Hotspot")}</span>
             </div>
           </div>
         </div>
@@ -1107,12 +1109,12 @@ export function LiveFieldMapView() {
             <div className="flex items-center justify-between pb-2 border-b border-slate-100 mb-2">
               <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
                 {selectedEntity.type === "booth"
-                  ? "Polling Station Dossier"
+                  ? ui("Polling Station Dossier")
                   : selectedEntity.type === "karyakarta"
-                  ? "Karyakarta Live Telemetry"
+                  ? ui("Karyakarta Live Telemetry")
                   : selectedEntity.type === "slip"
-                  ? "Voter Slip Delivery Record"
-                  : "Grievance Pin"}
+                  ? ui("Voter Slip Delivery Record")
+                  : ui("Grievance Pin")}
               </span>
               <button
                 type="button"
@@ -1127,19 +1129,19 @@ export function LiveFieldMapView() {
             {selectedEntity.type === "booth" && (
               <div className="space-y-2 text-slate-700">
                 <h4 className="font-bold text-slate-900 text-sm">
-                  Booth #{selectedEntity.data.boothNumber} - {selectedEntity.data.name}
+                  {ui("Booth #")}{selectedEntity.data.boothNumber} - {selectedEntity.data.name}
                 </h4>
                 <p className="text-slate-500 text-[11px]">{selectedEntity.data.locality}</p>
 
                 <div className="grid grid-cols-2 gap-2 pt-1">
                   <div className="bg-slate-50 p-2 rounded-lg">
-                    <span className="text-[10px] text-slate-400 block">Total Electors:</span>
+                    <span className="text-[10px] text-slate-400 block">{ui("Total Electors:")}</span>
                     <span className="font-bold text-slate-900">
                       {selectedEntity.data.totalVoters}
                     </span>
                   </div>
                   <div className="bg-slate-50 p-2 rounded-lg">
-                    <span className="text-[10px] text-slate-400 block">Slips Delivered:</span>
+                    <span className="text-[10px] text-slate-400 block">{ui("Slips Delivered:")}</span>
                     <span className="font-bold text-blue-600">
                       {selectedEntity.data.slipsDeliveredPercent}%
                     </span>
@@ -1147,7 +1149,7 @@ export function LiveFieldMapView() {
                 </div>
 
                 <div className="bg-blue-50 p-2 rounded-lg border border-blue-200">
-                  <span className="text-[10px] text-blue-900 font-bold block">Designated BLO:</span>
+                  <span className="text-[10px] text-blue-900 font-bold block">{ui("Designated BLO:")}</span>
                   <span className="font-semibold text-blue-800">
                     {selectedEntity.data.bloName}
                   </span>
@@ -1169,23 +1171,23 @@ export function LiveFieldMapView() {
                     <h4 className="font-bold text-slate-900 text-sm">
                       {selectedEntity.data.name}
                     </h4>
-                    <span className="text-[10px] text-blue-600 font-semibold">Active in Field</span>
+                    <span className="text-[10px] text-blue-600 font-semibold">{ui("Active in Field")}</span>
                   </div>
                 </div>
                 <p className="text-slate-600">
-                  Assigned: Booth #{selectedEntity.data.assignedBooth} (
+                  {ui("Assigned: Booth #")}{selectedEntity.data.assignedBooth} (
                   {selectedEntity.data.prabhaag})
                 </p>
 
                 <div className="grid grid-cols-2 gap-2 pt-1">
                   <div className="bg-slate-50 p-2 rounded-lg">
-                    <span className="text-[10px] text-slate-400 block">Surveys Completed:</span>
+                    <span className="text-[10px] text-slate-400 block">{ui("Surveys Completed:")}</span>
                     <span className="font-bold text-slate-900">
                       {selectedEntity.data.surveysCompleted}
                     </span>
                   </div>
                   <div className="bg-slate-50 p-2 rounded-lg">
-                    <span className="text-[10px] text-slate-400 block">Slips Handed:</span>
+                    <span className="text-[10px] text-slate-400 block">{ui("Slips Handed:")}</span>
                     <span className="font-bold text-slate-900">
                       {selectedEntity.data.voterSlipsDelivered}
                     </span>
@@ -1209,8 +1211,8 @@ export function LiveFieldMapView() {
                     }`}
                   >
                     {selectedEntity.data.slipType === "PRINTED_THERMAL"
-                      ? "58mm Thermal Slip"
-                      : "Digital WhatsApp Slip"}
+                      ? ui("58mm Thermal Slip")
+                      : ui("Digital WhatsApp Slip")}
                   </span>
                 </div>
 
@@ -1219,31 +1221,31 @@ export function LiveFieldMapView() {
                     {selectedEntity.data.voterName}
                   </h4>
                   <p className="text-[11px] text-slate-500 font-mono">
-                    EPIC: {selectedEntity.data.epicNumber}
+                    {ui("EPIC:")} {selectedEntity.data.epicNumber}
                   </p>
                 </div>
 
                 <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100 space-y-1 text-[11px]">
                   <div className="flex justify-between">
-                    <span className="text-slate-500">Delivered By:</span>
+                    <span className="text-slate-500">{ui("Delivered By:")}</span>
                     <span className="font-bold text-slate-800">
                       {selectedEntity.data.deliveredBy}
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-slate-500">Booth &amp; Ward:</span>
+                    <span className="text-slate-500">{ui("Booth & Ward:")}</span>
                     <span className="font-medium text-slate-800">
-                      Booth #{selectedEntity.data.boothNumber}
+                      {ui("Booth #")}{selectedEntity.data.boothNumber}
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-slate-500">Time:</span>
+                    <span className="text-slate-500">{ui("Time:")}</span>
                     <span className="font-medium text-slate-800">
                       {selectedEntity.data.timestamp}
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-slate-500">Contact:</span>
+                    <span className="text-slate-500">{ui("Contact:")}</span>
                     <span className="font-medium text-slate-800">
                       {selectedEntity.data.mobile}
                     </span>
@@ -1259,13 +1261,13 @@ export function LiveFieldMapView() {
                   onClick={() => {
                     showToast(
                       "success",
-                      "Follow-up Ping Sent",
-                      `Direct ping sent to ${selectedEntity.data.voterName} (${selectedEntity.data.mobile}).`
+                      ui("Follow-up Ping Sent"),
+                      ui("Direct ping sent to") + " " + String(selectedEntity.data.voterName) + " (" + String(selectedEntity.data.mobile) + ")."
                     );
                   }}
                   className="w-full py-1.5 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl text-[11px] transition-colors cursor-pointer"
                 >
-                  Send Follow-up Greeting
+                  {ui("Send Follow-up Greeting")}
                 </button>
               </div>
             )}
@@ -1286,10 +1288,10 @@ export function LiveFieldMapView() {
                 </h4>
                 <p className="text-slate-600 text-[11px]">{selectedEntity.data.description}</p>
                 <p className="text-slate-500 text-[10px]">
-                  Visitor: <strong className="text-slate-700">{selectedEntity.data.visitorName}</strong> ({selectedEntity.data.visitorPhone})
+                  {ui("Visitor:")} <strong className="text-slate-700">{selectedEntity.data.visitorName}</strong> ({selectedEntity.data.visitorPhone})
                 </p>
                 <div className="bg-slate-50 p-2 rounded-lg text-[10px] text-slate-600">
-                  <span>Assigned To: </span>
+                  <span>{ui("Assigned To:")} </span>
                   <span className="font-semibold text-slate-800">{selectedEntity.data.assignedTo}</span>
                 </div>
               </div>

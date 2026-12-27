@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -17,6 +18,7 @@ import { useKaryakartaLanguage } from "../../../karyakarta/context/karyakarta-la
 import { LanguageType } from "../../../karyakarta/types/karyakarta.types";
 
 export default function ProfilePage() {
+  const ui = useUiText("karyakarta");
   const router = useRouter();
   const { user, logout, setMockAccount } = useKaryakartaAuth();
   const { language, setLanguage, t } = useKaryakartaLanguage();
@@ -51,10 +53,10 @@ export default function ProfilePage() {
         <div>
           <div className="flex items-center gap-2 mb-1">
             <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-400">
-              Field Cadre Credentials
+              {ui("Field Cadre Credentials")}
             </span>
             <span className="text-xs text-slate-500 font-medium">
-              INDIATA Platform Build 5.0.4-LOKSABHA
+              {ui("INDIATA Platform Build 5.0.4-LOKSABHA")}
             </span>
           </div>
           <h1 className="text-2xl font-black text-slate-900 dark:text-white flex items-center gap-2">
@@ -62,7 +64,7 @@ export default function ProfilePage() {
             {t("profile.title", "Karyakarta Profile & Field Workstation")}
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Manage your hardware binding, Bluetooth thermal printer preferences, language locale, and campaign sector authorizations.
+            {ui("Manage your hardware binding, Bluetooth thermal printer preferences, language locale, and campaign sector authorizations.")}
           </p>
         </div>
 
@@ -74,7 +76,7 @@ export default function ProfilePage() {
           className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-bold text-rose-600 bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/60 rounded-xl transition-colors border border-rose-200 dark:border-rose-900"
         >
           <LogOut className="w-4 h-4" />
-          Sign Out of Field Console
+          {ui("Sign Out of Field Console")}
         </button>
       </div>
 
@@ -87,44 +89,44 @@ export default function ProfilePage() {
               {user?.name?.charAt(0) || "K"}
             </div>
             <h2 className="text-lg font-black text-slate-900 dark:text-white">
-              {user?.name || "Karyakarta"}
+              {user?.name || ui("Karyakarta")}
             </h2>
             <div className="text-xs font-mono font-bold text-[#2087fe] mt-0.5">
-              ID: {user?.id ? user.id.slice(-6).toUpperCase() : "CADRE"}
+              {ui("ID:")} {user?.id ? user.id.slice(-6).toUpperCase() : ui("CADRE")}
             </div>
             <div className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
               <CheckCircle2 className="w-3 h-3" />
-              Status: {user?.status || "ACTIVE"}
+              {ui("Status:")} {user?.status || ui("ACTIVE")}
             </div>
 
             <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 text-left space-y-2.5 text-xs">
               <div>
-                <span className="text-slate-400 block text-[10px] uppercase font-bold">Candidate:</span>
+                <span className="text-slate-400 block text-[10px] uppercase font-bold">{ui("Candidate:")}</span>
                 <span className="font-bold text-slate-800 dark:text-slate-200">
-                  {user?.candidateName || "Anand Shinde"}
+                  {user?.candidateName || ui("Anand Shinde")}
                 </span>
               </div>
               <div>
-                <span className="text-slate-400 block text-[10px] uppercase font-bold">Constituency:</span>
+                <span className="text-slate-400 block text-[10px] uppercase font-bold">{ui("Constituency:")}</span>
                 <span className="font-semibold text-slate-800 dark:text-slate-200">
-                  {user?.constituencyName || "215 - Kasba Peth Assembly"}
+                  {user?.constituencyName || ui("215 - Kasba Peth Assembly")}
                 </span>
               </div>
               <div>
-                <span className="text-slate-400 block text-[10px] uppercase font-bold">Assigned Sector:</span>
+                <span className="text-slate-400 block text-[10px] uppercase font-bold">{ui("Assigned Sector:")}</span>
                 <span className="font-semibold text-slate-800 dark:text-slate-200">
-                  {user?.assignedArea || "Shaniwar Peth & Raviwar Peth"}
+                  {user?.assignedArea || ui("Shaniwar Peth & Raviwar Peth")}
                 </span>
               </div>
               <div>
-                <span className="text-slate-400 block text-[10px] uppercase font-bold">Allocated Booths:</span>
+                <span className="text-slate-400 block text-[10px] uppercase font-bold">{ui("Allocated Booths:")}</span>
                 <div className="flex flex-wrap gap-1 mt-1">
                   {user?.assignedBooths?.map((b) => (
                     <span
                       key={b}
                       className="px-2 py-0.5 rounded-md font-mono text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700"
                     >
-                      Booth {b}
+                      {ui("Booth")} {b}
                     </span>
                   ))}
                 </div>
@@ -135,10 +137,10 @@ export default function ProfilePage() {
           {/* Quick Persona Switcher for Evaluation */}
           <div className="bg-slate-50 dark:bg-slate-900/60 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-2">
             <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-              Demo Persona Switcher
+              {ui("Demo Persona Switcher")}
             </div>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              Switch role states to evaluate approval gates:
+              {ui("Switch role states to evaluate approval gates:")}
             </p>
             <div className="space-y-1.5 pt-1">
               <button
@@ -146,8 +148,8 @@ export default function ProfilePage() {
                 onClick={() => setMockAccount("ACTIVE")}
                 className="w-full text-left px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-emerald-500 flex items-center justify-between"
               >
-                <span>Active Karyakarta</span>
-                <span className="text-[10px] text-emerald-600 font-bold">Active</span>
+                <span>{ui("Active Karyakarta")}</span>
+                <span className="text-[10px] text-emerald-600 font-bold">{ui("Active")}</span>
               </button>
               <button
                 type="button"
@@ -157,8 +159,8 @@ export default function ProfilePage() {
                 }}
                 className="w-full text-left px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-amber-500 flex items-center justify-between"
               >
-                <span>Pending Approval Gate</span>
-                <span className="text-[10px] text-amber-600 font-bold">Pending</span>
+                <span>{ui("Pending Approval Gate")}</span>
+                <span className="text-[10px] text-amber-600 font-bold">{ui("Pending")}</span>
               </button>
               <button
                 type="button"
@@ -168,8 +170,8 @@ export default function ProfilePage() {
                 }}
                 className="w-full text-left px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-rose-500 flex items-center justify-between"
               >
-                <span>Suspended / Blocked Gate</span>
-                <span className="text-[10px] text-rose-600 font-bold">Blocked</span>
+                <span>{ui("Suspended / Blocked Gate")}</span>
+                <span className="text-[10px] text-rose-600 font-bold">{ui("Blocked")}</span>
               </button>
             </div>
           </div>
@@ -183,10 +185,10 @@ export default function ProfilePage() {
               <Globe className="w-5 h-5 text-[#2087fe]" />
               <div>
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                  Application Language (भाषा प्राधान्य)
+                  {ui("Application Language (भाषा प्राधान्य)")}
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Select your interface language for field operation screens and forms
+                  {ui("Select your interface language for field operation screens and forms")}
                 </p>
               </div>
             </div>
@@ -210,10 +212,10 @@ export default function ProfilePage() {
                     }`}
                   >
                     <div className="text-xs font-bold text-slate-900 dark:text-white">
-                      {lang.label}
+                      {ui(lang.label)}
                     </div>
                     <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
-                      {lang.sub}
+                      {ui(lang.sub)}
                     </div>
                   </button>
                 );
@@ -228,10 +230,10 @@ export default function ProfilePage() {
                 <Printer className="w-5 h-5 text-emerald-600" />
                 <div>
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                    Portable Bluetooth Thermal Printer Configuration
+                    {ui("Portable Bluetooth Thermal Printer Configuration")}
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Pairing and layout settings for on-the-spot voter slip printing
+                    {ui("Pairing and layout settings for on-the-spot voter slip printing")}
                   </p>
                 </div>
               </div>
@@ -241,7 +243,7 @@ export default function ProfilePage() {
                 className="px-3.5 py-1.5 text-xs font-bold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs border border-emerald-500/50 transition-colors cursor-pointer flex items-center gap-1.5 active:scale-95"
               >
                 <Printer className="w-3.5 h-3.5" />
-                <span>Send Test Print Slip</span>
+                <span>{ui("Send Test Print Slip")}</span>
               </button>
             </div>
 
@@ -249,7 +251,7 @@ export default function ProfilePage() {
               {/* Paper Width Selection */}
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                  Thermal Paper Width:
+                  {ui("Thermal Paper Width:")}
                 </label>
                 <div className="grid grid-cols-2 gap-3">
                   <button
@@ -261,7 +263,7 @@ export default function ProfilePage() {
                         : "border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300"
                     }`}
                   >
-                    80mm (Standard Field Width - 3 Inch)
+                    {ui("80mm (Standard Field Width - 3 Inch)")}
                   </button>
                   <button
                     type="button"
@@ -272,7 +274,7 @@ export default function ProfilePage() {
                         : "border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300"
                     }`}
                   >
-                    58mm (Pocket Compact - 2 Inch)
+                    {ui("58mm (Pocket Compact - 2 Inch)")}
                   </button>
                 </div>
               </div>
@@ -280,7 +282,7 @@ export default function ProfilePage() {
               {/* Slip Language Layout */}
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                  Slip Elector Name Format:
+                  {ui("Slip Elector Name Format:")}
                 </label>
                 <div className="grid grid-cols-2 gap-3">
                   <button
@@ -292,7 +294,7 @@ export default function ProfilePage() {
                         : "border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300"
                     }`}
                   >
-                    Bilingual (English + मराठी)
+                    {ui("Bilingual (English + मराठी)")}
                   </button>
                   <button
                     type="button"
@@ -303,7 +305,7 @@ export default function ProfilePage() {
                         : "border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300"
                     }`}
                   >
-                    मराठी Only (Devanagari Priority)
+                    {ui("मराठी Only (Devanagari Priority)")}
                   </button>
                 </div>
               </div>
@@ -312,10 +314,10 @@ export default function ProfilePage() {
               <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700">
                 <div>
                   <div className="font-semibold text-slate-900 dark:text-white">
-                    Automatic Paper Cut Command
+                    {ui("Automatic Paper Cut Command")}
                   </div>
                   <div className="text-[11px] text-slate-500">
-                    Sends ESC/POS auto-cut sequence after each completed voter slip
+                    {ui("Sends ESC/POS auto-cut sequence after each completed voter slip")}
                   </div>
                 </div>
                 <input
@@ -334,10 +336,10 @@ export default function ProfilePage() {
               <Smartphone className="w-5 h-5 text-[#2087fe]" />
               <div>
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                  Device Hardware Binding & Telemetry (M11)
+                  {ui("Device Hardware Binding & Telemetry (M11)")}
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Cryptographic workstation binding and field geofence telemetry
+                  {ui("Cryptographic workstation binding and field geofence telemetry")}
                 </p>
               </div>
             </div>
@@ -345,39 +347,39 @@ export default function ProfilePage() {
             <div className="grid grid-cols-2 gap-3 text-xs">
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-700/60">
                 <span className="text-[10px] text-slate-400 font-bold uppercase block">
-                  Hardware Device UUID:
+                  {ui("Hardware Device UUID:")}
                 </span>
                 <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
-                  {user?.deviceUuid || "dev-pixel-7a-karyakarta-01"}
+                  {user?.deviceUuid || ui("dev-pixel-7a-karyakarta-01")}
                 </span>
               </div>
 
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-700/60">
                 <span className="text-[10px] text-slate-400 font-bold uppercase block">
-                  Security Protocol:
+                  {ui("Security Protocol:")}
                 </span>
                 <span className="font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1 mt-0.5">
                   <ShieldCheck className="w-3.5 h-3.5" />
-                  STQC Sovereign Verified
+                  {ui("STQC Sovereign Verified")}
                 </span>
               </div>
 
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-700/60">
                 <span className="text-[10px] text-slate-400 font-bold uppercase block">
-                  Candidate War Room Sync:
+                  {ui("Candidate War Room Sync:")}
                 </span>
                 <span className="font-semibold text-blue-600 dark:text-blue-400 flex items-center gap-1 mt-0.5">
                   <RefreshCw className="w-3 h-3" />
-                  Live Sync (Online)
+                  {ui("Live Sync (Online)")}
                 </span>
               </div>
 
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-700/60">
                 <span className="text-[10px] text-slate-400 font-bold uppercase block">
-                  Active Geofence:
+                  {ui("Active Geofence:")}
                 </span>
                 <span className="font-semibold text-slate-800 dark:text-slate-200">
-                  Kasba Peth Constituency Zone 4
+                  {ui("Kasba Peth Constituency Zone 4")}
                 </span>
               </div>
             </div>
@@ -390,7 +392,7 @@ export default function ProfilePage() {
               onClick={handleSaveSettings}
               className="px-6 py-2.5 rounded-xl text-xs font-bold text-white bg-[#2087fe] hover:bg-blue-600 shadow-md transition-transform active:scale-95"
             >
-              Save Preferences & Sync
+              {ui("Save Preferences & Sync")}
             </button>
           </div>
         </div>
@@ -402,21 +404,21 @@ export default function ProfilePage() {
           <div>
             <div className="flex items-center gap-2">
               <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-                Jurisdiction Authorization
+                {ui("Jurisdiction Authorization")}
               </span>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
-                Candidate Portal Specification
+                {ui("Candidate Portal Specification")}
               </span>
             </div>
             <h3 className="text-base font-extrabold text-slate-900 dark:text-white mt-0.5">
-              Scope &amp; Portal Roles Grid
+              {ui("Scope & Portal Roles Grid")}
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Assigned electoral roll jurisdictions, polling stations, and serial number quotas authorized by Candidate War Room.
+              {ui("Assigned electoral roll jurisdictions, polling stations, and serial number quotas authorized by Candidate War Room.")}
             </p>
           </div>
           <span className="text-xs font-mono font-semibold px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 w-fit">
-            ● 3 Polling Booths Scoped
+            {ui("● 3 Polling Booths Scoped")}
           </span>
         </div>
 
@@ -424,81 +426,81 @@ export default function ProfilePage() {
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-300 font-bold border-b border-slate-200 dark:border-slate-700 uppercase tracking-wider text-[11px]">
-                <th className="py-3 px-4">Role / Cadre</th>
-                <th className="py-3 px-4">Constituency</th>
-                <th className="py-3 px-4">Booth Number</th>
-                <th className="py-3 px-4">Serial Number Range</th>
-                <th className="py-3 px-4">Assigned Sector / Station</th>
-                <th className="py-3 px-4 text-center">Status</th>
+                <th className="py-3 px-4">{ui("Role / Cadre")}</th>
+                <th className="py-3 px-4">{ui("Constituency")}</th>
+                <th className="py-3 px-4">{ui("Booth Number")}</th>
+                <th className="py-3 px-4">{ui("Serial Number Range")}</th>
+                <th className="py-3 px-4">{ui("Assigned Sector / Station")}</th>
+                <th className="py-3 px-4 text-center">{ui("Status")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-300">
               <tr className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
                 <td className="py-3 px-4 font-semibold text-blue-700 dark:text-blue-400">
-                  <span className="block font-bold">Booth Karyakarta</span>
-                  <span className="text-[10px] text-slate-400">Door-to-Door &amp; Slip Delivery</span>
+                  <span className="block font-bold">{ui("Booth Karyakarta")}</span>
+                  <span className="text-[10px] text-slate-400">{ui("Door-to-Door & Slip Delivery")}</span>
                 </td>
                 <td className="py-3 px-4 font-medium">
-                  {user?.constituencyName || "215 - Kasba Peth Assembly"}
+                  {user?.constituencyName || ui("215 - Kasba Peth Assembly")}
                 </td>
                 <td className="py-3 px-4 font-mono font-bold text-slate-900 dark:text-white">
-                  Booth #101
+                  {ui("Booth #101")}
                 </td>
                 <td className="py-3 px-4 font-mono text-slate-800 dark:text-slate-200">
-                  001 to 450
+                  {ui("001 to 450")}
                 </td>
                 <td className="py-3 px-4">
-                  Navbharat High School, Ground Floor (Somwar Ali)
+                  {ui("Navbharat High School, Ground Floor (Somwar Ali)")}
                 </td>
                 <td className="py-3 px-4 text-center">
                   <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                    ACTIVE
+                    {ui("ACTIVE")}
                   </span>
                 </td>
               </tr>
               <tr className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
                 <td className="py-3 px-4 font-semibold text-blue-700 dark:text-blue-400">
-                  <span className="block font-bold">Booth Karyakarta</span>
-                  <span className="text-[10px] text-slate-400">Door-to-Door &amp; Slip Delivery</span>
+                  <span className="block font-bold">{ui("Booth Karyakarta")}</span>
+                  <span className="text-[10px] text-slate-400">{ui("Door-to-Door & Slip Delivery")}</span>
                 </td>
                 <td className="py-3 px-4 font-medium">
-                  {user?.constituencyName || "215 - Kasba Peth Assembly"}
+                  {user?.constituencyName || ui("215 - Kasba Peth Assembly")}
                 </td>
                 <td className="py-3 px-4 font-mono font-bold text-slate-900 dark:text-white">
-                  Booth #102
+                  {ui("Booth #102")}
                 </td>
                 <td className="py-3 px-4 font-mono text-slate-800 dark:text-slate-200">
-                  001 to 380
+                  {ui("001 to 380")}
                 </td>
                 <td className="py-3 px-4">
-                  Navbharat High School, First Floor (Ganesh Ali)
+                  {ui("Navbharat High School, First Floor (Ganesh Ali)")}
                 </td>
                 <td className="py-3 px-4 text-center">
                   <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                    ACTIVE
+                    {ui("ACTIVE")}
                   </span>
                 </td>
               </tr>
               <tr className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
                 <td className="py-3 px-4 font-semibold text-blue-700 dark:text-blue-400">
-                  <span className="block font-bold">Booth Karyakarta</span>
-                  <span className="text-[10px] text-slate-400">Door-to-Door &amp; Slip Delivery</span>
+                  <span className="block font-bold">{ui("Booth Karyakarta")}</span>
+                  <span className="text-[10px] text-slate-400">{ui("Door-to-Door & Slip Delivery")}</span>
                 </td>
                 <td className="py-3 px-4 font-medium">
-                  {user?.constituencyName || "215 - Kasba Peth Assembly"}
+                  {user?.constituencyName || ui("215 - Kasba Peth Assembly")}
                 </td>
                 <td className="py-3 px-4 font-mono font-bold text-slate-900 dark:text-white">
-                  Booth #103
+                  {ui("Booth #103")}
                 </td>
                 <td className="py-3 px-4 font-mono text-slate-800 dark:text-slate-200">
-                  001 to 410
+                  {ui("001 to 410")}
                 </td>
                 <td className="py-3 px-4">
-                  Saraswati Primary School, Hall B (Raviwar Peth)
+                  {ui("Saraswati Primary School, Hall B (Raviwar Peth)")}
                 </td>
                 <td className="py-3 px-4 text-center">
                   <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                    ACTIVE
+                    {ui("ACTIVE")}
                   </span>
                 </td>
               </tr>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -33,6 +34,7 @@ export function DistributorSidebar({
   onToggleCollapse: _onToggleCollapse,
   onCloseMobile,
 }: DistributorSidebarProps) {
+  const ui = useUiText("nav");
   const pathname = usePathname();
   const { distributor, logout, setMockAccount } = useDistributorAuth();
 
@@ -107,9 +109,9 @@ export function DistributorSidebar({
             href="/distributor/dashboard"
             onClick={onCloseMobile}
             className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 via-indigo-600 to-purple-600 flex items-center justify-center text-white shadow-lg shadow-indigo-500/20 font-black text-sm tracking-wide hover:scale-105 transition-transform"
-            title="INDIATA Distributor Console"
+            title={ui("INDIATA Distributor Console")}
           >
-            IN
+            {ui("IN")}
           </Link>
         </div>
       ) : (
@@ -121,20 +123,20 @@ export function DistributorSidebar({
               className="flex items-center gap-3 min-w-0 group"
             >
               <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 via-indigo-600 to-purple-600 flex items-center justify-center text-white shadow-lg shadow-indigo-500/20 font-black text-sm tracking-wide shrink-0">
-                IN
+                {ui("IN")}
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-1.5">
                   <span className="font-extrabold text-sm tracking-tight text-white leading-tight flex items-center gap-1.5">
-                    INDIATA
+                    {ui("INDIATA")}
                     <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" />
                   </span>
                   <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-500/20 text-[#2087FE] border border-blue-500/30">
-                    DIST
+                    {ui("DIST")}
                   </span>
                 </div>
                 <p className="text-[10px] font-bold bg-gradient-to-r from-amber-400 via-pink-400 to-cyan-400 bg-clip-text text-transparent tracking-wider uppercase truncate">
-                  Regional Partner Console
+                  {ui("Regional Partner Console")}
                 </p>
               </div>
             </Link>
@@ -198,7 +200,7 @@ export function DistributorSidebar({
           <div key={idx} className="space-y-1">
             {!collapsed && (
               <div className="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                {section.group}
+                {ui(section.group)}
               </div>
             )}
             <div className="space-y-0.5">
@@ -220,7 +222,7 @@ export function DistributorSidebar({
                             ? "bg-[#1D61E0] text-white shadow-md shadow-blue-500/20"
                             : "text-slate-400 hover:text-white hover:bg-[#1B2638]/60"
                         }`}
-                        title={item.label}
+                        title={ui(item.label)}
                       >
                         <Icon className="w-4 h-4 shrink-0" />
                         {/* Floating Tooltip */}
@@ -228,7 +230,7 @@ export function DistributorSidebar({
                           role="tooltip"
                           className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-3.5 z-50 whitespace-nowrap rounded-xl bg-[#0B101A] border border-[#29364A] text-white px-3 py-1.5 text-xs font-semibold shadow-xl opacity-0 transition-opacity duration-150 group-hover:opacity-100 flex items-center gap-2"
                         >
-                          <span>{item.label}</span>
+                          <span>{ui(item.label)}</span>
                           {item.badge && (
                             <span className="text-[10px] px-1.5 py-0.5 rounded font-bold bg-blue-500/20 text-[#2087FE] border border-blue-500/30">
                               {item.badge}
@@ -253,7 +255,7 @@ export function DistributorSidebar({
                     }`}
                   >
                     <Icon className={`w-4 h-4 shrink-0 ${isActive ? "text-white" : "text-slate-400"}`} />
-                    <span className="flex-1 truncate">{item.label}</span>
+                    <span className="flex-1 truncate">{ui(item.label)}</span>
                     {item.badge && (
                       <span
                         className={`text-[10px] font-medium px-1.5 py-0.5 rounded-full ${
@@ -280,7 +282,7 @@ export function DistributorSidebar({
             <button
               onClick={logout}
               className="w-10 h-10 rounded-xl flex items-center justify-center text-rose-400 hover:bg-rose-950/40 hover:text-rose-300 transition-colors"
-              title="Sign Out"
+              title={ui("Sign Out")}
             >
               <LogOut className="w-4 h-4" />
             </button>
@@ -288,7 +290,7 @@ export function DistributorSidebar({
               role="tooltip"
               className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-3.5 z-50 whitespace-nowrap rounded-xl bg-[#0B101A] border border-[#29364A] text-rose-300 px-3 py-1.5 text-xs font-semibold shadow-xl opacity-0 transition-opacity duration-150 group-hover:opacity-100"
             >
-              Sign Out
+              {ui("Sign Out")}
               <div className="absolute right-full top-1/2 -translate-y-1/2 border-4 border-transparent border-r-[#0B101A]" />
             </div>
           </div>
@@ -298,32 +300,32 @@ export function DistributorSidebar({
           <div className="p-2 rounded-lg bg-[#0B101A] border border-[#29364A]">
             <div className="flex items-center gap-1.5 text-[10px] font-bold text-blue-400 mb-1.5">
               <Sparkles className="w-3 h-3 text-[#2087FE]" />
-              <span>Test Status Simulator</span>
+              <span>{ui("Test Status Simulator")}</span>
             </div>
             <div className="grid grid-cols-2 gap-1 text-[10px]">
               <button
                 onClick={() => setMockAccount(DistributorStatus.ACTIVE)}
                 className="px-1.5 py-0.5 rounded bg-emerald-950/60 text-emerald-400 border border-emerald-800/60 font-medium hover:bg-emerald-900/60 transition"
               >
-                Active
+                {ui("Active")}
               </button>
               <button
                 onClick={() => setMockAccount(DistributorStatus.PENDING)}
                 className="px-1.5 py-0.5 rounded bg-amber-950/60 text-amber-400 border border-amber-800/60 font-medium hover:bg-amber-900/60 transition"
               >
-                Pending
+                {ui("Pending")}
               </button>
               <button
                 onClick={() => setMockAccount(DistributorStatus.SUSPENDED)}
                 className="px-1.5 py-0.5 rounded bg-rose-950/60 text-rose-400 border border-rose-800/60 font-medium hover:bg-rose-900/60 transition"
               >
-                Suspended
+                {ui("Suspended")}
               </button>
               <button
                 onClick={() => setMockAccount(DistributorStatus.REJECTED)}
                 className="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 font-medium hover:bg-slate-700 transition"
               >
-                Rejected
+                {ui("Rejected")}
               </button>
             </div>
           </div>
@@ -333,7 +335,7 @@ export function DistributorSidebar({
             className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-rose-400 hover:bg-rose-950/40 transition-colors"
           >
             <LogOut className="w-4 h-4" />
-            <span>Sign Out</span>
+            <span>{ui("Sign Out")}</span>
           </button>
         </div>
       )}

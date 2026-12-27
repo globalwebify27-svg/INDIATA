@@ -1,3 +1,4 @@
+import { StorageService } from "../storage/storage.service";
 import {
   BadRequestException,
   ConflictException,
@@ -22,6 +23,7 @@ import {
   OrganizationStatus,
   PayoutStatus,
   PlanType,
+  Prisma,
   Role,
   UserStatus,
 } from "@prisma/client";
@@ -1301,27 +1303,39 @@ export class SuperAdminService {
   async addCandidate(actorUserId: string, body: Record<string, any>) {
     const candidateName = String(body.name || body.nameEnglish || "New Candidate").trim();
     const nativeName = String(body.marathiName || body.nameNative || candidateName).trim();
-    const nativeLanguage = String(body.nativeLanguage || "mr").trim();
+    const nativeLanguage = String(body.nativeLanguage || "mr").trim().slice(0, 16);
     const constituency = String(
       body.geography || body.constituencyName || `${candidateName} Constituency`,
-    ).trim();
+    )
+      .trim()
+      .slice(0, 150);
+    const state = String(body.state || "Maharashtra").trim().slice(0, 50);
+    const district = String(body.district || "Pune").trim().slice(0, 100);
+    const orgName = `${candidateName} War Room`.slice(0, 150);
+
     const slugBase = candidateName
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "");
+      .replace(/^-|-$/g, "")
+      .slice(0, 90);
     const slug = `${slugBase || "cand"}-${randomUUID().slice(0, 5)}`;
 
     const requestedUsername = String(body.username || "")
       .trim()
       .toLowerCase()
       .replace(/[^a-z0-9_.-]/g, "_");
-    const username = requestedUsername || `${slugBase.replace(/-/g, "_") || "cand"}_${randomUUID().slice(0, 4)}`;
+    const username = (
+      requestedUsername || `${slugBase.replace(/-/g, "_") || "cand"}_${randomUUID().slice(0, 4)}`
+    ).slice(0, 64);
 
-    const email =
-      String(body.email || "").trim().toLowerCase() || `${slug}@candidate.indiata.in`;
-    const phone =
-      String(body.phone || "").trim() ||
-      `+9199${Math.floor(10000000 + Math.random() * 89999999)}`;
+    const email = (
+      String(body.email || "").trim().toLowerCase() || `${slug}@candidate.indiata.in`
+    ).slice(0, 120);
+    const phone = String(body.phone || "").trim() || `+9199${Math.floor(10000000 + Math.random() * 89999999)}`;
+
+    if (phone.length > 20) {
+      throw new BadRequestException("Phone number must be 20 characters or fewer.");
+    }
 
     const existingConflict = await this.prisma.user.findFirst({
       where: {
@@ -1334,14 +1348,29 @@ export class SuperAdminService {
       select: { email: true, phone: true, username: true },
     });
     if (existingConflict) {
-      if (existingConflict.email === email) {
+      if (existingConflict.email?.toLowerCase() === email) {
         throw new ConflictException(`A user with email '${email}' already exists.`);
       }
       if (existingConflict.phone === phone) {
         throw new ConflictException(`A user with phone '${phone}' already exists.`);
       }
-      if (existingConflict.username === username) {
+      if (existingConflict.username?.toLowerCase() === username) {
         throw new ConflictException(`Username '${username}' is already taken.`);
+      }
+      throw new ConflictException("A user with the same email, phone, or username already exists.");
+    }
+
+    const distributorId =
+      typeof body.distributorId === "string" && body.distributorId.trim()
+        ? body.distributorId.trim()
+        : null;
+    if (distributorId) {
+      const distExists = await this.prisma.distributor.findUnique({
+        where: { id: distributorId },
+        select: { id: true },
+      });
+      if (!distExists) {
+        throw new BadRequestException(`Distributor '${distributorId}' was not found.`);
       }
     }
 
@@ -1371,123 +1400,162 @@ export class SuperAdminService {
       ? body.defaultKaryakartaPermissions.map(String).filter((c) => validKaryakartaCodes.has(c))
       : [];
 
-    const createdOrg = await this.prisma.$transaction(async (tx) => {
-      const org = await tx.organization.create({
-        data: {
-          name: `${candidateName} War Room`,
-          slug,
-          state: String(body.state || "Maharashtra"),
-          district: String(body.district || "Pune"),
-          constituencyName: constituency,
-          electionType: toDbElectionType(body.electionType),
-          status: OrganizationStatus.ACTIVE,
-          planType,
-          hasAiMode,
-          aiSeatsLimit,
-          distributorId: body.distributorId || null,
-          karyakartaUniqueKey: randomUUID().replace(/-/g, "").slice(0, 6).toUpperCase(),
-          karyakartaReactivationKey: String(Math.floor(100000 + Math.random() * 900000)),
-        },
-      });
-
-      const candidateUser = await tx.user.create({
-        data: {
-          name: candidateName,
-          username,
-          email,
-          phone,
-          passwordHash,
-          role: Role.CANDIDATE_ADMIN,
-          status: UserStatus.ACTIVE,
-          organizationId: org.id,
-          hasAiSeat: hasAiMode,
-        },
-      });
-
-      const candidateRole = await tx.roleDefinition.findUnique({
+    const [candidateRole, candidatePortal] = await Promise.all([
+      this.prisma.roleDefinition.findUnique({
         where: { code: "CANDIDATE_ADMIN" },
-      });
-      if (candidateRole) {
-        await tx.userRole.create({
-          data: { userId: candidateUser.id, roleId: candidateRole.id },
-        });
-      }
-
-      const candidatePortal = await tx.portal.findUnique({
+      }),
+      this.prisma.portal.findUnique({
         where: { key: "CANDIDATE_WAR_ROOM" },
-      });
-      if (candidatePortal) {
-        await tx.portalAssignment.create({
-          data: {
-            userId: candidateUser.id,
-            portalId: candidatePortal.id,
-            isDefault: true,
-          },
-        });
+      }),
+    ]);
+
+    let createdOrg;
+    try {
+      createdOrg = await this.prisma.$transaction(
+        async (tx) => {
+          let karyakartaUniqueKey = randomUUID().replace(/-/g, "").slice(0, 6).toUpperCase();
+          let karyakartaReactivationKey = String(Math.floor(100000 + Math.random() * 900000));
+          const keyCollision = await tx.organization.findFirst({
+            where: {
+              OR: [{ karyakartaUniqueKey }, { karyakartaReactivationKey }],
+            },
+            select: { id: true },
+          });
+          if (keyCollision) {
+            karyakartaUniqueKey = randomUUID().replace(/-/g, "").slice(0, 8).toUpperCase();
+            karyakartaReactivationKey = String(Math.floor(10000000 + Math.random() * 90000000));
+          }
+
+          const org = await tx.organization.create({
+            data: {
+              name: orgName,
+              slug,
+              state,
+              district,
+              constituencyName: constituency,
+              electionType: toDbElectionType(body.electionType),
+              status: OrganizationStatus.ACTIVE,
+              planType,
+              hasAiMode,
+              aiSeatsLimit,
+              distributorId,
+              karyakartaUniqueKey,
+              karyakartaReactivationKey,
+            },
+          });
+
+          const candidateUser = await tx.user.create({
+            data: {
+              name: candidateName.slice(0, 150),
+              username,
+              email,
+              phone,
+              passwordHash,
+              role: Role.CANDIDATE_ADMIN,
+              status: UserStatus.ACTIVE,
+              organizationId: org.id,
+              hasAiSeat: hasAiMode,
+            },
+          });
+
+          if (candidateRole) {
+            await tx.userRole.create({
+              data: { userId: candidateUser.id, roleId: candidateRole.id },
+            });
+          }
+
+          if (candidatePortal) {
+            await tx.portalAssignment.create({
+              data: {
+                userId: candidateUser.id,
+                portalId: candidatePortal.id,
+                isDefault: true,
+              },
+            });
+          }
+
+          const settingsPayload = {
+            configVersion: 1,
+            nativeLanguage,
+            candidateNameEn: candidateName,
+            candidateNameNative: nativeName,
+            candidateType: String(body.candidateType || "Single Contestant"),
+            partyNameEn: String(body.party || body.partyEnglish || "Independent"),
+            partyNameNative: String(body.partyMarathi || body.partyNative || ""),
+            votingSymbol: String(body.symbol || body.votingSymbol || "Official"),
+            primaryWhatsAppPhone: phone,
+            officialEmail: email,
+            electionType: toDbElectionType(body.electionType),
+            electionName: String(body.electionName || `${constituency} Election`),
+            electionYear: String(body.electionYear || "2026"),
+            electionProject: String(body.electionProject || ""),
+            constituencyGeography: constituency,
+            geographyDetails: body.geographyDetails || {},
+            supportHelplinePhone: String(whiteLabel.supportNumber || body.supportNumber || "+91 98765 43210"),
+            facebookUrl: String(whiteLabel.facebookUrl || body.facebookUrl || ""),
+            instagramUrl: String(whiteLabel.instagramUrl || body.instagramUrl || ""),
+            mobileApkConfig: {
+              applicationName: String(whiteLabel.appTitle || body.appName || `${candidateName} Connect`),
+              theme: "Blue",
+              accountType: body.accountType === "Demo" ? "DEMO" : "SALE",
+              electionProject: String(body.electionProject || `${district || "Pune"} Election`),
+              pdfExcelImport: Boolean(whiteLabel.pdfExcelImport ?? body.pdfAccess ?? true),
+              allowImage: Boolean(whiteLabel.allowImage ?? body.imageAccess ?? true),
+              buildApkChecked: Boolean(whiteLabel.buildApk ?? body.apkAccess ?? false),
+              lastBuildStatus: "IDLE",
+            },
+            mobileImageAssets: {
+              splashScreenUrl: String(whiteLabel.splashScreenUrl || body.splashScreenUrl || ""),
+              appIconUrl: String(whiteLabel.appIconUrl || body.appIconUrl || ""),
+              whatsappSplashUrl: String(whiteLabel.whatsappSplashUrl || body.whatsappSplashUrl || ""),
+              printerSplashBwUrl: String(whiteLabel.printerSplashBwUrl || body.printerSplashBwUrl || ""),
+            },
+            featureEntitlements: {
+              ...entitlements,
+              aiMode: {
+                ...entitlements.aiMode,
+                enabled: hasAiMode,
+              },
+            },
+            defaultKaryakartaPermissions,
+          };
+
+          await tx.portalProfileSettings.upsert({
+            where: { organizationId: org.id },
+            create: {
+              organizationId: org.id,
+              configVersion: 1,
+              settingsJson: JSON.stringify(settingsPayload),
+              updatedBy: "Super Admin",
+            },
+            update: {
+              settingsJson: JSON.stringify(settingsPayload),
+              updatedBy: "Super Admin",
+            },
+          });
+
+          return org;
+        },
+        { maxWait: 10000, timeout: 20000 },
+      );
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError) {
+        if (error.code === "P2002") {
+          throw new ConflictException(
+            "A candidate with this email, phone, username, or workspace key already exists.",
+          );
+        }
+        if (error.code === "P2000") {
+          throw new BadRequestException(
+            "One or more candidate fields exceed the maximum allowed length.",
+          );
+        }
+        if (error.code === "P2003") {
+          throw new BadRequestException("Invalid reference provided while onboarding candidate.");
+        }
       }
-
-      const settingsPayload = {
-        configVersion: 1,
-        nativeLanguage,
-        candidateNameEn: candidateName,
-        candidateNameNative: nativeName,
-        candidateType: String(body.candidateType || "Single Contestant"),
-        partyNameEn: String(body.party || body.partyEnglish || "Independent"),
-        partyNameNative: String(body.partyMarathi || body.partyNative || ""),
-        votingSymbol: String(body.symbol || body.votingSymbol || "Official"),
-        primaryWhatsAppPhone: phone,
-        officialEmail: email,
-        electionType: toDbElectionType(body.electionType),
-        electionName: String(body.electionName || `${constituency} Election`),
-        electionYear: String(body.electionYear || "2026"),
-        electionProject: String(body.electionProject || ""),
-        constituencyGeography: constituency,
-        geographyDetails: body.geographyDetails || {},
-        supportHelplinePhone: String(whiteLabel.supportNumber || body.supportNumber || "+91 98765 43210"),
-        facebookUrl: String(whiteLabel.facebookUrl || body.facebookUrl || ""),
-        instagramUrl: String(whiteLabel.instagramUrl || body.instagramUrl || ""),
-        mobileApkConfig: {
-          applicationName: String(whiteLabel.appTitle || body.appName || `${candidateName} Connect`),
-          theme: "Blue",
-          accountType: body.accountType === "Demo" ? "DEMO" : "SALE",
-          electionProject: String(body.electionProject || `${body.district || "Pune"} Election`),
-          pdfExcelImport: Boolean(whiteLabel.pdfExcelImport ?? body.pdfAccess ?? true),
-          allowImage: Boolean(whiteLabel.allowImage ?? body.imageAccess ?? true),
-          buildApkChecked: Boolean(whiteLabel.buildApk ?? body.apkAccess ?? false),
-          lastBuildStatus: "IDLE",
-        },
-        mobileImageAssets: {
-          splashScreenUrl: String(whiteLabel.splashScreenUrl || body.splashScreenUrl || ""),
-          appIconUrl: String(whiteLabel.appIconUrl || body.appIconUrl || ""),
-          whatsappSplashUrl: String(whiteLabel.whatsappSplashUrl || body.whatsappSplashUrl || ""),
-          printerSplashBwUrl: String(whiteLabel.printerSplashBwUrl || body.printerSplashBwUrl || ""),
-        },
-        featureEntitlements: {
-          ...entitlements,
-          aiMode: {
-            ...entitlements.aiMode,
-            enabled: hasAiMode,
-          },
-        },
-        defaultKaryakartaPermissions,
-      };
-
-      await tx.portalProfileSettings.upsert({
-        where: { organizationId: org.id },
-        create: {
-          organizationId: org.id,
-          configVersion: 1,
-          settingsJson: JSON.stringify(settingsPayload),
-          updatedBy: "Super Admin",
-        },
-        update: {
-          settingsJson: JSON.stringify(settingsPayload),
-          updatedBy: "Super Admin",
-        },
-      });
-
-      return org;
-    });
+      throw error;
+    }
 
     const exposeTempPassword = !hasExplicitPassword && isNonProductionEnv();
     if (exposeTempPassword) {
@@ -2112,7 +2180,10 @@ export class SuperAdminService {
       panCard: dist.panCardUrl,
       cancelledCheque: dist.cancelledChequeUrl,
     };
-    const resolved = resolvePrivateKycFilePath(keyMap[docType]);
+    const key = keyMap[docType];
+    const storage = new StorageService();
+    if (key?.startsWith(storage.folder(`distributors/${distributorId}/kyc`) + "/")) return key;
+    const resolved = resolvePrivateKycFilePath(key, distributorId);
     if (!resolved) {
       throw new NotFoundException("Requested KYC document file is unavailable.");
     }
@@ -2124,7 +2195,9 @@ export class SuperAdminService {
     docType: "aadhaarFront" | "aadhaarBack" | "panCard" | "cancelledCheque",
   ) {
     const filePath = await this.getDistributorKycFile(distributorId, docType);
-    const buffer = readFileSync(filePath);
+    const storage = new StorageService();
+    const scope = `distributors/${distributorId}/kyc`;
+    const buffer = filePath.startsWith(storage.folder(scope) + "/") ? await storage.privateContent(scope, filePath) : readFileSync(filePath);
     const ext = extname(filePath).toLowerCase();
     const mimeType =
       ext === ".pdf"

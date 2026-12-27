@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState, useMemo } from "react";
 import {
   Plus,
@@ -40,6 +41,7 @@ export function CandidateTableView({
   onAddCandidate,
   onUpdateCandidateStatus,
 }: CandidateTableViewProps) {
+  const ui = useUiText("superadmin");
   const { toast } = useToast();
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedElectionType, setSelectedElectionType] = useState<string>("ALL");
@@ -84,7 +86,7 @@ export function CandidateTableView({
   };
 
   const handleExportCSV = () => {
-    toast(`Exporting ${filteredCandidates.length} candidate tenant records to CSV.`, "info");
+    toast(ui("Exporting") + " " + String(filteredCandidates.length) + " " + ui("candidate tenant records to CSV."), "info");
   };
 
   return (
@@ -93,42 +95,42 @@ export function CandidateTableView({
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
         <div className="p-4 rounded-xl border border-slate-200 dark:border-[#0e3554] bg-white dark:bg-[#062237] shadow-xs">
           <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-[#94A3B8]">
-            Total Candidates
+            {ui("Total Candidates")}
           </div>
           <div className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-[#F5F6F6] mt-1">
             {candidates.length}
           </div>
-          <div className="text-[11px] text-slate-400 dark:text-[#94A3B8] mt-0.5">Across 4 election tiers</div>
+          <div className="text-[11px] text-slate-400 dark:text-[#94A3B8] mt-0.5">{ui("Across 4 election tiers")}</div>
         </div>
 
         <div className="p-4 rounded-xl border border-slate-200 dark:border-[#0e3554] bg-white dark:bg-[#062237] shadow-xs">
           <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-[#94A3B8]">
-            Active War Rooms
+            {ui("Active War Rooms")}
           </div>
           <div className="text-xl sm:text-2xl font-bold text-emerald-600 dark:text-[#01C588] mt-1">
             {candidates.filter((c) => c.status === "Active").length}
           </div>
-          <div className="text-[11px] text-slate-400 dark:text-[#94A3B8] mt-0.5">Live operational tenants</div>
+          <div className="text-[11px] text-slate-400 dark:text-[#94A3B8] mt-0.5">{ui("Live operational tenants")}</div>
         </div>
 
         <div className="p-4 rounded-xl border border-slate-200 dark:border-[#0e3554] bg-white dark:bg-[#062237] shadow-xs">
           <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-[#94A3B8]">
-            Field Cadre Deployed
+            {ui("Field Cadre Deployed")}
           </div>
           <div className="text-xl sm:text-2xl font-bold text-sky-600 dark:text-[#0D79FD] mt-1">
             {candidates.reduce((acc, c) => acc + c.usersUsed, 0)}
           </div>
-          <div className="text-[11px] text-slate-400 dark:text-[#94A3B8] mt-0.5">Karyakartas on ground</div>
+          <div className="text-[11px] text-slate-400 dark:text-[#94A3B8] mt-0.5">{ui("Karyakartas on ground")}</div>
         </div>
 
         <div className="p-4 rounded-xl border border-slate-200 dark:border-[#0e3554] bg-white dark:bg-[#062237] shadow-xs">
           <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-[#94A3B8]">
-            Service Enquiries
+            {ui("Service Enquiries")}
           </div>
           <div className="text-xl sm:text-2xl font-bold text-amber-600 dark:text-[#F48637] mt-1">
             {candidates.reduce((acc, c) => acc + c.pendingEnquiries, 0)}
           </div>
-          <div className="text-[11px] text-slate-400 dark:text-[#94A3B8] mt-0.5">Recharges & hardware</div>
+          <div className="text-[11px] text-slate-400 dark:text-[#94A3B8] mt-0.5">{ui("Recharges & hardware")}</div>
         </div>
       </div>
 
@@ -142,7 +144,7 @@ export function CandidateTableView({
               setSearchTerm(val);
               setCurrentPage(1);
             }}
-            placeholder="Search candidate, party, constituency..."
+            placeholder={ui("Search candidate, party, constituency...")}
             className="w-full sm:w-64"
           />
 
@@ -187,7 +189,7 @@ export function CandidateTableView({
             onClick={handleExportCSV}
             leftIcon={<Download className="w-3.5 h-3.5" />}
           >
-            Export
+            {ui("Export")}
           </Button>
 
           <Button
@@ -196,7 +198,7 @@ export function CandidateTableView({
             onClick={() => setIsAddDialogOpen(true)}
             leftIcon={<Plus className="w-3.5 h-3.5" />}
           >
-            Add Candidate
+            {ui("Add Candidate")}
           </Button>
         </div>
       </div>
@@ -204,8 +206,8 @@ export function CandidateTableView({
       {/* Main Table */}
       {filteredCandidates.length === 0 ? (
         <EmptyState
-          title="No candidates match your criteria"
-          description="Try adjusting your search keywords, election type filter, or status selection."
+          title={ui("No candidates match your criteria")}
+          description={ui("Try adjusting your search keywords, election type filter, or status selection.")}
           actionLabel="Reset All Filters"
           onAction={() => {
             setSearchTerm("");
@@ -219,12 +221,12 @@ export function CandidateTableView({
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Candidate Identity</TableHead>
-                <TableHead>Scope & Party</TableHead>
-                <TableHead>Field Quota</TableHead>
-                <TableHead>Account Tier</TableHead>
-                <TableHead>Tenant Status</TableHead>
-                <TableHead className="text-right">Action</TableHead>
+                <TableHead>{ui("Candidate Identity")}</TableHead>
+                <TableHead>{ui("Scope & Party")}</TableHead>
+                <TableHead>{ui("Field Quota")}</TableHead>
+                <TableHead>{ui("Account Tier")}</TableHead>
+                <TableHead>{ui("Tenant Status")}</TableHead>
+                <TableHead className="text-right">{ui("Action")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -244,7 +246,7 @@ export function CandidateTableView({
                           </span>
                         </div>
                         <div className="text-xs text-slate-500 dark:text-[#94A3B8]">
-                          {cand.marathiName} &bull; {cand.phone}
+                          {cand.marathiName} {ui("•")} {cand.phone}
                         </div>
                       </div>
                     </div>
@@ -257,7 +259,7 @@ export function CandidateTableView({
                     </div>
                     <div className="text-[11px] text-slate-500 dark:text-[#94A3B8] flex items-center gap-1">
                       <span>{cand.party}</span>
-                      <span>&bull;</span>
+                      <span>{ui("•")}</span>
                       <span className="text-slate-400 dark:text-[#94A3B8]">{cand.electionType}</span>
                     </div>
                   </TableCell>
@@ -266,7 +268,7 @@ export function CandidateTableView({
                   <TableCell>
                     <div className="flex items-center justify-between text-xs text-slate-700 dark:text-[#F5F6F6] mb-1 max-w-[140px]">
                       <span>
-                        {cand.usersUsed} / {cand.usersAllowed} workers
+                        {cand.usersUsed} / {cand.usersAllowed} {ui("workers")}
                       </span>
                     </div>
                     <div className="w-32 bg-slate-100 dark:bg-[#072439] rounded-full h-1.5 overflow-hidden">
@@ -282,7 +284,7 @@ export function CandidateTableView({
                     </div>
                     {cand.aiAccess && (
                       <span className="inline-flex items-center gap-1 text-[10px] text-emerald-600 dark:text-[#01C588] font-medium mt-1">
-                        <Sparkles className="w-2.5 h-2.5" /> AI Mode ({cand.aiSeats} seats)
+                        <Sparkles className="w-2.5 h-2.5" /> {ui("AI Mode (")}{cand.aiSeats} {ui("seats)")}
                       </span>
                     )}
                   </TableCell>
@@ -290,7 +292,7 @@ export function CandidateTableView({
                   {/* Account Tier */}
                   <TableCell>
                     <Badge variant={cand.accountType === "Sale" ? "info" : "purple"}>
-                      {cand.accountType === "Sale" ? "Permanent Sale" : "5-Day Demo"}
+                      {cand.accountType === "Sale" ? ui("Permanent Sale") : ui("5-Day Demo")}
                     </Badge>
                   </TableCell>
 
@@ -318,7 +320,7 @@ export function CandidateTableView({
                       onClick={() => handleOpenDetail(cand)}
                       leftIcon={<Eye className="w-3 h-3" />}
                     >
-                      View
+                      {ui("View")}
                     </Button>
                   </TableCell>
                 </TableRow>
@@ -351,7 +353,7 @@ export function CandidateTableView({
         }}
         onStatusChange={(id, newStatus) => {
           onUpdateCandidateStatus(id, newStatus);
-          toast(`Candidate ${id} status updated to "${newStatus}".`, "info");
+          toast(ui("Candidate") + " " + String(id) + " " + ui("status updated to \"") + String(newStatus) + "\".", "info");
         }}
       />
 

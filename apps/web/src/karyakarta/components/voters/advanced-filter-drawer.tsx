@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState } from "react";
 import {
   X,
@@ -130,6 +131,7 @@ export function AdvancedFilterDrawer({
     { id: "KAR-2026-108", name: "Pooja Jadhav (#108)" },
   ],
 }: AdvancedFilterDrawerProps) {
+  const ui = useUiText("karyakarta");
   const [openGroups, setOpenGroups] = useState<Record<number, boolean>>({
     1: true,
     2: true,
@@ -245,15 +247,15 @@ export function AdvancedFilterDrawer({
             </div>
             <div>
               <h2 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
-                <span>Advanced Voter Search &amp; Filter</span>
+                <span>{ui("Advanced Voter Search & Filter")}</span>
                 {totalActive > 0 && (
                   <span className="px-2 py-0.5 rounded-full bg-[#2087FE] text-white text-[10px] font-bold">
-                    {totalActive} Active
+                    {totalActive} {ui("Active")}
                   </span>
                 )}
               </h2>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                7-Group multi-attribute query builder
+                {ui("7-Group multi-attribute query builder")}
               </p>
             </div>
           </div>
@@ -264,14 +266,14 @@ export function AdvancedFilterDrawer({
               onClick={expandAll}
               className="px-2 py-1 text-[10px] font-semibold text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded-lg cursor-pointer"
             >
-              Expand All
+              {ui("Expand All")}
             </button>
             <button
               type="button"
               onClick={collapseAll}
               className="px-2 py-1 text-[10px] font-semibold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg cursor-pointer"
             >
-              Collapse All
+              {ui("Collapse All")}
             </button>
             <button
               type="button"
@@ -290,7 +292,7 @@ export function AdvancedFilterDrawer({
           {/* ============================================================== */}
           <GroupSection
             index={1}
-            title="Electoral Roll & Booth Identification"
+            title={ui("Electoral Roll & Booth Identification")}
             icon={<MapPin className="w-3.5 h-3.5 text-blue-500" />}
             activeCount={g1Count}
             isOpen={Boolean(openGroups[1])}
@@ -299,11 +301,11 @@ export function AdvancedFilterDrawer({
             <div className="space-y-3">
               <div>
                 <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                  Keyword Search (Name English/Marathi, Relative, EPIC ID)
+                  {ui("Keyword Search (Name English/Marathi, Relative, EPIC ID)")}
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. Rajesh Verma, राजेश, MH34089211..."
+                  placeholder={ui("e.g. Rajesh Verma, राजेश, MH34089211...")}
                   value={filters.searchQuery}
                   onChange={(e) => update({ searchQuery: e.target.value })}
                   className="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
@@ -313,22 +315,22 @@ export function AdvancedFilterDrawer({
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                    Assembly Segment
+                    {ui("Assembly Segment")}
                   </label>
                   <select
                     value={filters.assemblySegment || "all"}
                     onChange={(e) => update({ assemblySegment: e.target.value })}
                     className="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
                   >
-                    <option value="all">All Segments</option>
-                    <option value="215 - Kasba Peth">215 - Kasba Peth</option>
-                    <option value="214 - Kothrud">214 - Kothrud</option>
+                    <option value="all">{ui("All Segments")}</option>
+                    <option value="215 - Kasba Peth">{ui("215 - Kasba Peth")}</option>
+                    <option value="214 - Kothrud">{ui("214 - Kothrud")}</option>
                   </select>
                 </div>
 
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                    Roll Verification Status
+                    {ui("Roll Verification Status")}
                   </label>
                   <select
                     value={filters.rollVerificationStatus || "all"}
@@ -339,10 +341,10 @@ export function AdvancedFilterDrawer({
                     }
                     className="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
                   >
-                    <option value="all">All Statuses</option>
-                    <option value="FINAL_VERIFIED">Final Roll Verified</option>
-                    <option value="CORRECTION_PENDING">Correction Pending</option>
-                    <option value="DELETED_SHIFTED">Deleted / Shifted</option>
+                    <option value="all">{ui("All Statuses")}</option>
+                    <option value="FINAL_VERIFIED">{ui("Final Roll Verified")}</option>
+                    <option value="CORRECTION_PENDING">{ui("Correction Pending")}</option>
+                    <option value="DELETED_SHIFTED">{ui("Deleted / Shifted")}</option>
                   </select>
                 </div>
               </div>
@@ -350,7 +352,7 @@ export function AdvancedFilterDrawer({
               {/* Prabhaag / Ward Multi-Select */}
               <div>
                 <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                  Prabhaag / Ward (Multi-Select)
+                  {ui("Prabhaag / Ward (Multi-Select)")}
                 </label>
                 <div className="flex flex-wrap gap-1.5">
                   {prabhaagChoices.map((pr) => {
@@ -378,7 +380,7 @@ export function AdvancedFilterDrawer({
               {/* Assigned Booth Multi-Select */}
               <div>
                 <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                  Assigned Booth / Part Number (Multi-Select)
+                  {ui("Assigned Booth / Part Number (Multi-Select)")}
                 </label>
                 <div className="flex flex-wrap gap-1.5">
                   {booths.map((b) => {
@@ -401,7 +403,7 @@ export function AdvancedFilterDrawer({
                             : "bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700"
                         }`}
                       >
-                        Booth {b.boothNumber}
+                        {ui("Booth")} {b.boothNumber}
                       </button>
                     );
                   })}
@@ -412,12 +414,12 @@ export function AdvancedFilterDrawer({
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                    Serial Number Range
+                    {ui("Serial Number Range")}
                   </label>
                   <div className="flex items-center gap-1.5">
                     <input
                       type="number"
-                      placeholder="From #"
+                      placeholder={ui("From #")}
                       value={filters.serialFrom || ""}
                       onChange={(e) => update({ serialFrom: e.target.value })}
                       className="w-1/2 p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-mono"
@@ -425,7 +427,7 @@ export function AdvancedFilterDrawer({
                     <span className="text-slate-400">–</span>
                     <input
                       type="number"
-                      placeholder="To #"
+                      placeholder={ui("To #")}
                       value={filters.serialTo || ""}
                       onChange={(e) => update({ serialTo: e.target.value })}
                       className="w-1/2 p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-mono"
@@ -435,11 +437,11 @@ export function AdvancedFilterDrawer({
 
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                    House / Flat No. &amp; Address
+                    {ui("House / Flat No. & Address")}
                   </label>
                   <input
                     type="text"
-                    placeholder="e.g. Flat 402, Shaniwar Peth"
+                    placeholder={ui("e.g. Flat 402, Shaniwar Peth")}
                     value={filters.addressQuery ?? filters.houseNo ?? ""}
                     onChange={(e) => update({ addressQuery: e.target.value, houseNo: e.target.value })}
                     className="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
@@ -454,7 +456,7 @@ export function AdvancedFilterDrawer({
           {/* ============================================================== */}
           <GroupSection
             index={2}
-            title="Political Sentiment & Priority Flags"
+            title={ui("Political Sentiment & Priority Flags")}
             icon={<Crown className="w-3.5 h-3.5 text-amber-500" />}
             activeCount={g2Count}
             isOpen={Boolean(openGroups[2])}
@@ -464,7 +466,7 @@ export function AdvancedFilterDrawer({
               {/* 5-Point Spectrum Multi-Select */}
               <div>
                 <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
-                  Political Leaning (5-Point Spectrum — Multi-Select)
+                  {ui("Political Leaning (5-Point Spectrum — Multi-Select)")}
                 </label>
                 <div className="grid grid-cols-2 gap-1.5">
                   {SPECTRUM_ORDER.map((cls) => {
@@ -506,7 +508,7 @@ export function AdvancedFilterDrawer({
                         : "bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700"
                     }`}
                   >
-                    Unclassified / Pending
+                    {ui("Unclassified / Pending")}
                   </button>
                 </div>
               </div>
@@ -515,7 +517,7 @@ export function AdvancedFilterDrawer({
               <div className="grid grid-cols-3 gap-2">
                 <div className="col-span-2">
                   <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                    Kutumb Pramukh (Family Head)
+                    {ui("Kutumb Pramukh (Family Head)")}
                   </label>
                   <div className="grid grid-cols-3 gap-1">
                     {[
@@ -537,14 +539,14 @@ export function AdvancedFilterDrawer({
                             : "bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700"
                         }`}
                       >
-                        {opt.label}
+                        {ui(opt.label)}
                       </button>
                     ))}
                   </div>
                 </div>
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                    Min Family Votes
+                    {ui("Min Family Votes")}
                   </label>
                   <input
                     type="number"
@@ -560,7 +562,7 @@ export function AdvancedFilterDrawer({
               {/* Quick Flags */}
               <div>
                 <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                  Quick Profile Flags
+                  {ui("Quick Profile Flags")}
                 </label>
                 <div className="flex flex-wrap gap-1.5">
                   <button
@@ -575,7 +577,7 @@ export function AdvancedFilterDrawer({
                     }`}
                   >
                     <Star className="w-3 h-3" />
-                    <span>Starred / Priority</span>
+                    <span>{ui("Starred / Priority")}</span>
                   </button>
                   <button
                     type="button"
@@ -589,7 +591,7 @@ export function AdvancedFilterDrawer({
                     }`}
                   >
                     <CheckCircle2 className="w-3 h-3" />
-                    <span>Verified Check</span>
+                    <span>{ui("Verified Check")}</span>
                   </button>
                   <button
                     type="button"
@@ -602,7 +604,7 @@ export function AdvancedFilterDrawer({
                         : "bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700"
                     }`}
                   >
-                    Favorited
+                    {ui("Favorited")}
                   </button>
                 </div>
               </div>
@@ -611,7 +613,7 @@ export function AdvancedFilterDrawer({
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                    Field Survey Status
+                    {ui("Field Survey Status")}
                   </label>
                   <select
                     value={
@@ -636,22 +638,22 @@ export function AdvancedFilterDrawer({
                     }}
                     className="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
                   >
-                    <option value="all">All Voters</option>
-                    <option value="completed">Survey Completed</option>
-                    <option value="pending">Survey Pending</option>
+                    <option value="all">{ui("All Voters")}</option>
+                    <option value="completed">{ui("Survey Completed")}</option>
+                    <option value="pending">{ui("Survey Pending")}</option>
                   </select>
                 </div>
 
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                    Surveyor (Karyakarta)
+                    {ui("Surveyor (Karyakarta)")}
                   </label>
                   <select
                     value={filters.surveyorId || ""}
                     onChange={(e) => update({ surveyorId: e.target.value })}
                     className="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
                   >
-                    <option value="">All Surveyors</option>
+                    <option value="">{ui("All Surveyors")}</option>
                     {surveyorOptions.map((s) => (
                       <option key={s.id} value={s.id}>
                         {s.name}
@@ -664,7 +666,7 @@ export function AdvancedFilterDrawer({
               {/* Confidence / Support Score */}
               <div>
                 <div className="flex items-center justify-between text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                  <span>Confidence / Support Score</span>
+                  <span>{ui("Confidence / Support Score")}</span>
                   <span className="font-mono text-blue-600 dark:text-blue-400">
                     {filters.minSupportScore ?? 1}/10 – {filters.maxSupportScore ?? 10}/10
                   </span>
@@ -696,7 +698,7 @@ export function AdvancedFilterDrawer({
           {/* ============================================================== */}
           <GroupSection
             index={3}
-            title="Demographics & Personal Profile"
+            title={ui("Demographics & Personal Profile")}
             icon={<Users className="w-3.5 h-3.5 text-purple-500" />}
             activeCount={g3Count}
             isOpen={Boolean(openGroups[3])}
@@ -705,7 +707,7 @@ export function AdvancedFilterDrawer({
             <div className="space-y-3">
               <div>
                 <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                  Gender
+                  {ui("Gender")}
                 </label>
                 <div className="grid grid-cols-4 gap-1.5">
                   {[
@@ -724,7 +726,7 @@ export function AdvancedFilterDrawer({
                           : "bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700"
                       }`}
                     >
-                      {opt.label}
+                      {ui(opt.label)}
                     </button>
                   ))}
                 </div>
@@ -732,7 +734,7 @@ export function AdvancedFilterDrawer({
 
               <div>
                 <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                  Age Group Quick Presets &amp; Custom Bounds
+                  {ui("Age Group Quick Presets & Custom Bounds")}
                 </label>
                 <div className="flex flex-wrap gap-1.5 mb-2">
                   {AGE_PRESETS.map((preset) => {
@@ -753,7 +755,7 @@ export function AdvancedFilterDrawer({
                             : "bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700"
                         }`}
                       >
-                        {preset.label}
+                        {ui(preset.label)}
                       </button>
                     );
                   })}
@@ -761,15 +763,15 @@ export function AdvancedFilterDrawer({
                 <div className="flex items-center gap-2">
                   <input
                     type="number"
-                    placeholder="Min Age"
+                    placeholder={ui("Min Age")}
                     value={filters.minAge}
                     onChange={(e) => update({ minAge: e.target.value })}
                     className="w-1/2 p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
                   />
-                  <span className="text-slate-400">to</span>
+                  <span className="text-slate-400">{ui("to")}</span>
                   <input
                     type="number"
-                    placeholder="Max Age"
+                    placeholder={ui("Max Age")}
                     value={filters.maxAge}
                     onChange={(e) => update({ maxAge: e.target.value })}
                     className="w-1/2 p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
@@ -779,7 +781,7 @@ export function AdvancedFilterDrawer({
 
               <div>
                 <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                  Blood Group (Emergency Community Outreach)
+                  {ui("Blood Group (Emergency Community Outreach)")}
                 </label>
                 <div className="flex flex-wrap gap-1.5">
                   {BLOOD_GROUPS.map((bg) => {
@@ -797,7 +799,7 @@ export function AdvancedFilterDrawer({
                             : "bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700"
                         }`}
                       >
-                        {bg}
+                        {ui(bg)}
                       </button>
                     );
                   })}
@@ -806,7 +808,7 @@ export function AdvancedFilterDrawer({
 
               <div>
                 <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                  Education / Qualification
+                  {ui("Education / Qualification")}
                 </label>
                 <div className="flex flex-wrap gap-1.5">
                   {QUALIFICATIONS.map((q) => {
@@ -824,7 +826,7 @@ export function AdvancedFilterDrawer({
                             : "bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700"
                         }`}
                       >
-                        {q}
+                        {ui(q)}
                       </button>
                     );
                   })}
@@ -834,11 +836,11 @@ export function AdvancedFilterDrawer({
               {allowCasteFilter ? (
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                    Caste Cluster (Admin Authorized)
+                    {ui("Caste Cluster (Admin Authorized)")}
                   </label>
                   <input
                     type="text"
-                    placeholder="e.g. Maratha, Brahmin, OBC..."
+                    placeholder={ui("e.g. Maratha, Brahmin, OBC...")}
                     value={filters.caste}
                     onChange={(e) => update({ caste: e.target.value })}
                     className="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
@@ -848,7 +850,7 @@ export function AdvancedFilterDrawer({
                 <div className="flex items-center gap-2 p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-[11px] text-slate-500">
                   <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                   <span>
-                    Caste Cluster filtering is role-restricted to Candidate / Admin accounts.
+                    {ui("Caste Cluster filtering is role-restricted to Candidate / Admin accounts.")}
                   </span>
                 </div>
               )}
@@ -860,7 +862,7 @@ export function AdvancedFilterDrawer({
           {/* ============================================================== */}
           <GroupSection
             index={4}
-            title="Contact Reachability & Outstation Status"
+            title={ui("Contact Reachability & Outstation Status")}
             icon={<Phone className="w-3.5 h-3.5 text-cyan-500" />}
             activeCount={g4Count}
             isOpen={Boolean(openGroups[4])}
@@ -869,7 +871,7 @@ export function AdvancedFilterDrawer({
             <div className="space-y-3">
               <div>
                 <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                  Mobile Number Availability
+                  {ui("Mobile Number Availability")}
                 </label>
                 <div className="grid grid-cols-2 gap-1.5">
                   {[
@@ -890,7 +892,7 @@ export function AdvancedFilterDrawer({
                           : "bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700"
                       }`}
                     >
-                      {opt.label}
+                      {ui(opt.label)}
                     </button>
                   ))}
                 </div>
@@ -899,7 +901,7 @@ export function AdvancedFilterDrawer({
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                    Email Address
+                    {ui("Email Address")}
                   </label>
                   <select
                     value={filters.emailStatus || "all"}
@@ -908,15 +910,15 @@ export function AdvancedFilterDrawer({
                     }
                     className="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
                   >
-                    <option value="all">All</option>
-                    <option value="has_email">Has Email</option>
-                    <option value="no_email">No Email</option>
+                    <option value="all">{ui("All")}</option>
+                    <option value="has_email">{ui("Has Email")}</option>
+                    <option value="no_email">{ui("No Email")}</option>
                   </select>
                 </div>
 
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                    Availability / Migration
+                    {ui("Availability / Migration")}
                   </label>
                   <select
                     value={filters.migrationStatus || "all"}
@@ -927,9 +929,9 @@ export function AdvancedFilterDrawer({
                     }
                     className="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
                   >
-                    <option value="all">All</option>
-                    <option value="local">Local / Available at Address</option>
-                    <option value="outstation">Outstation / Shifted</option>
+                    <option value="all">{ui("All")}</option>
+                    <option value="local">{ui("Local / Available at Address")}</option>
+                    <option value="outstation">{ui("Outstation / Shifted")}</option>
                   </select>
                 </div>
               </div>
@@ -941,7 +943,7 @@ export function AdvancedFilterDrawer({
           {/* ============================================================== */}
           <GroupSection
             index={5}
-            title="Socio-Economic, Schemes & Stakeholders"
+            title={ui("Socio-Economic, Schemes & Stakeholders")}
             icon={<Briefcase className="w-3.5 h-3.5 text-teal-500" />}
             activeCount={g5Count}
             isOpen={Boolean(openGroups[5])}
@@ -950,7 +952,7 @@ export function AdvancedFilterDrawer({
             <div className="space-y-3">
               <div>
                 <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                  Employment Status (Multi-Select)
+                  {ui("Employment Status (Multi-Select)")}
                 </label>
                 <div className="flex flex-wrap gap-1.5">
                   {EMPLOYMENT_STATUSES.map((emp) => {
@@ -970,7 +972,7 @@ export function AdvancedFilterDrawer({
                             : "bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700"
                         }`}
                       >
-                        {emp}
+                        {ui(emp)}
                       </button>
                     );
                   })}
@@ -980,17 +982,17 @@ export function AdvancedFilterDrawer({
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                    Primary Occupation
+                    {ui("Primary Occupation")}
                   </label>
                   <select
                     value={filters.occupation}
                     onChange={(e) => update({ occupation: e.target.value })}
                     className="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
                   >
-                    <option value="">All Occupations</option>
+                    <option value="">{ui("All Occupations")}</option>
                     {OCCUPATION_LIST.map((occ) => (
                       <option key={occ} value={occ}>
-                        {occ}
+                        {ui(occ)}
                       </option>
                     ))}
                   </select>
@@ -998,7 +1000,7 @@ export function AdvancedFilterDrawer({
 
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                    Estimated Income Tier
+                    {ui("Estimated Income Tier")}
                   </label>
                   <select
                     value={filters.incomeTier || "all"}
@@ -1007,17 +1009,17 @@ export function AdvancedFilterDrawer({
                     }
                     className="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
                   >
-                    <option value="all">All Income Tiers</option>
-                    <option value="LIG">Low Income (LIG)</option>
-                    <option value="MIG">Middle Income (MIG)</option>
-                    <option value="HIG">High Income (HIG)</option>
+                    <option value="all">{ui("All Income Tiers")}</option>
+                    <option value="LIG">{ui("Low Income (LIG)")}</option>
+                    <option value="MIG">{ui("Middle Income (MIG)")}</option>
+                    <option value="HIG">{ui("High Income (HIG)")}</option>
                   </select>
                 </div>
               </div>
 
               <div>
                 <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                  Government Welfare Schemes (Multi-Select)
+                  {ui("Government Welfare Schemes (Multi-Select)")}
                 </label>
                 <div className="flex flex-wrap gap-1.5">
                   {SCHEME_LIST.map((sch) => {
@@ -1039,7 +1041,7 @@ export function AdvancedFilterDrawer({
                             : "bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700"
                         }`}
                       >
-                        {sch}
+                        {ui(sch)}
                       </button>
                     );
                   })}
@@ -1049,7 +1051,7 @@ export function AdvancedFilterDrawer({
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                    Community Disclosure
+                    {ui("Community Disclosure")}
                   </label>
                   <select
                     value={filters.communityAssociation || "all"}
@@ -1060,25 +1062,25 @@ export function AdvancedFilterDrawer({
                     }
                     className="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
                   >
-                    <option value="all">All Voters</option>
-                    <option value="associated">Associated with a Group</option>
-                    <option value="not_associated">Not Associated</option>
-                    <option value="not_disclosed">Not Disclosed</option>
+                    <option value="all">{ui("All Voters")}</option>
+                    <option value="associated">{ui("Associated with a Group")}</option>
+                    <option value="not_associated">{ui("Not Associated")}</option>
+                    <option value="not_disclosed">{ui("Not Disclosed")}</option>
                   </select>
                 </div>
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                    Stakeholder Collective
+                    {ui("Stakeholder Collective")}
                   </label>
                   <select
                     value={filters.communityGroup || ""}
                     onChange={(e) => update({ communityGroup: e.target.value })}
                     className="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
                   >
-                    <option value="">All Collectives / Mandals</option>
+                    <option value="">{ui("All Collectives / Mandals")}</option>
                     {COMMUNITY_GROUPS_LIST.map((cg) => (
                       <option key={cg.id} value={cg.id}>
-                        {cg.label}
+                        {ui(cg.label)}
                       </option>
                     ))}
                   </select>
@@ -1092,7 +1094,7 @@ export function AdvancedFilterDrawer({
           {/* ============================================================== */}
           <GroupSection
             index={6}
-            title="Grievances, Tickets & Office Interactions"
+            title={ui("Grievances, Tickets & Office Interactions")}
             icon={<AlertTriangle className="w-3.5 h-3.5 text-orange-500" />}
             activeCount={g6Count}
             isOpen={Boolean(openGroups[6])}
@@ -1102,7 +1104,7 @@ export function AdvancedFilterDrawer({
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                    Ticket Status
+                    {ui("Ticket Status")}
                   </label>
                   <select
                     value={filters.ticketStatus || "all"}
@@ -1111,15 +1113,15 @@ export function AdvancedFilterDrawer({
                     }
                     className="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
                   >
-                    <option value="all">All</option>
-                    <option value="open">Has Open / In-Progress Ticket</option>
-                    <option value="resolved">Has Resolved Ticket</option>
-                    <option value="none">No Tickets</option>
+                    <option value="all">{ui("All")}</option>
+                    <option value="open">{ui("Has Open / In-Progress Ticket")}</option>
+                    <option value="resolved">{ui("Has Resolved Ticket")}</option>
+                    <option value="none">{ui("No Tickets")}</option>
                   </select>
                 </div>
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                    Ticket Priority
+                    {ui("Ticket Priority")}
                   </label>
                   <select
                     value={filters.ticketPriority || "all"}
@@ -1128,17 +1130,17 @@ export function AdvancedFilterDrawer({
                     }
                     className="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
                   >
-                    <option value="all">All Priorities</option>
-                    <option value="HIGH">High Priority</option>
-                    <option value="MEDIUM">Medium Priority</option>
-                    <option value="LOW">Low Priority</option>
+                    <option value="all">{ui("All Priorities")}</option>
+                    <option value="HIGH">{ui("High Priority")}</option>
+                    <option value="MEDIUM">{ui("Medium Priority")}</option>
+                    <option value="LOW">{ui("Low Priority")}</option>
                   </select>
                 </div>
               </div>
 
               <div>
                 <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                  Grievance Category (Multi-Select)
+                  {ui("Grievance Category (Multi-Select)")}
                 </label>
                 <div className="flex flex-wrap gap-1.5">
                   {STANDARD_ISSUE_CATEGORIES.map((cat) => {
@@ -1171,7 +1173,7 @@ export function AdvancedFilterDrawer({
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                    Office Interaction History
+                    {ui("Office Interaction History")}
                   </label>
                   <select
                     value={filters.officeInteraction || "all"}
@@ -1182,15 +1184,15 @@ export function AdvancedFilterDrawer({
                     }
                     className="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
                   >
-                    <option value="all">All Voters</option>
-                    <option value="visited">Visited Constituency Office</option>
-                    <option value="follow_up">Follow-up Scheduled</option>
-                    <option value="never">Never Visited Office</option>
+                    <option value="all">{ui("All Voters")}</option>
+                    <option value="visited">{ui("Visited Constituency Office")}</option>
+                    <option value="follow_up">{ui("Follow-up Scheduled")}</option>
+                    <option value="never">{ui("Never Visited Office")}</option>
                   </select>
                 </div>
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                    Follow-up Scheduled Date
+                    {ui("Follow-up Scheduled Date")}
                   </label>
                   <input
                     type="date"
@@ -1213,7 +1215,7 @@ export function AdvancedFilterDrawer({
           {/* ============================================================== */}
           <GroupSection
             index={7}
-            title="Polling Day Turnout, Slips & History"
+            title={ui("Polling Day Turnout, Slips & History")}
             icon={<Vote className="w-3.5 h-3.5 text-emerald-500" />}
             activeCount={g7Count}
             isOpen={Boolean(openGroups[7])}
@@ -1223,7 +1225,7 @@ export function AdvancedFilterDrawer({
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                    Live Polling Day Status
+                    {ui("Live Polling Day Status")}
                   </label>
                   <select
                     value={filters.votedStatus}
@@ -1232,14 +1234,14 @@ export function AdvancedFilterDrawer({
                     }
                     className="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
                   >
-                    <option value="all">All Voters</option>
-                    <option value="voted">Voted</option>
-                    <option value="non_voted">Remaining Unvoted</option>
+                    <option value="all">{ui("All Voters")}</option>
+                    <option value="voted">{ui("Voted")}</option>
+                    <option value="non_voted">{ui("Remaining Unvoted")}</option>
                   </select>
                 </div>
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                    Voter Slip Delivery Status
+                    {ui("Voter Slip Delivery Status")}
                   </label>
                   <select
                     value={filters.slipDeliveryStatus || "all"}
@@ -1250,17 +1252,17 @@ export function AdvancedFilterDrawer({
                     }
                     className="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
                   >
-                    <option value="all">All Slip Statuses</option>
-                    <option value="delivered_whatsapp">Delivered (WhatsApp)</option>
-                    <option value="printed">Printed (Physical)</option>
-                    <option value="pending">Not Delivered / Pending</option>
+                    <option value="all">{ui("All Slip Statuses")}</option>
+                    <option value="delivered_whatsapp">{ui("Delivered (WhatsApp)")}</option>
+                    <option value="printed">{ui("Printed (Physical)")}</option>
+                    <option value="pending">{ui("Not Delivered / Pending")}</option>
                   </select>
                 </div>
               </div>
 
               <div>
                 <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                  Historical Turnout Track Record (Past Elections)
+                  {ui("Historical Turnout Track Record (Past Elections)")}
                 </label>
                 <div className="flex flex-wrap gap-1.5 mb-2">
                   {PAST_ELECTIONS.map((el) => {
@@ -1280,26 +1282,26 @@ export function AdvancedFilterDrawer({
                             : "bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700"
                         }`}
                       >
-                        {el}
+                        {ui(el)}
                       </button>
                     );
                   })}
                 </div>
                 <div className="flex items-center gap-2">
                   <label className="text-[11px] text-slate-500 whitespace-nowrap">
-                    Min Past Elections Voted:
+                    {ui("Min Past Elections Voted:")}
                   </label>
                   <select
                     value={filters.minPastElectionsVoted || ""}
                     onChange={(e) => update({ minPastElectionsVoted: e.target.value })}
                     className="flex-1 p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
                   >
-                    <option value="">Any Track Record</option>
-                    <option value="1">1+ of last 5 elections</option>
-                    <option value="2">2+ of last 5 elections</option>
-                    <option value="3">3+ of last 5 elections (Habitual)</option>
-                    <option value="4">4+ of last 5 elections</option>
-                    <option value="5">5 of 5 elections</option>
+                    <option value="">{ui("Any Track Record")}</option>
+                    <option value="1">{ui("1+ of last 5 elections")}</option>
+                    <option value="2">{ui("2+ of last 5 elections")}</option>
+                    <option value="3">{ui("3+ of last 5 elections (Habitual)")}</option>
+                    <option value="4">{ui("4+ of last 5 elections")}</option>
+                    <option value="5">{ui("5 of 5 elections")}</option>
                   </select>
                 </div>
               </div>
@@ -1311,7 +1313,7 @@ export function AdvancedFilterDrawer({
         <div className="p-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 space-y-2.5 shrink-0">
           <div className="flex items-center justify-between text-xs">
             <span className="font-semibold text-slate-500 dark:text-slate-400">
-              Matching Voters:
+              {ui("Matching Voters:")}
             </span>
             <span className="px-2.5 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-mono font-black">
               {matchingCount.toLocaleString()}
@@ -1324,7 +1326,7 @@ export function AdvancedFilterDrawer({
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              <span>Reset All Filters</span>
+              <span>{ui("Reset All Filters")}</span>
             </button>
 
             <button
@@ -1333,7 +1335,7 @@ export function AdvancedFilterDrawer({
               className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#2087FE] hover:bg-blue-600 text-white font-bold text-xs shadow-md shadow-blue-500/20 cursor-pointer transition-all"
             >
               <Check className="w-4 h-4" />
-              <span>Apply Filters ({matchingCount.toLocaleString()})</span>
+              <span>{ui("Apply Filters (")}{matchingCount.toLocaleString()})</span>
             </button>
           </div>
         </div>

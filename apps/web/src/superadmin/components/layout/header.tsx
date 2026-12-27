@@ -1,5 +1,7 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
+import { LanguageSwitcher } from "@/context/app-language";
 import Image from "next/image";
 
 import React, { useState, useRef, useEffect } from "react";
@@ -43,6 +45,7 @@ export function Header({
   onTogglePricingVisibility,
   onNavigate,
 }: HeaderProps) {
+  const ui = useUiText("nav");
   const { theme, toggleTheme } = useTheme();
   const { toast } = useToast();
   const [notificationDrawerOpen, setNotificationDrawerOpen] = useState(false);
@@ -93,7 +96,7 @@ export function Header({
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!searchQuery.trim()) return;
-    toast(`Searching platform for: "${searchQuery}"`, "info");
+    toast(ui("Searching platform for: \"") + String(searchQuery) + "\"", "info");
   };
 
   const handleToggleSidebar = () => {
@@ -116,16 +119,16 @@ export function Header({
           type="button"
           onClick={handleToggleSidebar}
           className="p-1.5 sm:p-2 rounded-lg text-[#010627] dark:text-[#94A3B8] hover:text-[#2087FE] dark:hover:text-[#0D79FD] hover:bg-[#E0EDFE] dark:hover:bg-[#072439] transition-colors cursor-pointer flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2087FE]"
-          aria-label={collapsed ? "Expand sidebar navigation" : "Collapse sidebar navigation"}
+          aria-label={collapsed ? ui("Expand sidebar navigation") : ui("Collapse sidebar navigation")}
           aria-expanded={!collapsed}
-          title={collapsed ? "Expand sidebar navigation" : "Collapse sidebar navigation"}
+          title={collapsed ? ui("Expand sidebar navigation") : ui("Collapse sidebar navigation")}
         >
           <Menu className="w-5 h-5 text-[#2087FE] dark:text-[#0D79FD]" />
         </button>
 
         {/* Contextual Breadcrumb Ribbon */}
         <nav
-          aria-label="Breadcrumb navigation"
+          aria-label={ui("Breadcrumb navigation")}
           className="flex items-center gap-1.5 sm:gap-2 text-xs text-[#717785] dark:text-[#94A3B8] min-w-0"
         >
           <div className="h-5 flex items-center flex-shrink-0">
@@ -145,16 +148,16 @@ export function Header({
             />
           </div>
           <span className="text-[#ACB9D1] dark:text-[#0e3554] text-xs flex-shrink-0">
-            &rsaquo;
+            {ui("›")}
           </span>
           <span className="hidden sm:inline flex-shrink-0 text-[#717785] dark:text-[#94A3B8]">
-            Super Admin
+            {ui("Super Admin")}
           </span>
           <span className="hidden sm:inline text-[#ACB9D1] dark:text-[#0e3554] text-xs flex-shrink-0">
-            &rsaquo;
+            {ui("›")}
           </span>
           <span className="font-bold text-[#010627] dark:text-[#F5F6F6] capitalize truncate max-w-[120px] sm:max-w-[180px] md:max-w-none">
-            {activeNav === "dashboard" ? "Overview" : activeNav.replace(/-/g, " ")}
+            {activeNav === "dashboard" ? ui("Overview") : activeNav.replace(/-/g, " ")}
           </span>
         </nav>
       </div>
@@ -168,7 +171,7 @@ export function Header({
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search candidates, distributors, audits... (⌘K)"
+            placeholder={ui("Search candidates, distributors, audits... (⌘K)")}
             className="w-full pl-9 pr-12 py-1.5 text-xs rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] bg-[#F3F8FD] dark:bg-[#072439] text-[#010627] dark:text-[#F5F6F6] placeholder:text-[#717785] dark:placeholder:text-[#94A3B8] focus:outline-none focus:border-[#2087FE] focus:ring-2 focus:ring-[#2087FE]/10 transition-colors truncate"
           />
           <div className="absolute right-2 top-2 flex items-center gap-0.5 pointer-events-none text-[10px] text-[#717785] dark:text-[#94A3B8] font-mono bg-[#E0EDFE] dark:bg-[#062237] px-1.5 py-0.5 rounded border border-[#ACB9D1] dark:border-[#0e3554] flex-shrink-0">
@@ -180,13 +183,14 @@ export function Header({
 
       {/* Zone 3: Right Section - SLA Badge, Pricing, Theme, Notifications, Profile */}
       <div className="flex items-center gap-1.5 sm:gap-2.5 flex-shrink-0">
+          <LanguageSwitcher />
         {/* Operational SLA Pill */}
         <div className="hidden xl:flex items-center gap-2 px-2.5 py-1 rounded-full bg-[#B3EDD7] dark:bg-[#01C588]/15 border border-[#12CF94]/50 dark:border-[#01C588]/30 text-[#010627] dark:text-[#01C588] text-xs font-semibold flex-shrink-0">
           <span className="w-2 h-2 rounded-full bg-[#12CF94] dark:bg-[#01C588] animate-pulse flex-shrink-0" />
           <span className="hidden 2xl:inline whitespace-nowrap">
-            Election Cycle 2024-25 &bull;
+            {ui("Election Cycle 2024-25 •")}
           </span>
-          <span className="whitespace-nowrap">Operational (99.98% SLA)</span>
+          <span className="whitespace-nowrap">{ui("Operational (99.98% SLA)")}</span>
         </div>
 
         <div className="h-5 w-px bg-[#ACB9D1] dark:bg-[#0e3554] mx-0.5 hidden xl:block flex-shrink-0" />
@@ -200,14 +204,14 @@ export function Header({
               ? "bg-[#E0EDFE] dark:bg-[#072439] text-[#2087FE] dark:text-[#0D79FD] border-[#ACB9D1] dark:border-[#0e3554]"
               : "bg-[#F3F8FD] dark:bg-[#062237] text-[#717785] dark:text-[#94A3B8] border-[#ACB9D1] dark:border-[#0e3554]"
           }`}
-          title="Global Pricing Visibility across Candidate Portals"
+          title={ui("Global Pricing Visibility across Candidate Portals")}
         >
           {pricingVisible ? (
             <Eye className="w-3.5 h-3.5 text-[#2087FE] dark:text-[#0D79FD]" />
           ) : (
             <EyeOff className="w-3.5 h-3.5 text-[#717785] dark:text-[#94A3B8]" />
           )}
-          <span>Pricing: {pricingVisible ? "Public" : "Hidden"}</span>
+          <span>{ui("Pricing:")} {pricingVisible ? ui("Public") : ui("Hidden")}</span>
         </button>
 
         {/* Theme Toggle Button */}
@@ -230,7 +234,7 @@ export function Header({
             type="button"
             onClick={() => setNotificationDrawerOpen(!notificationDrawerOpen)}
             className="p-2 rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] text-[#010627] dark:text-[#94A3B8] hover:bg-[#E0EDFE] dark:hover:bg-[#072439] transition-colors relative cursor-pointer"
-            title="Administrative Alerts"
+            title={ui("Administrative Alerts")}
           >
             <Bell className="w-4 h-4" />
             {unreadAlertsCount > 0 && (
@@ -243,7 +247,7 @@ export function Header({
             onClose={() => setNotificationDrawerOpen(false)}
             notifications={notifications}
             onMarkAllRead={() => {
-              toast("All administrative alerts marked as reviewed.", "info");
+              toast(ui("All administrative alerts marked as reviewed."), "info");
               setNotificationDrawerOpen(false);
             }}
           />
@@ -257,14 +261,14 @@ export function Header({
             className="flex items-center gap-2 p-1 pl-1.5 rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] hover:bg-[#E0EDFE] dark:hover:bg-[#072439] transition-colors cursor-pointer"
           >
             <div className="w-7 h-7 rounded-md bg-[#2087FE] dark:bg-[#0D79FD] text-white font-bold text-xs flex items-center justify-center shadow-xs">
-              SA
+              {ui("SA")}
             </div>
             <div className="hidden sm:block text-left pr-1 leading-tight">
               <div className="text-xs font-semibold text-[#010627] dark:text-[#F5F6F6]">
-                Super Admin
+                {ui("Super Admin")}
               </div>
               <div className="text-[10px] text-[#717785] dark:text-[#94A3B8] font-mono">
-                Clearance L0
+                {ui("Clearance L0")}
               </div>
             </div>
           </button>
@@ -273,13 +277,13 @@ export function Header({
             <div className="absolute right-0 mt-2 w-56 rounded-xl border border-[#ACB9D1] dark:border-[#0e3554] bg-[#FDFEFE] dark:bg-[#072439] shadow-lg py-1.5 z-50 text-xs animate-in fade-in zoom-in-95 duration-100">
               <div className="px-3 py-2 border-b border-[#ACB9D1] dark:border-[#0e3554]">
                 <div className="font-semibold text-[#010627] dark:text-[#F5F6F6] flex items-center justify-between">
-                  <span>Root Administrator</span>
+                  <span>{ui("Root Administrator")}</span>
                   <span className="px-1.5 py-0.2 rounded text-[10px] font-mono bg-[#E0EDFE] dark:bg-[#0D79FD]/15 text-[#2087FE] dark:text-[#0D79FD]">
-                    Level 0
+                    {ui("Level 0")}
                   </span>
                 </div>
                 <div className="text-[11px] text-[#717785] dark:text-[#94A3B8] font-mono mt-0.5">
-                  admin@indiata.gov.in
+                  {ui("admin@indiata.gov.in")}
                 </div>
               </div>
 
@@ -293,7 +297,7 @@ export function Header({
                   className="w-full flex items-center gap-2 px-3 py-2 text-[#010627] dark:text-[#F5F6F6] hover:bg-[#E0EDFE] dark:hover:bg-[#062237] text-left transition-colors cursor-pointer"
                 >
                   <User className="w-3.5 h-3.5 text-[#717785] dark:text-[#94A3B8]" />
-                  Administrator Profile
+                  {ui("Administrator Profile")}
                 </button>
                 <button
                   type="button"
@@ -304,7 +308,7 @@ export function Header({
                   className="w-full flex items-center gap-2 px-3 py-2 text-[#010627] dark:text-[#F5F6F6] hover:bg-[#E0EDFE] dark:hover:bg-[#062237] text-left transition-colors cursor-pointer"
                 >
                   <Key className="w-3.5 h-3.5 text-[#717785] dark:text-[#94A3B8]" />
-                  API Keys &amp; Security
+                  {ui("API Keys & Security")}
                 </button>
                 <button
                   type="button"
@@ -315,7 +319,7 @@ export function Header({
                   className="w-full flex items-center gap-2 px-3 py-2 text-[#010627] dark:text-[#F5F6F6] hover:bg-[#E0EDFE] dark:hover:bg-[#062237] text-left transition-colors cursor-pointer"
                 >
                   <Shield className="w-3.5 h-3.5 text-[#717785] dark:text-[#94A3B8]" />
-                  Access Audit Ledger
+                  {ui("Access Audit Ledger")}
                 </button>
               </div>
 
@@ -323,7 +327,7 @@ export function Header({
                 <button
                   type="button"
                   onClick={() => {
-                    toast("Administrative session ended successfully.", "info");
+                    toast(ui("Administrative session ended successfully."), "info");
                     setAccountMenuOpen(false);
                     if (typeof window !== "undefined") {
                       localStorage.removeItem("rajtantra_access_token");
@@ -336,7 +340,7 @@ export function Header({
                   className="w-full flex items-center gap-2 px-3 py-2 text-[#FC7C36] dark:text-[#F48637] hover:bg-[#FC7C36]/10 dark:hover:bg-[#F48637]/15 text-left transition-colors cursor-pointer"
                 >
                   <LogOut className="w-3.5 h-3.5" />
-                  Sign Out of Super Admin
+                  {ui("Sign Out of Super Admin")}
                 </button>
               </div>
             </div>

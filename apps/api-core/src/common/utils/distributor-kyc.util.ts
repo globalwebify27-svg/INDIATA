@@ -1,7 +1,9 @@
+import { StorageService } from "../../modules/storage/storage.service";
 import { createCipheriv, createHash, randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, renameSync, writeFileSync } from "node:fs";
-import { basename, extname, join, resolve } from "node:path";
-import { BadRequestException } from "@nestjs/common";
+import { existsSync } from "node:fs";
+import { readFile, unlink } from "node:fs/promises";
+import { basename, join, resolve } from "node:path";
+import { BadRequestException, Logger } from "@nestjs/common";
 import { env } from "../../config/env.config";
 
 function resolvePrivateKycRoot(): string {
@@ -73,115 +75,57 @@ export interface UploadedKycFilePayload {
   size: number;
 }
 
-export function validateAndSaveKycFile(
-  file: UploadedKycFilePayload | undefined,
-  folderKey: string,
-): { fileKey: string; fileName: string; mimeType: string } {
-  if (!file || !file.buffer) {
-    throw new BadRequestException("KYC document file is required.");
+export async function validateAndSaveKycFile(file: UploadedKycFilePayload | undefined, owner: string) {
+  if (!file || file.size > MAX_KYC_FILE_BYTES || !hasValidKycDocumentSignature(file.buffer, file.mimetype)) {
+    throw new BadRequestException("Choose a JPG, PNG, or PDF document under 5 MB.");
   }
-  if (file.size > MAX_KYC_FILE_BYTES) {
-    throw new BadRequestException("KYC document exceeds 5 MB maximum file size.");
-  }
-  const allowedMimes = ["image/jpeg", "image/jpg", "image/png", "application/pdf"];
-  if (!allowedMimes.includes(file.mimetype)) {
-    throw new BadRequestException("Only JPG, PNG, or PDF documents are accepted for KYC.");
-  }
-  if (!hasValidKycDocumentSignature(file.buffer, file.mimetype)) {
-    throw new BadRequestException("Uploaded KYC file signature does not match its declared type.");
-  }
-
-  const safeFolder = folderKey.replace(/[^a-zA-Z0-9_-]/g, "") || "staging";
-  const destDir = resolve(join(PRIVATE_KYC_ROOT, safeFolder));
-  if (!destDir.startsWith(PRIVATE_KYC_ROOT)) {
-    throw new BadRequestException("Invalid storage path.");
-  }
-  if (!existsSync(destDir)) {
-    mkdirSync(destDir, { recursive: true });
-  }
-
-  const ext =
-    file.mimetype === "application/pdf"
-      ? ".pdf"
-      : extname(file.originalname || "").toLowerCase() === ".png" || file.mimetype === "image/png"
-      ? ".png"
-      : ".jpg";
-
-  const storedName = `${Date.now()}-${randomBytes(8).toString("hex")}${ext}`;
-  const fullPath = join(destDir, storedName);
-  writeFileSync(fullPath, file.buffer);
-
-  return {
-    fileKey: `${safeFolder}/${storedName}`,
-    fileName: file.originalname,
-    mimeType: file.mimetype,
-  };
+  const stored = await new StorageService().upload(file, `distributors/${owner}/kyc`);
+  return { fileKey: stored.key, fileName: file.originalname, mimeType: stored.mimeType };
 }
 
-export function promoteStagedKycFile(fileKey: string | undefined, distributorId: string): string | null {
-  if (!fileKey) return null;
-  const normalized = fileKey.replace(/\\/g, "/").replace(/^\/+/, "");
-  const safeId = distributorId.replace(/[^a-zA-Z0-9_-]/g, "");
-  if (!safeId) return normalized;
+// Existing installations may still have files in the original private directory.
+export function resolvePrivateKycFilePath(value: string | null | undefined, owner: string): string | null {
+  if (!value || !/^[\w-]+$/.test(owner) || !value.startsWith(owner + "/")) return null;
+  const name = value.slice(owner.length + 1);
+  if (!/^[\w-]+\.(pdf|jpg|jpeg|png)$/i.test(name)) return null;
+  const path = join(PRIVATE_KYC_ROOT, owner, name);
+  return existsSync(path) ? path : null;
+}
 
-  if (!normalized.startsWith("staging/")) {
-    return normalized;
-  }
+async function promoteStagedKycFile(storage: StorageService, value: string, distributorId: string) {
+  const legacy = resolvePrivateKycFilePath(value, "staging");
+  const buffer = legacy ? await readFile(legacy) : await storage.privateContent("distributors/staging/kyc", value);
+  const mimetype = value.endsWith(".pdf") ? "application/pdf" : value.endsWith(".png") ? "image/png" : "image/jpeg";
+  const stored = await storage.upload({ buffer, mimetype, originalname: basename(value), size: buffer.length }, `distributors/${distributorId}/kyc`);
+  return stored.key;
+}
 
-  const fileName = normalized.slice("staging/".length).replace(/[^a-zA-Z0-9._-]/g, "");
-  if (!fileName) return normalized;
-
-  let sourcePath = resolve(join(PRIVATE_KYC_ROOT, normalized));
-  if (!sourcePath.startsWith(PRIVATE_KYC_ROOT) || !existsSync(sourcePath)) {
-    const recovered = findFileBySafeBasename(fileName);
-    if (!recovered) {
-      return normalized;
-    }
-    sourcePath = recovered;
-  }
-
-  const targetDir = resolve(join(PRIVATE_KYC_ROOT, safeId));
-  if (!existsSync(targetDir)) {
-    mkdirSync(targetDir, { recursive: true });
-  }
-  const targetPath = join(targetDir, fileName);
+export async function withPromotedKycFiles<T>(
+  distributorId: string,
+  staged: string[],
+  persist: (keys: string[]) => Promise<T>,
+): Promise<T> {
+  const storage = new StorageService();
+  const promoted: string[] = [];
+  let committed = false;
   try {
-    renameSync(sourcePath, targetPath);
-    return `${safeId}/${fileName}`;
-  } catch {
-    return normalized;
-  }
-}
-
-function findFileBySafeBasename(safeName: string): string | null {
-  if (!safeName || !existsSync(PRIVATE_KYC_ROOT)) return null;
-  const cleanName = basename(safeName).replace(/[^a-zA-Z0-9._-]/g, "");
-  if (!cleanName || cleanName !== safeName) return null;
-
-  try {
-    const entries = readdirSync(PRIVATE_KYC_ROOT, { withFileTypes: true });
-    for (const entry of entries) {
-      if (!entry.isDirectory()) continue;
-      const candidate = resolve(join(PRIVATE_KYC_ROOT, entry.name, cleanName));
-      if (candidate.startsWith(PRIVATE_KYC_ROOT) && existsSync(candidate)) {
-        return candidate;
-      }
+    for (const key of staged) {
+      promoted.push(await promoteStagedKycFile(storage, key, distributorId));
     }
-  } catch {
-    return null;
+    const result = await persist(promoted);
+    committed = true;
+    return result;
+  } finally {
+    const cleanup = committed ? [...new Set(staged)] : promoted;
+    const results = await Promise.allSettled(cleanup.map(async key => {
+      const legacy = committed && resolvePrivateKycFilePath(key, "staging");
+      if (legacy) await unlink(legacy);
+      else await storage.delete(key);
+    }));
+    if (results.some(result => result.status === "rejected")) {
+      Logger.warn("A private KYC upload could not be cleaned up.", "KycStorage");
+    }
   }
-  return null;
-}
-
-export function resolvePrivateKycFilePath(fileKey: string | null | undefined): string | null {
-  if (!fileKey) return null;
-  const normalized = fileKey.replace(/\\/g, "/").replace(/^\/+/, "");
-  const candidate = resolve(join(PRIVATE_KYC_ROOT, normalized));
-  if (candidate.startsWith(PRIVATE_KYC_ROOT) && existsSync(candidate)) {
-    return candidate;
-  }
-  const fallbackName = basename(normalized).replace(/[^a-zA-Z0-9._-]/g, "");
-  return findFileBySafeBasename(fallbackName);
 }
 
 export function parseFlaggedFields(raw: string | null | undefined): string[] {

@@ -1,5 +1,5 @@
-import { BadRequestException } from "@nestjs/common";
-import { EnquiryStatus, OrganizationStatus, PlanType, Role, UserStatus } from "@prisma/client";
+import { BadRequestException, ConflictException } from "@nestjs/common";
+import { EnquiryStatus, OrganizationStatus, PlanType, Prisma, Role, UserStatus } from "@prisma/client";
 import { SuperAdminService } from "./superadmin.service";
 
 describe("SuperAdminService (Distributors, Campaigns & AI Governance)", () => {
@@ -295,5 +295,52 @@ describe("SuperAdminService (Distributors, Campaigns & AI Governance)", () => {
       approvedThisWeek: 1,
       totalLogged: 3,
     });
+  });
+
+  it("maps Prisma P2002 unique violations in addCandidate to ConflictException instead of 500", async () => {
+    mockPrisma.organization.findFirst = jest.fn().mockResolvedValue(null);
+    mockPrisma.organization.create = jest.fn().mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError("Unique constraint failed", {
+        code: "P2002",
+        clientVersion: "5.22.0",
+      }),
+    );
+
+    await expect(
+      service.addCandidate("admin-1", {
+        name: "Rohan Deshmukh QA",
+        email: "rohan.qa@example.com",
+        phone: "+919155091163",
+        username: "rohan_qa",
+      }),
+    ).rejects.toThrow(ConflictException);
+  });
+
+  it("catches case-insensitive username conflicts in addCandidate before transaction", async () => {
+    mockPrisma.user.findFirst = jest.fn().mockResolvedValue({
+      email: "other@example.com",
+      phone: "+919999999999",
+      username: "Rohan_QA",
+    });
+
+    await expect(
+      service.addCandidate("admin-1", {
+        name: "Rohan Deshmukh QA",
+        email: "rohan.qa@example.com",
+        phone: "+919155091163",
+        username: "rohan_qa",
+      }),
+    ).rejects.toThrow(ConflictException);
+  });
+
+  it("rejects phone numbers exceeding 20 characters with BadRequestException", async () => {
+    await expect(
+      service.addCandidate("admin-1", {
+        name: "Rohan Deshmukh QA",
+        email: "rohan.qa@example.com",
+        phone: "+91 9155091163 123456789",
+        username: "rohan_qa",
+      }),
+    ).rejects.toThrow(BadRequestException);
   });
 });

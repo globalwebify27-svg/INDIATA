@@ -1,7 +1,11 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import { extractSurname as getSurname, householdAddress } from "@rajtantra/common-types";
 import { householdHeadChange, useHouseholdProfile } from "@/hooks/use-household-profile";
+import { useVirtualizer } from "@tanstack/react-virtual";
+import { useAuth } from "@/context/auth-context";
+import type { ApiResponse } from "@/lib/api-client";
 import React, { useState, useMemo, useRef, useEffect } from "react";
 import {
   Search,
@@ -914,6 +918,7 @@ function CommunityGroupDropdown({
   onSelectAll,
   align = "left",
 }: CommunitySelectProps) {
+  const ui = useUiText("voters");
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -947,7 +952,7 @@ function CommunityGroupDropdown({
           <Users className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" />
           <span className="text-slate-700 dark:text-slate-300 font-medium truncate text-xs">
             {selectedGroups.length === 0
-              ? "Select community / stakeholder groups..."
+              ? ui("Select community / stakeholder groups...")
               : selectedGroups
                   .map((id) => COMMUNITY_GROUPS.find((g) => g.id === id)?.shortLabel || id)
                   .join(", ")}
@@ -961,7 +966,7 @@ function CommunityGroupDropdown({
                 onClearAll();
               }}
               className="p-1 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-md text-slate-400 hover:text-red-500 cursor-pointer"
-              title="Clear all selected groups"
+              title={ui("Clear all selected groups")}
             >
               <X className="w-3 h-3" />
             </span>
@@ -986,7 +991,7 @@ function CommunityGroupDropdown({
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
-                placeholder="Search community groups..."
+                placeholder={ui("Search community groups...")}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-full pl-8 pr-7 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-teal-500"
@@ -1007,21 +1012,21 @@ function CommunityGroupDropdown({
               onClick={onSelectAll}
               className="px-2.5 py-1 text-[11px] font-bold text-teal-600 dark:text-teal-400 hover:bg-teal-50 dark:hover:bg-teal-950/60 rounded-lg transition-colors shrink-0 cursor-pointer"
             >
-              Select All
+              {ui("Select All")}
             </button>
             <button
               type="button"
               onClick={onClearAll}
               className="px-2 py-1 text-[11px] font-bold text-slate-500 hover:text-red-500 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-lg transition-colors shrink-0 cursor-pointer"
             >
-              Clear
+              {ui("Clear")}
             </button>
           </div>
 
           {/* Group Items List */}
           <div className="max-h-64 overflow-y-auto space-y-1 pr-1 divide-y divide-slate-100 dark:divide-slate-800/80">
             {filteredGroups.length === 0 ? (
-              <div className="py-6 text-center text-xs text-slate-400">No matching community groups found.</div>
+              <div className="py-6 text-center text-xs text-slate-400">{ui("No matching community groups found.")}</div>
             ) : (
               filteredGroups.map((group) => {
                 const isSelected = selectedGroups.includes(group.id);
@@ -1060,7 +1065,7 @@ function CommunityGroupDropdown({
                     </div>
                     {isSelected && (
                       <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-teal-100 dark:bg-teal-950 text-teal-700 dark:text-teal-300 shrink-0 mt-0.5">
-                        Selected
+                        {ui("Selected")}
                       </span>
                     )}
                   </div>
@@ -1072,15 +1077,15 @@ function CommunityGroupDropdown({
           {/* Footer */}
           <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-2">
             <div className="text-[11px] text-slate-500 dark:text-slate-400">
-              <span className="font-bold text-slate-700 dark:text-slate-200">{selectedGroups.length}</span> of{" "}
-              {COMMUNITY_GROUPS.length} groups selected
+              <span className="font-bold text-slate-700 dark:text-slate-200">{selectedGroups.length}</span> {ui("of")}{" "}
+              {COMMUNITY_GROUPS.length} {ui("groups selected")}
             </div>
             <button
               type="button"
               onClick={() => setIsOpen(false)}
               className="px-3.5 py-1.5 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-xs font-bold shrink-0 shadow-xs transition-colors cursor-pointer"
             >
-              Done
+              {ui("Done")}
             </button>
           </div>
 
@@ -1154,12 +1159,12 @@ function mapDbVoterToElector(db: any): ElectorRecord {
     email: db.email || "",
     address: householdAddress(db),
     houseNo: db.houseNo || "",
-    constituency: "Kasba Peth",
-    constituencyNo: "215",
-    assemblySegment: "215 - Kasba Peth",
-    prabhaag: db.prabhaag || "Prabhaag 12",
-    ward: db.ward || "Ward 18",
-    gan: "Gan 8",
+    constituency: db.constituency?.name || "",
+    constituencyNo: String(db.constituency?.acNo ?? ""),
+    assemblySegment: db.constituency?.name || "",
+    prabhaag: db.prabhaag || "",
+    ward: db.ward || "",
+    gan: db.ward || "",
     boothNumber: boothNum,
     pollingStation: db.boothName || `Polling Station Room ${boothNum}`,
     caste: db.caste || "General",
@@ -1196,6 +1201,185 @@ function mapDbVoterToElector(db: any): ElectorRecord {
   };
 }
 
+// Community allocations helpers
+const getAllocationsForElector = (electorId: string): CommunityAllocation[] => {
+  return SEED_COMMUNITY_ALLOCATIONS.filter((a) => a.electorId === electorId);
+};
+
+const getElectorCommunityStatus = (electorId: string): string | undefined => {
+  return SEED_ELECTOR_STATUSES[electorId];
+};
+
+const ElectorTableRow = React.memo(function ElectorTableRow({
+  elector, index, measure, handleOpenVoterProfile, handleCopyEpic,
+}: {
+  elector: ElectorRecord;
+  index: number;
+  measure: (row: HTMLTableRowElement | null) => void;
+  handleOpenVoterProfile: (elector: ElectorRecord) => void;
+  handleCopyEpic: (epic: string) => void;
+}) {
+  const ui = useUiText("voters");
+  const allocs = getAllocationsForElector(elector.id);
+  const commStatus = getElectorCommunityStatus(elector.id);
+  return (
+    <tr
+      data-index={index}
+      ref={measure}
+      className="hover:bg-blue-50/30 dark:hover:bg-slate-800/40 transition-colors"
+    >
+      {/* Photo (from DB photoUrl / hasPhoto) */}
+      <td className="py-2.5 px-2">
+        {elector.photoUrl ? (
+          <img
+            src={elector.photoUrl}
+            alt={elector.fullName}
+            className="w-8 h-8 rounded-full object-cover border border-slate-200 dark:border-slate-700"
+          />
+        ) : (
+          <div
+            className="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-[10px] font-bold text-slate-600 dark:text-slate-300"
+            title={elector.hasPhoto ? ui("Photo on Roll") : ui("No photo uploaded")}
+          >
+            {elector.fullName
+              .split(" ")
+              .map((n) => n[0])
+              .slice(0, 2)
+              .join("")
+              .toUpperCase()}
+          </div>
+        )}
+      </td>
+
+
+      {/* Voter Name (with Part, Sr, Rel & Community badges) */}
+      <td className="py-2.5 px-2.5">
+        <div className="space-y-0.5 min-w-0">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <button
+              type="button"
+              onClick={() => handleOpenVoterProfile(elector)}
+              className="font-bold text-slate-900 dark:text-white hover:text-blue-600 dark:hover:text-blue-400 text-left transition-colors cursor-pointer"
+            >
+              {elector.fullName}
+            </button>
+            {elector.hindiName && (
+              <span className="text-[10px] font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700">
+                {elector.hindiName}
+              </span>
+            )}
+          </div>
+
+          <div className="text-[10px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5 flex-wrap">
+            <span className="px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 font-semibold text-slate-700 dark:text-slate-300">
+              {ui("Part:")} {elector.partNo}
+            </span>
+            <span className="px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 font-semibold text-slate-700 dark:text-slate-300">
+              {ui("Sr:")} {elector.serialNo}
+            </span>
+            <span>
+              {ui("Rel:")} {elector.relativeName}
+            </span>
+          </div>
+
+          {allocs.length > 0 ? (
+            <div className="flex items-center gap-1 flex-wrap pt-0.5">
+              {allocs.map((a) => (
+                <span
+                  key={a.id}
+                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800"
+                >
+                  <Users className="w-2.5 h-2.5" />
+                  <span>{a.groupName.split("/")[0]?.trim()}</span>
+                </span>
+              ))}
+            </div>
+          ) : commStatus === "NOT_ASSOCIATED" ? (
+            <span className="inline-block px-1.5 py-0.5 rounded text-[9px] font-semibold text-amber-700 bg-amber-50 border border-amber-200">
+              {ui("Not Associated")}
+            </span>
+          ) : commStatus === "NOT_DISCLOSED" ? (
+            <span className="inline-block px-1.5 py-0.5 rounded text-[9px] font-medium text-slate-500 bg-slate-100 border border-slate-200">
+              {ui("Not Disclosed")}
+            </span>
+          ) : null}
+        </div>
+      </td>
+
+      {/* Age */}
+      <td className="py-2.5 px-2 font-mono font-bold text-slate-800 dark:text-slate-200">
+        {elector.age}
+      </td>
+
+      {/* Gender */}
+      <td className="py-2.5 px-2">
+        <span
+          className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+            elector.gender === "MALE"
+              ? "bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-400 border border-blue-200 dark:border-blue-900/50"
+              : elector.gender === "FEMALE"
+              ? "bg-pink-50 dark:bg-pink-950/60 text-pink-700 dark:text-pink-400 border border-pink-200 dark:border-pink-900/50"
+              : "bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-400 border border-purple-200 dark:border-purple-900/50"
+          }`}
+        >
+          {elector.gender === "MALE" ? ui("Male") : elector.gender === "FEMALE" ? ui("Female") : ui("Other")}
+        </span>
+      </td>
+
+      {/* EPIC */}
+      <td className="py-2.5 px-2.5">
+        <div className="inline-flex items-center gap-1">
+          <span className="font-mono text-[11px] font-bold text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-1.5 py-0.5 rounded">
+            {elector.epicNumber}
+          </span>
+          <button
+            type="button"
+            onClick={() => handleCopyEpic(elector.epicNumber)}
+            className="p-0.5 text-slate-400 hover:text-slate-600 cursor-pointer"
+            title={ui("Copy EPIC ID")}
+          >
+            <Copy className="w-3 h-3" />
+          </button>
+        </div>
+      </td>
+
+      {/* Mobile */}
+      <td className="py-2.5 px-2.5">
+        {elector.mobile ? (
+          <a
+            href={`tel:${elector.mobile}`}
+            className="inline-flex items-center gap-1 font-mono text-[11px] text-blue-600 dark:text-blue-400 hover:underline"
+          >
+            <span>{elector.mobile}</span>
+          </a>
+        ) : (
+          <span className="text-slate-400 text-[11px]">{ui("No mobile")}</span>
+        )}
+      </td>
+
+      {/* Booth No */}
+      <td className="py-2.5 px-2">
+        <span className="inline-flex items-center font-mono text-[11px] font-bold text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-900/50 px-1.5 py-0.5 rounded">
+          #{elector.boothNumber}
+        </span>
+      </td>
+
+      {/* Actions */}
+      <td className="py-2.5 px-2.5 text-right">
+        <button
+          type="button"
+          onClick={() => handleOpenVoterProfile(elector)}
+          className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#F98800] hover:bg-[#e57c00] text-white font-bold rounded-lg text-[11px] transition-colors shadow-xs cursor-pointer"
+          title={ui("View complete voter profile")}
+        >
+          <Eye className="w-3 h-3" />
+          <span>{ui("View")}</span>
+        </button>
+      </td>
+    </tr>
+  );
+});
+
 export interface VoterManagementViewProps {
   portalMode?: "CANDIDATE" | "KARYAKARTA";
   assignedBooths?: string[] | number[];
@@ -1210,6 +1394,7 @@ export function VoterManagementView({
   cadreUserName,
   cadreUserId,
 }: VoterManagementViewProps = {}) {
+  const ui = useUiText("voters");
   const { showToast } = useToast();
   const { getActiveNames } = useMasterFilterOptions();
 
@@ -1219,12 +1404,16 @@ export function VoterManagementView({
   const [rollStatus, setRollStatus] = useState("");
   const [rollLoading, setRollLoading] = useState(false);
   const [rollRevision, setRollRevision] = useState(0);
-  const [cursor, setCursor] = useState<string | null>(null);
-  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const { user: sessionUser } = useAuth();
+  const [currentPage, setCurrentPage] = useState(1);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
+  const [pageMeta, setPageMeta] = useState<ApiResponse<unknown>["meta"]>();
+  const cursors = useRef(new Map<number, { id: string; serial: number | null; direction?: "previous" }>());
+  const scrollContainer = useRef<HTMLDivElement>(null);
 
   // Global Search State (debounced 350ms for 22-30L backend queries)
   const [globalSearch, setGlobalSearch] = useState<string>("");
-  const debouncedGlobalSearch = useDebouncedValue(globalSearch, 350);
+  const debouncedGlobalSearch = useDebouncedValue(globalSearch, 250);
   const [isSearchListening, setIsSearchListening] = useState<boolean>(false);
   const searchRecognitionRef = useRef<any>(null);
   const [isBulkImportOpen, setIsBulkImportOpen] = useState<boolean>(false);
@@ -1248,8 +1437,8 @@ export function VoterManagementView({
     if (!SpeechRec) {
       showToast(
         "warning",
-        "Voice Search Unavailable",
-        "Your browser does not support voice recognition. Please type the voter name or EPIC."
+        ui("Voice Search Unavailable"),
+        ui("Your browser does not support voice recognition. Please type the voter name or EPIC.")
       );
       return;
     }
@@ -1281,7 +1470,7 @@ export function VoterManagementView({
         if (event?.error !== "aborted") {
           showToast(
             "warning",
-            "Voice Capture Stopped",
+            ui("Voice Capture Stopped"),
             event?.error === "not-allowed"
               ? "Microphone permission was denied. Please allow mic access."
               : "Could not capture voice input clearly. Please try again."
@@ -1298,8 +1487,8 @@ export function VoterManagementView({
       setIsSearchListening(false);
       showToast(
         "error",
-        "Microphone Error",
-        "Unable to start microphone search."
+        ui("Microphone Error"),
+        ui("Unable to start microphone search.")
       );
     }
   };
@@ -1363,66 +1552,84 @@ export function VoterManagementView({
     bloodGroup: "ALL",
   });
 
-  useEffect(() => {
-    setCursor(null);
-    setNextCursor(null);
-    setElectors(IS_DEV_PREVIEW ? SEED_ELECTORS : []);
-  }, [
-    debouncedGlobalSearch,
-    rollRevision,
-    filters.gender,
-    filters.votedStatus,
-    filters.visited,
-    filters.hasMobile,
-    filters.booths,
-    filters.prabhaags,
-    filters.nameAlphabet,
-  ]);
+  const filterQuery = useDebouncedValue(useMemo(() => {
+    const params = new URLSearchParams();
+    const [presetMin = 0, presetMax = 0] = filters.agePreset.replace("+", "").split("-").map(Number);
+    const agesFrom = [Number(filters.ageMin), presetMin].filter(Boolean);
+    const agesTo = [Number(filters.ageMax), presetMax].filter(Boolean);
+    const search = debouncedGlobalSearch.trim();
+    const values = {
+      q: /^[a-z]{3}\d{3,}$/i.test(search) && !filters.epicNumber.trim() ? "" : search,
+      epicId: (filters.epicNumber.trim() || (/^[a-z]{3}\d{3,}$/i.test(search) ? search : "")).toUpperCase(), voterName: filters.voterName.trim(),
+      houseNo: filters.houseNumber, boothNo: filters.boothNo, boothStation: filters.boothStation,
+      constituencyNo: filters.constituencyNo, ward: filters.ward, gender: filters.gender,
+      ageFrom: agesFrom.length ? String(Math.max(...agesFrom)) : "", ageTo: agesTo.length ? String(Math.min(...agesTo)) : "",
+      serialFrom: filters.serialNo, serialTo: filters.serialNo, surname: filters.surname,
+      namePrefix: filters.nameAlphabet, prabhaags: filters.prabhaags.join(","), wards: filters.gans.join(","),
+      electoralParts: filters.parts.join(","), boothNumbers: filters.booths.join(","),
+      karyakartaName: filters.karyakarta, dobMonth: filters.dobMonth, communityGroups: filters.communityGroups.join(","),
+      caste: portalMode === "CANDIDATE" ? filters.caste : "", occupation: filters.occupation,
+      color: filters.colorCode, scheme: filters.scheme, qualification: filters.qualification, bloodGroup: filters.bloodGroup,
+    };
+    for (const [key, value] of Object.entries(values)) if (value && value !== "ALL") params.set(key, value);
+    for (const [key, value] of Object.entries({
+      isVisited: filters.visited, isFavourite: filters.favorites, helped: filters.helped,
+      isOutside: filters.outside, hasHouseNo: filters.hasHouseNo, hasScheme: filters.hasScheme,
+      householdOnly: filters.householdOnly, hasKaryakarta: filters.hasKaryakarta, hasDob: filters.dobMonth === "ALL",
+    })) if (value) params.set(key, "true");
+    for (const [key, value] of Object.entries({
+      isDeceased: filters.deceased, hasMobile: filters.hasMobile, hasEmail: filters.hasEmail, hasNewAddress: filters.hasNewAddress,
+    })) if (value !== "ALL") params.set(key, String(value === "YES"));
+    if (filters.votedStatus !== "ALL") params.set("isVoted", String(filters.votedStatus === "VOTED"));
+    if (filters.printed) params.set("slipDeliveryStatus", "PRINTED");
+    if (filters.surname === "ALL") params.set("sortBy", "lastName");
+    else if (filters.nameAlphabet) params.set("sortBy", "name");
+    return params.toString();
+  }, [filters, debouncedGlobalSearch, portalMode]), 250);
+  const scope = JSON.stringify([sessionUser?.id, sessionUser?.organizationId, portalMode, cadreUserId, filterQuery, rowsPerPage, rollRevision]);
+  const previousScope = useRef(scope);
 
   useEffect(() => {
+    if (previousScope.current !== scope) {
+      previousScope.current = scope;
+      cursors.current.clear();
+      setPageMeta(undefined);
+      if (currentPage !== 1) { setCurrentPage(1); return; }
+    }
     if (IS_DEV_PREVIEW) return;
     const controller = new AbortController();
+    setElectors([]);
     setRollLoading(true);
     setRollStatus("");
-    const query = new URLSearchParams({ limit: "50" });
-    if (debouncedGlobalSearch.trim()) query.set("q", debouncedGlobalSearch.trim());
-    if (filters.gender !== "ALL") query.set("gender", filters.gender);
-    if (filters.votedStatus === "VOTED") query.set("isVoted", "true");
-    if (filters.votedStatus === "NON_VOTED") query.set("isVoted", "false");
-    if (filters.visited) query.set("isVisited", "true");
-    if (filters.hasMobile === "YES") query.set("hasMobile", "true");
-    if (filters.hasMobile === "NO") query.set("hasMobile", "false");
-    if (filters.nameAlphabet && filters.nameAlphabet !== "ALL") {
-      query.set("namePrefix", filters.nameAlphabet);
+    const query = new URLSearchParams(filterQuery);
+    query.set("page", String(currentPage));
+    query.set("limit", String(rowsPerPage));
+    const cursor = cursors.current.get(currentPage);
+    if (cursor && !query.has("sortBy")) {
+      query.set("cursorId", cursor.id);
+      if (cursor.direction) query.set("cursorDirection", cursor.direction);
+      if (cursor.serial !== null) query.set("cursorSerialNumber", String(cursor.serial));
     }
-    filters.booths.forEach((b) => query.append("boothNumbers", b));
-    filters.prabhaags.forEach((p) => query.append("prabhaags", p));
-    if (cursor) query.set("cursorId", cursor);
-    apiFetch<{ voters: any[]; meta?: { nextCursorId?: string | null } }>(`/voters?${query}`, { signal: controller.signal })
+    apiFetch<{ voters: Array<{ id: string; serialNumber: number | null }> }>(`/voters?${query}`, { signal: controller.signal })
       .then(({ data, meta }) => {
-        if (controller.signal.aborted) return;
-        const records = data.voters.map(mapDbVoterToElector);
-        setElectors((current) => cursor ? [...current, ...records] : records);
-        setNextCursor(data.meta?.nextCursorId ?? meta?.nextCursorId ?? null);
+        if (controller.signal.aborted || !meta) return;
+        setPageMeta(meta);
+        if (currentPage > Math.max(1, meta.totalPages)) { setCurrentPage(Math.max(1, meta.totalPages)); return; }
+        setElectors(data.voters.map(mapDbVoterToElector));
+        const first = data.voters[0];
+        if (first && currentPage > 1) cursors.current.set(currentPage - 1, { id: first.id, serial: first.serialNumber, direction: "previous" });
+        if (meta.nextCursorId) cursors.current.set(currentPage + 1, { id: meta.nextCursorId, serial: meta.nextCursorSerialNumber ?? null });
+        scrollContainer.current?.scrollTo({ top: 0 });
       })
       .catch((error) => {
-        if (controller.signal.aborted) return;
-        setRollStatus(error instanceof Error ? error.message : "Unable to load the electoral roll.");
+        if (!controller.signal.aborted) {
+          setPageMeta(undefined);
+          setRollStatus(error instanceof Error ? error.message : "Unable to load the electoral roll.");
+        }
       })
       .finally(() => { if (!controller.signal.aborted) setRollLoading(false); });
     return () => controller.abort();
-  }, [
-    debouncedGlobalSearch,
-    cursor,
-    rollRevision,
-    filters.gender,
-    filters.votedStatus,
-    filters.visited,
-    filters.hasMobile,
-    filters.booths,
-    filters.prabhaags,
-    filters.nameAlphabet,
-  ]);
+  }, [scope, currentPage, rowsPerPage, filterQuery]);
 
   useEffect(() => {
     if (IS_DEV_PREVIEW) return;
@@ -1431,7 +1638,7 @@ export function VoterManagementView({
       .then(({ data }) => { if (!controller.signal.aborted) setLiveStats(data); })
       .catch(() => { if (!controller.signal.aborted) setLiveStats(null); });
     return () => controller.abort();
-  }, [rollRevision]);
+  }, [rollRevision, sessionUser?.id, sessionUser?.organizationId]);
 
   // Active Election Day State (Client requirement: turnout control active during polling days)
   const [isElectionDayActive, setIsElectionDayActive] = useState<boolean>(true);
@@ -1442,19 +1649,19 @@ export function VoterManagementView({
   const selectedVoter = profile.voter;
 
   // Open voter profile and ensure it scrolls directly to the top
-  const handleOpenVoterProfile = (elector: ElectorRecord) => {
+  const handleOpenVoterProfile = React.useCallback((elector: ElectorRecord) => {
     setSelectedVoter(elector);
     if (typeof window !== "undefined") {
       window.scrollTo({ top: 0, left: 0, behavior: "instant" });
       document.documentElement.scrollTop = 0;
       document.body.scrollTop = 0;
     }
-  };
+  }, []);
 
   // Toggle Turnout Handler (Enhanced with LPIANE Timestamps & Audit Logs)
   const handleToggleTurnout = (voterId: string, customTimestamp?: string, reason?: string) => {
     if (!isElectionDayActive) {
-      showToast("warning", "Election Concluded", "Voter turnout recording is restricted to active election polling days only.");
+      showToast("warning", ui("Election Concluded"), ui("Voter turnout recording is restricted to active election polling days only."));
       return;
     }
     const currentTimestamp =
@@ -1514,11 +1721,9 @@ export function VoterManagementView({
           showToast(
             nextVoted ? "success" : "info",
             nextVoted ? "Voter Turnout Confirmed" : "Turnout Status Reverted",
-            `${e.fullName} has been marked as ${
-              nextVoted
+            String(e.fullName) + " " + ui("has been marked as") + " " + String(nextVoted
                 ? "VOTED at " + currentTimestamp + " (Booth #" + e.boothNumber + ")"
-                : "NOT VOTED (" + (reason || "Clerical correction") + ")"
-            }.`
+                : "NOT VOTED (" + (reason || "Clerical correction") + ")") + "."
           );
           return {
             ...e,
@@ -1574,8 +1779,6 @@ export function VoterManagementView({
 
   // Selection & Pagination
   const [selectedElectors] = useState<string[]>([]);
-  const [currentPage, setCurrentPage] = useState<number>(1);
-  const [rowsPerPage, setRowsPerPage] = useState<number>(6);
 
   // Household & Influence inline panel (via Voter Statistics shortcut)
   const [showHouseholdPanel, setShowHouseholdPanel] = useState<boolean>(false);
@@ -1611,7 +1814,7 @@ export function VoterManagementView({
   const handleRegisterElector = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newElector.fullName.trim()) {
-      showToast("error", "Validation Error", "Full Name is required.");
+      showToast("error", ui("Validation Error"), ui("Full Name is required."));
       return;
     }
 
@@ -1643,17 +1846,18 @@ export function VoterManagementView({
       if (res.success && res.data) {
         const createdElector = mapDbVoterToElector(res.data);
         setElectors((prev) => [createdElector, ...prev]);
+        handleSyncRoll();
         setIsAddVoterOpen(false);
         setNewElector(INITIAL_NEW_ELECTOR);
         showToast(
           "success",
-          "Saved to Database",
-          `Elector ${createdElector.fullName} permanently saved to MySQL database.`
+          ui("Saved to Database"),
+          ui("Elector") + " " + String(createdElector.fullName) + " " + ui("permanently saved to MySQL database.")
         );
       } else {
         showToast(
           "error",
-          "Database Error",
+          ui("Database Error"),
           res.message || "Failed to save elector to database."
         );
       }
@@ -1661,21 +1865,12 @@ export function VoterManagementView({
       console.error("Save elector error:", err);
       showToast(
         "error",
-        "Failed to Save to Database",
+        ui("Failed to Save to Database"),
         err.message || "Could not reach database. Please log in first."
       );
     } finally {
       setIsSavingElector(false);
     }
-  };
-
-  // Community allocations helpers
-  const getAllocationsForElector = (electorId: string): CommunityAllocation[] => {
-    return SEED_COMMUNITY_ALLOCATIONS.filter((a) => a.electorId === electorId);
-  };
-
-  const getElectorCommunityStatus = (electorId: string): string | undefined => {
-    return SEED_ELECTOR_STATUSES[electorId];
   };
 
   // Community Group Multi-Select Handlers
@@ -1750,7 +1945,7 @@ export function VoterManagementView({
     }
     setActiveSubDropdown(null);
     setCurrentPage(1);
-    showToast("info", "Filters Cleared", "All statistic and advanced voter filters have been cleared.");
+    showToast("info", ui("Filters Cleared"), ui("All statistic and advanced voter filters have been cleared."));
   };
 
   // Clear Everything Including Search
@@ -1765,12 +1960,12 @@ export function VoterManagementView({
   };
 
   // Copy EPIC ID
-  const handleCopyEpic = (epic: string) => {
+  const handleCopyEpic = React.useCallback((epic: string) => {
     if (navigator?.clipboard) {
       navigator.clipboard.writeText(epic);
-      showToast("info", "EPIC Copied", `EPIC ID ${epic} copied to clipboard!`);
+      showToast("info", ui("EPIC Copied"), ui("EPIC ID") + " " + String(epic) + " " + ui("copied to clipboard!"));
     }
-  };
+  }, [showToast, ui]);
 
   // Export CSV (selectedElectors retained for Candidate SMS broadcast scope)
   const handleExportCSV = () => {
@@ -1856,7 +2051,7 @@ export function VoterManagementView({
       details: `Downloaded Total Voters CSV export with ${listToExport.length} elector record(s).`,
       feedTag: "SYSTEM",
     });
-    showToast("success", "Export Complete", `Exported ${listToExport.length} voters to CSV successfully.`);
+    showToast("success", ui("Export Complete"), ui("Exported") + " " + String(listToExport.length) + " " + ui("voters to CSV successfully."));
   };
 
   const getBirthMonthNumber = (dob?: string): number | null => {
@@ -2090,6 +2285,7 @@ export function VoterManagementView({
 
   // Filter & Sort Electors (AND combination across all 23 Statistic Cards + Advanced Filters)
   const filteredElectors = useMemo(() => {
+    if (!IS_DEV_PREVIEW) return scopedElectors;
     const list = scopedElectors.filter((e) => {
 
       // 2. Global Search
@@ -2250,12 +2446,18 @@ export function VoterManagementView({
     return list;
   }, [scopedElectors, portalMode, debouncedGlobalSearch, filters]);
 
-  // Total pages and Paginated Slice
-  const totalPages = Math.ceil(filteredElectors.length / rowsPerPage) || 1;
-  const paginatedElectors = useMemo(() => {
-    const start = (currentPage - 1) * rowsPerPage;
-    return filteredElectors.slice(start, start + rowsPerPage);
-  }, [filteredElectors, currentPage, rowsPerPage]);
+  const totalRecords = IS_DEV_PREVIEW ? filteredElectors.length : pageMeta?.totalRecords ?? 0;
+  const totalPages = IS_DEV_PREVIEW ? Math.ceil(totalRecords / rowsPerPage) : pageMeta?.totalPages ?? 0;
+  const pageRows = IS_DEV_PREVIEW
+    ? filteredElectors.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage)
+    : filteredElectors;
+  const virtualizer = useVirtualizer({
+    count: pageRows.length,
+    getScrollElement: () => scrollContainer.current,
+    estimateSize: () => 64,
+    overscan: 8,
+  });
+  const visibleRows = virtualizer.getVirtualItems();
 
   // Active Filter Chips List (Matching Reference + Dismissible Individually)
   const activeChips = useMemo(() => {
@@ -2839,20 +3041,20 @@ export function VoterManagementView({
         <div>
           <div className="flex items-center gap-2 mb-1">
             <span className="text-[10px] font-bold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 px-2 py-0.5 rounded uppercase tracking-wider border border-blue-200 dark:border-blue-900/40">
-              {portalMode === "KARYAKARTA" ? "Field Cadre Operations" : "Voter Intelligence"}
+              {portalMode === "KARYAKARTA" ? ui("Field Cadre Operations") : ui("Voter Intelligence")}
             </span>
             <span className="text-slate-400 text-xs">/</span>
             <span className="text-xs font-semibold text-slate-600 dark:text-slate-400">
-              {portalMode === "KARYAKARTA" ? "Search Voter" : "Total Voters"}
+              {portalMode === "KARYAKARTA" ? ui("Search Voter") : ui("Total Voters")}
             </span>
           </div>
           <h1 className="text-xl md:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-            {portalMode === "KARYAKARTA" ? "Search Voter Roll (मतदार यादी शोध)" : "Total Voters"}
+            {portalMode === "KARYAKARTA" ? ui("Search Voter Roll (मतदार यादी शोध)") : ui("Total Voters")}
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400">
             {portalMode === "KARYAKARTA"
               ? `Instant search across name, Marathi spelling, EPIC, mobile number, or house number. Scoped to Booths: ${assignedBooths?.join(", ") || "101, 102"}`
-              : "Electoral roll records with multi-attribute filtering, polling station locators, and unified profiles."}
+              : ui("Electoral roll records with multi-attribute filtering, polling station locators, and unified profiles.")}
           </p>
         </div>
 
@@ -2863,7 +3065,7 @@ export function VoterManagementView({
             className="flex items-center gap-1 px-3 py-1.5 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold rounded-xl text-xs border border-slate-200 dark:border-slate-800 transition-colors shadow-xs cursor-pointer"
           >
             <RefreshCw className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
-            <span>Refresh</span>
+            <span>{ui("Refresh")}</span>
           </button>
 
           {/* Send SMS Button (Authorized for Candidate/Admin only) */}
@@ -2873,7 +3075,7 @@ export function VoterManagementView({
               className="flex items-center gap-1.5 px-3 py-1.5 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold rounded-xl text-xs border border-slate-200 dark:border-slate-800 transition-colors shadow-xs cursor-pointer"
             >
               <Send className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-              <span>Send SMS</span>
+              <span>{ui("Send SMS")}</span>
             </button>
           )}
 
@@ -2884,7 +3086,7 @@ export function VoterManagementView({
               className="flex items-center gap-1 px-3 py-1.5 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold rounded-xl text-xs border border-slate-200 dark:border-slate-800 transition-colors shadow-xs cursor-pointer"
             >
               <Upload className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-              <span>Bulk Import</span>
+              <span>{ui("Bulk Import")}</span>
             </button>
           )}
 
@@ -2894,7 +3096,7 @@ export function VoterManagementView({
             className="flex items-center gap-1 px-3 py-1.5 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold rounded-xl text-xs border border-slate-200 dark:border-slate-800 transition-colors shadow-xs cursor-pointer"
           >
             <Download className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
-            <span>Export CSV</span>
+            <span>{ui("Export CSV")}</span>
           </button>
 
           {/* Add Voter Button */}
@@ -2902,7 +3104,7 @@ export function VoterManagementView({
             onClick={() => setIsAddVoterOpen(true)}
             className="flex items-center gap-1.5 px-3.5 py-1.5 bg-[#2563EB] hover:bg-blue-700 active:scale-95 text-white font-bold rounded-xl text-xs transition-all shadow-xs cursor-pointer"
           >
-            <span>+ Add Voter</span>
+            <span>{ui("+ Add Voter")}</span>
           </button>
         </div>
       </div>
@@ -2920,20 +3122,20 @@ export function VoterManagementView({
           <div>
             <div className="flex items-center gap-2">
               <span className="font-extrabold text-slate-900 dark:text-white">
-                {isElectionDayActive ? "Active Election Day Polling Turnout Window" : "Election Concluded • Polling Stations Closed"}
+                {isElectionDayActive ? ui("Active Election Day Polling Turnout Window") : ui("Election Concluded • Polling Stations Closed")}
               </span>
               <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
                 isElectionDayActive
                   ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
                   : "bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-400"
               }`}>
-                {isElectionDayActive ? "POLLS ACTIVE (07:00 AM - 06:00 PM)" : "READ-ONLY ARCHIVE"}
+                {isElectionDayActive ? ui("POLLS ACTIVE (07:00 AM - 06:00 PM)") : ui("READ-ONLY ARCHIVE")}
               </span>
             </div>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
               {isElectionDayActive
-                ? "Real-time voter turnout recording enabled across all booths. Open any central voter profile to verify & toggle turnout status."
-                : "Polling has ended. Central voter profile turnout controls are locked in read-only audit mode."}
+                ? ui("Real-time voter turnout recording enabled across all booths. Open any central voter profile to verify & toggle turnout status.")
+                : ui("Polling has ended. Central voter profile turnout controls are locked in read-only audit mode.")}
             </p>
           </div>
         </div>
@@ -2942,11 +3144,11 @@ export function VoterManagementView({
             type="button"
             onClick={() => {
               setIsElectionDayActive((prev) => !prev);
-              showToast("info", "Election Mode Switched", !isElectionDayActive ? "Election day mode activated: Polling window opened." : "Election concluded mode: Polling window closed.");
+              showToast("info", ui("Election Mode Switched"), !isElectionDayActive ? "Election day mode activated: Polling window opened." : "Election concluded mode: Polling window closed.");
             }}
             className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition-all shadow-xs cursor-pointer"
           >
-            {isElectionDayActive ? "Simulate: Close Polls" : "Simulate: Open Polls"}
+            {isElectionDayActive ? ui("Simulate: Close Polls") : ui("Simulate: Open Polls")}
           </button>
         </div>
       </div>
@@ -2959,10 +3161,10 @@ export function VoterManagementView({
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <div>
                 <h2 className="text-base font-bold text-slate-900 dark:text-white tracking-tight">
-                  Voter Statistics
+                  {ui("Voter Statistics")}
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Click on any statistic to filter voters
+                  {ui("Click on any statistic to filter voters")}
                 </p>
               </div>
               {activeChips.length > 0 && (
@@ -2972,7 +3174,7 @@ export function VoterManagementView({
                   className="text-xs text-[#F98800] hover:underline font-bold flex items-center gap-1 cursor-pointer"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
-                  <span>Clear All Filters ({activeChips.length})</span>
+                  <span>{ui("Clear All Filters (")}{activeChips.length})</span>
                 </button>
               )}
             </div>
@@ -2992,7 +3194,7 @@ export function VoterManagementView({
                     >
                       <div className="flex items-start justify-between gap-1.5">
                         <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200 leading-tight">
-                          {card.label}
+                          {ui(card.label)}
                         </span>
                         <span className={`p-1.5 rounded-full ${card.badgeBg} text-white shrink-0 shadow-2xs`}>
                           <Icon className="w-3.5 h-3.5" />
@@ -3003,7 +3205,7 @@ export function VoterManagementView({
                           {card.count}
                         </div>
                         <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1">
-                          {card.subtitle}
+                          {ui(card.subtitle)}
                         </p>
                       </div>
                     </div>
@@ -3023,7 +3225,7 @@ export function VoterManagementView({
                   >
                     <div className="flex items-start justify-between gap-1.5 w-full">
                       <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200 leading-tight">
-                        {card.label}
+                        {ui(card.label)}
                       </span>
                       <span className={`p-1.5 rounded-full ${card.badgeBg} text-white shrink-0 shadow-2xs group-hover:scale-105 transition-transform`}>
                         <Icon className="w-3.5 h-3.5" />
@@ -3037,7 +3239,7 @@ export function VoterManagementView({
                         </div>
                       )}
                       <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1">
-                        {card.subtitle}
+                        {ui(card.subtitle)}
                       </p>
                       <span
                         className={`inline-block mt-2 px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
@@ -3046,7 +3248,7 @@ export function VoterManagementView({
                             : "bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700"
                         }`}
                       >
-                        {isActive ? "Active Filter" : "Click to Filter"}
+                        {isActive ? ui("Active Filter") : ui("Click to Filter")}
                       </span>
                     </div>
                   </button>
@@ -3062,10 +3264,10 @@ export function VoterManagementView({
                 <div>
                   <h3 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
                     <Home className="w-4 h-4 text-indigo-600" />
-                    Household &amp; Influence View
+                    {ui("Household & Influence View")}
                   </h3>
                   <p className="text-[11px] text-slate-500">
-                    Grouped automatically by matching address, house number, or surname.
+                    {ui("Grouped automatically by matching address, house number, or surname.")}
                   </p>
                 </div>
                 <button
@@ -3076,7 +3278,7 @@ export function VoterManagementView({
                   }}
                   className="px-3 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-600 dark:text-slate-300 cursor-pointer"
                 >
-                  Close
+                  {ui("Close")}
                 </button>
               </div>
               <HouseholdInfluencersView portalMode={portalMode} onHouseholdChanged={handleSyncRoll} />
@@ -3090,11 +3292,11 @@ export function VoterManagementView({
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-bold text-slate-800 dark:text-slate-100">
-                    Filter by Name Starting With:
+                    {ui("Filter by Name Starting With:")}
                   </span>
                   {filters.nameAlphabet && (
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#F98800]/10 text-[#F98800] border border-[#F98800]/30">
-                      {filters.nameAlphabet === "ALL" ? "All Alphabets (A-Z)" : `Letter: ${filters.nameAlphabet}`}
+                      {filters.nameAlphabet === "ALL" ? ui("All Alphabets (A-Z)") : `Letter: ${filters.nameAlphabet}`}
                     </span>
                   )}
                 </div>
@@ -3107,7 +3309,7 @@ export function VoterManagementView({
                     }}
                     className="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer"
                   >
-                    {filters.nameAlphabet === "ALL" ? "Clear Sort" : "Clear Filter"}
+                    {filters.nameAlphabet === "ALL" ? ui("Clear Sort") : ui("Clear Filter")}
                   </button>
                 )}
               </div>
@@ -3127,7 +3329,7 @@ export function VoterManagementView({
                       : "bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-[#F98800]"
                   }`}
                 >
-                  ALL
+                  {ui("ALL")}
                 </button>
                 {"ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").map((letter) => (
                   <button
@@ -3152,10 +3354,10 @@ export function VoterManagementView({
               </div>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
                 {filters.nameAlphabet === "ALL"
-                  ? "Showing all voters sorted alphabetically (A-Z)"
+                  ? ui("Showing all voters sorted alphabetically (A-Z)")
                   : filters.nameAlphabet
                   ? `Showing voters whose names start with ${filters.nameAlphabet}`
-                  : "Click a letter to filter, or click ALL to sort all voters A-Z"}
+                  : ui("Click a letter to filter, or click ALL to sort all voters A-Z")}
               </p>
             </div>
           )}
@@ -3166,11 +3368,11 @@ export function VoterManagementView({
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-bold text-teal-900 dark:text-teal-200">
-                    Filter by Prabhaag:
+                    {ui("Filter by Prabhaag:")}
                   </span>
                   {filters.prabhaags.length > 0 && (
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-600 text-white">
-                      {filters.prabhaags.length} prabhaag(s) selected
+                      {filters.prabhaags.length} {ui("prabhaag(s) selected")}
                     </span>
                   )}
                 </div>
@@ -3183,7 +3385,7 @@ export function VoterManagementView({
                     }}
                     className="text-[11px] font-bold text-teal-700 dark:text-teal-300 hover:underline cursor-pointer"
                   >
-                    Clear Filter
+                    {ui("Clear Filter")}
                   </button>
                 )}
               </div>
@@ -3198,7 +3400,7 @@ export function VoterManagementView({
                   <span className="truncate">
                     {filters.prabhaags.length > 0
                       ? filters.prabhaags.join(", ")
-                      : "Select prabhaags to filter..."}
+                      : ui("Select prabhaags to filter...")}
                   </span>
                   <ChevronDown className="w-4 h-4 text-teal-600 shrink-0" />
                 </button>
@@ -3206,7 +3408,7 @@ export function VoterManagementView({
                   <div className="absolute left-0 right-0 mt-1 z-40 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl p-2.5 space-y-2">
                     <input
                       type="text"
-                      placeholder="Search prabhaags..."
+                      placeholder={ui("Search prabhaags...")}
                       value={subPanelSearch.prabhaag}
                       onChange={(e) =>
                         setSubPanelSearch((p) => ({ ...p, prabhaag: e.target.value }))
@@ -3243,7 +3445,7 @@ export function VoterManagementView({
                                 <span className="font-medium">{o.name}</span>
                               </span>
                               <span className="text-[10px] font-bold text-slate-400">
-                                {o.count} voters
+                                {o.count} {ui("voters")}
                               </span>
                             </label>
                           );
@@ -3251,7 +3453,7 @@ export function VoterManagementView({
                       {prabhaagOptions.filter((o) =>
                         o.name.toLowerCase().includes(subPanelSearch.prabhaag.toLowerCase())
                       ).length === 0 && (
-                        <p className="text-center py-3 text-xs text-slate-400">No options found</p>
+                        <p className="text-center py-3 text-xs text-slate-400">{ui("No options found")}</p>
                       )}
                     </div>
                   </div>
@@ -3266,11 +3468,11 @@ export function VoterManagementView({
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-bold text-amber-900 dark:text-amber-200">
-                    Filter by Gan:
+                    {ui("Filter by Gan:")}
                   </span>
                   {filters.gans.length > 0 && (
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-600 text-white">
-                      {filters.gans.length} gan(s) selected
+                      {filters.gans.length} {ui("gan(s) selected")}
                     </span>
                   )}
                 </div>
@@ -3283,7 +3485,7 @@ export function VoterManagementView({
                     }}
                     className="text-[11px] font-bold text-amber-700 dark:text-amber-300 hover:underline cursor-pointer"
                   >
-                    Clear Filter
+                    {ui("Clear Filter")}
                   </button>
                 )}
               </div>
@@ -3294,7 +3496,7 @@ export function VoterManagementView({
                   className="w-full flex items-center justify-between px-3 py-2 bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-800 rounded-lg text-xs text-slate-700 dark:text-slate-200 cursor-pointer"
                 >
                   <span className="truncate">
-                    {filters.gans.length > 0 ? filters.gans.join(", ") : "Select gans to filter..."}
+                    {filters.gans.length > 0 ? filters.gans.join(", ") : ui("Select gans to filter...")}
                   </span>
                   <ChevronDown className="w-4 h-4 text-amber-600 shrink-0" />
                 </button>
@@ -3302,7 +3504,7 @@ export function VoterManagementView({
                   <div className="absolute left-0 right-0 mt-1 z-40 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl p-2.5 space-y-2">
                     <input
                       type="text"
-                      placeholder="Search gans..."
+                      placeholder={ui("Search gans...")}
                       value={subPanelSearch.gan}
                       onChange={(e) =>
                         setSubPanelSearch((p) => ({ ...p, gan: e.target.value }))
@@ -3339,7 +3541,7 @@ export function VoterManagementView({
                                 <span className="font-medium">{o.name}</span>
                               </span>
                               <span className="text-[10px] font-bold text-slate-400">
-                                {o.count} voters
+                                {o.count} {ui("voters")}
                               </span>
                             </label>
                           );
@@ -3347,7 +3549,7 @@ export function VoterManagementView({
                       {ganOptions.filter((o) =>
                         o.name.toLowerCase().includes(subPanelSearch.gan.toLowerCase())
                       ).length === 0 && (
-                        <p className="text-center py-3 text-xs text-slate-400">No options found</p>
+                        <p className="text-center py-3 text-xs text-slate-400">{ui("No options found")}</p>
                       )}
                     </div>
                   </div>
@@ -3362,11 +3564,11 @@ export function VoterManagementView({
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-bold text-slate-800 dark:text-slate-100">
-                    Filter by Electoral Parts:
+                    {ui("Filter by Electoral Parts:")}
                   </span>
                   {filters.parts.length > 0 && (
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-stone-700 text-white">
-                      {filters.parts.length} part(s) selected
+                      {filters.parts.length} {ui("part(s) selected")}
                     </span>
                   )}
                 </div>
@@ -3379,7 +3581,7 @@ export function VoterManagementView({
                     }}
                     className="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer"
                   >
-                    Clear Filter
+                    {ui("Clear Filter")}
                   </button>
                 )}
               </div>
@@ -3392,7 +3594,7 @@ export function VoterManagementView({
                   <span className="truncate">
                     {filters.parts.length > 0
                       ? filters.parts.map((pt) => `Part ${pt}`).join(", ")
-                      : "Select parts to filter..."}
+                      : ui("Select parts to filter...")}
                   </span>
                   <ChevronDown className="w-4 h-4 text-slate-500 shrink-0" />
                 </button>
@@ -3400,7 +3602,7 @@ export function VoterManagementView({
                   <div className="absolute left-0 right-0 mt-1 z-40 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl p-2.5 space-y-2">
                     <input
                       type="text"
-                      placeholder="Search..."
+                      placeholder={ui("Search...")}
                       value={subPanelSearch.parts}
                       onChange={(e) =>
                         setSubPanelSearch((p) => ({ ...p, parts: e.target.value }))
@@ -3434,17 +3636,17 @@ export function VoterManagementView({
                                   }}
                                   className="rounded text-[#F98800]"
                                 />
-                                <span className="font-medium">Part {o.partNo}</span>
+                                <span className="font-medium">{ui("Part")} {o.partNo}</span>
                               </span>
                               <span className="text-[10px] font-bold text-slate-400">
-                                {o.count} voters
+                                {o.count} {ui("voters")}
                               </span>
                             </label>
                           );
                         })}
                     </div>
                     <div className="pt-1.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px]">
-                      <span className="text-slate-500">{filters.parts.length} selected</span>
+                      <span className="text-slate-500">{filters.parts.length} {ui("selected")}</span>
                       <button
                         type="button"
                         onClick={() => {
@@ -3453,7 +3655,7 @@ export function VoterManagementView({
                         }}
                         className="font-bold text-rose-600 hover:underline cursor-pointer"
                       >
-                        Clear all
+                        {ui("Clear all")}
                       </button>
                     </div>
                   </div>
@@ -3467,7 +3669,7 @@ export function VoterManagementView({
             <div className="bg-indigo-50/50 dark:bg-indigo-950/20 rounded-xl border border-indigo-200 dark:border-indigo-800/60 p-4 shadow-xs space-y-2.5 animate-fade-in">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <span className="text-xs font-bold text-indigo-950 dark:text-indigo-200">
-                  Filter by Karyakarta:
+                  {ui("Filter by Karyakarta:")}
                 </span>
                 {(filters.hasKaryakarta || filters.karyakarta) && (
                   <button
@@ -3478,7 +3680,7 @@ export function VoterManagementView({
                     }}
                     className="text-[11px] font-bold text-indigo-700 dark:text-indigo-300 hover:underline cursor-pointer"
                   >
-                    Clear Filter
+                    {ui("Clear Filter")}
                   </button>
                 )}
               </div>
@@ -3495,12 +3697,12 @@ export function VoterManagementView({
                       : "bg-white dark:bg-slate-900 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800 hover:bg-indigo-50"
                   }`}
                 >
-                  {filters.hasKaryakarta ? "All with Karyakarta ✓" : "Show all voters with Karyakarta"}
+                  {filters.hasKaryakarta ? ui("All with Karyakarta ✓") : ui("Show all voters with Karyakarta")}
                 </button>
 
                 <div className="flex items-center gap-2 flex-1 max-w-md">
                   <span className="text-[11px] text-slate-500 whitespace-nowrap">
-                    Or select a specific karyakarta:
+                    {ui("Or select a specific karyakarta:")}
                   </span>
                   <select
                     value={filters.karyakarta}
@@ -3510,7 +3712,7 @@ export function VoterManagementView({
                     }}
                     className="flex-1 px-2.5 py-2 bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800 rounded-lg text-xs font-medium cursor-pointer"
                   >
-                    <option value="">Select karyakarta to filter...</option>
+                    <option value="">{ui("Select karyakarta to filter...")}</option>
                     {karyakartaOptions.map((k) => (
                       <option key={k.name} value={k.name}>
                         {k.name} ({k.count})
@@ -3519,7 +3721,7 @@ export function VoterManagementView({
                   </select>
                 </div>
                 <span className="text-[11px] font-semibold text-slate-500">
-                  Total Karyakartas: {karyakartaOptions.length}
+                  {ui("Total Karyakartas:")} {karyakartaOptions.length}
                 </span>
               </div>
             </div>
@@ -3530,7 +3732,7 @@ export function VoterManagementView({
             <div className="bg-sky-50/50 dark:bg-sky-950/20 rounded-xl border border-sky-200 dark:border-sky-800/60 p-4 shadow-xs space-y-2.5 animate-fade-in">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <span className="text-xs font-bold text-sky-950 dark:text-sky-200">
-                  Booth No Filter
+                  {ui("Booth No Filter")}
                 </span>
                 <div className="flex items-center gap-2 text-[11px]">
                   <button
@@ -3538,7 +3740,7 @@ export function VoterManagementView({
                     onClick={handleSyncRoll}
                     className="px-2 py-1 rounded bg-white dark:bg-slate-800 border border-sky-200 dark:border-sky-800 font-semibold text-sky-700 dark:text-sky-300 cursor-pointer"
                   >
-                    Refresh
+                    {ui("Refresh")}
                   </button>
                   <button
                     type="button"
@@ -3552,7 +3754,7 @@ export function VoterManagementView({
                     }}
                     className="px-2 py-1 rounded bg-sky-600 text-white font-bold disabled:opacity-40 cursor-pointer"
                   >
-                    Select All ({boothOptions.length})
+                    {ui("Select All (")}{boothOptions.length})
                   </button>
                   <button
                     type="button"
@@ -3563,16 +3765,16 @@ export function VoterManagementView({
                     }}
                     className="px-2 py-1 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold disabled:opacity-40 cursor-pointer"
                   >
-                    Deselect All
+                    {ui("Deselect All")}
                   </button>
                   <span className="text-slate-500 font-semibold">
-                    Total: {boothOptions.length} booths
+                    {ui("Total:")} {boothOptions.length} {ui("booths")}
                   </span>
                 </div>
               </div>
               <input
                 type="text"
-                placeholder="Search booth number..."
+                placeholder={ui("Search booth number...")}
                 value={subPanelSearch.booth}
                 onChange={(e) =>
                   setSubPanelSearch((p) => ({ ...p, booth: e.target.value }))
@@ -3605,12 +3807,12 @@ export function VoterManagementView({
                             : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-sky-200 dark:border-sky-800 hover:border-sky-400"
                         }`}
                       >
-                        Booth #{b.boothNumber} ({b.count})
+                        {ui("Booth #")}{b.boothNumber} ({b.count})
                       </button>
                     );
                   })}
                 {boothOptions.length === 0 && (
-                  <p className="text-xs text-slate-400">No booth numbers found</p>
+                  <p className="text-xs text-slate-400">{ui("No booth numbers found")}</p>
                 )}
               </div>
             </div>
@@ -3622,12 +3824,12 @@ export function VoterManagementView({
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-bold text-rose-950 dark:text-rose-200">
-                    Filter by Birth Month:
+                    {ui("Filter by Birth Month:")}
                   </span>
                   {filters.dobMonth && (
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-600 text-white">
                       {filters.dobMonth === "ALL"
-                        ? "Has DOB"
+                        ? ui("Has DOB")
                         : `Month: ${
                             BIRTH_MONTHS.find((bm) => bm.id === filters.dobMonth)?.label ||
                             filters.dobMonth
@@ -3644,7 +3846,7 @@ export function VoterManagementView({
                     }}
                     className="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer"
                   >
-                    Clear Filter
+                    {ui("Clear Filter")}
                   </button>
                 )}
               </div>
@@ -3664,7 +3866,7 @@ export function VoterManagementView({
                       : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-rose-200 dark:border-rose-800 hover:border-rose-400"
                   }`}
                 >
-                  All
+                  {ui("All")}
                 </button>
                 {BIRTH_MONTHS.map((bm) => (
                   <button
@@ -3683,7 +3885,7 @@ export function VoterManagementView({
                         : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-rose-200 dark:border-rose-800 hover:border-rose-400"
                     }`}
                   >
-                    {bm.label}
+                    {ui(bm.label)}
                   </button>
                 ))}
               </div>
@@ -3696,11 +3898,11 @@ export function VoterManagementView({
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-bold text-blue-950 dark:text-blue-200">
-                    Filter by Surname:
+                    {ui("Filter by Surname:")}
                   </span>
                   {filters.surname && (
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-600 text-white">
-                      {filters.surname === "ALL" ? "All Surnames" : filters.surname}
+                      {filters.surname === "ALL" ? ui("All Surnames") : filters.surname}
                     </span>
                   )}
                 </div>
@@ -3713,7 +3915,7 @@ export function VoterManagementView({
                     }}
                     className="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer"
                   >
-                    Clear Filter
+                    {ui("Clear Filter")}
                   </button>
                 )}
               </div>
@@ -3733,7 +3935,7 @@ export function VoterManagementView({
                       : "bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800 hover:bg-blue-50"
                   }`}
                 >
-                  {filters.surname === "ALL" ? "All Surnames ✓" : "Show All Surnames"}
+                  {filters.surname === "ALL" ? ui("All Surnames ✓") : ui("Show All Surnames")}
                 </button>
 
                 <div className="relative flex-1 max-w-md">
@@ -3747,7 +3949,7 @@ export function VoterManagementView({
                     <span className="truncate">
                       {filters.surname && filters.surname !== "ALL"
                         ? filters.surname
-                        : "Or select a specific surname..."}
+                        : ui("Or select a specific surname...")}
                     </span>
                     <ChevronDown className="w-4 h-4 text-blue-600 shrink-0" />
                   </button>
@@ -3755,7 +3957,7 @@ export function VoterManagementView({
                     <div className="absolute left-0 right-0 mt-1 z-40 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl p-2.5 space-y-2">
                       <input
                         type="text"
-                        placeholder="Search surnames..."
+                        placeholder={ui("Search surnames...")}
                         value={subPanelSearch.surname}
                         onChange={(e) =>
                           setSubPanelSearch((p) => ({ ...p, surname: e.target.value }))
@@ -3802,11 +4004,11 @@ export function VoterManagementView({
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div className="flex items-center gap-2 text-xs">
                   <span className="font-bold text-slate-800 dark:text-slate-100">
-                    Active Filters: Showing {filteredElectors.length.toLocaleString()} of{" "}
-                    {electors.length.toLocaleString()} voters
+                    {ui("Active Filters: Showing")} {filteredElectors.length.toLocaleString()} {ui("of")}{" "}
+                    {electors.length.toLocaleString()} {ui("voters")}
                   </span>
                   <span className="px-2 py-0.5 rounded-full bg-[#F98800] text-white text-[10px] font-bold">
-                    {activeChips.length} filter(s) applied
+                    {activeChips.length} {ui("filter(s) applied")}
                   </span>
                 </div>
                 <button
@@ -3814,7 +4016,7 @@ export function VoterManagementView({
                   onClick={handleResetAll}
                   className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-[#F98800]/40 text-[#F98800] text-[11px] font-bold hover:bg-[#F98800] hover:text-white transition-colors cursor-pointer"
                 >
-                  Clear All Filters
+                  {ui("Clear All Filters")}
                 </button>
               </div>
               <div className="flex items-center gap-1.5 flex-wrap">
@@ -3824,7 +4026,7 @@ export function VoterManagementView({
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-medium shadow-2xs"
                   >
                     <span className="font-semibold text-slate-600 dark:text-slate-300">
-                      {chip.label}:
+                      {ui(chip.label)}:
                     </span>
                     <span className="font-bold text-[#F98800]">{chip.value}</span>
                     <button
@@ -3856,8 +4058,8 @@ export function VoterManagementView({
             type="text"
             placeholder={
               isSearchListening
-                ? "Listening... speak voter name or EPIC..."
-                : "Search voters..."
+                ? ui("Listening... speak voter name or EPIC...")
+                : ui("Search voters...")
             }
             value={globalSearch}
             onChange={(e) => {
@@ -3879,8 +4081,8 @@ export function VoterManagementView({
                 setGlobalSearch("");
                 setCurrentPage(1);
               }}
-              title="Clear search"
-              aria-label="Clear search"
+              title={ui("Clear search")}
+              aria-label={ui("Clear search")}
               className="absolute right-9 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
@@ -3889,8 +4091,8 @@ export function VoterManagementView({
           <button
             type="button"
             onClick={handleVoiceSearchToggle}
-            title={isSearchListening ? "Stop voice search" : "Search voter by voice"}
-            aria-label={isSearchListening ? "Stop voice search" : "Search voter by voice"}
+            title={isSearchListening ? ui("Stop voice search") : ui("Search voter by voice")}
+            aria-label={isSearchListening ? ui("Stop voice search") : ui("Search voter by voice")}
             className={`absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-lg transition-colors cursor-pointer ${
               isSearchListening
                 ? "bg-rose-500 text-white animate-pulse shadow-xs"
@@ -3913,7 +4115,7 @@ export function VoterManagementView({
         >
           <span className="flex items-center gap-2">
             <SlidersHorizontal className="w-3.5 h-3.5" />
-            <span>Advanced Filters</span>
+            <span>{ui("Advanced Filters")}</span>
             {activeFiltersCount > 0 && (
               <span
                 className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
@@ -3922,7 +4124,7 @@ export function VoterManagementView({
                     : "bg-[#F98800] text-white"
                 }`}
               >
-                {activeFiltersCount} active
+                {activeFiltersCount} {ui("active")}
               </span>
             )}
           </span>
@@ -3944,11 +4146,11 @@ export function VoterManagementView({
             <div className="flex items-center gap-2">
               <Filter className="w-4 h-4 text-[#F98800]" />
               <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                Advanced Filters
+                {ui("Advanced Filters")}
               </h3>
               {activeFiltersCount > 0 && (
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#F98800]/15 text-[#F98800]">
-                  {activeFiltersCount} active
+                  {activeFiltersCount} {ui("active")}
                 </span>
               )}
             </div>
@@ -3958,7 +4160,7 @@ export function VoterManagementView({
                 onClick={handleResetAll}
                 className="px-3 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-bold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
               >
-                Clear All
+                {ui("Clear All")}
               </button>
             )}
           </div>
@@ -3966,7 +4168,7 @@ export function VoterManagementView({
           {/* 1. Status Filters (8 Checkboxes Synced Bidirectionally with Statistic Cards) */}
           <div className="space-y-2">
             <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300">
-              Status Filters
+              {ui("Status Filters")}
             </h4>
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 text-xs">
               <label className="flex items-center gap-2 cursor-pointer select-none">
@@ -3979,7 +4181,7 @@ export function VoterManagementView({
                   }}
                   className="w-4 h-4 rounded border-slate-300 text-[#F98800] focus:ring-[#F98800] cursor-pointer"
                 />
-                <span className="font-medium text-slate-700 dark:text-slate-200">Deceased</span>
+                <span className="font-medium text-slate-700 dark:text-slate-200">{ui("Deceased")}</span>
               </label>
 
               <label className="flex items-center gap-2 cursor-pointer select-none">
@@ -3995,7 +4197,7 @@ export function VoterManagementView({
                   }}
                   className="w-4 h-4 rounded border-slate-300 text-[#F98800] focus:ring-[#F98800] cursor-pointer"
                 />
-                <span className="font-medium text-slate-700 dark:text-slate-200">Voted</span>
+                <span className="font-medium text-slate-700 dark:text-slate-200">{ui("Voted")}</span>
               </label>
 
               <label className="flex items-center gap-2 cursor-pointer select-none">
@@ -4008,7 +4210,7 @@ export function VoterManagementView({
                   }}
                   className="w-4 h-4 rounded border-slate-300 text-[#F98800] focus:ring-[#F98800] cursor-pointer"
                 />
-                <span className="font-medium text-slate-700 dark:text-slate-200">Visited</span>
+                <span className="font-medium text-slate-700 dark:text-slate-200">{ui("Visited")}</span>
               </label>
 
               <label className="flex items-center gap-2 cursor-pointer select-none">
@@ -4021,7 +4223,7 @@ export function VoterManagementView({
                   }}
                   className="w-4 h-4 rounded border-slate-300 text-[#F98800] focus:ring-[#F98800] cursor-pointer"
                 />
-                <span className="font-medium text-slate-700 dark:text-slate-200">Favorite</span>
+                <span className="font-medium text-slate-700 dark:text-slate-200">{ui("Favorite")}</span>
               </label>
 
               <label className="flex items-center gap-2 cursor-pointer select-none">
@@ -4034,7 +4236,7 @@ export function VoterManagementView({
                   }}
                   className="w-4 h-4 rounded border-slate-300 text-[#F98800] focus:ring-[#F98800] cursor-pointer"
                 />
-                <span className="font-medium text-slate-700 dark:text-slate-200">Helped</span>
+                <span className="font-medium text-slate-700 dark:text-slate-200">{ui("Helped")}</span>
               </label>
 
               <label className="flex items-center gap-2 cursor-pointer select-none">
@@ -4047,7 +4249,7 @@ export function VoterManagementView({
                   }}
                   className="w-4 h-4 rounded border-slate-300 text-[#F98800] focus:ring-[#F98800] cursor-pointer"
                 />
-                <span className="font-medium text-slate-700 dark:text-slate-200">Has Mobile</span>
+                <span className="font-medium text-slate-700 dark:text-slate-200">{ui("Has Mobile")}</span>
               </label>
 
               <label className="flex items-center gap-2 cursor-pointer select-none">
@@ -4060,7 +4262,7 @@ export function VoterManagementView({
                   }}
                   className="w-4 h-4 rounded border-slate-300 text-[#F98800] focus:ring-[#F98800] cursor-pointer"
                 />
-                <span className="font-medium text-slate-700 dark:text-slate-200">Has Email</span>
+                <span className="font-medium text-slate-700 dark:text-slate-200">{ui("Has Email")}</span>
               </label>
 
               <label className="flex items-center gap-2 cursor-pointer select-none">
@@ -4077,7 +4279,7 @@ export function VoterManagementView({
                   className="w-4 h-4 rounded border-slate-300 text-[#F98800] focus:ring-[#F98800] cursor-pointer"
                 />
                 <span className="font-medium text-slate-700 dark:text-slate-200">
-                  Has New Address
+                  {ui("Has New Address")}
                 </span>
               </label>
             </div>
@@ -4087,7 +4289,7 @@ export function VoterManagementView({
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
             <div className="space-y-1.5">
               <h4 className="font-bold text-slate-700 dark:text-slate-300">
-                Personal Information — Gender
+                {ui("Personal Information — Gender")}
               </h4>
               <select
                 value={filters.gender}
@@ -4097,20 +4299,20 @@ export function VoterManagementView({
                 }}
                 className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100 cursor-pointer"
               >
-                <option value="ALL">All Genders</option>
-                <option value="MALE">Male</option>
-                <option value="FEMALE">Female</option>
-                <option value="OTHER">Other</option>
+                <option value="ALL">{ui("All Genders")}</option>
+                <option value="MALE">{ui("Male")}</option>
+                <option value="FEMALE">{ui("Female")}</option>
+                <option value="OTHER">{ui("Other")}</option>
               </select>
             </div>
 
             <div className="space-y-1.5">
               <h4 className="font-bold text-slate-700 dark:text-slate-300">
-                Age Range — Minimum Age
+                {ui("Age Range — Minimum Age")}
               </h4>
               <input
                 type="number"
-                placeholder="Min age"
+                placeholder={ui("Min age")}
                 value={filters.ageMin}
                 onChange={(e) => {
                   setFilters((prev) => ({ ...prev, ageMin: e.target.value }));
@@ -4122,11 +4324,11 @@ export function VoterManagementView({
 
             <div className="space-y-1.5">
               <h4 className="font-bold text-slate-700 dark:text-slate-300">
-                Age Range — Maximum Age
+                {ui("Age Range — Maximum Age")}
               </h4>
               <input
                 type="number"
-                placeholder="Max age"
+                placeholder={ui("Max age")}
                 value={filters.ageMax}
                 onChange={(e) => {
                   setFilters((prev) => ({ ...prev, ageMax: e.target.value }));
@@ -4141,11 +4343,11 @@ export function VoterManagementView({
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
             <div className="space-y-1.5">
               <h4 className="font-bold text-slate-700 dark:text-slate-300">
-                Name Filters — Voter Name
+                {ui("Name Filters — Voter Name")}
               </h4>
               <input
                 type="text"
-                placeholder="Search voter name..."
+                placeholder={ui("Search voter name...")}
                 value={filters.voterName}
                 onChange={(e) => {
                   setFilters((prev) => ({ ...prev, voterName: e.target.value }));
@@ -4157,11 +4359,11 @@ export function VoterManagementView({
 
             <div className="space-y-1.5">
               <h4 className="font-bold text-slate-700 dark:text-slate-300">
-                Location &amp; Identity — House No
+                {ui("Location & Identity — House No")}
               </h4>
               <input
                 type="text"
-                placeholder="House number..."
+                placeholder={ui("House number...")}
                 value={filters.houseNumber}
                 onChange={(e) => {
                   setFilters((prev) => ({ ...prev, houseNumber: e.target.value }));
@@ -4173,11 +4375,11 @@ export function VoterManagementView({
 
             <div className="space-y-1.5">
               <h4 className="font-bold text-slate-700 dark:text-slate-300">
-                Location &amp; Identity — EPIC
+                {ui("Location & Identity — EPIC")}
               </h4>
               <input
                 type="text"
-                placeholder="EPIC number..."
+                placeholder={ui("EPIC number...")}
                 value={filters.epicNumber}
                 onChange={(e) => {
                   setFilters((prev) => ({ ...prev, epicNumber: e.target.value }));
@@ -4192,7 +4394,7 @@ export function VoterManagementView({
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
             {portalMode === "CANDIDATE" && (
               <div className="space-y-1.5">
-                <h4 className="font-bold text-slate-700 dark:text-slate-300">Cast</h4>
+                <h4 className="font-bold text-slate-700 dark:text-slate-300">{ui("Cast")}</h4>
                 <select
                   value={filters.caste}
                   onChange={(e) => {
@@ -4201,7 +4403,7 @@ export function VoterManagementView({
                   }}
                   className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100 cursor-pointer"
                 >
-                  <option value="ALL">All Casts</option>
+                  <option value="ALL">{ui("All Casts")}</option>
                   {uniqueCastes.map((c) => (
                     <option key={c} value={c}>
                       {c}
@@ -4212,7 +4414,7 @@ export function VoterManagementView({
             )}
 
             <div className="space-y-1.5">
-              <h4 className="font-bold text-slate-700 dark:text-slate-300">Occupation</h4>
+              <h4 className="font-bold text-slate-700 dark:text-slate-300">{ui("Occupation")}</h4>
               <select
                 value={filters.occupation}
                 onChange={(e) => {
@@ -4221,7 +4423,7 @@ export function VoterManagementView({
                 }}
                 className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100 cursor-pointer"
               >
-                <option value="ALL">All Occupations</option>
+                <option value="ALL">{ui("All Occupations")}</option>
                 {uniqueOccupations.map((o) => (
                   <option key={o} value={o}>
                     {o}
@@ -4231,7 +4433,7 @@ export function VoterManagementView({
             </div>
 
             <div className="space-y-1.5">
-              <h4 className="font-bold text-slate-700 dark:text-slate-300">Color</h4>
+              <h4 className="font-bold text-slate-700 dark:text-slate-300">{ui("Color")}</h4>
               <select
                 value={filters.colorCode}
                 onChange={(e) => {
@@ -4240,7 +4442,7 @@ export function VoterManagementView({
                 }}
                 className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100 cursor-pointer"
               >
-                <option value="ALL">All Colors</option>
+                <option value="ALL">{ui("All Colors")}</option>
                 {uniqueColors.map((cl) => (
                   <option key={cl} value={cl}>
                     {cl}
@@ -4253,7 +4455,7 @@ export function VoterManagementView({
           {/* 8. Government Scheme & 9. Qualification & Blood Group */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
             <div className="space-y-1.5">
-              <h4 className="font-bold text-slate-700 dark:text-slate-300">Government Scheme</h4>
+              <h4 className="font-bold text-slate-700 dark:text-slate-300">{ui("Government Scheme")}</h4>
               <select
                 value={filters.scheme}
                 onChange={(e) => {
@@ -4262,7 +4464,7 @@ export function VoterManagementView({
                 }}
                 className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100 cursor-pointer"
               >
-                <option value="ALL">All Schemes</option>
+                <option value="ALL">{ui("All Schemes")}</option>
                 {uniqueSchemes.map((sc) => (
                   <option key={sc} value={sc}>
                     {sc}
@@ -4272,7 +4474,7 @@ export function VoterManagementView({
             </div>
 
             <div className="space-y-1.5">
-              <h4 className="font-bold text-slate-700 dark:text-slate-300">Qualification</h4>
+              <h4 className="font-bold text-slate-700 dark:text-slate-300">{ui("Qualification")}</h4>
               <select
                 value={filters.qualification}
                 onChange={(e) => {
@@ -4281,7 +4483,7 @@ export function VoterManagementView({
                 }}
                 className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100 cursor-pointer"
               >
-                <option value="ALL">All Qualifications</option>
+                <option value="ALL">{ui("All Qualifications")}</option>
                 {uniqueQualifications.map((q) => (
                   <option key={q} value={q}>
                     {q}
@@ -4291,7 +4493,7 @@ export function VoterManagementView({
             </div>
 
             <div className="space-y-1.5">
-              <h4 className="font-bold text-slate-700 dark:text-slate-300">Blood Group</h4>
+              <h4 className="font-bold text-slate-700 dark:text-slate-300">{ui("Blood Group")}</h4>
               <select
                 value={filters.bloodGroup}
                 onChange={(e) => {
@@ -4300,10 +4502,10 @@ export function VoterManagementView({
                 }}
                 className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100 cursor-pointer"
               >
-                <option value="ALL">All Blood Groups</option>
+                <option value="ALL">{ui("All Blood Groups")}</option>
                 {BLOOD_GROUPS.map((bg) => (
                   <option key={bg} value={bg}>
-                    {bg}
+                    {ui(bg)}
                   </option>
                 ))}
               </select>
@@ -4313,7 +4515,7 @@ export function VoterManagementView({
           {/* Community / Stakeholder Groups (Preserved from INDIATA) */}
           <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-1.5 text-xs">
             <h4 className="font-bold text-slate-700 dark:text-slate-300">
-              Community / Stakeholder Groups
+              {ui("Community / Stakeholder Groups")}
             </h4>
             <CommunityGroupDropdown
               selectedGroups={filters.communityGroups}
@@ -4333,12 +4535,12 @@ export function VoterManagementView({
         <div className="p-3.5 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3 bg-slate-50/50 dark:bg-slate-900/50">
           <div className="flex items-center gap-3">
             <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
-              Showing {filteredElectors.length > 0 ? (currentPage - 1) * rowsPerPage + 1 : 0} to{" "}
-              {Math.min(currentPage * rowsPerPage, filteredElectors.length)} of {filteredElectors.length.toLocaleString()} matching electors
+              {ui("Showing")} {totalRecords > 0 ? (currentPage - 1) * rowsPerPage + 1 : 0} {ui("to")}{" "}
+              {Math.min(currentPage * rowsPerPage, totalRecords)} {ui("of")} {totalRecords.toLocaleString()} {ui("matching electors")}
             </span>
             {selectedElectors.length > 0 && (
               <span className="px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 text-[11px] font-bold">
-                {selectedElectors.length} selected
+                {selectedElectors.length} {ui("selected")}
               </span>
             )}
           </div>
@@ -4346,7 +4548,7 @@ export function VoterManagementView({
           <div className="flex items-center gap-2">
             {/* Rows Selector */}
             <div className="flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
-              <span>Rows:</span>
+              <span>{ui("Rows:")}</span>
               <select
                 value={rowsPerPage}
                 onChange={(e) => {
@@ -4355,10 +4557,12 @@ export function VoterManagementView({
                 }}
                 className="px-2 py-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-300 focus:outline-none cursor-pointer"
               >
-                <option value={6}>6</option>
                 <option value={10}>10</option>
                 <option value={20}>20</option>
                 <option value={50}>50</option>
+                <option value={100}>100</option>
+                <option value={300}>300</option>
+                <option value={500}>500</option>
               </select>
             </div>
 
@@ -4368,7 +4572,7 @@ export function VoterManagementView({
               className="flex items-center gap-1 px-2.5 py-1 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-800 transition-colors cursor-pointer"
             >
               <RefreshCw className="w-3 h-3 text-slate-400" />
-              <span>Sync</span>
+              <span>{ui("Sync")}</span>
             </button>
 
             {/* SMS Button (Authorized for Candidate/Admin only) */}
@@ -4378,7 +4582,7 @@ export function VoterManagementView({
                 className="flex items-center gap-1 px-2.5 py-1 bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 text-amber-800 dark:text-amber-300 text-xs font-bold rounded-lg border border-amber-200 dark:border-amber-800 transition-colors cursor-pointer"
               >
                 <Send className="w-3 h-3 text-amber-600 dark:text-amber-400" />
-                <span>SMS {selectedElectors.length > 0 ? `(${selectedElectors.length})` : ""}</span>
+                <span>{ui("SMS")} {selectedElectors.length > 0 ? `(${selectedElectors.length})` : ""}</span>
               </button>
             )}
 
@@ -4388,7 +4592,7 @@ export function VoterManagementView({
               className="flex items-center gap-1 px-2.5 py-1 bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 text-white text-xs font-bold rounded-lg transition-colors cursor-pointer"
             >
               <Download className="w-3 h-3 text-slate-300" />
-              <span>Export</span>
+              <span>{ui("Export")}</span>
             </button>
           </div>
         </div>
@@ -4396,200 +4600,44 @@ export function VoterManagementView({
         {/* ===================================================================== */}
         {/* SECTION 5: ELECTORS DATA TABLE                                       */}
         {/* ===================================================================== */}
-          <div className="w-full overflow-x-hidden">
+          <div ref={scrollContainer} className="w-full overflow-auto" style={{ height: rowsPerPage >= 100 ? 640 : undefined, maxHeight: 640 }}>
             <table className="w-full table-auto text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-50/80 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider text-[10px]">
-                  <th className="py-3 px-2">Photo</th>
-                  <th className="py-3 px-2.5">ID</th>
-                  <th className="py-3 px-2.5">Voter Name</th>
-                  <th className="py-3 px-2">Age</th>
-                  <th className="py-3 px-2">Gender</th>
-                  <th className="py-3 px-2.5">EPIC</th>
-                  <th className="py-3 px-2.5">Mobile</th>
-                  <th className="py-3 px-2">Booth No</th>
-                  <th className="py-3 px-2.5 text-right">Actions</th>
+                  <th className="py-3 px-2">{ui("Photo")}</th>
+                  <th className="py-3 px-2.5">{ui("Voter Name")}</th>
+                  <th className="py-3 px-2">{ui("Age")}</th>
+                  <th className="py-3 px-2">{ui("Gender")}</th>
+                  <th className="py-3 px-2.5">{ui("EPIC")}</th>
+                  <th className="py-3 px-2.5">{ui("Mobile")}</th>
+                  <th className="py-3 px-2">{ui("Booth No")}</th>
+                  <th className="py-3 px-2.5 text-right">{ui("Actions")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 font-medium">
-                {paginatedElectors.length > 0 ? (
-                  paginatedElectors.map((elector) => {
-                    const allocs = getAllocationsForElector(elector.id || elector.voterCode);
-                    const commStatus = getElectorCommunityStatus(elector.id || elector.voterCode);
-
-                    return (
-                      <tr
-                        key={elector.id}
-                        className="hover:bg-blue-50/30 dark:hover:bg-slate-800/40 transition-colors"
-                      >
-                        {/* Photo (from DB photoUrl / hasPhoto) */}
-                        <td className="py-2.5 px-2">
-                          {elector.photoUrl ? (
-                            <img
-                              src={elector.photoUrl}
-                              alt={elector.fullName}
-                              className="w-8 h-8 rounded-full object-cover border border-slate-200 dark:border-slate-700"
-                            />
-                          ) : (
-                            <div
-                              className="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-[10px] font-bold text-slate-600 dark:text-slate-300"
-                              title={elector.hasPhoto ? "Photo on Roll" : "No photo uploaded"}
-                            >
-                              {elector.fullName
-                                .split(" ")
-                                .map((n) => n[0])
-                                .slice(0, 2)
-                                .join("")
-                                .toUpperCase()}
-                            </div>
-                          )}
-                        </td>
-
-                        {/* ID */}
-                        <td className="py-2.5 px-2.5 font-mono text-[11px] font-bold text-slate-700 dark:text-slate-300">
-                          {elector.voterCode || elector.id}
-                        </td>
-
-                        {/* Voter Name (with Part, Sr, Rel & Community badges) */}
-                        <td className="py-2.5 px-2.5">
-                          <div className="space-y-0.5 min-w-0">
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              <button
-                                type="button"
-                                onClick={() => handleOpenVoterProfile(elector)}
-                                className="font-bold text-slate-900 dark:text-white hover:text-blue-600 dark:hover:text-blue-400 text-left transition-colors cursor-pointer"
-                              >
-                                {elector.fullName}
-                              </button>
-                              {elector.hindiName && (
-                                <span className="text-[10px] font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700">
-                                  {elector.hindiName}
-                                </span>
-                              )}
-                            </div>
-
-                            <div className="text-[10px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5 flex-wrap">
-                              <span className="px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 font-semibold text-slate-700 dark:text-slate-300">
-                                Part: {elector.partNo}
-                              </span>
-                              <span className="px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 font-semibold text-slate-700 dark:text-slate-300">
-                                Sr: {elector.serialNo}
-                              </span>
-                              <span>
-                                Rel: {elector.relativeName}
-                              </span>
-                            </div>
-
-                            {allocs.length > 0 ? (
-                              <div className="flex items-center gap-1 flex-wrap pt-0.5">
-                                {allocs.map((a) => (
-                                  <span
-                                    key={a.id}
-                                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800"
-                                  >
-                                    <Users className="w-2.5 h-2.5" />
-                                    <span>{a.groupName.split("/")[0]?.trim()}</span>
-                                  </span>
-                                ))}
-                              </div>
-                            ) : commStatus === "NOT_ASSOCIATED" ? (
-                              <span className="inline-block px-1.5 py-0.5 rounded text-[9px] font-semibold text-amber-700 bg-amber-50 border border-amber-200">
-                                Not Associated
-                              </span>
-                            ) : commStatus === "NOT_DISCLOSED" ? (
-                              <span className="inline-block px-1.5 py-0.5 rounded text-[9px] font-medium text-slate-500 bg-slate-100 border border-slate-200">
-                                Not Disclosed
-                              </span>
-                            ) : null}
-                          </div>
-                        </td>
-
-                        {/* Age */}
-                        <td className="py-2.5 px-2 font-mono font-bold text-slate-800 dark:text-slate-200">
-                          {elector.age}
-                        </td>
-
-                        {/* Gender */}
-                        <td className="py-2.5 px-2">
-                          <span
-                            className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
-                              elector.gender === "MALE"
-                                ? "bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-400 border border-blue-200 dark:border-blue-900/50"
-                                : elector.gender === "FEMALE"
-                                ? "bg-pink-50 dark:bg-pink-950/60 text-pink-700 dark:text-pink-400 border border-pink-200 dark:border-pink-900/50"
-                                : "bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-400 border border-purple-200 dark:border-purple-900/50"
-                            }`}
-                          >
-                            {elector.gender === "MALE" ? "Male" : elector.gender === "FEMALE" ? "Female" : "Other"}
-                          </span>
-                        </td>
-
-                        {/* EPIC */}
-                        <td className="py-2.5 px-2.5">
-                          <div className="inline-flex items-center gap-1">
-                            <span className="font-mono text-[11px] font-bold text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-1.5 py-0.5 rounded">
-                              {elector.epicNumber}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => handleCopyEpic(elector.epicNumber)}
-                              className="p-0.5 text-slate-400 hover:text-slate-600 cursor-pointer"
-                              title="Copy EPIC ID"
-                            >
-                              <Copy className="w-3 h-3" />
-                            </button>
-                          </div>
-                        </td>
-
-                        {/* Mobile */}
-                        <td className="py-2.5 px-2.5">
-                          {elector.mobile ? (
-                            <a
-                              href={`tel:${elector.mobile}`}
-                              className="inline-flex items-center gap-1 font-mono text-[11px] text-blue-600 dark:text-blue-400 hover:underline"
-                            >
-                              <span>{elector.mobile}</span>
-                            </a>
-                          ) : (
-                            <span className="text-slate-400 text-[11px]">No mobile</span>
-                          )}
-                        </td>
-
-                        {/* Booth No */}
-                        <td className="py-2.5 px-2">
-                          <span className="inline-flex items-center font-mono text-[11px] font-bold text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-900/50 px-1.5 py-0.5 rounded">
-                            #{elector.boothNumber}
-                          </span>
-                        </td>
-
-                        {/* Actions */}
-                        <td className="py-2.5 px-2.5 text-right">
-                          <button
-                            type="button"
-                            onClick={() => handleOpenVoterProfile(elector)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#F98800] hover:bg-[#e57c00] text-white font-bold rounded-lg text-[11px] transition-colors shadow-xs cursor-pointer"
-                            title="View complete voter profile"
-                          >
-                            <Eye className="w-3 h-3" />
-                            <span>View</span>
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })
+                {pageRows.length > 0 ? (
+                  <>
+                    <tr aria-hidden="true"><td colSpan={8} style={{ height: visibleRows[0]?.start ?? 0, padding: 0 }} /></tr>
+                    {visibleRows.map(({ index }) => (
+                      <ElectorTableRow key={pageRows[index]!.id} elector={pageRows[index]!} index={index}
+                        measure={virtualizer.measureElement} handleOpenVoterProfile={handleOpenVoterProfile}
+                        handleCopyEpic={handleCopyEpic} />
+                    ))}
+                    <tr aria-hidden="true"><td colSpan={8} style={{ height: virtualizer.getTotalSize() - (visibleRows.at(-1)?.end ?? 0), padding: 0 }} /></tr>
+                  </>
                 ) : (
                   <tr>
-                    <td colSpan={9} className="py-12 text-center text-slate-500 dark:text-slate-400">
+                    <td colSpan={8} className="py-12 text-center text-slate-500 dark:text-slate-400">
                       <Users className="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto mb-2" />
                       <p className="font-semibold text-xs text-slate-700 dark:text-slate-200">
-                        {rollLoading ? "Loading voters?" : rollStatus || "No voters found matching your filters"}
+                        {rollLoading ? ui("Loading voters…") : rollStatus || ui("No voters found matching your filters")}
                       </p>
                       <button
                         type="button"
                         onClick={handleClearAllIncludingSearch}
                         className="mt-3 px-3 py-1 bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 rounded-lg text-xs font-bold hover:bg-blue-100 transition-colors cursor-pointer"
                       >
-                        Clear All Filters
+                        {ui("Clear All Filters")}
                       </button>
                     </td>
                   </tr>
@@ -4603,23 +4651,17 @@ export function VoterManagementView({
         {/* ===================================================================== */}
         <div className="p-3 bg-slate-50/70 dark:bg-slate-900/70 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
           <div>
-            Showing {filteredElectors.length > 0 ? (currentPage - 1) * rowsPerPage + 1 : 0} to{" "}
-            {Math.min(currentPage * rowsPerPage, filteredElectors.length)} of {filteredElectors.length.toLocaleString()} entries
+            {ui("Showing")} {totalRecords > 0 ? (currentPage - 1) * rowsPerPage + 1 : 0} {ui("to")}{" "}
+            {Math.min(currentPage * rowsPerPage, totalRecords)} {ui("of")} {totalRecords.toLocaleString()} {ui("entries")}
           </div>
 
-          {!IS_DEV_PREVIEW && (nextCursor || rollStatus) && (
-            <button type="button" disabled={rollLoading} className="font-semibold text-blue-700 disabled:opacity-50"
-              onClick={() => rollStatus ? handleSyncRoll() : setCursor(nextCursor)}>
-              {rollLoading ? "Loading?" : rollStatus ? "Reload voter list" : "Load more voters"}
-            </button>
-          )}
 
           <div className="flex items-center gap-1">
             <button
               onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
               disabled={currentPage === 1}
               className="p-1 rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800 hover:bg-slate-50 disabled:opacity-40 transition-colors cursor-pointer"
-              title="Previous Page"
+              title={ui("Previous Page")}
             >
               <ChevronLeft className="w-4 h-4 text-slate-600 dark:text-slate-300" />
             </button>
@@ -4655,9 +4697,9 @@ export function VoterManagementView({
 
             <button
               onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
-              disabled={currentPage === totalPages}
+              disabled={currentPage >= totalPages}
               className="p-1 rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800 hover:bg-slate-50 disabled:opacity-40 transition-colors cursor-pointer"
-              title="Next Page"
+              title={ui("Next Page")}
             >
               <ChevronRight className="w-4 h-4 text-slate-600 dark:text-slate-300" />
             </button>
@@ -4673,9 +4715,9 @@ export function VoterManagementView({
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 max-w-lg w-full p-6 shadow-2xl space-y-4 animate-scaleUp">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <div>
-                <h3 className="font-extrabold text-slate-900 dark:text-white text-base">Register New Elector</h3>
+                <h3 className="font-extrabold text-slate-900 dark:text-white text-base">{ui("Register New Elector")}</h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Add verified voter information into the electoral roll register.
+                  {ui("Add verified voter information into the electoral roll register.")}
                 </p>
               </div>
               <button
@@ -4692,18 +4734,18 @@ export function VoterManagementView({
             >
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Full Name (English) *</label>
+                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">{ui("Full Name (English) *")}</label>
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Ramesh Narayan Joshi"
+                    placeholder={ui("e.g. Ramesh Narayan Joshi")}
                     value={newElector.fullName}
                     onChange={(e) => setNewElector({ ...newElector, fullName: e.target.value })}
                     className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white"
                   />
                 </div>
                 <div>
-                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Hindi / Local Name</label>
+                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">{ui("Hindi / Local Name")}</label>
                   <input
                     type="text"
                     placeholder="e.g. रमेश नारायण जोशी"
@@ -4716,46 +4758,46 @@ export function VoterManagementView({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Relative Name *</label>
+                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">{ui("Relative Name *")}</label>
                   <input
                     type="text"
                     required
-                    placeholder="Father / Husband Name"
+                    placeholder={ui("Father / Husband Name")}
                     value={newElector.relativeName}
                     onChange={(e) => setNewElector({ ...newElector, relativeName: e.target.value })}
                     className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white"
                   />
                 </div>
                 <div>
-                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Relation Type</label>
+                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">{ui("Relation Type")}</label>
                   <select
                     value={newElector.relationType}
                     onChange={(e) => setNewElector({ ...newElector, relationType: e.target.value as any })}
                     className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white cursor-pointer"
                   >
-                    <option value="Father">Father (S/o)</option>
-                    <option value="Husband">Husband (W/o)</option>
-                    <option value="Mother">Mother (D/o)</option>
-                    <option value="Other">Other</option>
+                    <option value="Father">{ui("Father (S/o)")}</option>
+                    <option value="Husband">{ui("Husband (W/o)")}</option>
+                    <option value="Mother">{ui("Mother (D/o)")}</option>
+                    <option value="Other">{ui("Other")}</option>
                   </select>
                 </div>
               </div>
 
               <div className="grid grid-cols-3 gap-3">
                 <div>
-                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Sex / Gender</label>
+                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">{ui("Sex / Gender")}</label>
                   <select
                     value={newElector.gender}
                     onChange={(e) => setNewElector({ ...newElector, gender: e.target.value as any })}
                     className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white cursor-pointer"
                   >
-                    <option value="MALE">Male</option>
-                    <option value="FEMALE">Female</option>
-                    <option value="OTHER">Other</option>
+                    <option value="MALE">{ui("Male")}</option>
+                    <option value="FEMALE">{ui("Female")}</option>
+                    <option value="OTHER">{ui("Other")}</option>
                   </select>
                 </div>
                 <div>
-                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Age *</label>
+                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">{ui("Age *")}</label>
                   <input
                     type="number"
                     required
@@ -4766,11 +4808,11 @@ export function VoterManagementView({
                   />
                 </div>
                 <div>
-                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">EPIC Number *</label>
+                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">{ui("EPIC Number *")}</label>
                   <input
                     type="text"
                     required
-                    placeholder="e.g. WXE8921029"
+                    placeholder={ui("e.g. WXE8921029")}
                     value={newElector.epicNumber}
                     onChange={(e) => setNewElector({ ...newElector, epicNumber: e.target.value })}
                     className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white uppercase"
@@ -4780,7 +4822,7 @@ export function VoterManagementView({
 
               <div className="grid grid-cols-3 gap-3">
                 <div>
-                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Constituency No.</label>
+                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">{ui("Constituency No.")}</label>
                   <input
                     type="text"
                     placeholder="e.g. 215"
@@ -4790,19 +4832,19 @@ export function VoterManagementView({
                   />
                 </div>
                 <div>
-                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Assigned Booth</label>
+                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">{ui("Assigned Booth")}</label>
                   <select
                     value={newElector.boothNumber}
                     onChange={(e) => setNewElector({ ...newElector, boothNumber: e.target.value })}
                     className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white cursor-pointer"
                   >
                     {uniqueBooths.map((b) => (
-                      <option key={b} value={b.toString()}>Booth #{b}</option>
+                      <option key={b} value={b.toString()}>{ui("Booth #")}{b}</option>
                     ))}
                   </select>
                 </div>
                 <div>
-                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Contact Phone</label>
+                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">{ui("Contact Phone")}</label>
                   <input
                     type="text"
                     placeholder="+91 98220 00000"
@@ -4814,10 +4856,10 @@ export function VoterManagementView({
               </div>
 
               <div>
-                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">Residential Address</label>
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">{ui("Residential Address")}</label>
                 <textarea
                   rows={2}
-                  placeholder="Plot/Flat no, Lane, Locality, Area"
+                  placeholder={ui("Plot/Flat no, Lane, Locality, Area")}
                   value={newElector.address}
                   onChange={(e) => setNewElector({ ...newElector, address: e.target.value })}
                   className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white"
@@ -4830,7 +4872,7 @@ export function VoterManagementView({
                   onClick={() => setIsAddVoterOpen(false)}
                   className="px-4 py-2 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-800 cursor-pointer"
                 >
-                  Cancel
+                  {ui("Cancel")}
                 </button>
                 <button
                   type="submit"
@@ -4840,10 +4882,10 @@ export function VoterManagementView({
                   {isSavingElector ? (
                     <>
                       <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                      <span>Saving to DB...</span>
+                      <span>{ui("Saving to DB...")}</span>
                     </>
                   ) : (
-                    <span>Save Elector</span>
+                    <span>{ui("Save Elector")}</span>
                   )}
                 </button>
               </div>
@@ -4860,9 +4902,9 @@ export function VoterManagementView({
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 max-w-md w-full p-6 shadow-2xl space-y-4 animate-scaleUp">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <div>
-                <h3 className="font-extrabold text-slate-900 dark:text-white text-base">Broadcast Campaign SMS</h3>
+                <h3 className="font-extrabold text-slate-900 dark:text-white text-base">{ui("Broadcast Campaign SMS")}</h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Target: {selectedElectors.length > 0 ? `${selectedElectors.length} Selected Voters` : `${filteredElectors.length.toLocaleString()} Filtered Voters`}
+                  {ui("Target:")} {selectedElectors.length > 0 ? `${selectedElectors.length} Selected Voters` : `${filteredElectors.length.toLocaleString()} Filtered Voters`}
                 </p>
               </div>
               <button
@@ -4875,7 +4917,7 @@ export function VoterManagementView({
 
             <div className="space-y-3 text-xs">
               <div>
-                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">SMS Template / Content</label>
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">{ui("SMS Template / Content")}</label>
                 <textarea
                   rows={4}
                   value={smsTemplate}
@@ -4883,16 +4925,16 @@ export function VoterManagementView({
                   className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white"
                 />
                 <span className="text-[10px] text-slate-400 block mt-1">
-                  Supports voter tags: {"{VoterName}"}, {"{BoothNo}"}, {"{PollingStation}"}
+                  {ui("Supports voter tags:")} {ui("{VoterName}")}, {ui("{BoothNo}")}, {ui("{PollingStation}")}
                 </span>
               </div>
 
               <div className="p-3 bg-blue-50/60 dark:bg-blue-950/40 rounded-xl border border-blue-100 dark:border-blue-900/60 flex items-center gap-2">
                 <Send className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
                 <span className="text-[11px] text-blue-800 dark:text-blue-300">
-                  Estimated delivery cost: ₹
+                  {ui("Estimated delivery cost: ₹")}
                   {((selectedElectors.length > 0 ? selectedElectors.length : filteredElectors.length) * 0.12).toFixed(2)}{" "}
-                  via DLT SMS Gateway.
+                  {ui("via DLT SMS Gateway.")}
                 </span>
               </div>
 
@@ -4902,18 +4944,18 @@ export function VoterManagementView({
                   onClick={() => setIsSmsModalOpen(false)}
                   className="px-4 py-2 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-800 cursor-pointer"
                 >
-                  Cancel
+                  {ui("Cancel")}
                 </button>
                 <button
                   type="button"
                   onClick={() => {
                     const count = selectedElectors.length > 0 ? selectedElectors.length : filteredElectors.length;
                     setIsSmsModalOpen(false);
-                    showToast("success", "SMS Queued", `Campaign SMS broadcast queued for ${count} voters.`);
+                    showToast("success", ui("SMS Queued"), ui("Campaign SMS broadcast queued for") + " " + String(count) + " " + ui("voters."));
                   }}
                   className="px-4 py-2 bg-[#2563EB] hover:bg-blue-700 text-white font-bold rounded-xl text-xs shadow-xs cursor-pointer"
                 >
-                  Broadcast SMS
+                  {ui("Broadcast SMS")}
                 </button>
               </div>
             </div>

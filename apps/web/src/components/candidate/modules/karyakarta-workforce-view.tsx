@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState, useMemo, useEffect, useCallback } from "react";
 import { usePathname } from "next/navigation";
 import {
@@ -694,6 +695,7 @@ export interface KaryakartaWorkforceViewProps {
 }
 
 export function KaryakartaWorkforceView({ initialSubView }: KaryakartaWorkforceViewProps) {
+  const ui = useUiText("karyakarta");
   const pathname = usePathname();
 
   // Determine initial subView from URL or props
@@ -841,13 +843,13 @@ export function KaryakartaWorkforceView({ initialSubView }: KaryakartaWorkforceV
         showToast(
           "success",
           target === "UNIQUE" ? "Unique Key Regenerated" : "Reactivation Key Regenerated",
-          `Updated candidate ${target === "UNIQUE" ? "Unique Key" : "Reactivation Key"} for all Karyakartas.`
+          ui("Updated candidate") + " " + String(target === "UNIQUE" ? "Unique Key" : "Reactivation Key") + " " + ui("for all Karyakartas.")
         );
       }
     } catch (err) {
       showToast(
         "error",
-        "Key Update Failed",
+        ui("Key Update Failed"),
         err instanceof Error ? err.message : "Could not rotate keys"
       );
     } finally {
@@ -864,11 +866,11 @@ export function KaryakartaWorkforceView({ initialSubView }: KaryakartaWorkforceV
     const controller = new AbortController();
     void loadLiveCorrections(controller.signal).catch((error: unknown) => {
       if (!controller.signal.aborted) {
-        showToast("error", "Unable to Load Update Requests", error instanceof Error ? error.message : undefined);
+        showToast("error", ui("Unable to Load Update Requests"), error instanceof Error ? error.message : undefined);
       }
     });
     return () => controller.abort();
-  }, [loadLiveCorrections, showToast]);
+  }, [loadLiveCorrections, showToast, ui]);
 
   // Filter requests when user clicks "View Updates" from worker table
   const [selectedWorkerFilter, setSelectedWorkerFilter] = useState<string>("ALL");
@@ -904,9 +906,9 @@ export function KaryakartaWorkforceView({ initialSubView }: KaryakartaWorkforceV
                   <Key className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-base font-black text-slate-900 dark:text-white">Keys</h3>
+                  <h3 className="text-base font-black text-slate-900 dark:text-white">{ui("Keys")}</h3>
                   <p className="text-[11px] text-slate-500">
-                    Shared access credentials for this Candidate&apos;s Karyakartas
+                    {ui("Shared access credentials for this Candidate's Karyakartas")}
                   </p>
                 </div>
               </div>
@@ -924,7 +926,7 @@ export function KaryakartaWorkforceView({ initialSubView }: KaryakartaWorkforceV
               <div className="p-4 rounded-2xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-slate-500 uppercase tracking-wider text-[10px]">
-                    Unique Key (Shared by Candidate Team)
+                    {ui("Unique Key (Shared by Candidate Team)")}
                   </span>
                   <button
                     type="button"
@@ -932,7 +934,7 @@ export function KaryakartaWorkforceView({ initialSubView }: KaryakartaWorkforceV
                     onClick={() => handleRotateOrgKey("UNIQUE")}
                     className="text-[11px] font-bold text-indigo-600 hover:underline disabled:opacity-50 cursor-pointer"
                   >
-                    Regenerate
+                    {ui("Regenerate")}
                   </button>
                 </div>
                 <div className="flex items-center justify-between gap-2">
@@ -943,10 +945,10 @@ export function KaryakartaWorkforceView({ initialSubView }: KaryakartaWorkforceV
                     type="button"
                     onClick={() => {
                       navigator.clipboard.writeText(orgKeys.uniqueKey);
-                      showToast("success", "Unique Key Copied", `${orgKeys.uniqueKey} copied to clipboard.`);
+                      showToast("success", ui("Unique Key Copied"), String(orgKeys.uniqueKey) + " " + ui("copied to clipboard."));
                     }}
                     className="p-2 rounded-xl bg-white dark:bg-[#151E2D] border border-slate-200 dark:border-[#29364A] text-slate-600 hover:text-blue-600 cursor-pointer"
-                    title="Copy Unique Key"
+                    title={ui("Copy Unique Key")}
                   >
                     <Copy className="w-4 h-4" />
                   </button>
@@ -957,7 +959,7 @@ export function KaryakartaWorkforceView({ initialSubView }: KaryakartaWorkforceV
               <div className="p-4 rounded-2xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-slate-500 uppercase tracking-wider text-[10px]">
-                    Reactivation Key (Device Switch / Re-login)
+                    {ui("Reactivation Key (Device Switch / Re-login)")}
                   </span>
                   <button
                     type="button"
@@ -965,7 +967,7 @@ export function KaryakartaWorkforceView({ initialSubView }: KaryakartaWorkforceV
                     onClick={() => handleRotateOrgKey("REACTIVATION")}
                     className="text-[11px] font-bold text-indigo-600 hover:underline disabled:opacity-50 cursor-pointer"
                   >
-                    Regenerate
+                    {ui("Regenerate")}
                   </button>
                 </div>
                 <div className="flex items-center justify-between gap-2">
@@ -976,10 +978,10 @@ export function KaryakartaWorkforceView({ initialSubView }: KaryakartaWorkforceV
                     type="button"
                     onClick={() => {
                       navigator.clipboard.writeText(orgKeys.reactivationKey);
-                      showToast("success", "Reactivation Key Copied", `${orgKeys.reactivationKey} copied to clipboard.`);
+                      showToast("success", ui("Reactivation Key Copied"), String(orgKeys.reactivationKey) + " " + ui("copied to clipboard."));
                     }}
                     className="p-2 rounded-xl bg-white dark:bg-[#151E2D] border border-slate-200 dark:border-[#29364A] text-slate-600 hover:text-blue-600 cursor-pointer"
-                    title="Copy Reactivation Key"
+                    title={ui("Copy Reactivation Key")}
                   >
                     <Copy className="w-4 h-4" />
                   </button>
@@ -993,7 +995,7 @@ export function KaryakartaWorkforceView({ initialSubView }: KaryakartaWorkforceV
                 onClick={() => setIsKeysModalOpen(false)}
                 className="px-5 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold cursor-pointer"
               >
-                Close
+                {ui("Close")}
               </button>
             </div>
           </div>
@@ -1054,6 +1056,7 @@ function UsersDashboardView({
   onOpenKeys,
   onNavigate,
 }: UsersDashboardViewProps) {
+  const ui = useUiText("karyakarta");
   const pendingRequestsCount = updateRequests.filter((r) => r.status === "PENDING").length;
   const pendingCadreCount = karyakartas.filter((k) => k.status === "PENDING").length;
   const onlineCadreCount = karyakartas.filter((k) => k.isOnline).length;
@@ -1065,19 +1068,19 @@ function UsersDashboardView({
         <div>
           <div className="flex items-center gap-2">
             <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-              Karyakarta User Management
+              {ui("Karyakarta User Management")}
             </span>
             {uniqueKey && (
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 font-mono">
-                <Key className="w-3 h-3" /> Key: {uniqueKey}
+                <Key className="w-3 h-3" /> {ui("Key:")} {uniqueKey}
               </span>
             )}
           </div>
           <h1 className="text-xl md:text-2xl font-extrabold text-slate-900 dark:text-white mt-1">
-            Users &amp; Karyakarta Management
+            {ui("Users & Karyakarta Management")}
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Unified command center for Karyakarta metrics, shared login keys, booth boundaries, and account permissions.
+            {ui("Unified command center for Karyakarta metrics, shared login keys, booth boundaries, and account permissions.")}
           </p>
         </div>
         <div className="flex items-center gap-2.5 flex-wrap">
@@ -1088,7 +1091,7 @@ function UsersDashboardView({
               className="flex items-center gap-1.5 px-4 py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 font-bold rounded-xl text-xs transition-colors shadow-xs cursor-pointer"
             >
               <Key className="w-4 h-4 text-amber-600" />
-              <span>Keys</span>
+              <span>{ui("Keys")}</span>
             </button>
           )}
           <button
@@ -1097,7 +1100,7 @@ function UsersDashboardView({
             className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs transition-colors shadow-xs cursor-pointer"
           >
             <UserPlus className="w-4 h-4" />
-            <span>+ Add Users</span>
+            <span>{ui("+ Add Users")}</span>
           </button>
         </div>
       </div>
@@ -1110,10 +1113,10 @@ function UsersDashboardView({
           className="bg-white p-5 rounded-2xl border border-slate-200 hover:border-blue-300 hover:shadow-md cursor-pointer transition-all"
         >
           <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block">
-            Total Users
+            {ui("Total Users")}
           </span>
           <p className="text-2xl font-black text-slate-900 mt-1">{users.length}</p>
-          <p className="text-[11px] text-slate-500 mt-1">Admins, in-charges &amp; operators</p>
+          <p className="text-[11px] text-slate-500 mt-1">{ui("Admins, in-charges & operators")}</p>
         </div>
 
         {/* Field Karyakartas */}
@@ -1122,11 +1125,11 @@ function UsersDashboardView({
           className="bg-white p-5 rounded-2xl border border-slate-200 hover:border-blue-300 hover:shadow-md cursor-pointer transition-all"
         >
           <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block">
-            Field Karyakartas
+            {ui("Field Karyakartas")}
           </span>
           <p className="text-2xl font-black text-slate-900 mt-1">{karyakartas.length}</p>
           <p className="text-[11px] text-blue-600 font-semibold mt-1">
-            {onlineCadreCount} Active on Field now
+            {onlineCadreCount} {ui("Active on Field now")}
           </p>
         </div>
 
@@ -1136,10 +1139,10 @@ function UsersDashboardView({
           className="bg-white p-5 rounded-2xl border border-slate-200 hover:border-blue-300 hover:shadow-md cursor-pointer transition-all"
         >
           <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block">
-            Update Requests
+            {ui("Update Requests")}
           </span>
           <p className="text-2xl font-black text-amber-600 mt-1">{pendingRequestsCount}</p>
-          <p className="text-[11px] text-amber-600 font-semibold mt-1">Requires approval</p>
+          <p className="text-[11px] text-amber-600 font-semibold mt-1">{ui("Requires approval")}</p>
         </div>
 
         {/* Pending Onboarding */}
@@ -1148,11 +1151,11 @@ function UsersDashboardView({
           className="bg-white p-5 rounded-2xl border border-slate-200 hover:border-blue-300 hover:shadow-md cursor-pointer transition-all"
         >
           <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block">
-            Pending Onboarding
+            {ui("Pending Onboarding")}
           </span>
           <p className="text-2xl font-black text-purple-600 mt-1">{pendingCadreCount}</p>
           <p className="text-[11px] text-purple-600 font-semibold mt-1">
-            Awaiting registration clearance
+            {ui("Awaiting registration clearance")}
           </p>
         </div>
       </div>
@@ -1162,15 +1165,15 @@ function UsersDashboardView({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
           <div>
             <h3 className="font-bold text-slate-900 text-sm">
-              Karyakarta Workforce Operations &amp; Quick Shortcuts
+              {ui("Karyakarta Workforce Operations & Quick Shortcuts")}
             </h3>
             <p className="text-[11px] text-slate-500">
-              All portal users operate strictly with Karyakarta booth &amp; serial-range boundaries.
+              {ui("All portal users operate strictly with Karyakarta booth & serial-range boundaries.")}
             </p>
           </div>
           <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-300 px-2.5 py-1 rounded-xl">
             <Key className="w-3.5 h-3.5 text-amber-600" />
-            <span>{users.length} Active Keys Issued</span>
+            <span>{users.length} {ui("Active Keys Issued")}</span>
           </span>
         </div>
 
@@ -1180,9 +1183,9 @@ function UsersDashboardView({
             className="w-full text-left p-3.5 rounded-xl border border-slate-200 hover:border-blue-300 hover:bg-blue-50/30 flex items-center justify-between transition-colors cursor-pointer"
           >
             <div>
-              <span className="font-bold text-slate-900 block">Review Karyakarta Roster</span>
+              <span className="font-bold text-slate-900 block">{ui("Review Karyakarta Roster")}</span>
               <span className="text-slate-500 text-[11px]">
-                Inspect key holders &amp; survey metrics
+                {ui("Inspect key holders & survey metrics")}
               </span>
             </div>
             <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
@@ -1193,9 +1196,9 @@ function UsersDashboardView({
             className="w-full text-left p-3.5 rounded-xl border border-slate-200 hover:border-blue-300 hover:bg-blue-50/30 flex items-center justify-between transition-colors cursor-pointer"
           >
             <div>
-              <span className="font-bold text-slate-900 block">Inspect Profile Update Requests</span>
+              <span className="font-bold text-slate-900 block">{ui("Inspect Profile Update Requests")}</span>
               <span className="text-slate-500 text-[11px]">
-                Side-by-side verification of booth changes
+                {ui("Side-by-side verification of booth changes")}
               </span>
             </div>
             <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
@@ -1206,9 +1209,9 @@ function UsersDashboardView({
             className="w-full text-left p-3.5 rounded-xl border border-slate-200 hover:border-blue-300 hover:bg-blue-50/30 flex items-center justify-between transition-colors cursor-pointer"
           >
             <div>
-              <span className="font-bold text-slate-900 block">Provision Karyakarta Account</span>
+              <span className="font-bold text-slate-900 block">{ui("Provision Karyakarta Account")}</span>
               <span className="text-slate-500 text-[11px]">
-                Allot booth range, serials &amp; permissions
+                {ui("Allot booth range, serials & permissions")}
               </span>
             </div>
             <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
@@ -1231,6 +1234,7 @@ interface AllUsersViewProps {
 }
 
 function AllUsersView({ users, setUsers, onNavigateToAdd, embedded = false }: AllUsersViewProps) {
+  const ui = useUiText("karyakarta");
   const { showToast } = useToast();
   const [searchTerm, setSearchTerm] = useState("");
   const [keyFilter, setKeyFilter] = useState("ALL");
@@ -1281,7 +1285,7 @@ function AllUsersView({ users, setUsers, onNavigateToAdd, embedded = false }: Al
 
     showToast(
       newStatus === "INACTIVE" ? "warning" : "success",
-      "Account Status Updated",
+      ui("Account Status Updated"),
       newStatus === "INACTIVE"
         ? `${target.name} set to INACTIVE — active session revoked immediately.`
         : `${target.name} reactivated.`
@@ -1328,8 +1332,8 @@ function AllUsersView({ users, setUsers, onNavigateToAdd, embedded = false }: Al
 
     showToast(
       "success",
-      "Karyakarta Profile Updated",
-      `Saved booth, serial range & permission settings for ${updatedUser.name}.`
+      ui("Karyakarta Profile Updated"),
+      ui("Saved booth, serial range & permission settings for") + " " + String(updatedUser.name) + "."
     );
     setEditingUser(null);
   };
@@ -1351,17 +1355,17 @@ function AllUsersView({ users, setUsers, onNavigateToAdd, embedded = false }: Al
           <div>
             <div className="flex items-center gap-2">
               <span className="text-xs font-bold text-slate-500 dark:text-[#94A3B8] uppercase tracking-wider">
-                Karyakarta User Directory
+                {ui("Karyakarta User Directory")}
               </span>
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-                <Key className="w-3 h-3" /> Key-Verified Field Force
+                <Key className="w-3 h-3" /> {ui("Key-Verified Field Force")}
               </span>
             </div>
             <h1 className="text-xl md:text-2xl font-extrabold text-slate-900 dark:text-[#F8FAFC] mt-1">
-              All Karyakarta Users
+              {ui("All Karyakarta Users")}
             </h1>
             <p className="text-xs text-slate-500 dark:text-[#94A3B8] mt-0.5">
-              Every directory user is a Karyakarta scoped to assigned Prabhaag, Polling Booths &amp; Voter Serial Number Range.
+              {ui("Every directory user is a Karyakarta scoped to assigned Prabhaag, Polling Booths & Voter Serial Number Range.")}
             </p>
           </div>
           <button
@@ -1369,7 +1373,7 @@ function AllUsersView({ users, setUsers, onNavigateToAdd, embedded = false }: Al
             className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs transition-colors shadow-xs cursor-pointer"
           >
             <UserPlus className="w-4 h-4" />
-            <span>+ Add New User</span>
+            <span>{ui("+ Add New User")}</span>
           </button>
         </div>
       )}
@@ -1379,46 +1383,46 @@ function AllUsersView({ users, setUsers, onNavigateToAdd, embedded = false }: Al
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div className="bg-white dark:bg-[#151E2D] p-3.5 rounded-2xl border border-slate-200 dark:border-[#29364A] text-xs">
             <span className="text-slate-400 dark:text-[#94A3B8] font-bold uppercase text-[10px] block">
-              Total Karyakartas
+              {ui("Total Karyakartas")}
             </span>
             <span className="text-xl font-black text-slate-900 dark:text-[#F8FAFC] mt-0.5 block">
               {stats.total}
             </span>
             <span className="text-[10px] text-blue-600 dark:text-blue-400 font-semibold">
-              Field Cadre Directory
+              {ui("Field Cadre Directory")}
             </span>
           </div>
           <div className="bg-white dark:bg-[#151E2D] p-3.5 rounded-2xl border border-slate-200 dark:border-[#29364A] text-xs">
             <span className="text-slate-400 dark:text-[#94A3B8] font-bold uppercase text-[10px] block">
-              Active Sessions Allowed
+              {ui("Active Sessions Allowed")}
             </span>
             <span className="text-xl font-black text-emerald-600 dark:text-emerald-400 mt-0.5 block">
               {stats.active}
             </span>
             <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold">
-              Verified Portal Access
+              {ui("Verified Portal Access")}
             </span>
           </div>
           <div className="bg-white dark:bg-[#151E2D] p-3.5 rounded-2xl border border-slate-200 dark:border-[#29364A] text-xs">
             <span className="text-slate-400 dark:text-[#94A3B8] font-bold uppercase text-[10px] block">
-              Inactive / Revoked
+              {ui("Inactive / Revoked")}
             </span>
             <span className="text-xl font-black text-rose-600 dark:text-rose-400 mt-0.5 block">
               {stats.inactive}
             </span>
             <span className="text-[10px] text-rose-500 font-semibold">
-              Login Blocked Immediately
+              {ui("Login Blocked Immediately")}
             </span>
           </div>
           <div className="bg-white dark:bg-[#151E2D] p-3.5 rounded-2xl border border-slate-200 dark:border-[#29364A] text-xs">
             <span className="text-slate-400 dark:text-[#94A3B8] font-bold uppercase text-[10px] block">
-              Activation Keys
+              {ui("Activation Keys")}
             </span>
             <span className="text-xl font-black text-amber-600 dark:text-amber-400 mt-0.5 block">
               {stats.withKeys}
             </span>
             <span className="text-[10px] text-amber-600 dark:text-amber-400 font-semibold">
-              Shared Candidate Keys Active
+              {ui("Shared Candidate Keys Active")}
             </span>
           </div>
         </div>
@@ -1430,7 +1434,7 @@ function AllUsersView({ users, setUsers, onNavigateToAdd, embedded = false }: Al
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
-            placeholder="Search Karyakarta by name, mobile, email, or Activation Key..."
+            placeholder={ui("Search Karyakarta by name, mobile, email, or Activation Key...")}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full pl-10 pr-4 py-2 bg-slate-50 dark:bg-[#0B101A] border border-slate-200 dark:border-[#29364A] rounded-xl text-xs text-slate-900 dark:text-[#F8FAFC] placeholder:text-slate-400 dark:placeholder:text-[#64748B] focus:ring-1 focus:ring-blue-500"
@@ -1447,7 +1451,7 @@ function AllUsersView({ users, setUsers, onNavigateToAdd, embedded = false }: Al
             }`}
           >
             <Key className="w-3.5 h-3.5 text-amber-600" />
-            <span>Key ({stats.withKeys})</span>
+            <span>{ui("Key (")}{stats.withKeys})</span>
           </button>
         </div>
       </div>
@@ -1458,12 +1462,12 @@ function AllUsersView({ users, setUsers, onNavigateToAdd, embedded = false }: Al
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="bg-slate-50 dark:bg-[#101827] text-slate-600 dark:text-[#94A3B8] font-bold border-b border-slate-200 dark:border-[#29364A] uppercase tracking-wider text-[11px]">
-                <th className="py-3 px-4">KARYAKARTA</th>
-                <th className="py-3 px-4">ACTIVATION KEY &amp; PRABHAAG</th>
-                <th className="py-3 px-4">BOOTHS &amp; SERIAL RANGE</th>
-                <th className="py-3 px-4">ACCESS SCOPE</th>
-                <th className="py-3 px-4">STATUS</th>
-                <th className="py-3 px-4 text-right">ACTIONS</th>
+                <th className="py-3 px-4">{ui("KARYAKARTA")}</th>
+                <th className="py-3 px-4">{ui("ACTIVATION KEY & PRABHAAG")}</th>
+                <th className="py-3 px-4">{ui("BOOTHS & SERIAL RANGE")}</th>
+                <th className="py-3 px-4">{ui("ACCESS SCOPE")}</th>
+                <th className="py-3 px-4">{ui("STATUS")}</th>
+                <th className="py-3 px-4 text-right">{ui("ACTIONS")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-[#29364A] text-slate-700 dark:text-slate-300">
@@ -1514,7 +1518,7 @@ function AllUsersView({ users, setUsers, onNavigateToAdd, embedded = false }: Al
                           {u.activationKey}
                         </span>
                       ) : (
-                        <span className="text-[10px] font-mono text-slate-400">No Key Issued</span>
+                        <span className="text-[10px] font-mono text-slate-400">{ui("No Key Issued")}</span>
                       )}
                       <span className="text-[11px] text-slate-500 dark:text-[#94A3B8] block mt-1">
                         {jurisdiction}
@@ -1527,16 +1531,16 @@ function AllUsersView({ users, setUsers, onNavigateToAdd, embedded = false }: Al
                         {boothsStr}
                       </span>
                       <span className="text-[10px] text-slate-500 dark:text-[#64748B] block mt-0.5 font-mono">
-                        Serial: {u.voterSerialRange || "Full Booth Roll"}
+                        {ui("Serial:")} {u.voterSerialRange || ui("Full Booth Roll")}
                       </span>
                     </td>
 
                     {/* 4. ACCESS SCOPE */}
                     <td className="py-3.5 px-4">
                       <span className="text-slate-700 dark:text-slate-300 font-medium block">
-                        5 Core + {u.modulePermissions.filter((p) => !["DASHBOARD", "VOTER_SEARCH", "SURVEY", "SLIP_DISTRIBUTION", "OFFICE"].includes(p)).length} Extra
+                        {ui("5 Core +")} {u.modulePermissions.filter((p) => !["DASHBOARD", "VOTER_SEARCH", "SURVEY", "SLIP_DISTRIBUTION", "OFFICE"].includes(p)).length} {ui("Extra")}
                       </span>
-                      <span className="text-[10px] text-slate-400">Karyakarta Access</span>
+                      <span className="text-[10px] text-slate-400">{ui("Karyakarta Access")}</span>
                     </td>
 
                     {/* 5. STATUS */}
@@ -1549,7 +1553,7 @@ function AllUsersView({ users, setUsers, onNavigateToAdd, embedded = false }: Al
                             ? "bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300"
                             : "bg-rose-50 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-700 text-rose-800 dark:text-rose-300"
                         }`}
-                        title="Click to toggle Active / Inactive (revokes session immediately)"
+                        title={ui("Click to toggle Active / Inactive (revokes session immediately)")}
                       >
                         {u.status}
                       </button>
@@ -1563,7 +1567,7 @@ function AllUsersView({ users, setUsers, onNavigateToAdd, embedded = false }: Al
                             type="button"
                             onClick={() => {
                               navigator.clipboard.writeText(u.activationKey!);
-                              showToast("success", "Copied", `Activation Key ${u.activationKey} copied.`);
+                              showToast("success", ui("Copied"), ui("Activation Key") + " " + String(u.activationKey) + " " + ui("copied."));
                             }}
                             className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
                             title={`Copy Key: ${u.activationKey}`}
@@ -1576,7 +1580,7 @@ function AllUsersView({ users, setUsers, onNavigateToAdd, embedded = false }: Al
                           onClick={() => setEditingUser({ ...u })}
                           className="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/50 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 rounded-lg text-xs font-bold transition-colors cursor-pointer"
                         >
-                          Edit Profile
+                          {ui("Edit Profile")}
                         </button>
                       </div>
                     </td>
@@ -1603,10 +1607,10 @@ function AllUsersView({ users, setUsers, onNavigateToAdd, embedded = false }: Al
                 </div>
                 <div>
                   <h3 className="font-bold text-slate-900 dark:text-white text-base">
-                    Edit User — {editingUser.name}
+                    {ui("Edit User —")} {editingUser.name}
                   </h3>
                   <span className="text-xs text-slate-500 font-semibold">
-                    Karyakarta Scope, Status &amp; Permissions
+                    {ui("Karyakarta Scope, Status & Permissions")}
                   </span>
                 </div>
               </div>
@@ -1623,11 +1627,11 @@ function AllUsersView({ users, setUsers, onNavigateToAdd, embedded = false }: Al
               {/* 1. Read-Only Personal & Contact Info + Account Status */}
               <div className="space-y-3">
                 <h4 className="font-bold text-slate-900 dark:text-white uppercase tracking-wider text-[11px] border-b border-slate-100 dark:border-[#29364A] pb-1.5">
-                  1. Personal &amp; Contact Info (Read-Only) &amp; Account Status
+                  {ui("1. Personal & Contact Info (Read-Only) & Account Status")}
                 </h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block font-semibold text-slate-500 mb-1">Full Legal Name</label>
+                    <label className="block font-semibold text-slate-500 mb-1">{ui("Full Legal Name")}</label>
                     <input
                       type="text"
                       readOnly
@@ -1636,7 +1640,7 @@ function AllUsersView({ users, setUsers, onNavigateToAdd, embedded = false }: Al
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold text-slate-500 mb-1">Mobile Phone (WhatsApp)</label>
+                    <label className="block font-semibold text-slate-500 mb-1">{ui("Mobile Phone (WhatsApp)")}</label>
                     <input
                       type="tel"
                       readOnly
@@ -1645,7 +1649,7 @@ function AllUsersView({ users, setUsers, onNavigateToAdd, embedded = false }: Al
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold text-slate-500 mb-1">Email Address</label>
+                    <label className="block font-semibold text-slate-500 mb-1">{ui("Email Address")}</label>
                     <input
                       type="email"
                       readOnly
@@ -1655,7 +1659,7 @@ function AllUsersView({ users, setUsers, onNavigateToAdd, embedded = false }: Al
                   </div>
                   <div>
                     <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      Account Status *
+                      {ui("Account Status *")}
                     </label>
                     <select
                       value={editingUser.status === "INACTIVE" ? "INACTIVE" : "ACTIVE"}
@@ -1667,8 +1671,8 @@ function AllUsersView({ users, setUsers, onNavigateToAdd, embedded = false }: Al
                       }
                       className="w-full p-2.5 bg-slate-50 dark:bg-[#0B101A] border border-slate-200 dark:border-[#29364A] text-slate-900 dark:text-white rounded-xl font-bold focus:ring-2 focus:ring-blue-500 cursor-pointer"
                     >
-                      <option value="ACTIVE">Active (Session Allowed)</option>
-                      <option value="INACTIVE">Inactive (Immediate Session Revoke)</option>
+                      <option value="ACTIVE">{ui("Active (Session Allowed)")}</option>
+                      <option value="INACTIVE">{ui("Inactive (Immediate Session Revoke)")}</option>
                     </select>
                   </div>
                 </div>
@@ -1677,30 +1681,30 @@ function AllUsersView({ users, setUsers, onNavigateToAdd, embedded = false }: Al
               {/* 2. Jurisdiction & Voter Scope */}
               <div className="space-y-3">
                 <h4 className="font-bold text-slate-900 dark:text-white uppercase tracking-wider text-[11px] border-b border-slate-100 dark:border-[#29364A] pb-1.5">
-                  2. Jurisdiction &amp; Voter Scope
+                  {ui("2. Jurisdiction & Voter Scope")}
                 </h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      Assigned Prabhaag / Ward
+                      {ui("Assigned Prabhaag / Ward")}
                     </label>
                     <input
                       type="text"
                       value={editingUser.prabhaag || ""}
                       onChange={(e) => setEditingUser({ ...editingUser, prabhaag: e.target.value })}
-                      placeholder="e.g. 215 - Kasba Peth"
+                      placeholder={ui("e.g. 215 - Kasba Peth")}
                       className="w-full p-2.5 bg-slate-50 dark:bg-[#0B101A] border border-slate-200 dark:border-[#29364A] text-slate-900 dark:text-white rounded-xl focus:ring-2 focus:ring-blue-500"
                     />
                   </div>
                   <div>
                     <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      Assigned Voter Serial Number Range
+                      {ui("Assigned Voter Serial Number Range")}
                     </label>
                     <input
                       type="text"
                       value={editingUser.voterSerialRange || ""}
                       onChange={(e) => setEditingUser({ ...editingUser, voterSerialRange: e.target.value })}
-                      placeholder="e.g. 1 to 250 (blank = full booth roll)"
+                      placeholder={ui("e.g. 1 to 250 (blank = full booth roll)")}
                       className="w-full p-2.5 bg-slate-50 dark:bg-[#0B101A] border border-slate-200 dark:border-[#29364A] text-slate-900 dark:text-white rounded-xl focus:ring-2 focus:ring-blue-500"
                     />
                   </div>
@@ -1708,7 +1712,7 @@ function AllUsersView({ users, setUsers, onNavigateToAdd, embedded = false }: Al
 
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                    Allot Polling Booths (Multi-select toggle chips)
+                    {ui("Allot Polling Booths (Multi-select toggle chips)")}
                   </label>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     {CONSTITUENCY_BOOTHS.map((b) => {
@@ -1731,7 +1735,7 @@ function AllUsersView({ users, setUsers, onNavigateToAdd, embedded = false }: Al
                               : "bg-slate-50 dark:bg-[#0B101A] border-slate-200 dark:border-[#29364A] text-slate-600 dark:text-slate-300"
                           }`}
                         >
-                          Booth #{b.boothNumber}
+                          {ui("Booth #")}{b.boothNumber}
                         </button>
                       );
                     })}
@@ -1742,11 +1746,11 @@ function AllUsersView({ users, setUsers, onNavigateToAdd, embedded = false }: Al
               {/* 3. Permissions */}
               <div className="space-y-3">
                 <h4 className="font-bold text-slate-900 dark:text-white uppercase tracking-wider text-[11px] border-b border-slate-100 dark:border-[#29364A] pb-1.5">
-                  3. Permissions
+                  {ui("3. Permissions")}
                 </h4>
                 <div className="p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-900/60">
                   <span className="font-bold text-emerald-800 dark:text-emerald-300 block mb-1">
-                    Default Core Access (Pre-enabled for all Karyakartas):
+                    {ui("Default Core Access (Pre-enabled for all Karyakartas):")}
                   </span>
                   <p className="text-[11px] text-emerald-900 dark:text-emerald-200">
                     {DEFAULT_KARYAKARTA_ACCESS.join(" • ")}
@@ -1755,7 +1759,7 @@ function AllUsersView({ users, setUsers, onNavigateToAdd, embedded = false }: Al
 
                 <div>
                   <span className="font-semibold text-slate-700 dark:text-slate-300 block mb-2">
-                    Extra Permissions (Controlled by Candidate):
+                    {ui("Extra Permissions (Controlled by Candidate):")}
                   </span>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {EXTRA_KARYAKARTA_PERMISSIONS.map((perm) => {
@@ -1766,7 +1770,7 @@ function AllUsersView({ users, setUsers, onNavigateToAdd, embedded = false }: Al
                           className="flex items-center justify-between p-2.5 bg-slate-50 dark:bg-[#0B101A] rounded-xl border border-slate-200 dark:border-[#29364A] cursor-pointer"
                         >
                           <span className="font-semibold text-slate-800 dark:text-slate-200">
-                            {perm.label}
+                            {ui(perm.label)}
                           </span>
                           <input
                             type="checkbox"
@@ -1793,7 +1797,7 @@ function AllUsersView({ users, setUsers, onNavigateToAdd, embedded = false }: Al
                   <div>
                     <span className="text-[11px] font-bold text-amber-900 dark:text-amber-300 flex items-center gap-1.5">
                       <Key className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400" />
-                      Mobile Login Activation Key:{" "}
+                      {ui("Mobile Login Activation Key:")}{" "}
                       <strong className="font-mono">{editingUser.activationKey}</strong>
                     </span>
                   </div>
@@ -1802,12 +1806,12 @@ function AllUsersView({ users, setUsers, onNavigateToAdd, embedded = false }: Al
                       type="button"
                       onClick={() => {
                         navigator.clipboard.writeText(editingUser.activationKey!);
-                        showToast("success", "Copied", `Activation Key ${editingUser.activationKey} copied.`);
+                        showToast("success", ui("Copied"), ui("Activation Key") + " " + String(editingUser.activationKey) + " " + ui("copied."));
                       }}
                       className="py-1.5 px-3 bg-white dark:bg-[#151E2D] text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-700 rounded-xl text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
                     >
                       <Copy className="w-3.5 h-3.5" />
-                      Copy Key
+                      {ui("Copy Key")}
                     </button>
                   </div>
                 </div>
@@ -1819,14 +1823,14 @@ function AllUsersView({ users, setUsers, onNavigateToAdd, embedded = false }: Al
                   onClick={() => setEditingUser(null)}
                   className="px-4 py-2 rounded-xl text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold cursor-pointer"
                 >
-                  Cancel
+                  {ui("Cancel")}
                 </button>
                 <button
                   type="submit"
                   className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl transition-colors shadow-sm flex items-center gap-1.5 cursor-pointer"
                 >
                   <Check className="w-3.5 h-3.5" />
-                  <span>Save Changes</span>
+                  <span>{ui("Save Changes")}</span>
                 </button>
               </div>
             </form>
@@ -1848,6 +1852,7 @@ interface AddUserViewProps {
 }
 
 function AddUserView({ onBack, onUserCreated, onReloadWorkforce }: AddUserViewProps) {
+  const ui = useUiText("karyakarta");
   const { showToast } = useToast();
 
   const [form, setForm] = useState({
@@ -1893,12 +1898,12 @@ function AddUserView({ onBack, onUserCreated, onReloadWorkforce }: AddUserViewPr
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.name.trim() || !form.phone.trim()) {
-      showToast("error", "Validation Error", "Please fill in required fields (Name and Phone).");
+      showToast("error", ui("Validation Error"), ui("Please fill in required fields (Name and Phone)."));
       return;
     }
 
     if (form.assignedBooths.length === 0) {
-      showToast("error", "Validation Error", "Please allot at least one Polling Booth.");
+      showToast("error", ui("Validation Error"), ui("Please allot at least one Polling Booth."));
       return;
     }
 
@@ -1953,12 +1958,12 @@ function AddUserView({ onBack, onUserCreated, onReloadWorkforce }: AddUserViewPr
         feedTag: "CADRE",
       });
 
-      showToast("success", "Karyakarta Created in Database", `Generated Activation Key: ${activationKey}`);
+      showToast("success", ui("Karyakarta Created in Database"), ui("Generated Activation Key:") + " " + String(activationKey));
       if (onReloadWorkforce) {
         await onReloadWorkforce();
       }
     } catch (err: any) {
-      showToast("error", "Failed to Create Karyakarta", err.message || "Failed to register user in database.");
+      showToast("error", ui("Failed to Create Karyakarta"), err.message || "Failed to register user in database.");
     } finally {
       setIsSubmitting(false);
     }
@@ -1973,18 +1978,18 @@ function AddUserView({ onBack, onUserCreated, onReloadWorkforce }: AddUserViewPr
           className="flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-slate-900 bg-white px-3 py-2 rounded-xl border border-slate-200 shadow-xs transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>Back to All Users</span>
+          <span>{ui("Back to All Users")}</span>
         </button>
-        <span className="text-xs font-semibold text-slate-400">User Account Provisioning</span>
+        <span className="text-xs font-semibold text-slate-400">{ui("User Account Provisioning")}</span>
       </div>
 
       {/* Main Form Box */}
       <div className="bg-white dark:bg-[#151E2D] rounded-3xl border border-slate-200 dark:border-[#29364A] shadow-xs overflow-hidden">
         {/* Dark Header */}
         <div className="bg-slate-950 p-6 text-white border-b border-slate-800">
-          <h1 className="text-xl font-black">Provision New Portal User</h1>
+          <h1 className="text-xl font-black">{ui("Provision New Portal User")}</h1>
           <p className="text-xs text-blue-200 mt-1">
-            Assign credentials, jurisdiction, booth boundaries, and security permissions.
+            {ui("Assign credentials, jurisdiction, booth boundaries, and security permissions.")}
           </p>
         </div>
 
@@ -1992,50 +1997,50 @@ function AddUserView({ onBack, onUserCreated, onReloadWorkforce }: AddUserViewPr
           {/* Section 1 */}
           <div className="space-y-3">
             <h3 className="text-sm font-bold text-slate-900 dark:text-white border-b border-slate-100 dark:border-[#29364A] pb-2">
-              1. Personal &amp; Contact Information (Default Role: Karyakarta)
+              {ui("1. Personal & Contact Information (Default Role: Karyakarta)")}
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
               <div>
-                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Full Legal Name *</label>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">{ui("Full Legal Name *")}</label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Ramesh Shankar Jadhav"
+                  placeholder={ui("e.g. Ramesh Shankar Jadhav")}
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
                   className="w-full p-2.5 bg-slate-50 dark:bg-[#0B101A] border border-slate-200 dark:border-[#29364A] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-[#94A3B8] rounded-xl focus:ring-2 focus:ring-blue-500"
                 />
               </div>
               <div>
-                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Mobile Phone (WhatsApp) *</label>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">{ui("Mobile Phone (WhatsApp) *")}</label>
                 <input
                   type="tel"
                   required
-                  placeholder="+91 98XXX XXXXX"
+                  placeholder={ui("+91 98XXX XXXXX")}
                   value={form.phone}
                   onChange={(e) => setForm({ ...form, phone: e.target.value })}
                   className="w-full p-2.5 bg-slate-50 dark:bg-[#0B101A] border border-slate-200 dark:border-[#29364A] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-[#94A3B8] rounded-xl focus:ring-2 focus:ring-blue-500"
                 />
               </div>
               <div>
-                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Email Address (Optional)</label>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">{ui("Email Address (Optional)")}</label>
                 <input
                   type="email"
-                  placeholder="user@indata-election.in"
+                  placeholder={ui("user@indata-election.in")}
                   value={form.email}
                   onChange={(e) => setForm({ ...form, email: e.target.value })}
                   className="w-full p-2.5 bg-slate-50 dark:bg-[#0B101A] border border-slate-200 dark:border-[#29364A] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-[#94A3B8] rounded-xl focus:ring-2 focus:ring-blue-500"
                 />
               </div>
               <div>
-                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Account Status</label>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">{ui("Account Status")}</label>
                 <select
                   value={form.status}
                   onChange={(e) => setForm({ ...form, status: e.target.value as "ACTIVE" | "INACTIVE" })}
                   className="w-full p-2.5 bg-slate-50 dark:bg-[#0B101A] border border-slate-200 dark:border-[#29364A] text-slate-900 dark:text-white rounded-xl font-bold focus:ring-2 focus:ring-blue-500 cursor-pointer"
                 >
-                  <option value="ACTIVE">Active (Default)</option>
-                  <option value="INACTIVE">Inactive (Session Blocked)</option>
+                  <option value="ACTIVE">{ui("Active (Default)")}</option>
+                  <option value="INACTIVE">{ui("Inactive (Session Blocked)")}</option>
                 </select>
               </div>
             </div>
@@ -2044,26 +2049,26 @@ function AddUserView({ onBack, onUserCreated, onReloadWorkforce }: AddUserViewPr
           {/* Section 2 */}
           <div className="space-y-3">
             <h3 className="text-sm font-bold text-slate-900 dark:text-white border-b border-slate-100 dark:border-[#29364A] pb-2">
-              2. Jurisdiction &amp; Voter Scope
+              {ui("2. Jurisdiction & Voter Scope")}
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Assigned Prabhaag / Ward</label>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">{ui("Assigned Prabhaag / Ward")}</label>
                 <input
                   type="text"
                   value={form.prabhaag}
                   onChange={(e) => setForm({ ...form, prabhaag: e.target.value })}
-                  placeholder="e.g. 215 - Kasba Peth"
+                  placeholder={ui("e.g. 215 - Kasba Peth")}
                   className="w-full p-2.5 bg-slate-50 dark:bg-[#0B101A] border border-slate-200 dark:border-[#29364A] text-slate-900 dark:text-white rounded-xl focus:ring-2 focus:ring-blue-500"
                 />
               </div>
               <div>
                 <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Assigned Voter Serial Number Range
+                  {ui("Assigned Voter Serial Number Range")}
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. 1 to 250 (leave blank for full booth roll)"
+                  placeholder={ui("e.g. 1 to 250 (leave blank for full booth roll)")}
                   value={form.voterSerialRange}
                   onChange={(e) => setForm({ ...form, voterSerialRange: e.target.value })}
                   className="w-full p-2.5 bg-slate-50 dark:bg-[#0B101A] border border-slate-200 dark:border-[#29364A] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-[#94A3B8] rounded-xl focus:ring-2 focus:ring-blue-500"
@@ -2074,7 +2079,7 @@ function AddUserView({ onBack, onUserCreated, onReloadWorkforce }: AddUserViewPr
             {/* Booths Toggle Chips */}
             <div>
               <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                Allot Polling Booths (Multi-select toggle chips)
+                {ui("Allot Polling Booths (Multi-select toggle chips)")}
               </label>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {CONSTITUENCY_BOOTHS.map((b) => {
@@ -2089,7 +2094,7 @@ function AddUserView({ onBack, onUserCreated, onReloadWorkforce }: AddUserViewPr
                           : "bg-slate-50 dark:bg-[#0B101A] border-slate-200 dark:border-[#29364A] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1B2638]"
                       }`}
                     >
-                      <span>Booth #{b.boothNumber}</span>
+                      <span>{ui("Booth #")}{b.boothNumber}</span>
                     </div>
                   );
                 })}
@@ -2100,11 +2105,11 @@ function AddUserView({ onBack, onUserCreated, onReloadWorkforce }: AddUserViewPr
           {/* Section 3: Permissions (Default Core Access + 5 Extra Permissions only) */}
           <div className="space-y-3">
             <h3 className="text-sm font-bold text-slate-900 dark:text-white border-b border-slate-100 dark:border-[#29364A] pb-2">
-              3. Permissions
+              {ui("3. Permissions")}
             </h3>
             <div className="p-3.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-900/60">
               <span className="font-bold text-emerald-800 dark:text-emerald-300 block mb-1">
-                Default Core Access (Pre-enabled for all Karyakartas — no toggles needed):
+                {ui("Default Core Access (Pre-enabled for all Karyakartas — no toggles needed):")}
               </span>
               <p className="text-[11px] text-emerald-900 dark:text-emerald-200">
                 {DEFAULT_KARYAKARTA_ACCESS.join(" • ")}
@@ -2113,7 +2118,7 @@ function AddUserView({ onBack, onUserCreated, onReloadWorkforce }: AddUserViewPr
 
             <div>
               <span className="font-semibold text-slate-700 dark:text-slate-300 block mb-2">
-                Extra Permissions (ON / OFF toggles controlled by Candidate):
+                {ui("Extra Permissions (ON / OFF toggles controlled by Candidate):")}
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {EXTRA_KARYAKARTA_PERMISSIONS.map((m) => (
@@ -2121,7 +2126,7 @@ function AddUserView({ onBack, onUserCreated, onReloadWorkforce }: AddUserViewPr
                     key={m.id}
                     className="flex items-center justify-between p-2.5 bg-slate-50 dark:bg-[#0B101A] rounded-xl border border-slate-200 dark:border-[#29364A] cursor-pointer"
                   >
-                    <span className="font-medium text-slate-700 dark:text-white">{m.label}</span>
+                    <span className="font-medium text-slate-700 dark:text-white">{ui(m.label)}</span>
                     <input
                       type="checkbox"
                       checked={form.modulePermissions.includes(m.id)}
@@ -2141,7 +2146,7 @@ function AddUserView({ onBack, onUserCreated, onReloadWorkforce }: AddUserViewPr
               onClick={onBack}
               className="px-5 py-2.5 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1E293B] font-semibold transition-colors"
             >
-              Cancel
+              {ui("Cancel")}
             </button>
             <button
               type="submit"
@@ -2151,10 +2156,10 @@ function AddUserView({ onBack, onUserCreated, onReloadWorkforce }: AddUserViewPr
               {isSubmitting ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Creating Account...</span>
+                  <span>{ui("Creating Account...")}</span>
                 </>
               ) : (
-                <span>Create User Account</span>
+                <span>{ui("Create User Account")}</span>
               )}
             </button>
           </div>
@@ -2170,9 +2175,9 @@ function AddUserView({ onBack, onUserCreated, onReloadWorkforce }: AddUserViewPr
               <div className="w-16 h-16 mx-auto bg-white/10 rounded-2xl flex items-center justify-center mb-3 ring-4 ring-white/20">
                 <Key className="w-8 h-8 text-amber-300" />
               </div>
-              <h2 className="text-xl font-black">Karyakarta Created in Database!</h2>
+              <h2 className="text-xl font-black">{ui("Karyakarta Created in Database!")}</h2>
               <p className="text-xs text-blue-100 mt-1">
-                6-character mobile login activation key generated and stored in database.
+                {ui("6-character mobile login activation key generated and stored in database.")}
               </p>
             </div>
 
@@ -2181,7 +2186,7 @@ function AddUserView({ onBack, onUserCreated, onReloadWorkforce }: AddUserViewPr
               {/* Activation Key Highlight Box */}
               <div className="bg-slate-50 border-2 border-dashed border-blue-300 rounded-2xl p-5 text-center relative group">
                 <span className="text-[11px] font-bold text-slate-500 uppercase tracking-widest block mb-1">
-                  Karyakarta Mobile Activation Key
+                  {ui("Karyakarta Mobile Activation Key")}
                 </span>
                 <div className="flex items-center justify-center gap-3">
                   <span className="font-mono text-3xl md:text-4xl font-extrabold tracking-widest text-blue-700 select-all">
@@ -2192,39 +2197,39 @@ function AddUserView({ onBack, onUserCreated, onReloadWorkforce }: AddUserViewPr
                     onClick={() => {
                       navigator.clipboard.writeText(createdKeyData.activationKey);
                       setCopiedKey(true);
-                      showToast("success", "Copied!", "Activation Key copied to clipboard.");
+                      showToast("success", ui("Copied!"), ui("Activation Key copied to clipboard."));
                       setTimeout(() => setCopiedKey(false), 2000);
                     }}
                     className="p-2.5 rounded-xl bg-blue-100 hover:bg-blue-200 text-blue-700 transition-colors"
-                    title="Copy Key"
+                    title={ui("Copy Key")}
                   >
                     {copiedKey ? <Check className="w-5 h-5 text-emerald-600" /> : <Copy className="w-5 h-5" />}
                   </button>
                 </div>
                 <p className="text-[11px] text-slate-500 mt-2">
-                  Worker can activate their profile at <strong>/login</strong> using this key.
+                  {ui("Worker can activate their profile at")} <strong>/login</strong> {ui("using this key.")}
                 </p>
               </div>
 
               {/* Assignment Details */}
               <div className="bg-slate-50 rounded-xl p-3 border border-slate-200 text-xs space-y-1.5">
                 <div className="flex justify-between">
-                  <span className="text-slate-500 font-medium">Cadre Name:</span>
+                  <span className="text-slate-500 font-medium">{ui("Cadre Name:")}</span>
                   <span className="font-bold text-slate-900">{createdKeyData.name}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500 font-medium">Mobile Phone:</span>
+                  <span className="text-slate-500 font-medium">{ui("Mobile Phone:")}</span>
                   <span className="font-bold text-slate-900 font-mono">{createdKeyData.phone}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500 font-medium">Assigned Booths:</span>
+                  <span className="text-slate-500 font-medium">{ui("Assigned Booths:")}</span>
                   <span className="font-bold text-blue-700">
                     {createdKeyData.assignedBooths.map((b) => `Booth #${b}`).join(", ")}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500 font-medium">Role &amp; Status:</span>
-                  <span className="font-bold text-slate-900">KARYAKARTA ({createdKeyData.status})</span>
+                  <span className="text-slate-500 font-medium">{ui("Role & Status:")}</span>
+                  <span className="font-bold text-slate-900">{ui("KARYAKARTA (")}{createdKeyData.status})</span>
                 </div>
               </div>
 
@@ -2241,7 +2246,7 @@ function AddUserView({ onBack, onUserCreated, onReloadWorkforce }: AddUserViewPr
                   className="w-full flex items-center justify-center gap-2 py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-md transition-all text-xs"
                 >
                   <Share2 className="w-4 h-4" />
-                  <span>Share Activation Key via WhatsApp</span>
+                  <span>{ui("Share Activation Key via WhatsApp")}</span>
                 </a>
 
                 <button
@@ -2267,7 +2272,7 @@ function AddUserView({ onBack, onUserCreated, onReloadWorkforce }: AddUserViewPr
                   }}
                   className="w-full py-2.5 px-4 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl transition-all text-xs text-center"
                 >
-                  Done &amp; View in Users Roster
+                  {ui("Done & View in Users Roster")}
                 </button>
               </div>
             </div>
@@ -2289,6 +2294,7 @@ interface MembersRosterViewProps {
 }
 
 function MembersRosterView({ karyakartas, setKaryakartas, onNavigateToAdd }: MembersRosterViewProps) {
+  const ui = useUiText("karyakarta");
   const { showToast } = useToast();
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
@@ -2308,14 +2314,14 @@ function MembersRosterView({ karyakartas, setKaryakartas, onNavigateToAdd }: Mem
     setKaryakartas((prev) =>
       prev.map((k) => (k.id === id ? { ...k, status: "APPROVED" as const } : k))
     );
-    showToast("success", "Karyakarta Approved", `Karyakarta ${name} approved and granted mobile app access.`);
+    showToast("success", ui("Karyakarta Approved"), ui("Karyakarta") + " " + String(name) + " " + ui("approved and granted mobile app access."));
   };
 
   const handleReject = (id: string, name: string) => {
     setKaryakartas((prev) =>
       prev.map((k) => (k.id === id ? { ...k, status: "REJECTED" as const } : k))
     );
-    showToast("error", "Request Rejected", `Registration request for ${name} rejected.`);
+    showToast("error", ui("Request Rejected"), ui("Registration request for") + " " + String(name) + " " + ui("rejected."));
   };
 
   return (
@@ -2325,17 +2331,17 @@ function MembersRosterView({ karyakartas, setKaryakartas, onNavigateToAdd }: Mem
         <div>
           <div className="flex items-center gap-2">
             <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-              Field Cadre Directory
+              {ui("Field Cadre Directory")}
             </span>
             <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
-              Grassroots Mobilizers
+              {ui("Grassroots Mobilizers")}
             </span>
           </div>
           <h1 className="text-xl md:text-2xl font-extrabold text-slate-900 mt-1">
-            Members &amp; Karyakartas Roster
+            {ui("Members & Karyakartas Roster")}
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Monitor ground surveys completed, voter slips delivered, and approve new karyakarta signups.
+            {ui("Monitor ground surveys completed, voter slips delivered, and approve new karyakarta signups.")}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -2345,14 +2351,14 @@ function MembersRosterView({ karyakartas, setKaryakartas, onNavigateToAdd }: Mem
               className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs transition-colors shadow-xs"
             >
               <UserPlus className="w-3.5 h-3.5" />
-              <span>+ Onboard Karyakarta</span>
+              <span>{ui("+ Onboard Karyakarta")}</span>
             </button>
           )}
           <span className="px-3 py-1 rounded-xl bg-slate-100 text-xs font-semibold text-slate-700">
-            Total Cadre: {karyakartas.length}
+            {ui("Total Cadre:")} {karyakartas.length}
           </span>
           <span className="px-3 py-1 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 text-xs font-semibold">
-            Pending Approval: {karyakartas.filter((k) => k.status === "PENDING").length}
+            {ui("Pending Approval:")} {karyakartas.filter((k) => k.status === "PENDING").length}
           </span>
         </div>
       </div>
@@ -2363,7 +2369,7 @@ function MembersRosterView({ karyakartas, setKaryakartas, onNavigateToAdd }: Mem
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
-            placeholder="Search karyakarta name, phone, or ward..."
+            placeholder={ui("Search karyakarta name, phone, or ward...")}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-blue-500 focus:bg-white"
@@ -2375,10 +2381,10 @@ function MembersRosterView({ karyakartas, setKaryakartas, onNavigateToAdd }: Mem
             onChange={(e) => setStatusFilter(e.target.value)}
             className="w-full py-2 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-700 focus:ring-2 focus:ring-blue-500"
           >
-            <option value="ALL">All Statuses</option>
-            <option value="APPROVED">Approved Active</option>
-            <option value="PENDING">Pending Verification</option>
-            <option value="REJECTED">Rejected</option>
+            <option value="ALL">{ui("All Statuses")}</option>
+            <option value="APPROVED">{ui("Approved Active")}</option>
+            <option value="PENDING">{ui("Pending Verification")}</option>
+            <option value="REJECTED">{ui("Rejected")}</option>
           </select>
         </div>
       </div>
@@ -2389,14 +2395,14 @@ function MembersRosterView({ karyakartas, setKaryakartas, onNavigateToAdd }: Mem
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="bg-slate-50 text-slate-600 font-bold border-b border-slate-200 uppercase tracking-wider text-[11px]">
-                <th className="py-3 px-4">Karyakarta Name</th>
-                <th className="py-3 px-4">Contact</th>
-                <th className="py-3 px-4">Activation Key</th>
-                <th className="py-3 px-4">Prabhaag &amp; Assigned Booth</th>
-                <th className="py-3 px-4">Surveys Done</th>
-                <th className="py-3 px-4">Slips Delivered</th>
-                <th className="py-3 px-4">Status</th>
-                <th className="py-3 px-4 text-right">Approval Actions</th>
+                <th className="py-3 px-4">{ui("Karyakarta Name")}</th>
+                <th className="py-3 px-4">{ui("Contact")}</th>
+                <th className="py-3 px-4">{ui("Activation Key")}</th>
+                <th className="py-3 px-4">{ui("Prabhaag & Assigned Booth")}</th>
+                <th className="py-3 px-4">{ui("Surveys Done")}</th>
+                <th className="py-3 px-4">{ui("Slips Delivered")}</th>
+                <th className="py-3 px-4">{ui("Status")}</th>
+                <th className="py-3 px-4 text-right">{ui("Approval Actions")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-700">
@@ -2420,7 +2426,7 @@ function MembersRosterView({ karyakartas, setKaryakartas, onNavigateToAdd }: Mem
                             }`}
                           />
                           <span className="text-[10px] text-slate-400">
-                            {k.isOnline ? "Online on Field" : "Offline"}
+                            {k.isOnline ? ui("Online on Field") : ui("Offline")}
                           </span>
                         </div>
                       </div>
@@ -2438,10 +2444,10 @@ function MembersRosterView({ karyakartas, setKaryakartas, onNavigateToAdd }: Mem
                           type="button"
                           onClick={() => {
                             navigator.clipboard.writeText(k.activationKey!);
-                            showToast("success", "Copied", `Activation Key ${k.activationKey} copied.`);
+                            showToast("success", ui("Copied"), ui("Activation Key") + " " + String(k.activationKey) + " " + ui("copied."));
                           }}
                           className="p-1 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded transition-colors"
-                          title="Copy Key"
+                          title={ui("Copy Key")}
                         >
                           <Copy className="w-3.5 h-3.5" />
                         </button>
@@ -2454,17 +2460,17 @@ function MembersRosterView({ karyakartas, setKaryakartas, onNavigateToAdd }: Mem
                           target="_blank"
                           rel="noopener noreferrer"
                           className="p-1 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded transition-colors"
-                          title="Share on WhatsApp"
+                          title={ui("Share on WhatsApp")}
                         >
                           <Share2 className="w-3.5 h-3.5" />
                         </a>
                       </div>
                     ) : (
-                      <span className="text-[11px] text-slate-400 font-mono">Not Set</span>
+                      <span className="text-[11px] text-slate-400 font-mono">{ui("Not Set")}</span>
                     )}
                   </td>
                   <td className="py-3 px-4">
-                    <span className="font-bold text-slate-900 block">Booth #{k.assignedBooth}</span>
+                    <span className="font-bold text-slate-900 block">{ui("Booth #")}{k.assignedBooth}</span>
                     <span className="text-[11px] text-slate-500">{k.prabhaag}</span>
                   </td>
                   <td className="py-3 px-4">
@@ -2499,17 +2505,17 @@ function MembersRosterView({ karyakartas, setKaryakartas, onNavigateToAdd }: Mem
                           onClick={() => handleApprove(k.id, k.name)}
                           className="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg text-xs transition-colors shadow-xs"
                         >
-                          Approve
+                          {ui("Approve")}
                         </button>
                         <button
                           onClick={() => handleReject(k.id, k.name)}
                           className="px-2 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold rounded-lg text-xs transition-colors"
                         >
-                          Reject
+                          {ui("Reject")}
                         </button>
                       </div>
                     ) : (
-                      <span className="text-[11px] text-slate-400 font-medium">Verified Cadre</span>
+                      <span className="text-[11px] text-slate-400 font-medium">{ui("Verified Cadre")}</span>
                     )}
                   </td>
                 </tr>
@@ -2543,6 +2549,7 @@ function UpdateRequestsView({
   workerFilter,
   setWorkerFilter,
 }: UpdateRequestsViewProps) {
+  const ui = useUiText("karyakarta");
   const { showToast } = useToast();
 
   const [statusTab, setStatusTab] = useState<string>("ALL");
@@ -2671,9 +2678,9 @@ function UpdateRequestsView({
       if (IS_DEV_PREVIEW) setUpdateRequests(SEED_UPDATE_REQUESTS);
       else await reloadUpdateRequests();
       setSelectedIds([]);
-      showToast("info", "Queue Refreshed", "Refreshed latest incoming voter update queue.");
+      showToast("info", ui("Queue Refreshed"), ui("Refreshed latest incoming voter update queue."));
     } catch (error) {
-      showToast("error", "Queue Refresh Failed", error instanceof Error ? error.message : undefined);
+      showToast("error", ui("Queue Refresh Failed"), error instanceof Error ? error.message : undefined);
     } finally {
       setIsUpdatingQueue(false);
     }
@@ -2683,7 +2690,7 @@ function UpdateRequestsView({
     if (isUpdatingQueue) return [];
     const pending = updateRequests.filter((request) => ids.includes(request.id) && request.status === "PENDING");
     if (pending.length === 0) {
-      showToast("error", "No Pending Requests", "Refresh the queue and select requests awaiting review.");
+      showToast("error", ui("No Pending Requests"), ui("Refresh the queue and select requests awaiting review."));
       return [];
     }
 
@@ -2718,19 +2725,19 @@ function UpdateRequestsView({
         showToast(
           reviewed.size > 0 ? "warning" : "error",
           reviewed.size > 0 ? "Some Reviews Could Not Be Confirmed" : "Review Failed",
-          `${reviewed.size} of ${pending.length} decisions confirmed. ${errors[0]}`,
+          String(reviewed.size) + " " + ui("of") + " " + String(pending.length) + " " + ui("decisions confirmed.") + " " + String(errors[0]),
         );
       } else {
         const decision = status === "APPROVED" ? "approved" : "rejected";
-        showToast("success", "Review Saved", `${reviewed.size} update request(s) ${decision}.`);
+        showToast("success", ui("Review Saved"), String(reviewed.size) + " " + ui("update request(s)") + " " + String(decision) + ".");
       }
 
       if (!refreshed) {
-        showToast("warning", "Queue Refresh Failed", "Refresh the queue to check the latest review and voter records.");
+        showToast("warning", ui("Queue Refresh Failed"), ui("Refresh the queue to check the latest review and voter records."));
       } else if (status === "APPROVED" && [...reviewed.keys()].some((id) =>
         !refreshed.some((request) => request.id === id && request.status === "APPROVED" && request.proposalMatchesVoter),
       )) {
-        showToast("warning", "Voter Update Unconfirmed", "Approval was recorded. Some proposed changes could not be verified against the voter record.");
+        showToast("warning", ui("Voter Update Unconfirmed"), ui("Approval was recorded. Some proposed changes could not be verified against the voter record."));
       }
       return [...reviewed.keys()];
     } finally {
@@ -2757,13 +2764,13 @@ function UpdateRequestsView({
       )
     );
     if (reviewDrawerReq?.id === id) setReviewDrawerReq(null);
-    showToast("success", "Update Approved", `Approved update for ${voterName || "voter"}. Synchronized into primary voter registry.`);
+    showToast("success", ui("Update Approved"), ui("Approved update for") + " " + String(voterName || "voter") + ui(". Synchronized into primary voter registry."));
   };
 
   const handleConfirmReject = async () => {
     if (!reviewDrawerReq) return;
     if (!rejectionReasonText.trim()) {
-      showToast("error", "Reason Required", "Please provide a reason for rejection.");
+      showToast("error", ui("Reason Required"), ui("Please provide a reason for rejection."));
       return;
     }
 
@@ -2791,7 +2798,7 @@ function UpdateRequestsView({
           : r
       )
     );
-    showToast("info", "Update Rejected", `Rejected update request ${reviewDrawerReq.id}.`);
+    showToast("info", ui("Update Rejected"), ui("Rejected update request") + " " + String(reviewDrawerReq.id) + ".");
     setIsRejectModalOpen(false);
     setRejectionReasonText("");
     setReviewDrawerReq(null);
@@ -2811,7 +2818,7 @@ function UpdateRequestsView({
           : r
       )
     );
-    showToast("success", "Sync Restored", `Sync successfully re-established for request ${id}. Main roll committed.`);
+    showToast("success", ui("Sync Restored"), ui("Sync successfully re-established for request") + " " + String(id) + ui(". Main roll committed."));
   };
 
   const handleSelectAll = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -2846,7 +2853,7 @@ function UpdateRequestsView({
           : r
       )
     );
-    showToast("success", "Bulk Updates Approved", `Successfully approved ${selectedIds.length} update requests.`);
+    showToast("success", ui("Bulk Updates Approved"), ui("Successfully approved") + " " + String(selectedIds.length) + " " + ui("update requests."));
     setSelectedIds([]);
   };
 
@@ -2869,7 +2876,7 @@ function UpdateRequestsView({
           : r
       )
     );
-    showToast("info", "Bulk Updates Rejected", `Rejected ${selectedIds.length} update requests.`);
+    showToast("info", ui("Bulk Updates Rejected"), ui("Rejected") + " " + String(selectedIds.length) + " " + ui("update requests."));
     setSelectedIds([]);
   };
 
@@ -2880,19 +2887,19 @@ function UpdateRequestsView({
         <div>
           <div className="flex items-center gap-2 mb-1">
             <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-              Users &amp; Field Operations
+              {ui("Users & Field Operations")}
             </span>
             <span className="text-slate-300">/</span>
-            <span className="text-xs font-bold text-blue-600">Voter Update Requests</span>
+            <span className="text-xs font-bold text-blue-600">{ui("Voter Update Requests")}</span>
             <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 ml-1">
-              Pre-Commit Moderation
+              {ui("Pre-Commit Moderation")}
             </span>
           </div>
           <h1 className="text-2xl font-black text-slate-900 tracking-tight">
-            Voter Update Requests &amp; Field Verification
+            {ui("Voter Update Requests & Field Verification")}
           </h1>
           <p className="text-xs text-slate-500 mt-1 max-w-3xl leading-relaxed">
-            Review changes collected on-ground by Karyakartas. Verified updates synchronize directly into the primary voter roll without disrupting electoral baseline integrity.
+            {ui("Review changes collected on-ground by Karyakartas. Verified updates synchronize directly into the primary voter roll without disrupting electoral baseline integrity.")}
           </p>
         </div>
 
@@ -2903,14 +2910,14 @@ function UpdateRequestsView({
             className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200 transition"
           >
             <RefreshCw className="w-3.5 h-3.5" />
-            Refresh Queue
+            {ui("Refresh Queue")}
           </button>
           <button
-            onClick={() => showToast("info", "Exporting...", "Exporting update audit ledger to Excel...")}
+            onClick={() => showToast("info", ui("Exporting..."), ui("Exporting update audit ledger to Excel..."))}
             className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 shadow-sm transition"
           >
             <Download className="w-3.5 h-3.5" />
-            Export Audit Log
+            {ui("Export Audit Log")}
           </button>
         </div>
       </div>
@@ -2928,7 +2935,7 @@ function UpdateRequestsView({
         >
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-[#94A3B8]">
-              Total Requests
+              {ui("Total Requests")}
             </span>
             <div className="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center">
               <Users className="w-4 h-4" />
@@ -2936,7 +2943,7 @@ function UpdateRequestsView({
           </div>
           <div className="text-2xl font-black text-slate-900 dark:text-white mt-2">{stats.total.toLocaleString()}</div>
           <div className="text-[11px] text-slate-500 dark:text-[#94A3B8] mt-1 flex items-center gap-1">
-            <span>From 5 Field Workers</span>
+            <span>{ui("From 5 Field Workers")}</span>
           </div>
         </div>
 
@@ -2951,7 +2958,7 @@ function UpdateRequestsView({
         >
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400">
-              Pending Review
+              {ui("Pending Review")}
             </span>
             <div className="w-8 h-8 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center">
               <Clock className="w-4 h-4" />
@@ -2960,7 +2967,7 @@ function UpdateRequestsView({
           <div className="text-2xl font-black text-amber-600 dark:text-amber-400 mt-2">{stats.pending}</div>
           <div className="text-[11px] text-amber-700/80 dark:text-amber-300/90 mt-1 flex items-center gap-1">
             <span className="inline-block w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
-            <span>Awaiting Admin Action</span>
+            <span>{ui("Awaiting Admin Action")}</span>
           </div>
         </div>
 
@@ -2974,14 +2981,14 @@ function UpdateRequestsView({
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-blue-700 dark:text-blue-400">Approved</span>
+            <span className="text-[11px] font-bold uppercase tracking-wider text-blue-700 dark:text-blue-400">{ui("Approved")}</span>
             <div className="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center">
               <CheckCircle2 className="w-4 h-4" />
             </div>
           </div>
           <div className="text-2xl font-black text-blue-700 dark:text-blue-400 mt-2">{stats.approved}</div>
           <div className="text-[11px] text-slate-500 dark:text-[#94A3B8] mt-1">
-            <span>Committed to Voter Roll</span>
+            <span>{ui("Committed to Voter Roll")}</span>
           </div>
         </div>
 
@@ -2995,14 +3002,14 @@ function UpdateRequestsView({
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-rose-700 dark:text-rose-400">Rejected</span>
+            <span className="text-[11px] font-bold uppercase tracking-wider text-rose-700 dark:text-rose-400">{ui("Rejected")}</span>
             <div className="w-8 h-8 rounded-xl bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center">
               <XCircle className="w-4 h-4" />
             </div>
           </div>
           <div className="text-2xl font-black text-rose-600 dark:text-rose-400 mt-2">{stats.rejected}</div>
           <div className="text-[11px] text-slate-500 dark:text-[#94A3B8] mt-1">
-            <span>Audited &amp; Discarded</span>
+            <span>{ui("Audited & Discarded")}</span>
           </div>
         </div>
 
@@ -3016,14 +3023,14 @@ function UpdateRequestsView({
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-rose-800 dark:text-rose-400">Failed to Sync</span>
+            <span className="text-[11px] font-bold uppercase tracking-wider text-rose-800 dark:text-rose-400">{ui("Failed to Sync")}</span>
             <div className="w-8 h-8 rounded-xl bg-rose-100 dark:bg-rose-950/80 text-rose-700 dark:text-rose-400 flex items-center justify-center">
               <AlertTriangle className="w-4 h-4" />
             </div>
           </div>
           <div className="text-2xl font-black text-rose-700 dark:text-rose-400 mt-2">{stats.failed}</div>
           <div className="text-[11px] text-rose-700 dark:text-rose-300/90 mt-1 flex items-center gap-1 font-semibold">
-            <span>Needs Re-attempt</span>
+            <span>{ui("Needs Re-attempt")}</span>
           </div>
         </div>
       </div>
@@ -3034,10 +3041,10 @@ function UpdateRequestsView({
           <div>
             <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <Users className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-              Field Worker Activity &amp; Submission Volume
+              {ui("Field Worker Activity & Submission Volume")}
             </h2>
             <p className="text-xs text-slate-500 dark:text-[#94A3B8] mt-0.5">
-              Live submission breakdown by Karyakartas. Click &quot;Filter Requests&quot; to isolate submissions from a single worker.
+              {ui("Live submission breakdown by Karyakartas. Click \"Filter Requests\" to isolate submissions from a single worker.")}
             </p>
           </div>
           {workerFilter !== "ALL" && (
@@ -3045,7 +3052,7 @@ function UpdateRequestsView({
               onClick={() => setWorkerFilter("ALL")}
               className="text-xs font-semibold text-blue-600 hover:underline flex items-center gap-1"
             >
-              Clear Worker Filter ({workerFilter})
+              {ui("Clear Worker Filter (")}{workerFilter})
             </button>
           )}
         </div>
@@ -3054,15 +3061,15 @@ function UpdateRequestsView({
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                <th className="py-2.5 px-3">Field Worker</th>
-                <th className="py-2.5 px-3">User ID</th>
-                <th className="py-2.5 px-3">Assigned Booth</th>
-                <th className="py-2.5 px-3 text-center">Total Submitted</th>
-                <th className="py-2.5 px-3 text-center">Pending</th>
-                <th className="py-2.5 px-3 text-center">Approved</th>
-                <th className="py-2.5 px-3 text-center">Rejected</th>
-                <th className="py-2.5 px-3">Last Submission</th>
-                <th className="py-2.5 px-3 text-right">Action</th>
+                <th className="py-2.5 px-3">{ui("Field Worker")}</th>
+                <th className="py-2.5 px-3">{ui("User ID")}</th>
+                <th className="py-2.5 px-3">{ui("Assigned Booth")}</th>
+                <th className="py-2.5 px-3 text-center">{ui("Total Submitted")}</th>
+                <th className="py-2.5 px-3 text-center">{ui("Pending")}</th>
+                <th className="py-2.5 px-3 text-center">{ui("Approved")}</th>
+                <th className="py-2.5 px-3 text-center">{ui("Rejected")}</th>
+                <th className="py-2.5 px-3">{ui("Last Submission")}</th>
+                <th className="py-2.5 px-3 text-right">{ui("Action")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 font-medium">
@@ -3089,7 +3096,7 @@ function UpdateRequestsView({
                     <td className="py-3 px-3 font-mono text-[11px] text-slate-500">{w.id}</td>
                     <td className="py-3 px-3">
                       <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-semibold text-[11px]">
-                        Booth #{w.assignedBooth}
+                        {ui("Booth #")}{w.assignedBooth}
                       </span>
                     </td>
                     <td className="py-3 px-3 text-center font-bold text-slate-900">{w.total}</td>
@@ -3118,7 +3125,7 @@ function UpdateRequestsView({
                             : "bg-white text-slate-700 border-slate-200 hover:border-blue-300"
                         }`}
                       >
-                        {isSelected ? "Viewing" : "View Updates"}
+                        {isSelected ? ui("Viewing") : ui("View Updates")}
                       </button>
                     </td>
                   </tr>
@@ -3150,7 +3157,7 @@ function UpdateRequestsView({
                     : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                 }`}
               >
-                <span>{tab.label}</span>
+                <span>{ui(tab.label)}</span>
                 <span
                   className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
                     statusTab === tab.id
@@ -3166,8 +3173,8 @@ function UpdateRequestsView({
             ))}
           </div>
           <div className="text-xs text-slate-500 font-medium">
-            Showing <span className="font-bold text-slate-900">{filteredRequests.length}</span> of{" "}
-            {updateRequests.length} requests
+            {ui("Showing")} <span className="font-bold text-slate-900">{filteredRequests.length}</span> {ui("of")}{" "}
+            {updateRequests.length} {ui("requests")}
           </div>
         </div>
 
@@ -3177,7 +3184,7 @@ function UpdateRequestsView({
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
-              placeholder="Search by voter name, EPIC ID, request ID, phone, locality..."
+              placeholder={ui("Search by voter name, EPIC ID, request ID, phone, locality...")}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="w-full pl-9 pr-3 py-2 rounded-xl text-xs bg-slate-50 border border-slate-200 text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-500"
@@ -3190,10 +3197,10 @@ function UpdateRequestsView({
               onChange={(e) => setWorkerFilter(e.target.value)}
               className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 border border-slate-200 text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500 font-medium"
             >
-              <option value="ALL">All Field Workers</option>
+              <option value="ALL">{ui("All Field Workers")}</option>
               {workerAggregates.map((w) => (
                 <option key={w.id} value={w.name}>
-                  {w.name} ({w.total} reqs)
+                  {w.name} ({w.total} {ui("reqs)")}
                 </option>
               ))}
             </select>
@@ -3205,15 +3212,15 @@ function UpdateRequestsView({
               onChange={(e) => setBoothFilter(e.target.value)}
               className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 border border-slate-200 text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500 font-medium"
             >
-              <option value="ALL">All Booths</option>
-              <option value="101">Booth #101 (Navbharat School)</option>
-              <option value="102">Booth #102 (Ganesh Krupa)</option>
-              <option value="103">Booth #103 (Swapnanagari)</option>
-              <option value="104">Booth #104 (Karve Nagar)</option>
-              <option value="105">Booth #105 (Prabhat Road)</option>
-              <option value="106">Booth #106 (Erandwane Gaothan)</option>
-              <option value="107">Booth #107 (Shiv Plaza)</option>
-              <option value="108">Booth #108 (Deccan)</option>
+              <option value="ALL">{ui("All Booths")}</option>
+              <option value="101">{ui("Booth #101 (Navbharat School)")}</option>
+              <option value="102">{ui("Booth #102 (Ganesh Krupa)")}</option>
+              <option value="103">{ui("Booth #103 (Swapnanagari)")}</option>
+              <option value="104">{ui("Booth #104 (Karve Nagar)")}</option>
+              <option value="105">{ui("Booth #105 (Prabhat Road)")}</option>
+              <option value="106">{ui("Booth #106 (Erandwane Gaothan)")}</option>
+              <option value="107">{ui("Booth #107 (Shiv Plaza)")}</option>
+              <option value="108">{ui("Booth #108 (Deccan)")}</option>
             </select>
           </div>
 
@@ -3223,14 +3230,14 @@ function UpdateRequestsView({
               onChange={(e) => setUpdateTypeFilter(e.target.value)}
               className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 border border-slate-200 text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500 font-medium"
             >
-              <option value="ALL">All Update Types</option>
-              <option value="mobile">Mobile Number</option>
-              <option value="address">Address / House No</option>
-              <option value="outside">Relocated / Outside</option>
-              <option value="deceased">Deceased Marker</option>
-              <option value="influence">Influencer Tagging</option>
-              <option value="scheme">Government Scheme</option>
-              <option value="age">Age / DOB</option>
+              <option value="ALL">{ui("All Update Types")}</option>
+              <option value="mobile">{ui("Mobile Number")}</option>
+              <option value="address">{ui("Address / House No")}</option>
+              <option value="outside">{ui("Relocated / Outside")}</option>
+              <option value="deceased">{ui("Deceased Marker")}</option>
+              <option value="influence">{ui("Influencer Tagging")}</option>
+              <option value="scheme">{ui("Government Scheme")}</option>
+              <option value="age">{ui("Age / DOB")}</option>
             </select>
           </div>
         </div>
@@ -3242,9 +3249,9 @@ function UpdateRequestsView({
               <span className="w-6 h-6 rounded-lg bg-blue-600 text-white font-bold text-xs flex items-center justify-center">
                 {selectedIds.length}
               </span>
-              <span className="text-xs font-bold text-slate-900">Update Requests Selected</span>
+              <span className="text-xs font-bold text-slate-900">{ui("Update Requests Selected")}</span>
               <span className="text-xs text-slate-500">
-                (Choose a bulk action to process simultaneously)
+                {ui("(Choose a bulk action to process simultaneously)")}
               </span>
             </div>
             <div className="flex items-center gap-2">
@@ -3254,7 +3261,7 @@ function UpdateRequestsView({
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 shadow-xs transition"
               >
                 <Check className="w-3.5 h-3.5" />
-                Bulk Accept ({selectedIds.length})
+                {ui("Bulk Accept (")}{selectedIds.length})
               </button>
               <button
                 onClick={handleBulkReject}
@@ -3262,13 +3269,13 @@ function UpdateRequestsView({
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition"
               >
                 <X className="w-3.5 h-3.5" />
-                Bulk Reject ({selectedIds.length})
+                {ui("Bulk Reject (")}{selectedIds.length})
               </button>
               <button
                 onClick={() => setSelectedIds([])}
                 className="px-2.5 py-1.5 text-xs text-slate-500 hover:text-slate-700 font-semibold"
               >
-                Deselect All
+                {ui("Deselect All")}
               </button>
             </div>
           </div>
@@ -3288,14 +3295,14 @@ function UpdateRequestsView({
                       className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                     />
                   </th>
-                  <th className="py-3 px-3">Req ID</th>
-                  <th className="py-3 px-3">Voter Name &amp; EPIC</th>
-                  <th className="py-3 px-3">Booth</th>
-                  <th className="py-3 px-3">Field Worker</th>
-                  <th className="py-3 px-3">Proposed Field</th>
-                  <th className="py-3 px-3">Requested At</th>
-                  <th className="py-3 px-3">Status</th>
-                  <th className="py-3 px-3 text-right">Request Notes / Actions</th>
+                  <th className="py-3 px-3">{ui("Req ID")}</th>
+                  <th className="py-3 px-3">{ui("Voter Name & EPIC")}</th>
+                  <th className="py-3 px-3">{ui("Booth")}</th>
+                  <th className="py-3 px-3">{ui("Field Worker")}</th>
+                  <th className="py-3 px-3">{ui("Proposed Field")}</th>
+                  <th className="py-3 px-3">{ui("Requested At")}</th>
+                  <th className="py-3 px-3">{ui("Status")}</th>
+                  <th className="py-3 px-3 text-right">{ui("Request Notes / Actions")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 font-medium">
@@ -3303,9 +3310,9 @@ function UpdateRequestsView({
                   <tr>
                     <td colSpan={9} className="py-12 text-center text-slate-400">
                       <AlertTriangle className="w-8 h-8 mx-auto mb-2 opacity-50" />
-                      <p className="font-semibold text-sm">No update requests match the selected filters.</p>
+                      <p className="font-semibold text-sm">{ui("No update requests match the selected filters.")}</p>
                       <p className="text-xs text-slate-500 mt-0.5">
-                        Try clearing the worker, booth or search criteria.
+                        {ui("Try clearing the worker, booth or search criteria.")}
                       </p>
                     </td>
                   </tr>
@@ -3332,16 +3339,16 @@ function UpdateRequestsView({
                           {req.hasConflict && (
                             <div className="flex items-center gap-1 text-[10px] text-amber-600 font-sans font-bold mt-0.5">
                               <AlertTriangle className="w-3 h-3" />
-                              Conflict
+                              {ui("Conflict")}
                             </div>
                           )}
                         </td>
                         <td className="py-3 px-3">
                           <div className="font-bold text-slate-900 text-xs">
-                            {req.voterName || "Unnamed Voter"}
+                            {req.voterName || ui("Unnamed Voter")}
                           </div>
                           <div className="flex items-center gap-1.5 text-[11px] text-slate-500 mt-0.5 font-mono">
-                            <span>{req.epicNumber || "EPIC N/A"}</span>
+                            <span>{req.epicNumber || ui("EPIC N/A")}</span>
                             {req.locality && (
                               <>
                                 <span>•</span>
@@ -3390,25 +3397,25 @@ function UpdateRequestsView({
                           {req.status === "PENDING" && (
                             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
                               <Clock className="w-3 h-3" />
-                              Pending Review
+                              {ui("Pending Review")}
                             </span>
                           )}
                           {req.status === "APPROVED" && (
                             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
                               <CheckCircle2 className="w-3 h-3" />
-                              {IS_DEV_PREVIEW ? "Approved & Synced" : "Approved"}
+                              {IS_DEV_PREVIEW ? ui("Approved & Synced") : ui("Approved")}
                             </span>
                           )}
                           {req.status === "REJECTED" && (
                             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
                               <XCircle className="w-3 h-3" />
-                              Rejected
+                              {ui("Rejected")}
                             </span>
                           )}
                           {req.status === "SYNC_FAILED" && (
                             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700 border border-rose-300">
                               <AlertTriangle className="w-3 h-3" />
-                              Sync Failed
+                              {ui("Sync Failed")}
                             </span>
                           )}
                         </td>
@@ -3419,7 +3426,7 @@ function UpdateRequestsView({
                                 <button
                                   onClick={() => handleApprove(req.id, req.voterName)}
                                   disabled={isUpdatingQueue}
-                                  title="Accept Update"
+                                  title={ui("Accept Update")}
                                   className="p-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-600 hover:text-white border border-blue-200 transition"
                                 >
                                   <Check className="w-3.5 h-3.5" />
@@ -3429,7 +3436,7 @@ function UpdateRequestsView({
                                     setReviewDrawerReq(req);
                                     setIsRejectModalOpen(true);
                                   }}
-                                  title="Reject Update"
+                                  title={ui("Reject Update")}
                                   disabled={isUpdatingQueue}
                                   className="p-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-600 hover:text-white border border-rose-200 transition"
                                 >
@@ -3441,7 +3448,7 @@ function UpdateRequestsView({
                                 onClick={() => handleRetrySync(req.id)}
                                 className="px-2 py-1 rounded-lg text-[10px] font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-300 transition"
                               >
-                                Retry Sync
+                                {ui("Retry Sync")}
                               </button>
                             ) : null}
 
@@ -3450,7 +3457,7 @@ function UpdateRequestsView({
                               className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 transition cursor-pointer"
                             >
                               <Eye className="w-3 h-3" />
-                              Request Notes
+                              {ui("Request Notes")}
                             </button>
                           </div>
                         </td>
@@ -3490,7 +3497,7 @@ function UpdateRequestsView({
                   </span>
                 </div>
                 <h3 className="text-lg font-black text-slate-900 mt-0.5">
-                  Side-by-Side Voter Diff Review
+                  {ui("Side-by-Side Voter Diff Review")}
                 </h3>
               </div>
               <button
@@ -3507,11 +3514,11 @@ function UpdateRequestsView({
                 <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
                 <div>
                   <h4 className="text-xs font-bold text-amber-800">
-                    Conflict / Duplicate Submission Detected
+                    {ui("Conflict / Duplicate Submission Detected")}
                   </h4>
                   <p className="text-xs text-amber-700 mt-0.5">
                     {reviewDrawerReq.conflictNote ||
-                      "Another field worker previously submitted updates for this voter. Please verify conflicting field values carefully before committing."}
+                      ui("Another field worker previously submitted updates for this voter. Please verify conflicting field values carefully before committing.")}
                   </p>
                 </div>
               </div>
@@ -3523,29 +3530,29 @@ function UpdateRequestsView({
               <div className="grid grid-cols-2 gap-3 p-4 rounded-xl bg-slate-50 border border-slate-200">
                 <div>
                   <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                    Target Voter Record
+                    {ui("Target Voter Record")}
                   </span>
                   <div className="text-sm font-extrabold text-slate-900 mt-0.5">
-                    {reviewDrawerReq.voterName || "Unnamed Voter"}
+                    {reviewDrawerReq.voterName || ui("Unnamed Voter")}
                   </div>
                   <div className="text-xs font-mono text-slate-500">
-                    EPIC: {reviewDrawerReq.epicNumber || "N/A"} • Booth #{reviewDrawerReq.boothNumber || 101}
+                    {ui("EPIC:")} {reviewDrawerReq.epicNumber || "N/A"} {ui("• Booth #")}{reviewDrawerReq.boothNumber || 101}
                   </div>
                   <div className="text-[11px] text-slate-500 mt-1">{reviewDrawerReq.locality}</div>
                 </div>
 
                 <div>
                   <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                    Submitted By Field Worker
+                    {ui("Submitted By Field Worker")}
                   </span>
                   <div className="text-sm font-extrabold text-slate-900 mt-0.5">
                     {reviewDrawerReq.karyakartaName}
                   </div>
                   <div className="text-xs text-slate-500">
-                    ID: {reviewDrawerReq.karyakartaId} • {reviewDrawerReq.karyakartaPhone || "+91 98224 44001"}
+                    {ui("ID:")} {reviewDrawerReq.karyakartaId} • {reviewDrawerReq.karyakartaPhone || "+91 98224 44001"}
                   </div>
                   <div className="text-[11px] text-slate-500 mt-1">
-                    Submitted: {reviewDrawerReq.requestedAt}
+                    {ui("Submitted:")} {reviewDrawerReq.requestedAt}
                   </div>
                 </div>
               </div>
@@ -3554,9 +3561,9 @@ function UpdateRequestsView({
               <div>
                 <div className="flex items-center justify-between mb-2">
                   <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                    Field-Level Differences
+                    {ui("Field-Level Differences")}
                   </h4>
-                  <span className="text-[11px] text-slate-400">Unchanged fields omitted from view</span>
+                  <span className="text-[11px] text-slate-400">{ui("Unchanged fields omitted from view")}</span>
                 </div>
 
                 <div className="space-y-3">
@@ -3567,22 +3574,22 @@ function UpdateRequestsView({
                           <span>{f.label}</span>
                           {f.isNew && (
                             <span className="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-blue-100 text-blue-700">
-                              NEW ENTRY
+                              {ui("NEW ENTRY")}
                             </span>
                           )}
                         </div>
                         <div className="grid grid-cols-2 text-xs divide-x divide-slate-200">
                           <div className="p-3 bg-slate-50/50">
                             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
-                              Current in Primary Roll
+                              {ui("Current in Primary Roll")}
                             </span>
                             <div className="font-medium text-slate-600 line-through decoration-slate-400">
-                              {f.oldValue || "— None —"}
+                              {f.oldValue || ui("— None —")}
                             </div>
                           </div>
                           <div className="p-3 bg-blue-50/40">
                             <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600 block mb-1">
-                              Proposed by Worker
+                              {ui("Proposed by Worker")}
                             </span>
                             <div className="font-bold text-blue-950">{f.newValue}</div>
                           </div>
@@ -3597,13 +3604,13 @@ function UpdateRequestsView({
                       <div className="grid grid-cols-2 text-xs divide-x divide-slate-200">
                         <div className="p-3 bg-slate-50/50">
                           <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
-                            Current Value
+                            {ui("Current Value")}
                           </span>
                           <div className="font-medium text-slate-600">{reviewDrawerReq.currentValue}</div>
                         </div>
                         <div className="p-3 bg-blue-50/40">
                           <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600 block mb-1">
-                            Proposed Value
+                            {ui("Proposed Value")}
                           </span>
                           <div className="font-bold text-blue-950">{reviewDrawerReq.proposedValue}</div>
                         </div>
@@ -3616,7 +3623,7 @@ function UpdateRequestsView({
               {/* Justification Note */}
               <div className="p-4 rounded-xl bg-slate-50 border border-slate-200">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
-                  Karyakarta Verification Justification
+                  {ui("Karyakarta Verification Justification")}
                 </span>
                 <p className="text-xs text-slate-700 leading-relaxed font-medium">
                   &quot;{reviewDrawerReq.reason}&quot;
@@ -3627,18 +3634,18 @@ function UpdateRequestsView({
               {(reviewDrawerReq.reviewedBy || reviewDrawerReq.reviewedAt) && (
                 <div className="p-4 rounded-xl bg-blue-50/50 border border-blue-200">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-blue-700 block mb-1">
-                    Audit Review History
+                    {ui("Audit Review History")}
                   </span>
                   <div className="text-xs text-slate-700">
                     {reviewDrawerReq.reviewedBy ? (
-                      <><span className="font-bold">Reviewed By:</span> {reviewDrawerReq.reviewedBy} on {reviewDrawerReq.reviewedAt}</>
+                      <><span className="font-bold">{ui("Reviewed By:")}</span> {reviewDrawerReq.reviewedBy} {ui("on")} {reviewDrawerReq.reviewedAt}</>
                     ) : (
-                      <><span className="font-bold">Reviewed On:</span> {reviewDrawerReq.reviewedAt}</>
+                      <><span className="font-bold">{ui("Reviewed On:")}</span> {reviewDrawerReq.reviewedAt}</>
                     )}
                   </div>
                   {reviewDrawerReq.rejectionReason && (
                     <div className="text-xs text-rose-700 mt-1">
-                      <span className="font-bold">Rejection Reason:</span>{" "}
+                      <span className="font-bold">{ui("Rejection Reason:")}</span>{" "}
                       {reviewDrawerReq.rejectionReason}
                     </div>
                   )}
@@ -3652,7 +3659,7 @@ function UpdateRequestsView({
                 onClick={() => setReviewDrawerReq(null)}
                 className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-200 transition"
               >
-                Close Drawer
+                {ui("Close Drawer")}
               </button>
 
               {reviewDrawerReq.status === "PENDING" ? (
@@ -3663,7 +3670,7 @@ function UpdateRequestsView({
                     className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition"
                   >
                     <X className="w-4 h-4" />
-                    Reject Update
+                    {ui("Reject Update")}
                   </button>
                   <button
                     onClick={() => handleApprove(reviewDrawerReq.id, reviewDrawerReq.voterName)}
@@ -3671,7 +3678,7 @@ function UpdateRequestsView({
                     className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 shadow-sm transition"
                   >
                     <Check className="w-4 h-4" />
-                    Accept &amp; Commit into DB
+                    {ui("Accept & Commit into DB")}
                   </button>
                 </div>
               ) : reviewDrawerReq.status === "SYNC_FAILED" ? (
@@ -3679,11 +3686,11 @@ function UpdateRequestsView({
                   onClick={() => handleRetrySync(reviewDrawerReq.id)}
                   className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 transition"
                 >
-                  Retry Database Synchronization
+                  {ui("Retry Database Synchronization")}
                 </button>
               ) : (
                 <span className="text-xs text-slate-500 font-semibold">
-                  Record already archived as {reviewDrawerReq.status}.
+                  {ui("Record already archived as")} {reviewDrawerReq.status}.
                 </span>
               )}
             </div>
@@ -3698,7 +3705,7 @@ function UpdateRequestsView({
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
                 <XCircle className="w-5 h-5 text-rose-600" />
-                Reject Voter Update Request
+                {ui("Reject Voter Update Request")}
               </h3>
               <button
                 onClick={() => setIsRejectModalOpen(false)}
@@ -3709,21 +3716,21 @@ function UpdateRequestsView({
             </div>
 
             <p className="text-xs text-slate-600">
-              Provide a clear reason for rejecting the update for{" "}
+              {ui("Provide a clear reason for rejecting the update for")}{" "}
               <span className="font-bold text-slate-900">{reviewDrawerReq.voterName}</span>.
-              {IS_DEV_PREVIEW && <> This explanation will be logged and returned to Karyakarta{" "}
+              {IS_DEV_PREVIEW && <> {ui("This explanation will be logged and returned to Karyakarta")}{" "}
                 <span className="font-bold text-slate-900">{reviewDrawerReq.karyakartaName}</span>.</>}
             </p>
 
             <div>
               <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-                Rejection Reason
+                {ui("Rejection Reason")}
               </label>
               <textarea
                 rows={3}
                 value={rejectionReasonText}
                 onChange={(e) => setRejectionReasonText(e.target.value)}
-                placeholder="e.g., Unverifiable Aadhaar copy, address falls outside assembly constituency..."
+                placeholder={ui("e.g., Unverifiable Aadhaar copy, address falls outside assembly constituency...")}
                 className="w-full p-2.5 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-rose-500 focus:outline-none"
               />
             </div>
@@ -3734,7 +3741,7 @@ function UpdateRequestsView({
                 onClick={() => setIsRejectModalOpen(false)}
                 className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100"
               >
-                Cancel
+                {ui("Cancel")}
               </button>
               <button
                 type="button"
@@ -3742,7 +3749,7 @@ function UpdateRequestsView({
                 disabled={isUpdatingQueue}
                 className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 transition"
               >
-                Confirm Rejection
+                {ui("Confirm Rejection")}
               </button>
             </div>
           </div>

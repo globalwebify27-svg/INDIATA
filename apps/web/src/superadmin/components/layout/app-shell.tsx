@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState } from "react";
 import { Sidebar } from "./sidebar";
 import { Header } from "./header";
@@ -22,6 +23,7 @@ export function AppShell({
   onTogglePricingVisibility,
   children,
 }: AppShellProps) {
+  const ui = useUiText("superadmin");
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -69,15 +71,15 @@ export function AppShell({
         <footer className="py-4 px-6 border-t border-[#ACB9D1] dark:border-[#0e3554] text-xs text-[#010627] dark:text-[#94A3B8] bg-[#FDFEFE]/80 dark:bg-[#062237]/80 backdrop-blur-xs flex flex-col sm:flex-row items-center justify-between gap-2 shadow-2xs">
           <div className="flex items-center gap-2">
             <span className="font-bold text-[#2087FE] dark:text-[#0D79FD]">
-              INDIATA Election-Operations Platform
+              {ui("INDIATA Election-Operations Platform")}
             </span>
-            <span className="text-[#ACB9D1] dark:text-[#0e3554]">&bull;</span>
+            <span className="text-[#ACB9D1] dark:text-[#0e3554]">{ui("•")}</span>
             <span className="text-[11px] font-mono text-[#12CF94] dark:text-[#01C588] font-semibold">
-              Secure Super Admin Console
+              {ui("Secure Super Admin Console")}
             </span>
           </div>
           <div className="text-[11px] text-[#717785] dark:text-[#94A3B8]">
-            Encrypted Administrative Session &bull; ISO/IEC 27001 Certified &bull; High-Assurance Democratic Operations
+            {ui("Encrypted Administrative Session • ISO/IEC 27001 Certified • High-Assurance Democratic Operations")}
           </div>
         </footer>
       </div>

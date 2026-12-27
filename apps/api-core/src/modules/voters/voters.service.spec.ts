@@ -11,6 +11,7 @@ import {
 describe("VotersService", () => {
   let service: VotersService;
   let prisma: {
+    $queryRaw: jest.Mock;
     voter: {
       findMany: jest.Mock;
       findFirst: jest.Mock;
@@ -53,6 +54,7 @@ describe("VotersService", () => {
 
   beforeEach(async () => {
     prisma = {
+      $queryRaw: jest.fn(),
       voter: {
         findMany: jest.fn(),
         findFirst: jest.fn(),
@@ -86,6 +88,28 @@ describe("VotersService", () => {
   });
 
   describe("findAll", () => {
+    it("seeks within duplicate serial numbers and counts the entire tenant selection", async () => {
+      prisma.voter.findMany.mockResolvedValueOnce([{ id: "voter-002" }])
+        .mockResolvedValueOnce([{ id: "voter-002", serialNumber: 10 }]);
+      prisma.voter.count.mockResolvedValue(354000);
+
+      const result = await service.findAll(mockCandidateUser, {
+        page: 2, limit: 500, sortBy: "serialNumber", sortOrder: "asc",
+        cursorId: "voter-001", cursorSerialNumber: 10,
+      });
+
+      expect(prisma.voter.findMany).toHaveBeenNthCalledWith(1, expect.objectContaining({
+        skip: 0, take: 501, select: { id: true },
+        orderBy: [{ serialNumber: "asc" }, { id: "asc" }],
+        where: { AND: [
+          { organizationId: mockCandidateUser.organizationId },
+          { OR: [{ serialNumber: 10, id: { gt: "voter-001" } }, { serialNumber: { gt: 10 } }] },
+        ] },
+      }));
+      expect(prisma.voter.count).toHaveBeenCalledWith({ where: { organizationId: mockCandidateUser.organizationId } });
+      expect(result.meta).toMatchObject({ totalRecords: 354000, totalPages: 708 });
+    });
+
     it("should query voters with multi-tenant scoping and pagination", async () => {
       const mockVoters = [
         { id: "voter-001", name: "Suresh Patil", epicId: "MH/12/001" },
@@ -104,10 +128,11 @@ describe("VotersService", () => {
         expect.objectContaining({
           where: expect.objectContaining({ organizationId: "org-kasba-01" }),
           skip: 0,
-          take: 20,
+          take: 21,
+          select: { id: true },
         }),
       );
-      expect(result.voters).toEqual(mockVoters);
+      expect(result.voters).toEqual([expect.objectContaining(mockVoters[0])]);
       expect(result.meta.totalRecords).toBe(1);
     });
 
@@ -165,20 +190,10 @@ describe("VotersService", () => {
 
   describe("getStats", () => {
     it("should aggregate 5-point political classification and turnout vitals", async () => {
-      prisma.voter.count
-        .mockResolvedValueOnce(100) // total
-        .mockResolvedValueOnce(35)  // strong supporters
-        .mockResolvedValueOnce(15)  // leaning supporters
-        .mockResolvedValueOnce(15)  // neutral
-        .mockResolvedValueOnce(10)  // leaning opposition
-        .mockResolvedValueOnce(25)  // strong opposition
-        .mockResolvedValueOnce(60)  // visited
-        .mockResolvedValueOnce(45)  // voted
-        .mockResolvedValueOnce(55)  // male
-        .mockResolvedValueOnce(45)  // female
-        .mockResolvedValueOnce(8)   // key influencers
-        .mockResolvedValueOnce(22)  // kutumb pramukh
-        .mockResolvedValueOnce(78); // mobile available
+      prisma.$queryRaw.mockResolvedValue([{ totalElectors: 100, strongSupportersCount: 35,
+        leaningSupportersCount: 15, neutralCount: 15, leaningOppositionCount: 10,
+        strongOppositionCount: 25, visitedCount: 60, votedCount: 45, maleCount: 55,
+        femaleCount: 45, keyInfluencersCount: 8, kutumbPramukhCount: 22, mobileAvailable: 78 }]);
 
       const stats = await service.getStats(mockCandidateUser);
 
@@ -268,7 +283,7 @@ describe("VotersService", () => {
 
       expect(prisma.voter.update).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: "voter-001" },
+          where: { id: "voter-001", organizationId: mockCandidateUser.organizationId },
           data: expect.objectContaining({
             classification: VoterClassification.STRONG_SUPPORTER,
             remarks: "Pledged vote",
@@ -387,7 +402,7 @@ describe("VotersService", () => {
 
       expect(prisma.voter.update).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: "voter-001" },
+          where: { id: "voter-001", organizationId: mockCandidateUser.organizationId },
           data: expect.objectContaining({
             isVoted: true,
             votedAt: "09:30 AM",

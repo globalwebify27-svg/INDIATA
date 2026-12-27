@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Clock, LogOut, CheckCircle2, User, Mail, Phone, ShieldCheck } from "lucide-react";
@@ -17,6 +18,7 @@ interface GateInfo {
 }
 
 export default function PendingApprovalPage() {
+  const ui = useUiText("distributor");
   const { distributor, logout } = useDistributorAuth();
   const [gateInfo, setGateInfo] = useState<GateInfo | null>(null);
 
@@ -48,10 +50,10 @@ export default function PendingApprovalPage() {
             <span>{statusLabel}</span>
           </div>
           <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-            Application Under Verification
+            {ui("Application Under Verification")}
           </h2>
           <p className="mt-2 text-xs text-slate-600 dark:text-slate-400 max-w-md mx-auto leading-relaxed">
-            Your application and eKYC documents are under review by the Super Admin. You will gain dashboard access and appear in the active directory once approved.
+            {ui("Your application and eKYC documents are under review by the Super Admin. You will gain dashboard access and appear in the active directory once approved.")}
           </p>
         </div>
 
@@ -69,20 +71,20 @@ export default function PendingApprovalPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
             <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800/80">
               <span className="text-[11px] text-slate-400 block mb-1 flex items-center gap-1">
-                <Mail className="w-3 h-3" /> Email Address
+                <Mail className="w-3 h-3" /> {ui("Email Address")}
               </span>
               <span className="font-semibold text-slate-800 dark:text-slate-200 truncate block">{email}</span>
             </div>
             <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800/80">
               <span className="text-[11px] text-slate-400 block mb-1 flex items-center gap-1">
-                <Phone className="w-3 h-3" /> Mobile Phone
+                <Phone className="w-3 h-3" /> {ui("Mobile Phone")}
               </span>
               <span className="font-semibold text-slate-800 dark:text-slate-200">{phone}</span>
             </div>
             {gateInfo?.maskedAadhaar && (
               <div className="sm:col-span-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800/80 flex items-center justify-between">
                 <span className="text-[11px] text-slate-400 flex items-center gap-1">
-                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" /> Masked Aadhaar
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" /> {ui("Masked Aadhaar")}
                 </span>
                 <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
                   {gateInfo.maskedAadhaar}
@@ -92,15 +94,15 @@ export default function PendingApprovalPage() {
           </div>
 
           <div className="p-4 rounded-xl bg-amber-50/60 dark:bg-amber-950/20 border border-amber-200/60 dark:border-amber-900/30 text-xs space-y-2">
-            <span className="font-bold text-amber-900 dark:text-amber-200 block">Verification Progress:</span>
+            <span className="font-bold text-amber-900 dark:text-amber-200 block">{ui("Verification Progress:")}</span>
             <div className="space-y-1.5 text-amber-800 dark:text-amber-300">
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                <span>Personal details, GPS location, and eKYC documents uploaded.</span>
+                <span>{ui("Personal details, GPS location, and eKYC documents uploaded.")}</span>
               </div>
               <div className="flex items-center gap-2">
                 <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                <span>Super Admin eKYC document review in progress.</span>
+                <span>{ui("Super Admin eKYC document review in progress.")}</span>
               </div>
             </div>
           </div>
@@ -117,13 +119,13 @@ export default function PendingApprovalPage() {
               className="flex-1"
               leftIcon={<LogOut className="w-3.5 h-3.5" />}
             >
-              Sign Out
+              {ui("Sign Out")}
             </Button>
             <Link
               href="/distributor/login"
               className="flex-1 py-2 px-4 rounded-xl bg-[#2087FE] text-white text-xs font-bold text-center hover:bg-blue-700"
             >
-              Back to Distributor Login
+              {ui("Back to Distributor Login")}
             </Link>
           </div>
         </div>

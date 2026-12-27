@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -84,6 +85,7 @@ export function CandidateProfileView({
   onBack,
   onUpdateCandidate,
 }: CandidateProfileViewProps) {
+  const ui = useUiText("superadmin");
   const { toast } = useToast();
   const pathname = usePathname();
   const router = useRouter();
@@ -394,15 +396,13 @@ export function CandidateProfileView({
     const updated = { ...candidate, status: nextStatus } as CandidateRecord;
     setCandidate(updated);
     onUpdateCandidate(updated);
-    toast(`Candidate account is now marked as ${nextStatus}.`, "info");
+    toast(ui("Candidate account is now marked as") + " " + String(nextStatus) + ".", "info");
   };
 
   const handleResetPassword = async (channel: "whatsapp" | "email") => {
     if (IS_DEV_PREVIEW) {
       toast(
-        `Password reset instructions dispatched to ${
-          channel === "whatsapp" ? candidate.phone : candidate.email
-        } via ${channel.toUpperCase()}.`,
+        ui("Password reset instructions dispatched to") + " " + String(channel === "whatsapp" ? candidate.phone : candidate.email) + " " + ui("via") + " " + String(channel.toUpperCase()) + ".",
         "info",
       );
       return;
@@ -421,7 +421,7 @@ export function CandidateProfileView({
       );
       const devNotice = resData?.data?.devOtp ? ` (Dev OTP: ${resData.data.devOtp})` : "";
       toast(
-        `Password reset dispatched via ${channel.toUpperCase()}.${devNotice}`,
+        ui("Password reset dispatched via") + " " + String(channel.toUpperCase()) + "." + String(devNotice),
         "info",
       );
     } catch (error) {
@@ -492,7 +492,7 @@ export function CandidateProfileView({
           onClick={onBack}
           leftIcon={<ArrowLeft className="w-3.5 h-3.5" />}
         >
-          Back to Candidate Directory
+          {ui("Back to Candidate Directory")}
         </Button>
 
         <div className="flex items-center gap-2">
@@ -502,7 +502,7 @@ export function CandidateProfileView({
             onClick={loadFullProfile}
             leftIcon={<RefreshCw className={`w-3.5 h-3.5 ${loadingProfile ? "animate-spin" : ""}`} />}
           >
-            Refresh Telemetry
+            {ui("Refresh Telemetry")}
           </Button>
           <Button
             variant="outline"
@@ -510,7 +510,7 @@ export function CandidateProfileView({
             onClick={() => setIsCredentialModalOpen(true)}
             leftIcon={<Key className="w-3.5 h-3.5" />}
           >
-            Dispatch Credentials
+            {ui("Dispatch Credentials")}
           </Button>
           <Button
             variant={candidate.status === "Active" ? "outline" : "primary"}
@@ -524,7 +524,7 @@ export function CandidateProfileView({
               )
             }
           >
-            {candidate.status === "Active" ? "Deactivate Account" : "Reactivate Account"}
+            {candidate.status === "Active" ? ui("Deactivate Account") : ui("Reactivate Account")}
           </Button>
         </div>
       </div>
@@ -550,11 +550,11 @@ export function CandidateProfileView({
                 {candidate.status}
               </Badge>
               <Badge variant={isDemo ? "warning" : "purple"}>
-                {isDemo ? "14-Day Pilot Demo" : "Commercial Permanent"}
+                {isDemo ? ui("14-Day Pilot Demo") : ui("Commercial Permanent")}
               </Badge>
             </div>
             <div className="text-xs text-[#717785] dark:text-[#94A3B8]">
-              {candidate.party} • {candidate.electionType} • {candidate.geography} • Distributor:{" "}
+              {candidate.party} • {candidate.electionType} • {candidate.geography} {ui("• Distributor:")}{" "}
               <strong className="text-[#010627] dark:text-[#F5F6F6]">
                 {candidate.acquisitionDistributor}
               </strong>
@@ -566,36 +566,36 @@ export function CandidateProfileView({
       {/* Vitals Strip */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
         <div className="p-3.5 rounded-xl border border-[#ACB9D1] dark:border-[#0e3554] bg-[#FDFEFE] dark:bg-[#062237]">
-          <div className="text-[10px] uppercase font-semibold text-[#717785]">Karyakartas</div>
+          <div className="text-[10px] uppercase font-semibold text-[#717785]">{ui("Karyakartas")}</div>
           <div className="text-base font-bold mt-0.5">
             {karyakartas.length || candidate.usersUsed} / {candidate.usersAllowed}
           </div>
         </div>
         <div className="p-3.5 rounded-xl border border-[#ACB9D1] dark:border-[#0e3554] bg-[#FDFEFE] dark:bg-[#062237]">
-          <div className="text-[10px] uppercase font-semibold text-[#717785]">Plan Tier</div>
+          <div className="text-[10px] uppercase font-semibold text-[#717785]">{ui("Plan Tier")}</div>
           <div className="text-xs font-bold mt-1 truncate">{candidate.planName}</div>
         </div>
         <div className="p-3.5 rounded-xl border border-[#ACB9D1] dark:border-[#0e3554] bg-[#FDFEFE] dark:bg-[#062237]">
-          <div className="text-[10px] uppercase font-semibold text-[#717785]">AI Intelligence</div>
+          <div className="text-[10px] uppercase font-semibold text-[#717785]">{ui("AI Intelligence")}</div>
           <div className="text-xs font-bold mt-1 flex items-center gap-1">
             <Sparkles
               className={`w-3 h-3 ${candidate.aiAccess ? "text-[#FC7C36]" : "text-[#717785]"}`}
             />
-            {candidate.aiAccess ? `${candidate.aiSeats || 5} Seats Active` : "Disabled"}
+            {candidate.aiAccess ? `${candidate.aiSeats || 5} Seats Active` : ui("Disabled")}
           </div>
         </div>
         <div className="p-3.5 rounded-xl border border-[#ACB9D1] dark:border-[#0e3554] bg-[#FDFEFE] dark:bg-[#062237]">
-          <div className="text-[10px] uppercase font-semibold text-[#717785]">Campaign Status</div>
+          <div className="text-[10px] uppercase font-semibold text-[#717785]">{ui("Campaign Status")}</div>
           <div className="text-xs font-bold mt-1 text-[#12CF94]">{candidate.campaignStatus}</div>
         </div>
         <div className="p-3.5 rounded-xl border border-[#ACB9D1] dark:border-[#0e3554] bg-[#FDFEFE] dark:bg-[#062237]">
-          <div className="text-[10px] uppercase font-semibold text-[#717785]">Native Language</div>
+          <div className="text-[10px] uppercase font-semibold text-[#717785]">{ui("Native Language")}</div>
           <div className="text-xs font-bold mt-1 text-[#2087FE]">{nativeLangMeta.label}</div>
         </div>
         <div className="p-3.5 rounded-xl border border-[#ACB9D1] dark:border-[#0e3554] bg-[#FDFEFE] dark:bg-[#062237]">
-          <div className="text-[10px] uppercase font-semibold text-[#717785]">Pending Enquiries</div>
+          <div className="text-[10px] uppercase font-semibold text-[#717785]">{ui("Pending Enquiries")}</div>
           <div className="text-xs font-bold mt-1">
-            {subRequests.filter((s) => s.status === "PENDING").length} Open
+            {subRequests.filter((s) => s.status === "PENDING").length} {ui("Open")}
           </div>
         </div>
       </div>
@@ -625,46 +625,46 @@ export function CandidateProfileView({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
             <div className="p-4 rounded-xl border border-[#ACB9D1] dark:border-[#0e3554] bg-[#F3F8FD]/50 dark:bg-[#072439] space-y-2.5">
               <span className="font-semibold uppercase tracking-wider text-[11px] block">
-                Candidate &amp; Contact
+                {ui("Candidate & Contact")}
               </span>
               <div className="flex justify-between py-1 border-b border-[#ACB9D1]/30">
-                <span className="text-[#717785]">Full Name (English)</span>
+                <span className="text-[#717785]">{ui("Full Name (English)")}</span>
                 <span className="font-medium">{candidate.name}</span>
               </div>
               <div className="flex justify-between py-1 border-b border-[#ACB9D1]/30">
-                <span className="text-[#717785]">Full Name ({nativeLangMeta.label})</span>
+                <span className="text-[#717785]">{ui("Full Name (")}{nativeLangMeta.label})</span>
                 <span className="font-medium">{candidate.marathiName}</span>
               </div>
               <div className="flex justify-between py-1 border-b border-[#ACB9D1]/30">
-                <span className="text-[#717785]">Phone / WhatsApp</span>
+                <span className="text-[#717785]">{ui("Phone / WhatsApp")}</span>
                 <span className="font-mono">{candidate.phone}</span>
               </div>
               <div className="flex justify-between py-1">
-                <span className="text-[#717785]">Email Address</span>
+                <span className="text-[#717785]">{ui("Email Address")}</span>
                 <span className="font-mono">{candidate.email}</span>
               </div>
             </div>
 
             <div className="p-4 rounded-xl border border-[#ACB9D1] dark:border-[#0e3554] bg-[#F3F8FD]/50 dark:bg-[#072439] space-y-2.5">
               <span className="font-semibold uppercase tracking-wider text-[11px] block">
-                Electoral Scope &amp; App
+                {ui("Electoral Scope & App")}
               </span>
               <div className="flex justify-between py-1 border-b border-[#ACB9D1]/30">
-                <span className="text-[#717785]">Election Tier</span>
+                <span className="text-[#717785]">{ui("Election Tier")}</span>
                 <span className="font-medium">{candidate.electionType}</span>
               </div>
               <div className="flex justify-between py-1 border-b border-[#ACB9D1]/30">
-                <span className="text-[#717785]">Jurisdiction</span>
+                <span className="text-[#717785]">{ui("Jurisdiction")}</span>
                 <span className="font-medium">{candidate.geography}</span>
               </div>
               <div className="flex justify-between py-1 border-b border-[#ACB9D1]/30">
-                <span className="text-[#717785]">Party &amp; Symbol</span>
+                <span className="text-[#717785]">{ui("Party & Symbol")}</span>
                 <span className="font-medium">
                   {candidate.party} ({candidate.symbol})
                 </span>
               </div>
               <div className="flex justify-between py-1">
-                <span className="text-[#717785]">Branded App</span>
+                <span className="text-[#717785]">{ui("Branded App")}</span>
                 <span className="font-medium">{candidate.appName}</span>
               </div>
             </div>
@@ -680,10 +680,10 @@ export function CandidateProfileView({
             }}
             className="space-y-4 max-w-2xl text-xs"
           >
-            <h3 className="text-sm font-semibold">Personal &amp; Account Details</h3>
+            <h3 className="text-sm font-semibold">{ui("Personal & Account Details")}</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="text-[#717785] block mb-1 font-semibold">Full Name (English)</label>
+                <label className="text-[#717785] block mb-1 font-semibold">{ui("Full Name (English)")}</label>
                 <input
                   value={accountForm.name}
                   onChange={(e) => setAccountForm({ ...accountForm, name: e.target.value })}
@@ -692,7 +692,7 @@ export function CandidateProfileView({
               </div>
               <div>
                 <label className="text-[#717785] block mb-1 font-semibold">
-                  Native Language
+                  {ui("Native Language")}
                 </label>
                 <select
                   value={accountForm.nativeLanguage}
@@ -710,7 +710,7 @@ export function CandidateProfileView({
               </div>
               <div>
                 <label className="text-[#717785] block mb-1 font-semibold">
-                  Full Name ({nativeLangMeta.label})
+                  {ui("Full Name (")}{nativeLangMeta.label})
                 </label>
                 <input
                   value={accountForm.marathiName}
@@ -721,7 +721,7 @@ export function CandidateProfileView({
                 />
               </div>
               <div>
-                <label className="text-[#717785] block mb-1 font-semibold">Email</label>
+                <label className="text-[#717785] block mb-1 font-semibold">{ui("Email")}</label>
                 <input
                   type="email"
                   value={accountForm.email}
@@ -730,7 +730,7 @@ export function CandidateProfileView({
                 />
               </div>
               <div>
-                <label className="text-[#717785] block mb-1 font-semibold">Phone / WhatsApp</label>
+                <label className="text-[#717785] block mb-1 font-semibold">{ui("Phone / WhatsApp")}</label>
                 <input
                   value={accountForm.phone}
                   onChange={(e) => setAccountForm({ ...accountForm, phone: e.target.value })}
@@ -738,7 +738,7 @@ export function CandidateProfileView({
                 />
               </div>
               <div>
-                <label className="text-[#717785] block mb-1 font-semibold">Username (Read-only)</label>
+                <label className="text-[#717785] block mb-1 font-semibold">{ui("Username (Read-only)")}</label>
                 <input
                   readOnly
                   value={candidate.username}
@@ -753,7 +753,7 @@ export function CandidateProfileView({
               isLoading={savingSection}
               leftIcon={<Save className="w-3.5 h-3.5" />}
             >
-              Save Account Changes
+              {ui("Save Account Changes")}
             </Button>
           </form>
         )}
@@ -767,10 +767,10 @@ export function CandidateProfileView({
             }}
             className="space-y-4 max-w-2xl text-xs"
           >
-            <h3 className="text-sm font-semibold">Party Affiliation &amp; Voting Symbol</h3>
+            <h3 className="text-sm font-semibold">{ui("Party Affiliation & Voting Symbol")}</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="text-[#717785] block mb-1 font-semibold">Party Name (English)</label>
+                <label className="text-[#717785] block mb-1 font-semibold">{ui("Party Name (English)")}</label>
                 <input
                   value={partyForm.party}
                   onChange={(e) => setPartyForm({ ...partyForm, party: e.target.value })}
@@ -779,7 +779,7 @@ export function CandidateProfileView({
               </div>
               <div>
                 <label className="text-[#717785] block mb-1 font-semibold">
-                  Party Name ({nativeLangMeta.label})
+                  {ui("Party Name (")}{nativeLangMeta.label})
                 </label>
                 <input
                   value={partyForm.partyMarathi}
@@ -788,7 +788,7 @@ export function CandidateProfileView({
                 />
               </div>
               <div>
-                <label className="text-[#717785] block mb-1 font-semibold">Official Voting Symbol</label>
+                <label className="text-[#717785] block mb-1 font-semibold">{ui("Official Voting Symbol")}</label>
                 <input
                   value={partyForm.symbol}
                   onChange={(e) => setPartyForm({ ...partyForm, symbol: e.target.value })}
@@ -796,15 +796,15 @@ export function CandidateProfileView({
                 />
               </div>
               <div>
-                <label className="text-[#717785] block mb-1 font-semibold">Contestant Type</label>
+                <label className="text-[#717785] block mb-1 font-semibold">{ui("Contestant Type")}</label>
                 <select
                   value={partyForm.candidateType}
                   onChange={(e) => setPartyForm({ ...partyForm, candidateType: e.target.value })}
                   className="w-full px-3 py-2 rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] bg-white dark:bg-[#072439]"
                 >
-                  <option value="Single Contestant">Single Contestant</option>
-                  <option value="Independent">Independent</option>
-                  <option value="Panel / Alliance">Panel / Alliance</option>
+                  <option value="Single Contestant">{ui("Single Contestant")}</option>
+                  <option value="Independent">{ui("Independent")}</option>
+                  <option value="Panel / Alliance">{ui("Panel / Alliance")}</option>
                 </select>
               </div>
             </div>
@@ -815,7 +815,7 @@ export function CandidateProfileView({
               isLoading={savingSection}
               leftIcon={<Save className="w-3.5 h-3.5" />}
             >
-              Save Party &amp; Symbol
+              {ui("Save Party & Symbol")}
             </Button>
           </form>
         )}
@@ -829,10 +829,10 @@ export function CandidateProfileView({
             }}
             className="space-y-4 max-w-2xl text-xs"
           >
-            <h3 className="text-sm font-semibold">Election Jurisdiction &amp; Booth Allocation</h3>
+            <h3 className="text-sm font-semibold">{ui("Election Jurisdiction & Booth Allocation")}</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="text-[#717785] block mb-1 font-semibold">Election Category</label>
+                <label className="text-[#717785] block mb-1 font-semibold">{ui("Election Category")}</label>
                 <select
                   value={electionForm.electionType}
                   onChange={(e) =>
@@ -851,13 +851,13 @@ export function CandidateProfileView({
                     "Legislative Council (MLC)",
                   ].map((t) => (
                     <option key={t} value={t}>
-                      {t}
+                      {ui(t)}
                     </option>
                   ))}
                 </select>
               </div>
               <div>
-                <label className="text-[#717785] block mb-1 font-semibold">Election Year</label>
+                <label className="text-[#717785] block mb-1 font-semibold">{ui("Election Year")}</label>
                 <input
                   value={electionForm.electionYear}
                   onChange={(e) =>
@@ -867,7 +867,7 @@ export function CandidateProfileView({
                 />
               </div>
               <div>
-                <label className="text-[#717785] block mb-1 font-semibold">State / UT</label>
+                <label className="text-[#717785] block mb-1 font-semibold">{ui("State / UT")}</label>
                 <select
                   value={electionForm.state}
                   onChange={(e) => {
@@ -888,7 +888,7 @@ export function CandidateProfileView({
                 </select>
               </div>
               <div>
-                <label className="text-[#717785] block mb-1 font-semibold">District / City</label>
+                <label className="text-[#717785] block mb-1 font-semibold">{ui("District / City")}</label>
                 <input
                   value={electionForm.district}
                   onChange={(e) => setElectionForm({ ...electionForm, district: e.target.value })}
@@ -898,7 +898,7 @@ export function CandidateProfileView({
             </div>
             <div>
               <label className="text-[#717785] block mb-1 font-semibold">
-                Constituency / Jurisdiction Segment
+                {ui("Constituency / Jurisdiction Segment")}
               </label>
               <input
                 value={electionForm.constituencyName}
@@ -915,7 +915,7 @@ export function CandidateProfileView({
               isLoading={savingSection}
               leftIcon={<Save className="w-3.5 h-3.5" />}
             >
-              Save Election &amp; Geography
+              {ui("Save Election & Geography")}
             </Button>
           </form>
         )}
@@ -923,10 +923,10 @@ export function CandidateProfileView({
         {/* 5. SUBSCRIPTION & QUOTAS (Editable) */}
         {activeTab === "subscription" && (
           <div className="space-y-4 max-w-xl text-xs">
-            <h3 className="text-sm font-semibold">Subscription Plan &amp; Field Cadre Quota</h3>
+            <h3 className="text-sm font-semibold">{ui("Subscription Plan & Field Cadre Quota")}</h3>
             <div className="p-4 rounded-xl border border-[#ACB9D1] dark:border-[#0e3554] bg-[#F3F8FD]/50 dark:bg-[#072439] space-y-3">
               <div className="flex justify-between items-center">
-                <span className="text-[#717785]">Active Field Workers</span>
+                <span className="text-[#717785]">{ui("Active Field Workers")}</span>
                 <span className="font-bold">
                   {karyakartas.length || candidate.usersUsed} / {candidate.usersAllowed}
                 </span>
@@ -943,7 +943,7 @@ export function CandidateProfileView({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="text-[#717785] block mb-1 font-semibold">Subscription Plan</label>
+                <label className="text-[#717785] block mb-1 font-semibold">{ui("Subscription Plan")}</label>
                 <select
                   value={subForm.planType}
                   onChange={(e) =>
@@ -951,15 +951,15 @@ export function CandidateProfileView({
                   }
                   className="w-full px-3 py-2 rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] bg-white dark:bg-[#072439]"
                 >
-                  <option value={OrganizationPlanType.ELECTION_MODULE}>Election Module</option>
-                  <option value={OrganizationPlanType.OFFICE_12M}>Office 12 Months</option>
-                  <option value={OrganizationPlanType.OFFICE_6M}>Office 6 Months</option>
-                  <option value={OrganizationPlanType.OFFICE_1M}>Office 1 Month</option>
-                  <option value={OrganizationPlanType.TRIAL_5D}>Trial Demo Sandbox</option>
+                  <option value={OrganizationPlanType.ELECTION_MODULE}>{ui("Election Module")}</option>
+                  <option value={OrganizationPlanType.OFFICE_12M}>{ui("Office 12 Months")}</option>
+                  <option value={OrganizationPlanType.OFFICE_6M}>{ui("Office 6 Months")}</option>
+                  <option value={OrganizationPlanType.OFFICE_1M}>{ui("Office 1 Month")}</option>
+                  <option value={OrganizationPlanType.TRIAL_5D}>{ui("Trial Demo Sandbox")}</option>
                 </select>
               </div>
               <div>
-                <label className="text-[#717785] block mb-1 font-semibold">Authorized AI Seats</label>
+                <label className="text-[#717785] block mb-1 font-semibold">{ui("Authorized AI Seats")}</label>
                 <input
                   type="number"
                   min={0}
@@ -973,9 +973,9 @@ export function CandidateProfileView({
 
             <label className="flex items-center justify-between p-3 rounded-xl border border-[#ACB9D1] dark:border-[#0e3554] bg-[#F3F8FD]/50 dark:bg-[#072439] cursor-pointer">
               <div>
-                <div className="font-semibold">INDIATA AI Intelligence Mode</div>
+                <div className="font-semibold">{ui("INDIATA AI Intelligence Mode")}</div>
                 <div className="text-[11px] text-[#717785]">
-                  Included in plan? Toggle AI entitlement for this candidate.
+                  {ui("Included in plan? Toggle AI entitlement for this candidate.")}
                 </div>
               </div>
               <input
@@ -993,7 +993,7 @@ export function CandidateProfileView({
               onClick={() => handleSaveSection(subForm, "Subscription & AI quotas updated.")}
               leftIcon={<Save className="w-3.5 h-3.5" />}
             >
-              Save Subscription &amp; Quotas
+              {ui("Save Subscription & Quotas")}
             </Button>
           </div>
         )}
@@ -1007,10 +1007,10 @@ export function CandidateProfileView({
             }}
             className="space-y-4 max-w-2xl text-xs"
           >
-            <h3 className="text-sm font-semibold">White-label Application &amp; Support Settings</h3>
+            <h3 className="text-sm font-semibold">{ui("White-label Application & Support Settings")}</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="text-[#717785] block mb-1 font-semibold">Branded App Title</label>
+                <label className="text-[#717785] block mb-1 font-semibold">{ui("Branded App Title")}</label>
                 <input
                   value={brandingForm.appName}
                   onChange={(e) => setBrandingForm({ ...brandingForm, appName: e.target.value })}
@@ -1018,7 +1018,7 @@ export function CandidateProfileView({
                 />
               </div>
               <div>
-                <label className="text-[#717785] block mb-1 font-semibold">Candidate Support No.</label>
+                <label className="text-[#717785] block mb-1 font-semibold">{ui("Candidate Support No.")}</label>
                 <input
                   value={brandingForm.supportNumber}
                   onChange={(e) =>
@@ -1028,7 +1028,7 @@ export function CandidateProfileView({
                 />
               </div>
               <div>
-                <label className="text-[#717785] block mb-1 font-semibold">Facebook Link</label>
+                <label className="text-[#717785] block mb-1 font-semibold">{ui("Facebook Link")}</label>
                 <input
                   value={brandingForm.facebookUrl}
                   onChange={(e) => setBrandingForm({ ...brandingForm, facebookUrl: e.target.value })}
@@ -1037,7 +1037,7 @@ export function CandidateProfileView({
                 />
               </div>
               <div>
-                <label className="text-[#717785] block mb-1 font-semibold">Instagram Link</label>
+                <label className="text-[#717785] block mb-1 font-semibold">{ui("Instagram Link")}</label>
                 <input
                   value={brandingForm.instagramUrl}
                   onChange={(e) =>
@@ -1066,7 +1066,7 @@ export function CandidateProfileView({
                       setBrandingForm({ ...brandingForm, [toggle.key]: e.target.checked })
                     }
                   />
-                  <span>{toggle.label}</span>
+                  <span>{ui(toggle.label)}</span>
                 </label>
               ))}
             </div>
@@ -1077,7 +1077,7 @@ export function CandidateProfileView({
               isLoading={savingSection}
               leftIcon={<Save className="w-3.5 h-3.5" />}
             >
-              Save Branding &amp; App
+              {ui("Save Branding & App")}
             </Button>
           </form>
         )}
@@ -1088,10 +1088,10 @@ export function CandidateProfileView({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="text-sm font-semibold">
-                  Candidate Feature Entitlements &amp; Karyakarta Portal Access
+                  {ui("Candidate Feature Entitlements & Karyakarta Portal Access")}
                 </h3>
                 <p className="text-xs text-[#717785]">
-                  Changes sync immediately across Candidate War Room and Karyakarta Mobile/Web portals.
+                  {ui("Changes sync immediately across Candidate War Room and Karyakarta Mobile/Web portals.")}
                 </p>
               </div>
               <Button
@@ -1110,7 +1110,7 @@ export function CandidateProfileView({
                 }
                 leftIcon={<Save className="w-3.5 h-3.5" />}
               >
-                Save Access Control
+                {ui("Save Access Control")}
               </Button>
             </div>
 
@@ -1135,10 +1135,10 @@ export function CandidateProfileView({
               <div>
                 <h3 className="text-sm font-semibold flex items-center gap-2">
                   <Users className="w-4 h-4 text-[#2087FE]" />
-                  <span>All Karyakartas under {candidate.name}</span>
+                  <span>{ui("All Karyakartas under")} {candidate.name}</span>
                 </h3>
                 <p className="text-[#717785]">
-                  Manage active status, AI seats, booth assignments, and activation keys.
+                  {ui("Manage active status, AI seats, booth assignments, and activation keys.")}
                 </p>
               </div>
               <div className="relative w-full sm:w-64">
@@ -1146,7 +1146,7 @@ export function CandidateProfileView({
                 <input
                   value={karSearch}
                   onChange={(e) => setKarSearch(e.target.value)}
-                  placeholder="Search Karyakarta or booth..."
+                  placeholder={ui("Search Karyakarta or booth...")}
                   className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-[#ACB9D1] dark:border-[#0e3554] bg-white dark:bg-[#072439]"
                 />
               </div>
@@ -1156,18 +1156,18 @@ export function CandidateProfileView({
               <table className="w-full text-left">
                 <thead>
                   <tr className="bg-[#F3F8FD] dark:bg-[#072439] text-[#717785] uppercase text-[10.5px] font-bold border-b border-[#E2E8F0] dark:border-[#0e3554]">
-                    <th className="py-3 px-4">Karyakarta</th>
-                    <th className="py-3 px-3">Assigned Booths</th>
-                    <th className="py-3 px-3">AI Seat</th>
-                    <th className="py-3 px-3">Status</th>
-                    <th className="py-3 px-4 text-right">Controls</th>
+                    <th className="py-3 px-4">{ui("Karyakarta")}</th>
+                    <th className="py-3 px-3">{ui("Assigned Booths")}</th>
+                    <th className="py-3 px-3">{ui("AI Seat")}</th>
+                    <th className="py-3 px-3">{ui("Status")}</th>
+                    <th className="py-3 px-4 text-right">{ui("Controls")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#F1F5F9] dark:divide-[#0e3554]">
                   {filteredKaryakartas.length === 0 ? (
                     <tr>
                       <td colSpan={5} className="py-8 text-center text-[#717785]">
-                        No Karyakartas registered under this candidate.
+                        {ui("No Karyakartas registered under this candidate.")}
                       </td>
                     </tr>
                   ) : (
@@ -1202,7 +1202,7 @@ export function CandidateProfileView({
                                 }}
                                 className="px-2 py-1 rounded bg-[#2087FE] text-white text-[10.5px] font-bold cursor-pointer"
                               >
-                                Save
+                                {ui("Save")}
                               </button>
                             </div>
                           ) : (
@@ -1216,7 +1216,7 @@ export function CandidateProfileView({
                             >
                               {k.assignedBooths && k.assignedBooths.length > 0
                                 ? `Booths: ${k.assignedBooths.join(", ")}`
-                                : "Assign Booths"}
+                                : ui("Assign Booths")}
                             </button>
                           )}
                         </td>
@@ -1236,7 +1236,7 @@ export function CandidateProfileView({
                                 : "bg-slate-100 text-slate-600"
                             }`}
                           >
-                            {k.hasAiSeat ? "AI Enabled" : "No AI"}
+                            {k.hasAiSeat ? ui("AI Enabled") : ui("No AI")}
                           </button>
                         </td>
                         <td className="py-3 px-3">
@@ -1268,7 +1268,7 @@ export function CandidateProfileView({
                                 : "bg-emerald-50 text-emerald-600 hover:bg-emerald-100"
                             }`}
                           >
-                            {k.status === "ACTIVE" ? "Suspend" : "Activate"}
+                            {k.status === "ACTIVE" ? ui("Suspend") : ui("Activate")}
                           </button>
                           <button
                             type="button"
@@ -1281,7 +1281,7 @@ export function CandidateProfileView({
                             }
                             className="px-2.5 py-1 rounded-lg border border-[#ACB9D1] text-[11px] font-semibold hover:bg-[#F3F8FD] cursor-pointer"
                           >
-                            Reset Key
+                            {ui("Reset Key")}
                           </button>
                         </td>
                       </tr>
@@ -1356,34 +1356,34 @@ export function CandidateProfileView({
                               );
                             }
                             toast(
-                              `${ch.title} ${nextEnabled ? "enabled" : "disabled"} for ${candidate.name}.`,
+                              String(ch.title) + " " + String(nextEnabled ? "enabled" : "disabled") + " " + ui("for") + " " + String(candidate.name) + ".",
                               "info",
                             );
                           } catch {
-                            toast(`Failed to update ${ch.title} status.`, "error");
+                            toast(ui("Failed to update") + " " + String(ch.title) + " " + ui("status."), "error");
                           }
                         }}
                         className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-bold cursor-pointer ${
                           st.enabled ? "bg-emerald-100 text-emerald-700" : "bg-slate-200 text-slate-600"
                         }`}
                       >
-                        {st.enabled ? "Enabled" : "Disabled"}
+                        {st.enabled ? ui("Enabled") : ui("Disabled")}
                       </button>
                     </div>
                     <div className="grid grid-cols-3 gap-2 pt-1">
                       <div>
-                        <div className="text-[10.5px] text-[#717785]">Usage</div>
+                        <div className="text-[10.5px] text-[#717785]">{ui("Usage")}</div>
                         <div className="font-bold text-sm">{st.sent.toLocaleString("en-IN")}</div>
                       </div>
                       <div>
-                        <div className="text-[10.5px] text-[#717785]">Balance</div>
+                        <div className="text-[10.5px] text-[#717785]">{ui("Balance")}</div>
                         <div className="font-bold text-sm">
                           {st.balance.toLocaleString("en-IN")} {ch.unit}
                         </div>
                       </div>
                       <div>
-                        <div className="text-[10.5px] text-[#717785]">Campaigns</div>
-                        <div className="font-bold text-sm">{st.active} Active</div>
+                        <div className="text-[10.5px] text-[#717785]">{ui("Campaigns")}</div>
+                        <div className="font-bold text-sm">{st.active} {ui("Active")}</div>
                       </div>
                     </div>
                     <div className="flex items-center justify-between pt-2 border-t border-[#E2E8F0] dark:border-[#0e3554]">
@@ -1411,16 +1411,16 @@ export function CandidateProfileView({
                               });
                             }
                             toast(
-                              `Recharged +${amount.toLocaleString("en-IN")} ${ch.unit} for ${ch.title}.`,
+                              ui("Recharged +") + String(amount.toLocaleString("en-IN")) + " " + String(ch.unit) + " " + ui("for") + " " + String(ch.title) + ".",
                               "success",
                             );
                           } catch {
-                            toast(`Recharge failed for ${ch.title}.`, "error");
+                            toast(ui("Recharge failed for") + " " + String(ch.title) + ".", "error");
                           }
                         }}
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#2087FE] text-white text-[11px] font-bold cursor-pointer"
                       >
-                        <Plus className="w-3 h-3" /> Recharge
+                        <Plus className="w-3 h-3" /> {ui("Recharge")}
                       </button>
                     </div>
                   </div>
@@ -1431,7 +1431,7 @@ export function CandidateProfileView({
             {/* Candidate Campaign Enquiries */}
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-sm font-bold">Candidate Campaign Enquiries</h3>
+                <h3 className="text-sm font-bold">{ui("Candidate Campaign Enquiries")}</h3>
                 <div className="flex items-center gap-1.5">
                   {(["ALL", "WhatsApp", "SMS", "AI Voice"] as const).map((pill) => (
                     <button
@@ -1444,7 +1444,7 @@ export function CandidateProfileView({
                           : "bg-[#F3F8FD] dark:bg-[#072439] text-[#717785]"
                       }`}
                     >
-                      {pill === "ALL" ? "All" : pill}
+                      {pill === "ALL" ? ui("All") : pill}
                     </button>
                   ))}
                 </div>
@@ -1457,7 +1457,7 @@ export function CandidateProfileView({
                 if (filtered.length === 0) {
                   return (
                     <div className="p-4 rounded-xl border border-[#E2E8F0] dark:border-[#0e3554] text-center text-[#717785]">
-                      No pending or past {campEnquiryFilter === "ALL" ? "" : campEnquiryFilter + " "}enquiries for {candidate.name}.
+                      {ui("No pending or past")} {campEnquiryFilter === "ALL" ? "" : campEnquiryFilter + " "}{ui("enquiries for")} {candidate.name}.
                     </div>
                   );
                 }
@@ -1466,11 +1466,11 @@ export function CandidateProfileView({
                     <table className="w-full text-left text-xs">
                       <thead className="bg-[#F3F8FD] dark:bg-[#072439] text-[#717785] uppercase text-[10.5px] font-bold">
                         <tr>
-                          <th className="py-2.5 px-3">Request ID</th>
-                          <th className="py-2.5 px-3">Channel</th>
-                          <th className="py-2.5 px-3">Allocation</th>
-                          <th className="py-2.5 px-3">Status</th>
-                          <th className="py-2.5 px-3 text-right">Actions</th>
+                          <th className="py-2.5 px-3">{ui("Request ID")}</th>
+                          <th className="py-2.5 px-3">{ui("Channel")}</th>
+                          <th className="py-2.5 px-3">{ui("Allocation")}</th>
+                          <th className="py-2.5 px-3">{ui("Status")}</th>
+                          <th className="py-2.5 px-3 text-right">{ui("Actions")}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#0e3554]">
@@ -1495,23 +1495,23 @@ export function CandidateProfileView({
                                     type="button"
                                     onClick={async () => {
                                       await superAdminApi.approveCampaignQuotaRequest(q.id);
-                                      toast(`Approved ${q.id} and credited balance.`, "success");
+                                      toast(ui("Approved") + " " + String(q.id) + " " + ui("and credited balance."), "success");
                                       void loadFullProfile();
                                     }}
                                     className="px-2 py-0.5 rounded bg-emerald-600 text-white font-bold text-[10.5px]"
                                   >
-                                    Approve
+                                    {ui("Approve")}
                                   </button>
                                   <button
                                     type="button"
                                     onClick={async () => {
                                       await superAdminApi.rejectCampaignQuotaRequest(q.id, "Declined from Candidate Profile");
-                                      toast(`Rejected ${q.id}.`, "info");
+                                      toast(ui("Rejected") + " " + String(q.id) + ".", "info");
                                       void loadFullProfile();
                                     }}
                                     className="px-2 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 font-bold text-[10.5px]"
                                   >
-                                    Reject
+                                    {ui("Reject")}
                                   </button>
                                 </>
                               )}
@@ -1536,9 +1536,9 @@ export function CandidateProfileView({
                 <div className="flex items-center gap-2.5">
                   <Bot className="w-5 h-5 text-[#2087FE]" />
                   <div>
-                    <h3 className="text-sm font-bold">Active AI Plan &amp; Credits</h3>
+                    <h3 className="text-sm font-bold">{ui("Active AI Plan & Credits")}</h3>
                     <p className="text-[11px] text-[#717785]">
-                      Plan-driven AI Governance synced with Subscriptions &amp; AI Access Control
+                      {ui("Plan-driven AI Governance synced with Subscriptions & AI Access Control")}
                     </p>
                   </div>
                 </div>
@@ -1556,7 +1556,7 @@ export function CandidateProfileView({
                       }
                       leftIcon={<Plus className="w-3.5 h-3.5" />}
                     >
-                      Top-up Credits
+                      {ui("Top-up Credits")}
                     </Button>
                     <Button
                       variant="danger"
@@ -1568,7 +1568,7 @@ export function CandidateProfileView({
                         )
                       }
                     >
-                      Revoke AI Access
+                      {ui("Revoke AI Access")}
                     </Button>
                   </div>
                 ) : (
@@ -1577,7 +1577,7 @@ export function CandidateProfileView({
                     size="sm"
                     onClick={() => selectTab("subscription")}
                   >
-                    Upgrade Plan for AI
+                    {ui("Upgrade Plan for AI")}
                   </Button>
                 )}
               </div>
@@ -1586,11 +1586,11 @@ export function CandidateProfileView({
                 <div className="space-y-2">
                   <div className="flex items-center justify-between text-xs font-semibold">
                     <span className="px-2.5 py-0.5 rounded-full bg-purple-100 text-purple-700 font-bold">
-                      {candidate.planName} (AI Included)
+                      {candidate.planName} {ui("(AI Included)")}
                     </span>
                     <span className="font-mono">
-                      {aiUsedCredits.toLocaleString("en-IN")} Used /{" "}
-                      {aiAllocatedCredits.toLocaleString("en-IN")} Allocated ({aiPct}%)
+                      {aiUsedCredits.toLocaleString("en-IN")} {ui("Used /")}{" "}
+                      {aiAllocatedCredits.toLocaleString("en-IN")} {ui("Allocated (")}{aiPct}%)
                     </span>
                   </div>
                   <div className="h-2 rounded-full bg-slate-200 dark:bg-[#011A2D] overflow-hidden">
@@ -1603,7 +1603,7 @@ export function CandidateProfileView({
               ) : (
                 <div className="p-3.5 rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 flex items-center justify-between">
                   <span>
-                    <strong>AI not included in current plan.</strong> Upgrade the candidate&apos;s subscription plan to unlock AI credits and Karyakarta AI seats.
+                    <strong>{ui("AI not included in current plan.")}</strong> {ui("Upgrade the candidate's subscription plan to unlock AI credits and Karyakarta AI seats.")}
                   </span>
                 </div>
               )}
@@ -1613,15 +1613,15 @@ export function CandidateProfileView({
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <h3 className="text-sm font-bold">Candidate &amp; Karyakarta Access Control</h3>
+                  <h3 className="text-sm font-bold">{ui("Candidate & Karyakarta Access Control")}</h3>
                   <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-blue-100 text-[#2087FE]">
-                    {aiEnabledKaryakartas} / {aiSlotLimit} AI Slots Used
+                    {aiEnabledKaryakartas} / {aiSlotLimit} {ui("AI Slots Used")}
                   </span>
                 </div>
                 <input
                   value={aiUserSearch}
                   onChange={(e) => setAiUserSearch(e.target.value)}
-                  placeholder="Search users..."
+                  placeholder={ui("Search users...")}
                   className="px-3 py-1.5 rounded-xl border border-[#ACB9D1] dark:border-[#0e3554] bg-white dark:bg-[#072439] text-xs"
                 />
               </div>
@@ -1630,11 +1630,11 @@ export function CandidateProfileView({
                 <table className="w-full text-left">
                   <thead>
                     <tr className="bg-[#F3F8FD] dark:bg-[#072439] text-[#717785] uppercase text-[10.5px] font-bold border-b border-[#E2E8F0] dark:border-[#0e3554]">
-                      <th className="py-3 px-4">User &amp; Role</th>
-                      <th className="py-3 px-3">Assigned Area / Booth</th>
-                      <th className="py-3 px-3">Daily Limit</th>
-                      <th className="py-3 px-3">AI Access Status</th>
-                      <th className="py-3 px-4 text-right">Action</th>
+                      <th className="py-3 px-4">{ui("User & Role")}</th>
+                      <th className="py-3 px-3">{ui("Assigned Area / Booth")}</th>
+                      <th className="py-3 px-3">{ui("Daily Limit")}</th>
+                      <th className="py-3 px-3">{ui("AI Access Status")}</th>
+                      <th className="py-3 px-4 text-right">{ui("Action")}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#F1F5F9] dark:divide-[#0e3554]">
@@ -1642,18 +1642,18 @@ export function CandidateProfileView({
                       <td className="py-3 px-4 font-bold">
                         {candidate.name}{" "}
                         <span className="ml-1 px-1.5 py-0.5 rounded bg-blue-100 text-[#2087FE] text-[10px]">
-                          Candidate
+                          {ui("Candidate")}
                         </span>
                       </td>
                       <td className="py-3 px-3">{candidate.geography}</td>
-                      <td className="py-3 px-3">Unlimited</td>
+                      <td className="py-3 px-3">{ui("Unlimited")}</td>
                       <td className="py-3 px-3">
                         <span className="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-emerald-100 text-emerald-700">
-                          {candidate.aiAccess ? "Enabled" : "Disabled"}
+                          {candidate.aiAccess ? ui("Enabled") : ui("Disabled")}
                         </span>
                       </td>
                       <td className="py-3 px-4 text-right text-[11px] font-semibold text-[#717785]">
-                        Master Access
+                        {ui("Master Access")}
                       </td>
                     </tr>
                     {karyakartas
@@ -1663,15 +1663,15 @@ export function CandidateProfileView({
                           <td className="py-3 px-4 font-bold">
                             {k.name}{" "}
                             <span className="ml-1 px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px]">
-                              Karyakarta
+                              {ui("Karyakarta")}
                             </span>
                           </td>
                           <td className="py-3 px-3">
                             {(k.assignedBooths || []).length > 0
                               ? `Booths: ${k.assignedBooths!.join(", ")}`
-                              : "All Assigned Booths"}
+                              : ui("All Assigned Booths")}
                           </td>
-                          <td className="py-3 px-3">5,000 / day</td>
+                          <td className="py-3 px-3">{ui("5,000 / day")}</td>
                           <td className="py-3 px-3">
                             <span
                               className={`px-2 py-0.5 rounded-full text-[10.5px] font-bold ${
@@ -1680,7 +1680,7 @@ export function CandidateProfileView({
                                   : "bg-slate-100 text-slate-600"
                               }`}
                             >
-                              {k.hasAiSeat ? "Enabled" : "Disabled"}
+                              {k.hasAiSeat ? ui("Enabled") : ui("Disabled")}
                             </span>
                           </td>
                           <td className="py-3 px-4 text-right">
@@ -1699,7 +1699,7 @@ export function CandidateProfileView({
                                   : "bg-[#2087FE] text-white hover:bg-[#1A77E8]"
                               }`}
                             >
-                              {k.hasAiSeat ? "Revoke" : "Grant"}
+                              {k.hasAiSeat ? ui("Revoke") : ui("Grant")}
                             </button>
                           </td>
                         </tr>
@@ -1714,11 +1714,11 @@ export function CandidateProfileView({
         {/* 11. ENQUIRIES */}
         {activeTab === "enquiries" && (
           <div className="space-y-3 text-xs">
-            <h3 className="text-sm font-semibold">Candidate Subscription &amp; Service Enquiries</h3>
+            <h3 className="text-sm font-semibold">{ui("Candidate Subscription & Service Enquiries")}</h3>
             {subRequests.length === 0 ? (
               <div className="p-6 text-center text-[#717785] border border-dashed border-[#ACB9D1] rounded-xl">
                 <ShieldCheck className="w-5 h-5 mx-auto mb-1 text-[#717785]" />
-                No subscription enquiries logged for this candidate.
+                {ui("No subscription enquiries logged for this candidate.")}
               </div>
             ) : (
               <div className="divide-y divide-[#F1F5F9] dark:divide-[#0e3554] border border-[#E2E8F0] rounded-xl">
@@ -1743,9 +1743,9 @@ export function CandidateProfileView({
         {/* 12. CREDENTIALS & ACTIONS */}
         {activeTab === "security" && (
           <div className="space-y-4 max-w-xl text-xs">
-            <h3 className="text-sm font-semibold">Credential Management &amp; Security Guards</h3>
+            <h3 className="text-sm font-semibold">{ui("Credential Management & Security Guards")}</h3>
             <div className="p-4 rounded-xl border border-[#ACB9D1] dark:border-[#0e3554] bg-[#F3F8FD]/50 dark:bg-[#072439] space-y-3">
-              <span className="font-semibold block">Dispatched Administrative Recovery Links</span>
+              <span className="font-semibold block">{ui("Dispatched Administrative Recovery Links")}</span>
               <div className="flex gap-2">
                 <Button
                   variant="outline"
@@ -1753,7 +1753,7 @@ export function CandidateProfileView({
                   onClick={() => handleResetPassword("whatsapp")}
                   leftIcon={<Send className="w-3.5 h-3.5" />}
                 >
-                  Reset via WhatsApp
+                  {ui("Reset via WhatsApp")}
                 </Button>
                 <Button
                   variant="outline"
@@ -1761,7 +1761,7 @@ export function CandidateProfileView({
                   onClick={() => handleResetPassword("email")}
                   leftIcon={<Mail className="w-3.5 h-3.5" />}
                 >
-                  Reset via Email
+                  {ui("Reset via Email")}
                 </Button>
               </div>
             </div>

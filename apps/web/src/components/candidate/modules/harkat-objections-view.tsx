@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useCallback, useEffect, useState } from "react";
 import {
   FileWarning,
@@ -77,6 +78,7 @@ export function HarkatObjectionsView({
 }: {
   portalMode?: "CANDIDATE" | "KARYAKARTA";
 }) {
+  const ui = useUiText("candidateDashboard");
   const { showToast } = useToast();
   const [objections, setObjections] = useState<HarkatObjectionItem[]>([]);
   const [stats, setStats] = useState<HarkatStats | null>(null);
@@ -150,13 +152,13 @@ export function HarkatObjectionsView({
     } catch (err) {
       showToast(
         "error",
-        "Harkat Load Failed",
+        ui("Harkat Load Failed"),
         err instanceof Error ? err.message : "Could not load objections",
       );
     } finally {
       setLoading(false);
     }
-  }, [search, typeFilter, formFilter, statusFilter, showToast]);
+  }, [search, typeFilter, formFilter, statusFilter, showToast, ui]);
 
   useEffect(() => {
     loadData();
@@ -180,7 +182,7 @@ export function HarkatObjectionsView({
           proofUrls: proofUrl.trim() ? [proofUrl.trim()] : [],
         }),
       });
-      showToast("success", "Harkat Flag Submitted", "Objection added to ECI verification queue.");
+      showToast("success", ui("Harkat Flag Submitted"), ui("Objection added to ECI verification queue."));
       setShowFlagModal(false);
       setSelectedVoterId(null);
       setVoterSearchQuery("");
@@ -194,7 +196,7 @@ export function HarkatObjectionsView({
       setProofUrl("");
       await loadData();
     } catch (err) {
-      showToast("error", "Flag Failed", err instanceof Error ? err.message : "Error");
+      showToast("error", ui("Flag Failed"), err instanceof Error ? err.message : "Error");
     }
   };
 
@@ -204,10 +206,10 @@ export function HarkatObjectionsView({
         method: "PATCH",
         body: JSON.stringify({ status }),
       });
-      showToast("success", "Status Updated", `Objection marked ${status}.`);
+      showToast("success", ui("Status Updated"), ui("Objection marked") + " " + String(status) + ".");
       await loadData();
     } catch (err) {
-      showToast("error", "Update Failed", err instanceof Error ? err.message : "Error");
+      showToast("error", ui("Update Failed"), err instanceof Error ? err.message : "Error");
     }
   };
 
@@ -219,7 +221,7 @@ export function HarkatObjectionsView({
       );
       const latestBatch = batchesRes.data?.batches?.[0];
       if (!latestBatch) {
-        showToast("info", "No Import Batches", "No Excel import batches found to sync.");
+        showToast("info", ui("No Import Batches"), ui("No Excel import batches found to sync."));
         return;
       }
       const res = await apiFetch<{ importedCount: number; message: string }>(
@@ -229,10 +231,10 @@ export function HarkatObjectionsView({
           body: JSON.stringify({ importBatchId: latestBatch.id, limit: 100 }),
         },
       );
-      showToast("success", "Import Errors Synced", res.data.message);
+      showToast("success", ui("Import Errors Synced"), res.data.message);
       await loadData();
     } catch (err) {
-      showToast("error", "Sync Failed", err instanceof Error ? err.message : "Error");
+      showToast("error", ui("Sync Failed"), err instanceof Error ? err.message : "Error");
     } finally {
       setSyncingErrors(false);
     }
@@ -250,12 +252,12 @@ export function HarkatObjectionsView({
       setDossier(res.data);
       showToast(
         "success",
-        "ECI Dossier Compiled",
-        `${res.data.dossierBatchCode}: ${res.data.totalRecords} objections ready for Returning Officer.`,
+        ui("ECI Dossier Compiled"),
+        String(res.data.dossierBatchCode) + ": " + String(res.data.totalRecords) + " " + ui("objections ready for Returning Officer."),
       );
       await loadData();
     } catch (err) {
-      showToast("error", "Compilation Failed", err instanceof Error ? err.message : "Error");
+      showToast("error", ui("Compilation Failed"), err instanceof Error ? err.message : "Error");
     } finally {
       setCompiling(false);
     }
@@ -314,11 +316,11 @@ export function HarkatObjectionsView({
           <div className="flex items-center gap-2">
             <FileWarning className="w-5 h-5 text-amber-500" />
             <h1 className="text-xl font-extrabold text-slate-900 dark:text-white">
-              Voter Roll Claims & Objections (Harkat)
+              {ui("Voter Roll Claims & Objections (Harkat)")}
             </h1>
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Flag Duplicate (Dubar), Wrong EPIC, Wrong Booth, and Shifted/Deceased entries with proof and compile ECI Form 7 / Form 8 dossiers.
+            {ui("Flag Duplicate (Dubar), Wrong EPIC, Wrong Booth, and Shifted/Deceased entries with proof and compile ECI Form 7 / Form 8 dossiers.")}
           </p>
         </div>
 
@@ -329,7 +331,7 @@ export function HarkatObjectionsView({
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            Flag Harkat Entry
+            {ui("Flag Harkat Entry")}
           </button>
           {portalMode === "CANDIDATE" && (
             <>
@@ -340,7 +342,7 @@ export function HarkatObjectionsView({
                 className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
               >
                 <ShieldAlert className="w-4 h-4 text-rose-500" />
-                {syncingErrors ? "Syncing..." : "Sync Excel Errors"}
+                {syncingErrors ? ui("Syncing...") : ui("Sync Excel Errors")}
               </button>
               <button
                 type="button"
@@ -349,7 +351,7 @@ export function HarkatObjectionsView({
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer"
               >
                 <FileCheck2 className="w-4 h-4" />
-                {compiling ? "Compiling..." : "Compile Form 7/8 Dossier"}
+                {compiling ? ui("Compiling...") : ui("Compile Form 7/8 Dossier")}
               </button>
             </>
           )}
@@ -359,21 +361,21 @@ export function HarkatObjectionsView({
       {/* KPIs */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4">
-          <div className="text-[11px] font-bold text-slate-500 uppercase">Total Harkat Flags</div>
+          <div className="text-[11px] font-bold text-slate-500 uppercase">{ui("Total Harkat Flags")}</div>
           <div className="text-2xl font-black text-slate-900 dark:text-white mt-1">
             {stats?.totalObjections ?? objections.length}
           </div>
         </div>
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4">
-          <div className="text-[11px] font-bold text-rose-500 uppercase">Form 7 (Deletion / Dubar)</div>
+          <div className="text-[11px] font-bold text-rose-500 uppercase">{ui("Form 7 (Deletion / Dubar)")}</div>
           <div className="text-2xl font-black text-rose-600 dark:text-rose-400 mt-1">{form7Count}</div>
         </div>
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4">
-          <div className="text-[11px] font-bold text-blue-500 uppercase">Form 8 (Corrections)</div>
+          <div className="text-[11px] font-bold text-blue-500 uppercase">{ui("Form 8 (Corrections)")}</div>
           <div className="text-2xl font-black text-blue-600 dark:text-blue-400 mt-1">{form8Count}</div>
         </div>
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4">
-          <div className="text-[11px] font-bold text-emerald-500 uppercase">Filed With RO</div>
+          <div className="text-[11px] font-bold text-emerald-500 uppercase">{ui("Filed With RO")}</div>
           <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-1">
             {filedCount}
           </div>
@@ -387,7 +389,7 @@ export function HarkatObjectionsView({
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search voter name, EPIC, HRK #..."
+            placeholder={ui("Search voter name, EPIC, HRK #...")}
             className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
           />
         </div>
@@ -396,7 +398,7 @@ export function HarkatObjectionsView({
           onChange={(e) => setTypeFilter(e.target.value)}
           className="px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
         >
-          <option value="">All Objection Types</option>
+          <option value="">{ui("All Objection Types")}</option>
           {Object.entries(OBJECTION_TYPE_LABELS).map(([k, label]) => (
             <option key={k} value={k}>
               {label}
@@ -408,52 +410,52 @@ export function HarkatObjectionsView({
           onChange={(e) => setFormFilter(e.target.value)}
           className="px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
         >
-          <option value="">All ECI Forms</option>
-          <option value="FORM_7">ECI Form 7</option>
-          <option value="FORM_8">ECI Form 8</option>
+          <option value="">{ui("All ECI Forms")}</option>
+          <option value="FORM_7">{ui("ECI Form 7")}</option>
+          <option value="FORM_8">{ui("ECI Form 8")}</option>
         </select>
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
           className="px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
         >
-          <option value="">All Statuses</option>
-          <option value="DRAFT">Draft</option>
-          <option value="SUBMITTED_BY_BLA">Submitted by BLA</option>
-          <option value="VERIFIED_BY_LEGAL">Verified by Legal</option>
-          <option value="FILED_WITH_RO">Filed with RO</option>
-          <option value="RESOLVED">Resolved</option>
-          <option value="REJECTED">Rejected</option>
+          <option value="">{ui("All Statuses")}</option>
+          <option value="DRAFT">{ui("Draft")}</option>
+          <option value="SUBMITTED_BY_BLA">{ui("Submitted by BLA")}</option>
+          <option value="VERIFIED_BY_LEGAL">{ui("Verified by Legal")}</option>
+          <option value="FILED_WITH_RO">{ui("Filed with RO")}</option>
+          <option value="RESOLVED">{ui("Resolved")}</option>
+          <option value="REJECTED">{ui("Rejected")}</option>
         </select>
         <button
           type="button"
           onClick={loadData}
           className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold cursor-pointer"
         >
-          <RefreshCw className="w-3.5 h-3.5" /> Refresh
+          <RefreshCw className="w-3.5 h-3.5" /> {ui("Refresh")}
         </button>
       </div>
 
       {/* Table */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden">
         {loading ? (
-          <div className="p-10 text-center text-xs text-slate-500">Loading Harkat entries...</div>
+          <div className="p-10 text-center text-xs text-slate-500">{ui("Loading Harkat entries...")}</div>
         ) : objections.length === 0 ? (
           <div className="p-10 text-center text-xs text-slate-500">
-            No Claims & Objections entries found.
+            {ui("No Claims & Objections entries found.")}
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 dark:bg-slate-800/70 text-slate-500 uppercase text-[10px]">
                 <tr>
-                  <th className="px-4 py-3">Harkat #</th>
-                  <th className="px-4 py-3">Voter & EPIC</th>
-                  <th className="px-4 py-3">Type / Form</th>
-                  <th className="px-4 py-3">Booth / Part / Sl</th>
-                  <th className="px-4 py-3">Reason & Proof</th>
-                  <th className="px-4 py-3">Status</th>
-                  {portalMode === "CANDIDATE" && <th className="px-4 py-3">Legal Action</th>}
+                  <th className="px-4 py-3">{ui("Harkat #")}</th>
+                  <th className="px-4 py-3">{ui("Voter & EPIC")}</th>
+                  <th className="px-4 py-3">{ui("Type / Form")}</th>
+                  <th className="px-4 py-3">{ui("Booth / Part / Sl")}</th>
+                  <th className="px-4 py-3">{ui("Reason & Proof")}</th>
+                  <th className="px-4 py-3">{ui("Status")}</th>
+                  {portalMode === "CANDIDATE" && <th className="px-4 py-3">{ui("Legal Action")}</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -468,7 +470,7 @@ export function HarkatObjectionsView({
                     <td className="px-4 py-3">
                       <div className="font-bold text-slate-900 dark:text-white">{obj.voterName}</div>
                       <div className="text-[11px] font-mono text-slate-500">
-                        {obj.epicId || "Missing EPIC"}
+                        {obj.epicId || ui("Missing EPIC")}
                       </div>
                     </td>
                     <td className="px-4 py-3">
@@ -480,13 +482,13 @@ export function HarkatObjectionsView({
                       </div>
                     </td>
                     <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
-                      Booth #{obj.boothNumber || "-"} • Part {obj.partNo ?? "-"} / Sl{" "}
+                      {ui("Booth #")}{obj.boothNumber || "-"} {ui("• Part")} {obj.partNo ?? "-"} / Sl{" "}
                       {obj.slnoInPart ?? "-"}
                     </td>
                     <td className="px-4 py-3 max-w-xs">
                       <div className="text-slate-700 dark:text-slate-300 line-clamp-2">{obj.reason}</div>
                       <div className="text-[10px] text-slate-400 mt-0.5">
-                        By: {obj.flaggedByName} • {obj.proofUrls.length} proof(s)
+                        {ui("By:")} {obj.flaggedByName} • {obj.proofUrls.length} {ui("proof(s)")}
                       </div>
                     </td>
                     <td className="px-4 py-3">
@@ -503,7 +505,7 @@ export function HarkatObjectionsView({
                               onClick={() => handleStatusUpdate(obj.id, "VERIFIED_BY_LEGAL")}
                               className="px-2 py-1 rounded bg-blue-50 text-blue-700 font-bold text-[10px] hover:bg-blue-100 cursor-pointer"
                             >
-                              Verify
+                              {ui("Verify")}
                             </button>
                           )}
                           {obj.status !== "FILED_WITH_RO" && (
@@ -512,7 +514,7 @@ export function HarkatObjectionsView({
                               onClick={() => handleStatusUpdate(obj.id, "FILED_WITH_RO")}
                               className="px-2 py-1 rounded bg-emerald-50 text-emerald-700 font-bold text-[10px] hover:bg-emerald-100 cursor-pointer"
                             >
-                              Mark Filed
+                              {ui("Mark Filed")}
                             </button>
                           )}
                         </div>
@@ -535,7 +537,7 @@ export function HarkatObjectionsView({
           >
             <div className="flex items-center justify-between">
               <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
-                Flag Electoral Roll Anomaly (Harkat)
+                {ui("Flag Electoral Roll Anomaly (Harkat)")}
               </h3>
               <button type="button" onClick={() => setShowFlagModal(false)}>
                 <X className="w-4 h-4 text-slate-400" />
@@ -544,7 +546,7 @@ export function HarkatObjectionsView({
             {/* Search & Select Voter from Candidate DB */}
             <div className="space-y-1.5">
               <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                Search &amp; Select Voter from Your Voter Database
+                {ui("Search & Select Voter from Your Voter Database")}
               </label>
               <div className="relative">
                 <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -552,22 +554,22 @@ export function HarkatObjectionsView({
                   type="text"
                   value={voterSearchQuery}
                   onChange={(e) => setVoterSearchQuery(e.target.value)}
-                  placeholder="Type voter name, EPIC ID, or mobile to auto-fill..."
+                  placeholder={ui("Type voter name, EPIC ID, or mobile to auto-fill...")}
                   className="w-full pl-8 pr-3 py-2 text-xs rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/40 dark:bg-slate-800 text-slate-900 dark:text-white"
                 />
               </div>
               {isSearchingVoters && (
-                <p className="text-[11px] text-slate-400">Searching voter roll...</p>
+                <p className="text-[11px] text-slate-400">{ui("Searching voter roll...")}</p>
               )}
               {selectedVoterId && (
                 <div className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-[11px] text-emerald-700 dark:text-emerald-300 font-semibold">
-                  <span>Linked to DB Voter: {voterName} ({epicId || "No EPIC"})</span>
+                  <span>{ui("Linked to DB Voter:")} {voterName} ({epicId || ui("No EPIC")})</span>
                   <button
                     type="button"
                     onClick={() => setSelectedVoterId(null)}
                     className="text-rose-500 font-bold hover:underline"
                   >
-                    Unlink
+                    {ui("Unlink")}
                   </button>
                 </div>
               )}
@@ -594,10 +596,10 @@ export function HarkatObjectionsView({
                           {v.name}
                         </span>
                         <span className="text-[10px] text-slate-500 font-mono">
-                          EPIC: {v.epicId || "N/A"} • Booth #{v.boothNumber || "-"} • Sr {v.serialNumber || "-"}
+                          {ui("EPIC:")} {v.epicId || "N/A"} {ui("• Booth #")}{v.boothNumber || "-"} {ui("• Sr")} {v.serialNumber || "-"}
                         </span>
                       </div>
-                      <span className="text-[10px] font-bold text-indigo-600 shrink-0">Select</span>
+                      <span className="text-[10px] font-bold text-indigo-600 shrink-0">{ui("Select")}</span>
                     </button>
                   ))}
                 </div>
@@ -608,13 +610,13 @@ export function HarkatObjectionsView({
                 required
                 value={voterName}
                 onChange={(e) => setVoterName(e.target.value)}
-                placeholder="Voter Name *"
+                placeholder={ui("Voter Name *")}
                 className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
               />
               <input
                 value={epicId}
                 onChange={(e) => setEpicId(e.target.value)}
-                placeholder="EPIC ID (e.g. MH/12/001)"
+                placeholder={ui("EPIC ID (e.g. MH/12/001)")}
                 className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
               />
               <select
@@ -631,7 +633,7 @@ export function HarkatObjectionsView({
               <input
                 value={boothNumber}
                 onChange={(e) => setBoothNumber(e.target.value)}
-                placeholder="Booth # (e.g. 101)"
+                placeholder={ui("Booth # (e.g. 101)")}
                 className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
               />
               <div className="grid grid-cols-2 gap-2">
@@ -639,14 +641,14 @@ export function HarkatObjectionsView({
                   type="number"
                   value={partNo}
                   onChange={(e) => setPartNo(e.target.value)}
-                  placeholder="Part No"
+                  placeholder={ui("Part No")}
                   className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
                 />
                 <input
                   type="number"
                   value={slnoInPart}
                   onChange={(e) => setSlnoInPart(e.target.value)}
-                  placeholder="Sl No"
+                  placeholder={ui("Sl No")}
                   className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
                 />
               </div>
@@ -654,7 +656,7 @@ export function HarkatObjectionsView({
             <input
               value={proofUrl}
               onChange={(e) => setProofUrl(e.target.value)}
-              placeholder="Supporting proof link / document reference (optional)"
+              placeholder={ui("Supporting proof link / document reference (optional)")}
               className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
             />
             <textarea
@@ -662,7 +664,7 @@ export function HarkatObjectionsView({
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               rows={3}
-              placeholder="Detailed legal objection reason..."
+              placeholder={ui("Detailed legal objection reason...")}
               className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
             />
             <div className="flex justify-end gap-2">
@@ -671,14 +673,14 @@ export function HarkatObjectionsView({
                 onClick={() => setShowFlagModal(false)}
                 className="px-4 py-2 text-xs font-bold rounded-xl border border-slate-200 dark:border-slate-700"
               >
-                Cancel
+                {ui("Cancel")}
               </button>
               <button
                 type="submit"
                 className="px-4 py-2 text-xs font-bold rounded-xl bg-amber-600 text-white hover:bg-amber-700 inline-flex items-center gap-1"
               >
                 <CheckCircle2 className="w-3.5 h-3.5" />
-                Submit Flag
+                {ui("Submit Flag")}
               </button>
             </div>
           </form>
@@ -692,10 +694,10 @@ export function HarkatObjectionsView({
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
-                  ECI Claims & Objections Dossier — {dossier.dossierBatchCode}
+                  {ui("ECI Claims & Objections Dossier —")} {dossier.dossierBatchCode}
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Total: {dossier.totalRecords} • Form 7: {dossier.summary.form7DeletionObjections} • Form 8:{" "}
+                  {ui("Total:")} {dossier.totalRecords} {ui("• Form 7:")} {dossier.summary.form7DeletionObjections} {ui("• Form 8:")}{" "}
                   {dossier.summary.form8CorrectionObjections}
                 </p>
               </div>
@@ -709,10 +711,10 @@ export function HarkatObjectionsView({
                 <thead className="bg-slate-50 dark:bg-slate-800 text-[10px] uppercase">
                   <tr>
                     <th className="px-3 py-2">#</th>
-                    <th className="px-3 py-2">Form</th>
-                    <th className="px-3 py-2">Voter / EPIC</th>
-                    <th className="px-3 py-2">Part / Sl</th>
-                    <th className="px-3 py-2">Reason</th>
+                    <th className="px-3 py-2">{ui("Form")}</th>
+                    <th className="px-3 py-2">{ui("Voter / EPIC")}</th>
+                    <th className="px-3 py-2">{ui("Part / Sl")}</th>
+                    <th className="px-3 py-2">{ui("Reason")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -725,7 +727,7 @@ export function HarkatObjectionsView({
                         <div className="text-[10px] font-mono text-slate-500">{e.epicId}</div>
                       </td>
                       <td className="px-3 py-2">
-                        Part {e.partNo} / Sl {e.slnoInPart}
+                        {ui("Part")} {e.partNo} / Sl {e.slnoInPart}
                       </td>
                       <td className="px-3 py-2">{e.reason}</td>
                     </tr>
@@ -741,7 +743,7 @@ export function HarkatObjectionsView({
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
               >
                 <Download className="w-4 h-4" />
-                Download ECI CSV Dossier
+                {ui("Download ECI CSV Dossier")}
               </button>
             </div>
           </div>

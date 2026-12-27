@@ -21,7 +21,7 @@ export function getTenantIdFromContext(request: RequestWithTenant): string {
   // Super Admin can access via resolved request tenantId or header
   if (user.role === UserRole.SUPER_ADMIN) {
     const explicitOrgId = request.headers["x-organization-id"] as string;
-    return explicitOrgId || user.organizationId || "";
+    return request.tenantId || explicitOrgId || user.organizationId || "";
   }
 
   if (!user.organizationId) {

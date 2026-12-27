@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState } from "react";
 import { Vote, Building, Landmark, TreePine } from "lucide-react";
 
@@ -15,6 +16,7 @@ interface TierItem {
 }
 
 export function ElectoralTierAnalytics() {
+  const ui = useUiText("superadmin");
   const [activeFilter, setActiveFilter] = useState<"all" | "state" | "central" | "local">("all");
 
   const tiers: TierItem[] = [
@@ -71,14 +73,14 @@ export function ElectoralTierAnalytics() {
           <div>
             <div className="flex items-center gap-2">
               <h3 className="text-sm font-bold text-[#010627] dark:text-[#F5F6F6]">
-                Electoral Tier Footprint
+                {ui("Electoral Tier Footprint")}
               </h3>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#E0EDFE] dark:bg-[#072439] text-[#2087FE] dark:text-[#0D79FD] border border-[#ACB9D1] dark:border-[#0e3554]">
-                {totalFilteredSeats} Seats
+                {totalFilteredSeats} {ui("Seats")}
               </span>
             </div>
             <p className="text-xs text-[#717785] dark:text-[#94A3B8] mt-0.5">
-              Active candidate war room deployments segmented by jurisdiction
+              {ui("Active candidate war room deployments segmented by jurisdiction")}
             </p>
           </div>
 
@@ -93,7 +95,7 @@ export function ElectoralTierAnalytics() {
                   : "text-[#717785] hover:text-[#010627] dark:text-[#94A3B8] dark:hover:text-[#F5F6F6]"
               }`}
             >
-              All
+              {ui("All")}
             </button>
             <button
               type="button"
@@ -104,7 +106,7 @@ export function ElectoralTierAnalytics() {
                   : "text-[#717785] hover:text-[#010627] dark:text-[#94A3B8] dark:hover:text-[#F5F6F6]"
               }`}
             >
-              Assembly
+              {ui("Assembly")}
             </button>
             <button
               type="button"
@@ -115,7 +117,7 @@ export function ElectoralTierAnalytics() {
                   : "text-[#717785] hover:text-[#010627] dark:text-[#94A3B8] dark:hover:text-[#F5F6F6]"
               }`}
             >
-              Parliament
+              {ui("Parliament")}
             </button>
             <button
               type="button"
@@ -126,7 +128,7 @@ export function ElectoralTierAnalytics() {
                   : "text-[#717785] hover:text-[#010627] dark:text-[#94A3B8] dark:hover:text-[#F5F6F6]"
               }`}
             >
-              Local
+              {ui("Local")}
             </button>
           </div>
         </div>
@@ -136,22 +138,22 @@ export function ElectoralTierAnalytics() {
           <div
             className="h-full rounded-l-full bg-[#2087FE] dark:bg-[#0D79FD] transition-all duration-300"
             style={{ width: "45%" }}
-            title="Vidhan Sabha: 45%"
+            title={ui("Vidhan Sabha: 45%")}
           />
           <div
             className="h-full bg-[#FC7C36] dark:bg-[#F48637] transition-all duration-300"
             style={{ width: "34%" }}
-            title="Lok Sabha: 34%"
+            title={ui("Lok Sabha: 34%")}
           />
           <div
             className="h-full bg-[#12CF94] dark:bg-[#01C588] transition-all duration-300"
             style={{ width: "15%" }}
-            title="Municipal Corporations: 15%"
+            title={ui("Municipal Corporations: 15%")}
           />
           <div
             className="h-full rounded-r-full bg-[#2087FE]/60 dark:bg-[#6C43FC] transition-all duration-300"
             style={{ width: "6%" }}
-            title="Panchayat: 6%"
+            title={ui("Panchayat: 6%")}
           />
         </div>
 
@@ -173,7 +175,7 @@ export function ElectoralTierAnalytics() {
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="font-bold text-[#010627] dark:text-[#F5F6F6]">
-                    {tier.count} seats
+                    {tier.count} {ui("seats")}
                   </span>
                   <span className="text-[11px] font-semibold text-[#717785] dark:text-[#94A3B8]">
                     ({tier.pct}%)
@@ -194,8 +196,8 @@ export function ElectoralTierAnalytics() {
       </div>
 
       <div className="mt-4 pt-3 border-t border-[#ACB9D1]/40 dark:border-[#0e3554] text-[11px] text-[#717785] dark:text-[#94A3B8] flex items-center justify-between">
-        <span>Verified constitutional election bodies</span>
-        <span className="font-semibold text-[#010627] dark:text-[#94A3B8]">142 Cumulative Jurisdictions</span>
+        <span>{ui("Verified constitutional election bodies")}</span>
+        <span className="font-semibold text-[#010627] dark:text-[#94A3B8]">{ui("142 Cumulative Jurisdictions")}</span>
       </div>
     </div>
   );

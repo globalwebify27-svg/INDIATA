@@ -1,3 +1,5 @@
+import { Optional } from "@nestjs/common";
+import { RedisService } from "../../redis/redis.service";
 import {
   Injectable,
   NotFoundException,
@@ -80,7 +82,7 @@ export function calculateBoothScore(params: {
 export class BoothsService {
   private readonly logger = new Logger(BoothsService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, @Optional() private readonly redis?: RedisService) {}
 
   /**
    * Helper to parse structured workforce scope metadata stored in `assignedBooths` column.
@@ -284,46 +286,43 @@ export class BoothsService {
   // 2. BOOTH AGGREGATE VITALS & SUMMARY
   // ===========================================================================
   async getStats(tenantId: string) {
-    const booths = await this.prisma.pollingBooth.findMany({
-      where: { organizationId: tenantId },
-    });
+    if (!tenantId) throw new BadRequestException("An organization is required.");
+    const key = await this.redis?.statsKey(tenantId, "booths") ?? "";
+    const cached = await this.redis?.getJson<Awaited<ReturnType<BoothsService["computeStats"]>>>(key);
+    if (cached) return cached;
+    const summary = await this.computeStats(tenantId);
+    await this.redis?.setJson(key, summary, 45);
+    return summary;
+  }
 
-    const totalBooths = booths.length;
-    let totalVoters = 0;
-    let totalMaleVoters = 0;
-    let totalFemaleVoters = 0;
-    let sumTurnout = 0;
-    let sumSlips = 0;
-    let blosCount = 0;
-
-    const gradeBreakdown = {
-      gradeA: 0,
-      gradeB: 0,
-      gradeC: 0,
-      gradeD: 0,
-    };
-
-    for (const b of booths) {
-      totalVoters += b.totalVoters;
-      totalMaleVoters += b.maleVoters;
-      totalFemaleVoters += b.femaleVoters;
-      const turnout = Number(b.projectedTurnout ?? 0);
-      sumTurnout += turnout;
-      sumSlips += b.slipsPercent;
-      if (b.bloName && b.bloPhone) blosCount++;
-
-      const scoring = calculateBoothScore({
-        projectedTurnout: turnout,
-        slipsPercent: b.slipsPercent,
-        karyakartasCount: b.karyakartasCount,
-        lastTurnout: Number(b.lastTurnout ?? turnout),
-      });
-
-      if (scoring.grade === BoothGrade.A) gradeBreakdown.gradeA++;
-      else if (scoring.grade === BoothGrade.B) gradeBreakdown.gradeB++;
-      else if (scoring.grade === BoothGrade.C) gradeBreakdown.gradeC++;
-      else gradeBreakdown.gradeD++;
-    }
+  private async computeStats(tenantId: string) {
+    if (!tenantId) throw new BadRequestException("An organization is required.");
+    const [row] = await this.prisma.$queryRaw<Array<Record<string, bigint | number>>>`
+      SELECT COUNT(*) AS totalBooths, SUM(totalVoters) AS totalVoters,
+        SUM(maleVoters) AS totalMaleVoters, SUM(femaleVoters) AS totalFemaleVoters,
+        SUM(turnout) AS sumTurnout, SUM(slipsPercent) AS sumSlips,
+        COUNT(CASE WHEN bloName <> '' AND bloPhone <> '' THEN 1 END) AS blosCount,
+        COUNT(CASE WHEN score >= 75 THEN 1 END) AS gradeA,
+        COUNT(CASE WHEN score BETWEEN 60 AND 74 THEN 1 END) AS gradeB,
+        COUNT(CASE WHEN score BETWEEN 45 AND 59 THEN 1 END) AS gradeC,
+        COUNT(CASE WHEN score < 45 THEN 1 END) AS gradeD
+      FROM (
+        SELECT totalVoters, maleVoters, femaleVoters, slipsPercent, bloName, bloPhone,
+          COALESCE(projectedTurnout, 0) AS turnout,
+          ROUND(LEAST(GREATEST(COALESCE(projectedTurnout,0),0),100)*0.35 +
+            LEAST(GREATEST(slipsPercent,0),100)*0.30 +
+            LEAST(karyakartasCount/5,1)*20 + COALESCE(lastTurnout,projectedTurnout,0)*0.15) AS score
+        FROM polling_booths WHERE organizationId = ${tenantId}
+      ) scored`;
+    const n = (column: string) => Number(row?.[column] ?? 0);
+    const totalBooths = n("totalBooths");
+    const totalVoters = n("totalVoters");
+    const totalMaleVoters = n("totalMaleVoters");
+    const totalFemaleVoters = n("totalFemaleVoters");
+    const sumTurnout = n("sumTurnout");
+    const sumSlips = n("sumSlips");
+    const blosCount = n("blosCount");
+    const gradeBreakdown = { gradeA: n("gradeA"), gradeB: n("gradeB"), gradeC: n("gradeC"), gradeD: n("gradeD") };
 
     // Count unique assigned karyakartas
     const karyakartas = await this.prisma.user.findMany({
@@ -498,6 +497,7 @@ export class BoothsService {
       lastTurnout: Number(created.lastTurnout ?? 60),
     });
 
+    await this.redis?.invalidatePrefix(`stats:${tenantId}:`);
     return {
       ...created,
       latitude: created.latitude ? Number(created.latitude) : null,
@@ -554,6 +554,7 @@ export class BoothsService {
       lastTurnout: Number(updated.lastTurnout ?? 60),
     });
 
+    await this.redis?.invalidatePrefix(`stats:${tenantId}:`);
     return {
       ...updated,
       latitude: updated.latitude ? Number(updated.latitude) : null,
@@ -595,6 +596,7 @@ export class BoothsService {
     });
 
     this.logger.log(`Deleted polling booth #${existing.boothNumber}`);
+    await this.redis?.invalidatePrefix(`stats:${tenantId}:`);
     return {
       success: true,
       message: `Polling Booth #${existing.boothNumber} deleted successfully`,
@@ -842,6 +844,7 @@ export class BoothsService {
 
     this.logger.log(`Created Karyakarta ${user.name} (${user.phone}) with key ${activationKey}`);
 
+    await this.redis?.invalidatePrefix(`stats:${tenantId}:`);
     return {
       id: user.id,
       name: user.name,
@@ -903,6 +906,7 @@ export class BoothsService {
     }
 
     const updatedScope = this.parseWorkforceScope(updated.assignedBooths);
+    await this.redis?.invalidatePrefix(`stats:${tenantId}:`);
     return {
       id: updated.id,
       name: updated.name,
@@ -970,6 +974,7 @@ export class BoothsService {
 
     this.logger.log(`Assigned ${newlyAssignedCount} karyakarta(s) to Booth #${boothNumber}`);
 
+    await this.redis?.invalidatePrefix(`stats:${tenantId}:`);
     return {
       success: true,
       boothNumber,
@@ -1016,6 +1021,7 @@ export class BoothsService {
 
     this.logger.log(`Unassigned Karyakarta ${user.name} from Booth #${boothNumber}`);
 
+    await this.redis?.invalidatePrefix(`stats:${tenantId}:`);
     return {
       success: true,
       boothNumber,

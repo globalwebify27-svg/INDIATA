@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState } from "react";
 import {
   X,
@@ -29,6 +30,7 @@ export function BulkSurveyModal({
   onClose,
   onComplete,
 }: BulkSurveyModalProps) {
+  const ui = useUiText("karyakarta");
   if (!isOpen || selectedVoters.length === 0) return null;
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
@@ -91,19 +93,19 @@ export function BulkSurveyModal({
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-base sm:text-lg font-bold leading-tight">
-                  Bulk Survey &amp; Batch Update
+                  {ui("Bulk Survey & Batch Update")}
                 </h3>
                 <span className="font-mono text-xs px-2 py-0.5 rounded bg-white/10 text-cyan-300">
-                  {selectedVoters.length} Voters
+                  {selectedVoters.length} {ui("Voters")}
                 </span>
               </div>
               <p className="text-xs text-blue-200 mt-0.5">
-                Step {step} of 3 &bull;{" "}
+                {ui("Step")} {step} {ui("of 3 •")}{" "}
                 {step === 1
-                  ? "Select Batch Attributes"
+                  ? ui("Select Batch Attributes")
                   : step === 2
-                  ? "Review Diff & Changes"
-                  : "Final Confirmation"}
+                  ? ui("Review Diff & Changes")
+                  : ui("Final Confirmation")}
               </p>
             </div>
           </div>
@@ -122,14 +124,14 @@ export function BulkSurveyModal({
             <div className="p-3.5 rounded-xl bg-blue-50/60 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/40 text-xs text-blue-900 dark:text-blue-200 flex items-center gap-2">
               <Users className="w-4 h-4 text-blue-600 shrink-0" />
               <span>
-                You are updating attributes across <strong>{selectedVoters.length} selected voters</strong>. Master roll fields (Name, Age, Address) cannot be modified here.
+                {ui("You are updating attributes across")} <strong>{selectedVoters.length} {ui("selected voters")}</strong>{ui(". Master roll fields (Name, Age, Address) cannot be modified here.")}
               </span>
             </div>
 
             {/* Classification batch picker */}
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-2">
-                Assign Common Sentiment / Leaning
+                {ui("Assign Common Sentiment / Leaning")}
               </label>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
                 <button
@@ -141,7 +143,7 @@ export function BulkSurveyModal({
                       : "border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-600"
                   }`}
                 >
-                  Keep Unchanged
+                  {ui("Keep Unchanged")}
                 </button>
                 <button
                   type="button"
@@ -153,7 +155,7 @@ export function BulkSurveyModal({
                   }`}
                 >
                   <ThumbsUp className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>Strong Supporter</span>
+                  <span>{ui("Strong Supporter")}</span>
                 </button>
                 <button
                   type="button"
@@ -165,7 +167,7 @@ export function BulkSurveyModal({
                   }`}
                 >
                   <ThumbsUp className="w-3.5 h-3.5 text-teal-600" />
-                  <span>Leaning Supporter</span>
+                  <span>{ui("Leaning Supporter")}</span>
                 </button>
                 <button
                   type="button"
@@ -177,7 +179,7 @@ export function BulkSurveyModal({
                   }`}
                 >
                   <Scale className="w-3.5 h-3.5 text-amber-600" />
-                  <span>Neutral / Undecided</span>
+                  <span>{ui("Neutral / Undecided")}</span>
                 </button>
                 <button
                   type="button"
@@ -189,7 +191,7 @@ export function BulkSurveyModal({
                   }`}
                 >
                   <HelpCircle className="w-3.5 h-3.5 text-orange-600" />
-                  <span>Leaning Opposition</span>
+                  <span>{ui("Leaning Opposition")}</span>
                 </button>
                 <button
                   type="button"
@@ -201,7 +203,7 @@ export function BulkSurveyModal({
                   }`}
                 >
                   <ThumbsDown className="w-3.5 h-3.5 text-rose-600" />
-                  <span>Strong Opposition</span>
+                  <span>{ui("Strong Opposition")}</span>
                 </button>
               </div>
             </div>
@@ -217,10 +219,10 @@ export function BulkSurveyModal({
                 />
                 <div>
                   <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block">
-                    Mark all selected as Visited
+                    {ui("Mark all selected as Visited")}
                   </span>
                   <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Sets visit status to true and stamps today's date for all {selectedVoters.length} voters.
+                    {ui("Sets visit status to true and stamps today's date for all")} {selectedVoters.length} {ui("voters.")}
                   </span>
                 </div>
               </label>
@@ -229,13 +231,13 @@ export function BulkSurveyModal({
             {/* Common Scheme to append */}
             <div>
               <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                Assign Scheme Beneficiary Tag (Optional)
+                {ui("Assign Scheme Beneficiary Tag (Optional)")}
               </label>
               <input
                 type="text"
                 value={appendScheme}
                 onChange={(e) => setAppendScheme(e.target.value)}
-                placeholder="e.g. Mukhyamantri Ladki Bahin Yojana"
+                placeholder={ui("e.g. Mukhyamantri Ladki Bahin Yojana")}
                 className="w-full text-xs p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 focus:ring-2 focus:ring-blue-500 focus:outline-none"
               />
             </div>
@@ -243,13 +245,13 @@ export function BulkSurveyModal({
             {/* Batch Remark note */}
             <div>
               <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                Batch Remark / Cadre Observation
+                {ui("Batch Remark / Cadre Observation")}
               </label>
               <input
                 type="text"
                 value={appendRemark}
                 onChange={(e) => setAppendRemark(e.target.value)}
-                placeholder="e.g. Doorstep visit campaign completed on 10 Feb"
+                placeholder={ui("e.g. Doorstep visit campaign completed on 10 Feb")}
                 className="w-full text-xs p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 focus:ring-2 focus:ring-blue-500 focus:outline-none"
               />
             </div>
@@ -260,14 +262,14 @@ export function BulkSurveyModal({
                 onClick={onClose}
                 className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50"
               >
-                Cancel
+                {ui("Cancel")}
               </button>
               <button
                 type="button"
                 onClick={() => setStep(2)}
                 className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md cursor-pointer"
               >
-                <span>Preview Diff &amp; Changes</span>
+                <span>{ui("Preview Diff & Changes")}</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
@@ -279,19 +281,19 @@ export function BulkSurveyModal({
           <div className="p-5 space-y-4">
             <div className="flex items-center justify-between text-xs">
               <span className="font-bold text-slate-800 dark:text-slate-200">
-                Review Attribute Diff Table ({selectedVoters.length} Voters)
+                {ui("Review Attribute Diff Table (")}{selectedVoters.length} {ui("Voters)")}
               </span>
-              <span className="text-slate-500">Green indicates proposed updates</span>
+              <span className="text-slate-500">{ui("Green indicates proposed updates")}</span>
             </div>
 
             <div className="max-h-72 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-800">
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 dark:bg-slate-800 text-[10px] font-bold uppercase tracking-wider text-slate-500">
                   <tr>
-                    <th className="p-2.5">EPIC ID</th>
-                    <th className="p-2.5">Voter Name</th>
-                    <th className="p-2.5">Sentiment Diff</th>
-                    <th className="p-2.5">Visit Status Diff</th>
+                    <th className="p-2.5">{ui("EPIC ID")}</th>
+                    <th className="p-2.5">{ui("Voter Name")}</th>
+                    <th className="p-2.5">{ui("Sentiment Diff")}</th>
+                    <th className="p-2.5">{ui("Visit Status Diff")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -319,19 +321,19 @@ export function BulkSurveyModal({
                               </span>
                             </span>
                           ) : (
-                            <span className="text-slate-500">{voter.classification} (No change)</span>
+                            <span className="text-slate-500">{voter.classification} {ui("(No change)")}</span>
                           )}
                         </td>
                         <td className="p-2.5">
                           {willChangeVisited ? (
                             <span className="inline-flex items-center gap-1">
-                              <span className="line-through text-amber-500">Pending</span>
+                              <span className="line-through text-amber-500">{ui("Pending")}</span>
                               <ArrowRight className="w-3 h-3 text-emerald-500" />
-                              <span className="font-bold text-emerald-600">Visited</span>
+                              <span className="font-bold text-emerald-600">{ui("Visited")}</span>
                             </span>
                           ) : (
                             <span className="text-slate-500">
-                              {voter.isVisited ? "Visited" : "Pending"}
+                              {voter.isVisited ? ui("Visited") : ui("Pending")}
                             </span>
                           )}
                         </td>
@@ -349,14 +351,14 @@ export function BulkSurveyModal({
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Back to Edit</span>
+                <span>{ui("Back to Edit")}</span>
               </button>
               <button
                 type="button"
                 onClick={() => setStep(3)}
                 className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md cursor-pointer"
               >
-                <span>Proceed to Confirmation</span>
+                <span>{ui("Proceed to Confirmation")}</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
@@ -372,25 +374,25 @@ export function BulkSurveyModal({
 
             <div>
               <h4 className="text-lg font-bold text-slate-900 dark:text-white">
-                Confirm Batch Update of {selectedVoters.length} Voters?
+                {ui("Confirm Batch Update of")} {selectedVoters.length} {ui("Voters?")}
               </h4>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-md mx-auto leading-relaxed">
-                This action will stamp updated survey sentiments and visit dates for all selected voters across your assigned booths. This operation is audited and logged in your activity history.
+                {ui("This action will stamp updated survey sentiments and visit dates for all selected voters across your assigned booths. This operation is audited and logged in your activity history.")}
               </p>
             </div>
 
             <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800 text-xs text-slate-600 dark:text-slate-300 max-w-sm mx-auto text-left space-y-1">
               <div className="flex justify-between">
-                <span>Selected Records:</span>
+                <span>{ui("Selected Records:")}</span>
                 <span className="font-bold">{selectedVoters.length}</span>
               </div>
               <div className="flex justify-between">
-                <span>Classification:</span>
+                <span>{ui("Classification:")}</span>
                 <span className="font-bold text-blue-600">{targetClassification}</span>
               </div>
               <div className="flex justify-between">
-                <span>Mark as Visited:</span>
-                <span className="font-bold text-emerald-600">{markVisited ? "Yes" : "No"}</span>
+                <span>{ui("Mark as Visited:")}</span>
+                <span className="font-bold text-emerald-600">{markVisited ? ui("Yes") : ui("No")}</span>
               </div>
             </div>
 
@@ -401,7 +403,7 @@ export function BulkSurveyModal({
                 disabled={isSubmitting}
                 className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50"
               >
-                Back to Preview
+                {ui("Back to Preview")}
               </button>
               <button
                 type="button"
@@ -410,7 +412,7 @@ export function BulkSurveyModal({
                 className="inline-flex items-center gap-1.5 px-6 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md cursor-pointer transition-colors disabled:opacity-60"
               >
                 <Save className="w-3.5 h-3.5" />
-                <span>{isSubmitting ? "Applying Batch Updates..." : "Execute Batch Update"}</span>
+                <span>{isSubmitting ? ui("Applying Batch Updates...") : ui("Execute Batch Update")}</span>
               </button>
             </div>
           </div>

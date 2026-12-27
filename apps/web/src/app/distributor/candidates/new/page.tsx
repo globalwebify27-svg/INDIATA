@@ -1,5 +1,7 @@
 ﻿"use client";
 
+import { useUiText } from "@/context/app-language";
+import { useImageUpload, imageSource } from "@/hooks/use-image-upload";
 import React, { useState } from "react";
 import Link from "next/link";
 import {
@@ -140,6 +142,7 @@ const BRANDING_IMAGE_SLOTS: {
 ];
 
 export default function NewCandidateWizardPage() {
+  const ui = useUiText("distributor");
   const { distributor } = useDistributorAuth();
 
   const [currentStep, setCurrentStep] = useState(1);
@@ -148,7 +151,7 @@ export default function NewCandidateWizardPage() {
   const [createdCandidate, setCreatedCandidate] = useState<{ organizationId: string; code: string } | null>(null);
   const [submitError, setSubmitError] = useState("");
   const [brandingFileNames, setBrandingFileNames] = useState<Partial<Record<BrandingImageField, string>>>({});
-  const [brandingPreviews, setBrandingPreviews] = useState<Partial<Record<BrandingImageField, string>>>({});
+  const images = useImageUpload();
   const [brandingUploadErrors, setBrandingUploadErrors] = useState<Partial<Record<BrandingImageField, string>>>({});
   const [brandingUploading, setBrandingUploading] = useState<Partial<Record<BrandingImageField, boolean>>>({});
 
@@ -261,42 +264,21 @@ export default function NewCandidateWizardPage() {
     });
     setBrandingFileNames((prev) => ({ ...prev, [field]: file.name }));
 
-    const dataUrl = await new Promise<string>((resolve) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : "");
-      reader.readAsDataURL(file);
-    });
-    if (dataUrl) {
-      setBrandingPreviews((prev) => ({ ...prev, [field]: dataUrl }));
-      updateField(field, dataUrl);
-    }
-
-    setBrandingUploading((prev) => ({ ...prev, [field]: true }));
+    setBrandingUploading(prev => ({ ...prev, [field]: true }));
     try {
-      const body = new FormData();
-      body.append("file", file);
-      const uploaded = await apiFetch<{ url: string; fileName: string }>("/distributor/uploads/branding", {
-        method: "POST",
-        body,
-      });
-      if (uploaded.data?.url) {
-        updateField(field, uploaded.data.url);
-      }
-    } catch {
-      // Keep validated local data URL preview/value when offline or in preview mode
+      const url = await images.upload(field, file, "branding", "/distributor/uploads/branding");
+      if (url) updateField(field, url);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Upload failed.";
+      setBrandingUploadErrors(prev => ({ ...prev, [field]: message }));
     } finally {
-      setBrandingUploading((prev) => ({ ...prev, [field]: false }));
+      setBrandingUploading(prev => ({ ...prev, [field]: false }));
     }
   };
 
   const handleClearBrandingImage = (field: BrandingImageField) => {
     updateField(field, "");
     setBrandingFileNames((prev) => {
-      const next = { ...prev };
-      delete next[field];
-      return next;
-    });
-    setBrandingPreviews((prev) => {
       const next = { ...prev };
       delete next[field];
       return next;
@@ -449,30 +431,30 @@ export default function NewCandidateWizardPage() {
 
   if (createdCandidate) {
     return (
-      <DistributorLayout title="Candidate Onboarding Complete">
+      <DistributorLayout title={ui("Candidate Onboarding Complete")}>
         <div className="max-w-xl mx-auto py-12 text-center bg-white dark:bg-[#151E2D] rounded-3xl p-8 border border-slate-200 dark:border-[#29364A] shadow-premium">
           <div className="w-16 h-16 rounded-2xl bg-emerald-100 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400 flex items-center justify-center mx-auto mb-4">
             <CheckCircle2 className="w-8 h-8" />
           </div>
           <h2 className="text-xl font-bold text-slate-900 dark:text-[#F8FAFC]">
-            Onboarding Request Generated!
+            {ui("Onboarding Request Generated!")}
           </h2>
           <p className="text-xs text-slate-600 dark:text-[#94A3B8] mt-2">
-            Candidate <span className="font-bold text-slate-800 dark:text-slate-200">{formData.candidateName}</span> has been provisioned under your franchise ({distributor?.distributorCode || "DIS-101"}).
+            {ui("Candidate")} <span className="font-bold text-slate-800 dark:text-slate-200">{formData.candidateName}</span> {ui("has been provisioned under your franchise (")}{distributor?.distributorCode || ui("DIS-101")}).
           </p>
           <div className="mt-4 p-4 rounded-xl bg-slate-50 dark:bg-[#0B101A] text-xs text-left text-slate-700 dark:text-[#94A3B8] space-y-1">
             <div className="flex justify-between">
-              <span>Candidate ID:</span>
+              <span>{ui("Candidate ID:")}</span>
               <Link className="font-mono font-bold underline" href={`/distributor/candidates/${createdCandidate.organizationId}`}>
                 {createdCandidate.code}
               </Link>
             </div>
             <div className="flex justify-between">
-              <span>Status:</span>
-              <span className="font-bold text-emerald-700">Provisioned</span>
+              <span>{ui("Status:")}</span>
+              <span className="font-bold text-emerald-700">{ui("Provisioned")}</span>
             </div>
             <div className="flex justify-between">
-              <span>Franchise Binding:</span>
+              <span>{ui("Franchise Binding:")}</span>
               <span className="text-[#1D61E0] font-bold">{distributor?.name}</span>
             </div>
           </div>
@@ -481,13 +463,13 @@ export default function NewCandidateWizardPage() {
               href="/distributor/candidates"
               className="px-4 py-2 text-xs font-bold bg-[#1D61E0] hover:bg-blue-600 text-white rounded-xl shadow-premium-xs transition"
             >
-              Return to Candidates
+              {ui("Return to Candidates")}
             </Link>
             <Link
               href="/distributor/dashboard"
               className="px-4 py-2 text-xs font-bold bg-slate-100 hover:bg-slate-200 dark:bg-[#0B101A] dark:text-slate-200 rounded-xl transition"
             >
-              Dashboard
+              {ui("Dashboard")}
             </Link>
           </div>
         </div>
@@ -497,18 +479,18 @@ export default function NewCandidateWizardPage() {
 
   return (
     <DistributorLayout
-      title="9-Step Candidate Creation Wizard"
-      subtitle="Complete official candidate onboarding securely bound to your authenticated distributor account"
+      title={ui("9-Step Candidate Creation Wizard")}
+      subtitle={ui("Complete official candidate onboarding securely bound to your authenticated distributor account")}
     >
       <div className="space-y-6 max-w-5xl mx-auto">
         {/* Step Progress Header & Stepper */}
         <div className="bg-white dark:bg-[#151E2D] rounded-2xl p-4 border border-slate-200 dark:border-[#29364A] shadow-premium-xs space-y-3">
           <div className="flex items-center justify-between text-xs">
             <span className="font-bold text-slate-800 dark:text-[#F8FAFC]">
-              Step {currentStep} of {totalSteps}: <span className="text-[#1D61E0]">{activeStepMeta?.title ?? "Account Details"}</span>
+              {ui("Step")} {currentStep} {ui("of")} {totalSteps}: <span className="text-[#1D61E0]">{activeStepMeta?.title ?? ui("Account Details")}</span>
             </span>
             <span className="font-semibold text-slate-600 dark:text-[#94A3B8]">
-              {completionPct}% Complete
+              {completionPct}{ui("% Complete")}
             </span>
           </div>
 
@@ -549,7 +531,7 @@ export default function NewCandidateWizardPage() {
                     >
                       {isPast ? <Check className="w-3 h-3" /> : st.id}
                     </span>
-                    <span className="whitespace-nowrap">{st.title}</span>
+                    <span className="whitespace-nowrap">{ui(st.title)}</span>
                   </button>
                 );
               })}
@@ -565,30 +547,30 @@ export default function NewCandidateWizardPage() {
               <div className="space-y-4">
                 <div className="border-b border-slate-100 dark:border-[#29364A] pb-3">
                   <h3 className="text-base font-bold text-slate-900 dark:text-[#F8FAFC]">
-                    Step 1: Account Login & Initial Provisioning
+                    {ui("Step 1: Account Login & Initial Provisioning")}
                   </h3>
                   <p className="text-xs text-slate-600 dark:text-[#94A3B8]">
-                    Establish credential baseline and trial/sale designation for the candidate war room.
+                    {ui("Establish credential baseline and trial/sale designation for the candidate war room.")}
                   </p>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-bold text-slate-700 dark:text-white mb-1">
-                      Account Username / User ID *
+                      {ui("Account Username / User ID *")}
                     </label>
                     <input
                       type="text"
                       value={formData.username}
                       onChange={(e) => updateField("username", e.target.value)}
-                      placeholder="e.g. rajesh.patil"
+                      placeholder={ui("e.g. rajesh.patil")}
                       className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC] focus:outline-none focus:ring-2 focus:ring-[#1D61E0]"
                     />
                   </div>
 
                   <div>
                     <label className="block text-xs font-bold text-slate-700 dark:text-white mb-1">
-                      Temporary Access Password *
+                      {ui("Temporary Access Password *")}
                     </label>
                     <input
                       type="password"
@@ -601,7 +583,7 @@ export default function NewCandidateWizardPage() {
 
                   <div>
                     <label className="block text-xs font-bold text-slate-700 dark:text-white mb-1">
-                      Primary Candidate Mobile *
+                      {ui("Primary Candidate Mobile *")}
                     </label>
                     <input
                       type="tel"
@@ -614,20 +596,20 @@ export default function NewCandidateWizardPage() {
 
                   <div>
                     <label className="block text-xs font-bold text-slate-700 dark:text-white mb-1">
-                      Official Contact Email
+                      {ui("Official Contact Email")}
                     </label>
                     <input
                       type="email"
                       value={formData.email}
                       onChange={(e) => updateField("email", e.target.value)}
-                      placeholder="candidate@elections.in"
+                      placeholder={ui("candidate@elections.in")}
                       className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC] focus:outline-none focus:ring-2 focus:ring-[#1D61E0]"
                     />
                   </div>
 
                   <div className="md:col-span-2">
                     <label className="block text-xs font-bold text-slate-700 dark:text-white mb-1.5">
-                      Provisioning Account Type *
+                      {ui("Provisioning Account Type *")}
                     </label>
                     <div className="grid grid-cols-2 gap-3">
                       <button
@@ -639,9 +621,9 @@ export default function NewCandidateWizardPage() {
                             : "border-slate-200 dark:border-[#29364A] hover:border-slate-300"
                         }`}
                       >
-                        <div className="font-bold">Commercial Sale</div>
+                        <div className="font-bold">{ui("Commercial Sale")}</div>
                         <div className="text-[11px] text-slate-600 dark:text-[#94A3B8]">
-                          Full campaign license requiring commercial payment verification
+                          {ui("Full campaign license requiring commercial payment verification")}
                         </div>
                       </button>
 
@@ -654,9 +636,9 @@ export default function NewCandidateWizardPage() {
                             : "border-slate-200 dark:border-[#29364A] hover:border-slate-300"
                         }`}
                       >
-                        <div className="font-bold">Trial / Demo</div>
+                        <div className="font-bold">{ui("Trial / Demo")}</div>
                         <div className="text-[11px] text-slate-600 dark:text-[#94A3B8]">
-                          Time-restricted trial account for preliminary candidate presentation
+                          {ui("Time-restricted trial account for preliminary candidate presentation")}
                         </div>
                       </button>
                     </div>
@@ -670,30 +652,30 @@ export default function NewCandidateWizardPage() {
               <div className="space-y-4">
                 <div className="border-b border-slate-100 dark:border-[#29364A] pb-3">
                   <h3 className="text-base font-bold text-slate-900 dark:text-[#F8FAFC]">
-                    Step 2: Candidate Name & Designation
+                    {ui("Step 2: Candidate Name & Designation")}
                   </h3>
                   <p className="text-xs text-slate-600 dark:text-[#94A3B8]">
-                    Bilingual name records required for voter slips, EVM ballots, and reports.
+                    {ui("Bilingual name records required for voter slips, EVM ballots, and reports.")}
                   </p>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-bold text-slate-700 dark:text-white mb-1">
-                      Candidate Name (English) *
+                      {ui("Candidate Name (English) *")}
                     </label>
                     <input
                       type="text"
                       value={formData.candidateName}
                       onChange={(e) => updateField("candidateName", e.target.value)}
-                      placeholder="e.g. Adv. Rajesh Mohan Patil"
+                      placeholder={ui("e.g. Adv. Rajesh Mohan Patil")}
                       className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC] focus:outline-none focus:ring-2 focus:ring-[#1D61E0]"
                     />
                   </div>
 
                   <div>
                     <label className="block text-xs font-bold text-slate-700 dark:text-white mb-1">
-                      Candidate Name (Marathi / Devnagari) *
+                      {ui("Candidate Name (Marathi / Devnagari) *")}
                     </label>
                     <input
                       type="text"
@@ -706,17 +688,17 @@ export default function NewCandidateWizardPage() {
 
                   <div className="md:col-span-2">
                     <label className="block text-xs font-bold text-slate-700 dark:text-white mb-1">
-                      Candidate Role Classification *
+                      {ui("Candidate Role Classification *")}
                     </label>
                     <select
                       value={formData.candidateType}
                       onChange={(e) => updateField("candidateType", e.target.value)}
                       className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC] focus:outline-none focus:ring-2 focus:ring-[#1D61E0]"
                     >
-                      <option value="MAIN">Lead Principal Candidate</option>
-                      <option value="ALLIANCE">Alliance Supported Candidate</option>
-                      <option value="INDEPENDENT">Independent Candidate</option>
-                      <option value="DUMMY">Covering / Dummy Candidate</option>
+                      <option value="MAIN">{ui("Lead Principal Candidate")}</option>
+                      <option value="ALLIANCE">{ui("Alliance Supported Candidate")}</option>
+                      <option value="INDEPENDENT">{ui("Independent Candidate")}</option>
+                      <option value="DUMMY">{ui("Covering / Dummy Candidate")}</option>
                     </select>
                   </div>
                 </div>
@@ -728,30 +710,30 @@ export default function NewCandidateWizardPage() {
               <div className="space-y-4">
                 <div className="border-b border-slate-100 dark:border-[#29364A] pb-3">
                   <h3 className="text-base font-bold text-slate-900 dark:text-[#F8FAFC]">
-                    Step 3: Political Party Affiliation & Symbols
+                    {ui("Step 3: Political Party Affiliation & Symbols")}
                   </h3>
                   <p className="text-xs text-slate-600 dark:text-[#94A3B8]">
-                    Party branding for voter slips, posters, and booth worker mobile views.
+                    {ui("Party branding for voter slips, posters, and booth worker mobile views.")}
                   </p>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-bold text-slate-700 dark:text-white mb-1">
-                      Party Full Name (English) *
+                      {ui("Party Full Name (English) *")}
                     </label>
                     <input
                       type="text"
                       value={formData.partyName}
                       onChange={(e) => updateField("partyName", e.target.value)}
-                      placeholder="e.g. Rashtriya Janata Party"
+                      placeholder={ui("e.g. Rashtriya Janata Party")}
                       className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC] focus:outline-none focus:ring-2 focus:ring-[#1D61E0]"
                     />
                   </div>
 
                   <div>
                     <label className="block text-xs font-bold text-slate-700 dark:text-white mb-1">
-                      Party Name (Marathi) *
+                      {ui("Party Name (Marathi) *")}
                     </label>
                     <input
                       type="text"
@@ -764,26 +746,26 @@ export default function NewCandidateWizardPage() {
 
                   <div>
                     <label className="block text-xs font-bold text-slate-700 dark:text-white mb-1">
-                      Party Acronym (e.g. RJP, INC, BJP)
+                      {ui("Party Acronym (e.g. RJP, INC, BJP)")}
                     </label>
                     <input
                       type="text"
                       value={formData.partyAcronym}
                       onChange={(e) => updateField("partyAcronym", e.target.value)}
-                      placeholder="RJP"
+                      placeholder={ui("RJP")}
                       className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC] focus:outline-none focus:ring-2 focus:ring-[#1D61E0]"
                     />
                   </div>
 
                   <div>
                     <label className="block text-xs font-bold text-slate-700 dark:text-white mb-1">
-                      Election Symbol Name / URL
+                      {ui("Election Symbol Name / URL")}
                     </label>
                     <input
                       type="text"
                       value={formData.partySymbolUrl}
                       onChange={(e) => updateField("partySymbolUrl", e.target.value)}
-                      placeholder="e.g. Lotus / Clock / Bow & Arrow"
+                      placeholder={ui("e.g. Lotus / Clock / Bow & Arrow")}
                       className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC] focus:outline-none focus:ring-2 focus:ring-[#1D61E0]"
                     />
                   </div>
@@ -796,46 +778,46 @@ export default function NewCandidateWizardPage() {
               <div className="space-y-4">
                 <div className="border-b border-slate-100 dark:border-[#29364A] pb-3">
                   <h3 className="text-base font-bold text-slate-900 dark:text-[#F8FAFC]">
-                    Step 4: Election Type & Schedule
+                    {ui("Step 4: Election Type & Schedule")}
                   </h3>
                   <p className="text-xs text-slate-600 dark:text-[#94A3B8]">
-                    Determines the dynamic electoral geography inputs in Step 5.
+                    {ui("Determines the dynamic electoral geography inputs in Step 5.")}
                   </p>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="md:col-span-2">
                     <label className="block text-xs font-bold text-slate-700 dark:text-white mb-1">
-                      Election Category *
+                      {ui("Election Category *")}
                     </label>
                     <select
                       value={formData.electionType}
                       onChange={(e) => updateField("electionType", e.target.value)}
                       className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC] focus:outline-none focus:ring-2 focus:ring-[#1D61E0]"
                     >
-                      <option value="VIDHAN_SABHA">Vidhan Sabha (Assembly)</option>
-                      <option value="LOK_SABHA">Lok Sabha (Parliament)</option>
-                      <option value="MUNICIPAL_CORP">Municipal Corporation (Mahanagarpalika)</option>
-                      <option value="ZILLA_PARISHAD">Zilla Parishad & Panchayat Samiti</option>
+                      <option value="VIDHAN_SABHA">{ui("Vidhan Sabha (Assembly)")}</option>
+                      <option value="LOK_SABHA">{ui("Lok Sabha (Parliament)")}</option>
+                      <option value="MUNICIPAL_CORP">{ui("Municipal Corporation (Mahanagarpalika)")}</option>
+                      <option value="ZILLA_PARISHAD">{ui("Zilla Parishad & Panchayat Samiti")}</option>
                     </select>
                   </div>
 
                   <div>
                     <label className="block text-xs font-bold text-slate-700 dark:text-white mb-1">
-                      Official Election Name *
+                      {ui("Official Election Name *")}
                     </label>
                     <input
                       type="text"
                       value={formData.electionName}
                       onChange={(e) => updateField("electionName", e.target.value)}
-                      placeholder="Maharashtra Assembly General 2026"
+                      placeholder={ui("Maharashtra Assembly General 2026")}
                       className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC] focus:outline-none focus:ring-2 focus:ring-[#1D61E0]"
                     />
                   </div>
 
                   <div>
                     <label className="block text-xs font-bold text-slate-700 dark:text-white mb-1">
-                      Election Year *
+                      {ui("Election Year *")}
                     </label>
                     <input
                       type="text"
@@ -855,21 +837,21 @@ export default function NewCandidateWizardPage() {
                 <div className="border-b border-slate-100 dark:border-[#29364A] pb-3">
                   <div className="flex items-center gap-2">
                     <h3 className="text-base font-bold text-slate-900 dark:text-[#F8FAFC]">
-                      Step 5: Dynamic Electoral Locus & Geography
+                      {ui("Step 5: Dynamic Electoral Locus & Geography")}
                     </h3>
                     <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-100 text-[#1D61E0]">
                       {formData.electionType.replace("_", " ")}
                     </span>
                   </div>
                   <p className="text-xs text-slate-600 dark:text-[#94A3B8]">
-                    Fields dynamically adapt to the selected election level.
+                    {ui("Fields dynamically adapt to the selected election level.")}
                   </p>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-bold text-slate-700 dark:text-white mb-1">
-                      State / Union Territory *
+                      {ui("State / Union Territory *")}
                     </label>
                     <input
                       type="text"
@@ -881,7 +863,7 @@ export default function NewCandidateWizardPage() {
 
                   <div>
                     <label className="block text-xs font-bold text-slate-700 dark:text-white mb-1">
-                      Administrative District *
+                      {ui("Administrative District *")}
                     </label>
                     <input
                       type="text"
@@ -896,7 +878,7 @@ export default function NewCandidateWizardPage() {
                     <>
                       <div>
                         <label className="block text-xs font-bold text-slate-700 dark:text-white mb-1">
-                          AC Number (Assembly Constituency) *
+                          {ui("AC Number (Assembly Constituency) *")}
                         </label>
                         <input
                           type="text"
@@ -908,13 +890,13 @@ export default function NewCandidateWizardPage() {
                       </div>
                       <div>
                         <label className="block text-xs font-bold text-slate-700 dark:text-white mb-1">
-                          AC Name (English & Marathi) *
+                          {ui("AC Name (English & Marathi) *")}
                         </label>
                         <input
                           type="text"
                           value={formData.acName}
                           onChange={(e) => updateField("acName", e.target.value)}
-                          placeholder="Pune Cantonment (à¤ªà¥à¤£à¥‡ à¤›à¤¾à¤µà¤£à¥€)"
+                          placeholder={ui("Pune Cantonment (à¤ªà¥à¤£à¥‡ à¤›à¤¾à¤µà¤£à¥€)")}
                           className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC]"
                         />
                       </div>
@@ -925,7 +907,7 @@ export default function NewCandidateWizardPage() {
                     <>
                       <div>
                         <label className="block text-xs font-bold text-slate-700 dark:text-white mb-1">
-                          PC Number (Parliamentary Constituency) *
+                          {ui("PC Number (Parliamentary Constituency) *")}
                         </label>
                         <input
                           type="text"
@@ -937,13 +919,13 @@ export default function NewCandidateWizardPage() {
                       </div>
                       <div>
                         <label className="block text-xs font-bold text-slate-700 dark:text-white mb-1">
-                          PC Name *
+                          {ui("PC Name *")}
                         </label>
                         <input
                           type="text"
                           value={formData.pcName}
                           onChange={(e) => updateField("pcName", e.target.value)}
-                          placeholder="Pune"
+                          placeholder={ui("Pune")}
                           className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC]"
                         />
                       </div>
@@ -954,25 +936,25 @@ export default function NewCandidateWizardPage() {
                     <>
                       <div>
                         <label className="block text-xs font-bold text-slate-700 dark:text-white mb-1">
-                          Municipal Corporation Name *
+                          {ui("Municipal Corporation Name *")}
                         </label>
                         <input
                           type="text"
                           value={formData.corporationName}
                           onChange={(e) => updateField("corporationName", e.target.value)}
-                          placeholder="Pune Municipal Corporation (PMC)"
+                          placeholder={ui("Pune Municipal Corporation (PMC)")}
                           className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC]"
                         />
                       </div>
                       <div>
                         <label className="block text-xs font-bold text-slate-700 dark:text-white mb-1">
-                          Ward / Prabhag Number & Name *
+                          {ui("Ward / Prabhag Number & Name *")}
                         </label>
                         <input
                           type="text"
                           value={formData.wardNumber}
                           onChange={(e) => updateField("wardNumber", e.target.value)}
-                          placeholder="Ward No. 12 (Kothrud Depot)"
+                          placeholder={ui("Ward No. 12 (Kothrud Depot)")}
                           className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC]"
                         />
                       </div>
@@ -983,25 +965,25 @@ export default function NewCandidateWizardPage() {
                     <>
                       <div>
                         <label className="block text-xs font-bold text-slate-700 dark:text-white mb-1">
-                          Zilla Parishad Body *
+                          {ui("Zilla Parishad Body *")}
                         </label>
                         <input
                           type="text"
                           value={formData.zpName}
                           onChange={(e) => updateField("zpName", e.target.value)}
-                          placeholder="Pune ZP"
+                          placeholder={ui("Pune ZP")}
                           className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC]"
                         />
                       </div>
                       <div>
                         <label className="block text-xs font-bold text-slate-700 dark:text-white mb-1">
-                          Gat / Gan Electoral Circle *
+                          {ui("Gat / Gan Electoral Circle *")}
                         </label>
                         <input
                           type="text"
                           value={formData.gatName}
                           onChange={(e) => updateField("gatName", e.target.value)}
-                          placeholder="Haveli Gan"
+                          placeholder={ui("Haveli Gan")}
                           className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC]"
                         />
                       </div>
@@ -1018,51 +1000,51 @@ export default function NewCandidateWizardPage() {
                       </div>
                       <div>
                         <h4 className="text-xs font-bold text-slate-900 dark:text-[#F8FAFC] flex items-center gap-2">
-                          Structured Election Data Segregation
+                          {ui("Structured Election Data Segregation")}
                         </h4>
                         <p className="text-[11px] text-slate-600 dark:text-[#94A3B8]">
-                          Enforce strict data isolation boundaries to partition voter rolls by booth number, constituency, and campaign roles.
+                          {ui("Enforce strict data isolation boundaries to partition voter rolls by booth number, constituency, and campaign roles.")}
                         </p>
                       </div>
                     </div>
                     <span className="self-start sm:self-auto inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 shrink-0">
                       <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                      ENFORCED (Zero Cross-Leakage)
+                      {ui("ENFORCED (Zero Cross-Leakage)")}
                     </span>
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-xs font-bold text-slate-700 dark:text-white mb-1">
-                        Constituency Data Partition Key *
+                        {ui("Constituency Data Partition Key *")}
                       </label>
                       <input
                         type="text"
                         value={formData.constituencyPartitionKey}
                         onChange={(e) => updateField("constituencyPartitionKey", e.target.value)}
-                        placeholder="e.g. MH-AC214-KOTHRUD"
+                        placeholder={ui("e.g. MH-AC214-KOTHRUD")}
                         className="w-full px-3.5 py-2 text-xs font-mono font-bold rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-[#1D61E0] dark:text-blue-400 uppercase"
                       />
                       <span className="text-[10px] text-slate-500 mt-1 block">
-                        Unique database partition key mapping this candidate's voter records.
+                        {ui("Unique database partition key mapping this candidate's voter records.")}
                       </span>
                     </div>
 
                     <div>
                       <label className="block text-xs font-bold text-slate-700 dark:text-white mb-1">
-                        Data Partitioning Strategy *
+                        {ui("Data Partitioning Strategy *")}
                       </label>
                       <select
                         value={formData.partitionStrategy}
                         onChange={(e) => updateField("partitionStrategy", e.target.value)}
                         className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC]"
                       >
-                        <option value="FULL_CONSTITUENCY">Full Assembly / Constituency Electoral Roll</option>
-                        <option value="CLUSTERED_BY_WARD">Clustered by Ward / Prabhag Boundaries</option>
-                        <option value="PRABHAAG_SEGMENTED">Prabhaag Segmented Micro-Boundaries</option>
+                        <option value="FULL_CONSTITUENCY">{ui("Full Assembly / Constituency Electoral Roll")}</option>
+                        <option value="CLUSTERED_BY_WARD">{ui("Clustered by Ward / Prabhag Boundaries")}</option>
+                        <option value="PRABHAAG_SEGMENTED">{ui("Prabhaag Segmented Micro-Boundaries")}</option>
                       </select>
                       <span className="text-[10px] text-slate-500 mt-1 block">
-                        Controls how voter clusters and polling booths are segmented across teams.
+                        {ui("Controls how voter clusters and polling booths are segmented across teams.")}
                       </span>
                     </div>
 
@@ -1070,16 +1052,16 @@ export default function NewCandidateWizardPage() {
                     <div className="md:col-span-2 p-3.5 rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50/50 dark:bg-[#0B101A] space-y-3">
                       <div className="flex items-center justify-between">
                         <label className="text-xs font-bold text-slate-800 dark:text-white">
-                          Polling Booth Number Partitioning Range
+                          {ui("Polling Booth Number Partitioning Range")}
                         </label>
                         <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/60 text-[#1D61E0]">
-                          {Math.max(1, formData.boothEnd - formData.boothStart + 1)} Booths Assigned
+                          {Math.max(1, formData.boothEnd - formData.boothStart + 1)} {ui("Booths Assigned")}
                         </span>
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <div>
                           <span className="text-[11px] text-slate-600 dark:text-[#94A3B8] block mb-1">
-                            Start Booth #
+                            {ui("Start Booth #")}
                           </span>
                           <input
                             type="number"
@@ -1091,7 +1073,7 @@ export default function NewCandidateWizardPage() {
                         </div>
                         <div>
                           <span className="text-[11px] text-slate-600 dark:text-[#94A3B8] block mb-1">
-                            End Booth #
+                            {ui("End Booth #")}
                           </span>
                           <input
                             type="number"
@@ -1103,7 +1085,7 @@ export default function NewCandidateWizardPage() {
                         </div>
                         <div>
                           <span className="text-[11px] text-slate-600 dark:text-[#94A3B8] block mb-1">
-                            Maximum Voter Roll Cap
+                            {ui("Maximum Voter Roll Cap")}
                           </span>
                           <input
                             type="number"
@@ -1119,7 +1101,7 @@ export default function NewCandidateWizardPage() {
                     {/* Specific Campaign Data Criteria Tags */}
                     <div className="md:col-span-2 space-y-2">
                       <label className="block text-xs font-bold text-slate-700 dark:text-white">
-                        Campaign Data Partitioning Criteria (Select Applied Segments)
+                        {ui("Campaign Data Partitioning Criteria (Select Applied Segments)")}
                       </label>
                       <div className="flex flex-wrap gap-2">
                         {[
@@ -1153,13 +1135,13 @@ export default function NewCandidateWizardPage() {
                               }`}
                             >
                               {isSelected ? <Check className="w-3.5 h-3.5" /> : null}
-                              <span>{criterion}</span>
+                              <span>{ui(criterion)}</span>
                             </button>
                           );
                         })}
                       </div>
                       <p className="text-[10px] text-slate-500">
-                        Segmented campaign access ensures karyakartas only see voter chits and phone directories within their designated wing.
+                        {ui("Segmented campaign access ensures karyakartas only see voter chits and phone directories within their designated wing.")}
                       </p>
                     </div>
                   </div>
@@ -1176,10 +1158,10 @@ export default function NewCandidateWizardPage() {
                   </div>
                   <div>
                     <h3 className="text-base font-bold text-slate-900 dark:text-[#F8FAFC]">
-                      Step 6: White-label Application Setup
+                      {ui("Step 6: White-label Application Setup")}
                     </h3>
                     <p className="text-xs text-slate-600 dark:text-[#94A3B8]">
-                      Configure candidate branding, communication endpoints, official imagery, and APK compilation settings.
+                      {ui("Configure candidate branding, communication endpoints, official imagery, and APK compilation settings.")}
                     </p>
                   </div>
                 </div>
@@ -1188,23 +1170,23 @@ export default function NewCandidateWizardPage() {
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div>
                     <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200 mb-1.5">
-                      Branded Application Title
+                      {ui("Branded Application Title")}
                     </label>
                     <input
                       type="text"
                       value={formData.appName}
                       onChange={(e) => updateField("appName", e.target.value)}
-                      placeholder="r Connect"
+                      placeholder={ui("r Connect")}
                       className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC] focus:outline-none focus:ring-2 focus:ring-[#1D61E0]"
                     />
                     <span className="text-[10.5px] text-slate-500 dark:text-[#94A3B8] mt-1 block">
-                      Displayed in mobile app header and APK manifest.
+                      {ui("Displayed in mobile app header and APK manifest.")}
                     </span>
                   </div>
 
                   <div>
                     <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200 mb-1.5">
-                      Facebook Link
+                      {ui("Facebook Link")}
                     </label>
                     <input
                       type="url"
@@ -1217,7 +1199,7 @@ export default function NewCandidateWizardPage() {
 
                   <div>
                     <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200 mb-1.5">
-                      Instagram Link
+                      {ui("Instagram Link")}
                     </label>
                     <input
                       type="url"
@@ -1230,7 +1212,7 @@ export default function NewCandidateWizardPage() {
 
                   <div className="md:col-span-1">
                     <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200 mb-1.5">
-                      Candidate Support No.
+                      {ui("Candidate Support No.")}
                     </label>
                     <input
                       type="tel"
@@ -1240,7 +1222,7 @@ export default function NewCandidateWizardPage() {
                       className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC] focus:outline-none focus:ring-2 focus:ring-[#1D61E0]"
                     />
                     <span className="text-[10.5px] text-slate-500 dark:text-[#94A3B8] mt-1 block">
-                      Helpline number for voter support and candidate inquiries.
+                      {ui("Helpline number for voter support and candidate inquiries.")}
                     </span>
                   </div>
                 </div>
@@ -1248,13 +1230,13 @@ export default function NewCandidateWizardPage() {
                 {/* Branded Media Assets (4-Slot Upload Section) */}
                 <div className="pt-2 border-t border-slate-100 dark:border-[#29364A] space-y-3">
                   <div className="text-xs font-bold text-slate-800 dark:text-[#F8FAFC]">
-                    Upload Images
+                    {ui("Upload Images")}
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                     {BRANDING_IMAGE_SLOTS.map((slot) => {
                       const fileName = brandingFileNames[slot.key];
-                      const previewUrl = brandingPreviews[slot.key] || formData[slot.key];
+                      const previewUrl = images.previews[slot.key] || imageSource(formData[slot.key] || "");
                       const uploadErr = brandingUploadErrors[slot.key];
                       const isUploading = Boolean(brandingUploading[slot.key]);
 
@@ -1265,10 +1247,10 @@ export default function NewCandidateWizardPage() {
                         >
                           <div>
                             <div className="text-xs font-bold text-slate-900 dark:text-[#F8FAFC]">
-                              {slot.label}
+                              {ui(slot.label)}
                             </div>
                             <div className="text-[10.5px] text-slate-500 dark:text-[#94A3B8]">
-                              {slot.dimensionHint}
+                              {ui(slot.dimensionHint)}
                             </div>
                           </div>
 
@@ -1277,7 +1259,7 @@ export default function NewCandidateWizardPage() {
                               {isUploading ? (
                                 <Loader2 className="w-3 h-3 animate-spin" />
                               ) : null}
-                              <span>Choose File</span>
+                              <span>{ui("Choose File")}</span>
                               <input
                                 type="file"
                                 accept="image/png,image/jpeg,image/webp"
@@ -1290,7 +1272,7 @@ export default function NewCandidateWizardPage() {
                             </label>
                             <span
                               className="text-[11px] text-slate-600 dark:text-[#94A3B8] truncate flex-1"
-                              title={fileName || "No file chosen"}
+                              title={fileName || ui("No file chosen")}
                             >
                               {fileName || (previewUrl ? "Uploaded" : "No file chosen")}
                             </span>
@@ -1349,7 +1331,7 @@ export default function NewCandidateWizardPage() {
                           className="w-4 h-4 rounded border-slate-300 text-[#1D61E0] focus:ring-[#1D61E0] cursor-pointer"
                         />
                         <span className="text-xs font-semibold text-slate-800 dark:text-[#F8FAFC]">
-                          {cap.label}
+                          {ui(cap.label)}
                         </span>
                       </label>
                     ))}
@@ -1364,14 +1346,14 @@ export default function NewCandidateWizardPage() {
                 <div className="border-b border-slate-100 dark:border-[#29364A] pb-3">
                   <div className="flex items-center gap-2">
                     <h3 className="text-base font-bold text-slate-900 dark:text-[#F8FAFC]">
-                      Step 7: Subscription Package Request
+                      {ui("Step 7: Subscription Package Request")}
                     </h3>
                     <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
-                      Request Mode Only
+                      {ui("Request Mode Only")}
                     </span>
                   </div>
                   <p className="text-xs text-slate-600 dark:text-[#94A3B8]">
-                    Select official subscription tier according to central price book. Super Admin verifies and activates.
+                    {ui("Select official subscription tier according to central price book. Super Admin verifies and activates.")}
                   </p>
                 </div>
 
@@ -1380,7 +1362,7 @@ export default function NewCandidateWizardPage() {
                   <div className="flex items-center gap-2">
                     <Vote className="w-4 h-4 text-[#1D61E0]" />
                     <span className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
-                      1. Election Module Plans (Validity: Election End Date + 15 Days Grace Period)
+                      {ui("1. Election Module Plans (Validity: Election End Date + 15 Days Grace Period)")}
                     </span>
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1420,18 +1402,18 @@ export default function NewCandidateWizardPage() {
                         }`}
                       >
                         <div className="flex justify-between items-center mb-1">
-                          <span className="text-xs font-bold">{tier.name}</span>
+                          <span className="text-xs font-bold">{ui(tier.name)}</span>
                           <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-100 text-[#1D61E0]">
-                            {tier.tag}
+                            {ui(tier.tag)}
                           </span>
                         </div>
                         <div className="text-xl font-extrabold tracking-tight text-blue-600 dark:text-[#38BDF8]">{tier.price}</div>
                         <div className="text-[10px] text-slate-500 mt-0.5 flex items-center gap-1">
                           <Calendar className="w-3 h-3 text-[#1D61E0]" />
-                          <span>{tier.validity}</span>
+                          <span>{ui(tier.validity)}</span>
                         </div>
                         <p className="text-[11px] text-slate-600 dark:text-[#94A3B8] mt-2">
-                          {tier.desc}
+                          {ui(tier.desc)}
                         </p>
                       </button>
                     ))}
@@ -1443,7 +1425,7 @@ export default function NewCandidateWizardPage() {
                   <div className="flex items-center gap-2">
                     <Building2 className="w-4 h-4 text-purple-600 dark:text-purple-400" />
                     <span className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
-                      2. Office Module Plans (Continuous Office & Grievance Governance)
+                      {ui("2. Office Module Plans (Continuous Office & Grievance Governance)")}
                     </span>
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -1497,17 +1479,17 @@ export default function NewCandidateWizardPage() {
                         }`}
                       >
                         <div className="flex justify-between items-center mb-1">
-                          <span className="text-[11px] font-bold truncate">{tier.name}</span>
+                          <span className="text-[11px] font-bold truncate">{ui(tier.name)}</span>
                           {tier.hasAi && (
                             <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-purple-100 text-purple-700">
-                              AI
+                              {ui("AI")}
                             </span>
                           )}
                         </div>
                         <div className="text-lg font-extrabold tracking-tight text-purple-600 dark:text-purple-400">
                           {tier.price}
                         </div>
-                        <div className="text-[10px] text-slate-500 mt-0.5">{tier.validity}</div>
+                        <div className="text-[10px] text-slate-500 mt-0.5">{ui(tier.validity)}</div>
                       </button>
                     ))}
                   </div>
@@ -1518,7 +1500,7 @@ export default function NewCandidateWizardPage() {
                   <div className="flex items-center gap-2">
                     <ShieldCheck className="w-4 h-4 text-amber-600 dark:text-amber-400" />
                     <span className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
-                      3. Evaluation Sandbox
+                      {ui("3. Evaluation Sandbox")}
                     </span>
                   </div>
                   <div>
@@ -1538,18 +1520,18 @@ export default function NewCandidateWizardPage() {
                     >
                       <div>
                         <div className="flex items-center gap-2">
-                          <span className="text-xs font-bold">Trial Demo (5 Days)</span>
+                          <span className="text-xs font-bold">{ui("Trial Demo (5 Days)")}</span>
                           <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">
-                            Pitch Sandbox
+                            {ui("Pitch Sandbox")}
                           </span>
                         </div>
                         <p className="text-[11px] text-slate-600 dark:text-[#94A3B8] mt-0.5">
-                          5-day evaluation sandbox with sample 1,000 verified voter records and watermarked slips.
+                          {ui("5-day evaluation sandbox with sample 1,000 verified voter records and watermarked slips.")}
                         </p>
                       </div>
                       <div className="text-right shrink-0">
                         <div className="text-lg font-extrabold tracking-tight text-amber-600 dark:text-amber-400">₹0</div>
-                        <div className="text-[10px] text-slate-500">Free 5 Days</div>
+                        <div className="text-[10px] text-slate-500">{ui("Free 5 Days")}</div>
                       </div>
                     </button>
                   </div>
@@ -1558,7 +1540,7 @@ export default function NewCandidateWizardPage() {
                 <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2.5">
                   <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                   <div>
-                    <span className="font-bold">Distributor Access Restriction:</span> Distributors cannot directly activate commercial paid plans or issue receipts. This request is transmitted to Super Admin billing for verification.
+                    <span className="font-bold">{ui("Distributor Access Restriction:")}</span> {ui("Distributors cannot directly activate commercial paid plans or issue receipts. This request is transmitted to Super Admin billing for verification.")}
                   </div>
                 </div>
               </div>
@@ -1569,10 +1551,10 @@ export default function NewCandidateWizardPage() {
               <div className="space-y-4">
                 <div className="border-b border-slate-100 dark:border-[#29364A] pb-3">
                   <h3 className="text-base font-bold text-slate-900 dark:text-[#F8FAFC]">
-                    Step 8: Feature Entitlements &amp; Permissions
+                    {ui("Step 8: Feature Entitlements & Permissions")}
                   </h3>
                   <p className="text-xs text-slate-600 dark:text-[#94A3B8]">
-                    Configure candidate feature entitlements (AI Mode, Strategy, Field Map, Office &amp; Reports) and Karyakarta-specific portal access.
+                    {ui("Configure candidate feature entitlements (AI Mode, Strategy, Field Map, Office & Reports) and Karyakarta-specific portal access.")}
                   </p>
                 </div>
 
@@ -1594,112 +1576,112 @@ export default function NewCandidateWizardPage() {
               <div className="space-y-4">
                 <div className="border-b border-slate-100 dark:border-[#29364A] pb-3">
                   <h3 className="text-base font-bold text-slate-900 dark:text-[#F8FAFC]">
-                    Step 9: Comprehensive Review & Confirmation
+                    {ui("Step 9: Comprehensive Review & Confirmation")}
                   </h3>
                   <p className="text-xs text-slate-600 dark:text-[#94A3B8]">
-                    Verify all candidate parameters before generating the official onboarding record.
+                    {ui("Verify all candidate parameters before generating the official onboarding record.")}
                   </p>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
                   <div className="p-3.5 rounded-xl border border-slate-200 dark:border-[#29364A] space-y-2">
                     <div className="flex justify-between items-center font-bold text-slate-900 dark:text-[#F8FAFC] pb-1 border-b border-slate-100 dark:border-[#29364A]">
-                      <span>Candidate Identity</span>
+                      <span>{ui("Candidate Identity")}</span>
                       <button
                         onClick={() => setCurrentStep(2)}
                         className="text-[10px] text-[#1D61E0] hover:underline"
                       >
-                        Edit
+                        {ui("Edit")}
                       </button>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-600 dark:text-[#94A3B8]">Name:</span>
-                      <span className="font-bold">{formData.candidateName || "Not specified"}</span>
+                      <span className="text-slate-600 dark:text-[#94A3B8]">{ui("Name:")}</span>
+                      <span className="font-bold">{formData.candidateName || ui("Not specified")}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-600 dark:text-[#94A3B8]">Marathi:</span>
-                      <span>{formData.candidateMarathiName || "Not specified"}</span>
+                      <span className="text-slate-600 dark:text-[#94A3B8]">{ui("Marathi:")}</span>
+                      <span>{formData.candidateMarathiName || ui("Not specified")}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-600 dark:text-[#94A3B8]">Mobile:</span>
-                      <span className="font-mono">{formData.mobile || "Not specified"}</span>
+                      <span className="text-slate-600 dark:text-[#94A3B8]">{ui("Mobile:")}</span>
+                      <span className="font-mono">{formData.mobile || ui("Not specified")}</span>
                     </div>
                   </div>
 
                   <div className="p-3.5 rounded-xl border border-slate-200 dark:border-[#29364A] space-y-2">
                     <div className="flex justify-between items-center font-bold text-slate-900 dark:text-[#F8FAFC] pb-1 border-b border-slate-100 dark:border-[#29364A]">
-                      <span>Electoral Geography</span>
+                      <span>{ui("Electoral Geography")}</span>
                       <button
                         onClick={() => setCurrentStep(5)}
                         className="text-[10px] text-[#1D61E0] hover:underline"
                       >
-                        Edit
+                        {ui("Edit")}
                       </button>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-600 dark:text-[#94A3B8]">Election:</span>
+                      <span className="text-slate-600 dark:text-[#94A3B8]">{ui("Election:")}</span>
                       <span className="font-bold">{formData.electionType}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-600 dark:text-[#94A3B8]">Constituency:</span>
+                      <span className="text-slate-600 dark:text-[#94A3B8]">{ui("Constituency:")}</span>
                       <span>{formData.acName || formData.pcName || formData.wardNumber}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-600 dark:text-[#94A3B8]">District:</span>
+                      <span className="text-slate-600 dark:text-[#94A3B8]">{ui("District:")}</span>
                       <span>{formData.district}</span>
                     </div>
                   </div>
 
                   <div className="p-3.5 rounded-xl border border-slate-200 dark:border-[#29364A] space-y-2">
                     <div className="flex justify-between items-center font-bold text-slate-900 dark:text-[#F8FAFC] pb-1 border-b border-slate-100 dark:border-[#29364A]">
-                      <span>Subscription & Plan</span>
+                      <span>{ui("Subscription & Plan")}</span>
                       <button
                         type="button"
                         onClick={() => handleGoToStep(7)}
                         className="text-[10px] text-[#1D61E0] hover:underline"
                       >
-                        Edit
+                        {ui("Edit")}
                       </button>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-600 dark:text-[#94A3B8]">Package:</span>
+                      <span className="text-slate-600 dark:text-[#94A3B8]">{ui("Package:")}</span>
                       <span className="font-bold text-[#1D61E0]">{formData.requestedPlanTier || formData.requestedPlan}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-600 dark:text-[#94A3B8]">Validity:</span>
+                      <span className="text-slate-600 dark:text-[#94A3B8]">{ui("Validity:")}</span>
                       <span className="font-medium text-slate-700 dark:text-[#94A3B8]">{formData.requestedDuration}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-600 dark:text-[#94A3B8]">Est. Super Admin Quote:</span>
+                      <span className="text-slate-600 dark:text-[#94A3B8]">{ui("Est. Super Admin Quote:")}</span>
                       <span className="font-bold">{formData.estimatedPrice}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-600 dark:text-[#94A3B8]">Account Type:</span>
+                      <span className="text-slate-600 dark:text-[#94A3B8]">{ui("Account Type:")}</span>
                       <span className="font-bold">{formData.accountType}</span>
                     </div>
                   </div>
 
                   <div className="p-3.5 rounded-xl border border-slate-200 dark:border-[#29364A] space-y-2">
                     <div className="flex justify-between items-center font-bold text-slate-900 dark:text-[#F8FAFC] pb-1 border-b border-slate-100 dark:border-[#29364A]">
-                      <span>White-label Application</span>
+                      <span>{ui("White-label Application")}</span>
                       <button
                         type="button"
                         onClick={() => handleGoToStep(6)}
                         className="text-[10px] text-[#1D61E0] hover:underline"
                       >
-                        Edit
+                        {ui("Edit")}
                       </button>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-600 dark:text-[#94A3B8]">App Title:</span>
-                      <span className="font-bold">{formData.appName || "Default"}</span>
+                      <span className="text-slate-600 dark:text-[#94A3B8]">{ui("App Title:")}</span>
+                      <span className="font-bold">{formData.appName || ui("Default")}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-600 dark:text-[#94A3B8]">Support No.:</span>
-                      <span className="font-mono">{formData.candidateSupportNo || "Not specified"}</span>
+                      <span className="text-slate-600 dark:text-[#94A3B8]">{ui("Support No.:")}</span>
+                      <span className="font-mono">{formData.candidateSupportNo || ui("Not specified")}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-600 dark:text-[#94A3B8]">Assets Uploaded:</span>
+                      <span className="text-slate-600 dark:text-[#94A3B8]">{ui("Assets Uploaded:")}</span>
                       <span className="font-semibold">
                         {[
                           formData.splashScreenUrl,
@@ -1707,7 +1689,7 @@ export default function NewCandidateWizardPage() {
                           formData.whatsappSplashUrl,
                           formData.printerSplashBwUrl,
                         ].filter(Boolean).length}{" "}
-                        of 4
+                        {ui("of 4")}
                       </span>
                     </div>
                   </div>
@@ -1717,36 +1699,36 @@ export default function NewCandidateWizardPage() {
                     <div className="flex justify-between items-center font-bold text-slate-900 dark:text-[#F8FAFC] pb-1 border-b border-slate-100 dark:border-[#29364A]">
                       <span className="flex items-center gap-1.5">
                         <Database className="w-3.5 h-3.5 text-[#1D61E0]" />
-                        <span>Election Data Segregation & Boundaries</span>
+                        <span>{ui("Election Data Segregation & Boundaries")}</span>
                       </span>
                       <button
                         onClick={() => setCurrentStep(5)}
                         className="text-[10px] text-[#1D61E0] hover:underline"
                       >
-                        Edit
+                        {ui("Edit")}
                       </button>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                       <div>
-                        <span className="text-slate-600 dark:text-[#94A3B8] block">Partition Key:</span>
+                        <span className="text-slate-600 dark:text-[#94A3B8] block">{ui("Partition Key:")}</span>
                         <span className="font-mono font-bold text-[#1D61E0]">{formData.constituencyPartitionKey}</span>
                       </div>
                       <div>
-                        <span className="text-slate-600 dark:text-[#94A3B8] block">Assigned Booth Range:</span>
+                        <span className="text-slate-600 dark:text-[#94A3B8] block">{ui("Assigned Booth Range:")}</span>
                         <span className="font-bold">
-                          Booth #{formData.boothStart} – #{formData.boothEnd} ({formData.boothEnd - formData.boothStart + 1} Booths)
+                          {ui("Booth #")}{formData.boothStart} – #{formData.boothEnd} ({formData.boothEnd - formData.boothStart + 1} {ui("Booths)")}
                         </span>
                       </div>
                       <div>
-                        <span className="text-slate-600 dark:text-[#94A3B8] block">Isolation Status:</span>
+                        <span className="text-slate-600 dark:text-[#94A3B8] block">{ui("Isolation Status:")}</span>
                         <span className="font-bold text-emerald-600 inline-flex items-center gap-1">
                           <ShieldCheck className="w-3.5 h-3.5" />
-                          ENFORCED
+                          {ui("ENFORCED")}
                         </span>
                       </div>
                     </div>
                     <div className="pt-1 flex flex-wrap gap-1.5">
-                      <span className="text-[10px] text-slate-500 font-medium">Applied Wings:</span>
+                      <span className="text-[10px] text-slate-500 font-medium">{ui("Applied Wings:")}</span>
                       {formData.campaignCriteria.map((c, i) => (
                         <span key={i} className="text-[10px] px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/60 text-[#1D61E0] font-medium">
                           {c}
@@ -1764,7 +1746,7 @@ export default function NewCandidateWizardPage() {
                     className="w-4 h-4 rounded text-[#1D61E0] focus:ring-[#1D61E0] mt-0.5"
                   />
                   <div className="text-xs text-slate-700 dark:text-[#94A3B8]">
-                    <span className="font-bold">Distributor Compliance Affirmation:</span> I certify that all candidate data provided adheres to election commission regulations and platform guidelines.
+                    <span className="font-bold">{ui("Distributor Compliance Affirmation:")}</span> {ui("I certify that all candidate data provided adheres to election commission regulations and platform guidelines.")}
                   </div>
                 </label>
               </div>
@@ -1791,11 +1773,11 @@ export default function NewCandidateWizardPage() {
               }`}
             >
               <ChevronLeft className="w-4 h-4" />
-              <span>Previous Step</span>
+              <span>{ui("Previous Step")}</span>
             </button>
 
             <div className="text-xs text-slate-600 dark:text-[#94A3B8] font-medium">
-              Step {currentStep} of {totalSteps}
+              {ui("Step")} {currentStep} {ui("of")} {totalSteps}
             </div>
 
             {submitError && <p role="alert" className="text-xs text-red-600">{submitError}</p>}
@@ -1805,7 +1787,7 @@ export default function NewCandidateWizardPage() {
                 onClick={handleNext}
                 className="flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs font-bold bg-[#1D61E0] hover:bg-blue-600 text-white shadow-premium-xs transition cursor-pointer"
               >
-                <span>Continue to Next Step</span>
+                <span>{ui("Continue to Next Step")}</span>
                 <ChevronRight className="w-4 h-4" />
               </button>
             ) : (
@@ -1820,11 +1802,11 @@ export default function NewCandidateWizardPage() {
                 }`}
               >
                 {isSubmitting ? (
-                  <span>Generating Onboarding Request...</span>
+                  <span>{ui("Generating Onboarding Request...")}</span>
                 ) : (
                   <>
                     <CheckCircle2 className="w-4 h-4" />
-                    <span>Generate Candidate Request</span>
+                    <span>{ui("Generate Candidate Request")}</span>
                   </>
                 )}
               </button>

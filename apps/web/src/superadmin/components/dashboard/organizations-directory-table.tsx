@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState } from "react";
 import { Search, Filter, MoreVertical, ChevronLeft, ChevronRight } from "lucide-react";
 import { useToast } from "../../context/toast-context";
@@ -64,6 +65,7 @@ const DEFAULT_ORGANIZATIONS: OrganizationRow[] = [
 ];
 
 export function OrganizationsDirectoryTable() {
+  const ui = useUiText("superadmin");
   const { toast } = useToast();
   const [searchFilter, setSearchFilter] = useState("");
   const [typeFilter, setTypeFilter] = useState("All Types");
@@ -87,15 +89,15 @@ export function OrganizationsDirectoryTable() {
   });
 
   const handleViewDetails = (orgName: string) => {
-    toast(`Opening command dossier for ${orgName}...`, "info");
+    toast(ui("Opening command dossier for") + " " + String(orgName) + "...", "info");
   };
 
   const handleManageLicenses = (orgName: string) => {
-    toast(`Opening active seats and license allocation for ${orgName}...`, "info");
+    toast(ui("Opening active seats and license allocation for") + " " + String(orgName) + "...", "info");
   };
 
   const handleApplyFilter = () => {
-    toast(`Filter applied: ${filteredOrgs.length} organizations matching criteria.`, "info");
+    toast(ui("Filter applied:") + " " + String(filteredOrgs.length) + " " + ui("organizations matching criteria."), "info");
   };
 
   return (
@@ -104,10 +106,10 @@ export function OrganizationsDirectoryTable() {
       <div className="p-4 sm:p-5 border-b border-[#F1F5F9] dark:border-[#0e3554] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div>
           <h2 className="text-[14.5px] sm:text-[15px] font-bold text-[#010627] dark:text-[#F5F6F6]">
-            Registered Organizations &amp; Campaign War Rooms
+            {ui("Registered Organizations & Campaign War Rooms")}
           </h2>
           <p className="text-[11px] text-[#717785] dark:text-[#94A3B8] font-normal mt-0.5">
-            Directory of candidate campaign secretariats, party war rooms, and civic units
+            {ui("Directory of candidate campaign secretariats, party war rooms, and civic units")}
           </p>
         </div>
 
@@ -119,7 +121,7 @@ export function OrganizationsDirectoryTable() {
               type="text"
               value={searchFilter}
               onChange={(e) => setSearchFilter(e.target.value)}
-              placeholder="Filter by name or ID..."
+              placeholder={ui("Filter by name or ID...")}
               className="pl-7 pr-2.5 py-1 rounded-md border border-[#ACB9D1] dark:border-[#0e3554] text-[11px] bg-white dark:bg-[#072439] text-[#010627] dark:text-[#F5F6F6] placeholder:text-[#717785] dark:placeholder:text-[#94A3B8] focus:outline-none focus:border-[#2087FE] focus:ring-1 focus:ring-[#2087FE]/20 w-40 sm:w-44 transition-all shadow-2xs"
             />
             <Search className="w-3 h-3 absolute left-2 top-2 text-[#717785] dark:text-[#94A3B8] pointer-events-none" />
@@ -131,10 +133,10 @@ export function OrganizationsDirectoryTable() {
             onChange={(e) => setTypeFilter(e.target.value)}
             className="py-1 pl-2 pr-6 rounded-md border border-[#ACB9D1] dark:border-[#0e3554] text-[11px] bg-white dark:bg-[#072439] text-[#010627] dark:text-[#F5F6F6] focus:outline-none focus:border-[#2087FE] cursor-pointer shadow-2xs"
           >
-            <option value="All Types">All Types</option>
-            <option value="Vidhan Sabha">Assembly (Vidhan Sabha)</option>
-            <option value="Lok Sabha">Parliamentary (Lok Sabha)</option>
-            <option value="Municipal">Civic / Municipal Body</option>
+            <option value="All Types">{ui("All Types")}</option>
+            <option value="Vidhan Sabha">{ui("Assembly (Vidhan Sabha)")}</option>
+            <option value="Lok Sabha">{ui("Parliamentary (Lok Sabha)")}</option>
+            <option value="Municipal">{ui("Civic / Municipal Body")}</option>
           </select>
 
           {/* Status Dropdown */}
@@ -143,10 +145,10 @@ export function OrganizationsDirectoryTable() {
             onChange={(e) => setStatusFilter(e.target.value)}
             className="py-1 pl-2 pr-6 rounded-md border border-[#ACB9D1] dark:border-[#0e3554] text-[11px] bg-white dark:bg-[#072439] text-[#010627] dark:text-[#F5F6F6] focus:outline-none focus:border-[#2087FE] cursor-pointer shadow-2xs"
           >
-            <option value="All Statuses">All Statuses</option>
-            <option value="Active">Active</option>
-            <option value="Trial">Trial</option>
-            <option value="Pending Clearance">Pending Clearance</option>
+            <option value="All Statuses">{ui("All Statuses")}</option>
+            <option value="Active">{ui("Active")}</option>
+            <option value="Trial">{ui("Trial")}</option>
+            <option value="Pending Clearance">{ui("Pending Clearance")}</option>
           </select>
 
           {/* Filter Button */}
@@ -156,7 +158,7 @@ export function OrganizationsDirectoryTable() {
             className="flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#ACB9D1] dark:border-[#0e3554] bg-white dark:bg-[#072439] hover:bg-[#2087FE] hover:text-white hover:border-[#2087FE] dark:hover:bg-[#0D79FD] text-[#010627] dark:text-[#F5F6F6] text-[11px] font-semibold shadow-2xs transition-all active:scale-95 cursor-pointer"
           >
             <Filter className="w-3 h-3" />
-            <span>Filter</span>
+            <span>{ui("Filter")}</span>
           </button>
         </div>
       </div>
@@ -167,19 +169,19 @@ export function OrganizationsDirectoryTable() {
           <thead>
             <tr className="bg-[#F3F8FD]/80 dark:bg-[#072439] border-b border-[#ACB9D1]/40 dark:border-[#0e3554] text-[10px] font-bold text-[#717785] dark:text-[#94A3B8] uppercase tracking-wider">
               <th className="py-2.5 px-4" scope="col">
-                Organization Name
+                {ui("Organization Name")}
               </th>
               <th className="py-2.5 px-3" scope="col">
-                Type
+                {ui("Type")}
               </th>
               <th className="py-2.5 px-3" scope="col">
-                Status
+                {ui("Status")}
               </th>
               <th className="py-2.5 px-3" scope="col">
-                Created
+                {ui("Created")}
               </th>
               <th className="py-2.5 px-4 text-right" scope="col">
-                Actions
+                {ui("Actions")}
               </th>
             </tr>
           </thead>
@@ -216,7 +218,7 @@ export function OrganizationsDirectoryTable() {
                           {org.name}
                         </div>
                         <div className="text-[10px] text-[#717785] dark:text-[#94A3B8] font-mono">
-                          ID: {org.code} &bull; {org.nodes} Booth Nodes
+                          {ui("ID:")} {org.code} {ui("•")} {org.nodes} {ui("Booth Nodes")}
                         </div>
                       </div>
                     </div>
@@ -256,20 +258,20 @@ export function OrganizationsDirectoryTable() {
                         onClick={() => handleViewDetails(org.name)}
                         className="px-2 py-0.5 rounded text-[11px] font-semibold text-[#2087FE] dark:text-[#0D79FD] hover:bg-[#E0EDFE] dark:hover:bg-[#072439] transition-colors cursor-pointer"
                       >
-                        View Details
+                        {ui("View Details")}
                       </button>
                       <button
                         type="button"
                         onClick={() => handleManageLicenses(org.name)}
                         className="px-2 py-0.5 rounded text-[11px] font-semibold text-[#717785] dark:text-[#94A3B8] hover:text-[#010627] hover:bg-[#E0EDFE] dark:hover:bg-[#072439] transition-colors cursor-pointer"
                       >
-                        Manage
+                        {ui("Manage")}
                       </button>
                       <button
                         type="button"
-                        onClick={() => toast(`Options for ${org.name}`, "info")}
+                        onClick={() => toast(ui("Options for") + " " + String(org.name), "info")}
                         className="p-1 rounded text-[#717785] dark:text-[#94A3B8] hover:text-[#010627] dark:hover:text-[#F5F6F6] hover:bg-[#E0EDFE] dark:hover:bg-[#072439] transition-colors cursor-pointer"
-                        title="Options"
+                        title={ui("Options")}
                       >
                         <MoreVertical className="w-3.5 h-3.5" />
                       </button>
@@ -285,13 +287,13 @@ export function OrganizationsDirectoryTable() {
       {/* Pagination Footer */}
       <div className="p-2.5 px-4 bg-[#F3F8FD]/60 dark:bg-[#072439]/60 border-t border-[#ACB9D1]/40 dark:border-[#0e3554] flex items-center justify-between text-[11px] text-[#717785] dark:text-[#94A3B8]">
         <span>
-          Showing <strong className="text-[#010627] dark:text-[#F5F6F6]">1 to {filteredOrgs.length}</strong> of 128 organizations
+          {ui("Showing")} <strong className="text-[#010627] dark:text-[#F5F6F6]">{ui("1 to")} {filteredOrgs.length}</strong> {ui("of 128 organizations")}
         </span>
         <div className="flex items-center gap-1">
           <button
             type="button"
             className="p-1 rounded border border-[#ACB9D1] dark:border-[#0e3554] text-[#717785] dark:text-[#94A3B8] hover:text-[#010627] dark:hover:text-[#F5F6F6] hover:bg-white dark:hover:bg-[#062237] transition-all active:scale-95 cursor-pointer"
-            title="Previous Page"
+            title={ui("Previous Page")}
           >
             <ChevronLeft className="w-3.5 h-3.5" />
           </button>
@@ -301,7 +303,7 @@ export function OrganizationsDirectoryTable() {
           <button
             type="button"
             className="p-1 rounded border border-[#ACB9D1] dark:border-[#0e3554] text-[#717785] dark:text-[#94A3B8] hover:text-[#010627] dark:hover:text-[#F5F6F6] hover:bg-white dark:hover:bg-[#062237] transition-all active:scale-95 cursor-pointer"
-            title="Next Page"
+            title={ui("Next Page")}
           >
             <ChevronRight className="w-3.5 h-3.5" />
           </button>

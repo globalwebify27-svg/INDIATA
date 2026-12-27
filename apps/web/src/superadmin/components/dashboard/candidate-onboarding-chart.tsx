@@ -1,9 +1,11 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState } from "react";
 import { TrendingUp, Users } from "lucide-react";
 
 export function CandidateOnboardingChart() {
+  const ui = useUiText("superadmin");
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
 
   const data = [
@@ -23,20 +25,20 @@ export function CandidateOnboardingChart() {
           <div>
             <div className="flex items-center gap-2">
               <h3 className="text-sm font-bold text-[#010627] dark:text-[#F5F6F6]">
-                Candidate Onboarding Velocity
+                {ui("Candidate Onboarding Velocity")}
               </h3>
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#B3EDD7] dark:bg-[#01C588]/15 text-[#010627] dark:text-[#01C588] border border-[#12CF94]/40 dark:border-[#01C588]/30">
-                <TrendingUp className="w-3 h-3 text-[#12CF94] dark:text-[#01C588]" /> +38% Q1 Run-Rate
+                <TrendingUp className="w-3 h-3 text-[#12CF94] dark:text-[#01C588]" /> {ui("+38% Q1 Run-Rate")}
               </span>
             </div>
             <p className="text-xs text-[#717785] dark:text-[#94A3B8] mt-0.5">
-              Cumulative production campaign tenants activated across assemblies
+              {ui("Cumulative production campaign tenants activated across assemblies")}
             </p>
           </div>
 
           <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#E0EDFE] dark:bg-[#072439] text-[#2087FE] dark:text-[#0D79FD] border border-[#ACB9D1] dark:border-[#0e3554] text-[11px] font-semibold">
             <Users className="w-3.5 h-3.5" />
-            <span>142 Total Candidates</span>
+            <span>{ui("142 Total Candidates")}</span>
           </div>
         </div>
 
@@ -60,8 +62,8 @@ export function CandidateOnboardingChart() {
                   {/* Floating Tooltip */}
                   {isHovered && (
                     <div className="absolute -top-12 z-20 px-2.5 py-1.5 rounded-lg bg-[#010627] dark:bg-[#072439] border border-transparent dark:border-[#0e3554] text-white dark:text-[#F5F6F6] text-[11px] font-medium shadow-xl pointer-events-none whitespace-nowrap animate-in fade-in zoom-in-95 duration-150">
-                      <div className="font-bold">{item.month}: {item.count} Candidates</div>
-                      <div className="text-[10px] text-slate-300 dark:text-[#94A3B8] font-mono">Quota: {item.quota}</div>
+                      <div className="font-bold">{ui(item.month)}: {item.count} {ui("Candidates")}</div>
+                      <div className="text-[10px] text-slate-300 dark:text-[#94A3B8] font-mono">{ui("Quota:")} {ui(item.quota)}</div>
                     </div>
                   )}
 
@@ -88,7 +90,7 @@ export function CandidateOnboardingChart() {
 
                   {/* Month Label */}
                   <span className="text-[10px] text-[#717785] dark:text-[#94A3B8] mt-2 font-medium tracking-tight">
-                    {item.month}
+                    {ui(item.month)}
                   </span>
                 </div>
               );
@@ -100,7 +102,7 @@ export function CandidateOnboardingChart() {
       {/* Footer Meta */}
       <div className="mt-3 text-right">
         <span className="text-[11px] text-[#717785] dark:text-[#94A3B8]">
-          Source: Verified multi-tenant database ledger &bull; Updated real-time
+          {ui("Source: Verified multi-tenant database ledger • Updated real-time")}
         </span>
       </div>
     </div>

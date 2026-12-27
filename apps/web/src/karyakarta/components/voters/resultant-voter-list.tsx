@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState, useMemo, useEffect } from "react";
 import {
   VoterRecord,
@@ -38,6 +39,8 @@ interface ResultantVoterListProps {
   onSelectionChange?: (selectedVoters: VoterRecord[]) => void;
   extraBatchActions?: (selectedVoters: VoterRecord[], clearSelection: () => void) => React.ReactNode;
   pageSizeDefault?: number;
+  server?: { page: number; limit: number; matches: number; setPage: (page: number) => void;
+    setLimit: (limit: number) => void; sort: (field: string, order: "asc" | "desc") => void };
   showBatchActions?: boolean;
 }
 
@@ -54,17 +57,24 @@ export function ResultantVoterList({
   onSelectionChange,
   extraBatchActions,
   pageSizeDefault = 10,
+  server,
   showBatchActions = true,
 }: ResultantVoterListProps) {
+  const ui = useUiText("karyakarta");
   const { t } = useKaryakartaLanguage();
 
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(pageSizeDefault);
+  const [localPage, setLocalPage] = useState(1);
+  const [localSize, setLocalSize] = useState(pageSizeDefault);
+  const currentPage = server?.page ?? localPage;
+  const pageSize = server?.limit ?? localSize;
+  const setCurrentPage = server?.setPage ?? setLocalPage;
+  const setPageSize = server?.setLimit ?? setLocalSize;
   const [sortBy, setSortBy] = useState<"name" | "epic" | "age" | "booth">("epic");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
 
   const handleSort = (field: "name" | "epic" | "age" | "booth") => {
+    server?.sort(field, sortBy === field && sortOrder === "asc" ? "desc" : "asc");
     if (sortBy === field) {
       setSortOrder((prev) => (prev === "asc" ? "desc" : "asc"));
     } else {
@@ -91,11 +101,13 @@ export function ResultantVoterList({
   }, [voters, sortBy, sortOrder]);
 
   // Paginated voters
-  const totalPages = Math.ceil(sortedVoters.length / pageSize) || 1;
+  const totalRecords = server?.matches ?? sortedVoters.length;
+  const totalPages = Math.ceil(totalRecords / pageSize) || 1;
   const paginatedVoters = useMemo(() => {
+    if (server) return voters;
     const start = (currentPage - 1) * pageSize;
     return sortedVoters.slice(start, start + pageSize);
-  }, [sortedVoters, currentPage, pageSize]);
+  }, [sortedVoters, currentPage, pageSize, server, voters]);
 
   // Selection handlers
   const isAllPageSelected =
@@ -199,7 +211,7 @@ export function ResultantVoterList({
             <span className="px-2 py-0.5 rounded bg-white/20 font-mono">
               {selectedIds.size}
             </span>
-            <span>Voters Selected for Batch Action</span>
+            <span>{ui("Voters Selected for Batch Action")}</span>
           </div>
 
           <div className="flex items-center gap-2 flex-wrap text-xs">
@@ -209,7 +221,7 @@ export function ResultantVoterList({
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white text-blue-900 font-bold hover:bg-blue-50 shadow-xs cursor-pointer transition-colors"
               >
                 <FileText className="w-3.5 h-3.5 text-blue-600" />
-                <span>Bulk Survey</span>
+                <span>{ui("Bulk Survey")}</span>
               </button>
             )}
 
@@ -219,7 +231,7 @@ export function ResultantVoterList({
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white text-blue-900 font-bold hover:bg-blue-50 shadow-xs cursor-pointer transition-colors"
               >
                 <Printer className="w-3.5 h-3.5 text-blue-600" />
-                <span>Print Slips ({selectedIds.size})</span>
+                <span>{ui("Print Slips (")}{selectedIds.size})</span>
               </button>
             )}
 
@@ -229,7 +241,7 @@ export function ResultantVoterList({
               onClick={clearSelection}
               className="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white font-medium cursor-pointer transition-colors"
             >
-              Clear
+              {ui("Clear")}
             </button>
           </div>
         </div>
@@ -247,7 +259,7 @@ export function ResultantVoterList({
                   <button
                     onClick={toggleSelectAllPage}
                     className="cursor-pointer text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
-                    title={isAllPageSelected ? "Deselect page" : "Select all on page"}
+                    title={isAllPageSelected ? ui("Deselect page") : ui("Select all on page")}
                   >
                     {isAllPageSelected ? (
                       <CheckSquare className="w-4 h-4 text-[#2087FE]" />
@@ -261,33 +273,33 @@ export function ResultantVoterList({
                 <th className="py-3 px-2 w-8 text-center">★</th>
                 <th className="py-3 px-3 cursor-pointer select-none" onClick={() => handleSort("epic")}>
                   <div className="flex items-center gap-1">
-                    <span>EPIC ID</span>
+                    <span>{ui("EPIC ID")}</span>
                     <ArrowUpDown className="w-3 h-3 text-slate-400" />
                   </div>
                 </th>
                 <th className="py-3 px-3 cursor-pointer select-none" onClick={() => handleSort("name")}>
                   <div className="flex items-center gap-1">
-                    <span>Voter Name</span>
+                    <span>{ui("Voter Name")}</span>
                     <ArrowUpDown className="w-3 h-3 text-slate-400" />
                   </div>
                 </th>
                 <th className="py-3 px-3 cursor-pointer select-none" onClick={() => handleSort("age")}>
                   <div className="flex items-center gap-1">
-                    <span>Age / Gender</span>
+                    <span>{ui("Age / Gender")}</span>
                     <ArrowUpDown className="w-3 h-3 text-slate-400" />
                   </div>
                 </th>
-                <th className="py-3 px-3">Relative</th>
+                <th className="py-3 px-3">{ui("Relative")}</th>
                 <th className="py-3 px-3 cursor-pointer select-none" onClick={() => handleSort("booth")}>
                   <div className="flex items-center gap-1">
-                    <span>Booth No.</span>
+                    <span>{ui("Booth No.")}</span>
                     <ArrowUpDown className="w-3 h-3 text-slate-400" />
                   </div>
                 </th>
-                <th className="py-3 px-3">Mobile Contact</th>
-                <th className="py-3 px-3">Sentiment</th>
-                <th className="py-3 px-3">Visit Status</th>
-                <th className="py-3 px-3.5 text-right">Actions</th>
+                <th className="py-3 px-3">{ui("Mobile Contact")}</th>
+                <th className="py-3 px-3">{ui("Sentiment")}</th>
+                <th className="py-3 px-3">{ui("Visit Status")}</th>
+                <th className="py-3 px-3.5 text-right">{ui("Actions")}</th>
               </tr>
             </thead>
 
@@ -296,9 +308,9 @@ export function ResultantVoterList({
                 <tr>
                   <td colSpan={11} className="py-12 text-center text-slate-400">
                     <User className="w-8 h-8 mx-auto mb-2 opacity-40" />
-                    <p className="font-semibold text-xs">No matching voters in assigned booths.</p>
+                    <p className="font-semibold text-xs">{ui("No matching voters in assigned booths.")}</p>
                     <p className="text-[11px] text-slate-400 mt-0.5">
-                      No elector found matching your search. You can create a new central voter record immediately.
+                      {ui("No elector found matching your search. You can create a new central voter record immediately.")}
                     </p>
                     {onCreateNewVoter && (
                       <button
@@ -307,7 +319,7 @@ export function ResultantVoterList({
                         className="mt-3 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold text-xs shadow-md transition-transform active:scale-95 cursor-pointer"
                       >
                         <UserPlus className="w-3.5 h-3.5" />
-                        <span>Create New Voter Profile</span>
+                        <span>{ui("Create New Voter Profile")}</span>
                       </button>
                     )}
                   </td>
@@ -338,7 +350,7 @@ export function ResultantVoterList({
                         <button
                           onClick={() => onToggleImportant && onToggleImportant(voter.id)}
                           className="cursor-pointer text-slate-300 hover:text-amber-500 transition-colors"
-                          title={voter.isImportant ? "Marked as Important" : "Mark as Important"}
+                          title={voter.isImportant ? ui("Marked as Important") : ui("Mark as Important")}
                         >
                           <Star
                             className={`w-3.5 h-3.5 ${
@@ -373,7 +385,7 @@ export function ResultantVoterList({
                       {/* Age / Gender */}
                       <td className="py-3 px-3 font-medium">
                         <span>
-                          {voter.age} Yrs / {voter.gender}
+                          {voter.age} {ui("Yrs /")} {voter.gender}
                         </span>
                       </td>
 
@@ -405,7 +417,7 @@ export function ResultantVoterList({
                             <button
                               onClick={() => handleShareWhatsApp(voter)}
                               className="p-1 rounded-md bg-green-50 text-green-700 hover:bg-green-100 dark:bg-green-950/40 dark:text-green-300 cursor-pointer"
-                              title="Share Slip via WhatsApp"
+                              title={ui("Share Slip via WhatsApp")}
                             >
                               <Share2 className="w-3 h-3" />
                             </button>
@@ -415,7 +427,7 @@ export function ResultantVoterList({
                           </div>
                         ) : (
                           <span className="text-[11px] text-slate-400 italic">
-                            No Mobile
+                            {ui("No Mobile")}
                           </span>
                         )}
                       </td>
@@ -430,12 +442,12 @@ export function ResultantVoterList({
                         {voter.isVisited ? (
                           <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
                             <CheckCircle2 className="w-3.5 h-3.5" />
-                            <span>Visited</span>
+                            <span>{ui("Visited")}</span>
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-600 dark:text-amber-400">
                             <Clock className="w-3.5 h-3.5" />
-                            <span>Pending</span>
+                            <span>{ui("Pending")}</span>
                           </span>
                         )}
                       </td>
@@ -446,7 +458,7 @@ export function ResultantVoterList({
                           <button
                             onClick={() => onSelectVoter(voter)}
                             className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                            title="Open Central Voter Profile"
+                            title={ui("Open Central Voter Profile")}
                           >
                             <User className="w-3.5 h-3.5" />
                           </button>
@@ -455,7 +467,7 @@ export function ResultantVoterList({
                             <button
                               onClick={() => onConductSurvey(voter)}
                               className="p-1.5 rounded-lg border border-purple-200 dark:border-purple-800 text-purple-700 dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-950/40 cursor-pointer"
-                              title="Conduct Doorstep Survey"
+                              title={ui("Conduct Doorstep Survey")}
                             >
                               <FileText className="w-3.5 h-3.5" />
                             </button>
@@ -465,7 +477,7 @@ export function ResultantVoterList({
                             <button
                               onClick={() => onPrintSlip(voter)}
                               className="p-1.5 rounded-lg border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-950/40 cursor-pointer"
-                              title="Print / Preview Voter Slip"
+                              title={ui("Print / Preview Voter Slip")}
                             >
                               <Printer className="w-3.5 h-3.5" />
                             </button>
@@ -475,7 +487,7 @@ export function ResultantVoterList({
                             <button
                               onClick={() => onRaiseIssue(voter)}
                               className="p-1.5 rounded-lg border border-orange-200 dark:border-orange-800 text-orange-700 dark:text-orange-300 hover:bg-orange-50 dark:hover:bg-orange-950/40 cursor-pointer"
-                              title="Raise Voter Issue / Ticket"
+                              title={ui("Raise Voter Issue / Ticket")}
                             >
                               <AlertCircle className="w-3.5 h-3.5" />
                             </button>
@@ -498,7 +510,7 @@ export function ResultantVoterList({
         {paginatedVoters.length === 0 ? (
           <div className="p-8 text-center bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 text-slate-400 space-y-2">
             <User className="w-8 h-8 mx-auto mb-2 opacity-40" />
-            <p className="font-semibold text-xs">No matching voters in assigned booths.</p>
+            <p className="font-semibold text-xs">{ui("No matching voters in assigned booths.")}</p>
             {onCreateNewVoter && (
               <button
                 type="button"
@@ -506,7 +518,7 @@ export function ResultantVoterList({
                 className="mt-2 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-bold text-xs shadow-md"
               >
                 <UserPlus className="w-3.5 h-3.5" />
-                <span>Create New Voter Profile</span>
+                <span>{ui("Create New Voter Profile")}</span>
               </button>
             )}
           </div>
@@ -552,11 +564,11 @@ export function ResultantVoterList({
                     </button>
                     {voter.isVisited ? (
                       <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                        Visited
+                        {ui("Visited")}
                       </span>
                     ) : (
                       <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
-                        Pending
+                        {ui("Pending")}
                       </span>
                     )}
                   </div>
@@ -571,7 +583,7 @@ export function ResultantVoterList({
                     {voter.marathiName}
                   </p>
                   <div className="mt-1 flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400 flex-wrap">
-                    <span>{voter.age} Yrs / {voter.gender}</span>
+                    <span>{voter.age} {ui("Yrs /")} {voter.gender}</span>
                     <span>•</span>
                     <span>{voter.relation} {voter.relativeName}</span>
                     <span>•</span>
@@ -589,14 +601,14 @@ export function ResultantVoterList({
                         <a
                           href={`tel:${voter.phone}`}
                           className="p-2 rounded-lg bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
-                          title="Call Voter"
+                          title={ui("Call Voter")}
                         >
                           <Phone className="w-3.5 h-3.5" />
                         </a>
                         <button
                           onClick={() => handleShareWhatsApp(voter)}
                           className="p-2 rounded-lg bg-green-50 text-green-700 dark:bg-green-950 dark:text-green-300"
-                          title="WhatsApp Slip"
+                          title={ui("WhatsApp Slip")}
                         >
                           <Share2 className="w-3.5 h-3.5" />
                         </button>
@@ -607,7 +619,7 @@ export function ResultantVoterList({
                       <button
                         onClick={() => onConductSurvey(voter)}
                         className="p-2 rounded-lg bg-purple-50 text-purple-700 dark:bg-purple-950 dark:text-purple-300"
-                        title="Doorstep Survey"
+                        title={ui("Doorstep Survey")}
                       >
                         <FileText className="w-3.5 h-3.5" />
                       </button>
@@ -617,7 +629,7 @@ export function ResultantVoterList({
                       <button
                         onClick={() => onPrintSlip(voter)}
                         className="p-2 rounded-lg bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300"
-                        title="Print Slip"
+                        title={ui("Print Slip")}
                       >
                         <Printer className="w-3.5 h-3.5" />
                       </button>
@@ -635,7 +647,7 @@ export function ResultantVoterList({
       {/* ========================================================= */}
       <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-3 bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400">
         <div className="flex items-center gap-2">
-          <span>Rows per page:</span>
+          <span>{ui("Rows per page:")}</span>
           <select
             value={pageSize}
             onChange={(e) => {
@@ -650,24 +662,24 @@ export function ResultantVoterList({
             <option value={50}>50</option>
           </select>
           <span className="font-mono">
-            Showing {sortedVoters.length === 0 ? 0 : (currentPage - 1) * pageSize + 1}–
-            {Math.min(currentPage * pageSize, sortedVoters.length)} of {sortedVoters.length}
+            {ui("Showing")} {totalRecords === 0 ? 0 : (currentPage - 1) * pageSize + 1}–
+            {Math.min(currentPage * pageSize, totalRecords)} {ui("of")} {totalRecords}
           </span>
         </div>
 
         <div className="flex items-center gap-1.5">
           <button
-            onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+            onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
             disabled={currentPage === 1}
             className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
           <span className="px-2 font-mono font-bold text-slate-800 dark:text-slate-200">
-            Page {currentPage} of {totalPages}
+            {ui("Page")} {currentPage} {ui("of")} {totalPages}
           </span>
           <button
-            onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+            onClick={() => setCurrentPage(Math.min(totalPages, currentPage + 1))}
             disabled={currentPage === totalPages}
             className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
           >

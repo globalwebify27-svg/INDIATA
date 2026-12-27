@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState, useMemo, useEffect, useCallback } from "react";
 import {
   Phone,
@@ -162,6 +163,7 @@ function buildStagingKaryakartaContacts(
 }
 
 export default function PhoneBookPage() {
+  const ui = useUiText("karyakarta");
   const { user, assignedBooths } = useKaryakartaAuth();
   const { t } = useKaryakartaLanguage();
   const { showToast } = useToast();
@@ -348,7 +350,7 @@ export default function PhoneBookPage() {
     e.preventDefault();
     const digits = normalizePhoneLast10Digits(newPhone);
     if (!newName.trim() || digits.length < 7) {
-      showToast("error", "Invalid Contact", "Enter a valid contact name and mobile number.");
+      showToast("error", ui("Invalid Contact"), ui("Enter a valid contact name and mobile number."));
       return;
     }
 
@@ -369,7 +371,7 @@ export default function PhoneBookPage() {
         });
         if (!result.success) throw new Error("The server did not confirm the contact.");
         await loadMyContacts();
-        showToast("success", "Contact Added", `"${newName.trim()}" saved to your phone book.`);
+        showToast("success", ui("Contact Added"), "\"" + String(newName.trim()) + ui("\" saved to your phone book."));
         setIsSavingContact(false);
         setIsAddModalOpen(false);
         setNewName("");
@@ -377,7 +379,7 @@ export default function PhoneBookPage() {
         setNewEpicId("");
         return;
       } catch (err: any) {
-        showToast("error", "Add Contact Failed", err?.message || "Could not save contact.");
+        showToast("error", ui("Add Contact Failed"), err?.message || "Could not save contact.");
         setIsSavingContact(false);
         return;
       }
@@ -411,7 +413,7 @@ export default function PhoneBookPage() {
       newEntry,
       ...prev.filter((c) => c.normalizedPhone !== digits),
     ]);
-    showToast("success", "Contact Added", `"${newEntry.name}" added to your personal directory.`);
+    showToast("success", ui("Contact Added"), "\"" + String(newEntry.name) + ui("\" added to your personal directory."));
     setIsSavingContact(false);
     setIsAddModalOpen(false);
     setNewName("");
@@ -451,7 +453,7 @@ export default function PhoneBookPage() {
     );
     setIsHeaderExportOpen(false);
     setIsBarExportOpen(false);
-    showToast("success", "Export Downloaded", `Exported ${rowsToExport.length} contacts to ${filename}.`);
+    showToast("success", ui("Export Downloaded"), ui("Exported") + " " + String(rowsToExport.length) + " " + ui("contacts to") + " " + String(filename) + ".");
   };
 
   const handleOpenVoterProfile = async (entry: KaryakartaPhoneBookEntry) => {
@@ -465,7 +467,7 @@ export default function PhoneBookPage() {
         if (!voter) throw new Error("The linked voter is unavailable in your assigned roll.");
         setSelectedVoterForProfile(mapDbVoterToRecord(voter));
       } catch (error) {
-        showToast("error", "Voter Profile Unavailable", error instanceof Error ? error.message : "Unable to load the linked voter.");
+        showToast("error", ui("Voter Profile Unavailable"), error instanceof Error ? error.message : "Unable to load the linked voter.");
       }
       return;
     }
@@ -483,8 +485,8 @@ export default function PhoneBookPage() {
     } else {
       showToast(
         "info",
-        "Unmapped Phone Contact",
-        "This mobile contact is not linked to an ECI voter roll entry yet.",
+        ui("Unmapped Phone Contact"),
+        ui("This mobile contact is not linked to an ECI voter roll entry yet."),
       );
     }
   };
@@ -497,11 +499,11 @@ export default function PhoneBookPage() {
         <div>
           <div className="flex flex-wrap items-center gap-2 mb-1.5">
             <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-400">
-              My Mobile Synced Directory
+              {ui("My Mobile Synced Directory")}
             </span>
             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
               <Smartphone className="w-3 h-3" />
-              <span>{lastSyncInfo ? `${lastSyncInfo.deviceType} • ${lastSyncInfo.syncedAt}` : "Mobile App Sync"}</span>
+              <span>{lastSyncInfo ? `${lastSyncInfo.deviceType} • ${lastSyncInfo.syncedAt}` : ui("Mobile App Sync")}</span>
             </span>
           </div>
           <h1 className="text-2xl font-black text-slate-900 dark:text-white flex items-center gap-2">
@@ -509,7 +511,7 @@ export default function PhoneBookPage() {
             {t("phonebook.title", "Constituency Phone Book & Outreach")}
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Read-only web directory of contacts synced from your Karyakarta mobile app and contacts you manually added. Contacts from other workers remain hidden.
+            {ui("Read-only web directory of contacts synced from your Karyakarta mobile app and contacts you manually added. Contacts from other workers remain hidden.")}
           </p>
         </div>
 
@@ -521,7 +523,7 @@ export default function PhoneBookPage() {
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-xs font-bold shadow-xs cursor-pointer transition-colors"
           >
             <Plus className="w-3.5 h-3.5 text-blue-600" />
-            <span>+ Add Contact</span>
+            <span>{ui("+ Add Contact")}</span>
           </button>
 
           <div className="relative">
@@ -532,13 +534,13 @@ export default function PhoneBookPage() {
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#2087fe] hover:bg-blue-600 text-white text-xs font-bold shadow-xs cursor-pointer disabled:opacity-50"
             >
               <Download className="w-3.5 h-3.5" />
-              <span>Export (CSV / Excel / VCF)</span>
+              <span>{ui("Export (CSV / Excel / VCF)")}</span>
               <ChevronDown className="w-3.5 h-3.5" />
             </button>
             {isHeaderExportOpen && (
               <div className="absolute right-0 mt-1.5 w-52 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl z-30 py-1.5 text-xs">
                 <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100 dark:border-slate-800 mb-1">
-                  Export Full My Phone Book ({myOwnedContacts.length})
+                  {ui("Export Full My Phone Book (")}{myOwnedContacts.length})
                 </div>
                 <button
                   type="button"
@@ -546,7 +548,7 @@ export default function PhoneBookPage() {
                   className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 cursor-pointer"
                 >
                   <FileText className="w-3.5 h-3.5 text-blue-600" />
-                  <span>Export CSV (.csv)</span>
+                  <span>{ui("Export CSV (.csv)")}</span>
                 </button>
                 <button
                   type="button"
@@ -554,7 +556,7 @@ export default function PhoneBookPage() {
                   className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 cursor-pointer"
                 >
                   <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>Export Excel (.xls)</span>
+                  <span>{ui("Export Excel (.xls)")}</span>
                 </button>
                 <button
                   type="button"
@@ -562,7 +564,7 @@ export default function PhoneBookPage() {
                   className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5 text-purple-600" />
-                  <span>Export vCard (.vcf)</span>
+                  <span>{ui("Export vCard (.vcf)")}</span>
                 </button>
               </div>
             )}
@@ -574,21 +576,21 @@ export default function PhoneBookPage() {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs flex items-center justify-between">
           <div>
-            <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">My Synced Contacts</div>
+            <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">{ui("My Synced Contacts")}</div>
             <div className="text-2xl font-black text-slate-900 dark:text-white font-mono">{totalCount}</div>
           </div>
           <Smartphone className="w-6 h-6 text-blue-500 opacity-80" />
         </div>
         <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-900/50 shadow-xs flex items-center justify-between">
           <div>
-            <div className="text-[11px] font-bold text-emerald-600 uppercase tracking-wider">Matched in Voter Roll</div>
+            <div className="text-[11px] font-bold text-emerald-600 uppercase tracking-wider">{ui("Matched in Voter Roll")}</div>
             <div className="text-2xl font-black text-emerald-700 dark:text-emerald-400 font-mono">{matchedCount}</div>
           </div>
           <CheckCircle2 className="w-6 h-6 text-emerald-500 opacity-80" />
         </div>
         <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-900/50 shadow-xs flex items-center justify-between">
           <div>
-            <div className="text-[11px] font-bold text-amber-600 uppercase tracking-wider">Unmapped Contacts</div>
+            <div className="text-[11px] font-bold text-amber-600 uppercase tracking-wider">{ui("Unmapped Contacts")}</div>
             <div className="text-2xl font-black text-amber-700 dark:text-amber-400 font-mono">{unmappedCount}</div>
           </div>
           <Link2 className="w-6 h-6 text-amber-500 opacity-80" />
@@ -605,7 +607,7 @@ export default function PhoneBookPage() {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search contact name, Marathi name, mobile number, or linked EPIC ID..."
+              placeholder={ui("Search contact name, Marathi name, mobile number, or linked EPIC ID...")}
               className="w-full pl-10 pr-4 py-2.5 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-[#2087fe]"
             />
             {searchQuery && (
@@ -625,12 +627,12 @@ export default function PhoneBookPage() {
             onChange={(e) => setSelectedBooth(e.target.value)}
             className="px-3 py-2.5 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-semibold"
           >
-            <option value="ALL">All Assigned Booths</option>
+            <option value="ALL">{ui("All Assigned Booths")}</option>
             {assignedBooths?.map((b) => {
               const clean = b.replace(/^#/, "");
               return (
                 <option key={b} value={clean}>
-                  Booth #{clean}
+                  {ui("Booth #")}{clean}
                 </option>
               );
             })}
@@ -642,9 +644,9 @@ export default function PhoneBookPage() {
             onChange={(e) => setMatchFilter(e.target.value as "ALL" | "MATCHED" | "UNMAPPED")}
             className="px-3 py-2.5 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-semibold"
           >
-            <option value="ALL">All Match Statuses</option>
-            <option value="MATCHED">Voter Roll Matched</option>
-            <option value="UNMAPPED">Unmapped Phone Contacts</option>
+            <option value="ALL">{ui("All Match Statuses")}</option>
+            <option value="MATCHED">{ui("Voter Roll Matched")}</option>
+            <option value="UNMAPPED">{ui("Unmapped Phone Contacts")}</option>
           </select>
 
           {/* Political Leaning Filter */}
@@ -653,12 +655,12 @@ export default function PhoneBookPage() {
             onChange={(e) => setClassificationFilter(e.target.value)}
             className="px-3 py-2.5 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-semibold"
           >
-            <option value="ALL">All Leanings</option>
-            <option value="STRONG_SUPPORTER">Strong Supporter</option>
-            <option value="LEANING_SUPPORTER">Leaning Supporter</option>
-            <option value="NEUTRAL">Neutral / Undecided</option>
-            <option value="LEANING_OPPOSITION">Leaning Opposition</option>
-            <option value="STRONG_OPPOSITION">Strong Opposition</option>
+            <option value="ALL">{ui("All Leanings")}</option>
+            <option value="STRONG_SUPPORTER">{ui("Strong Supporter")}</option>
+            <option value="LEANING_SUPPORTER">{ui("Leaning Supporter")}</option>
+            <option value="NEUTRAL">{ui("Neutral / Undecided")}</option>
+            <option value="LEANING_OPPOSITION">{ui("Leaning Opposition")}</option>
+            <option value="STRONG_OPPOSITION">{ui("Strong Opposition")}</option>
           </select>
 
           {/* Filter Bar Export Button */}
@@ -670,7 +672,7 @@ export default function PhoneBookPage() {
               className="w-full md:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 text-xs font-bold text-slate-800 dark:text-slate-100 cursor-pointer disabled:opacity-50"
             >
               <Download className="w-3.5 h-3.5 text-blue-600" />
-              <span>Export Filtered ({filteredContacts.length})</span>
+              <span>{ui("Export Filtered (")}{filteredContacts.length})</span>
               <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
             </button>
             {isBarExportOpen && (
@@ -680,21 +682,21 @@ export default function PhoneBookPage() {
                   onClick={() => handleExport("CSV", "FILTERED")}
                   className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
                 >
-                  Filtered CSV (.csv)
+                  {ui("Filtered CSV (.csv)")}
                 </button>
                 <button
                   type="button"
                   onClick={() => handleExport("EXCEL", "FILTERED")}
                   className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
                 >
-                  Filtered Excel (.xls)
+                  {ui("Filtered Excel (.xls)")}
                 </button>
                 <button
                   type="button"
                   onClick={() => handleExport("VCF", "FILTERED")}
                   className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
                 >
-                  Filtered vCard (.vcf)
+                  {ui("Filtered vCard (.vcf)")}
                 </button>
               </div>
             )}
@@ -704,7 +706,7 @@ export default function PhoneBookPage() {
         {/* Summary Counter */}
         <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 pt-1 border-t border-slate-100 dark:border-slate-800">
           <span>
-            Showing <strong className="text-slate-800 dark:text-slate-200">{filteredContacts.length}</strong> of {totalCount} personal contacts
+            {ui("Showing")} <strong className="text-slate-800 dark:text-slate-200">{filteredContacts.length}</strong> {ui("of")} {totalCount} {ui("personal contacts")}
           </span>
           {(selectedBooth !== "ALL" || matchFilter !== "ALL" || classificationFilter !== "ALL" || searchQuery) && (
             <button
@@ -717,7 +719,7 @@ export default function PhoneBookPage() {
               }}
               className="text-[#2087fe] font-semibold hover:underline cursor-pointer"
             >
-              Reset Filters
+              {ui("Reset Filters")}
             </button>
           )}
         </div>
@@ -729,12 +731,12 @@ export default function PhoneBookPage() {
           <table className="w-full text-left text-xs border-collapse">
             <thead className="bg-slate-50 dark:bg-slate-800/70 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
               <tr>
-                <th className="py-3 px-4">Contact Name</th>
-                <th className="py-3 px-4">Mobile Number</th>
-                <th className="py-3 px-4">Voter Roll Match Status</th>
-                <th className="py-3 px-4">Assigned Booth</th>
-                <th className="py-3 px-4">Political Leaning</th>
-                <th className="py-3 px-4 text-right">Quick Actions</th>
+                <th className="py-3 px-4">{ui("Contact Name")}</th>
+                <th className="py-3 px-4">{ui("Mobile Number")}</th>
+                <th className="py-3 px-4">{ui("Voter Roll Match Status")}</th>
+                <th className="py-3 px-4">{ui("Assigned Booth")}</th>
+                <th className="py-3 px-4">{ui("Political Leaning")}</th>
+                <th className="py-3 px-4 text-right">{ui("Quick Actions")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -743,7 +745,7 @@ export default function PhoneBookPage() {
                   <td colSpan={6} className="py-12 text-center text-slate-400">
                     <PhoneOff className="w-8 h-8 mx-auto mb-2 opacity-60" />
                     <div className="font-semibold text-slate-600 dark:text-slate-300">
-                      No synced phone contacts match your filter criteria.
+                      {ui("No synced phone contacts match your filter criteria.")}
                     </div>
                   </td>
                 </tr>
@@ -772,7 +774,7 @@ export default function PhoneBookPage() {
                                 : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
                             }`}
                           >
-                            {c.source === "MANUAL_ADD" ? "Manual Add" : "Mobile Sync"}
+                            {c.source === "MANUAL_ADD" ? ui("Manual Add") : ui("Mobile Sync")}
                           </span>
                         </div>
                       </td>
@@ -785,11 +787,11 @@ export default function PhoneBookPage() {
                         {c.matchStatus === "MATCHED" ? (
                           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
                             <CheckCircle2 className="w-3 h-3" />
-                            <span>Matched: EPIC {c.linkedEpicId || "Linked"}</span>
+                            <span>{ui("Matched: EPIC")} {c.linkedEpicId || ui("Linked")}</span>
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-                            Unmapped Phone Contact
+                            {ui("Unmapped Phone Contact")}
                           </span>
                         )}
                       </td>
@@ -797,7 +799,7 @@ export default function PhoneBookPage() {
                       <td className="py-3 px-4 whitespace-nowrap">
                         {c.boothNumber ? (
                           <span className="px-2 py-0.5 rounded-lg bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 font-mono font-bold border border-blue-200 dark:border-blue-900/50">
-                            Booth #{c.boothNumber}
+                            {ui("Booth #")}{c.boothNumber}
                           </span>
                         ) : (
                           <span className="text-slate-400">—</span>
@@ -812,7 +814,7 @@ export default function PhoneBookPage() {
                             {leaningMeta.label}
                           </span>
                         ) : (
-                          <span className="text-slate-400 text-[11px]">Unmapped</span>
+                          <span className="text-slate-400 text-[11px]">{ui("Unmapped")}</span>
                         )}
                       </td>
 
@@ -821,20 +823,20 @@ export default function PhoneBookPage() {
                           <a
                             href={`tel:${c.phone.replace(/[^0-9+]/g, "")}`}
                             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold shadow-xs"
-                            title="Call contact"
+                            title={ui("Call contact")}
                           >
                             <PhoneCall className="w-3 h-3" />
-                            <span>Call</span>
+                            <span>{ui("Call")}</span>
                           </a>
 
                           <button
                             type="button"
                             onClick={() => handleOpenWhatsAppModal(c)}
                             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold shadow-xs cursor-pointer"
-                            title="WhatsApp outreach"
+                            title={ui("WhatsApp outreach")}
                           >
                             <MessageCircle className="w-3 h-3" />
-                            <span>WhatsApp</span>
+                            <span>{ui("WhatsApp")}</span>
                           </button>
 
                           <button
@@ -845,10 +847,10 @@ export default function PhoneBookPage() {
                                 ? "bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200"
                                 : "bg-slate-50 dark:bg-slate-900 text-slate-400 border border-slate-200 dark:border-slate-800"
                             }`}
-                            title="Open linked voter profile"
+                            title={ui("Open linked voter profile")}
                           >
                             <User className="w-3 h-3" />
-                            <span>Profile</span>
+                            <span>{ui("Profile")}</span>
                           </button>
                         </div>
                       </td>
@@ -869,7 +871,7 @@ export default function PhoneBookPage() {
               <div className="flex items-center gap-2">
                 <UserPlus className="w-5 h-5 text-blue-600" />
                 <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                  Add Contact to Phone Book
+                  {ui("Add Contact to Phone Book")}
                 </h3>
               </div>
               <button
@@ -884,12 +886,12 @@ export default function PhoneBookPage() {
             <form onSubmit={handleAddManualContact} className="space-y-3 text-xs">
               <div>
                 <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Contact Name <span className="text-red-500">*</span>
+                  {ui("Contact Name")} <span className="text-red-500">*</span>
                 </label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Ramesh Kulkarni"
+                  placeholder={ui("e.g. Ramesh Kulkarni")}
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
                   className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
@@ -898,7 +900,7 @@ export default function PhoneBookPage() {
 
               <div>
                 <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Mobile Number <span className="text-red-500">*</span>
+                  {ui("Mobile Number")} <span className="text-red-500">*</span>
                 </label>
                 <input
                   type="tel"
@@ -913,11 +915,11 @@ export default function PhoneBookPage() {
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
                   <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Linked EPIC / Voter ID
+                    {ui("Linked EPIC / Voter ID")}
                   </label>
                   <input
                     type="text"
-                    placeholder="e.g. WXE4829102"
+                    placeholder={ui("e.g. WXE4829102")}
                     value={newEpicId}
                     onChange={(e) => setNewEpicId(e.target.value)}
                     className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono uppercase text-slate-900 dark:text-white"
@@ -926,7 +928,7 @@ export default function PhoneBookPage() {
 
                 <div>
                   <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Booth No.
+                    {ui("Booth No.")}
                   </label>
                   <input
                     type="text"
@@ -944,14 +946,14 @@ export default function PhoneBookPage() {
                   onClick={() => setIsAddModalOpen(false)}
                   className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 font-semibold text-slate-600 dark:text-slate-300 cursor-pointer"
                 >
-                  Cancel
+                  {ui("Cancel")}
                 </button>
                 <button
                   type="submit"
                   disabled={isSavingContact}
                   className="px-4 py-2 rounded-xl bg-[#2087fe] hover:bg-blue-600 text-white font-bold cursor-pointer disabled:opacity-60"
                 >
-                  {isSavingContact ? "Saving..." : "Save Contact"}
+                  {isSavingContact ? ui("Saving...") : ui("Save Contact")}
                 </button>
               </div>
             </form>
@@ -970,10 +972,10 @@ export default function PhoneBookPage() {
                 </div>
                 <div>
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                    Send WhatsApp Campaign Message
+                    {ui("Send WhatsApp Campaign Message")}
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    To: {waModalEntry.name} ({waModalEntry.phone})
+                    {ui("To:")} {waModalEntry.name} ({waModalEntry.phone})
                   </p>
                 </div>
               </div>
@@ -989,7 +991,7 @@ export default function PhoneBookPage() {
             <div className="p-5 space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">
-                  Select Pre-Approved Marathi / English Message Template:
+                  {ui("Select Pre-Approved Marathi / English Message Template:")}
                 </label>
                 <div className="grid grid-cols-2 gap-2">
                   {WHATSAPP_TEMPLATES.map((tmpl) => {
@@ -1006,10 +1008,10 @@ export default function PhoneBookPage() {
                         }`}
                       >
                         <div className="text-xs font-bold text-slate-900 dark:text-white">
-                          {tmpl.title}
+                          {ui(tmpl.title)}
                         </div>
                         <div className="text-[10px] text-slate-500 dark:text-slate-400 line-clamp-1 mt-0.5">
-                          {tmpl.description}
+                          {ui(tmpl.description)}
                         </div>
                       </button>
                     );
@@ -1020,7 +1022,7 @@ export default function PhoneBookPage() {
               <div>
                 <div className="flex items-center justify-between mb-1">
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Message Preview (Personalized):
+                    {ui("Message Preview (Personalized):")}
                   </label>
                   <button
                     type="button"
@@ -1028,7 +1030,7 @@ export default function PhoneBookPage() {
                     className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 hover:underline cursor-pointer"
                   >
                     <Copy className="w-3 h-3" />
-                    {copiedToast ? "Copied!" : "Copy Text"}
+                    {copiedToast ? ui("Copied!") : ui("Copy Text")}
                   </button>
                 </div>
                 <textarea
@@ -1042,7 +1044,7 @@ export default function PhoneBookPage() {
               <div className="text-[11px] text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/60 p-2.5 rounded-lg border border-slate-200/80 dark:border-slate-700/60 flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-emerald-600 shrink-0" />
                 <span>
-                  Clicking <strong>Open WhatsApp</strong> launches WhatsApp with this pre-filled message.
+                  {ui("Clicking")} <strong>{ui("Open WhatsApp")}</strong> {ui("launches WhatsApp with this pre-filled message.")}
                 </span>
               </div>
             </div>
@@ -1053,7 +1055,7 @@ export default function PhoneBookPage() {
                 onClick={() => setWaModalEntry(null)}
                 className="px-4 py-2 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 rounded-xl cursor-pointer"
               >
-                Cancel
+                {ui("Cancel")}
               </button>
               <button
                 type="button"
@@ -1061,7 +1063,7 @@ export default function PhoneBookPage() {
                 className="px-5 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-md flex items-center gap-2 cursor-pointer"
               >
                 <Send className="w-3.5 h-3.5" />
-                Open WhatsApp
+                {ui("Open WhatsApp")}
               </button>
             </div>
           </div>

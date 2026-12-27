@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState } from "react";
 import Link from "next/link";
 import {
@@ -34,6 +35,7 @@ interface UploadedDoc {
 }
 
 export default function DistributorRegisterPage() {
+  const ui = useUiText("distributor");
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -105,11 +107,11 @@ export default function DistributorRegisterPage() {
     const target = channel === "MOBILE" ? mobile.trim() : email.trim();
 
     if (channel === "MOBILE" && !/^(\+91)?[6-9]\d{9}$/.test(target)) {
-      setError("Please enter a valid 10-digit Indian mobile number.");
+      setError(ui("Please enter a valid 10-digit Indian mobile number."));
       return;
     }
     if (channel === "EMAIL" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(target)) {
-      setError("Please enter a valid email address.");
+      setError(ui("Please enter a valid email address."));
       return;
     }
 
@@ -144,7 +146,7 @@ export default function DistributorRegisterPage() {
         }
       }
     } catch {
-      setError("Unable to reach verification service.");
+      setError(ui("Unable to reach verification service."));
     } finally {
       if (channel === "MOBILE") setMobileOtpBusy(false);
       else setEmailOtpBusy(false);
@@ -157,7 +159,7 @@ export default function DistributorRegisterPage() {
     const otp = (channel === "MOBILE" ? mobileOtp : emailOtp).trim();
 
     if (!/^\d{6}$/.test(otp)) {
-      setError("Please enter the 6-digit verification OTP.");
+      setError(ui("Please enter the 6-digit verification OTP."));
       return;
     }
 
@@ -182,7 +184,7 @@ export default function DistributorRegisterPage() {
         setEmailVerificationToken(data.verificationToken);
       }
     } catch {
-      setError("OTP verification failed.");
+      setError(ui("OTP verification failed."));
     } finally {
       if (channel === "MOBILE") setMobileOtpBusy(false);
       else setEmailOtpBusy(false);
@@ -253,11 +255,11 @@ export default function DistributorRegisterPage() {
     if (!file) return;
     setError(null);
     if (file.size > MAX_FILE_BYTES) {
-      setError("Selected file exceeds the 5 MB maximum upload limit.");
+      setError(ui("Selected file exceeds the 5 MB maximum upload limit."));
       return;
     }
     if (!["image/jpeg", "image/jpg", "image/png", "application/pdf"].includes(file.type)) {
-      setError("Only JPG, PNG, or PDF files are accepted.");
+      setError(ui("Only JPG, PNG, or PDF files are accepted."));
       return;
     }
 
@@ -281,7 +283,7 @@ export default function DistributorRegisterPage() {
       else if (field === "panCard") setPanCard(doc);
       else setCancelledCheque(doc);
     } catch {
-      setError("Document upload failed. Please retry.");
+      setError(ui("Document upload failed. Please retry."));
     } finally {
       setUploadingField(null);
     }
@@ -290,27 +292,27 @@ export default function DistributorRegisterPage() {
   const handleNextFromStep1 = () => {
     setError(null);
     if (fullName.trim().length < 3) {
-      setError("Please enter your full name in English.");
+      setError(ui("Please enter your full name in English."));
       return;
     }
     if (!mobileVerificationToken) {
-      setError("Please verify your mobile number using OTP before continuing.");
+      setError(ui("Please verify your mobile number using OTP before continuing."));
       return;
     }
     if (!emailVerificationToken) {
-      setError("Please verify your email address using OTP before continuing.");
+      setError(ui("Please verify your email address using OTP before continuing."));
       return;
     }
     if (password.length < 8) {
-      setError("Password must be at least 8 characters long.");
+      setError(ui("Password must be at least 8 characters long."));
       return;
     }
     if (password !== confirmPassword) {
-      setError("Password and Confirm Password do not match.");
+      setError(ui("Password and Confirm Password do not match."));
       return;
     }
     if (!stateName.trim() || !district.trim() || !cityTaluka.trim() || !/^\d{6}$/.test(pinCode.trim()) || fullAddress.trim().length < 10) {
-      setError("Please complete all editable location fields including a 6-digit PIN Code and full address.");
+      setError(ui("Please complete all editable location fields including a 6-digit PIN Code and full address."));
       return;
     }
     setStep(2);
@@ -320,20 +322,20 @@ export default function DistributorRegisterPage() {
     setError(null);
     const cleanAadhaar = aadhaarNumber.replace(/\D/g, "");
     if (!/^\d{12}$/.test(cleanAadhaar)) {
-      setError("Please enter a valid 12-digit Aadhaar number.");
+      setError(ui("Please enter a valid 12-digit Aadhaar number."));
       return;
     }
     if (!aadhaarFront || !aadhaarBack) {
-      setError("Both Aadhaar Front and Back documents (JPG/PNG/PDF, max 5 MB) are mandatory.");
+      setError(ui("Both Aadhaar Front and Back documents (JPG/PNG/PDF, max 5 MB) are mandatory."));
       return;
     }
     const cleanPan = panNumber.trim().toUpperCase();
     if (!/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/.test(cleanPan)) {
-      setError("Please enter a valid PAN number in format ABCDE1234F.");
+      setError(ui("Please enter a valid PAN number in format ABCDE1234F."));
       return;
     }
     if (!panCard) {
-      setError("Scanned PAN Card upload is mandatory.");
+      setError(ui("Scanned PAN Card upload is mandatory."));
       return;
     }
 
@@ -341,11 +343,11 @@ export default function DistributorRegisterPage() {
       bankAccountName.trim() || bankName.trim() || bankAccountNumber.trim() || bankIfsc.trim();
     if (hasAnyBankInput) {
       if (bankAccountName.trim().length < 3 || bankName.trim().length < 2 || bankAccountNumber.trim().length < 6) {
-        setError("Complete all required bank account fields or clear them to skip optional bank details.");
+        setError(ui("Complete all required bank account fields or clear them to skip optional bank details."));
         return;
       }
       if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(bankIfsc.trim().toUpperCase())) {
-        setError("Valid IFSC code is required (e.g. HDFC0000123).");
+        setError(ui("Valid IFSC code is required (e.g. HDFC0000123)."));
         return;
       }
     }
@@ -358,7 +360,7 @@ export default function DistributorRegisterPage() {
     e.preventDefault();
     setError(null);
     if (!declarationAccepted) {
-      setError("Please accept the declaration checkbox to submit registration.");
+      setError(ui("Please accept the declaration checkbox to submit registration."));
       return;
     }
 
@@ -433,7 +435,7 @@ export default function DistributorRegisterPage() {
         message: data.message,
       });
     } catch {
-      setError("Network error while submitting registration.");
+      setError(ui("Network error while submitting registration."));
     } finally {
       setIsSubmitting(false);
     }
@@ -451,29 +453,29 @@ export default function DistributorRegisterPage() {
               PENDING_VERIFICATION
             </span>
             <h1 className="text-2xl font-black text-slate-900 dark:text-white">
-              Registration Submitted
+              {ui("Registration Submitted")}
             </h1>
             <p className="text-xs text-slate-600 dark:text-slate-400">
-              Your application and eKYC documents are under review by the Super Admin.
+              {ui("Your application and eKYC documents are under review by the Super Admin.")}
             </p>
           </div>
 
           <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-left space-y-2 text-xs">
             <div className="flex justify-between">
-              <span className="text-slate-500">Application ID</span>
+              <span className="text-slate-500">{ui("Application ID")}</span>
               <span className="font-mono font-bold text-[#2087FE]">{submittedResult.applicationId}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-500">Applicant</span>
+              <span className="text-slate-500">{ui("Applicant")}</span>
               <span className="font-bold text-slate-900 dark:text-white">{fullName}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-500">Masked Aadhaar</span>
+              <span className="text-slate-500">{ui("Masked Aadhaar")}</span>
               <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">{submittedResult.maskedAadhaar}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-500">Portal Access</span>
-              <span className="font-semibold text-amber-700">Locked until Admin Approval</span>
+              <span className="text-slate-500">{ui("Portal Access")}</span>
+              <span className="font-semibold text-amber-700">{ui("Locked until Admin Approval")}</span>
             </div>
           </div>
 
@@ -482,13 +484,13 @@ export default function DistributorRegisterPage() {
               href="/distributor/pending-approval"
               className="flex-1 py-2.5 px-4 rounded-xl bg-[#2087FE] text-white text-xs font-bold hover:bg-blue-700 transition"
             >
-              View Review Status
+              {ui("View Review Status")}
             </Link>
             <Link
               href="/distributor/login"
               className="flex-1 py-2.5 px-4 rounded-xl border border-slate-200 text-slate-700 dark:text-slate-200 text-xs font-bold hover:bg-slate-100 transition"
             >
-              Go to Distributor Login
+              {ui("Go to Distributor Login")}
             </Link>
           </div>
         </div>
@@ -504,10 +506,10 @@ export default function DistributorRegisterPage() {
             I
           </div>
           <h1 className="text-2xl font-black text-slate-900 dark:text-white">
-            Individual Distributor Self-Registration
+            {ui("Individual Distributor Self-Registration")}
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Complete identity, location, and eKYC verification to apply for the INDIATA Distributor Network
+            {ui("Complete identity, location, and eKYC verification to apply for the INDIATA Distributor Network")}
           </p>
         </div>
 
@@ -529,7 +531,7 @@ export default function DistributorRegisterPage() {
                     : "bg-slate-50 text-slate-500"
                 }`}
               >
-                {item.label}
+                {ui(item.label)}
               </div>
             ))}
           </div>
@@ -547,12 +549,12 @@ export default function DistributorRegisterPage() {
           {step === 1 && (
             <div className="space-y-4">
               <h2 className="text-base font-bold text-slate-900 dark:text-white border-b border-slate-100 dark:border-slate-800 pb-2">
-                Step 1: Personal Details &amp; Location
+                {ui("Step 1: Personal Details & Location")}
               </h2>
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Full Name (English) *
+                  {ui("Full Name (English) *")}
                 </label>
                 <div className="relative">
                   <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -560,7 +562,7 @@ export default function DistributorRegisterPage() {
                     type="text"
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
-                    placeholder="e.g., Ramesh Shankar Kulkarni"
+                    placeholder={ui("e.g., Ramesh Shankar Kulkarni")}
                     className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm"
                   />
                 </div>
@@ -569,7 +571,7 @@ export default function DistributorRegisterPage() {
               {/* Mobile + OTP */}
               <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 space-y-2.5">
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
-                  Mobile Number (10-digit validation + OTP) *
+                  {ui("Mobile Number (10-digit validation + OTP) *")}
                 </label>
                 <div className="flex gap-2">
                   <div className="relative flex-1">
@@ -582,13 +584,13 @@ export default function DistributorRegisterPage() {
                         setMobile(e.target.value);
                         setMobileVerificationToken(null);
                       }}
-                      placeholder="10-digit mobile e.g. 9822011223"
+                      placeholder={ui("10-digit mobile e.g. 9822011223")}
                       className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm disabled:opacity-60"
                     />
                   </div>
                   {mobileVerificationToken ? (
                     <span className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-emerald-100 text-emerald-800 text-xs font-bold">
-                      <Check className="w-3.5 h-3.5" /> Verified
+                      <Check className="w-3.5 h-3.5" /> {ui("Verified")}
                     </span>
                   ) : (
                     <button
@@ -597,7 +599,7 @@ export default function DistributorRegisterPage() {
                       onClick={() => handleSendOtp("MOBILE")}
                       className="px-3.5 py-2 rounded-xl bg-[#2087FE] text-white text-xs font-bold hover:bg-blue-700 shrink-0 cursor-pointer"
                     >
-                      {mobileOtpSent ? "Resend OTP" : "Send OTP"}
+                      {mobileOtpSent ? ui("Resend OTP") : ui("Send OTP")}
                     </button>
                   )}
                 </div>
@@ -607,7 +609,7 @@ export default function DistributorRegisterPage() {
                       type="text"
                       value={mobileOtp}
                       onChange={(e) => setMobileOtp(e.target.value)}
-                      placeholder="6-digit Mobile OTP"
+                      placeholder={ui("6-digit Mobile OTP")}
                       className="flex-1 min-w-[140px] px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-mono"
                     />
                     <button
@@ -616,11 +618,11 @@ export default function DistributorRegisterPage() {
                       onClick={() => handleVerifyOtp("MOBILE")}
                       className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold cursor-pointer"
                     >
-                      Verify Mobile
+                      {ui("Verify Mobile")}
                     </button>
                     {mobileDevOtp && (
                       <span className="text-[11px] font-mono text-amber-700">
-                        Dev OTP: {mobileDevOtp}
+                        {ui("Dev OTP:")} {mobileDevOtp}
                       </span>
                     )}
                   </div>
@@ -630,7 +632,7 @@ export default function DistributorRegisterPage() {
               {/* Email + OTP */}
               <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 space-y-2.5">
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
-                  Email ID (Email Verification OTP) *
+                  {ui("Email ID (Email Verification OTP) *")}
                 </label>
                 <div className="flex gap-2">
                   <div className="relative flex-1">
@@ -643,13 +645,13 @@ export default function DistributorRegisterPage() {
                         setEmail(e.target.value);
                         setEmailVerificationToken(null);
                       }}
-                      placeholder="you@domain.com"
+                      placeholder={ui("you@domain.com")}
                       className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm disabled:opacity-60"
                     />
                   </div>
                   {emailVerificationToken ? (
                     <span className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-emerald-100 text-emerald-800 text-xs font-bold">
-                      <Check className="w-3.5 h-3.5" /> Verified
+                      <Check className="w-3.5 h-3.5" /> {ui("Verified")}
                     </span>
                   ) : (
                     <button
@@ -658,7 +660,7 @@ export default function DistributorRegisterPage() {
                       onClick={() => handleSendOtp("EMAIL")}
                       className="px-3.5 py-2 rounded-xl bg-[#2087FE] text-white text-xs font-bold hover:bg-blue-700 shrink-0 cursor-pointer"
                     >
-                      {emailOtpSent ? "Resend OTP" : "Send OTP"}
+                      {emailOtpSent ? ui("Resend OTP") : ui("Send OTP")}
                     </button>
                   )}
                 </div>
@@ -668,7 +670,7 @@ export default function DistributorRegisterPage() {
                       type="text"
                       value={emailOtp}
                       onChange={(e) => setEmailOtp(e.target.value)}
-                      placeholder="6-digit Email OTP"
+                      placeholder={ui("6-digit Email OTP")}
                       className="flex-1 min-w-[140px] px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-mono"
                     />
                     <button
@@ -677,11 +679,11 @@ export default function DistributorRegisterPage() {
                       onClick={() => handleVerifyOtp("EMAIL")}
                       className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold cursor-pointer"
                     >
-                      Verify Email
+                      {ui("Verify Email")}
                     </button>
                     {emailDevOtp && (
                       <span className="text-[11px] font-mono text-amber-700">
-                        Dev OTP: {emailDevOtp}
+                        {ui("Dev OTP:")} {emailDevOtp}
                       </span>
                     )}
                   </div>
@@ -691,7 +693,7 @@ export default function DistributorRegisterPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Password *
+                    {ui("Password *")}
                   </label>
                   <div className="relative">
                     <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -699,7 +701,7 @@ export default function DistributorRegisterPage() {
                       type={showPassword ? "text" : "password"}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Min 8 characters"
+                      placeholder={ui("Min 8 characters")}
                       className="w-full pl-9 pr-9 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm"
                     />
                     <button
@@ -713,13 +715,13 @@ export default function DistributorRegisterPage() {
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Confirm Password *
+                    {ui("Confirm Password *")}
                   </label>
                   <input
                     type={showPassword ? "text" : "password"}
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="Re-enter password"
+                    placeholder={ui("Re-enter password")}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm"
                   />
                 </div>
@@ -731,10 +733,10 @@ export default function DistributorRegisterPage() {
                   <div>
                     <div className="text-xs font-bold text-blue-900 dark:text-blue-200 flex items-center gap-1.5">
                       <MapPin className="w-4 h-4 text-[#2087FE]" />
-                      <span>Current Location Verification</span>
+                      <span>{ui("Current Location Verification")}</span>
                     </div>
                     <p className="text-[11px] text-blue-700 dark:text-blue-300">
-                      Capture raw GPS coordinates and auto-fill editable address fields
+                      {ui("Capture raw GPS coordinates and auto-fill editable address fields")}
                     </p>
                   </div>
                   <button
@@ -744,7 +746,7 @@ export default function DistributorRegisterPage() {
                     className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#2087FE] hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition cursor-pointer shrink-0"
                   >
                     <Navigation className="w-3.5 h-3.5" />
-                    <span>{isLocating ? "Locating..." : "Use My Current Location"}</span>
+                    <span>{isLocating ? ui("Locating...") : ui("Use My Current Location")}</span>
                   </button>
                 </div>
 
@@ -756,50 +758,50 @@ export default function DistributorRegisterPage() {
 
                 {latitude !== undefined && longitude !== undefined && (
                   <div className="text-[11px] font-mono bg-white/80 dark:bg-slate-900 px-3 py-1.5 rounded-lg border border-blue-200 text-slate-700 dark:text-slate-300 inline-block">
-                    Lat: {latitude}, Lng: {longitude} • {locationCapturedAt?.slice(0, 19).replace("T", " ")}
+                    {ui("Lat:")} {latitude}{ui(", Lng:")} {longitude} • {locationCapturedAt?.slice(0, 19).replace("T", " ")}
                   </div>
                 )}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                   <div>
                     <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                      State / UT *
+                      {ui("State / UT *")}
                     </label>
                     <input
                       type="text"
                       value={stateName}
                       onChange={(e) => setStateName(e.target.value)}
-                      placeholder="Maharashtra"
+                      placeholder={ui("Maharashtra")}
                       className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
                     />
                   </div>
                   <div>
                     <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                      District *
+                      {ui("District *")}
                     </label>
                     <input
                       type="text"
                       value={district}
                       onChange={(e) => setDistrict(e.target.value)}
-                      placeholder="Pune"
+                      placeholder={ui("Pune")}
                       className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
                     />
                   </div>
                   <div>
                     <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                      City / Taluka *
+                      {ui("City / Taluka *")}
                     </label>
                     <input
                       type="text"
                       value={cityTaluka}
                       onChange={(e) => setCityTaluka(e.target.value)}
-                      placeholder="Haveli"
+                      placeholder={ui("Haveli")}
                       className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
                     />
                   </div>
                   <div>
                     <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                      PIN Code *
+                      {ui("PIN Code *")}
                     </label>
                     <input
                       type="text"
@@ -812,13 +814,13 @@ export default function DistributorRegisterPage() {
                   </div>
                   <div className="sm:col-span-2">
                     <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                      Full Address *
+                      {ui("Full Address *")}
                     </label>
                     <textarea
                       rows={2}
                       value={fullAddress}
                       onChange={(e) => setFullAddress(e.target.value)}
-                      placeholder="House/Flat No, Street, Landmark..."
+                      placeholder={ui("House/Flat No, Street, Landmark...")}
                       className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
                     />
                   </div>
@@ -827,14 +829,14 @@ export default function DistributorRegisterPage() {
 
               <div className="flex items-center justify-between pt-2">
                 <Link href="/distributor/login" className="text-xs font-semibold text-slate-500 hover:text-slate-800">
-                  Already registered? Sign In
+                  {ui("Already registered? Sign In")}
                 </Link>
                 <button
                   type="button"
                   onClick={handleNextFromStep1}
                   className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#2087FE] text-white text-xs font-bold hover:bg-blue-700 cursor-pointer"
                 >
-                  <span>Continue to eKYC</span>
+                  <span>{ui("Continue to eKYC")}</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </div>
@@ -845,7 +847,7 @@ export default function DistributorRegisterPage() {
           {step === 2 && (
             <div className="space-y-5">
               <h2 className="text-base font-bold text-slate-900 dark:text-white border-b border-slate-100 dark:border-slate-800 pb-2">
-                Step 2: eKYC Verification &amp; Optional Bank Details
+                {ui("Step 2: eKYC Verification & Optional Bank Details")}
               </h2>
 
               {/* Aadhaar Verification */}
@@ -853,22 +855,22 @@ export default function DistributorRegisterPage() {
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
                     <ShieldCheck className="w-4 h-4 text-[#2087FE]" />
-                    <span>Aadhaar Verification (Mandatory)</span>
+                    <span>{ui("Aadhaar Verification (Mandatory)")}</span>
                   </span>
                   <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-blue-50 text-blue-700">
-                    Encrypted &amp; Masked Storage
+                    {ui("Encrypted & Masked Storage")}
                   </span>
                 </div>
 
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="text-[11px] font-bold text-slate-600">12-Digit Aadhaar Number *</label>
+                    <label className="text-[11px] font-bold text-slate-600">{ui("12-Digit Aadhaar Number *")}</label>
                     <button
                       type="button"
                       onClick={() => setMaskAadhaarInput((p) => !p)}
                       className="text-[11px] text-[#2087FE] font-semibold cursor-pointer"
                     >
-                      {maskAadhaarInput ? "Edit Number" : "Preview Masked"}
+                      {maskAadhaarInput ? ui("Edit Number") : ui("Preview Masked")}
                     </button>
                   </div>
                   <input
@@ -877,7 +879,7 @@ export default function DistributorRegisterPage() {
                     readOnly={maskAadhaarInput}
                     maxLength={14}
                     onChange={(e) => setAadhaarNumber(e.target.value.replace(/\D/g, "").slice(0, 12))}
-                    placeholder="Enter 12-digit Aadhaar number"
+                    placeholder={ui("Enter 12-digit Aadhaar number")}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-mono"
                   />
                 </div>
@@ -892,13 +894,13 @@ export default function DistributorRegisterPage() {
                       className="p-3 rounded-xl border border-dashed border-slate-300 hover:border-[#2087FE] bg-slate-50/70 flex flex-col items-center justify-center text-center cursor-pointer transition"
                     >
                       <UploadCloud className="w-5 h-5 text-[#2087FE] mb-1" />
-                      <span className="text-[11px] font-bold text-slate-700">{slot.label}</span>
+                      <span className="text-[11px] font-bold text-slate-700">{ui(slot.label)}</span>
                       <span className="text-[10px] text-slate-500 mt-0.5 truncate max-w-full">
                         {uploadingField === slot.key
-                          ? "Uploading..."
+                          ? ui("Uploading...")
                           : slot.value
                           ? `Uploaded: ${slot.value.fileName}`
-                          : "Choose File"}
+                          : ui("Choose File")}
                       </span>
                       <input
                         type="file"
@@ -915,19 +917,19 @@ export default function DistributorRegisterPage() {
               <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-3">
                 <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
                   <FileText className="w-4 h-4 text-[#2087FE]" />
-                  <span>PAN Verification (Mandatory)</span>
+                  <span>{ui("PAN Verification (Mandatory)")}</span>
                 </span>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
                   <div>
                     <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                      PAN Number (Format: ABCDE1234F) *
+                      {ui("PAN Number (Format: ABCDE1234F) *")}
                     </label>
                     <input
                       type="text"
                       maxLength={10}
                       value={panNumber}
                       onChange={(e) => setPanNumber(e.target.value.toUpperCase())}
-                      placeholder="ABCDE1234F"
+                      placeholder={ui("ABCDE1234F")}
                       className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-mono uppercase"
                     />
                   </div>
@@ -935,10 +937,10 @@ export default function DistributorRegisterPage() {
                     <UploadCloud className="w-4 h-4 text-[#2087FE] shrink-0" />
                     <span className="text-[11px] font-bold text-slate-700 truncate">
                       {uploadingField === "panCard"
-                        ? "Uploading PAN..."
+                        ? ui("Uploading PAN...")
                         : panCard
                         ? `Uploaded: ${panCard.fileName}`
-                        : "Upload Scanned PAN (JPG/PNG/PDF) *"}
+                        : ui("Upload Scanned PAN (JPG/PNG/PDF) *")}
                     </span>
                     <input
                       type="file"
@@ -961,10 +963,10 @@ export default function DistributorRegisterPage() {
                     <Landmark className="w-4 h-4 text-slate-500" />
                     <div>
                       <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block">
-                        Add Bank Details for Payouts (Optional)
+                        {ui("Add Bank Details for Payouts (Optional)")}
                       </span>
                       <span className="text-[11px] text-slate-500">
-                        You may skip this section and add payout bank details later from Profile Settings
+                        {ui("You may skip this section and add payout bank details later from Profile Settings")}
                       </span>
                     </div>
                   </div>
@@ -979,43 +981,43 @@ export default function DistributorRegisterPage() {
                   <div className="p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 border-t border-slate-200 dark:border-slate-700">
                     <div>
                       <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                        Account Holder Name
+                        {ui("Account Holder Name")}
                       </label>
                       <input
                         type="text"
                         value={bankAccountName}
                         onChange={(e) => setBankAccountName(e.target.value)}
-                        placeholder="As printed on bank passbook"
+                        placeholder={ui("As printed on bank passbook")}
                         className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-600 mb-1">Bank Name</label>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">{ui("Bank Name")}</label>
                       <input
                         type="text"
                         value={bankName}
                         onChange={(e) => setBankName(e.target.value)}
-                        placeholder="e.g., HDFC Bank"
+                        placeholder={ui("e.g., HDFC Bank")}
                         className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-600 mb-1">Account Number</label>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">{ui("Account Number")}</label>
                       <input
                         type="text"
                         value={bankAccountNumber}
                         onChange={(e) => setBankAccountNumber(e.target.value)}
-                        placeholder="Account Number"
+                        placeholder={ui("Account Number")}
                         className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-600 mb-1">IFSC Code</label>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">{ui("IFSC Code")}</label>
                       <input
                         type="text"
                         value={bankIfsc}
                         onChange={(e) => setBankIfsc(e.target.value.toUpperCase())}
-                        placeholder="HDFC0000123"
+                        placeholder={ui("HDFC0000123")}
                         className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono uppercase"
                       />
                     </div>
@@ -1024,10 +1026,10 @@ export default function DistributorRegisterPage() {
                         <UploadCloud className="w-4 h-4 text-[#2087FE]" />
                         <span>
                           {uploadingField === "cancelledCheque"
-                            ? "Uploading..."
+                            ? ui("Uploading...")
                             : cancelledCheque
                             ? `Uploaded: ${cancelledCheque.fileName}`
-                            : "Upload Optional Cancelled Cheque / Passbook (JPG/PNG/PDF, max 5 MB)"}
+                            : ui("Upload Optional Cancelled Cheque / Passbook (JPG/PNG/PDF, max 5 MB)")}
                         </span>
                         <input
                           type="file"
@@ -1048,14 +1050,14 @@ export default function DistributorRegisterPage() {
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer"
                 >
                   <ArrowLeft className="w-4 h-4" />
-                  <span>Previous</span>
+                  <span>{ui("Previous")}</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleNextFromStep2}
                   className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#2087FE] text-white text-xs font-bold hover:bg-blue-700 cursor-pointer"
                 >
-                  <span>Review &amp; Submit</span>
+                  <span>{ui("Review & Submit")}</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </div>
@@ -1066,39 +1068,39 @@ export default function DistributorRegisterPage() {
           {step === 3 && (
             <form onSubmit={handleSubmitRegistration} className="space-y-4">
               <h2 className="text-base font-bold text-slate-900 dark:text-white border-b border-slate-100 dark:border-slate-800 pb-2">
-                Step 3: Review &amp; Submit
+                {ui("Step 3: Review & Submit")}
               </h2>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                 <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
-                  <div className="text-[11px] font-bold text-slate-400 uppercase">Personal Info</div>
+                  <div className="text-[11px] font-bold text-slate-400 uppercase">{ui("Personal Info")}</div>
                   <div className="font-bold text-slate-900">{fullName}</div>
-                  <div className="text-slate-600">{mobile} (OTP Verified)</div>
-                  <div className="text-slate-600">{email} (OTP Verified)</div>
+                  <div className="text-slate-600">{mobile} {ui("(OTP Verified)")}</div>
+                  <div className="text-slate-600">{email} {ui("(OTP Verified)")}</div>
                 </div>
                 <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
-                  <div className="text-[11px] font-bold text-slate-400 uppercase">Location &amp; GPS</div>
+                  <div className="text-[11px] font-bold text-slate-400 uppercase">{ui("Location & GPS")}</div>
                   <div className="font-bold text-slate-900">
                     {cityTaluka}, {district}, {stateName} - {pinCode}
                   </div>
                   <div className="text-slate-600">{fullAddress}</div>
                   {latitude !== undefined && longitude !== undefined && (
                     <div className="font-mono text-[11px] text-[#2087FE]">
-                      Pin: {latitude}, {longitude}
+                      {ui("Pin:")} {latitude}, {longitude}
                     </div>
                   )}
                 </div>
                 <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
-                  <div className="text-[11px] font-bold text-slate-400 uppercase">eKYC Verification</div>
-                  <div className="font-mono font-bold text-slate-900">Aadhaar: {maskedAadhaarDisplay}</div>
+                  <div className="text-[11px] font-bold text-slate-400 uppercase">{ui("eKYC Verification")}</div>
+                  <div className="font-mono font-bold text-slate-900">{ui("Aadhaar:")} {maskedAadhaarDisplay}</div>
                   <div className="text-emerald-700 font-semibold">
-                    Front: {aadhaarFront?.fileName} • Back: {aadhaarBack?.fileName}
+                    {ui("Front:")} {aadhaarFront?.fileName} {ui("• Back:")} {aadhaarBack?.fileName}
                   </div>
-                  <div className="font-mono font-bold text-slate-900">PAN: {panNumber}</div>
-                  <div className="text-emerald-700 font-semibold">PAN Scan: {panCard?.fileName}</div>
+                  <div className="font-mono font-bold text-slate-900">{ui("PAN:")} {panNumber}</div>
+                  <div className="text-emerald-700 font-semibold">{ui("PAN Scan:")} {panCard?.fileName}</div>
                 </div>
                 <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
-                  <div className="text-[11px] font-bold text-slate-400 uppercase">Payout Bank Details</div>
+                  <div className="text-[11px] font-bold text-slate-400 uppercase">{ui("Payout Bank Details")}</div>
                   {bankAccountNumber.trim() ? (
                     <>
                       <div className="font-bold text-slate-900">{bankAccountName}</div>
@@ -1108,7 +1110,7 @@ export default function DistributorRegisterPage() {
                       </div>
                     </>
                   ) : (
-                    <div className="text-slate-500 italic">Skipped (can be added later in Profile Settings)</div>
+                    <div className="text-slate-500 italic">{ui("Skipped (can be added later in Profile Settings)")}</div>
                   )}
                 </div>
               </div>
@@ -1121,7 +1123,7 @@ export default function DistributorRegisterPage() {
                   className="mt-0.5 h-4 w-4 rounded text-[#2087FE]"
                 />
                 <span>
-                  I solemnly declare that all personal, location, and eKYC details submitted above belong to me and are accurate. I understand that portal access remains locked until verified and approved by the Super Admin.
+                  {ui("I solemnly declare that all personal, location, and eKYC details submitted above belong to me and are accurate. I understand that portal access remains locked until verified and approved by the Super Admin.")}
                 </span>
               </label>
 
@@ -1132,7 +1134,7 @@ export default function DistributorRegisterPage() {
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer"
                 >
                   <ArrowLeft className="w-4 h-4" />
-                  <span>Previous</span>
+                  <span>{ui("Previous")}</span>
                 </button>
                 <button
                   type="submit"
@@ -1140,7 +1142,7 @@ export default function DistributorRegisterPage() {
                   className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-md disabled:opacity-60 cursor-pointer"
                 >
                   <CheckCircle2 className="w-4 h-4" />
-                  <span>{isSubmitting ? "Submitting Registration..." : "Submit Registration"}</span>
+                  <span>{isSubmitting ? ui("Submitting Registration...") : ui("Submit Registration")}</span>
                 </button>
               </div>
             </form>

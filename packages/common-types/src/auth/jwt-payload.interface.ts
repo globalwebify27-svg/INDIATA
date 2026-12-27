@@ -26,6 +26,7 @@ export interface JwtPayload {
  * Authenticated user object attached to Request by the auth guard.
  */
 export interface AuthenticatedUser {
+  state?: string | null;
   id: string;
   email: string | null;
   phone: string;

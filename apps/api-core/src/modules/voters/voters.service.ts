@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   Injectable,
   NotFoundException,
@@ -102,7 +103,7 @@ export class VotersService {
     if (user.role !== UserRole.KARYAKARTA) return null;
 
     const dbUser = await this.prisma.user.findUnique({
-      where: { id: user.id },
+      where: { id: user.id, organizationId: user.organizationId },
       select: { assignedBooths: true },
     });
 
@@ -151,6 +152,7 @@ export class VotersService {
     const orgId = await this.resolveTargetOrgId(user, explicitTenantId);
     const karyakartaScope = await this.resolveKaryakartaScope(user);
 
+    const boothNumber = query.boothNo ?? query.boothNumber;
     const where: Prisma.VoterWhereInput = {
       organizationId: orgId,
     };
@@ -159,7 +161,7 @@ export class VotersService {
     if (karyakartaScope !== null) {
       let allowedBooths = karyakartaScope.booths;
       const requestedBooths = [
-        ...(query.boothNumber ? [query.boothNumber] : []),
+        ...(boothNumber ? [boothNumber] : []),
         ...(query.boothNumbers ?? []),
       ].filter(Boolean);
       if (requestedBooths.length > 0) {
@@ -173,8 +175,8 @@ export class VotersService {
       }
     } else if (query.boothNumbers && query.boothNumbers.length > 0) {
       where.boothNumber = { in: query.boothNumbers };
-    } else if (query.boothNumber) {
-      where.boothNumber = query.boothNumber;
+    } else if (boothNumber) {
+      where.boothNumber = boothNumber;
     }
 
     if (query.boothId) {
@@ -210,25 +212,13 @@ export class VotersService {
       };
     }
 
-    // Keyset cursor fast-path for 22L-30L scale (avoids O(N) OFFSET scans)
-    if (query.cursorSerialNumber !== undefined) {
-      const existingSerial =
-        typeof where.serialNumber === "object" && where.serialNumber !== null
-          ? (where.serialNumber as Prisma.IntNullableFilter)
-          : {};
-      where.serialNumber =
-        query.sortOrder === "desc"
-          ? { ...existingSerial, lt: query.cursorSerialNumber }
-          : { ...existingSerial, gt: query.cursorSerialNumber };
-    }
-
     // Search query term (Name, Marathi, EPIC ID, Phone, House No)
     if (query.q && query.q.trim()) {
       const term = query.q.trim();
       where.OR = [
         { name: { contains: term } },
         { marathiName: { contains: term } },
-        { epicId: { contains: term } },
+        { epicId: term.length >= 6 ? { startsWith: term.toUpperCase() } : { contains: term } },
         { phone: { contains: term } },
         { houseNo: { contains: term } },
         { relativeName: { contains: term } },
@@ -237,14 +227,15 @@ export class VotersService {
     }
 
     // Political Leaning / 5-Point Sentiment Filter
-    if (query.classifications && query.classifications.length > 0) {
-      where.classification = {
-        in: query.classifications as VoterClassification[],
-      };
+    const andConditions: Prisma.VoterWhereInput[] = [];
+    if (query.classifications?.length) {
+      const classifications = Object.values(VoterClassification).filter(value => query.classifications!.includes(value));
+      const alternatives: Prisma.VoterWhereInput[] = [{ classification: { in: classifications } }];
+      if (query.classifications.includes("UNCLASSIFIED")) alternatives.push({ isVisited: false });
+      andConditions.push({ OR: alternatives });
     } else if (query.classification) {
-      where.classification = query.classification as VoterClassification;
+      where.classification = query.classification;
     }
-
     // Gender Filter
     if (query.gender) {
       const g = query.gender.toUpperCase().charAt(0);
@@ -252,10 +243,12 @@ export class VotersService {
     }
 
     // Age Range Filter
-    if (query.minAge !== undefined || query.maxAge !== undefined) {
+    const minAge = query.ageFrom ?? query.minAge;
+    const maxAge = query.ageTo ?? query.maxAge;
+    if (minAge !== undefined || maxAge !== undefined) {
       where.age = {};
-      if (query.minAge !== undefined) where.age.gte = query.minAge;
-      if (query.maxAge !== undefined) where.age.lte = query.maxAge;
+      if (minAge !== undefined) where.age.gte = minAge;
+      if (maxAge !== undefined) where.age.lte = maxAge;
     }
 
     // Operational Status Filters
@@ -271,7 +264,6 @@ export class VotersService {
     // Extended Multi-Attribute 7-Group Filters
     const canFilterSensitiveCaste =
       user.role === UserRole.SUPER_ADMIN || user.role === UserRole.CANDIDATE_ADMIN;
-    const andConditions: Prisma.VoterWhereInput[] = [];
     if (query.hasMobile === true) {
       andConditions.push({ phone: { not: null } }, { NOT: { phone: "" } });
     } else if (query.hasMobile === false) {
@@ -330,7 +322,7 @@ export class VotersService {
       const seg = query.assemblySegment.trim();
       andConditions.push({
         OR: [
-          { constituency: { name: { contains: seg } } },
+          { constituency: { organizationId: orgId, name: { contains: seg } } },
           { ward: { contains: seg } },
           { area: { contains: seg } },
         ],
@@ -395,19 +387,20 @@ export class VotersService {
       andConditions.push({ qualification: query.qualification.trim() });
     }
     if (query.epicId && query.epicId.trim()) {
-      andConditions.push({ epicId: { contains: query.epicId.trim() } });
+      const epic = query.epicId.trim().toUpperCase();
+      andConditions.push({ epicId: epic.length >= 6 ? { startsWith: epic } : { contains: epic } });
     }
     if (query.houseNo && query.houseNo.trim()) {
       andConditions.push({ houseNo: { contains: query.houseNo.trim() } });
     }
     // Group 4: Survey & Kutumb Pramukh
     if (query.surveyStatus === "COMPLETED") {
-      andConditions.push({ OR: [{ isVisited: true }, { surveys: { some: {} } }] });
+      andConditions.push({ OR: [{ isVisited: true }, { surveys: { some: { organizationId: orgId } } }] });
     } else if (query.surveyStatus === "PENDING") {
-      andConditions.push({ isVisited: false, surveys: { none: {} } });
+      andConditions.push({ isVisited: false, surveys: { none: { organizationId: orgId } } });
     }
     if (query.surveyorId && query.surveyorId.trim()) {
-      andConditions.push({ surveys: { some: { karyakartaId: query.surveyorId.trim() } } });
+      andConditions.push({ surveys: { some: { organizationId: orgId, karyakartaId: query.surveyorId.trim() } } });
     }
     if (query.kutumbPramukhFilter === "ONLY") {
       andConditions.push({ familyHead: true });
@@ -430,6 +423,7 @@ export class VotersService {
       andConditions.push({
         tickets: {
           some: {
+            organizationId: orgId,
             status: {
               in: [
                 TicketStatus.NEW,
@@ -444,22 +438,22 @@ export class VotersService {
     } else if (query.ticketStatus === "RESOLVED") {
       andConditions.push({
         tickets: {
-          some: { status: { in: [TicketStatus.RESOLVED, TicketStatus.CLOSED] } },
+          some: { organizationId: orgId, status: { in: [TicketStatus.RESOLVED, TicketStatus.CLOSED] } },
         },
       });
     } else if (query.ticketStatus === "NONE") {
-      andConditions.push({ tickets: { none: {} } });
+      andConditions.push({ tickets: { none: { organizationId: orgId } } });
     }
     if (query.grievanceCategories && query.grievanceCategories.length > 0) {
       andConditions.push({
-        tickets: { some: { category: { in: query.grievanceCategories } } },
+        tickets: { some: { organizationId: orgId, category: { in: query.grievanceCategories } } },
       });
     }
     if (query.ticketPriority && query.ticketPriority.trim()) {
       const normalizedPriority = query.ticketPriority.trim().toUpperCase() as TicketPriority;
       if (Object.values(TicketPriority).includes(normalizedPriority)) {
         andConditions.push({
-          tickets: { some: { priority: normalizedPriority } },
+          tickets: { some: { organizationId: orgId, priority: normalizedPriority } },
         });
       }
     }
@@ -480,16 +474,16 @@ export class VotersService {
     // Group 7: Polling Slips & Historical Turnout
     if (query.slipDeliveryStatus === "WHATSAPP_DELIVERED") {
       andConditions.push({
-        slipDispatches: { some: { channel: SlipChannel.WHATSAPP_DIGITAL, status: "DELIVERED" } },
+        slipDispatches: { some: { organizationId: orgId, channel: SlipChannel.WHATSAPP_DIGITAL, status: "DELIVERED" } },
       });
     } else if (query.slipDeliveryStatus === "PRINTED") {
       andConditions.push({
         slipDispatches: {
-          some: { channel: { in: [SlipChannel.THERMAL_58MM, SlipChannel.PHYSICAL_DELIVERY] } },
+          some: { organizationId: orgId, channel: { in: [SlipChannel.THERMAL_58MM, SlipChannel.PHYSICAL_DELIVERY] } },
         },
       });
     } else if (query.slipDeliveryStatus === "NOT_DELIVERED") {
-      andConditions.push({ slipDispatches: { none: {} } });
+      andConditions.push({ slipDispatches: { none: { organizationId: orgId } } });
     }
     if (query.historicalElections && query.historicalElections.length > 0) {
       andConditions.push({
@@ -505,6 +499,22 @@ export class VotersService {
       });
     }
 
+    if (query.boothNo) andConditions.push({ boothNumber: query.boothNo });
+    if (query.boothStation) where.boothName = query.boothStation;
+    if (query.constituencyNo) andConditions.push({ constituency: { organizationId: orgId, acNo: Number(query.constituencyNo) } });
+    if (query.karyakartaName) where.assignedKaryakarta = { organizationId: orgId, name: query.karyakartaName };
+    if (query.village) where.village = query.village;
+    if (query.followUp) where.nextOfficeFollowUpAt = { not: null };
+    if (query.color) where.colorCode = query.color;
+    if (query.bloodGroup) where.bloodGroup = query.bloodGroup;
+    if (query.householdOnly) andConditions.push({ OR: [{ familyHead: true }, { isKeyInfluencer: true }, { familyId: { not: null } }] });
+    for (const [field, flag] of [
+      ["newAddress", query.hasNewAddress], ["houseNo", query.hasHouseNo],
+      ["communityGroup", query.hasCommunity], ["dob", query.hasDob], ["candidateHelp", query.helped],
+    ] as const) {
+      if (flag === true) andConditions.push({ [field]: { not: null } }, { NOT: { [field]: "" } });
+      if (flag === false) andConditions.push({ OR: [{ [field]: null }, { [field]: "" }] });
+    }
     if (andConditions.length > 0) {
       where.AND = andConditions;
     }
@@ -514,32 +524,71 @@ export class VotersService {
     const skip = (page - 1) * limit;
 
     const sortOrder: Prisma.SortOrder = query.sortOrder === "desc" ? "desc" : "asc";
+    const sortBy = query.sortBy ?? "serialNumber";
+    const backward = Boolean(query.cursorId && query.cursorDirection === "previous");
+    const direction = backward ? (sortOrder === "asc" ? "desc" : "asc") : sortOrder;
     const orderBy: Prisma.VoterOrderByWithRelationInput[] = [
-      { [query.sortBy || "serialNumber"]: sortOrder },
-      { id: sortOrder },
+      { [sortBy]: direction },
+      { id: direction },
     ];
 
-    const [voters, totalRecords] = await Promise.all([
-      this.prisma.voter.findMany({
-        where,
-        orderBy,
-        include: {
-          rollEntries: {
-            where: { organizationId: orgId, isCurrent: true },
-            orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
-            select: { sectionNo: true },
-            take: 1,
-          },
-        },
-        ...(query.cursorId
-          ? { cursor: { id: query.cursorId }, skip: 1 }
-          : { skip }),
-        take: limit,
-      }),
-      this.prisma.voter.count({ where }),
+    let boundary: Prisma.VoterWhereInput | undefined;
+    if (query.cursorId) {
+      let value: string | number | Date | null;
+      if (sortBy === "serialNumber" && query.cursorSerialNumber !== undefined) {
+        value = query.cursorSerialNumber;
+      } else {
+        const cursor = await this.prisma.voter.findFirst({
+          where: { ...where, id: query.cursorId },
+          select: { serialNumber: true, name: true, age: true, lastName: true, epicId: true, boothNumber: true, createdAt: true, updatedAt: true },
+        });
+        if (!cursor) throw new BadRequestException("The voter cursor is no longer available.");
+        value = cursor[sortBy];
+      }
+      const comparison = direction === "asc" ? "gt" : "lt";
+      const alternatives: Prisma.VoterWhereInput[] = [
+        { [sortBy]: value, id: { [comparison]: query.cursorId } },
+      ];
+      if (value !== null) alternatives.push({ [sortBy]: { [comparison]: value } });
+      const nullableSort = !["name", "createdAt", "updatedAt"].includes(sortBy);
+      if (nullableSort && direction === "desc" && value !== null) alternatives.push({ [sortBy]: null });
+      if (direction === "asc" && value === null) alternatives.push({ [sortBy]: { not: null } });
+      boundary = { OR: alternatives };
+    } else if (query.cursorSerialNumber !== undefined && sortBy === "serialNumber") {
+      boundary = { serialNumber: { [direction === "asc" ? "gt" : "lt"]: query.cursorSerialNumber } };
+    }
+    const pageWhere = boundary ? { AND: [where, boundary] } : where;
+    const [ids, totalRecords] = await Promise.all([
+      this.prisma.voter.findMany({ where: pageWhere, orderBy, skip: boundary ? 0 : skip, take: limit + 1, select: { id: true } }),
+      this.countMatches(orgId, where),
     ]);
-
-    const lastVoter = voters.length === limit ? voters[voters.length - 1] : null;
+    const rows = ids.length ? await this.prisma.voter.findMany({
+      where: { AND: [where, { id: { in: ids.slice(0, limit).map(row => row.id) } }] },
+      orderBy,
+      select: {
+        id: true, serialNumber: true, name: true, lastName: true, marathiName: true,
+        relativeName: true, relation: true, gender: true, age: true, dob: true, epicId: true,
+        communityGroup: true, alternatePhone: true, village: true, votedAt: true, votedBy: true,
+        employmentStatus: true, incomeTier: true, lastVisitDate: true, updatedAt: true,
+        phone: true, email: true, hasPhoto: true, photoUrl: true, boothNumber: true,
+        boothName: true, electoralPart: true, ward: true, prabhaag: true, address: true,
+        houseNo: true, area: true, buildingChawl: true, street: true, occupation: true,
+        caste: canFilterSensitiveCaste, qualification: true, bloodGroup: true, scheme: true,
+        familyId: true, familyHead: true, familyMembersCount: true, classification: true,
+        isImportant: true, isKeyInfluencer: true, isFavourite: true, isVisited: true,
+        isVoted: true, isDeceased: true, isOutside: true, colorCode: true, newAddress: true,
+        assignedKaryakartaId: true, assignedKaryakarta: { select: { organizationId: true, name: true } },
+        constituency: { select: { organizationId: true, acNo: true, name: true } }, supportScore: true,
+        kutumbPramukhLocked: true, kutumbPramukhSource: true, rollVerificationStatus: true,
+      },
+    }) : [];
+    const voters = rows.map(({ assignedKaryakarta, constituency, ...row }) => ({
+      ...row,
+      assignedKaryakarta: assignedKaryakarta?.organizationId === orgId ? { name: assignedKaryakarta.name } : null,
+      constituency: constituency?.organizationId === orgId ? { acNo: constituency.acNo, name: constituency.name } : null,
+    }));
+    if (backward) voters.reverse();
+    const lastVoter = (backward ? page * limit < totalRecords : ids.length > limit) ? voters[voters.length - 1] : null;
 
     return {
       voters,
@@ -554,6 +603,16 @@ export class VotersService {
     };
   }
 
+  private async countMatches(orgId: string, where: Prisma.VoterWhereInput): Promise<number> {
+    const hash = createHash("sha256").update(JSON.stringify(where)).digest("hex");
+    const key = await this.redis?.statsKey(orgId, `voter-count:${hash}`) ?? "";
+    const cached = await this.redis?.getJson<number>(key);
+    if (cached != null) return cached;
+    const count = await this.prisma.voter.count({ where });
+    await this.redis?.setJson(key, count, 45);
+    return count;
+  }
+
   /**
    * Statistical summary aggregates for dashboard vitals cards.
    */
@@ -564,68 +623,20 @@ export class VotersService {
     const orgId = await this.resolveTargetOrgId(user, explicitTenantId);
     const karyakartaScope = await this.resolveKaryakartaScope(user);
 
-    const baseWhere: Prisma.VoterWhereInput = {
-      organizationId: orgId,
-    };
-
-    if (karyakartaScope !== null) {
-      baseWhere.boothNumber = { in: karyakartaScope.booths };
-      if (karyakartaScope.serialFrom !== undefined || karyakartaScope.serialTo !== undefined) {
-        baseWhere.serialNumber = {};
-        if (karyakartaScope.serialFrom !== undefined) baseWhere.serialNumber.gte = karyakartaScope.serialFrom;
-        if (karyakartaScope.serialTo !== undefined) baseWhere.serialNumber.lte = karyakartaScope.serialTo;
-      }
-    }
-
-    const scopeKey = karyakartaScope
-      ? `k:${karyakartaScope.booths.join(",")}:${karyakartaScope.serialFrom ?? ""}-${karyakartaScope.serialTo ?? ""}`
-      : "all";
-    const cacheKey = `stats:${orgId}:${scopeKey}`;
+    const scopeKey = karyakartaScope ? createHash("sha256").update(JSON.stringify(karyakartaScope)).digest("hex") : "all";
+    const cacheKey = await this.redis?.statsKey(orgId, `voters:${scopeKey}`) ?? "";
     const cachedStats = await this.redis?.getJson<VoterStatsSummary>(cacheKey);
     if (cachedStats) {
       return cachedStats;
     }
 
-    // Fast single-pass conditional aggregation for 22-30L scale (replaces 13 parallel table scans)
-    let totalElectors = 0;
-    let strongSupportersCount = 0;
-    let leaningSupportersCount = 0;
-    let neutralCount = 0;
-    let leaningOppositionCount = 0;
-    let strongOppositionCount = 0;
-    let visitedCount = 0;
-    let votedCount = 0;
-    let maleCount = 0;
-    let femaleCount = 0;
-    let keyInfluencersCount = 0;
-    let kutumbPramukhCount = 0;
-    let mobileAvailable = 0;
-
-    let usedSinglePassSql = false;
-    if (typeof this.prisma.$queryRawUnsafe === "function") {
-      const conditions: string[] = ["organizationId = ?"];
-      const params: unknown[] = [orgId];
-
-      if (karyakartaScope !== null) {
-        if (karyakartaScope.booths.length === 0) {
-          conditions.push("1 = 0");
-        } else {
-          const placeholders = karyakartaScope.booths.map(() => "?").join(", ");
-          conditions.push(`boothNumber IN (${placeholders})`);
-          params.push(...karyakartaScope.booths);
-        }
-        if (karyakartaScope.serialFrom !== undefined) {
-          conditions.push("serialNumber >= ?");
-          params.push(karyakartaScope.serialFrom);
-        }
-        if (karyakartaScope.serialTo !== undefined) {
-          conditions.push("serialNumber <= ?");
-          params.push(karyakartaScope.serialTo);
-        }
-      }
-
-      const rows = await this.prisma.$queryRawUnsafe<Array<Record<string, unknown>>>(
-        `SELECT
+    const scopeConditions = [Prisma.empty];
+    if (karyakartaScope) {
+      scopeConditions.push(karyakartaScope.booths.length ? Prisma.sql`AND boothNumber IN (${Prisma.join(karyakartaScope.booths)})` : Prisma.sql`AND FALSE`);
+      if (karyakartaScope.serialFrom !== undefined) scopeConditions.push(Prisma.sql`AND serialNumber >= ${karyakartaScope.serialFrom}`);
+      if (karyakartaScope.serialTo !== undefined) scopeConditions.push(Prisma.sql`AND serialNumber <= ${karyakartaScope.serialTo}`);
+    }
+    const [agg] = await this.prisma.$queryRaw<Array<Record<string, unknown>>>`SELECT
           COUNT(*) AS totalElectors,
           COALESCE(SUM(classification = 'STRONG_SUPPORTER'), 0) AS strongSupportersCount,
           COALESCE(SUM(classification = 'LEANING_SUPPORTER'), 0) AS leaningSupportersCount,
@@ -640,72 +651,20 @@ export class VotersService {
           COALESCE(SUM(familyHead = 1), 0) AS kutumbPramukhCount,
           COALESCE(SUM(phone IS NOT NULL AND phone <> ''), 0) AS mobileAvailable
         FROM voters
-        WHERE ${conditions.join(" AND ")}`,
-        ...params,
-      );
-
-      const agg = Array.isArray(rows) ? rows[0] : undefined;
-      if (agg && agg.totalElectors !== undefined) {
-        usedSinglePassSql = true;
-        totalElectors = Number(agg.totalElectors || 0);
-        strongSupportersCount = Number(agg.strongSupportersCount || 0);
-        leaningSupportersCount = Number(agg.leaningSupportersCount || 0);
-        neutralCount = Number(agg.neutralCount || 0);
-        leaningOppositionCount = Number(agg.leaningOppositionCount || 0);
-        strongOppositionCount = Number(agg.strongOppositionCount || 0);
-        visitedCount = Number(agg.visitedCount || 0);
-        votedCount = Number(agg.votedCount || 0);
-        maleCount = Number(agg.maleCount || 0);
-        femaleCount = Number(agg.femaleCount || 0);
-        keyInfluencersCount = Number(agg.keyInfluencersCount || 0);
-        kutumbPramukhCount = Number(agg.kutumbPramukhCount || 0);
-        mobileAvailable = Number(agg.mobileAvailable || 0);
-      }
-    }
-
-    if (!usedSinglePassSql) {
-      [
-        totalElectors,
-        strongSupportersCount,
-        leaningSupportersCount,
-        neutralCount,
-        leaningOppositionCount,
-        strongOppositionCount,
-        visitedCount,
-        votedCount,
-        maleCount,
-        femaleCount,
-        keyInfluencersCount,
-        kutumbPramukhCount,
-        mobileAvailable,
-      ] = await Promise.all([
-        this.prisma.voter.count({ where: baseWhere }),
-        this.prisma.voter.count({
-          where: { ...baseWhere, classification: VoterClassification.STRONG_SUPPORTER },
-        }),
-        this.prisma.voter.count({
-          where: { ...baseWhere, classification: VoterClassification.LEANING_SUPPORTER },
-        }),
-        this.prisma.voter.count({
-          where: { ...baseWhere, classification: VoterClassification.NEUTRAL },
-        }),
-        this.prisma.voter.count({
-          where: { ...baseWhere, classification: VoterClassification.LEANING_OPPOSITION },
-        }),
-        this.prisma.voter.count({
-          where: { ...baseWhere, classification: VoterClassification.STRONG_OPPOSITION },
-        }),
-        this.prisma.voter.count({ where: { ...baseWhere, isVisited: true } }),
-        this.prisma.voter.count({ where: { ...baseWhere, isVoted: true } }),
-        this.prisma.voter.count({ where: { ...baseWhere, gender: { in: ["M", "MALE", "m"] } } }),
-        this.prisma.voter.count({ where: { ...baseWhere, gender: { in: ["F", "FEMALE", "f"] } } }),
-        this.prisma.voter.count({ where: { ...baseWhere, isKeyInfluencer: true } }),
-        this.prisma.voter.count({ where: { ...baseWhere, familyHead: true } }),
-        this.prisma.voter.count({
-          where: { ...baseWhere, phone: { not: null }, NOT: { phone: "" } },
-        }),
-      ]);
-    }
+        WHERE organizationId = ${orgId} ${Prisma.join(scopeConditions, " ")}`;
+    const totalElectors = Number(agg?.totalElectors ?? 0);
+    const strongSupportersCount = Number(agg?.strongSupportersCount ?? 0);
+    const leaningSupportersCount = Number(agg?.leaningSupportersCount ?? 0);
+    const neutralCount = Number(agg?.neutralCount ?? 0);
+    const leaningOppositionCount = Number(agg?.leaningOppositionCount ?? 0);
+    const strongOppositionCount = Number(agg?.strongOppositionCount ?? 0);
+    const visitedCount = Number(agg?.visitedCount ?? 0);
+    const votedCount = Number(agg?.votedCount ?? 0);
+    const maleCount = Number(agg?.maleCount ?? 0);
+    const femaleCount = Number(agg?.femaleCount ?? 0);
+    const keyInfluencersCount = Number(agg?.keyInfluencersCount ?? 0);
+    const kutumbPramukhCount = Number(agg?.kutumbPramukhCount ?? 0);
+    const mobileAvailable = Number(agg?.mobileAvailable ?? 0);
 
     const supportersCount = strongSupportersCount + leaningSupportersCount;
     const opponentsCount = strongOppositionCount + leaningOppositionCount;
@@ -743,7 +702,7 @@ export class VotersService {
       turnoutPercentage,
     };
 
-    void this.redis?.setJson(cacheKey, summary, 60);
+    await this.redis?.setJson(cacheKey, summary, 60);
     return summary;
   }
 
@@ -769,6 +728,7 @@ export class VotersService {
           take: 1,
         },
         tickets: {
+          where: { organizationId: orgId },
           orderBy: { createdAt: "desc" },
           take: 5,
         },
@@ -779,6 +739,7 @@ export class VotersService {
       throw new NotFoundException(`Voter record with ID '${id}' not found.`);
     }
 
+    if (voter.booth && voter.booth.organizationId !== orgId) voter.booth = null;
     const members = voter.familyId
       ? await this.prisma.voter.findMany({
           where: { organizationId: orgId, familyId: voter.familyId, ...scope },
@@ -862,15 +823,15 @@ export class VotersService {
     };
 
     if (dto.boothId) {
-      data.booth = { connect: { id: dto.boothId } };
+      data.booth = { connect: { id: dto.boothId, organizationId: orgId } };
     }
 
     if (dto.assignedKaryakartaId) {
-      data.assignedKaryakarta = { connect: { id: dto.assignedKaryakartaId } };
+      data.assignedKaryakarta = { connect: { id: dto.assignedKaryakartaId, organizationId: orgId, role: "KARYAKARTA" } };
     }
 
     const created = await this.prisma.voter.create({ data });
-    void this.redis?.invalidatePrefix(`stats:${orgId}:`);
+    await this.redis?.invalidatePrefix(`stats:${orgId}:`);
     return created;
   }
 
@@ -911,18 +872,18 @@ export class VotersService {
     delete (data as any).assignedKaryakartaId;
 
     if (dto.boothId) {
-      data.booth = { connect: { id: dto.boothId } };
+      data.booth = { connect: { id: dto.boothId, organizationId: orgId } };
     }
 
     if (dto.assignedKaryakartaId) {
-      data.assignedKaryakarta = { connect: { id: dto.assignedKaryakartaId } };
+      data.assignedKaryakarta = { connect: { id: dto.assignedKaryakartaId, organizationId: orgId, role: "KARYAKARTA" } };
     }
 
     const updated = await this.prisma.voter.update({
-      where: { id },
+      where: { id, organizationId: orgId },
       data,
     });
-    void this.redis?.invalidatePrefix(`stats:${orgId}:`);
+    await this.redis?.invalidatePrefix(`stats:${orgId}:`);
     return updated;
   }
 
@@ -936,13 +897,13 @@ export class VotersService {
     explicitTenantId?: string,
   ) {
     const orgId = await this.resolveTargetOrgId(user, explicitTenantId);
-    const karyakartaScope = await this.resolveKaryakartaScope(user);
+    const scope = await householdScope(this.prisma, user);
 
     const existing = await this.prisma.voter.findFirst({
       where: {
         id,
         organizationId: orgId,
-        ...(karyakartaScope !== null ? { boothNumber: { in: karyakartaScope.booths } } : {}),
+        ...scope,
       },
       select: { id: true },
     });
@@ -952,13 +913,13 @@ export class VotersService {
     }
 
     const updated = await this.prisma.voter.update({
-      where: { id },
+      where: { ...scope, id, organizationId: orgId },
       data: {
         classification: dto.classification as VoterClassification,
         remarks: dto.remarks || undefined,
       },
     });
-    void this.redis?.invalidatePrefix(`stats:${orgId}:`);
+    await this.redis?.invalidatePrefix(`stats:${orgId}:`);
     return updated;
   }
 
@@ -982,7 +943,7 @@ export class VotersService {
     const updated = await this.prisma.$transaction((tx) =>
       assignManualHead(tx, orgId, existing, scope, dto.isKutumbPramukh, dto.lockOverride !== false),
     );
-    void this.redis?.invalidatePrefix(`stats:${orgId}:`);
+    await this.redis?.invalidatePrefix(`stats:${orgId}:`);
     return updated;
   }
 
@@ -996,13 +957,13 @@ export class VotersService {
     explicitTenantId?: string,
   ) {
     const orgId = await this.resolveTargetOrgId(user, explicitTenantId);
-    const karyakartaScope = await this.resolveKaryakartaScope(user);
+    const scope = await householdScope(this.prisma, user);
 
     const existing = await this.prisma.voter.findFirst({
       where: {
         id,
         organizationId: orgId,
-        ...(karyakartaScope !== null ? { boothNumber: { in: karyakartaScope.booths } } : {}),
+        ...scope,
       },
       select: { id: true, isVoted: true },
     });
@@ -1012,7 +973,7 @@ export class VotersService {
     }
 
     const updated = await this.prisma.voter.update({
-      where: { id },
+      where: { ...scope, id, organizationId: orgId },
       data: {
         isVoted: dto.isVoted,
         votedAt: dto.isVoted
@@ -1021,7 +982,7 @@ export class VotersService {
         votedBy: dto.isVoted ? dto.votedBy || user.name : null,
       },
     });
-    void this.redis?.invalidatePrefix(`stats:${orgId}:`);
+    await this.redis?.invalidatePrefix(`stats:${orgId}:`);
     return updated;
   }
 
@@ -1035,6 +996,16 @@ export class VotersService {
   ) {
     const orgId = await this.resolveTargetOrgId(user, explicitTenantId);
 
+    const boothIds = [...new Set(dto.voters.flatMap(voter => voter.boothId ? [voter.boothId] : []))];
+    const cadreIds = [...new Set(dto.voters.flatMap(voter => voter.assignedKaryakartaId ? [voter.assignedKaryakartaId] : []))];
+    const [boothCount, cadreCount] = await Promise.all([
+      boothIds.length ? this.prisma.pollingBooth.count({ where: { organizationId: orgId, id: { in: boothIds } } }) : 0,
+      cadreIds.length ? this.prisma.user.count({ where: { organizationId: orgId, role: "KARYAKARTA", id: { in: cadreIds } } }) : 0,
+    ]);
+    if (boothCount !== boothIds.length || cadreCount !== cadreIds.length) {
+      throw new BadRequestException("A booth or assigned Karyakarta is unavailable in this organization.");
+    }
+
     const rows = dto.voters.map((v) => ({
       ...v,
       ...initialHousehold(v.familyHead),
@@ -1046,16 +1017,18 @@ export class VotersService {
 
     let importedCount = 0;
     const batchSize = 500;
-    for (let i = 0; i < rows.length; i += batchSize) {
-      const slice = rows.slice(i, i + batchSize);
-      const res = await this.prisma.voter.createMany({
-        data: slice as any,
-        skipDuplicates: true,
-      });
-      importedCount += res.count;
+    try {
+      for (let i = 0; i < rows.length; i += batchSize) {
+        const slice = rows.slice(i, i + batchSize);
+        const res = await this.prisma.voter.createMany({
+          data: slice as any,
+          skipDuplicates: true,
+        });
+        importedCount += res.count;
+      }
+    } finally {
+      if (importedCount > 0) await this.redis?.invalidatePrefix(`stats:${orgId}:`);
     }
-
-    void this.redis?.invalidatePrefix(`stats:${orgId}:`);
 
     return {
       importedCount,

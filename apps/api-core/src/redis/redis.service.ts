@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { Injectable, OnModuleInit, OnModuleDestroy, Logger } from "@nestjs/common";
 import Redis, { RedisOptions } from "ioredis";
 import { env } from "../config/env.config";
@@ -104,6 +105,16 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  // A writer rotates the generation after commit. An overlapping reader can
+  // only populate its old generation, which expires with the result TTL.
+  async statsKey(organizationId: string, variant: string): Promise<string> {
+    let generation = "initial";
+    if (this.isAvailable) {
+      try { generation = (await this.client!.get(`stats-version:${organizationId}`)) ?? generation; } catch {}
+    }
+    return `stats:${organizationId}:${generation}:${variant}`;
+  }
+
   async getJson<T>(key: string): Promise<T | null> {
     if (!this.isAvailable) return null;
     try {
@@ -139,6 +150,11 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
   async invalidatePrefix(prefix: string): Promise<void> {
     if (!this.isAvailable) return;
     try {
+      const organization = /^stats:([^:]+):$/.exec(prefix)?.[1];
+      if (organization) {
+        await this.client!.set(`stats-version:${organization}`, randomUUID());
+        return;
+      }
       let cursor = "0";
       do {
         const [nextCursor, keys] = await this.client!.scan(

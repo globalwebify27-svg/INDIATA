@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
@@ -141,6 +142,7 @@ export function DistributorDirectory({
   initialTab = "network",
   onNavigateTab,
 }: DistributorDirectoryProps) {
+  const ui = useUiText("distributor");
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState<DistributorTab>(initialTab);
   const [distributors, setDistributors] = useState<DistributorRecord[]>([]);
@@ -240,10 +242,10 @@ export function DistributorDirectory({
           (result) => result.status === "rejected",
         )
       ) {
-        toast("Some distributor records could not be loaded.", "error");
+        toast(ui("Some distributor records could not be loaded."), "error");
       }
     } catch {
-      toast("Failed to load distributor data.", "error");
+      toast(ui("Failed to load distributor data."), "error");
     } finally {
       setLoading(false);
     }
@@ -292,7 +294,7 @@ export function DistributorDirectory({
 
   const handleUseCurrentLocation = () => {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
-      toast("Geolocation is unavailable in this browser.", "error");
+      toast(ui("Geolocation is unavailable in this browser."), "error");
       return;
     }
     navigator.geolocation.getCurrentPosition(
@@ -302,10 +304,10 @@ export function DistributorDirectory({
           ...prev,
           cityTaluka: prev.cityTaluka || `GPS (${coords})`,
         }));
-        toast(`Location coordinates captured (${coords}).`, "success");
+        toast(ui("Location coordinates captured (") + String(coords) + ").", "success");
       },
       () => {
-        toast("Unable to capture GPS location. Enter City / Taluka manually.", "error");
+        toast(ui("Unable to capture GPS location. Enter City / Taluka manually."), "error");
       },
     );
   };
@@ -314,15 +316,15 @@ export function DistributorDirectory({
     e.preventDefault();
     const cleanPhone = addForm.phone.replace(/\D/g, "");
     if (!addForm.fullName.trim()) {
-      toast("Full Name (English) is required.", "error");
+      toast(ui("Full Name (English) is required."), "error");
       return;
     }
     if (cleanPhone.length < 10) {
-      toast("Enter a valid 10-digit mobile number.", "error");
+      toast(ui("Enter a valid 10-digit mobile number."), "error");
       return;
     }
     if (!addForm.email.trim() || !addForm.email.includes("@")) {
-      toast("Enter a valid Email ID for credential delivery.", "error");
+      toast(ui("Enter a valid Email ID for credential delivery."), "error");
       return;
     }
 
@@ -349,7 +351,7 @@ export function DistributorDirectory({
 
       const d = res.data;
       toast(
-        `Distributor ${addForm.fullName.trim()} onboarded directly (eKYC bypassed).`,
+        ui("Distributor") + " " + String(addForm.fullName.trim()) + " " + ui("onboarded directly (eKYC bypassed)."),
         "success",
       );
 
@@ -436,7 +438,7 @@ export function DistributorDirectory({
           }
         }
         toast(
-          `Credentials queued & logged via ${channel.toUpperCase()} for ${target.name}.`,
+          ui("Credentials queued & logged via") + " " + String(channel.toUpperCase()) + " " + ui("for") + " " + String(target.name) + ".",
           "success",
         );
       }
@@ -468,11 +470,11 @@ export function DistributorDirectory({
     try {
       const res = await superAdminApi.toggleDistributorStatus(id);
       if (res.success) {
-        toast(`Distributor account status updated to ${res.data.status}.`, "success");
+        toast(ui("Distributor account status updated to") + " " + String(res.data.status) + ".", "success");
         loadData();
       }
     } catch {
-      toast("Status update failed.", "error");
+      toast(ui("Status update failed."), "error");
     }
   };
 
@@ -481,13 +483,13 @@ export function DistributorDirectory({
       const res = await superAdminApi.handleDistributorRequest(id, action);
       if (res.success) {
         toast(
-          `Partner application ${action === "approve" ? "Approved & Onboarded" : "Declined"}.`,
+          ui("Partner application") + " " + String(action === "approve" ? "Approved & Onboarded" : "Declined") + ".",
           "success",
         );
         loadData();
       }
     } catch {
-      toast("Action failed.", "error");
+      toast(ui("Action failed."), "error");
     }
   };
 
@@ -495,11 +497,11 @@ export function DistributorDirectory({
     try {
       const res = await superAdminApi.verifySettlement(id);
       if (res.success) {
-        toast("Settlement batch verified for disbursement.", "success");
+        toast(ui("Settlement batch verified for disbursement."), "success");
         loadData();
       }
     } catch {
-      toast("Verification failed.", "error");
+      toast(ui("Verification failed."), "error");
     }
   };
 
@@ -566,11 +568,11 @@ export function DistributorDirectory({
     action: "APPROVE" | "UNDER_REVIEW" | "MORE_INFO_REQUIRED" | "REJECT",
   ) => {
     if (action === "MORE_INFO_REQUIRED" && flaggedSelection.length === 0) {
-      toast("Select at least one flagged item before requesting re-upload.", "error");
+      toast(ui("Select at least one flagged item before requesting re-upload."), "error");
       return;
     }
     if (action === "REJECT" && !reviewRemarks.trim()) {
-      toast("Rejection reason is mandatory before rejecting an application.", "error");
+      toast(ui("Rejection reason is mandatory before rejecting an application."), "error");
       return;
     }
 
@@ -583,7 +585,7 @@ export function DistributorDirectory({
         reason: reviewRemarks.trim() || undefined,
       });
       if (res.success) {
-        toast(`Application ${app.applicationId} updated to ${action}.`, "success");
+        toast(ui("Application") + " " + String(app.applicationId) + " " + ui("updated to") + " " + String(action) + ".", "success");
         const approvedTarget =
           action === "APPROVE"
             ? {
@@ -739,11 +741,11 @@ export function DistributorDirectory({
           <div className="flex items-center gap-2">
             <Briefcase className="w-5 h-5 text-[#2087FE]" />
             <h2 className="text-base font-bold text-[#010627] dark:text-[#F5F6F6]">
-              Distributor Franchise Network &amp; Onboarding
+              {ui("Distributor Franchise Network & Onboarding")}
             </h2>
           </div>
           <p className="text-xs text-[#717785] dark:text-[#94A3B8] mt-1">
-            Add direct partners, review incoming self-registered eKYC requests, manage directory access, and verify settlements.
+            {ui("Add direct partners, review incoming self-registered eKYC requests, manage directory access, and verify settlements.")}
           </p>
         </div>
 
@@ -757,7 +759,7 @@ export function DistributorDirectory({
             }`}
           >
             <Users className="w-3.5 h-3.5" />
-            All Distributors ({distributors.length})
+            {ui("All Distributors (")}{distributors.length})
           </button>
           <button
             onClick={() => switchTab("add")}
@@ -768,7 +770,7 @@ export function DistributorDirectory({
             }`}
           >
             <UserPlus className="w-3.5 h-3.5" />
-            Add Distributor
+            {ui("Add Distributor")}
           </button>
           <button
             onClick={() => switchTab("requests")}
@@ -779,7 +781,7 @@ export function DistributorDirectory({
             }`}
           >
             <ShieldCheck className="w-3.5 h-3.5" />
-            Approval Requests ({pendingActionCount})
+            {ui("Approval Requests (")}{pendingActionCount})
           </button>
           <button
             onClick={() => switchTab("settlements")}
@@ -790,7 +792,7 @@ export function DistributorDirectory({
             }`}
           >
             <Wallet className="w-3.5 h-3.5" />
-            Settlements ({settlements.length})
+            {ui("Settlements (")}{settlements.length})
           </button>
         </div>
       </div>
@@ -802,15 +804,15 @@ export function DistributorDirectory({
             <div>
               <h3 className="text-base font-bold text-[#010627] dark:text-white flex items-center gap-2">
                 <UserPlus className="w-4 h-4 text-[#2087FE]" />
-                Direct Admin Distributor Onboarding
+                {ui("Direct Admin Distributor Onboarding")}
               </h3>
               <p className="text-xs text-[#717785] dark:text-[#94A3B8] mt-1">
-                Fast-track partner creation with instant portal credentials. Aadhaar, PAN, and bank eKYC are bypassed for Super Admin onboarded partners.
+                {ui("Fast-track partner creation with instant portal credentials. Aadhaar, PAN, and bank eKYC are bypassed for Super Admin onboarded partners.")}
               </p>
             </div>
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-blue-50 text-[#2087FE] dark:bg-[#2087FE]/15 dark:text-blue-300 border border-[#2087FE]/30 shrink-0">
               <CheckCircle2 className="w-3.5 h-3.5" />
-              eKYC Bypassed
+              {ui("eKYC Bypassed")}
             </span>
           </div>
 
@@ -818,7 +820,7 @@ export function DistributorDirectory({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-[11px] font-bold text-[#475569] dark:text-slate-300 uppercase mb-1.5">
-                  Full Name (English) *
+                  {ui("Full Name (English) *")}
                 </label>
                 <input
                   type="text"
@@ -827,14 +829,14 @@ export function DistributorDirectory({
                   onChange={(e) =>
                     setAddForm((prev) => ({ ...prev, fullName: e.target.value }))
                   }
-                  placeholder="e.g., Rajeshwar Kulkarni"
+                  placeholder={ui("e.g., Rajeshwar Kulkarni")}
                   className="w-full px-3 py-2 text-xs rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] bg-[#F8FAFC] dark:bg-[#041827] text-[#010627] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#2087FE]/30"
                 />
               </div>
 
               <div>
                 <label className="block text-[11px] font-bold text-[#475569] dark:text-slate-300 uppercase mb-1.5">
-                  Unique Username
+                  {ui("Unique Username")}
                 </label>
                 <div className="flex items-center gap-2">
                   <input
@@ -843,7 +845,7 @@ export function DistributorDirectory({
                     onChange={(e) =>
                       setAddForm((prev) => ({ ...prev, username: e.target.value }))
                     }
-                    placeholder="e.g., rajeshwar_pune"
+                    placeholder={ui("e.g., rajeshwar_pune")}
                     className="flex-1 px-3 py-2 text-xs rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] bg-[#F8FAFC] dark:bg-[#041827] text-[#010627] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#2087FE]/30"
                   />
                   <button
@@ -852,14 +854,14 @@ export function DistributorDirectory({
                     className="px-2.5 py-2 rounded-lg text-[11px] font-bold bg-[#F1F5F9] dark:bg-[#041827] border border-[#ACB9D1] dark:border-[#0e3554] text-[#2087FE] hover:bg-blue-50 dark:hover:bg-[#0e3554] flex items-center gap-1 shrink-0"
                   >
                     <Sparkles className="w-3.5 h-3.5" />
-                    Auto
+                    {ui("Auto")}
                   </button>
                 </div>
               </div>
 
               <div>
                 <label className="block text-[11px] font-bold text-[#475569] dark:text-slate-300 uppercase mb-1.5">
-                  Mobile Number (WhatsApp &amp; Login) *
+                  {ui("Mobile Number (WhatsApp & Login) *")}
                 </label>
                 <input
                   type="tel"
@@ -868,14 +870,14 @@ export function DistributorDirectory({
                   onChange={(e) =>
                     setAddForm((prev) => ({ ...prev, phone: e.target.value }))
                   }
-                  placeholder="10-digit mobile e.g., 9822011223"
+                  placeholder={ui("10-digit mobile e.g., 9822011223")}
                   className="w-full px-3 py-2 text-xs rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] bg-[#F8FAFC] dark:bg-[#041827] text-[#010627] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#2087FE]/30"
                 />
               </div>
 
               <div>
                 <label className="block text-[11px] font-bold text-[#475569] dark:text-slate-300 uppercase mb-1.5">
-                  Email ID (Credential Delivery) *
+                  {ui("Email ID (Credential Delivery) *")}
                 </label>
                 <input
                   type="email"
@@ -884,7 +886,7 @@ export function DistributorDirectory({
                   onChange={(e) =>
                     setAddForm((prev) => ({ ...prev, email: e.target.value }))
                   }
-                  placeholder="partner@domain.in"
+                  placeholder={ui("partner@domain.in")}
                   className="w-full px-3 py-2 text-xs rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] bg-[#F8FAFC] dark:bg-[#041827] text-[#010627] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#2087FE]/30"
                 />
               </div>
@@ -895,7 +897,7 @@ export function DistributorDirectory({
               <div className="flex items-center justify-between">
                 <p className="text-xs font-bold text-[#010627] dark:text-white flex items-center gap-1.5">
                   <MapPin className="w-3.5 h-3.5 text-[#2087FE]" />
-                  Operating Location
+                  {ui("Operating Location")}
                 </p>
                 <button
                   type="button"
@@ -903,13 +905,13 @@ export function DistributorDirectory({
                   className="text-[11px] font-bold text-[#2087FE] hover:underline flex items-center gap-1"
                 >
                   <LocateFixed className="w-3.5 h-3.5" />
-                  Use Current Location
+                  {ui("Use Current Location")}
                 </button>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-[11px] font-semibold text-[#717785] mb-1">
-                    State / UT
+                    {ui("State / UT")}
                   </label>
                   <select
                     value={addForm.state}
@@ -936,7 +938,7 @@ export function DistributorDirectory({
 
                 <div>
                   <label className="block text-[11px] font-semibold text-[#717785] mb-1">
-                    District
+                    {ui("District")}
                   </label>
                   <select
                     value={addForm.district}
@@ -955,7 +957,7 @@ export function DistributorDirectory({
 
                 <div>
                   <label className="block text-[11px] font-semibold text-[#717785] mb-1">
-                    City / Taluka
+                    {ui("City / Taluka")}
                   </label>
                   <input
                     type="text"
@@ -963,7 +965,7 @@ export function DistributorDirectory({
                     onChange={(e) =>
                       setAddForm((prev) => ({ ...prev, cityTaluka: e.target.value }))
                     }
-                    placeholder="e.g., Baramati"
+                    placeholder={ui("e.g., Baramati")}
                     className="w-full px-3 py-2 text-xs rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] bg-white dark:bg-[#062237] text-[#010627] dark:text-white"
                   />
                 </div>
@@ -973,7 +975,7 @@ export function DistributorDirectory({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-[11px] font-bold text-[#475569] dark:text-slate-300 uppercase mb-1.5">
-                  Account Status
+                  {ui("Account Status")}
                 </label>
                 <select
                   value={addForm.status}
@@ -985,13 +987,13 @@ export function DistributorDirectory({
                   }
                   className="w-full px-3 py-2 text-xs rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] bg-[#F8FAFC] dark:bg-[#041827] text-[#010627] dark:text-white"
                 >
-                  <option value="Active">Active (Immediate Portal Access)</option>
-                  <option value="Suspended">Suspended (Created Paused)</option>
+                  <option value="Active">{ui("Active (Immediate Portal Access)")}</option>
+                  <option value="Suspended">{ui("Suspended (Created Paused)")}</option>
                 </select>
               </div>
               <div>
                 <label className="block text-[11px] font-bold text-[#475569] dark:text-slate-300 uppercase mb-1.5">
-                  Commission Rate (%)
+                  {ui("Commission Rate (%)")}
                 </label>
                 <input
                   type="number"
@@ -1016,7 +1018,7 @@ export function DistributorDirectory({
                 onClick={() => switchTab("network")}
                 className="px-4 py-2 rounded-xl text-xs font-bold border border-[#ACB9D1] dark:border-[#0e3554] text-[#475569] dark:text-slate-300 hover:bg-[#F1F5F9] dark:hover:bg-[#041827]"
               >
-                Cancel
+                {ui("Cancel")}
               </button>
               <button
                 type="submit"
@@ -1024,7 +1026,7 @@ export function DistributorDirectory({
                 className="px-5 py-2 rounded-xl text-xs font-bold bg-[#2087FE] text-white hover:bg-[#166FE0] shadow-xs flex items-center gap-2 disabled:opacity-60"
               >
                 <UserPlus className="w-4 h-4" />
-                {addingBusy ? "Creating Partner..." : "Create & Share Credentials"}
+                {addingBusy ? ui("Creating Partner...") : ui("Create & Share Credentials")}
               </button>
             </div>
           </form>
@@ -1086,7 +1088,7 @@ export function DistributorDirectory({
                 }`}
               >
                 <p className="text-[11px] font-semibold text-[#717785] dark:text-[#94A3B8]">
-                  {card.label}
+                  {ui(card.label)}
                 </p>
                 <p className={`text-xl font-extrabold mt-0.5 ${card.text}`}>
                   {card.count}
@@ -1103,7 +1105,7 @@ export function DistributorDirectory({
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Search Application ID, applicant, mobile, location..."
+                placeholder={ui("Search Application ID, applicant, mobile, location...")}
                 className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-[#ACB9D1] dark:border-[#0e3554] bg-white dark:bg-[#062237] text-[#010627] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#2087FE]/30"
               />
             </div>
@@ -1112,7 +1114,7 @@ export function DistributorDirectory({
               className="px-3 py-2 rounded-xl border border-[#ACB9D1] dark:border-[#0e3554] bg-white dark:bg-[#062237] text-xs font-semibold text-[#475569] dark:text-slate-300 hover:bg-[#F8FAFC] flex items-center gap-1.5"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-              Refresh Queue
+              {ui("Refresh Queue")}
             </button>
           </div>
 
@@ -1122,11 +1124,11 @@ export function DistributorDirectory({
               <table className="w-full text-left border-collapse">
                 <thead className="bg-[#F8FAFC] dark:bg-[#041827] border-b border-[#E2E8F0] dark:border-[#0e3554] text-[11px] font-bold uppercase text-[#717785]">
                   <tr>
-                    <th className="py-3 px-4">Applicant</th>
-                    <th className="py-3 px-4">Region</th>
-                    <th className="py-3 px-4">Submitted</th>
-                    <th className="py-3 px-4">Status</th>
-                    <th className="py-3 px-4 text-right">Actions</th>
+                    <th className="py-3 px-4">{ui("Applicant")}</th>
+                    <th className="py-3 px-4">{ui("Region")}</th>
+                    <th className="py-3 px-4">{ui("Submitted")}</th>
+                    <th className="py-3 px-4">{ui("Status")}</th>
+                    <th className="py-3 px-4 text-right">{ui("Actions")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#0e3554] text-xs">
@@ -1154,13 +1156,13 @@ export function DistributorDirectory({
                               onClick={() => handleRequestAction(r.id, "approve")}
                               className="px-2.5 py-1 rounded-lg bg-[#2087FE] text-white text-[11px] font-bold"
                             >
-                              Approve
+                              {ui("Approve")}
                             </button>
                             <button
                               onClick={() => handleRequestAction(r.id, "decline")}
                               className="px-2.5 py-1 rounded-lg border border-rose-300 text-rose-600 text-[11px] font-bold"
                             >
-                              Reject
+                              {ui("Reject")}
                             </button>
                           </>
                         )}
@@ -1170,7 +1172,7 @@ export function DistributorDirectory({
                   {requests.length === 0 && (
                     <tr>
                       <td colSpan={5} className="py-8 text-center text-xs text-[#717785]">
-                        No demo applications in queue.
+                        {ui("No demo applications in queue.")}
                       </td>
                     </tr>
                   )}
@@ -1182,13 +1184,13 @@ export function DistributorDirectory({
               <table className="w-full text-left border-collapse min-w-[820px]">
                 <thead className="bg-[#F8FAFC] dark:bg-[#041827] border-b border-[#E2E8F0] dark:border-[#0e3554] text-[11px] font-bold uppercase text-[#717785]">
                   <tr>
-                    <th className="py-3 px-4">Application ID</th>
-                    <th className="py-3 px-4">Applicant Name</th>
-                    <th className="py-3 px-4">Mobile &amp; Email</th>
-                    <th className="py-3 px-4">Location + GPS Pin</th>
-                    <th className="py-3 px-4">Submitted On</th>
-                    <th className="py-3 px-4">eKYC Status</th>
-                    <th className="py-3 px-4 text-right">Actions</th>
+                    <th className="py-3 px-4">{ui("Application ID")}</th>
+                    <th className="py-3 px-4">{ui("Applicant Name")}</th>
+                    <th className="py-3 px-4">{ui("Mobile & Email")}</th>
+                    <th className="py-3 px-4">{ui("Location + GPS Pin")}</th>
+                    <th className="py-3 px-4">{ui("Submitted On")}</th>
+                    <th className="py-3 px-4">{ui("eKYC Status")}</th>
+                    <th className="py-3 px-4 text-right">{ui("Actions")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#0e3554] text-xs">
@@ -1214,7 +1216,7 @@ export function DistributorDirectory({
                             {app.fullName}
                           </p>
                           <p className="text-[11px] text-[#717785]">
-                            PAN: {app.panNumber || "Pending"} • Aadhaar: {app.aadhaarMasked || "Masked"}
+                            {ui("PAN:")} {app.panNumber || ui("Pending")} {ui("• Aadhaar:")} {app.aadhaarMasked || ui("Masked")}
                           </p>
                         </td>
                         <td className="py-3.5 px-4">
@@ -1227,7 +1229,7 @@ export function DistributorDirectory({
                           <p className="text-[#010627] dark:text-slate-200">
                             {[app.cityTaluka, app.district, app.state]
                               .filter(Boolean)
-                              .join(", ") || "India"}
+                              .join(", ") || ui("India")}
                           </p>
                           {mapsUrl ? (
                             <a
@@ -1237,12 +1239,12 @@ export function DistributorDirectory({
                               className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#2087FE] hover:underline mt-0.5"
                             >
                               <MapPin className="w-3 h-3" />
-                              Open in Google Maps
+                              {ui("Open in Google Maps")}
                               <ExternalLink className="w-2.5 h-2.5" />
                             </a>
                           ) : (
                             <span className="text-[10px] text-[#717785]">
-                              No GPS coordinates
+                              {ui("No GPS coordinates")}
                             </span>
                           )}
                         </td>
@@ -1262,7 +1264,7 @@ export function DistributorDirectory({
                             className="px-3 py-1.5 rounded-lg bg-[#2087FE] text-white hover:bg-[#166FE0] text-[11px] font-bold inline-flex items-center gap-1.5"
                           >
                             <Eye className="w-3.5 h-3.5" />
-                            Review eKYC
+                            {ui("Review eKYC")}
                           </button>
                         </td>
                       </tr>
@@ -1274,7 +1276,7 @@ export function DistributorDirectory({
                         colSpan={7}
                         className="py-10 text-center text-xs text-[#717785]"
                       >
-                        No self-registered distributor applications match the selected filter.
+                        {ui("No self-registered distributor applications match the selected filter.")}
                       </td>
                     </tr>
                   )}
@@ -1292,7 +1294,7 @@ export function DistributorDirectory({
           <div className="p-4 rounded-2xl bg-white dark:bg-[#062237] border border-[#ACB9D1] dark:border-[#0e3554] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
             <div className="lg:col-span-2">
               <label className="block text-[10px] font-bold uppercase text-[#717785] mb-1">
-                Search Distributors
+                {ui("Search Distributors")}
               </label>
               <div className="relative">
                 <Search className="w-3.5 h-3.5 text-[#717785] absolute left-3 top-1/2 -translate-y-1/2" />
@@ -1300,7 +1302,7 @@ export function DistributorDirectory({
                   type="text"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  placeholder="ID, Name, Username, Phone, Email..."
+                  placeholder={ui("ID, Name, Username, Phone, Email...")}
                   className="w-full pl-8 pr-3 py-2 text-xs rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] bg-[#F8FAFC] dark:bg-[#041827] text-[#010627] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#2087FE]/30"
                 />
               </div>
@@ -1308,7 +1310,7 @@ export function DistributorDirectory({
 
             <div>
               <label className="block text-[10px] font-bold uppercase text-[#717785] mb-1">
-                State
+                {ui("State")}
               </label>
               <select
                 value={stateFilter}
@@ -1318,7 +1320,7 @@ export function DistributorDirectory({
                 }}
                 className="w-full px-2.5 py-2 text-xs rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] bg-[#F8FAFC] dark:bg-[#041827] text-[#010627] dark:text-white"
               >
-                <option value="ALL">All States</option>
+                <option value="ALL">{ui("All States")}</option>
                 {availableStates.map((st) => (
                   <option key={st} value={st}>
                     {st}
@@ -1329,14 +1331,14 @@ export function DistributorDirectory({
 
             <div>
               <label className="block text-[10px] font-bold uppercase text-[#717785] mb-1">
-                District / City
+                {ui("District / City")}
               </label>
               <select
                 value={districtFilter}
                 onChange={(e) => setDistrictFilter(e.target.value)}
                 className="w-full px-2.5 py-2 text-xs rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] bg-[#F8FAFC] dark:bg-[#041827] text-[#010627] dark:text-white"
               >
-                <option value="ALL">All Districts</option>
+                <option value="ALL">{ui("All Districts")}</option>
                 {availableDistricts.map((dist) => (
                   <option key={dist} value={dist}>
                     {dist}
@@ -1347,7 +1349,7 @@ export function DistributorDirectory({
 
             <div>
               <label className="block text-[10px] font-bold uppercase text-[#717785] mb-1">
-                Onboarding / eKYC
+                {ui("Onboarding / eKYC")}
               </label>
               <select
                 value={`${onboardingFilter}|${ekycFilter}`}
@@ -1358,26 +1360,26 @@ export function DistributorDirectory({
                 }}
                 className="w-full px-2.5 py-2 text-xs rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] bg-[#F8FAFC] dark:bg-[#041827] text-[#010627] dark:text-white"
               >
-                <option value="ALL|ALL">All Types &amp; eKYC</option>
-                <option value="Self-Registered|ALL">Self-Registered</option>
-                <option value="Admin Onboarded|ALL">Admin Onboarded</option>
-                <option value="ALL|Verified">eKYC: Verified</option>
-                <option value="ALL|Admin Bypassed">eKYC: Admin Bypassed</option>
+                <option value="ALL|ALL">{ui("All Types & eKYC")}</option>
+                <option value="Self-Registered|ALL">{ui("Self-Registered")}</option>
+                <option value="Admin Onboarded|ALL">{ui("Admin Onboarded")}</option>
+                <option value="ALL|Verified">{ui("eKYC: Verified")}</option>
+                <option value="ALL|Admin Bypassed">{ui("eKYC: Admin Bypassed")}</option>
               </select>
             </div>
 
             <div>
               <label className="block text-[10px] font-bold uppercase text-[#717785] mb-1">
-                Account Status
+                {ui("Account Status")}
               </label>
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
                 className="w-full px-2.5 py-2 text-xs rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] bg-[#F8FAFC] dark:bg-[#041827] text-[#010627] dark:text-white"
               >
-                <option value="ALL">All Statuses</option>
-                <option value="Active">Active</option>
-                <option value="Suspended">Suspended</option>
+                <option value="ALL">{ui("All Statuses")}</option>
+                <option value="Active">{ui("Active")}</option>
+                <option value="Suspended">{ui("Suspended")}</option>
               </select>
             </div>
           </div>
@@ -1387,15 +1389,15 @@ export function DistributorDirectory({
             <table className="w-full text-left border-collapse min-w-[960px]">
               <thead className="bg-[#F8FAFC] dark:bg-[#041827] border-b border-[#E2E8F0] dark:border-[#0e3554] text-[11px] font-bold uppercase text-[#717785]">
                 <tr>
-                  <th className="py-3 px-4">Distributor ID</th>
-                  <th className="py-3 px-4">Name &amp; Username</th>
-                  <th className="py-3 px-4">Mobile / Email</th>
-                  <th className="py-3 px-4">Location</th>
-                  <th className="py-3 px-4">Onboarding Type</th>
-                  <th className="py-3 px-4">eKYC Status</th>
-                  <th className="py-3 px-4 text-center">Mapped Candidates</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
+                  <th className="py-3 px-4">{ui("Distributor ID")}</th>
+                  <th className="py-3 px-4">{ui("Name & Username")}</th>
+                  <th className="py-3 px-4">{ui("Mobile / Email")}</th>
+                  <th className="py-3 px-4">{ui("Location")}</th>
+                  <th className="py-3 px-4">{ui("Onboarding Type")}</th>
+                  <th className="py-3 px-4">{ui("eKYC Status")}</th>
+                  <th className="py-3 px-4 text-center">{ui("Mapped Candidates")}</th>
+                  <th className="py-3 px-4">{ui("Status")}</th>
+                  <th className="py-3 px-4 text-right">{ui("Actions")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#0e3554] text-xs">
@@ -1466,25 +1468,25 @@ export function DistributorDirectory({
                               : "bg-rose-100 text-rose-800 dark:bg-rose-900/30 dark:text-rose-300"
                           }`}
                         >
-                          {isActive ? "Active" : "Suspended"}
+                          {isActive ? ui("Active") : ui("Suspended")}
                         </span>
                       </td>
                       <td className="py-3.5 px-4 text-right">
                         <div className="inline-flex items-center gap-1.5">
                           <button
                             onClick={() => setProfileDistributor(d)}
-                            title="View Profile"
+                            title={ui("View Profile")}
                             className="px-2.5 py-1 rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] text-[#010627] dark:text-white hover:bg-[#F1F5F9] dark:hover:bg-[#041827] text-[11px] font-semibold"
                           >
-                            View Profile
+                            {ui("View Profile")}
                           </button>
                           <button
                             onClick={() => handleOpenResendCredentials(d)}
-                            title="Resend Credentials"
+                            title={ui("Resend Credentials")}
                             className="px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-[#2087FE]/15 text-[#2087FE] border border-[#2087FE]/30 hover:bg-blue-100 text-[11px] font-semibold flex items-center gap-1"
                           >
                             <KeyRound className="w-3 h-3" />
-                            Resend Creds
+                            {ui("Resend Creds")}
                           </button>
                           <button
                             onClick={() => handleToggleStatus(d.id)}
@@ -1494,7 +1496,7 @@ export function DistributorDirectory({
                                 : "bg-emerald-50 text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/40"
                             }`}
                           >
-                            {isActive ? "Suspend" : "Reactivate"}
+                            {isActive ? ui("Suspend") : ui("Reactivate")}
                           </button>
                         </div>
                       </td>
@@ -1507,7 +1509,7 @@ export function DistributorDirectory({
                       colSpan={9}
                       className="py-10 text-center text-xs text-[#717785]"
                     >
-                      No approved distributors match your active search or filters.
+                      {ui("No approved distributors match your active search or filters.")}
                     </td>
                   </tr>
                 )}
@@ -1523,13 +1525,13 @@ export function DistributorDirectory({
           <table className="w-full text-left border-collapse min-w-[700px]">
             <thead className="bg-[#F8FAFC] dark:bg-[#041827] border-b border-[#E2E8F0] dark:border-[#0e3554] text-[11px] font-bold uppercase text-[#717785]">
               <tr>
-                <th className="py-3 px-4">Batch ID</th>
-                <th className="py-3 px-4">Distributor</th>
-                <th className="py-3 px-4">Candidates</th>
-                <th className="py-3 px-4">Commission Payout</th>
-                <th className="py-3 px-4">Period</th>
-                <th className="py-3 px-4">Status</th>
-                <th className="py-3 px-4 text-right">Action</th>
+                <th className="py-3 px-4">{ui("Batch ID")}</th>
+                <th className="py-3 px-4">{ui("Distributor")}</th>
+                <th className="py-3 px-4">{ui("Candidates")}</th>
+                <th className="py-3 px-4">{ui("Commission Payout")}</th>
+                <th className="py-3 px-4">{ui("Period")}</th>
+                <th className="py-3 px-4">{ui("Status")}</th>
+                <th className="py-3 px-4 text-right">{ui("Action")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#0e3554] text-xs">
@@ -1542,7 +1544,7 @@ export function DistributorDirectory({
                     {s.distributorName}
                   </td>
                   <td className="py-3 px-4">
-                    {s.candidatesCount} Candidates
+                    {s.candidatesCount} {ui("Candidates")}
                   </td>
                   <td className="py-3 px-4 font-bold text-emerald-600">
                     {s.amount}
@@ -1565,7 +1567,7 @@ export function DistributorDirectory({
                         onClick={() => handleVerifySettlement(s.id)}
                         className="px-3 py-1.5 rounded-lg bg-[#2087FE] text-white text-[11px] font-bold"
                       >
-                        Verify Payout
+                        {ui("Verify Payout")}
                       </button>
                     )}
                   </td>
@@ -1577,7 +1579,7 @@ export function DistributorDirectory({
                     colSpan={7}
                     className="py-8 text-center text-xs text-[#717785]"
                   >
-                    No commission settlement batches queued.
+                    {ui("No commission settlement batches queued.")}
                   </td>
                 </tr>
               )}
@@ -1594,10 +1596,10 @@ export function DistributorDirectory({
               <div>
                 <h3 className="text-base font-bold text-[#010627] dark:text-white flex items-center gap-2">
                   <ShieldCheck className="w-5 h-5 text-[#2087FE]" />
-                  eKYC Review — {reviewingApp.applicationId} ({reviewingApp.fullName})
+                  {ui("eKYC Review —")} {reviewingApp.applicationId} ({reviewingApp.fullName})
                 </h3>
                 <p className="text-xs text-[#717785] mt-0.5">
-                  Verify identity documents, GPS coordinates, and optional banking proof before onboarding.
+                  {ui("Verify identity documents, GPS coordinates, and optional banking proof before onboarding.")}
                 </p>
               </div>
               <button
@@ -1613,7 +1615,7 @@ export function DistributorDirectory({
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="p-4 rounded-xl bg-[#F8FAFC] dark:bg-[#041827] border border-[#E2E8F0] dark:border-[#0e3554] space-y-2 text-xs">
                   <p className="text-[11px] font-bold uppercase text-[#717785]">
-                    Personal &amp; GPS Location
+                    {ui("Personal & GPS Location")}
                   </p>
                   <p className="font-bold text-sm text-[#010627] dark:text-white">
                     {reviewingApp.fullName}
@@ -1626,7 +1628,7 @@ export function DistributorDirectory({
                     {reviewingApp.email}
                   </p>
                   <p className="text-[#475569] dark:text-slate-300">
-                    Address:{" "}
+                    {ui("Address:")}{" "}
                     {reviewingApp.fullAddress ||
                       [
                         reviewingApp.cityTaluka,
@@ -1639,10 +1641,10 @@ export function DistributorDirectory({
                   </p>
                   <div className="flex flex-wrap items-center gap-3 pt-1">
                     <span>
-                      Aadhaar: <strong>{reviewingApp.aadhaarMasked || "Not supplied"}</strong>
+                      {ui("Aadhaar:")} <strong>{reviewingApp.aadhaarMasked || ui("Not supplied")}</strong>
                     </span>
                     <span>
-                      PAN: <strong>{reviewingApp.panNumber || "Not supplied"}</strong>
+                      {ui("PAN:")} <strong>{reviewingApp.panNumber || ui("Not supplied")}</strong>
                     </span>
                   </div>
                   {reviewingApp.latitude != null && reviewingApp.longitude != null && (
@@ -1653,7 +1655,7 @@ export function DistributorDirectory({
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 dark:bg-[#2087FE]/15 text-[#2087FE] font-bold text-[11px] hover:underline mt-1"
                     >
                       <MapPin className="w-3.5 h-3.5" />
-                      Open in Google Maps ({reviewingApp.latitude.toFixed(4)},{" "}
+                      {ui("Open in Google Maps (")}{reviewingApp.latitude.toFixed(4)},{" "}
                       {reviewingApp.longitude.toFixed(4)})
                       <ExternalLink className="w-3 h-3" />
                     </a>
@@ -1663,21 +1665,21 @@ export function DistributorDirectory({
                 <div className="p-4 rounded-xl bg-[#F8FAFC] dark:bg-[#041827] border border-[#E2E8F0] dark:border-[#0e3554] space-y-2 text-xs">
                   <div className="flex items-center justify-between">
                     <p className="text-[11px] font-bold uppercase text-[#717785]">
-                      Bank &amp; Settlement Proof (Optional)
+                      {ui("Bank & Settlement Proof (Optional)")}
                     </p>
                     <span className="text-[10px] px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-[#475569] dark:text-slate-300 font-semibold">
-                      Optional
+                      {ui("Optional")}
                     </span>
                   </div>
                   <p className="text-[#475569] dark:text-slate-300">
-                    Bank Name: <strong>{reviewingApp.bankName || "Not provided"}</strong>
+                    {ui("Bank Name:")} <strong>{reviewingApp.bankName || ui("Not provided")}</strong>
                   </p>
                   <p className="text-[#475569] dark:text-slate-300">
-                    Account Holder:{" "}
-                    <strong>{reviewingApp.bankAccountName || "Not provided"}</strong>
+                    {ui("Account Holder:")}{" "}
+                    <strong>{reviewingApp.bankAccountName || ui("Not provided")}</strong>
                   </p>
                   <p className="text-[#475569] dark:text-slate-300">
-                    IFSC Code: <strong className="font-mono">{reviewingApp.bankIfsc || "N/A"}</strong>
+                    {ui("IFSC Code:")} <strong className="font-mono">{reviewingApp.bankIfsc || "N/A"}</strong>
                   </p>
                   {reviewingApp.hasCancelledCheque && (
                     <button
@@ -1689,7 +1691,7 @@ export function DistributorDirectory({
                       className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] bg-white dark:bg-[#062237] text-[11px] font-bold text-[#2087FE]"
                     >
                       <FileText className="w-3.5 h-3.5" />
-                      View Cancelled Cheque
+                      {ui("View Cancelled Cheque")}
                     </button>
                   )}
                 </div>
@@ -1698,7 +1700,7 @@ export function DistributorDirectory({
               {/* Side-by-Side Document Viewer: Aadhaar Front, Aadhaar Back, PAN Card */}
               <div className="space-y-2.5">
                 <p className="text-xs font-bold text-[#010627] dark:text-white">
-                  Side-by-Side Identity Document Inspection
+                  {ui("Side-by-Side Identity Document Inspection")}
                 </p>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   {(
@@ -1747,14 +1749,14 @@ export function DistributorDirectory({
                                 )
                               }
                             />
-                            Flag Issue
+                            {ui("Flag Issue")}
                           </label>
                         </div>
 
                         <div className="h-40 rounded-lg border border-dashed border-[#ACB9D1] dark:border-[#0e3554] bg-white dark:bg-[#062237] flex items-center justify-center overflow-hidden">
                           {!docDef.hasDoc ? (
                             <span className="text-[11px] text-[#717785]">
-                              Not uploaded
+                              {ui("Not uploaded")}
                             </span>
                           ) : loaded ? (
                             loaded.mimeType === "application/pdf" ? (
@@ -1764,7 +1766,7 @@ export function DistributorDirectory({
                                 className="flex flex-col items-center gap-1.5 text-xs font-bold text-[#2087FE]"
                               >
                                 <FileText className="w-8 h-8" />
-                                Open PDF ({loaded.fileName})
+                                {ui("Open PDF (")}{loaded.fileName})
                               </button>
                             ) : (
                               <img
@@ -1782,8 +1784,8 @@ export function DistributorDirectory({
                               className="px-3 py-1.5 rounded-lg bg-[#2087FE]/10 text-[#2087FE] text-[11px] font-bold"
                             >
                               {loadingDocType === docDef.key
-                                ? "Loading..."
-                                : "Load Document"}
+                                ? ui("Loading...")
+                                : ui("Load Document")}
                             </button>
                           )}
                         </div>
@@ -1794,7 +1796,7 @@ export function DistributorDirectory({
                             onClick={() => setFullscreenDoc(loaded)}
                             className="text-[10px] font-semibold text-[#2087FE] hover:underline self-end"
                           >
-                            Expand Preview
+                            {ui("Expand Preview")}
                           </button>
                         )}
                       </div>
@@ -1806,7 +1808,7 @@ export function DistributorDirectory({
               {/* Additional Flaggable Fields + Admin Remarks */}
               <div className="space-y-2.5">
                 <p className="text-xs font-bold text-[#010627] dark:text-white">
-                  Flag Additional Fields for Re-upload
+                  {ui("Flag Additional Fields for Re-upload")}
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {DISTRIBUTOR_KYC_FLAGGABLE_FIELDS.map((field) => {
@@ -1837,13 +1839,13 @@ export function DistributorDirectory({
 
               <div>
                 <label className="block text-xs font-bold text-[#010627] dark:text-white mb-1.5">
-                  Admin Remarks / Flag or Rejection Reason
+                  {ui("Admin Remarks / Flag or Rejection Reason")}
                 </label>
                 <textarea
                   rows={2}
                   value={reviewRemarks}
                   onChange={(e) => setReviewRemarks(e.target.value)}
-                  placeholder="Enter instructions for re-upload or mandatory reason for rejection..."
+                  placeholder={ui("Enter instructions for re-upload or mandatory reason for rejection...")}
                   className="w-full px-3 py-2 text-xs rounded-xl border border-[#ACB9D1] dark:border-[#0e3554] bg-[#F8FAFC] dark:bg-[#041827] text-[#010627] dark:text-white"
                 />
               </div>
@@ -1857,7 +1859,7 @@ export function DistributorDirectory({
                   className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center gap-1.5 disabled:opacity-60"
                 >
                   <XCircle className="w-4 h-4" />
-                  Reject
+                  {ui("Reject")}
                 </button>
 
                 <div className="flex flex-wrap items-center gap-2">
@@ -1867,7 +1869,7 @@ export function DistributorDirectory({
                     onClick={() => handleLiveReview(reviewingApp, "UNDER_REVIEW")}
                     className="px-3.5 py-2 rounded-xl border border-[#ACB9D1] dark:border-[#0e3554] text-[#475569] dark:text-slate-200 text-xs font-bold"
                   >
-                    Mark Under Review
+                    {ui("Mark Under Review")}
                   </button>
                   <button
                     type="button"
@@ -1878,7 +1880,7 @@ export function DistributorDirectory({
                     className="px-3.5 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold flex items-center gap-1.5 disabled:opacity-60"
                   >
                     <AlertTriangle className="w-3.5 h-3.5" />
-                    Request Re-upload
+                    {ui("Request Re-upload")}
                   </button>
                   <button
                     type="button"
@@ -1887,7 +1889,7 @@ export function DistributorDirectory({
                     className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 disabled:opacity-60"
                   >
                     <UserCheck className="w-4 h-4" />
-                    Approve &amp; Onboard
+                    {ui("Approve & Onboard")}
                   </button>
                 </div>
               </div>
@@ -1943,7 +1945,7 @@ export function DistributorDirectory({
                   {credentialModal.sourceLabel}
                 </h3>
                 <p className="text-xs text-[#717785] mt-1">
-                  Share portal access credentials for <strong>{credentialModal.name}</strong>.
+                  {ui("Share portal access credentials for")} <strong>{credentialModal.name}</strong>.
                 </p>
               </div>
               <button
@@ -1956,26 +1958,26 @@ export function DistributorDirectory({
 
             <div className="p-4 rounded-xl bg-[#F8FAFC] dark:bg-[#041827] border border-[#E2E8F0] dark:border-[#0e3554] space-y-2.5 text-xs">
               <div className="flex items-center justify-between">
-                <span className="text-[#717785]">Portal Login URL</span>
+                <span className="text-[#717785]">{ui("Portal Login URL")}</span>
                 <span className="font-mono font-bold text-[#2087FE]">
                   {credentialModal.loginUrl}
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-[#717785]">Username</span>
+                <span className="text-[#717785]">{ui("Username")}</span>
                 <span className="font-mono font-bold text-[#010627] dark:text-white">
                   {credentialModal.username}
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-[#717785]">Temp Password</span>
+                <span className="text-[#717785]">{ui("Temp Password")}</span>
                 <div className="flex items-center gap-1.5">
                   <span className="font-mono font-bold text-[#010627] dark:text-white">
                     {credentialModal.tempPassword
                       ? showTempPassword
                         ? credentialModal.tempPassword
                         : "••••••••••"
-                      : "Generated on Send"}
+                      : ui("Generated on Send")}
                   </span>
                   {credentialModal.tempPassword && (
                     <button
@@ -2003,8 +2005,8 @@ export function DistributorDirectory({
               >
                 <MessageSquare className="w-4 h-4" />
                 {sendingCredsChannel === "whatsapp"
-                  ? "Preparing WhatsApp Dispatch..."
-                  : "Send via WhatsApp"}
+                  ? ui("Preparing WhatsApp Dispatch...")
+                  : ui("Send via WhatsApp")}
               </button>
               <button
                 type="button"
@@ -2014,8 +2016,8 @@ export function DistributorDirectory({
               >
                 <Mail className="w-4 h-4" />
                 {sendingCredsChannel === "email"
-                  ? "Dispatching Email..."
-                  : "Send via Email"}
+                  ? ui("Dispatching Email...")
+                  : ui("Send via Email")}
               </button>
               <button
                 type="button"
@@ -2025,8 +2027,8 @@ export function DistributorDirectory({
               >
                 <Send className="w-4 h-4" />
                 {sendingCredsChannel === "both"
-                  ? "Sending Both Channels..."
-                  : "Send via WhatsApp + Email"}
+                  ? ui("Sending Both Channels...")
+                  : ui("Send via WhatsApp + Email")}
               </button>
             </div>
 
@@ -2040,19 +2042,19 @@ export function DistributorDirectory({
                       : ""
                   }`;
                   void navigator.clipboard?.writeText(summary);
-                  toast("Credentials copied to clipboard.", "success");
+                  toast(ui("Credentials copied to clipboard."), "success");
                 }}
                 className="text-xs font-bold text-[#2087FE] hover:underline flex items-center gap-1"
               >
                 <Copy className="w-3.5 h-3.5" />
-                Copy Details
+                {ui("Copy Details")}
               </button>
               <button
                 type="button"
                 onClick={() => setCredentialModal(null)}
                 className="text-xs font-bold text-[#717785] hover:text-[#010627] dark:hover:text-white"
               >
-                Done
+                {ui("Done")}
               </button>
             </div>
           </div>
@@ -2087,23 +2089,23 @@ export function DistributorDirectory({
             <div className="grid grid-cols-2 gap-3 text-xs p-4 rounded-xl bg-[#F8FAFC] dark:bg-[#041827] border border-[#E2E8F0] dark:border-[#0e3554]">
               <div>
                 <p className="text-[10px] uppercase font-bold text-[#717785]">
-                  Onboarding Type
+                  {ui("Onboarding Type")}
                 </p>
                 <p className="font-bold text-[#010627] dark:text-white mt-0.5">
-                  {profileDistributor.onboardingType || "Admin Onboarded"}
+                  {profileDistributor.onboardingType || ui("Admin Onboarded")}
                 </p>
               </div>
               <div>
                 <p className="text-[10px] uppercase font-bold text-[#717785]">
-                  eKYC Status
+                  {ui("eKYC Status")}
                 </p>
                 <p className="font-bold text-[#010627] dark:text-white mt-0.5">
-                  {profileDistributor.ekycStatus || "Verified"}
+                  {profileDistributor.ekycStatus || ui("Verified")}
                 </p>
               </div>
               <div>
                 <p className="text-[10px] uppercase font-bold text-[#717785]">
-                  Mobile
+                  {ui("Mobile")}
                 </p>
                 <p className="font-semibold text-[#010627] dark:text-white mt-0.5">
                   {profileDistributor.phone}
@@ -2111,7 +2113,7 @@ export function DistributorDirectory({
               </div>
               <div>
                 <p className="text-[10px] uppercase font-bold text-[#717785]">
-                  Email
+                  {ui("Email")}
                 </p>
                 <p className="font-semibold text-[#010627] dark:text-white mt-0.5 break-all">
                   {profileDistributor.email}
@@ -2119,7 +2121,7 @@ export function DistributorDirectory({
               </div>
               <div>
                 <p className="text-[10px] uppercase font-bold text-[#717785]">
-                  Operating Region
+                  {ui("Operating Region")}
                 </p>
                 <p className="font-semibold text-[#010627] dark:text-white mt-0.5">
                   {[
@@ -2133,10 +2135,10 @@ export function DistributorDirectory({
               </div>
               <div>
                 <p className="text-[10px] uppercase font-bold text-[#717785]">
-                  Mapped Candidates / Comm %
+                  {ui("Mapped Candidates / Comm %")}
                 </p>
                 <p className="font-bold text-[#2087FE] mt-0.5">
-                  {profileDistributor.candidateCount} Candidates •{" "}
+                  {profileDistributor.candidateCount} {ui("Candidates •")}{" "}
                   {profileDistributor.commissionRatePct ?? 18}%
                 </p>
               </div>
@@ -2153,14 +2155,14 @@ export function DistributorDirectory({
                 className="px-4 py-2 rounded-xl bg-[#2087FE] text-white text-xs font-bold flex items-center gap-1.5"
               >
                 <KeyRound className="w-3.5 h-3.5" />
-                Resend Credentials
+                {ui("Resend Credentials")}
               </button>
               <button
                 type="button"
                 onClick={() => setProfileDistributor(null)}
                 className="px-4 py-2 rounded-xl border border-[#ACB9D1] dark:border-[#0e3554] text-xs font-bold text-[#475569] dark:text-slate-300"
               >
-                Close
+                {ui("Close")}
               </button>
             </div>
           </div>

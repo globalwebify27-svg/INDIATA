@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState, useEffect } from "react";
 import { Search, Phone, Plus, X } from "lucide-react";
 import { useToast } from "@/context/toast-context";
@@ -130,6 +131,7 @@ export const SEED_BLOS: BloOfficer[] = [
 ];
 
 export function BloDirectoryView() {
+  const ui = useUiText("candidateDashboard");
   const { showToast } = useToast();
   const [blos, setBlos] = useState<BloOfficer[]>(IS_DEV_PREVIEW ? SEED_BLOS : []);
   const [loadStatus, setLoadStatus] = useState(IS_DEV_PREVIEW ? "ready" : "loading");
@@ -195,7 +197,7 @@ export function BloDirectoryView() {
     e.preventDefault();
     if (!name.trim() || !phone.trim()) return;
     if (!IS_DEV_PREVIEW) {
-      showToast("warning", "BLO Registration Unavailable", "The live directory does not support saving all fields on this form.");
+      showToast("warning", ui("BLO Registration Unavailable"), ui("The live directory does not support saving all fields on this form."));
       return;
     }
 
@@ -214,7 +216,7 @@ export function BloDirectoryView() {
 
     setBlos([newRecord, ...blos]);
     setShowModal(false);
-    showToast("success", "BLO Registered", `BLO record for ${name} (Booth #${boothNumber}) registered.`);
+    showToast("success", ui("BLO Registered"), ui("BLO record for") + " " + String(name) + " " + ui("(Booth #") + String(boothNumber) + ui(") registered."));
     setName("");
     setPhone("");
     setDesignation("Primary School Teacher");
@@ -224,7 +226,7 @@ export function BloDirectoryView() {
   };
 
   const handleCallBlo = (officerName: string, officerPhone: string) => {
-    showToast("info", "Calling BLO", `Click-to-Call triggered for Booth Level Officer ${officerName} (${officerPhone})`);
+    showToast("info", ui("Calling BLO"), ui("Click-to-Call triggered for Booth Level Officer") + " " + String(officerName) + " (" + String(officerPhone) + ")");
   };
 
   return (
@@ -234,17 +236,17 @@ export function BloDirectoryView() {
         <div>
           <div className="flex items-center gap-2">
             <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-              ECI Field Officers
+              {ui("ECI Field Officers")}
             </span>
             <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
-              Government Appointees
+              {ui("Government Appointees")}
             </span>
           </div>
           <h1 className="text-xl md:text-2xl font-extrabold text-slate-900 mt-1">
-            Booth Level Officer (BLO) Directory
+            {ui("Booth Level Officer (BLO) Directory")}
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Official ECI designated teachers and revenue personnel managing voter additions, deletions, and polling stations.
+            {ui("Official ECI designated teachers and revenue personnel managing voter additions, deletions, and polling stations.")}
           </p>
         </div>
 
@@ -254,7 +256,7 @@ export function BloDirectoryView() {
           className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs transition-colors shadow-xs cursor-pointer shrink-0"
         >
           <Plus className="w-4 h-4" />
-          <span>+ Add / Update BLO</span>
+          <span>{ui("+ Add / Update BLO")}</span>
         </button>
       </div>
 
@@ -264,7 +266,7 @@ export function BloDirectoryView() {
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
-            placeholder="Search BLO name, phone number, booth, or polling station..."
+            placeholder={ui("Search BLO name, phone number, booth, or polling station...")}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-blue-500 focus:bg-white text-slate-800"
@@ -277,10 +279,10 @@ export function BloDirectoryView() {
             onChange={(e) => setStatusFilter(e.target.value)}
             className="w-full py-2 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-700 focus:ring-2 focus:ring-blue-500 cursor-pointer"
           >
-            <option value="ALL">All Statuses</option>
-            <option value="ACTIVE">Active in Booth</option>
-            <option value="ON_LEAVE">On Leave</option>
-            <option value="REPLACED">Replaced</option>
+            <option value="ALL">{ui("All Statuses")}</option>
+            <option value="ACTIVE">{ui("Active in Booth")}</option>
+            <option value="ON_LEAVE">{ui("On Leave")}</option>
+            <option value="REPLACED">{ui("Replaced")}</option>
           </select>
         </div>
       </div>
@@ -291,19 +293,19 @@ export function BloDirectoryView() {
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="bg-slate-50 text-slate-600 font-bold border-b border-slate-200 uppercase tracking-wider text-[11px]">
-                <th className="py-3 px-4">Booth #</th>
-                <th className="py-3 px-4">BLO Name & Designation</th>
-                <th className="py-3 px-4">Govt Parent Department</th>
-                <th className="py-3 px-4">Direct Phone</th>
-                <th className="py-3 px-4">Polling Station Location</th>
-                <th className="py-3 px-4 text-right">Contact Action</th>
+                <th className="py-3 px-4">{ui("Booth #")}</th>
+                <th className="py-3 px-4">{ui("BLO Name & Designation")}</th>
+                <th className="py-3 px-4">{ui("Govt Parent Department")}</th>
+                <th className="py-3 px-4">{ui("Direct Phone")}</th>
+                <th className="py-3 px-4">{ui("Polling Station Location")}</th>
+                <th className="py-3 px-4 text-right">{ui("Contact Action")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-700">
               {filteredBlos.map((blo) => (
                 <tr key={blo.id} className="hover:bg-slate-50 transition-colors">
                   <td className="py-3 px-4 font-mono font-bold text-blue-600">
-                    Booth #{blo.boothNumber}
+                    {ui("Booth #")}{blo.boothNumber}
                   </td>
                   <td className="py-3 px-4">
                     <span className="font-bold text-slate-900 block">{blo.name}</span>
@@ -325,7 +327,7 @@ export function BloDirectoryView() {
                       className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-lg text-xs transition-colors inline-flex items-center gap-1.5 cursor-pointer"
                     >
                       <Phone className="w-3.5 h-3.5 text-blue-600" />
-                      <span>Call BLO</span>
+                      <span>{ui("Call BLO")}</span>
                     </button>
                   </td>
                 </tr>
@@ -334,10 +336,10 @@ export function BloDirectoryView() {
                 <tr>
                   <td colSpan={6} className="py-12 text-center text-slate-400">
                     {loadStatus === "loading"
-                      ? "Loading Booth Level Officers…"
+                      ? ui("Loading Booth Level Officers…")
                       : loadStatus === "error"
-                        ? "The Booth Level Officer directory could not be loaded."
-                        : "No Booth Level Officers match your current filter or search criteria."}
+                        ? ui("The Booth Level Officer directory could not be loaded.")
+                        : ui("No Booth Level Officers match your current filter or search criteria.")}
                   </td>
                 </tr>
               )}
@@ -352,7 +354,7 @@ export function BloDirectoryView() {
           <div className="bg-white rounded-2xl shadow-xl max-w-md w-full border border-slate-200 overflow-hidden p-6 animate-scale-up">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
               <h3 className="font-bold text-slate-900 text-base">
-                Register Booth Level Officer
+                {ui("Register Booth Level Officer")}
               </h3>
               <button
                 type="button"
@@ -366,12 +368,12 @@ export function BloDirectoryView() {
             <form onSubmit={handleRegisterBlo} className="space-y-4 text-xs">
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">
-                  BLO Full Name *
+                  {ui("BLO Full Name *")}
                 </label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Rameshwar P. Mane"
+                  placeholder={ui("e.g. Rameshwar P. Mane")}
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 text-slate-800"
@@ -380,12 +382,12 @@ export function BloDirectoryView() {
 
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">
-                  Direct Mobile Phone *
+                  {ui("Direct Mobile Phone *")}
                 </label>
                 <input
                   type="tel"
                   required
-                  placeholder="+91 94XXX XXXXX"
+                  placeholder={ui("+91 94XXX XXXXX")}
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 text-slate-800"
@@ -395,7 +397,7 @@ export function BloDirectoryView() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">
-                    Assigned Booth Number
+                    {ui("Assigned Booth Number")}
                   </label>
                   <select
                     value={boothNumber}
@@ -404,7 +406,7 @@ export function BloDirectoryView() {
                   >
                     {CONSTITUENCY_BOOTHS.map((b) => (
                       <option key={b.boothNumber} value={b.boothNumber}>
-                        Booth #{b.boothNumber}
+                        {ui("Booth #")}{b.boothNumber}
                       </option>
                     ))}
                   </select>
@@ -412,7 +414,7 @@ export function BloDirectoryView() {
 
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">
-                    Government Designation
+                    {ui("Government Designation")}
                   </label>
                   <input
                     type="text"
@@ -425,7 +427,7 @@ export function BloDirectoryView() {
 
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">
-                  Parent Department
+                  {ui("Parent Department")}
                 </label>
                 <input
                   type="text"
@@ -437,7 +439,7 @@ export function BloDirectoryView() {
 
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">
-                  Polling Station Building Name
+                  {ui("Polling Station Building Name")}
                 </label>
                 <input
                   type="text"
@@ -453,13 +455,13 @@ export function BloDirectoryView() {
                   onClick={() => setShowModal(false)}
                   className="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 font-semibold cursor-pointer"
                 >
-                  Cancel
+                  {ui("Cancel")}
                 </button>
                 <button
                   type="submit"
                   className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl transition-colors shadow-xs cursor-pointer"
                 >
-                  Save BLO Information
+                  {ui("Save BLO Information")}
                 </button>
               </div>
             </form>

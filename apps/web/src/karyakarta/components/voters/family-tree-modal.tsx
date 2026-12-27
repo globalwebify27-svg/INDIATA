@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api-client";
 import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";
@@ -29,6 +30,7 @@ export function FamilyTreeModal({
   onSelectVoter,
   onOpenSurvey,
 }: FamilyTreeModalProps) {
+  const ui = useUiText("karyakarta");
   const [detail, setDetail] = useState<{ familyId: string; members: VoterRecord[] } | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -59,8 +61,8 @@ export function FamilyTreeModal({
     return (
       <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/70 p-3">
         <div role="status" className="space-y-3 rounded-xl bg-white p-5 text-slate-900">
-          <p>{failed || IS_DEV_PREVIEW ? "Household unavailable. Refresh the roll or regroup this booth." : "Loading household…"}</p>
-          <button type="button" className="font-semibold text-blue-700" onClick={onClose}>Close</button>
+          <p>{failed || IS_DEV_PREVIEW ? ui("Household unavailable. Refresh the roll or regroup this booth.") : ui("Loading household…")}</p>
+          <button type="button" className="font-semibold text-blue-700" onClick={onClose}>{ui("Close")}</button>
         </div>
       </div>
     );
@@ -78,14 +80,14 @@ export function FamilyTreeModal({
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-base sm:text-lg font-bold leading-tight">
-                  Household Family Tree: {head.name}
+                  {ui("Household Family Tree:")} {head.name}
                 </h3>
                 <span className="font-mono text-xs px-2 py-0.5 rounded bg-white/10 text-cyan-300 border border-white/20">
                   {familyId}
                 </span>
               </div>
               <p className="text-xs text-blue-200 mt-0.5">
-                {head.houseNo}, {head.address} &bull; {members.length} Registered Voters
+                {head.houseNo}, {head.address} {ui("•")} {members.length} {ui("Registered Voters")}
               </p>
             </div>
           </div>
@@ -105,7 +107,7 @@ export function FamilyTreeModal({
             <div className="p-4 rounded-2xl bg-gradient-to-b from-blue-50 to-indigo-50/60 dark:from-blue-950/40 dark:to-slate-800/80 border-2 border-blue-400 dark:border-blue-700 shadow-md max-w-md w-full relative">
               <span className="absolute -top-3 left-4 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#2087FE] text-white flex items-center gap-1 shadow-xs">
                 <Crown className="w-3 h-3 text-amber-300" />
-                <span>{head.familyHead ? "Head of Household" : "Member • head unassigned"}</span>
+                <span>{head.familyHead ? ui("Head of Household") : ui("Member • head unassigned")}</span>
               </span>
 
               <div className="flex items-start justify-between gap-3 pt-1">
@@ -117,7 +119,7 @@ export function FamilyTreeModal({
                     {head.marathiName}
                   </p>
                   <div className="mt-1 flex items-center gap-2 text-[11px] text-slate-600 dark:text-slate-400">
-                    <span>{head.age} Yrs / {head.gender}</span>
+                    <span>{head.age} {ui("Yrs /")} {head.gender}</span>
                     <span>•</span>
                     <span className="font-mono">{head.epicId}</span>
                     <span>•</span>
@@ -132,9 +134,9 @@ export function FamilyTreeModal({
                       onClose();
                     }}
                     className="p-1.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-blue-600 hover:bg-blue-50 text-xs font-semibold cursor-pointer"
-                    title="Open Full Profile"
+                    title={ui("Open Full Profile")}
                   >
-                    Profile &rarr;
+                    {ui("Profile →")}
                   </button>
                   {onOpenSurvey && (
                     <button
@@ -143,7 +145,7 @@ export function FamilyTreeModal({
                         onClose();
                       }}
                       className="p-1.5 rounded-lg bg-[#2087FE] text-white hover:bg-blue-600 text-xs font-semibold cursor-pointer"
-                      title="Conduct Survey"
+                      title={ui("Conduct Survey")}
                     >
                       <FileText className="w-3.5 h-3.5" />
                     </button>
@@ -162,7 +164,7 @@ export function FamilyTreeModal({
           {otherMembers.length > 0 && (
             <div className="space-y-3">
               <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block text-center">
-                Dependent &amp; Household Voters ({otherMembers.length})
+                {ui("Dependent & Household Voters (")}{otherMembers.length})
               </span>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -184,7 +186,7 @@ export function FamilyTreeModal({
                         {member.marathiName}
                       </p>
                       <div className="mt-1 flex items-center gap-2 text-[11px] text-slate-600 dark:text-slate-400">
-                        <span>{member.age} Yrs / {member.gender}</span>
+                        <span>{member.age} {ui("Yrs /")} {member.gender}</span>
                         <span>•</span>
                         <span className="font-mono">{member.epicId}</span>
                       </div>
@@ -202,7 +204,7 @@ export function FamilyTreeModal({
                           }}
                           className="px-2 py-1 rounded-md text-[11px] font-semibold text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950 cursor-pointer"
                         >
-                          Profile
+                          {ui("Profile")}
                         </button>
                         {onOpenSurvey && (
                           <button
@@ -211,7 +213,7 @@ export function FamilyTreeModal({
                               onClose();
                             }}
                             className="p-1 rounded-md bg-purple-50 text-purple-700 hover:bg-purple-100 dark:bg-purple-950 dark:text-purple-300 cursor-pointer"
-                            title="Survey Member"
+                            title={ui("Survey Member")}
                           >
                             <FileText className="w-3.5 h-3.5" />
                           </button>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useUiText } from "@/context/app-language";
 import React, { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
@@ -29,6 +30,7 @@ const VALID_STATUS_FILTERS = ["ALL", "ACTIVE", "PENDING_APPROVAL", "EXPIRED", "S
 const VALID_ACCOUNT_TYPES = ["ALL", "SALE", "DEMO"] as const;
 
 function CandidatesDirectoryContent() {
+  const ui = useUiText("distributor");
   const searchParams = useSearchParams();
   const router = useRouter();
 
@@ -160,8 +162,8 @@ function CandidatesDirectoryContent() {
 
   return (
     <DistributorLayout
-      title="Assigned Candidates Directory"
-      subtitle="Manage, review, and configure electoral war rooms for candidates in your franchise"
+      title={ui("Assigned Candidates Directory")}
+      subtitle={ui("Manage, review, and configure electoral war rooms for candidates in your franchise")}
     >
       {loadStatus && <p role="status" className="mb-3 text-sm text-slate-600">{loadStatus}</p>}
       <div className="space-y-6">
@@ -177,7 +179,7 @@ function CandidatesDirectoryContent() {
                 setSearchTerm(e.target.value);
                 setCurrentPage(1);
               }}
-              placeholder="Search candidate name, mobile, email, constituency, party..."
+              placeholder={ui("Search candidate name, mobile, email, constituency, party...")}
               className="w-full pl-10 pr-4 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50/50 dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC] placeholder:text-slate-400 dark:placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#1D61E0]/20 focus:border-[#1D61E0]"
             />
           </div>
@@ -193,11 +195,11 @@ function CandidatesDirectoryContent() {
               }}
               className="px-3 py-2 text-xs font-medium rounded-xl border border-slate-200 dark:border-[#29364A] bg-white dark:bg-[#0B101A] text-slate-700 dark:text-[#F8FAFC] focus:outline-none focus:ring-2 focus:ring-[#1D61E0]/20 cursor-pointer"
             >
-              <option value="ALL">All Statuses</option>
-              <option value="ACTIVE">Active</option>
-              <option value="PENDING_APPROVAL">Pending Approval</option>
-              <option value="EXPIRED">Expired</option>
-              <option value="SUSPENDED">Suspended</option>
+              <option value="ALL">{ui("All Statuses")}</option>
+              <option value="ACTIVE">{ui("Active")}</option>
+              <option value="PENDING_APPROVAL">{ui("Pending Approval")}</option>
+              <option value="EXPIRED">{ui("Expired")}</option>
+              <option value="SUSPENDED">{ui("Suspended")}</option>
             </select>
 
             {/* Account Type Filter */}
@@ -209,9 +211,9 @@ function CandidatesDirectoryContent() {
               }}
               className="px-3 py-2 text-xs font-medium rounded-xl border border-slate-200 dark:border-[#29364A] bg-white dark:bg-[#0B101A] text-slate-700 dark:text-[#F8FAFC] focus:outline-none focus:ring-2 focus:ring-[#1D61E0]/20 cursor-pointer"
             >
-              <option value="ALL">All Account Types</option>
-              <option value="SALE">Sale Accounts</option>
-              <option value="DEMO">Demo Accounts</option>
+              <option value="ALL">{ui("All Account Types")}</option>
+              <option value="SALE">{ui("Sale Accounts")}</option>
+              <option value="DEMO">{ui("Demo Accounts")}</option>
             </select>
 
             {/* Party Filter */}
@@ -223,7 +225,7 @@ function CandidatesDirectoryContent() {
               }}
               className="px-3 py-2 text-xs font-medium rounded-xl border border-slate-200 dark:border-[#29364A] bg-white dark:bg-[#0B101A] text-slate-700 dark:text-[#F8FAFC] focus:outline-none focus:ring-2 focus:ring-[#1D61E0]/20 cursor-pointer"
             >
-              <option value="ALL">All Parties</option>
+              <option value="ALL">{ui("All Parties")}</option>
               {uniqueParties.map((p) => (
                 <option key={p} value={p}>
                   {p}
@@ -240,11 +242,11 @@ function CandidatesDirectoryContent() {
               }}
               className="px-3 py-2 text-xs font-medium rounded-xl border border-slate-200 dark:border-[#29364A] bg-white dark:bg-[#0B101A] text-slate-700 dark:text-[#F8FAFC] focus:outline-none focus:ring-2 focus:ring-[#1D61E0]/20 cursor-pointer"
             >
-              <option value="ALL">All Election Types</option>
-              <option value="Vidhan Sabha">Vidhan Sabha</option>
-              <option value="Municipal Corporation">Municipal Corporation</option>
-              <option value="Zilla Parishad">Zilla Parishad</option>
-              <option value="Lok Sabha">Lok Sabha</option>
+              <option value="ALL">{ui("All Election Types")}</option>
+              <option value="Vidhan Sabha">{ui("Vidhan Sabha")}</option>
+              <option value="Municipal Corporation">{ui("Municipal Corporation")}</option>
+              <option value="Zilla Parishad">{ui("Zilla Parishad")}</option>
+              <option value="Lok Sabha">{ui("Lok Sabha")}</option>
             </select>
 
             {/* View Mode Toggle */}
@@ -257,7 +259,7 @@ function CandidatesDirectoryContent() {
                     ? "bg-white dark:bg-[#243247] text-blue-600 dark:text-[#2087FE] shadow-sm"
                     : "text-slate-600 dark:text-[#94A3B8] hover:text-slate-900 dark:hover:text-white"
                 }`}
-                title="Table View"
+                title={ui("Table View")}
               >
                 <List className="w-4 h-4" />
               </button>
@@ -269,7 +271,7 @@ function CandidatesDirectoryContent() {
                     ? "bg-white dark:bg-[#243247] text-blue-600 dark:text-[#2087FE] shadow-sm"
                     : "text-slate-600 dark:text-[#94A3B8] hover:text-slate-900 dark:hover:text-white"
                 }`}
-                title="Grid Cards View"
+                title={ui("Grid Cards View")}
               >
                 <LayoutGrid className="w-4 h-4" />
               </button>
@@ -281,7 +283,7 @@ function CandidatesDirectoryContent() {
               className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 dark:bg-[#1D61E0] dark:hover:bg-[#2563EB] text-white shadow-premium-xs transition"
             >
               <UserPlus className="w-3.5 h-3.5" />
-              <span>Add Candidate</span>
+              <span>{ui("Add Candidate")}</span>
             </Link>
           </div>
         </div>
@@ -290,8 +292,8 @@ function CandidatesDirectoryContent() {
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-[#94A3B8] px-1">
           <div className="flex items-center gap-3">
             <span>
-              Showing <span className="font-bold text-slate-900 dark:text-[#F8FAFC]">{filteredCandidates.length}</span> of{" "}
-              <span className="font-bold text-slate-900 dark:text-[#F8FAFC]">{candidates.length}</span> assigned candidates
+              {ui("Showing")} <span className="font-bold text-slate-900 dark:text-[#F8FAFC]">{filteredCandidates.length}</span> {ui("of")}{" "}
+              <span className="font-bold text-slate-900 dark:text-[#F8FAFC]">{candidates.length}</span> {ui("assigned candidates")}
             </span>
             {hasActiveFilters && (
               <button
@@ -299,18 +301,18 @@ function CandidatesDirectoryContent() {
                 onClick={handleClearFilters}
                 className="text-[11px] font-bold text-blue-600 dark:text-[#2087FE] hover:underline cursor-pointer"
               >
-                Reset Filters
+                {ui("Reset Filters")}
               </button>
             )}
           </div>
           <div className="flex items-center gap-3">
             <span className="flex items-center gap-1">
               <span className="w-2 h-2 rounded-full bg-emerald-500" />
-              <span>Active ({candidates.filter((c) => c.status === "ACTIVE").length})</span>
+              <span>{ui("Active (")}{candidates.filter((c) => c.status === "ACTIVE").length})</span>
             </span>
             <span className="flex items-center gap-1">
               <span className="w-2 h-2 rounded-full bg-amber-500" />
-              <span>Pending ({candidates.filter((c) => c.status === "PENDING_APPROVAL").length})</span>
+              <span>{ui("Pending (")}{candidates.filter((c) => c.status === "PENDING_APPROVAL").length})</span>
             </span>
           </div>
         </div>
@@ -322,26 +324,26 @@ function CandidatesDirectoryContent() {
               <table className="candidate-table dark-theme-table w-full text-left text-xs text-slate-600 dark:text-[#94A3B8]">
                 <thead className="bg-slate-50 dark:bg-[#111A28] text-slate-700 dark:text-[#94A3B8] font-bold border-b border-slate-200 dark:border-[#29364A]">
                   <tr>
-                    <th className="px-5 py-3.5">Candidate Details</th>
-                    <th className="px-4 py-3.5">Party &amp; Symbol</th>
-                    <th className="px-4 py-3.5">Contact Details</th>
-                    <th className="px-4 py-3.5">State, District &amp; Constituency</th>
-                    <th className="px-4 py-3.5">Status &amp; Registered</th>
-                    <th className="px-5 py-3.5 text-right">Actions</th>
+                    <th className="px-5 py-3.5">{ui("Candidate Details")}</th>
+                    <th className="px-4 py-3.5">{ui("Party & Symbol")}</th>
+                    <th className="px-4 py-3.5">{ui("Contact Details")}</th>
+                    <th className="px-4 py-3.5">{ui("State, District & Constituency")}</th>
+                    <th className="px-4 py-3.5">{ui("Status & Registered")}</th>
+                    <th className="px-5 py-3.5 text-right">{ui("Actions")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-transparent">
                   {paginatedCandidates.length === 0 ? (
                     <tr>
                       <td colSpan={6} className="px-5 py-10 text-center text-xs text-slate-500 dark:text-[#94A3B8]">
-                        No candidates match the selected filters.{" "}
+                        {ui("No candidates match the selected filters.")}{" "}
                         {hasActiveFilters && (
                           <button
                             type="button"
                             onClick={handleClearFilters}
                             className="font-bold text-blue-600 dark:text-[#2087FE] hover:underline ml-1 cursor-pointer"
                           >
-                            Reset Filters
+                            {ui("Reset Filters")}
                           </button>
                         )}
                       </td>
@@ -371,7 +373,7 @@ function CandidatesDirectoryContent() {
                               {cand.marathiName}
                             </div>
                             <span className="font-mono text-[9.5px] text-slate-400">
-                              ID: {cand.id}
+                              {ui("ID:")} {cand.id}
                             </span>
                           </div>
                         </div>
@@ -393,7 +395,7 @@ function CandidatesDirectoryContent() {
                               {cand.party}
                             </div>
                             <div className="text-[10px] text-slate-400">
-                              Code: <span className="font-mono font-bold text-blue-600 dark:text-[#2087FE]">{cand.partyAcronym}</span>
+                              {ui("Code:")} <span className="font-mono font-bold text-blue-600 dark:text-[#2087FE]">{cand.partyAcronym}</span>
                             </div>
                           </div>
                         </div>
@@ -444,7 +446,7 @@ function CandidatesDirectoryContent() {
                           </Badge>
                         </div>
                         <div className="text-[10px] text-slate-400">
-                          Reg: {cand.registrationDate || cand.createdDate}
+                          {ui("Reg:")} {cand.registrationDate || cand.createdDate}
                         </div>
                       </td>
 
@@ -458,10 +460,10 @@ function CandidatesDirectoryContent() {
                               if (IS_DEV_PREVIEW) setEditingCandidate(candidateStore.getCandidateById(cand.id) ?? null);
                             }}
                             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold text-slate-700 dark:text-[#F8FAFC] hover:bg-slate-100 dark:hover:bg-[#243247] border border-slate-200 dark:border-[#3E4F68] transition cursor-pointer"
-                            title="Edit Candidate Information"
+                            title={ui("Edit Candidate Information")}
                           >
                             <Edit className="w-3 h-3 text-blue-600 dark:text-[#2087FE]" />
-                            <span>Edit</span>
+                            <span>{ui("Edit")}</span>
                           </button>
 
                           {/* View Profile */}
@@ -469,7 +471,7 @@ function CandidatesDirectoryContent() {
                             href={`/distributor/candidates/${cand.id}`}
                             className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 dark:bg-[#1D61E0] dark:hover:bg-[#2563EB] transition shadow-sm"
                           >
-                            <span>View Profile</span>
+                            <span>{ui("View Profile")}</span>
                             <ExternalLink className="w-3 h-3" />
                           </Link>
                         </div>
@@ -485,7 +487,7 @@ function CandidatesDirectoryContent() {
             {totalPages > 1 && (
               <div className="p-4 border-t border-slate-100 dark:border-[#29364A] flex items-center justify-between text-xs text-slate-500 dark:text-[#94A3B8]">
                 <span>
-                  Page {currentPage} of {totalPages}
+                  {ui("Page")} {currentPage} {ui("of")} {totalPages}
                 </span>
                 <div className="flex items-center gap-2">
                   <button
@@ -512,14 +514,14 @@ function CandidatesDirectoryContent() {
           /* View Mode: Grid Cards */
           paginatedCandidates.length === 0 ? (
             <div className="bg-white dark:bg-[#151E2D] rounded-3xl border border-slate-200 dark:border-[#29364A] p-10 text-center text-xs text-slate-500 dark:text-[#94A3B8]">
-              No candidates match the selected filters.{" "}
+              {ui("No candidates match the selected filters.")}{" "}
               {hasActiveFilters && (
                 <button
                   type="button"
                   onClick={handleClearFilters}
                   className="font-bold text-blue-600 dark:text-[#2087FE] hover:underline ml-1 cursor-pointer"
                 >
-                  Reset Filters
+                  {ui("Reset Filters")}
                 </button>
               )}
             </div>
@@ -572,7 +574,7 @@ function CandidatesDirectoryContent() {
                   {/* Card Data Attributes */}
                   <div className="space-y-2 py-3 border-y border-slate-100 dark:border-[#29364A] text-xs text-slate-600 dark:text-[#94A3B8]">
                     <div className="flex justify-between items-center">
-                      <span className="text-slate-400">Party &amp; Symbol:</span>
+                      <span className="text-slate-400">{ui("Party & Symbol:")}</span>
                       <div className="flex items-center gap-1.5 font-semibold text-slate-800 dark:text-[#F8FAFC]">
                         <div className="w-5 h-5 rounded bg-white p-0.5 border border-slate-200 shrink-0">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -587,21 +589,21 @@ function CandidatesDirectoryContent() {
                     </div>
 
                     <div className="flex justify-between">
-                      <span className="text-slate-400">Constituency:</span>
+                      <span className="text-slate-400">{ui("Constituency:")}</span>
                       <span className="font-semibold text-slate-800 dark:text-[#F8FAFC] text-right">
                         {cand.constituency}
                       </span>
                     </div>
 
                     <div className="flex justify-between">
-                      <span className="text-slate-400">District / State:</span>
+                      <span className="text-slate-400">{ui("District / State:")}</span>
                       <span className="text-slate-600 dark:text-[#94A3B8]">
                         {cand.district}, {cand.state}
                       </span>
                     </div>
 
                     <div className="flex justify-between">
-                      <span className="text-slate-400">Contact:</span>
+                      <span className="text-slate-400">{ui("Contact:")}</span>
                       <span className="font-mono font-bold text-slate-800 dark:text-[#F8FAFC]">
                         {cand.mobile}
                       </span>
@@ -609,7 +611,7 @@ function CandidatesDirectoryContent() {
 
                     {cand.email && (
                       <div className="flex justify-between">
-                        <span className="text-slate-400">Email:</span>
+                        <span className="text-slate-400">{ui("Email:")}</span>
                         <span className="truncate max-w-[160px] text-slate-600 dark:text-[#94A3B8]">
                           {cand.email}
                         </span>
@@ -629,7 +631,7 @@ function CandidatesDirectoryContent() {
                       className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold text-slate-700 dark:text-[#F8FAFC] hover:bg-slate-100 dark:hover:bg-[#243247] border border-slate-200 dark:border-[#3E4F68] transition cursor-pointer"
                     >
                       <Edit className="w-3.5 h-3.5 text-blue-600 dark:text-[#2087FE]" />
-                      <span>Edit</span>
+                      <span>{ui("Edit")}</span>
                     </button>
                   </div>
 
@@ -637,7 +639,7 @@ function CandidatesDirectoryContent() {
                     href={`/distributor/candidates/${cand.id}`}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 dark:bg-[#1D61E0] dark:hover:bg-[#2563EB] transition shadow-premium-xs"
                   >
-                    <span>View Profile</span>
+                    <span>{ui("View Profile")}</span>
                     <ExternalLink className="w-3.5 h-3.5" />
                   </Link>
                 </div>
@@ -665,8 +667,9 @@ function CandidatesDirectoryContent() {
 }
 
 export default function CandidatesDirectoryPage() {
+  const ui = useUiText("distributor");
   return (
-    <Suspense fallback={<div className="p-6 text-xs text-slate-500">Loading candidates directory...</div>}>
+    <Suspense fallback={<div className="p-6 text-xs text-slate-500">{ui("Loading candidates directory...")}</div>}>
       <CandidatesDirectoryContent />
     </Suspense>
   );

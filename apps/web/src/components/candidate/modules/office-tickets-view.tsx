@@ -1,5 +1,7 @@
 "use client";
 
+import { useAuth } from "@/context/auth-context";
+import { useUiText } from "@/context/app-language";
 import React, { useState, useEffect, useMemo } from "react";
 import {
   Search,
@@ -229,6 +231,8 @@ const ELECTORAL_ROLL_DIRECTORY: LinkedVoterRecord[] = [
 // ============================================================================
 
 export function OfficeTicketsView() {
+  const { user } = useAuth();
+  const ui = useUiText("office");
   const { showToast } = useToast();
   const { getActiveNames } = useMasterFilterOptions();
   const grievanceCategories = getActiveNames("Grievance / Issue Category");
@@ -239,6 +243,21 @@ export function OfficeTicketsView() {
   const [searchQuery, setSearchQuery] = useState("");
   const debouncedSearch = useDebouncedValue(searchQuery, 350);
   const [ticketLoadStatus, setTicketLoadStatus] = useState(IS_DEV_PREVIEW ? "" : "Loading tickets?");
+
+  const [statsVersion, refreshStats] = useState(0);
+  const [stats, setStats] = useState<{
+    todayVisitors: number; todayLinkedToVoterRoll: number; openCount: number;
+    inProgressCount: number; resolvedCount: number; satisfactionPercent: number | null;
+  } | null>(null);
+
+  useEffect(() => {
+    if (IS_DEV_PREVIEW) return;
+    const controller = new AbortController();
+    apiFetch<NonNullable<typeof stats>>("/tickets/stats", { signal: controller.signal })
+      .then(({ data }) => { if (!controller.signal.aborted) setStats(data); })
+      .catch(() => { if (!controller.signal.aborted) setStats(null); });
+    return () => controller.abort();
+  }, [statsVersion, user?.organizationId, user?.id]);
 
   // Sync live tickets from backend API
   useEffect(() => {
@@ -264,7 +283,7 @@ export function OfficeTicketsView() {
             voterEpic: t.voter?.epicId || "ECI-LINKED",
             category: t.category || "General Grievance",
             priority: (t.priority === "URGENT" ? "CRITICAL" : t.priority || "MEDIUM") as any,
-            status: (t.status === "RESOLVED" || t.status === "CLOSED" ? "RESOLVED" : t.status === "IN_PROGRESS" ? "IN_PROGRESS" : "OPEN") as any,
+            status: (t.status === "RESOLVED" || t.status === "CLOSED" ? "RESOLVED" : (t.status === "IN_PROGRESS" || t.status === "FOLLOW_UP") ? "IN_PROGRESS" : "OPEN") as any,
             assignedTo: t.assignedTo || t.karyakartaName || "Office Team",
             recordedBy: t.karyakartaName || t.recordedBy || t.assignedTo || "Office Team",
             createdAt: t.createdAt ? new Date(t.createdAt).toLocaleDateString("en-IN") : "Today",
@@ -289,7 +308,7 @@ export function OfficeTicketsView() {
     }
     loadLiveTickets();
     return () => controller.abort();
-  }, [debouncedSearch]);
+  }, [debouncedSearch, user?.organizationId, user?.id]);
 
   // Inspect Ticket Drawer / Modal
   const [inspectTicket, setInspectTicket] = useState<TicketRecord | null>(null);
@@ -392,7 +411,7 @@ export function OfficeTicketsView() {
   const handleRegisterTicket = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!visitorName.trim() || !description.trim()) {
-      showToast("error", "Validation Error", "Please provide visitor name and issue description.");
+      showToast("error", ui("Validation Error"), ui("Please provide visitor name and issue description."));
       return;
     }
 
@@ -440,13 +459,14 @@ export function OfficeTicketsView() {
         });
         newTicket.id = data.ticketNumber;
         newTicket.backendId = data.id;
+        refreshStats(v => v + 1);
       } catch (error) {
-        showToast("error", "Unable to create ticket", error instanceof Error ? error.message : "Try again.");
+        showToast("error", ui("Unable to create ticket"), error instanceof Error ? error.message : "Try again.");
         return;
       }
     }
     setTickets((current) => [newTicket, ...current]);
-    showToast("success", "Ticket Created", `Ticket #${newTicket.id} created and routed to ${assignedTo}.`);
+    showToast("success", ui("Ticket Created"), ui("Ticket #") + String(newTicket.id) + " " + ui("created and routed to") + " " + String(assignedTo) + ".");
     setIsRegisterModalOpen(false);
 
     // Reset form
@@ -478,7 +498,7 @@ export function OfficeTicketsView() {
     setInspectTicket(updated);
     setTickets((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
     setCommentInput("");
-    showToast("info", "Note Added", "Comment appended to grievance audit trail.");
+    showToast("info", ui("Note Added"), ui("Comment appended to grievance audit trail."));
   };
 
   // Handle Change Ticket Status in Drawer
@@ -525,7 +545,7 @@ export function OfficeTicketsView() {
         }),
       });
     } catch (error) {
-      showToast("error", "Unable to update ticket", error instanceof Error ? error.message : "Try again.");
+      showToast("error", ui("Unable to update ticket"), error instanceof Error ? error.message : "Try again.");
       return;
     } finally {
       setIsUpdatingStatus(false);
@@ -615,6 +635,7 @@ export function OfficeTicketsView() {
       }
     }
 
+    refreshStats(v => v + 1);
     const updated: TicketRecord = {
       ...inspectTicket,
       status: newStatus,
@@ -636,11 +657,11 @@ export function OfficeTicketsView() {
       setNotifyVoterChecked(false);
       showToast(
         "success",
-        "Ticket Resolved & Voter Notified",
-        `Ticket #${updated.id} resolved. "Issue Resolved" ${notificationChannel} dispatched via Campaign Broadcast Engine.`
+        ui("Ticket Resolved & Voter Notified"),
+        ui("Ticket #") + String(updated.id) + " " + ui("resolved. \"Issue Resolved\"") + " " + String(notificationChannel) + " " + ui("dispatched via Campaign Broadcast Engine.")
       );
     } else {
-      showToast("success", "Status Updated", `Ticket #${updated.id} marked as ${newStatus}.`);
+      showToast("success", ui("Status Updated"), ui("Ticket #") + String(updated.id) + " " + ui("marked as") + " " + String(newStatus) + ".");
     }
   };
 
@@ -654,17 +675,17 @@ export function OfficeTicketsView() {
         <div>
           <div className="flex items-center gap-2">
             <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-              Constituency Governance
+              {ui("Constituency Governance")}
             </span>
             <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
-              Citizen Grievances
+              {ui("Citizen Grievances")}
             </span>
           </div>
           <h1 className="text-xl md:text-2xl font-extrabold text-slate-900 mt-1 tracking-tight">
-            Office Desk &amp; Public Issues
+            {ui("Office Desk & Public Issues")}
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Register visiting citizens, link them to the electoral roll, and monitor resolution workflows.
+            {ui("Register visiting citizens, link them to the electoral roll, and monitor resolution workflows.")}
           </p>
         </div>
 
@@ -674,7 +695,7 @@ export function OfficeTicketsView() {
           className="flex items-center gap-2 px-4 py-2.5 bg-[#2563EB] hover:bg-blue-700 text-white font-bold rounded-xl text-xs transition-colors shadow-xs shrink-0 cursor-pointer"
         >
           <Plus className="w-4 h-4" />
-          <span>+ Register Visitor / New Ticket</span>
+          <span>{ui("+ Register Visitor / New Ticket")}</span>
         </button>
       </div>
 
@@ -685,50 +706,50 @@ export function OfficeTicketsView() {
         {/* Today's Visitors */}
         <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
           <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
-            Today&apos;s Visitors
+            {ui("Today's Visitors")}
           </span>
-          <p className="text-2xl font-black text-slate-900 mt-1">28</p>
+          <p className="text-2xl font-black text-slate-900 mt-1">{stats?.todayVisitors ?? (IS_DEV_PREVIEW ? tickets.filter(t => t.createdAt === "Just now").length : "—")}</p>
           <p className="text-[11px] text-blue-600 font-semibold mt-1">
-            19 Linked to Voter Roll
+            {stats?.todayLinkedToVoterRoll ?? (IS_DEV_PREVIEW ? tickets.filter(t => t.createdAt === "Just now" && t.isLinkedVoter).length : "—")} {ui("Linked to Voter Roll")}
           </p>
         </div>
 
         {/* Open Tickets */}
         <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
           <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
-            Open Tickets
+            {ui("Open Tickets")}
           </span>
           <p className="text-2xl font-black text-amber-500 mt-1">
-            {tickets.filter((t) => t.status === "OPEN").length}
+            {stats?.openCount ?? (IS_DEV_PREVIEW ? tickets.filter((t) => t.status === "OPEN").length : "—")}
           </p>
           <p className="text-[11px] text-amber-600 font-semibold mt-1">
-            Awaiting PMC department action
+            {ui("Awaiting PMC department action")}
           </p>
         </div>
 
         {/* In Progress */}
         <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
           <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
-            In Progress
+            {ui("In Progress")}
           </span>
           <p className="text-2xl font-black text-blue-600 mt-1">
-            {tickets.filter((t) => t.status === "IN_PROGRESS").length}
+            {stats?.inProgressCount ?? (IS_DEV_PREVIEW ? tickets.filter((t) => t.status === "IN_PROGRESS").length : "—")}
           </p>
           <p className="text-[11px] text-blue-600 font-semibold mt-1">
-            Assigned to Ward Incharges
+            {ui("Assigned to Ward Incharges")}
           </p>
         </div>
 
         {/* Resolved Issues */}
         <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
           <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
-            Resolved Issues
+            {ui("Resolved Issues")}
           </span>
           <p className="text-2xl font-black text-slate-900 mt-1">
-            {tickets.filter((t) => t.status === "RESOLVED").length}
+            {stats?.resolvedCount ?? (IS_DEV_PREVIEW ? tickets.filter((t) => t.status === "RESOLVED").length : "—")}
           </p>
           <p className="text-[11px] text-slate-500 font-semibold mt-1">
-            89% Satisfaction Index
+            {stats?.satisfactionPercent == null ? "N/A" : `${stats.satisfactionPercent}%`} {ui("Satisfaction Index")}
           </p>
         </div>
       </div>
@@ -741,7 +762,7 @@ export function OfficeTicketsView() {
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
-            placeholder="Search tickets by visitor name, ID, or description..."
+            placeholder={ui("Search tickets by visitor name, ID, or description...")}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full pl-10 pr-4 py-2 bg-slate-50 dark:bg-[#0B101A] border border-slate-200 dark:border-[#29364A] rounded-xl text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-[#94A3B8] focus:ring-2 focus:ring-blue-500 focus:bg-white dark:focus:bg-[#0B101A]"
@@ -755,10 +776,10 @@ export function OfficeTicketsView() {
             onChange={(e) => setStatusFilter(e.target.value)}
             className="w-full py-2 pl-3 pr-8 bg-slate-50 dark:bg-[#0B101A] border border-slate-200 dark:border-[#29364A] rounded-xl text-xs font-medium text-slate-700 dark:text-white focus:ring-2 focus:ring-blue-500 appearance-none cursor-pointer"
           >
-            <option value="ALL">All Statuses</option>
-            <option value="OPEN">Open</option>
-            <option value="IN_PROGRESS">In Progress</option>
-            <option value="RESOLVED">Resolved</option>
+            <option value="ALL">{ui("All Statuses")}</option>
+            <option value="OPEN">{ui("Open")}</option>
+            <option value="IN_PROGRESS">{ui("In Progress")}</option>
+            <option value="RESOLVED">{ui("Resolved")}</option>
           </select>
           <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
         </div>
@@ -770,7 +791,7 @@ export function OfficeTicketsView() {
             onChange={(e) => setCategoryFilter(e.target.value)}
             className="w-full py-2 pl-3 pr-8 bg-slate-50 dark:bg-[#0B101A] border border-slate-200 dark:border-[#29364A] rounded-xl text-xs font-medium text-slate-700 dark:text-white focus:ring-2 focus:ring-blue-500 appearance-none cursor-pointer"
           >
-            <option value="ALL">All Categories</option>
+            <option value="ALL">{ui("All Categories")}</option>
             {grievanceCategories.map((catName) => (
               <option key={catName} value={catName}>
                 {catName}
@@ -789,13 +810,13 @@ export function OfficeTicketsView() {
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="bg-slate-50 text-slate-600 font-bold border-b border-slate-200 uppercase tracking-wider text-[11px]">
-                <th className="py-3.5 px-4">Ticket ID</th>
-                <th className="py-3.5 px-4">Visitor &amp; Voter Status</th>
-                <th className="py-3.5 px-4">Category &amp; Priority</th>
-                <th className="py-3.5 px-4">Issue Description</th>
-                <th className="py-3.5 px-4">Recorded by Karyakarta</th>
-                <th className="py-3.5 px-4">Status</th>
-                <th className="py-3.5 px-4 text-right">Actions</th>
+                <th className="py-3.5 px-4">{ui("Ticket ID")}</th>
+                <th className="py-3.5 px-4">{ui("Visitor & Voter Status")}</th>
+                <th className="py-3.5 px-4">{ui("Category & Priority")}</th>
+                <th className="py-3.5 px-4">{ui("Issue Description")}</th>
+                <th className="py-3.5 px-4">{ui("Recorded by Karyakarta")}</th>
+                <th className="py-3.5 px-4">{ui("Status")}</th>
+                <th className="py-3.5 px-4 text-right">{ui("Actions")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-700">
@@ -814,11 +835,11 @@ export function OfficeTicketsView() {
                     <div className="flex items-center gap-1.5 mt-0.5">
                       {ticket.isLinkedVoter ? (
                         <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200 font-mono">
-                          Verified Voter ({ticket.voterEpic})
+                          {ui("Verified Voter (")}{ticket.voterEpic})
                         </span>
                       ) : (
                         <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
-                          Unverified Visitor
+                          {ui("Unverified Visitor")}
                         </span>
                       )}
                     </div>
@@ -848,7 +869,7 @@ export function OfficeTicketsView() {
                       {ticket.description}
                     </p>
                     <span className="text-[10px] text-slate-400 mt-1 block">
-                      Created: {ticket.createdAt}
+                      {ui("Created:")} {ticket.createdAt}
                     </span>
                   </td>
 
@@ -879,7 +900,7 @@ export function OfficeTicketsView() {
                       onClick={() => openInspectDrawer(ticket)}
                       className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-xl text-xs transition-colors cursor-pointer"
                     >
-                      Inspect Ticket
+                      {ui("Inspect Ticket")}
                     </button>
                   </td>
                 </tr>
@@ -888,7 +909,7 @@ export function OfficeTicketsView() {
               {filteredTickets.length === 0 && (
                 <tr>
                   <td colSpan={7} className="py-8 text-center text-slate-400 text-xs">
-                    No tickets found matching the active filters.
+                    {ui("No tickets found matching the active filters.")}
                   </td>
                 </tr>
               )}
@@ -948,18 +969,18 @@ export function OfficeTicketsView() {
                         : "bg-amber-100 text-amber-800"
                     }`}
                   >
-                    {inspectTicket.isLinkedVoter ? "Verified Voter" : "Unverified Citizen Visitor"}
+                    {inspectTicket.isLinkedVoter ? ui("Verified Voter") : ui("Unverified Citizen Visitor")}
                   </span>
                 </div>
                 <p className="text-slate-600">
-                  <strong>Contact:</strong> {inspectTicket.visitorPhone || "Not provided"}
+                  <strong>{ui("Contact:")}</strong> {inspectTicket.visitorPhone || ui("Not provided")}
                 </p>
                 <p className="text-slate-600">
-                  <strong>Address:</strong> {inspectTicket.visitorAddress || "Not provided"}
+                  <strong>{ui("Address:")}</strong> {inspectTicket.visitorAddress || ui("Not provided")}
                 </p>
                 {inspectTicket.voterEpic && (
                   <p className="text-blue-700 font-mono font-bold">
-                    Linked Voter ID: {inspectTicket.voterEpic}
+                    {ui("Linked Voter ID:")} {inspectTicket.voterEpic}
                   </p>
                 )}
               </div>
@@ -967,7 +988,7 @@ export function OfficeTicketsView() {
               {/* Status Update Actions */}
               <div>
                 <label className="block font-bold text-slate-800 mb-2">
-                  Update Ticket Resolution Status
+                  {ui("Update Ticket Resolution Status")}
                 </label>
                 <div className="grid grid-cols-3 gap-2">
                   <button
@@ -980,7 +1001,7 @@ export function OfficeTicketsView() {
                         : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
                     }`}
                   >
-                    Mark Open
+                    {ui("Mark Open")}
                   </button>
                   <button
                     type="button"
@@ -992,7 +1013,7 @@ export function OfficeTicketsView() {
                         : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
                     }`}
                   >
-                    In Progress
+                    {ui("In Progress")}
                   </button>
                   <button
                     type="button"
@@ -1004,7 +1025,7 @@ export function OfficeTicketsView() {
                         : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
                     }`}
                   >
-                    Resolved
+                    {ui("Resolved")}
                   </button>
                 </div>
 
@@ -1020,7 +1041,7 @@ export function OfficeTicketsView() {
                       }
                       className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
                     />
-                    <span className="font-bold text-slate-800">Mark Resolved</span>
+                    <span className="font-bold text-slate-800">{ui("Mark Resolved")}</span>
                   </label>
 
                   <div className="pt-2 border-t border-slate-200 flex flex-col gap-1.5">
@@ -1046,7 +1067,7 @@ export function OfficeTicketsView() {
                           onChange={(e) => setNotifyVoterChecked(e.target.checked)}
                           className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer disabled:cursor-not-allowed"
                         />
-                        <span className="font-bold text-slate-800">Notify Voter</span>
+                        <span className="font-bold text-slate-800">{ui("Notify Voter")}</span>
                       </label>
 
                       <select
@@ -1063,19 +1084,19 @@ export function OfficeTicketsView() {
                         }
                         className="px-2 py-1 text-[11px] font-bold bg-white border border-slate-200 rounded-lg text-slate-700 disabled:opacity-50"
                       >
-                        <option value="SMS">SMS</option>
-                        <option value="WHATSAPP">WhatsApp</option>
+                        <option value="SMS">{ui("SMS")}</option>
+                        <option value="WHATSAPP">{ui("WhatsApp")}</option>
                       </select>
                     </div>
 
                     <p className="text-[11px] text-slate-500 pl-6">
                       {!isValidVisitorPhone(inspectTicket.visitorPhone)
-                        ? "Disabled — No valid voter mobile number on record."
+                        ? ui("Disabled — No valid voter mobile number on record.")
                         : inspectTicket.resolutionNotifiedAt
                         ? `One-time "Issue Resolved" ${
                             inspectTicket.resolutionChannel || "SMS"
                           } already dispatched (${inspectTicket.resolutionNotifiedAt}).`
-                        : 'Sends a one-time "Issue Resolved" message via Campaign Broadcast Engine when marked Resolved (logged in Campaign Logs & Audit Trail).'}
+                        : ui("Sends a one-time \"Issue Resolved\" message via Campaign Broadcast Engine when marked Resolved (logged in Campaign Logs & Audit Trail).")}
                     </p>
                   </div>
                 </div>
@@ -1084,7 +1105,7 @@ export function OfficeTicketsView() {
               {/* Description */}
               <div>
                 <span className="font-bold text-slate-800 block mb-1">
-                  Issue Grievance Details
+                  {ui("Issue Grievance Details")}
                 </span>
                 <p className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-slate-700 leading-relaxed">
                   {inspectTicket.description}
@@ -1095,10 +1116,10 @@ export function OfficeTicketsView() {
               {inspectTicket.resolutionNote && (
                 <div className="p-3 bg-blue-50 rounded-xl border border-blue-200 text-blue-900 space-y-1">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold block">Resolution Verification Note:</span>
+                    <span className="font-bold block">{ui("Resolution Verification Note:")}</span>
                     {inspectTicket.resolutionNotifiedAt && (
                       <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
-                        {inspectTicket.resolutionChannel || "SMS"} Notified ({inspectTicket.resolutionNotifiedAt})
+                        {inspectTicket.resolutionChannel || ui("SMS")} {ui("Notified (")}{inspectTicket.resolutionNotifiedAt})
                       </span>
                     )}
                   </div>
@@ -1109,7 +1130,7 @@ export function OfficeTicketsView() {
               {/* Internal Notes & Action History */}
               <div>
                 <span className="font-bold text-slate-800 block mb-2">
-                  Internal Notes &amp; Action History
+                  {ui("Internal Notes & Action History")}
                 </span>
                 <div className="space-y-2">
                   {inspectTicket.comments?.map((c, idx) => (
@@ -1135,7 +1156,7 @@ export function OfficeTicketsView() {
             >
               <input
                 type="text"
-                placeholder="Add departmental coordination note or update..."
+                placeholder={ui("Add departmental coordination note or update...")}
                 value={commentInput}
                 onChange={(e) => setCommentInput(e.target.value)}
                 className="flex-1 px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-blue-500"
@@ -1145,7 +1166,7 @@ export function OfficeTicketsView() {
                 disabled={!commentInput.trim()}
                 className="px-4 py-2 bg-[#2563EB] hover:bg-blue-700 text-white font-bold rounded-xl text-xs transition-colors disabled:opacity-40 cursor-pointer"
               >
-                Post Note
+                {ui("Post Note")}
               </button>
             </form>
           </div>
@@ -1162,10 +1183,10 @@ export function OfficeTicketsView() {
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
               <div>
                 <h3 className="font-bold text-slate-900 text-base">
-                  Register Citizen Visitor &amp; Grievance
+                  {ui("Register Citizen Visitor & Grievance")}
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Log reception footfall and match with voter electoral roll.
+                  {ui("Log reception footfall and match with voter electoral roll.")}
                 </p>
               </div>
               <button
@@ -1183,7 +1204,7 @@ export function OfficeTicketsView() {
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-blue-900 flex items-center gap-1.5">
                     <UserCheck className="w-3.5 h-3.5 text-blue-600" />
-                    <span>Match with Voter Electoral Roll</span>
+                    <span>{ui("Match with Voter Electoral Roll")}</span>
                   </span>
                   {linkedVoter && (
                     <button
@@ -1191,7 +1212,7 @@ export function OfficeTicketsView() {
                       onClick={() => setLinkedVoter(null)}
                       className="text-[10px] text-rose-600 hover:underline font-bold cursor-pointer"
                     >
-                      Unlink
+                      {ui("Unlink")}
                     </button>
                   )}
                 </div>
@@ -1205,14 +1226,14 @@ export function OfficeTicketsView() {
                       </span>
                     </div>
                     <span className="text-[10px] text-slate-500 block">
-                      Booth #{linkedVoter.boothNumber} • {linkedVoter.address}
+                      {ui("Booth #")}{linkedVoter.boothNumber} • {linkedVoter.address}
                     </span>
                   </div>
                 ) : (
                   <div>
                     <input
                       type="text"
-                      placeholder="Type voter name or EPIC to auto-fill..."
+                      placeholder={ui("Type voter name or EPIC to auto-fill...")}
                       value={voterSearch}
                       onChange={(e) => setVoterSearch(e.target.value)}
                       className="w-full p-2 bg-white border border-blue-200 rounded-xl focus:ring-2 focus:ring-blue-500"
@@ -1255,7 +1276,7 @@ export function OfficeTicketsView() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">
-                    Visitor Name *
+                    {ui("Visitor Name *")}
                   </label>
                   <input
                     type="text"
@@ -1267,7 +1288,7 @@ export function OfficeTicketsView() {
                 </div>
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">
-                    Mobile Phone
+                    {ui("Mobile Phone")}
                   </label>
                   <input
                     type="tel"
@@ -1281,7 +1302,7 @@ export function OfficeTicketsView() {
               {/* Address / Locality */}
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">
-                  Address / Locality
+                  {ui("Address / Locality")}
                 </label>
                 <input
                   type="text"
@@ -1296,10 +1317,10 @@ export function OfficeTicketsView() {
                 <div className="p-3 bg-amber-50 border border-amber-300 rounded-2xl space-y-1.5 animate-fade-in">
                   <div className="flex items-center gap-1.5 text-amber-900 font-bold text-xs">
                     <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
-                    <span>Potential Duplicate Grievance Detected ({duplicateTickets.length})</span>
+                    <span>{ui("Potential Duplicate Grievance Detected (")}{duplicateTickets.length})</span>
                   </div>
                   <p className="text-[11px] text-amber-800">
-                    Existing tickets found for this citizen/contact. You may inspect the existing record or proceed to log a new ticket.
+                    {ui("Existing tickets found for this citizen/contact. You may inspect the existing record or proceed to log a new ticket.")}
                   </p>
                   <div className="space-y-1 max-h-24 overflow-y-auto">
                     {duplicateTickets.map((t) => (
@@ -1318,7 +1339,7 @@ export function OfficeTicketsView() {
                           }}
                           className="px-2 py-0.5 bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold rounded text-[10px] cursor-pointer"
                         >
-                          Inspect
+                          {ui("Inspect")}
                         </button>
                       </div>
                     ))}
@@ -1330,7 +1351,7 @@ export function OfficeTicketsView() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">
-                    Issue Category
+                    {ui("Issue Category")}
                   </label>
                   <select
                     value={category}
@@ -1346,7 +1367,7 @@ export function OfficeTicketsView() {
                 </div>
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">
-                    Priority Level
+                    {ui("Priority Level")}
                   </label>
                   <select
                     value={priority}
@@ -1355,10 +1376,10 @@ export function OfficeTicketsView() {
                     }
                     className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-medium focus:ring-2 focus:ring-blue-500 cursor-pointer"
                   >
-                    <option value="CRITICAL">Critical</option>
-                    <option value="HIGH">High</option>
-                    <option value="MEDIUM">Medium</option>
-                    <option value="LOW">Low</option>
+                    <option value="CRITICAL">{ui("Critical")}</option>
+                    <option value="HIGH">{ui("High")}</option>
+                    <option value="MEDIUM">{ui("Medium")}</option>
+                    <option value="LOW">{ui("Low")}</option>
                   </select>
                 </div>
               </div>
@@ -1366,7 +1387,7 @@ export function OfficeTicketsView() {
               {/* Assigned Officer */}
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">
-                  Assign Officer
+                  {ui("Assign Officer")}
                 </label>
                 <select
                   value={assignedTo}
@@ -1374,16 +1395,16 @@ export function OfficeTicketsView() {
                   className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-medium focus:ring-2 focus:ring-blue-500 cursor-pointer"
                 >
                   <option value="Sachin Babar (Prabhaag Incharge)">
-                    Sachin Babar (Prabhaag Incharge)
+                    {ui("Sachin Babar (Prabhaag Incharge)")}
                   </option>
                   <option value="Office Helpdesk (Sanjay Shinde)">
-                    Office Helpdesk (Sanjay Shinde)
+                    {ui("Office Helpdesk (Sanjay Shinde)")}
                   </option>
                   <option value="Pooja Jadhav (Karyakarta Lead)">
-                    Pooja Jadhav (Karyakarta Lead)
+                    {ui("Pooja Jadhav (Karyakarta Lead)")}
                   </option>
                   <option value="Amit Deshmukh (Prabhaag Incharge)">
-                    Amit Deshmukh (Prabhaag Incharge)
+                    {ui("Amit Deshmukh (Prabhaag Incharge)")}
                   </option>
                 </select>
               </div>
@@ -1391,12 +1412,12 @@ export function OfficeTicketsView() {
               {/* Detailed Description */}
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">
-                  Detailed Grievance Description *
+                  {ui("Detailed Grievance Description *")}
                 </label>
                 <textarea
                   rows={3}
                   required
-                  placeholder="Describe citizen demand, problem area, and action requested..."
+                  placeholder={ui("Describe citizen demand, problem area, and action requested...")}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500"
@@ -1410,13 +1431,13 @@ export function OfficeTicketsView() {
                   onClick={() => setIsRegisterModalOpen(false)}
                   className="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 font-semibold cursor-pointer"
                 >
-                  Cancel
+                  {ui("Cancel")}
                 </button>
                 <button
                   type="submit"
                   className="px-5 py-2 bg-[#2563EB] hover:bg-blue-700 text-white font-bold rounded-xl transition-colors shadow-sm cursor-pointer"
                 >
-                  Register &amp; Assign Ticket
+                  {ui("Register & Assign Ticket")}
                 </button>
               </div>
             </form>
