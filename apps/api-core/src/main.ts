@@ -21,8 +21,32 @@ async function bootstrap(): Promise<void> {
     return value;
   } });
 
+  const allowedOrigins = env.CORS_ORIGIN.split(",")
+    .map((origin) => origin.trim().replace(/\/$/, ""))
+    .filter(Boolean);
+  const frameAncestors = allowedOrigins.includes("*")
+    ? ["*"]
+    : [
+        "'self'",
+        ...allowedOrigins,
+        "https://*.vercel.app",
+        ...(env.NODE_ENV !== "production"
+          ? ["http://localhost:*", "http://127.0.0.1:*"]
+          : []),
+      ];
+
   // Security Headers & HTTP Gzip/Deflate Compression (skips SSE streams)
-  app.use(helmet());
+  app.use(
+    helmet({
+      crossOriginResourcePolicy: { policy: "cross-origin" },
+      xFrameOptions: false,
+      contentSecurityPolicy: {
+        directives: {
+          "frame-ancestors": frameAncestors,
+        },
+      },
+    }),
+  );
   app.use(
     compression({
       filter: (req, res) => {
@@ -51,9 +75,6 @@ async function bootstrap(): Promise<void> {
   app.use("/uploads", expressStatic(uploadsDir));
 
   // CORS Configuration
-  const allowedOrigins = env.CORS_ORIGIN.split(",").map((origin) =>
-    origin.trim().replace(/\/$/, ""),
-  );
   app.enableCors({
     origin: (
       origin: string | undefined,

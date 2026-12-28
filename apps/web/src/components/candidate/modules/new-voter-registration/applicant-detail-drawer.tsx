@@ -44,6 +44,7 @@ export function ApplicantDetailDrawer({
     title: string;
     fileName: string;
     dataUrl?: string | null;
+    isImage?: boolean;
   } | null>(null);
 
   if (!applicant) return null;
@@ -404,7 +405,7 @@ export function ApplicantDetailDrawer({
 
           <div className="w-full max-w-3xl max-h-[80vh] bg-slate-900 border border-slate-700 rounded-2xl p-6 flex items-center justify-center overflow-auto">
             {lightboxDoc.dataUrl ? (
-              lightboxDoc.dataUrl.startsWith("data:image/") ? (
+              lightboxDoc.isImage || lightboxDoc.dataUrl.startsWith("data:image/") ? (
                 <img
                   src={lightboxDoc.dataUrl}
                   alt={lightboxDoc.title}
