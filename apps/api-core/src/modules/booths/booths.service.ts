@@ -1,3 +1,4 @@
+import { parseWorkforceScope } from "../../common/utils/karyakarta-scope.util";
 import { Optional } from "@nestjs/common";
 import { RedisService } from "../../redis/redis.service";
 import {
@@ -9,6 +10,8 @@ import {
 } from "@nestjs/common";
 import { PrismaService } from "../../prisma/prisma.service";
 import { extractPortalSettingsBundle } from "../../common/utils/feature-entitlements.util";
+import { householdScope } from "../households/household-members";
+import { AuthenticatedUser } from "@rajtantra/common-types";
 import {
   BoothGrade,
   BoothSupportLevel,
@@ -84,52 +87,12 @@ export class BoothsService {
 
   constructor(private readonly prisma: PrismaService, @Optional() private readonly redis?: RedisService) {}
 
-  /**
-   * Helper to parse structured workforce scope metadata stored in `assignedBooths` column.
-   */
-  private parseWorkforceScope(assigned?: string | null): {
-    booths: string[];
-    prabhaag?: string;
-    voterSerialRange?: string;
-    serialFrom?: number;
-    serialTo?: number;
-    extraPermissions: string[];
-  } {
-    if (!assigned) return { booths: [], extraPermissions: [] };
-    try {
-      const parsed = JSON.parse(assigned);
-      if (Array.isArray(parsed)) {
-        return { booths: parsed.map(String), extraPermissions: [] };
-      }
-      if (parsed && typeof parsed === "object") {
-        return {
-          booths: Array.isArray(parsed.booths) ? parsed.booths.map(String) : [],
-          prabhaag: typeof parsed.prabhaag === "string" ? parsed.prabhaag : undefined,
-          voterSerialRange:
-            typeof parsed.voterSerialRange === "string" ? parsed.voterSerialRange : undefined,
-          serialFrom:
-            typeof parsed.serialFrom === "number" ? parsed.serialFrom : undefined,
-          serialTo: typeof parsed.serialTo === "number" ? parsed.serialTo : undefined,
-          extraPermissions: Array.isArray(parsed.extraPermissions)
-            ? parsed.extraPermissions.map(String)
-            : [],
-        };
-      }
-    } catch {}
-    return {
-      booths: assigned
-        .split(",")
-        .map((b) => b.trim())
-        .filter(Boolean),
-      extraPermissions: [],
-    };
-  }
 
   /**
    * Helper to parse comma-separated or JSON assigned booths string
    */
   private parseAssignedBooths(assigned?: string | null): string[] {
-    return this.parseWorkforceScope(assigned).booths;
+    return parseWorkforceScope(assigned).booths;
   }
 
   /**
@@ -169,7 +132,7 @@ export class BoothsService {
   // ===========================================================================
   // 1. BOOTH LIST & PAGINATION
   // ===========================================================================
-  async findAll(tenantId: string, query: BoothQueryDto) {
+  async findAll(tenantId: string, query: BoothQueryDto, user?: AuthenticatedUser) {
     const {
       page = 1,
       limit = 20,
@@ -182,8 +145,11 @@ export class BoothsService {
       sortOrder = "asc",
     } = query;
 
+    const scope = await householdScope(this.prisma, user);
     const where: any = {
+      ...(scope.boothNumber ? { boothNumber: scope.boothNumber } : {}),
       organizationId: tenantId,
+      ...(scope.serialNumber ? { voters: { some: { organizationId: tenantId, ...scope } } } : {}),
     };
 
     if (search) {
@@ -206,14 +172,36 @@ export class BoothsService {
       if (maxTurnout !== undefined) where.projectedTurnout.lte = maxTurnout;
     }
 
+    if (query.lightweight === "true") {
+      const [booths, totalRecords] = await this.prisma.$transaction([
+        this.prisma.pollingBooth.findMany({
+          where,
+          orderBy: [{ boothNumber: "asc" }, { id: "asc" }],
+          select: {
+            boothNumber: true, boothName: true, pollingCentre: true,
+            _count: { select: { voters: { where: { organizationId: tenantId, ...scope } } } },
+          },
+          skip: (page - 1) * limit,
+          take: limit,
+        }),
+        this.prisma.pollingBooth.count({ where }),
+      ]);
+      return {
+        booths: booths.map(({ _count, ...booth }) => ({
+          ...booth, actualRegisteredVoters: _count.voters,
+        })),
+        meta: { page, limit, totalRecords, totalPages: Math.ceil(totalRecords / limit) },
+      };
+    }
+
     // Retrieve all matching booths for score calculation and potential grade filtering
     const allMatching = await this.prisma.pollingBooth.findMany({
       where,
-      orderBy: { [sortBy]: sortOrder },
+      orderBy: [{ [sortBy]: sortOrder }, { id: "asc" }],
       include: {
         _count: {
           select: {
-            voters: true,
+            voters: { where: { organizationId: tenantId, ...scope } },
           },
         },
       },
@@ -738,7 +726,7 @@ export class BoothsService {
     });
 
     const mapped = cadre.map((k) => {
-      const scope = this.parseWorkforceScope(k.assignedBooths);
+      const scope = parseWorkforceScope(k.assignedBooths);
       return {
         id: k.id,
         name: k.name,
@@ -767,6 +755,21 @@ export class BoothsService {
     return mapped;
   }
 
+  private async checkBoothAssignment(
+    organizationId: string, booths: string[], range: { serialFrom?: number; serialTo?: number },
+  ) {
+    if (range.serialFrom != null && range.serialTo != null && range.serialFrom > range.serialTo) {
+      throw new BadRequestException("The first serial number must precede the last.");
+    }
+    if (!booths.length) return;
+    const count = await this.prisma.pollingBooth.count({
+      where: { organizationId, boothNumber: { in: booths } },
+    });
+    if (count !== new Set(booths).size) {
+      throw new BadRequestException("Select booths registered in this constituency.");
+    }
+  }
+
   async createKaryakarta(tenantId: string, dto: CreateKaryakartaDto) {
     const existing = await this.prisma.user.findUnique({
       where: { phone: dto.phone },
@@ -793,6 +796,7 @@ export class BoothsService {
       resolvedExtraPermissions = bundle.defaultKaryakartaPermissions;
     }
 
+    await this.checkBoothAssignment(tenantId, dto.assignedBooths, dto);
     const assignedBoothsString = this.serializeAssignedBooths(dto.assignedBooths, {
       prabhaag: dto.prabhaag,
       voterSerialRange: dto.voterSerialRange,
@@ -872,19 +876,25 @@ export class BoothsService {
       throw new NotFoundException(`Karyakarta '${karyakartaId}' not found`);
     }
 
-    const prevScope = this.parseWorkforceScope(existing.assignedBooths);
+    const prevScope = parseWorkforceScope(existing.assignedBooths);
     const nextBooths = dto.assignedBooths ?? prevScope.booths;
+    if (dto.assignedBooths || dto.serialFrom != null || dto.serialTo != null) {
+      await this.checkBoothAssignment(tenantId, nextBooths, {
+        serialFrom: dto.serialFrom ?? (dto.voterSerialRange === undefined ? prevScope.serialFrom : undefined),
+        serialTo: dto.serialTo ?? (dto.voterSerialRange === undefined ? prevScope.serialTo : undefined),
+      });
+    }
     const nextSerialized = this.serializeAssignedBooths(nextBooths, {
       prabhaag: dto.prabhaag ?? prevScope.prabhaag,
       voterSerialRange:
         dto.voterSerialRange !== undefined ? dto.voterSerialRange : prevScope.voterSerialRange,
-      serialFrom: dto.serialFrom !== undefined ? dto.serialFrom : prevScope.serialFrom,
-      serialTo: dto.serialTo !== undefined ? dto.serialTo : prevScope.serialTo,
+      serialFrom: dto.serialFrom ?? (dto.voterSerialRange !== undefined ? undefined : prevScope.serialFrom),
+      serialTo: dto.serialTo ?? (dto.voterSerialRange !== undefined ? undefined : prevScope.serialTo),
       extraPermissions: dto.extraPermissions ?? prevScope.extraPermissions,
     });
 
     const updated = await this.prisma.user.update({
-      where: { id: existing.id },
+      where: { id: existing.id, organizationId: tenantId, role: "KARYAKARTA" },
       data: {
         status: dto.status ?? existing.status,
         assignedBooths: nextSerialized,
@@ -905,7 +915,7 @@ export class BoothsService {
       }
     }
 
-    const updatedScope = this.parseWorkforceScope(updated.assignedBooths);
+    const updatedScope = parseWorkforceScope(updated.assignedBooths);
     await this.redis?.invalidatePrefix(`stats:${tenantId}:`);
     return {
       id: updated.id,
@@ -1033,7 +1043,7 @@ export class BoothsService {
   // ===========================================================================
   // 8. BLO (BOOTH LEVEL OFFICER) DIRECTORY OPERATIONS
   // ===========================================================================
-  async getBloDirectory(tenantId: string, query?: { search?: string }) {
+  async getBloDirectory(tenantId: string, query?: { search?: string }, user?: AuthenticatedUser) {
     const org = await this.prisma.organization.findUnique({
       where: { id: tenantId },
       select: { constituencyName: true },
@@ -1041,6 +1051,7 @@ export class BoothsService {
 
     const where: any = {
       organizationId: tenantId,
+      boothNumber: (await householdScope(this.prisma, user)).boothNumber,
       bloName: { not: null },
     };
 

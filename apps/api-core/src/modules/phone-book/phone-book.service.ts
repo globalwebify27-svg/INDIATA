@@ -2,7 +2,6 @@ import {
   BadRequestException,
   ForbiddenException,
   Injectable,
-  NotFoundException,
 } from "@nestjs/common";
 import { randomUUID } from "crypto";
 import { PrismaService } from "../../prisma/prisma.service";
@@ -16,6 +15,7 @@ import {
   VoterClassification,
 } from "@rajtantra/common-types";
 import { Prisma, Role } from "@prisma/client";
+import { parseWorkforceScope, type KaryakartaWorkforceScope } from "../../common/utils/karyakarta-scope.util";
 
 @Injectable()
 export class PhoneBookService {
@@ -37,22 +37,29 @@ export class PhoneBookService {
     return `"${escaped}"`;
   }
 
-  private async getKaryakartaAssignedBooths(user: AuthenticatedUser): Promise<string[] | null> {
+  private async getKaryakartaAssignedBooths(user: AuthenticatedUser) {
     if (user.role !== UserRole.KARYAKARTA) return null;
     const dbUser = await this.prisma.user.findUnique({
-      where: { id: user.id },
+      where: { id: user.id, organizationId: user.organizationId },
       select: { assignedBooths: true },
     });
-    return (dbUser?.assignedBooths || "")
-      .split(",")
-      .map((b) => b.trim())
-      .filter(Boolean);
+    return parseWorkforceScope(dbUser?.assignedBooths);
+  }
+
+  private voterScope(scope: KaryakartaWorkforceScope | null): Prisma.VoterWhereInput {
+    if (!scope) return {};
+    const { booths, serialFrom, serialTo } = scope;
+    return {
+      boothNumber: { in: booths },
+      ...(serialFrom !== undefined || serialTo !== undefined
+        ? { serialNumber: { gte: serialFrom, lte: serialTo } } : {}),
+    };
   }
 
   private async findMatchingVotersByPhone(
     organizationId: string,
     normalizedPhones: string[],
-    assignedBooths: string[] | null,
+    assignedBooths: KaryakartaWorkforceScope | null,
   ) {
     const tenDigitPhones = normalizedPhones.filter((p) => p.length === 10);
     if (tenDigitPhones.length === 0) return new Map<string, any>();
@@ -60,7 +67,7 @@ export class PhoneBookService {
     const candidates = await this.prisma.voter.findMany({
       where: {
         organizationId,
-        ...(assignedBooths !== null ? { boothNumber: { in: assignedBooths } } : {}),
+        ...this.voterScope(assignedBooths),
         OR: tenDigitPhones.slice(0, 250).flatMap((p10) => [
           { phone: { contains: p10 } },
           { whatsapp: { contains: p10 } },
@@ -98,7 +105,7 @@ export class PhoneBookService {
     dto: SyncPhoneBookContactsDto,
   ) {
     const assignedBooths = await this.getKaryakartaAssignedBooths(user);
-    const ownerBooths = assignedBooths ? assignedBooths.join(",") : null;
+    const ownerBooths = assignedBooths ? assignedBooths.booths.join(",").slice(0, 255) : null;
 
     const deduped = new Map<
       string,
@@ -162,9 +169,9 @@ export class PhoneBookService {
           ownerName: user.name || "Team Member",
           ownerRole: user.role as unknown as Role,
           ownerBooths,
-          linkedVoterId: matched?.id ?? undefined,
-          linkedEpicId: matched?.epicId ?? undefined,
-          boothNumber: matched?.boothNumber ?? undefined,
+          linkedVoterId: matched?.id ?? null,
+          linkedEpicId: matched?.epicId ?? null,
+          boothNumber: matched?.boothNumber ?? null,
           matchStatus: matched ? "MATCHED" : "UNMAPPED",
           syncedAt: now,
         },
@@ -220,7 +227,7 @@ export class PhoneBookService {
   ) {
     const normalizedPhone = this.normalizePhoneLast10(dto.phone);
     const assignedBooths = await this.getKaryakartaAssignedBooths(user);
-    const ownerBooths = assignedBooths ? assignedBooths.join(",") : null;
+    const ownerBooths = assignedBooths ? assignedBooths.booths.join(",").slice(0, 255) : null;
 
     let matchedVoter: {
       id: string;
@@ -228,20 +235,16 @@ export class PhoneBookService {
       boothNumber: string | null;
     } | null = null;
 
-    if (dto.linkedEpicId && dto.linkedEpicId.trim()) {
+    const epic = dto.linkedEpicId?.trim().toUpperCase() || null;
+    if (epic) {
       matchedVoter = await this.prisma.voter.findFirst({
         where: {
           organizationId,
-          epicId: dto.linkedEpicId.trim(),
-          ...(assignedBooths !== null ? { boothNumber: { in: assignedBooths } } : {}),
+          epicId: epic,
+          ...this.voterScope(assignedBooths),
         },
         select: { id: true, epicId: true, boothNumber: true },
       });
-      if (!matchedVoter) {
-        throw new NotFoundException(
-          `Voter with EPIC ID '${dto.linkedEpicId.trim()}' not found in your assigned scope.`,
-        );
-      }
     } else {
       const matchMap = await this.findMatchingVotersByPhone(
         organizationId,
@@ -252,6 +255,14 @@ export class PhoneBookService {
     }
 
     const now = new Date();
+    const link = {
+      familyName: dto.familyName?.trim() || (dto.familyName === undefined ? undefined : null),
+      notes: dto.notes?.trim() || (dto.notes === undefined ? undefined : null),
+      linkedVoterId: matchedVoter?.id ?? null,
+      linkedEpicId: matchedVoter?.epicId ?? epic,
+      boothNumber: matchedVoter?.boothNumber ?? (assignedBooths ? null : dto.boothNumber || null),
+      matchStatus: matchedVoter ? "MATCHED" : "UNMAPPED",
+    };
     return this.prisma.phoneBookContact.upsert({
       where: {
         organizationId_ownerUserId_normalizedPhone: {
@@ -266,10 +277,7 @@ export class PhoneBookService {
         ownerName: user.name || "Team Member",
         ownerRole: user.role as unknown as Role,
         ownerBooths,
-        linkedVoterId: matchedVoter?.id ?? undefined,
-        linkedEpicId: matchedVoter?.epicId ?? dto.linkedEpicId?.trim() ?? undefined,
-        boothNumber: dto.boothNumber?.trim() || matchedVoter?.boothNumber || undefined,
-        matchStatus: matchedVoter ? "MATCHED" : "UNMAPPED",
+        ...link,
         syncedAt: now,
       },
       create: {
@@ -283,10 +291,7 @@ export class PhoneBookService {
         phone: dto.phone.trim(),
         normalizedPhone,
         source: PhoneBookSource.MANUAL_ADD,
-        linkedVoterId: matchedVoter?.id ?? null,
-        linkedEpicId: matchedVoter?.epicId ?? dto.linkedEpicId?.trim() ?? null,
-        boothNumber: dto.boothNumber?.trim() || matchedVoter?.boothNumber || null,
-        matchStatus: matchedVoter ? "MATCHED" : "UNMAPPED",
+        ...link,
         syncedAt: now,
       },
       include: {
@@ -338,6 +343,11 @@ export class PhoneBookService {
           }
         : {}),
     };
+    const scope = await this.getKaryakartaAssignedBooths(user);
+    where.AND = [{ OR: [
+      { linkedVoterId: null },
+      { linkedVoter: { organizationId, ...this.voterScope(scope) } },
+    ] }];
 
     if (query.phoneStatus === "MATCHED") {
       where.linkedVoterId = { not: null };
@@ -347,6 +357,7 @@ export class PhoneBookService {
 
     if (query.classification) {
       where.linkedVoter = {
+        organizationId, ...this.voterScope(scope),
         classification: query.classification as VoterClassification,
       };
     }
@@ -355,17 +366,19 @@ export class PhoneBookService {
       const term = query.q.trim();
       where.OR = [
         { name: { contains: term } },
+        { familyName: { contains: term } },
+        { notes: { contains: term } },
         { phone: { contains: term } },
         { normalizedPhone: { contains: term } },
         { linkedEpicId: { contains: term } },
-        { linkedVoter: { name: { contains: term } } },
+        { linkedVoter: { organizationId, ...this.voterScope(scope), name: { contains: term } } },
       ];
     }
 
     const [rawContacts, latestSyncLog, ownerAggregates] = await Promise.all([
       this.prisma.phoneBookContact.findMany({
         where,
-        orderBy: [{ syncedAt: "desc" }, { name: "asc" }],
+        orderBy: [{ syncedAt: "desc" }, { name: "asc" }, { id: "asc" }],
         take: query.groupDuplicates ? 2000 : query.limit,
         skip: query.groupDuplicates ? 0 : (query.page - 1) * query.limit,
         include: {
@@ -436,6 +449,8 @@ export class PhoneBookService {
           phone: string;
           normalizedPhone: string;
           boothNumber: string | null;
+          familyName: string | null;
+          notes: string | null;
           linkedEpicId: string | null;
           source: string;
           linkedVoter: (typeof rawContacts)[number]["linkedVoter"];
@@ -470,6 +485,8 @@ export class PhoneBookService {
             boothNumber: c.boothNumber,
             linkedEpicId: c.linkedEpicId,
             source: c.source,
+            familyName: c.familyName,
+            notes: c.notes,
             linkedVoter: c.linkedVoter,
             owner: c.owner,
             duplicateCount: 1,

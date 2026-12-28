@@ -244,7 +244,7 @@ export function PortalSettingsView() {
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-|-$/g, "");
     const nextVersion = (formData.configVersion || 1) + 1;
-    const downloadUrl = `https://builds.indata.app/apk/${slug}-v${nextVersion}.apk`;
+    const downloadUrl = `https://builds.indiata.app/apk/${slug}-v${nextVersion}.apk`;
     const builtAt = new Date().toLocaleTimeString("en-IN", {
       hour: "2-digit",
       minute: "2-digit",

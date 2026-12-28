@@ -351,7 +351,7 @@ export function Sidebar({
                 </div>
                 <div>
                   <span className="font-extrabold text-base tracking-tight text-white leading-tight flex items-center gap-1.5">
-                    {ui("INDATA")}
+                    {ui("INDIATA")}
                     <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" />
                   </span>
                   <span className="text-[10px] font-bold tracking-wider uppercase block">

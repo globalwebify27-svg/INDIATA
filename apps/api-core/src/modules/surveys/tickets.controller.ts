@@ -79,7 +79,7 @@ export class TicketsController {
     @CurrentUser() user: AuthenticatedUser,
     @Body(new ZodValidationPipe(CreateTicketDtoSchema)) dto: CreateTicketDto,
   ) {
-    return this.surveysService.createTicket(tenantId, user.id, user.name || "Field Officer", dto);
+    return this.surveysService.createTicket(tenantId, user.id, user.name || "Field Officer", dto, user);
   }
 
   /**

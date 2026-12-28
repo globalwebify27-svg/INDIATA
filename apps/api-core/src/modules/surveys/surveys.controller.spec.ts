@@ -119,7 +119,7 @@ describe("Surveys, Slips & Tickets Controllers", () => {
 
       const res = await surveysController.create(tenantId, mockUser, dto);
       expect(res.id).toBe("s-01");
-      expect(service.createSurvey).toHaveBeenCalledWith(tenantId, mockUser.id, dto);
+      expect(service.createSurvey).toHaveBeenCalledWith(tenantId, mockUser.id, dto, mockUser);
     });
   });
 
@@ -142,7 +142,7 @@ describe("Surveys, Slips & Tickets Controllers", () => {
 
       const res = await slipsController.dispatch(tenantId, mockUser, dto);
       expect(res.id).toBe("slip-01");
-      expect(service.dispatchSlip).toHaveBeenCalledWith(tenantId, mockUser.id, dto);
+      expect(service.dispatchSlip).toHaveBeenCalledWith(tenantId, mockUser.id, dto, mockUser);
     });
   });
 
@@ -171,6 +171,7 @@ describe("Surveys, Slips & Tickets Controllers", () => {
         mockUser.id,
         mockUser.name,
         dto,
+        mockUser,
       );
     });
   });

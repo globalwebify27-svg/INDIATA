@@ -2,15 +2,15 @@
 
 import { useUiText } from "@/context/app-language";
 import React, { useState, useEffect, useRef } from "react";
-import { ClipboardCheck, HelpCircle, MapPin, Plus, X, WifiOff, CloudUpload } from "lucide-react";
+import { ClipboardCheck, HelpCircle, MapPin, Plus, X,  CloudUpload } from "lucide-react";
 import type { ElectorRecord } from "../voter-management-view";
 import { useMasterFilterOptions } from "@/lib/master-options";
 
 export interface ConductSurveySubmission {
-  surveyId: string;
-  timestamp: string;
-  gpsTag: string;
-  surveyorName: string;
+
+
+
+
   mobile: string;
   residencyStatus: string;
   confirmedFamilyVotes: number;
@@ -29,7 +29,7 @@ export interface ConductSurveySubmission {
   politicalOrientationLabel: string;
   estimatedVoteInfluenceCount?: number;
   psychologyNote?: string;
-  saveOfflineOnly: boolean;
+
 }
 
 interface ConductSurveyModalProps {
@@ -45,7 +45,7 @@ interface ConductSurveyModalProps {
     | "STRONG_OPPOSITION";
   initialSchemes: string[];
   initialCommunityGroups: string[];
-  onSubmitSurvey: (submission: ConductSurveySubmission) => void;
+  onSubmitSurvey: (submission: ConductSurveySubmission) => Promise<boolean>;
 }
 
 const ORIENTATION_LABEL_TO_CODE: Record<
@@ -88,7 +88,7 @@ export function ConductSurveyModal({
   isOpen,
   onClose,
   voter,
-  surveyorName = "Anand Shinde (Candidate)",
+  surveyorName = "Not Available",
   initialPoliticalLeaning,
   initialSchemes,
   initialCommunityGroups,
@@ -105,31 +105,22 @@ export function ConductSurveyModal({
   const communityOptions = getActiveNames("Community & Stakeholder Groups");
   const orientationOptions = getActiveNames("Political Interest / Orientation");
 
-  const [surveyId] = useState(() => `#SUR-${Math.floor(10000 + Math.random() * 89999)}`);
-  const [timestamp] = useState(() =>
-    new Date().toLocaleString("en-IN", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    })
-  );
+  const timestamp = new Date().toLocaleString("en-IN");
 
-  const [mobile, setMobile] = useState(voter.mobile || "+91 97654 32110");
-  const [residencyStatus, setResidencyStatus] = useState("Living at Address");
-  const [confirmedFamilyVotes, setConfirmedFamilyVotes] = useState(4);
+  const [mobile, setMobile] = useState(voter.mobile || "");
+  const [residencyStatus, setResidencyStatus] = useState("");
+  const [confirmedFamilyVotes, setConfirmedFamilyVotes] = useState(0);
   const [primaryOccupation, setPrimaryOccupation] = useState(
-    voter.occupation || occupationOptions[0] || "Business"
+    voter.occupation || ""
   );
   const [employmentStatus, setEmploymentStatus] = useState(
-    employmentOptions[0] || "Self-Employed / Business Owner"
+    voter.employmentStatus || ""
   );
-  const [incomeTier, setIncomeTier] = useState(incomeOptions[2] || "Middle Income Tier (MIG)");
+  const [incomeTier, setIncomeTier] = useState(voter.incomeTier || "");
   const [selectedSchemes, setSelectedSchemes] = useState<string[]>(initialSchemes);
   const [needsSchemeHelp, setNeedsSchemeHelp] = useState(false);
   const [selectedCommunities, setSelectedCommunities] = useState<string[]>(
-    initialCommunityGroups.length > 0 ? initialCommunityGroups : ["Not Disclosed"]
+    initialCommunityGroups
   );
   const [communityToAdd, setCommunityToAdd] = useState("");
   const [orientationLabel, setOrientationLabel] = useState(
@@ -146,22 +137,22 @@ export function ConductSurveyModal({
     const voterChangedWhileOpen = isOpen && prevVoterIdRef.current !== voter.id;
 
     if (justOpened || voterChangedWhileOpen) {
-      setMobile(voter.mobile || "+91 97654 32110");
+      setMobile(voter.mobile || "");
       setResidencyStatus(
         voter.isDeceased
           ? "Deceased"
           : voter.isOutside
           ? "Shifted / Outside Constituency"
-          : residencyOptions[0] || "Living at Address"
+          : ""
       );
-      setConfirmedFamilyVotes(4);
-      setPrimaryOccupation(voter.occupation || occupationOptions[0] || "Business");
-      setEmploymentStatus(employmentOptions[0] || "Self-Employed / Business Owner");
-      setIncomeTier(incomeOptions[2] || "Middle Income Tier (MIG)");
+      setConfirmedFamilyVotes(0);
+      setPrimaryOccupation(voter.occupation || "");
+      setEmploymentStatus(voter.employmentStatus || "");
+      setIncomeTier(voter.incomeTier || "");
       setSelectedSchemes(initialSchemes);
       setNeedsSchemeHelp(false);
       setSelectedCommunities(
-        initialCommunityGroups.length > 0 ? initialCommunityGroups : ["Not Disclosed"]
+        initialCommunityGroups
       );
       setCommunityToAdd("");
       setOrientationLabel(
@@ -200,7 +191,7 @@ export function ConductSurveyModal({
     setCommunityToAdd("");
   };
 
-  const handleSave = (saveOfflineOnly: boolean) => {
+  const handleSave = async () => {
     const mappedCode =
       ORIENTATION_LABEL_TO_CODE[orientationLabel] ||
       (orientationLabel.toLowerCase().includes("strong supporter")
@@ -219,11 +210,10 @@ export function ConductSurveyModal({
         : Math.max(0, Number.parseInt(estimatedVoteInfluenceCount, 10) || 0);
     const trimmedPsychologyNote = psychologyNote.trim() || undefined;
 
-    onSubmitSurvey({
-      surveyId,
-      timestamp,
-      gpsTag: "18.5089° N, 73.8152° E",
-      surveyorName,
+    if (!await onSubmitSurvey({
+
+
+
       mobile: mobile.trim(),
       residencyStatus,
       confirmedFamilyVotes,
@@ -237,8 +227,8 @@ export function ConductSurveyModal({
       politicalOrientationLabel: orientationLabel,
       estimatedVoteInfluenceCount: parsedInfluenceCount,
       psychologyNote: trimmedPsychologyNote,
-      saveOfflineOnly,
-    });
+
+    })) return;
     onClose();
   };
 
@@ -300,11 +290,11 @@ export function ConductSurveyModal({
             <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/80 dark:border-slate-700 text-[11px] text-slate-500">
               <span>
                 {ui("Surveyor:")} <strong className="text-slate-700 dark:text-slate-200">{surveyorName}</strong> {ui("•")}{" "}
-                <span className="font-mono font-bold text-purple-600 dark:text-purple-400">{surveyId}</span>
+                <span className="font-mono font-bold text-purple-600 dark:text-purple-400">{ui("Assigned on save")}</span>
               </span>
               <span className="inline-flex items-center gap-1 font-mono">
                 <MapPin className="w-3 h-3 text-emerald-500" />
-                {timestamp} {ui("• 18.5089° N, 73.8152° E")}
+                {timestamp}
               </span>
             </div>
           </div>
@@ -338,6 +328,8 @@ export function ConductSurveyModal({
                   onChange={(e) => setResidencyStatus(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold cursor-pointer"
                 >
+                  <option value="">{ui("Not Available")}</option>
+              <option value="">{ui("Not Available")}</option>
                   {residencyOptions.map((opt) => (
                     <option key={opt} value={opt}>
                       {opt}
@@ -353,10 +345,10 @@ export function ConductSurveyModal({
                 />
                 <input
                   type="number"
-                  min={1}
+                  min={0}
                   max={25}
                   value={confirmedFamilyVotes}
-                  onChange={(e) => setConfirmedFamilyVotes(Math.max(1, Number(e.target.value) || 1))}
+                  onChange={(e) => setConfirmedFamilyVotes(Math.max(0, Number(e.target.value) || 0))}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold"
                 />
               </div>
@@ -379,6 +371,8 @@ export function ConductSurveyModal({
                   onChange={(e) => setPrimaryOccupation(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold cursor-pointer"
                 >
+                  <option value="">{ui("Not Available")}</option>
+              <option value="">{ui("Not Available")}</option>
                   {occupationOptions.map((occ) => (
                     <option key={occ} value={occ}>
                       {occ}
@@ -397,6 +391,8 @@ export function ConductSurveyModal({
                   onChange={(e) => setEmploymentStatus(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold cursor-pointer"
                 >
+                  <option value="">{ui("Not Available")}</option>
+              <option value="">{ui("Not Available")}</option>
                   {employmentOptions.map((emp) => (
                     <option key={emp} value={emp}>
                       {emp}
@@ -415,6 +411,8 @@ export function ConductSurveyModal({
                   onChange={(e) => setIncomeTier(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold cursor-pointer"
                 >
+                  <option value="">{ui("Not Available")}</option>
+              <option value="">{ui("Not Available")}</option>
                   {incomeOptions.map((inc) => (
                     <option key={inc} value={inc}>
                       {inc}
@@ -588,21 +586,14 @@ export function ConductSurveyModal({
           >
             {ui("Cancel")}
           </button>
+
           <button
             type="button"
-            onClick={() => handleSave(true)}
-            className="px-4 py-2 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold inline-flex items-center gap-1.5 cursor-pointer"
-          >
-            <WifiOff className="w-3.5 h-3.5" />
-            {ui("Save Offline")}
-          </button>
-          <button
-            type="button"
-            onClick={() => handleSave(false)}
+            onClick={handleSave}
             className="px-5 py-2 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white font-bold inline-flex items-center gap-1.5 shadow-xs cursor-pointer"
           >
             <CloudUpload className="w-3.5 h-3.5" />
-            {ui("Save & Sync to Master DB")}
+            {ui("Save survey")}
           </button>
         </div>
       </div>

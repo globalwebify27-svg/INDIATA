@@ -1,3 +1,4 @@
+import { parseWorkforceScope } from "../../common/utils/karyakarta-scope.util";
 import { createHash } from "node:crypto";
 import {
   Injectable,
@@ -107,38 +108,8 @@ export class VotersService {
       select: { assignedBooths: true },
     });
 
-    if (!dbUser || !dbUser.assignedBooths) return { booths: [] };
-
-    const raw = dbUser.assignedBooths.trim();
-    try {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) {
-        return { booths: parsed.map(String).filter(Boolean) };
-      }
-      if (parsed && typeof parsed === "object") {
-        let sFrom = typeof parsed.serialFrom === "number" ? parsed.serialFrom : undefined;
-        let sTo = typeof parsed.serialTo === "number" ? parsed.serialTo : undefined;
-        if ((sFrom === undefined || sTo === undefined) && typeof parsed.voterSerialRange === "string") {
-          const match = parsed.voterSerialRange.match(/(\d+)\s*(?:to|-|–)\s*(\d+)/i);
-          if (match) {
-            sFrom = parseInt(match[1], 10);
-            sTo = parseInt(match[2], 10);
-          }
-        }
-        return {
-          booths: Array.isArray(parsed.booths) ? parsed.booths.map(String).filter(Boolean) : [],
-          serialFrom: sFrom,
-          serialTo: sTo,
-        };
-      }
-    } catch {}
-
-    return {
-      booths: raw
-        .split(",")
-        .map((b) => b.trim())
-        .filter(Boolean),
-    };
+    const { booths, serialFrom, serialTo } = parseWorkforceScope(dbUser?.assignedBooths);
+    return { booths, serialFrom, serialTo };
   }
 
   /**
@@ -721,17 +692,22 @@ export class VotersService {
       where: { id, organizationId: orgId, ...scope },
       include: {
         booth: true,
+        assignedKaryakarta: { select: { name: true, organizationId: true } },
+        constituency: { select: { name: true, acNo: true, organizationId: true } },
         rollEntries: {
           where: { organizationId: orgId, isCurrent: true },
           select: { sectionNo: true },
           orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
           take: 1,
         },
-        tickets: {
-          where: { organizationId: orgId },
-          orderBy: { createdAt: "desc" },
-          take: 5,
+        tickets: { where: { organizationId: orgId }, orderBy: { createdAt: "desc" } },
+        surveys: {
+          where: { organizationId: orgId }, orderBy: { createdAt: "desc" },
+          include: { karyakarta: { select: { name: true, organizationId: true } } },
         },
+        turnoutAudits: { where: { organizationId: orgId }, orderBy: { createdAt: "desc" } },
+        slipDispatches: { where: { organizationId: orgId }, include: { dispatchedBy: { select: { name: true, organizationId: true } } }, orderBy: { dispatchedAt: "desc" } },
+        notes: { where: { organizationId: orgId }, orderBy: { createdAt: "desc" } },
       },
     });
 
@@ -739,7 +715,15 @@ export class VotersService {
       throw new NotFoundException(`Voter record with ID '${id}' not found.`);
     }
 
-    if (voter.booth && voter.booth.organizationId !== orgId) voter.booth = null;
+    if (voter.assignedKaryakarta?.organizationId !== orgId) voter.assignedKaryakarta = null;
+    if (voter.constituency && voter.constituency.organizationId !== orgId) voter.constituency = null;
+    if (voter.booth && (voter.booth.organizationId !== orgId ||
+        (voter.boothNumber && voter.booth.boothNumber !== voter.boothNumber))) voter.booth = null;
+    if (!voter.booth && voter.boothNumber) {
+      voter.booth = await this.prisma.pollingBooth.findFirst({
+        where: { organizationId: orgId, boothNumber: voter.boothNumber },
+      });
+    }
     const members = voter.familyId
       ? await this.prisma.voter.findMany({
           where: { organizationId: orgId, familyId: voter.familyId, ...scope },
@@ -753,6 +737,12 @@ export class VotersService {
     const valid = members.some((member) => member.id === voter.id) && isValidHousehold(members);
     return {
       ...voter,
+      slipDispatches: voter.slipDispatches?.map(({ dispatchedBy, ...slip }) => ({
+        ...slip, dispatchedBy: dispatchedBy?.organizationId === orgId ? { name: dispatchedBy.name } : null,
+      })),
+      surveys: voter.surveys?.map(({ karyakarta, ...survey }) => ({
+        ...survey, surveyor: karyakarta?.organizationId === orgId ? karyakarta.name : null,
+      })),
       ...(!valid && voter.kutumbPramukhSource === "AUTO"
         ? { familyHead: false, kutumbPramukhSource: null, kutumbPramukhLocked: false }
         : {}),
@@ -760,6 +750,18 @@ export class VotersService {
       householdMembers: valid ? members : [],
       householdNeedsRegrouping: Boolean(voter.familyId && !valid),
     };
+  }
+
+  async addNote(id: string, text: string, user: AuthenticatedUser, tenantId: string) {
+    const organizationId = await this.resolveTargetOrgId(user, tenantId);
+    const scope = await householdScope(this.prisma, user);
+    return this.prisma.voter.update({
+      where: { ...scope, id, organizationId },
+      data: { notes: { create: {
+        organizationId, authorId: user.id, authorName: user.name || user.role, text,
+      } } },
+      select: { notes: { where: { organizationId }, orderBy: { createdAt: "desc" } } },
+    });
   }
 
   /**
@@ -965,22 +967,30 @@ export class VotersService {
         organizationId: orgId,
         ...scope,
       },
-      select: { id: true, isVoted: true },
+      select: { id: true, boothNumber: true },
     });
 
     if (!existing) {
       throw new NotFoundException(`Voter record with ID '${id}' not found.`);
     }
 
+    const timestamp = dto.votedAt || new Date().toISOString();
+    const actor = (user.name || user.role).slice(0, 150);
     const updated = await this.prisma.voter.update({
       where: { ...scope, id, organizationId: orgId },
       data: {
         isVoted: dto.isVoted,
-        votedAt: dto.isVoted
-          ? dto.votedAt || new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })
-          : null,
-        votedBy: dto.isVoted ? dto.votedBy || user.name : null,
+        votedAt: dto.isVoted ? timestamp : null,
+        votedBy: dto.isVoted ? actor.slice(0, 100) : null,
+        turnoutAudits: {
+          create: {
+            organizationId: orgId, boothNumber: existing.boothNumber ?? "",
+            status: dto.isVoted ? "VOTED" : "NOT_VOTED",
+            actingUserId: user.id, actingUserName: actor, timestamp, reason: dto.reason,
+          },
+        },
       },
+      include: { turnoutAudits: { where: { organizationId: orgId }, orderBy: [{ createdAt: "desc" }, { id: "desc" }] } },
     });
     await this.redis?.invalidatePrefix(`stats:${orgId}:`);
     return updated;

@@ -161,7 +161,7 @@ void main() {
       expect(find.text('Kutumb Pramukh & Household'), findsOneWidget);
       expect(find.textContaining('MANUAL'), findsWidgets);
       expect(find.text('Sunita Patil'), findsOneWidget);
-      await tester.tap(find.byType(Switch));
+      await tester.tap(find.byType(Checkbox));
       await tester.pump();
       expect(toggled, false);
 

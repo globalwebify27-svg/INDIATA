@@ -4,6 +4,7 @@ import { BoothGrade, BloStatus } from "../enums/booth.enum";
 export const BoothQueryDtoSchema = z.object({
   page: z.coerce.number().int().positive().default(1),
   limit: z.coerce.number().int().positive().max(100).default(20),
+  lightweight: z.enum(["true", "false"]).optional(),
   search: z.string().trim().optional(),
   grade: z.nativeEnum(BoothGrade).optional(),
   locality: z.string().trim().optional(),

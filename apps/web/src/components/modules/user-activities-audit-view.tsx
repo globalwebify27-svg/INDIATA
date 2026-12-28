@@ -80,7 +80,7 @@ export const SEED_AUDIT_LOGS: AuditEventRecord[] = [
     action: "LOG_SURVEY_LOCATION",
     relatedRecord: "Voter #MH34089211",
     ipAddress: "106.213.14.77 (Airtel 4G)",
-    device: "Indata Karyakarta App",
+    device: "INDIATA Karyakarta App",
     outcome: "SUCCESS",
     details: "Survey location marked at Ideal Colony coordinates.",
   },
@@ -157,7 +157,7 @@ export function UserActivitiesAuditView() {
     link.setAttribute("href", encodedUri);
     link.setAttribute(
       "download",
-      `Indata_Audit_Log_${new Date().toISOString().slice(0, 10)}.csv`
+      `INDIATA_Audit_Log_${new Date().toISOString().slice(0, 10)}.csv`
     );
     document.body.appendChild(link);
     link.click();

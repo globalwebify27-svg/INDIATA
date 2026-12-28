@@ -12,6 +12,7 @@ describe("VotersService", () => {
   let service: VotersService;
   let prisma: {
     $queryRaw: jest.Mock;
+    pollingBooth: { findFirst: jest.Mock };
     voter: {
       findMany: jest.Mock;
       findFirst: jest.Mock;
@@ -55,6 +56,7 @@ describe("VotersService", () => {
   beforeEach(async () => {
     prisma = {
       $queryRaw: jest.fn(),
+      pollingBooth: { findFirst: jest.fn().mockResolvedValue(null) },
       voter: {
         findMany: jest.fn(),
         findFirst: jest.fn(),
@@ -406,7 +408,10 @@ describe("VotersService", () => {
           data: expect.objectContaining({
             isVoted: true,
             votedAt: "09:30 AM",
-            votedBy: "Booth Agent 1",
+            votedBy: mockCandidateUser.name,
+            turnoutAudits: { create: expect.objectContaining({
+              actingUserId: mockCandidateUser.id, status: "VOTED",
+            }) },
           }),
         }),
       );

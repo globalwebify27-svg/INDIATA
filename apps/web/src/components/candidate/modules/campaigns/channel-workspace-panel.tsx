@@ -100,7 +100,7 @@ export function ChannelWorkspacePanel({
   const [cmpSchedule, setCmpSchedule] = useState<"IMMEDIATE" | "SCHEDULED">("IMMEDIATE");
   const [cmpScheduledAt, setCmpScheduledAt] = useState("2024-04-20T08:30");
   const [cmpAttachSlipPdf, setCmpAttachSlipPdf] = useState(true);
-  const [cmpSenderId, setCmpSenderId] = useState("INDATA");
+  const [cmpSenderId, setCmpSenderId] = useState(process.env.NEXT_PUBLIC_SMS_SENDER_ID || "INDATA");
   const [cmpDltId, setCmpDltId] = useState("110716894021908");
   const [cmpVoiceSource, setCmpVoiceSource] = useState<"CANDIDATE_AUDIO" | "TTS_NEURAL">("TTS_NEURAL");
   const [cmpMessage, setCmpMessage] = useState(
@@ -738,7 +738,7 @@ export function ChannelWorkspacePanel({
                     onChange={(e) => setCmpSenderId(e.target.value)}
                     className="w-full p-2.5 rounded-xl border border-slate-200 bg-slate-50 font-mono font-bold"
                   >
-                    <option value="INDATA">{ui("INDATA (Official)")}</option>
+                    <option value={process.env.NEXT_PUBLIC_SMS_SENDER_ID || "INDATA"}>{ui("INDIATA (Official)")}</option>
                     <option value="KASRGD">{ui("KASRGD (Constituency Desk)")}</option>
                   </select>
                 </div>

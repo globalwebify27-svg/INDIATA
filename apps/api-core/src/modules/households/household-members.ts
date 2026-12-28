@@ -14,7 +14,7 @@ type HouseholdDb = Pick<Prisma.TransactionClient, "user" | "voter">;
 
 export async function householdScope(db: HouseholdDb, user?: AuthenticatedUser): Promise<Prisma.VoterWhereInput> {
   if (user?.role !== UserRole.KARYAKARTA) return {};
-  const assigned = await db.user.findUnique({ where: { id: user.id }, select: { assignedBooths: true } });
+  const assigned = await db.user.findUnique({ where: { id: user.id, organizationId: user.organizationId }, select: { assignedBooths: true } });
   const { booths, serialFrom, serialTo } = parseWorkforceScope(assigned?.assignedBooths);
   return {
     boothNumber: { in: booths },

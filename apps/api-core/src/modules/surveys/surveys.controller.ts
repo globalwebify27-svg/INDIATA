@@ -78,7 +78,7 @@ export class SurveysController {
     @CurrentUser() user: AuthenticatedUser,
     @Body(new ZodValidationPipe(CreateCorrectionDtoSchema)) dto: CreateCorrectionDto,
   ) {
-    return this.surveysService.createCorrection(tenantId, user.id, dto);
+    return this.surveysService.createCorrection(tenantId, user.id, dto, user);
   }
 
   /**
@@ -130,7 +130,7 @@ export class SurveysController {
     @CurrentUser() user: AuthenticatedUser,
     @Body(new ZodValidationPipe(CreateSurveyDtoSchema)) dto: CreateSurveyDto,
   ) {
-    return this.surveysService.createSurvey(tenantId, user.id, dto);
+    return this.surveysService.createSurvey(tenantId, user.id, dto, user);
   }
 
   /**

@@ -129,7 +129,7 @@ describe("SurveysService", () => {
       expect(res.id).toBe("survey-new");
       expect(prisma.voter.update).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: "voter-01" },
+          where: { id: "voter-01", organizationId: tenantId },
           data: expect.objectContaining({ isVisited: true }),
         }),
       );

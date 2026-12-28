@@ -1,3 +1,5 @@
+import { householdScope } from "../households/household-members";
+import { AuthenticatedUser } from "@rajtantra/common-types";
 import { RedisService } from "../../redis/redis.service";
 import {
   Injectable,
@@ -198,9 +200,10 @@ export class SurveysService {
     return survey;
   }
 
-  async createSurvey(tenantId: string, actorId: string, dto: CreateSurveyDto) {
+  async createSurvey(tenantId: string, actorId: string, dto: CreateSurveyDto, actor?: AuthenticatedUser) {
+    const voterWhere = { ...await householdScope(this.prisma, actor), id: dto.voterId, organizationId: tenantId };
     const voter = await this.prisma.voter.findFirst({
-      where: { id: dto.voterId, organizationId: tenantId },
+      where: voterWhere,
     });
 
     if (!voter) {
@@ -215,7 +218,7 @@ export class SurveysService {
         data: {
           organizationId: tenantId,
           voterId: dto.voterId,
-          karyakartaId: dto.karyakartaId || actorId,
+          karyakartaId: actorId,
           welfareScheme: dto.welfareScheme,
           feedbackNotes: dto.feedbackNotes,
           citizenDemands: dto.citizenDemands,
@@ -233,10 +236,16 @@ export class SurveysService {
         },
       }),
       this.prisma.voter.update({
-        where: { id: dto.voterId },
+        where: voterWhere,
         data: {
           isVisited: true,
           lastVisitDate: new Date().toISOString(),
+          classification: dto.classification,
+          occupation: dto.occupation || undefined,
+          employmentStatus: dto.employmentStatus || undefined,
+          incomeTier: dto.incomeTier || undefined,
+          scheme: dto.welfareScheme,
+          demand: dto.citizenDemands,
         },
       }),
     ]);
@@ -388,9 +397,9 @@ export class SurveysService {
     };
   }
 
-  async dispatchSlip(tenantId: string, actorId: string, dto: CreateSlipDispatchDto) {
+  async dispatchSlip(tenantId: string, actorId: string, dto: CreateSlipDispatchDto, actor?: AuthenticatedUser) {
     const voter = await this.prisma.voter.findFirst({
-      where: { id: dto.voterId, organizationId: tenantId },
+      where: { ...await householdScope(this.prisma, actor), id: dto.voterId, organizationId: tenantId },
     });
 
     if (!voter) {
@@ -404,7 +413,7 @@ export class SurveysService {
         boothNumber: voter.boothNumber ?? null,
         channel: dto.channel,
         status: dto.status,
-        dispatchedById: dto.dispatchedById || actorId,
+        dispatchedById: actorId,
       },
       include: {
         voter: {
@@ -419,17 +428,18 @@ export class SurveysService {
     return saved;
   }
 
-  async dispatchBulkSlips(tenantId: string, actorId: string, dto: BulkSlipDispatchDto) {
+  async dispatchBulkSlips(tenantId: string, actorId: string, dto: BulkSlipDispatchDto, actor?: AuthenticatedUser) {
     const voters = await this.prisma.voter.findMany({
       where: {
         id: { in: dto.voterIds },
         organizationId: tenantId,
+        ...await householdScope(this.prisma, actor),
       },
       select: { id: true, boothNumber: true },
     });
 
-    if (voters.length === 0) {
-      throw new BadRequestException("No matching voters found in organization");
+    if (voters.length !== new Set(dto.voterIds).size) {
+      throw new BadRequestException("Some voters are unavailable within the assigned scope");
     }
 
     await this.prisma.voterSlipDispatch.createMany({
@@ -644,12 +654,13 @@ export class SurveysService {
     actorId: string,
     actorName: string,
     dto: CreateTicketDto,
+    actor?: AuthenticatedUser,
   ) {
     let voterDetails: { name?: string; phone?: string; boothNumber?: string } = {};
 
     if (dto.voterId) {
       const v = await this.prisma.voter.findFirst({
-        where: { id: dto.voterId, organizationId: tenantId },
+        where: { ...await householdScope(this.prisma, actor), id: dto.voterId, organizationId: tenantId },
         select: { name: true, phone: true, boothNumber: true },
       });
       if (!v) throw new NotFoundException("Voter not found in this organization.");
@@ -682,8 +693,8 @@ export class SurveysService {
         location: dto.location,
         assignedTo: dto.assignedTo,
         attachments: dto.attachments,
-        karyakartaId: dto.karyakartaId || actorId,
-        karyakartaName: dto.karyakartaName || actorName,
+        karyakartaId: actorId,
+        karyakartaName: actorName,
       },
       include: {
         voter: {
@@ -866,9 +877,9 @@ export class SurveysService {
     };
   }
 
-  async createCorrection(tenantId: string, actorId: string, dto: CreateCorrectionDto) {
+  async createCorrection(tenantId: string, actorId: string, dto: CreateCorrectionDto, actor?: AuthenticatedUser) {
     const voter = await this.prisma.voter.findFirst({
-      where: { id: dto.voterId, organizationId: tenantId },
+      where: { ...await householdScope(this.prisma, actor), id: dto.voterId, organizationId: tenantId },
     });
 
     if (!voter) {

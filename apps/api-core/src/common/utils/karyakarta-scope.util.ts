@@ -19,6 +19,8 @@ export function parseWorkforceScope(assigned?: string | null): KaryakartaWorkfor
       return { booths: parsed.map(String).filter(Boolean), extraPermissions: [] };
     }
     if (parsed && typeof parsed === "object") {
+      const bounds = typeof parsed.voterSerialRange === "string"
+        ? parsed.voterSerialRange.match(/(\d+)\s*(?:to|-|–)\s*(\d+)/i) : null;
       return {
         booths: Array.isArray(parsed.booths)
           ? parsed.booths.map(String).filter(Boolean)
@@ -29,8 +31,8 @@ export function parseWorkforceScope(assigned?: string | null): KaryakartaWorkfor
             ? parsed.voterSerialRange
             : undefined,
         serialFrom:
-          typeof parsed.serialFrom === "number" ? parsed.serialFrom : undefined,
-        serialTo: typeof parsed.serialTo === "number" ? parsed.serialTo : undefined,
+          typeof parsed.serialFrom === "number" ? parsed.serialFrom : bounds ? Number(bounds[1]) : undefined,
+        serialTo: typeof parsed.serialTo === "number" ? parsed.serialTo : bounds ? Number(bounds[2]) : undefined,
         extraPermissions: Array.isArray(parsed.extraPermissions)
           ? parsed.extraPermissions.map(String).filter(Boolean)
           : [],

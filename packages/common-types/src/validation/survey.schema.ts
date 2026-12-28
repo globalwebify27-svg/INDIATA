@@ -1,3 +1,4 @@
+import { VoterClassification } from "../enums/voter.enum";
 import { z } from "zod";
 import {
   SlipChannel,
@@ -28,8 +29,12 @@ export const SurveyQueryDtoSchema = z.object({
 export type SurveyQueryDto = z.infer<typeof SurveyQueryDtoSchema>;
 
 export const CreateSurveyDtoSchema = z.object({
+  classification: z.nativeEnum(VoterClassification).optional(),
   voterId: z.string().trim().min(1, "Voter ID is required"),
   karyakartaId: z.string().trim().optional(),
+  occupation: z.string().trim().max(100).optional(),
+  employmentStatus: z.string().trim().max(80).optional(),
+  incomeTier: z.string().trim().max(40).optional(),
   welfareScheme: z.string().trim().max(200).optional(),
   feedbackNotes: z.string().trim().optional(),
   citizenDemands: z.string().trim().optional(),

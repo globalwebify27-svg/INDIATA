@@ -241,8 +241,8 @@ class VoterModel {
   bool get isKutumbPramukh => isHeadOfFamily;
   String get address => "$houseNumber, $buildingOrChawl, $street, $area";
   String get caste => communityGroup.isNotEmpty ? communityGroup : subCaste;
-  String get occupation => "Business / Retail";
-  bool get isVoted => hasVoted || isSlipDistributed;
+  String get occupation => "Not Available";
+  bool get isVoted => hasVoted;
 
   const VoterModel({
     required this.id,
@@ -375,7 +375,7 @@ class VoterModel {
       strategyNotes: strategyNotes ?? this.strategyNotes,
       tags: tags ?? this.tags,
       hasVoted: hasVoted ?? this.hasVoted,
-      votedAt: votedAt ?? this.votedAt,
+      votedAt: hasVoted == false ? null : votedAt ?? this.votedAt,
       votingAuditTrail: votingAuditTrail ?? this.votingAuditTrail,
     );
   }

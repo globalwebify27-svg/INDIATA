@@ -144,7 +144,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         const SizedBox(width: 8),
                         Text(
-                          "INDATA",
+                          "INDIATA",
                           style: TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.w900,

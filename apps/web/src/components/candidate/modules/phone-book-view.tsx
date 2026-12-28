@@ -60,7 +60,7 @@ export const SEED_CAMPAIGN_TEAM: CampaignTeamMember[] = [
   {
     id: "usr-01",
     name: "Adv. Vikram Patil",
-    email: "vikram.patil@indata-election.in",
+    email: "vikram.patil@indiata-election.in",
     phone: "+91 98220 99000",
     role: "CANDIDATE_ADMIN",
     status: "ACTIVE",
@@ -70,7 +70,7 @@ export const SEED_CAMPAIGN_TEAM: CampaignTeamMember[] = [
   {
     id: "usr-02",
     name: "Dr. Sameer Deshpande",
-    email: "sameer.d@indata-election.in",
+    email: "sameer.d@indiata-election.in",
     phone: "+91 98221 44556",
     role: "WAR_ROOM_HEAD",
     status: "ACTIVE",
@@ -80,7 +80,7 @@ export const SEED_CAMPAIGN_TEAM: CampaignTeamMember[] = [
   {
     id: "usr-03",
     name: "Sachin Babar",
-    email: "sachin.babar@indata-election.in",
+    email: "sachin.babar@indiata-election.in",
     phone: "+91 98500 12345",
     role: "PRABHAAG_INCHARGE",
     status: "ACTIVE",
@@ -91,7 +91,7 @@ export const SEED_CAMPAIGN_TEAM: CampaignTeamMember[] = [
   {
     id: "usr-04",
     name: "Pooja Jadhav",
-    email: "pooja.j@indata-election.in",
+    email: "pooja.j@indiata-election.in",
     phone: "+91 94230 78901",
     role: "KARYAKARTA",
     status: "ACTIVE",
@@ -102,7 +102,7 @@ export const SEED_CAMPAIGN_TEAM: CampaignTeamMember[] = [
   {
     id: "usr-05",
     name: "Ganesh Patil",
-    email: "ganesh.p@indata-election.in",
+    email: "ganesh.p@indiata-election.in",
     phone: "+91 98229 11450",
     role: "KARYAKARTA",
     status: "ACTIVE",
@@ -113,7 +113,7 @@ export const SEED_CAMPAIGN_TEAM: CampaignTeamMember[] = [
   {
     id: "usr-06",
     name: "Mahesh Thorat",
-    email: "mahesh.t@indata-election.in",
+    email: "mahesh.t@indiata-election.in",
     phone: "+91 98909 33221",
     role: "DATA_OPERATOR",
     status: "ACTIVE",
@@ -132,6 +132,8 @@ export interface ContactOwnerAttribution {
 }
 
 export interface UnifiedContact {
+  familyName?: string;
+  notes?: string;
   id: string;
   name: string;
   hindiName?: string;
@@ -371,7 +373,7 @@ function generateVCardString(contacts: UnifiedContact[]): string {
       vcard += `EMAIL;TYPE=INTERNET:${c.email}\r\n`;
     }
     vcard += `TITLE:${c.roleOrDesignation}\r\n`;
-    vcard += `ORG:INDATA Election Campaign;${c.prabhaag || "Ward"}\r\n`;
+    vcard += `ORG:INDIATA Election Campaign;${c.prabhaag || "Ward"}\r\n`;
     if (c.epicNumber) {
       vcard += `NOTE:EPIC: ${c.epicNumber} | Booth #${c.boothNumber || "General"}\r\n`;
     }
@@ -559,7 +561,9 @@ export function PhoneBookView() {
   const [manualName, setManualName] = useState<string>("");
   const [manualPhone, setManualPhone] = useState<string>("");
   const [manualEpicId, setManualEpicId] = useState<string>("");
-  const [manualBooth, setManualBooth] = useState<string>("101");
+  const [familyName, setFamilyName] = useState("");
+  const [notes, setNotes] = useState("");
+  const [manualBooth, setManualBooth] = useState<string>("");
 
   // Hydrate unified cross-portal contacts & sync logs when authenticated
   const loadCrossPortalPhoneBook = useCallback(async (signal?: AbortSignal) => {
@@ -568,7 +572,20 @@ export function PhoneBookView() {
     }
     try {
       const [pbRes, logRes] = await Promise.allSettled([
-        apiFetch<any>("/phone-book?limit=500", { signal }),
+        (async () => {
+          const contacts: any[] = [];
+          let page = 1;
+          let pages = 1;
+          let owners;
+          do {
+            const { data } = await apiFetch<any>(`/phone-book?limit=200&page=${page}`, { signal });
+            contacts.push(...data.contacts);
+            owners = data.owners;
+            pages = data.meta?.totalPages ?? 1;
+            page++;
+          } while (page <= pages && !signal?.aborted);
+          return { data: { contacts, owners } };
+        })(),
         apiFetch<any>("/phone-book/sync-logs?limit=25", { signal }),
       ]);
 
@@ -581,6 +598,7 @@ export function PhoneBookView() {
           const liveContacts: UnifiedContact[] = data.contacts.map((c: any) => ({
             id: c.id,
             name: c.name,
+          familyName: c.familyName, notes: c.notes,
             hindiName: c.linkedVoter?.marathiName || undefined,
             phone: c.phone,
             type: c.linkedVoterId ? "VOTER" : c.ownerRole === "CANDIDATE_ADMIN" ? "CAMPAIGN_TEAM" : "VOTER",
@@ -717,7 +735,7 @@ export function PhoneBookView() {
       // Search Query
       if (debouncedSearch.trim()) {
         const q = debouncedSearch.toLowerCase().trim();
-        const matchName = c.name.toLowerCase().includes(q);
+        const matchName = [c.name, c.familyName, c.notes].some((v) => v?.toLowerCase().includes(q));
         const matchHindi = c.hindiName?.toLowerCase().includes(q);
         const matchPhone =
           c.phone.replace(/\D/g, "").includes(q.replace(/\D/g, "")) &&
@@ -962,7 +980,7 @@ export function PhoneBookView() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `INDATA_Verified_Contacts_${new Date().toISOString().slice(0, 10)}.vcf`;
+    link.download = `INDIATA_Verified_Contacts_${new Date().toISOString().slice(0, 10)}.vcf`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -1041,27 +1059,33 @@ export function PhoneBookView() {
     setIsSavingContact(true);
     const hasToken =
       typeof window !== "undefined" && Boolean(localStorage.getItem("rajtantra_access_token"));
-    if (hasToken) {
+    if (hasToken || !IS_DEV_PREVIEW) {
       try {
-        await apiFetch("/phone-book", {
+        const created = await apiFetch("/phone-book", {
           method: "POST",
           body: JSON.stringify({
             name: manualName.trim(),
             phone: manualPhone.trim(),
-            linkedEpicId: manualEpicId.trim() || undefined,
+            familyName: familyName.trim(),
+            notes: notes.trim(),
+            linkedEpicId: manualEpicId.trim().toUpperCase() || undefined,
             boothNumber: manualBooth.trim() || undefined,
           }),
         });
+        if (!created.success) throw new Error("The server did not confirm the contact.");
         await loadCrossPortalPhoneBook();
         showToast("success", ui("Contact Added"), "\"" + String(manualName.trim()) + ui("\" saved to Constituency Phone Book."));
         setIsSavingContact(false);
         setIsAddContactOpen(false);
         setManualName("");
         setManualPhone("");
+        setFamilyName("");
+        setNotes("");
         setManualEpicId("");
+        setManualBooth("");
         return;
-      } catch (err: any) {
-        showToast("error", ui("Save Failed"), err?.message || "Could not save contact.");
+      } catch (err) {
+        showToast("error", ui("Save Failed"), err instanceof Error ? err.message : "Could not save contact.");
         setIsSavingContact(false);
         return;
       }
@@ -1527,6 +1551,9 @@ export function PhoneBookView() {
                           >
                             {contact.name}
                           </h3>
+                      {(contact.familyName || contact.notes) && (
+                        <p className="text-xs text-slate-500 whitespace-pre-wrap break-words">{[contact.familyName, contact.notes].filter(Boolean).join(" · ")}</p>
+                      )}
                           {contact.hindiName && (
                             <span className="text-[10px] text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.2 rounded">
                               {contact.hindiName}
@@ -2525,7 +2552,7 @@ export function PhoneBookView() {
 
             <div className="space-y-1">
               <h3 className="font-extrabold text-slate-900 dark:text-white text-base">
-                {ui("“INDATA Candidate Portal” Would Like to Access Your Contacts")}
+                {ui("“INDIATA Candidate Portal” Would Like to Access Your Contacts")}
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 {ui("This enables one-click saving of verified voters and field coordinators to your native device address book.")}
@@ -2605,6 +2632,16 @@ export function PhoneBookView() {
                 <div>
                   <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
                     {ui("Linked EPIC ID")}
+          <label className="block font-bold text-slate-700 dark:text-slate-300">
+            Family Name
+            <input value={familyName} maxLength={150} onChange={(e) => setFamilyName(e.target.value)}
+              className="mt-1 w-full p-2.5 rounded-xl border dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+          </label>
+          <label className="block font-bold text-slate-700 dark:text-slate-300">
+            Notes
+            <textarea value={notes} maxLength={4000} onChange={(e) => setNotes(e.target.value)}
+              className="mt-1 w-full p-2.5 rounded-xl border dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+          </label>
                   </label>
                   <input
                     type="text"

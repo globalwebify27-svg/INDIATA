@@ -1,5 +1,6 @@
 "use client";
 
+import { confirmedWhatsAppUrl, turnoutHistory, surveySummary, type ProfileData } from "@/lib/voter-profile-data";
 import { useUiText } from "@/context/app-language";
 import React, { useState, useEffect } from "react";
 import {
@@ -28,8 +29,6 @@ import {
   QrCode,
   MapPin,
   UserCheck,
-  Eye,
-  EyeOff,
   ExternalLink,
   Building2,
   Users,
@@ -44,7 +43,6 @@ import { useToast } from "@/context/toast-context";
 import { useAuth } from "@/context/auth-context";
 import { apiFetch } from "@/lib/api-client";
 import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";
-import { appendCandidateAuditEvent } from "@/lib/audit-sync";
 import { useMasterFilterOptions } from "@/lib/master-options";
 import type { ElectorRecord, CommunityAllocation } from "./voter-management-view";
 import {
@@ -70,7 +68,6 @@ import {
   type PrintSlipOption,
   type SlipFamilyTarget,
   type WhatsAppSlipOption,
-  dataUrlToFile,
   triggerDataUrlDownload,
 } from "@/lib/voter-slip-generator";
 
@@ -98,7 +95,7 @@ export interface VoterProfileDetailViewProps {
   communityAllocations?: CommunityAllocation[];
   electorStatus?: string;
   isElectionActive?: boolean;
-  onToggleTurnout?: (voterId: string, customTimestamp?: string, reason?: string) => void;
+  onToggleTurnout?: (voterId: string, customTimestamp?: string, reason?: string) => Promise<void> | void;
   onToggleElectionActive?: () => void;
   portalMode?: "CANDIDATE" | "KARYAKARTA";
   onVoterUpdated?: (updated: Partial<ElectorRecord> & { id: string }) => void;
@@ -144,9 +141,6 @@ export function VoterProfileDetailView({
   onToggleKutumbPramukh,
   onSelectFamilyMember,
   onApplyFamilySentiment,
-  onOpenExternalSurvey,
-  onOpenExternalIssue,
-  onOpenExternalSlip,
 }: VoterProfileDetailViewProps) {
   const ui = useUiText("voters");
   const { showToast } = useToast();
@@ -174,14 +168,13 @@ export function VoterProfileDetailView({
   // Active top navigation tab (Overview, Actions, Personal, Address, Election, Occupation)
   const [activeTab, setActiveTab] = useState<string>("Overview");
 
-  // Masked documents reveal toggles
-  const [showAadhaar, setShowAadhaar] = useState(false);
-  const [showPan, setShowPan] = useState(false);
-
-  // Quick Flags states
-  const [isStarFlagged, setIsStarFlagged] = useState<boolean>(Boolean(voter.isFavorite));
-  const [isVerifiedFlagged, setIsVerifiedFlagged] = useState<boolean>(Boolean(voter.verified ?? true));
-  const [isHeartFlagged, setIsHeartFlagged] = useState<boolean>(false);
+  const data = voter.profileData ?? {};
+  const isStarFlagged = Boolean(voter.isFavorite);
+  const isVerifiedFlagged = Boolean(data.quickFlagsJson?.verified);
+  const isHeartFlagged = Boolean(data.quickFlagsJson?.heart);
+  const [busy, setBusy] = useState(false);
+  const saving = React.useRef(false);
+  const missing = ui("Not Available");
 
   // Political Leaning state (Local interactive switcher)
   const [politicalLeaning, setPoliticalLeaning] = useState<
@@ -201,22 +194,16 @@ export function VoterProfileDetailView({
   const [isUpdatingKutumb, setIsUpdatingKutumb] = useState(false);
   const [bulkFamilySentiment, setBulkFamilySentiment] = useState<
     "STRONG_SUPPORTER" | "LEANING_SUPPORTER" | "NEUTRAL" | "LEANING_OPPOSITION" | "STRONG_OPPOSITION"
-  >(voter.politicalLeaning || "STRONG_SUPPORTER");
+  >(voter.politicalLeaning || "NEUTRAL");
   const [isApplyingFamilySentiment, setIsApplyingFamilySentiment] = useState(false);
 
   // Custom tags state
-  const [tags, setTags] = useState<string[]>([
-    "Core Supporter",
-    "Senior Citizen Head",
-    "Ladki Bahin Beneficiary",
-    "Vyapar Mandal",
-    "Door-to-Door Visited",
-  ]);
+  const tags = Array.isArray(data.tagsJson) ? data.tagsJson.filter((tag) => typeof tag === "string") : [];
   const [newTagInput, setNewTagInput] = useState("");
   const [isAddingTag, setIsAddingTag] = useState(false);
 
   // Timeline Filter State
-  const [timelineFilter, setTimelineFilter] = useState<"ALL" | "SURVEY" | "TICKET" | "COMMUNICATION" | "OFFICE" | "SYSTEM">("ALL");
+  const [timelineFilter, setTimelineFilter] = useState<"ALL" | "SURVEY" | "TICKET" | "COMMUNICATION" | "OFFICE" | "SYSTEM" | "NOTE">("ALL");
 
   // Modals & Interactive Operational State
   const [activeEditSection, setActiveEditSection] = useState<EditSectionMode | null>(null);
@@ -225,15 +212,13 @@ export function VoterProfileDetailView({
   const [isConductSurveyModalOpen, setIsConductSurveyModalOpen] = useState(false);
   const [isSlipPreviewOpen, setIsSlipPreviewOpen] = useState(false);
   const [slipModalFlow, setSlipModalFlow] = useState<SlipModalFlowMode>("WHATSAPP");
+  const [isVoiceListening, setIsVoiceListening] = useState(false);
 
   // Voice Auto-Fill Assistant State (Testing-friendly + future GEMINI_API_KEY ready)
   const [isVoiceModalOpen, setIsVoiceModalOpen] = useState(false);
   const [isVoiceLockedModalOpen, setIsVoiceLockedModalOpen] = useState(false);
   const [voiceLockReason, setVoiceLockReason] = useState("");
-  const [voiceTranscript, setVoiceTranscript] = useState(
-    "Mobile 98221 44001, strong supporter, water supply issue in lane, availing PM Awas Yojana"
-  );
-  const [isVoiceListening, setIsVoiceListening] = useState(false);
+  const [voiceTranscript, setVoiceTranscript] = useState("");
   const [isVoiceParsing, setIsVoiceParsing] = useState(false);
   const [isVoiceApplying, setIsVoiceApplying] = useState(false);
   const [voiceParsed, setVoiceParsed] = useState<Record<string, any> | null>(null);
@@ -302,10 +287,9 @@ export function VoterProfileDetailView({
     const SpeechRec =
       (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SpeechRec) {
-      setIsVoiceListening((prev) => !prev);
       showToast(
         "info",
-        ui("Voice Simulation Mode"),
+        ui("Voice input unavailable"),
         ui("Browser SpeechRecognition unavailable — edit the dictation box and click Parse.")
       );
       return;
@@ -389,46 +373,22 @@ export function VoterProfileDetailView({
   // Local reactive profile attributes updated via modals
   const [photoUrlState, setPhotoUrlState] = useState(voter.photoUrl || "");
   const [coverImageState, setCoverImageState] = useState(voter.coverImage || "");
-  const [alternatePhoneState, setAlternatePhoneState] = useState(
-    voter.alternatePhone || "+91 94220 88123"
-  );
-  const [employmentStatus, setEmploymentStatus] = useState(
-    voter.employmentStatus || "Self-Employed / Business Owner"
-  );
-  const [incomeTier, setIncomeTier] = useState(
-    voter.incomeTier || "Middle Income Tier (MIG)"
-  );
-  const [welfareSchemes, setWelfareSchemes] = useState<string[]>(
-    voter.schemeBeneficiary && voter.schemeBeneficiary.length > 0
-      ? voter.schemeBeneficiary
-      : [
-          "Ladki Bahin Yojana",
-          "Ayushman Bharat Golden Card",
-          "PM Awas Yojana",
-          "PM Mudra Loan Scheme",
-        ]
-  );
+  const [alternatePhoneState, setAlternatePhoneState] = useState(voter.alternatePhone || "");
+  const [employmentStatus, setEmploymentStatus] = useState(voter.employmentStatus || "");
+  const [incomeTier, setIncomeTier] = useState(voter.incomeTier || "");
+  const [welfareSchemes, setWelfareSchemes] = useState<string[]>(voter.schemeBeneficiary || []);
 
   useEffect(() => {
     setPhotoUrlState(voter.photoUrl || "");
     setCoverImageState(voter.coverImage || "");
-    setAlternatePhoneState(voter.alternatePhone || "+91 94220 88123");
-    setEmploymentStatus(voter.employmentStatus || "Self-Employed / Business Owner");
-    setIncomeTier(voter.incomeTier || "Middle Income Tier (MIG)");
+    setAlternatePhoneState(voter.alternatePhone || "");
+    setEmploymentStatus(voter.employmentStatus || "");
+    setIncomeTier(voter.incomeTier || "");
     setPoliticalLeaning(voter.politicalLeaning || "NEUTRAL");
     setKutumbPramukhState(Boolean(isKutumbPramukh ?? voter.familyHead));
     setKutumbSourceState(kutumbPramukhSource ?? null);
     setKutumbLockedState(Boolean(kutumbPramukhLocked));
-    setWelfareSchemes(
-      voter.schemeBeneficiary && voter.schemeBeneficiary.length > 0
-        ? voter.schemeBeneficiary
-        : [
-            "Ladki Bahin Yojana",
-            "Ayushman Bharat Golden Card",
-            "PM Awas Yojana",
-            "PM Mudra Loan Scheme",
-          ]
-    );
+    setWelfareSchemes(voter.schemeBeneficiary || []);
   }, [voter.id, voter.politicalLeaning, voter.familyHead, isKutumbPramukh, kutumbPramukhSource, kutumbPramukhLocked]);
 
   const savedFamily = familyId?.trim();
@@ -503,67 +463,42 @@ export function VoterProfileDetailView({
       setIsApplyingFamilySentiment(false);
     }
   };
-  const [localCommunityGroups, setLocalCommunityGroups] = useState<string[]>([]);
-  const [residencyLabel, setResidencyLabel] = useState(
-    voter.isDeceased
-      ? "Deceased"
-      : voter.isOutside
-      ? "Shifted / Outside Constituency"
-      : "Living at Address"
+  const localCommunityGroups = React.useMemo(
+    () => data.communityGroup?.split(",").filter(Boolean) ?? [],
+    [data.communityGroup],
   );
-  const [surveyRecords, setSurveyRecords] = useState([
-    {
-      surveyor: "Ganesh Patil (Karyakarta #104)",
-      status: "COMPLETED",
-      date: "2024-04-10",
-      grievance: "Morning water pressure problem in 4th floor flats",
-      opinion: "Highly positive due to work on Kothrud flyover and streetlights",
-      likelihood: "Definite (10/10)",
-      note: "Whole family confirmed support. Requested candidate to attend society festival.",
-    },
-    {
-      surveyor: "Pooja Jadhav (Karyakarta #109)",
-      status: "COMPLETED",
-      date: "2024-02-14",
-      grievance: "Need pedestrian crossing near Navbharat School",
-      opinion: "Favorable",
-      likelihood: "Definite (9/10)",
-      note: "Follow-up required on pedestrian crossing request.",
-    },
-  ]);
-  const [voterTickets, setVoterTickets] = useState<VoterTicketItem[]>([
-    {
-      id: "TKT-8491",
-      category: "Water Supply",
-      priority: "HIGH",
-      assignedTo: "PMC Water Engineering Team",
-      description: "Low water pressure reported during 6:00 AM - 8:00 AM supply slot.",
-      status: "RESOLVED",
-      createdAt: "2024-03-22",
-      resolution: "PMC water engineering team inspected line 3; valve adjusted on 26 March 2024.",
-    },
-    {
-      id: "TKT-9204",
-      category: "Roads & Infrastructure",
-      priority: "MEDIUM",
-      assignedTo: "PMC Traffic Department",
-      description: "Speed breaker requested near Ideal Colony Gate 2 for school pedestrian safety.",
-      status: "IN_PROGRESS",
-      createdAt: "2024-04-05",
-      resolution: "Submitted to PMC Traffic Department. Work order scheduled for next budget cycle.",
-    },
-  ]);
-  const [dynamicTimelineItems, setDynamicTimelineItems] = useState<
-    {
-      id: string;
-      title: string;
-      tag: "SLIP" | "SURVEY" | "TICKET" | "NOTE";
-      timestamp: string;
-      description: string;
-      actor: string;
-      dotColor: string;
-    }[]
-  >([]);
+  const surveyRecords = data.surveys ?? [];
+  const voterTickets = data.tickets ?? [];
+  const outreach = data.slipDispatches ?? [];
+  const officeVisits = Array.isArray(data.officeVisits) ? data.officeVisits.filter((v) => v && typeof v.date === "string" && typeof v.description === "string") : [];
+  const history = turnoutHistory(data.historicalTurnoutJson);
+  const timeline = [
+    ...surveyRecords.map((record) => ({
+      id: record.id, tag: "SURVEY", title: "Field survey", timestamp: record.createdAt,
+      description: record.feedbackNotes || record.citizenDemands, actor: record.surveyor,
+    })),
+    ...voterTickets.map((ticket) => ({
+      id: ticket.id, tag: "TICKET", title: ticket.category, timestamp: ticket.createdAt,
+      description: ticket.description, actor: ticket.karyakartaName,
+    })),
+    ...outreach.map((slip) => ({
+      id: slip.id, tag: "COMMUNICATION", title: "Voter slip", description: slip.channel,
+      timestamp: slip.dispatchedAt, actor: slip.dispatchedBy?.name,
+    })),
+    ...officeVisits.map((visit, index) => ({
+      id: "visit-" + index, tag: "OFFICE", title: "Office visit", description: visit.description,
+      timestamp: visit.date, actor: visit.actor,
+    })),
+    ...(data.notes ?? []).map((note) => ({
+      id: note.id, tag: "NOTE", title: "Voter note", timestamp: note.createdAt,
+      description: note.text, actor: note.authorName,
+    })),
+    ...(data.turnoutAudits ?? []).map((audit) => ({
+      id: audit.id, tag: "SYSTEM", title: "Turnout updated", timestamp: audit.createdAt,
+      description: [audit.status, audit.reason].filter(Boolean).join(" · "), actor: audit.actingUserName,
+    })),
+  ].filter((entry) => timelineFilter === "ALL" || timelineFilter === entry.tag)
+    .sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp));
 
   // LPIANE Modal states
   const [isConfirmVoteOpen, setIsConfirmVoteOpen] = useState(false);
@@ -587,628 +522,242 @@ export function VoterProfileDetailView({
     }
   };
 
-  const handleConfirmVote = () => {
-    const timeStr =
-      new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) +
-      ", " +
-      new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
-    if (onToggleTurnout) {
-      onToggleTurnout(voter.id, timeStr);
+  async function save(action: () => Promise<void>, message: string) {
+    if (saving.current) return false;
+    saving.current = true;
+    setBusy(true);
+    try {
+      await action();
+      showToast("success", ui("Voter profile"), message);
+      return true;
+    } catch (error) {
+      showToast("error", ui("Update failed"), error instanceof Error ? error.message : ui("Please try again."));
+      return false;
+    } finally {
+      saving.current = false;
+      setBusy(false);
     }
-    showToast("success", ui("Turnout Recorded"), String(voter.fullName) + " " + ui("has been marked as VOTED."));
-    setIsConfirmVoteOpen(false);
-  };
+  }
 
-  const handleExecuteCorrection = () => {
-    const finalReason = correctionCustomNote.trim()
-      ? `${correctionReason} — ${correctionCustomNote.trim()}`
-      : correctionReason;
-    if (onToggleTurnout) {
-      onToggleTurnout(voter.id, undefined, finalReason);
-    }
-    showToast("warning", ui("Status Corrected"), ui("Reverted turnout status for") + " " + String(voter.fullName) + ".");
+  async function refresh() {
+    const result = await apiFetch<ProfileData & { id: string }>(`/voters/${voter.id}`);
+    if (result.data?.id !== voter.id) throw new Error("Unable to reload the profile.");
+    onVoterUpdated?.({ id: voter.id, profileData: result.data });
+  }
+
+  const handleConfirmVote = () => save(async () => {
+    if (!onToggleTurnout || !isElectionActive) throw new Error("Polling is closed.");
+    await onToggleTurnout(voter.id, new Date().toISOString());
+    setIsConfirmVoteOpen(false);
+  }, ui("Turnout recorded"));
+
+  const handleExecuteCorrection = () => save(async () => {
+    if (!onToggleTurnout || !isElectionActive) throw new Error("Polling is closed.");
+    const reason = [correctionReason, correctionCustomNote.trim()].filter(Boolean).join(" — ");
+    if (reason.length > 255) throw new Error("Shorten the correction reason to 255 characters.");
+    await onToggleTurnout(voter.id, undefined, reason);
     setIsCorrectionOpen(false);
     setCorrectionCustomNote("");
-  };
+  }, ui("Turnout corrected"));
 
-  const handleRemoveTag = (tagToRemove: string) => {
-    setTags((prev) => prev.filter((t) => t !== tagToRemove));
-    showToast("info", ui("Tag Removed"), ui("Removed \"") + String(tagToRemove) + ui("\" tag."));
-  };
+  function patch(body: Record<string, unknown>, path = "") {
+    return apiFetch<ProfileData & { id: string }>(`/voters/${voter.id}${path}`, {
+      method: "PATCH", body: JSON.stringify(body),
+    }).then(({ data: saved }) => {
+      if (saved?.id !== voter.id) throw new Error("The server did not confirm this update.");
+      onVoterUpdated?.({ id: voter.id, profileData: { ...data, ...saved } });
+    });
+  }
 
-  const handleAddTag = () => {
-    if (newTagInput.trim() && !tags.includes(newTagInput.trim())) {
-      setTags((prev) => [...prev, newTagInput.trim()]);
+  function saveTags(next: string[]) {
+    return save(async () => {
+      await patch({ tagsJson: next });
       setNewTagInput("");
       setIsAddingTag(false);
-      showToast("success", ui("Tag Added"), ui("Added tag \"") + String(newTagInput.trim()) + "\".");
-    }
+    }, ui("Tags updated"));
+  }
+  const handleRemoveTag = (value: string) => saveTags(tags.filter((tag) => tag !== value));
+  const handleAddTag = () => {
+    const value = newTagInput.trim();
+    if (value && !tags.includes(value)) void saveTags([...tags, value]);
   };
 
-  // Safe fallback voter properties
-  const initials = voter.fullName
+  function saveFlags(values: Partial<{ verified: boolean; heart: boolean }>) {
+    return save(() => patch({ quickFlagsJson: { verified: isVerifiedFlagged, heart: isHeartFlagged, ...values } }), ui("Flags saved"));
+  }
+
+  const initials = (voter.fullName || "")
     .split(" ")
     .map((w) => w[0])
     .filter(Boolean)
     .slice(0, 2)
     .join("")
-    .toUpperCase() || "PS";
+    .toUpperCase() || "—";
 
-  const primaryPhone = voter.mobile || "+91 97654 32110";
-  const alternatePhone = alternatePhoneState;
-  const emailAddr = voter.email || "rajesh.verma@example.com";
-  const boothNumber = voter.boothNumber || 107;
-  const partNumber = voter.partNo || 325;
-  const serialNumber = voter.serialNo || 3;
-  const constituencyName = voter.constituency || "Pune";
-  const constituencyNo = voter.constituencyNo || "34";
-  const pollingStation = voter.pollingStation || "Navin Marathi Shala, Shanipar";
+  const primaryPhone = voter.mobile?.trim() || "";
+  const alternatePhone = alternatePhoneState || missing;
+  const emailAddr = voter.email || missing;
+  const boothNumber = data.boothNumber || voter.householdBooth || voter.boothNumber || missing;
+  const partNumber = data.electoralPart || voter.partNo || missing;
+  const serialNumber = voter.serialNo || missing;
+  const constituencyName = voter.constituency || missing;
+  const constituencyNo = voter.constituencyNo || missing;
+  const pollingStation = voter.pollingStation || missing;
+  const gps = data.booth?.latitude != null && data.booth.longitude != null
+    ? [data.booth.latitude, data.booth.longitude].join(", ") : "";
+  const stationAddress = data.booth?.pollingAddress;
+  const location = gps || stationAddress || voter.pollingStation;
+  const mapUrl = location ? `https://maps.google.com/?q=${encodeURIComponent(location)}` : "";
+  const boothMessage = [voter.fullName, boothNumber !== missing && "Booth #" + boothNumber, voter.pollingStation, stationAddress, mapUrl]
+    .filter(Boolean).join("\n");
 
-  const handleSaveEditSection = async (payload: EditVoterSectionPayload) => {
-    const nowLabel = new Date().toLocaleString("en-IN");
-    const actorName =
-      portalMode === "KARYAKARTA" ? "Booth Karyakarta" : "Candidate Admin (Anand Shinde)";
-    const sourceCat = portalMode === "KARYAKARTA" ? "KARYAKARTA_APP" : "CANDIDATE_PORTAL";
-
-    const syncVoterPatchToApi = (body: Record<string, unknown>) => {
-      if (portalMode === "KARYAKARTA") return;
-      apiFetch(`/voters/${voter.id}`, {
-        method: "PATCH",
-        body: JSON.stringify(body),
-      }).catch(() => undefined);
-    };
-
+  const handleSaveEditSection = (payload: EditVoterSectionPayload) => save(async () => {
     if (payload.section === "hero_profile") {
       const v = payload.values;
-      if (portalMode !== "KARYAKARTA" && !IS_DEV_PREVIEW) {
-        try {
-          await apiFetch(`/voters/${voter.id}`, { method: "PATCH", body: JSON.stringify({
-            name: v.fullName, age: v.age, gender: v.gender, phone: v.mobile,
-            photoUrl: v.photoUrl || null, coverImage: v.coverImage || null,
-          }) });
-        } catch (error) {
-          showToast("error", ui("Profile update failed"), error instanceof Error ? error.message : "Try again.");
-          return;
-        }
-      }
+      await patch({ name: v.fullName, age: v.age || undefined, gender: v.gender, phone: v.mobile,
+        photoUrl: v.photoUrl || null, coverImage: v.coverImage || null });
+      onVoterUpdated?.({ id: voter.id, ...v });
       setPhotoUrlState(v.photoUrl || "");
       setCoverImageState(v.coverImage || "");
-      onVoterUpdated?.({
-        id: voter.id,
-        photoUrl: v.photoUrl,
-        coverImage: v.coverImage,
-        fullName: v.fullName,
-        age: v.age,
-        gender: v.gender,
-        mobile: v.mobile,
-      });
-      setDynamicTimelineItems((prev) => [
-        {
-          id: `tl-hero-${Date.now()}`,
-          title: "Profile Media & Summary Updated",
-          tag: "NOTE",
-          timestamp: nowLabel,
-          description: `Updated hero profile details for ${v.fullName}${
-            v.photoUrl ? " (photo updated)" : ""
-          }${v.coverImage ? " (cover banner updated)" : ""}.`,
-          actor: actorName,
-          dotColor: "bg-blue-600",
-        },
-        ...prev,
-      ]);
-      appendCandidateAuditEvent({
-        module: "Total Voters",
-        action: "UPDATE_VOTER_HERO_PROFILE",
-        operationDescription: `Updated Hero Profile/Media for ${v.fullName} (${voter.epicNumber})`,
-        relatedRecord: `Voter #${voter.epicNumber} (${v.fullName})`,
-        auditType: "VOTER_PROFILE_SURVEY",
-        sourceCategory: sourceCat,
-        beforeAfter: [
-          { field: "Full Name", before: voter.fullName, after: v.fullName },
-          { field: "Mobile", before: voter.mobile || "N/A", after: v.mobile },
-        ],
-        details: `Updated hero profile photo, cover theme, and personal summary for ${v.fullName}.`,
-        feedTag: "SURVEY",
-        feedLocation: `Booth #${boothNumber}`,
-      });
-      showToast("success", ui("Profile Updated"), ui("Updated profile photo, cover, and summary for") + " " + String(v.fullName) + ".");
-      return;
-    }
-
-    if (payload.section === "roll_details") {
+    } else if (payload.section === "roll_details") {
       const v = payload.values;
-      onVoterUpdated?.({
-        id: voter.id,
-        fullName: v.fullName,
-        epicNumber: v.epicNumber,
-        partNo: v.partNo,
-        serialNo: v.serialNo,
-        houseNo: v.houseNo,
-        prabhaag: v.prabhaag,
-        assemblySegment: v.assemblySegment,
-        address: v.address,
-      });
-      syncVoterPatchToApi({
-        name: v.fullName,
-        epicId: v.epicNumber,
-        electoralPart: String(v.partNo),
-        serialNumber: v.serialNo,
-        houseNo: v.houseNo,
-        prabhaag: v.prabhaag,
-        address: v.address,
-      });
-      setDynamicTimelineItems((prev) => [
-        {
-          id: `tl-roll-${Date.now()}`,
-          title: "Electoral Roll & Address Updated",
-          tag: "NOTE",
-          timestamp: nowLabel,
-          description: `Updated roll info (EPIC ${v.epicNumber}, Part ${v.partNo}, Sr #${v.serialNo}) and residence address.`,
-          actor: actorName,
-          dotColor: "bg-blue-600",
-        },
-        ...prev,
-      ]);
-      appendCandidateAuditEvent({
-        module: "Total Voters",
-        action: "UPDATE_VOTER_ROLL_DETAILS",
-        operationDescription: `Edited Roll & Address Info for ${v.fullName} (${v.epicNumber})`,
-        relatedRecord: `Voter #${v.epicNumber} (${v.fullName})`,
-        auditType: "VOTER_PROFILE_SURVEY",
-        sourceCategory: sourceCat,
-        beforeAfter: [
-          { field: "EPIC Number", before: voter.epicNumber, after: v.epicNumber },
-          { field: "Address", before: voter.address || "N/A", after: v.address },
-        ],
-        details: `Updated ECI roll metadata & address details for ${v.fullName}.`,
-        feedTag: "SURVEY",
-        feedLocation: `Booth #${boothNumber}`,
-      });
-      showToast("success", ui("Roll Details Updated"), ui("Saved electoral roll & address details for") + " " + String(v.fullName) + ".");
-      return;
-    }
-
-    if (payload.section === "personal_info") {
+      await patch({ name: v.fullName, epicId: v.epicNumber || undefined,
+        electoralPart: v.partNo ? String(v.partNo) : undefined, serialNumber: v.serialNo || undefined,
+        houseNo: v.houseNo, prabhaag: v.prabhaag, address: v.address });
+      onVoterUpdated?.({ id: voter.id, ...v });
+    } else if (payload.section === "personal_info") {
       const v = payload.values;
+      await patch({ name: v.fullName, relativeName: v.relativeName, gender: v.gender,
+        dob: v.dob, age: v.age || undefined, phone: v.mobile, alternatePhone: v.alternateContact,
+        bloodGroup: v.bloodGroup, email: v.email, qualification: v.qualification, caste: v.caste });
       setAlternatePhoneState(v.alternateContact);
-      onVoterUpdated?.({
-        id: voter.id,
-        fullName: v.fullName,
-        relativeName: v.relativeName,
-        gender: v.gender,
-        bloodGroup: v.bloodGroup,
-        dob: v.dob,
-        age: v.age,
-        mobile: v.mobile,
-        alternatePhone: v.alternateContact,
-        email: v.email,
-        qualification: v.qualification,
-        caste: v.caste,
-      });
-      syncVoterPatchToApi({
-        name: v.fullName,
-        relativeName: v.relativeName,
-        gender: v.gender,
-        dob: v.dob,
-        age: v.age,
-        phone: v.mobile,
-        email: v.email || "",
-        qualification: v.qualification,
-        caste: v.caste,
-      });
-      setDynamicTimelineItems((prev) => [
-        {
-          id: `tl-personal-${Date.now()}`,
-          title: "Basic & Personal Identification Updated",
-          tag: "NOTE",
-          timestamp: nowLabel,
-          description: `Updated personal identification, contacts, qualification (${v.qualification}), and caste cluster (${v.caste}).`,
-          actor: actorName,
-          dotColor: "bg-blue-600",
-        },
-        ...prev,
-      ]);
-      appendCandidateAuditEvent({
-        module: "Total Voters",
-        action: "UPDATE_VOTER_PERSONAL_INFO",
-        operationDescription: `Edited Personal Identification for ${v.fullName} (${voter.epicNumber})`,
-        relatedRecord: `Voter #${voter.epicNumber} (${v.fullName})`,
-        auditType: "VOTER_PROFILE_SURVEY",
-        sourceCategory: sourceCat,
-        beforeAfter: [
-          { field: "Full Name", before: voter.fullName, after: v.fullName },
-          { field: "Mobile", before: voter.mobile || "N/A", after: v.mobile },
-          { field: "Qualification", before: voter.qualification || "N/A", after: v.qualification },
-        ],
-        details: `Updated basic & personal identification attributes for ${v.fullName}.`,
-        feedTag: "SURVEY",
-        feedLocation: `Booth #${boothNumber}`,
-      });
-      showToast("success", ui("Information Updated"), ui("Saved basic & personal identification for") + " " + String(v.fullName) + ".");
-      return;
+      onVoterUpdated?.({ id: voter.id, ...v, alternatePhone: v.alternateContact });
+    } else {
+      const v = payload.values;
+      await patch({ occupation: v.occupation, scheme: v.welfareSchemes.join(", "),
+        employmentStatus: v.employmentStatus, incomeTier: v.incomeTier });
+      setEmploymentStatus(v.employmentStatus);
+      setIncomeTier(v.incomeTier);
+      setWelfareSchemes(v.welfareSchemes);
+      onVoterUpdated?.({ id: voter.id, ...v, schemeBeneficiary: v.welfareSchemes });
     }
+  }, ui("Profile saved"));
 
-    // payload.section === "occupation_welfare"
-    const v = payload.values;
-    setEmploymentStatus(v.employmentStatus);
-    setIncomeTier(v.incomeTier);
-    setWelfareSchemes(v.welfareSchemes);
-    onVoterUpdated?.({
-      id: voter.id,
-      occupation: v.occupation,
-      employmentStatus: v.employmentStatus,
-      incomeTier: v.incomeTier,
-      schemeBeneficiary: v.welfareSchemes,
-    });
-    syncVoterPatchToApi({
-      occupation: v.occupation,
-      scheme: v.welfareSchemes.join(", "),
-    });
-    setDynamicTimelineItems((prev) => [
-      {
-        id: `tl-occ-${Date.now()}`,
-        title: "Occupation & Welfare Profile Updated",
-        tag: "NOTE",
-        timestamp: nowLabel,
-        description: `Updated occupation (${v.occupation}), employment (${v.employmentStatus}), income tier (${v.incomeTier}), and ${v.welfareSchemes.length} welfare scheme(s).`,
-        actor: actorName,
-        dotColor: "bg-teal-600",
-      },
-      ...prev,
-    ]);
-    appendCandidateAuditEvent({
-      module: "Total Voters",
-      action: "UPDATE_VOTER_OCCUPATION_WELFARE",
-      operationDescription: `Edited Occupation & Welfare Profile for ${voter.fullName} (${voter.epicNumber})`,
-      relatedRecord: `Voter #${voter.epicNumber} (${voter.fullName})`,
-      auditType: "VOTER_PROFILE_SURVEY",
-      sourceCategory: sourceCat,
-      beforeAfter: [
-        { field: "Occupation", before: voter.occupation || "N/A", after: v.occupation },
-        { field: "Income Tier", before: incomeTier, after: v.incomeTier },
-      ],
-      details: `Updated socio-economic occupation & welfare schemes for ${voter.fullName}.`,
-      feedTag: "SURVEY",
-      feedLocation: `Booth #${boothNumber}`,
-    });
-    showToast("success", ui("Occupation & Welfare Updated"), ui("Saved socio-economic and scheme details for") + " " + String(voter.fullName) + ".");
-  };
-
-  const handleCreateTicket = (ticket: VoterTicketItem) => {
-    setVoterTickets((prev) => [ticket, ...prev]);
-    apiFetch("/tickets", {
+  const handleCreateTicket = (ticket: VoterTicketItem) => save(async () => {
+    await apiFetch("/tickets", {
       method: "POST",
       body: JSON.stringify({
-        visitorName: voter.fullName,
-        visitorPhone: primaryPhone,
-        voterEpic: voter.epicNumber,
-        category: ticket.category,
-        priority: ticket.priority,
-        assignedTo: ticket.assignedTo,
-        description: ticket.description,
+        voterId: voter.id, voterName: voter.fullName, voterPhone: primaryPhone || undefined,
+        voterBooth: data.boothNumber || undefined, category: ticket.category,
+        title: ticket.category, description: ticket.description,
+        priority: ticket.priority === "CRITICAL" ? "URGENT" : ticket.priority,
+        assignedTo: ticket.assignedTo || undefined,
       }),
-    }).catch(() => undefined);
-
-    setDynamicTimelineItems((prev) => [
-      {
-        id: `tl-tkt-${Date.now()}`,
-        title: `Grievance Ticket Created (${ticket.id} - ${ticket.category})`,
-        tag: "TICKET",
-        timestamp: new Date().toLocaleString("en-IN"),
-        description: `${ticket.description} (Assigned to ${ticket.assignedTo})`,
-        actor: portalMode === "KARYAKARTA" ? "Booth Karyakarta" : "Candidate Admin (Anand Shinde)",
-        dotColor: "bg-rose-600",
-      },
-      ...prev,
-    ]);
-    appendCandidateAuditEvent({
-      module: "Office & Issues",
-      action: "CREATE_VOTER_TICKET",
-      operationDescription: `Logged Grievance ${ticket.id} (${ticket.category}) from Voter Profile`,
-      relatedRecord: `${ticket.id} (${voter.fullName})`,
-      auditType: "OFFICE_GRIEVANCE",
-      sourceCategory: portalMode === "KARYAKARTA" ? "KARYAKARTA_APP" : "CANDIDATE_PORTAL",
-      details: `${ticket.priority} priority ${ticket.category} ticket assigned to ${ticket.assignedTo}: ${ticket.description}`,
-      feedTag: "OFFICE",
-      feedLocation: `Booth #${boothNumber}`,
     });
-    showToast("success", ui("Ticket Created"), ui("Grievance") + " " + String(ticket.id) + " (" + String(ticket.category) + ui(") logged."));
-  };
+    await refresh();
+  }, ui("Ticket created"));
 
-  const handleSaveOperationalNote = (noteText: string) => {
-    setDynamicTimelineItems((prev) => [
-      {
-        id: `tl-note-${Date.now()}`,
-        title: "Operational Field Note Added",
-        tag: "NOTE",
-        timestamp: new Date().toLocaleString("en-IN"),
-        description: noteText,
-        actor: portalMode === "KARYAKARTA" ? "Booth Karyakarta" : "Candidate Admin (Anand Shinde)",
-        dotColor: "bg-pink-600",
-      },
-      ...prev,
-    ]);
-    appendCandidateAuditEvent({
-      module: "Total Voters",
-      action: "ADD_VOTER_NOTE",
-      operationDescription: `Added operational field note for ${voter.fullName} (${voter.epicNumber})`,
-      relatedRecord: `Voter #${voter.epicNumber}`,
-      auditType: "VOTER_PROFILE_SURVEY",
-      sourceCategory: portalMode === "KARYAKARTA" ? "KARYAKARTA_APP" : "CANDIDATE_PORTAL",
-      details: noteText,
-      feedTag: "SURVEY",
-      feedLocation: `Booth #${boothNumber}`,
+  const handleSaveOperationalNote = (text: string) => save(async () => {
+    const response = await apiFetch<Pick<ProfileData, "notes">>(`/voters/${voter.id}/notes`, {
+      method: "POST", body: JSON.stringify({ text }),
     });
-    showToast("success", ui("Note Saved"), ui("Operational note appended to") + " " + String(voter.fullName) + ui("'s timeline."));
-  };
+    onVoterUpdated?.({ id: voter.id, profileData: { ...data, notes: response.data.notes } });
+  }, ui("Note saved"));
 
-  const handleSubmitConductSurvey = (sub: ConductSurveySubmission) => {
+  const handleSubmitConductSurvey = (sub: ConductSurveySubmission) => save(async () => {
+    await apiFetch("/surveys", {
+      method: "POST",
+      body: JSON.stringify({
+        voterId: voter.id, welfareScheme: sub.welfareSchemes.join(", "),
+        feedbackNotes: JSON.stringify(sub), citizenDemands: sub.needsSchemeHelp ? "Scheme assistance requested" : undefined,
+        classification: sub.politicalLeaning,
+        occupation: sub.primaryOccupation || undefined,
+        employmentStatus: sub.employmentStatus || undefined,
+        incomeTier: sub.incomeTier || undefined,
+      }),
+    });
+    await refresh();
     setPoliticalLeaning(sub.politicalLeaning);
     setEmploymentStatus(sub.employmentStatus);
     setIncomeTier(sub.incomeTier);
     setWelfareSchemes(sub.welfareSchemes);
-    setLocalCommunityGroups(sub.communityGroups);
-    setResidencyLabel(sub.residencyStatus);
+    onVoterUpdated?.({ id: voter.id, politicalLeaning: sub.politicalLeaning, occupation: sub.primaryOccupation || voter.occupation,
+      employmentStatus: sub.employmentStatus || voter.employmentStatus, incomeTier: sub.incomeTier || voter.incomeTier, schemeBeneficiary: sub.welfareSchemes, isVisited: true });
+  }, ui("Survey saved"));
 
-    const isOutsideNext = sub.residencyStatus.toLowerCase().includes("outside");
-    const isDeceasedNext = sub.residencyStatus.toLowerCase().includes("deceased");
+  function shareMessage(message: string) {
+    const url = confirmedWhatsAppUrl(primaryPhone, message);
+    if (url) window.open(url, "_blank", "noopener,noreferrer");
+  }
 
-    onVoterUpdated?.({
-      id: voter.id,
-      mobile: sub.mobile,
-      occupation: sub.primaryOccupation,
-      schemeBeneficiary: sub.welfareSchemes,
-      politicalLeaning: sub.politicalLeaning,
-      isOutside: isOutsideNext,
-      isDeceased: isDeceasedNext,
-    });
+  function shareBooth() {
+    if (!location) return showToast("warning", "Polling station unavailable", "No location is recorded for this booth.");
+    shareMessage(boothMessage);
+  }
 
-    setSurveyRecords((prev) => [
-      {
-        surveyor: sub.surveyorName,
-        status: sub.saveOfflineOnly ? "OFFLINE QUEUED" : "COMPLETED",
-        date: new Date().toISOString().slice(0, 10),
-        grievance: sub.needsSchemeHelp
-          ? `Requested scheme assistance (${sub.welfareSchemes.join(", ") || "General"})`
-          : `Income: ${sub.incomeTier} • Residency: ${sub.residencyStatus}`,
-        opinion: sub.politicalOrientationLabel,
-        likelihood: `${sub.confirmedFamilyVotes} Confirmed Family Vote(s)${
-          sub.estimatedVoteInfluenceCount !== undefined
-            ? ` • Est. Influence: ${sub.estimatedVoteInfluenceCount}`
-            : ""
-        }`,
-        note: [
-          `Survey ${sub.surveyId} • GPS ${sub.gpsTag}`,
-          sub.psychologyNote ? `Note: ${sub.psychologyNote}` : null,
-        ]
-          .filter(Boolean)
-          .join(" • "),
-      },
-      ...prev,
-    ]);
-
-    setDynamicTimelineItems((prev) => [
-      {
-        id: `tl-sur-${Date.now()}`,
-        title: `Field Survey ${sub.surveyId} (${sub.politicalOrientationLabel})`,
-        tag: "SURVEY",
-        timestamp: sub.timestamp,
-        description: `Recorded ${sub.confirmedFamilyVotes} confirmed family vote(s)${
-          sub.estimatedVoteInfluenceCount !== undefined
-            ? `, est. vote influence: ${sub.estimatedVoteInfluenceCount}`
-            : ""
-        }, ${sub.primaryOccupation}, ${sub.welfareSchemes.length} welfare scheme(s).${
-          sub.psychologyNote ? ` Note: ${sub.psychologyNote}` : ""
-        }`,
-        actor: sub.surveyorName,
-        dotColor: "bg-purple-600",
-      },
-      ...prev,
-    ]);
-
-    const unsynced = sub.saveOfflineOnly || portalMode === "KARYAKARTA";
-    appendCandidateAuditEvent({
-      module: "Total Voters",
-      action: "SUBMIT_CONDUCT_SURVEY",
-      operationDescription: `Conducted voter survey ${sub.surveyId} for ${voter.fullName} (${sub.politicalOrientationLabel})`,
-      relatedRecord: `Voter #${voter.epicNumber} (${voter.fullName})`,
-      auditType: "VOTER_PROFILE_SURVEY",
-      sourceCategory: unsynced ? "KARYAKARTA_APP" : "CANDIDATE_PORTAL",
-      isKaryakartaAppUnsynced: unsynced,
-      beforeAfter: [
-        { field: "Political Orientation", before: voter.politicalLeaning, after: sub.politicalOrientationLabel },
-        { field: "Residency Status", before: residencyLabel, after: sub.residencyStatus },
-      ],
-      details: `Survey ${sub.surveyId} saved ${sub.saveOfflineOnly ? "offline (pending sync)" : "to master DB"}${
-        sub.estimatedVoteInfluenceCount !== undefined
-          ? ` • Influence: ${sub.estimatedVoteInfluenceCount}`
-          : ""
-      }${sub.psychologyNote ? ` • Note recorded` : ""}.`,
-      feedTag: "SURVEY",
-      feedLocation: `Booth #${boothNumber}`,
-    });
-
-    showToast(
-      sub.saveOfflineOnly ? "warning" : "success",
-      sub.saveOfflineOnly ? "Saved Offline (Pending Sync)" : "Survey Synced to Master DB",
-      ui("Survey") + " " + String(sub.surveyId) + " " + ui("recorded for") + " " + String(voter.fullName) + "."
-    );
+  const openPrint = () => {
+    setSlipModalFlow("PRINT");
+    setIsSlipPreviewOpen(true);
   };
 
-  const recordSlipDispatchCount = async (
-    targets: SlipFamilyTarget[],
-    channel: "WHATSAPP_DIGITAL" | "THERMAL_58MM",
-    status: "DELIVERED" | "PRINTED"
-  ) => {
-    const ids = targets.map((t) => t.id).filter(Boolean);
-    if (ids.length === 0) return;
-
-    try {
-      if (ids.length > 1) {
-        await apiFetch("/slips/dispatch-bulk", {
-          method: "POST",
-          body: JSON.stringify({ voterIds: ids, channel, status }),
-        });
-      } else {
-        await apiFetch("/slips/dispatch", {
-          method: "POST",
-          body: JSON.stringify({ voterId: ids[0], channel, status }),
-        });
-      }
-    } catch {
-      // Offline / mock fallback remains functional
-    }
-  };
+  async function recordSlipDispatchCount(
+    targets: SlipFamilyTarget[], channel: "WHATSAPP_DIGITAL" | "THERMAL_58MM", status: "GENERATED" | "PRINTED",
+  ) {
+    const voterIds = Array.from(new Set(targets.map((target) => target.id)));
+    if (!voterIds.length || voterIds.some((id) => !id)) throw new Error("Missing slip recipient.");
+    const target = voterIds.length > 1 ? { voterIds } : { voterId: voterIds[0] };
+    await apiFetch(voterIds.length > 1 ? "/slips/dispatch-bulk" : "/slips/dispatch", {
+      method: "POST", body: JSON.stringify({ ...target, channel, status }),
+    });
+    await refresh();
+  }
 
   const handleSlipWhatsAppSend = async (
     option: WhatsAppSlipOption,
     targets: SlipFamilyTarget[],
     payload: { textMessage?: string; imageDataUrl?: string }
   ) => {
-    const dispatchCount = targets.length;
-    await recordSlipDispatchCount(targets, "WHATSAPP_DIGITAL", "DELIVERED");
-
-    const digits = (primaryPhone || "").replace(/[^0-9]/g, "");
-    const normalizedPhone = digits.length === 10 ? `91${digits}` : digits;
-
-    if (typeof window !== "undefined") {
-      if ((option === "IMAGE" || option === "TEXT_IMAGE") && payload.imageDataUrl) {
-        const file = await dataUrlToFile(
-          payload.imageDataUrl,
-          `voter-slip-${voter.epicNumber}.png`
-        );
-        const nav = navigator as Navigator & {
-          canShare?: (data?: ShareData) => boolean;
-        };
-        if (file && nav.share && nav.canShare?.({ files: [file] })) {
-          try {
-            await nav.share({
-              files: [file],
-              title: `Voter Slip - ${voter.fullName}`,
-              text: payload.textMessage,
-            });
-          } catch {
-            triggerDataUrlDownload(
-              payload.imageDataUrl,
-              `voter-slip-${voter.epicNumber}.png`
-            );
-          }
-        } else {
-          triggerDataUrlDownload(
-            payload.imageDataUrl,
-            `voter-slip-${voter.epicNumber}.png`
-          );
-          if (normalizedPhone) {
-            const textParam = payload.textMessage
-              ? `?text=${encodeURIComponent(payload.textMessage)}`
-              : "";
-            window.open(`https://wa.me/${normalizedPhone}${textParam}`, "_blank");
-          }
-        }
-      } else if (payload.textMessage && normalizedPhone) {
-        window.open(
-          `https://wa.me/${normalizedPhone}?text=${encodeURIComponent(payload.textMessage)}`,
-          "_blank"
-        );
-      }
+    const message = payload.textMessage || "";
+    const url = confirmedWhatsAppUrl(primaryPhone, message, Boolean(payload.imageDataUrl), option === "IMAGE");
+    if (!url) return;
+    // Open synchronously within the confirmed user gesture to avoid popup blocking.
+    const chat = window.open("about:blank", "_blank");
+    if (!chat) {
+      showToast("error", ui("WhatsApp blocked"), ui("Allow pop-ups to open the chat."));
+      return;
     }
-
-    const modeLabel =
-      option === "FAMILY"
-        ? `Family Slip Generation (${dispatchCount} members)`
-        : option === "TEXT"
-        ? "Text Slip Generation"
-        : option === "IMAGE"
-        ? "Image Slip Generation"
-        : "Text & Image Slip Generation";
-
-    setDynamicTimelineItems((prev) => [
-      {
-        id: `tl-slip-${Date.now()}`,
-        title: `WhatsApp Voter Slip Sent (${modeLabel})`,
-        tag: "SLIP",
-        timestamp: new Date().toLocaleString("en-IN"),
-        description: `${modeLabel} sent to ${primaryPhone}. Slips distributed count incremented by +${dispatchCount}.`,
-        actor:
-          portalMode === "KARYAKARTA"
-            ? "Karyakarta WhatsApp Dispatch"
-            : "WhatsApp Campaign Dispatch",
-        dotColor: "bg-emerald-600",
-      },
-      ...prev,
-    ]);
-    appendCandidateAuditEvent({
-      module: "Total Voters",
-      action: "SEND_VOTER_SLIP_WHATSAPP",
-      operationDescription: `Sent ${modeLabel} on WhatsApp for ${voter.fullName} (${primaryPhone})`,
-      relatedRecord: `EPIC ${voter.epicNumber} • +${dispatchCount} slip(s)`,
-      auditType: "VOTER_SLIP_WHATSAPP",
-      sourceCategory:
-        portalMode === "KARYAKARTA" ? "KARYAKARTA_APP" : "CANDIDATE_PORTAL",
-      details: `${modeLabel} delivered to ${primaryPhone}. Distributed count +${dispatchCount}.`,
-      feedTag: "SLIP",
-      feedLocation: `Booth #${boothNumber}`,
-    });
-    showToast(
-      "success",
-      ui("Slip Sent on WhatsApp"),
-      String(modeLabel) + " " + ui("delivered (+") + String(dispatchCount) + " " + ui("slip") + String(dispatchCount > 1 ? "s" : "") + " " + ui("counted).")
-    );
-    setIsSlipPreviewOpen(false);
+    chat.opener = null;
+    try {
+      if (payload.imageDataUrl) {
+        triggerDataUrlDownload(payload.imageDataUrl, "voter-slip.png");
+      }
+      chat.location.replace(url);
+      setIsSlipPreviewOpen(false);
+      await recordSlipDispatchCount(targets, "WHATSAPP_DIGITAL", "GENERATED");
+      showToast("success", ui("WhatsApp opened"), payload.imageDataUrl
+        ? ui("Attach the downloaded slip in WhatsApp and review before sending.")
+        : ui("Review the message in WhatsApp before sending."));
+    } catch (error) {
+      showToast("error", ui("Slip preparation failed"), error instanceof Error ? error.message : ui("Please try again."));
+    }
   };
 
   const handlePrintVoterSlip = async (
-    option: PrintSlipOption,
+    _option: PrintSlipOption,
     targets: SlipFamilyTarget[]
   ) => {
-    const printCount = targets.length;
-    await recordSlipDispatchCount(targets, "THERMAL_58MM", "PRINTED");
-    if (typeof window !== "undefined") {
+    try {
+      await recordSlipDispatchCount(targets, "THERMAL_58MM", "PRINTED");
       window.print();
+      setIsSlipPreviewOpen(false);
+    } catch (error) {
+      showToast("error", ui("Printing failed"), error instanceof Error ? error.message : ui("Please try again."));
     }
-
-    const modeLabel =
-      option === "FAMILY"
-        ? `Print Family Slips (${printCount} members)`
-        : "Print Individual Slip";
-
-    setDynamicTimelineItems((prev) => [
-      {
-        id: `tl-print-${Date.now()}`,
-        title: `Voter Slip Printed (${modeLabel})`,
-        tag: "SLIP",
-        timestamp: new Date().toLocaleString("en-IN"),
-        description: `${modeLabel} for Booth #${boothNumber} (+${printCount} slip(s)).`,
-        actor:
-          portalMode === "KARYAKARTA"
-            ? "Karyakarta Slip Print"
-            : "Candidate Portal Print",
-        dotColor: "bg-blue-600",
-      },
-      ...prev,
-    ]);
-    appendCandidateAuditEvent({
-      module: "Total Voters",
-      action: "PRINT_VOTER_SLIP",
-      operationDescription: `${modeLabel} for ${voter.fullName}`,
-      relatedRecord: `EPIC ${voter.epicNumber} • +${printCount} slip(s)`,
-      auditType: "VOTER_SLIP_WHATSAPP",
-      sourceCategory:
-        portalMode === "KARYAKARTA" ? "KARYAKARTA_APP" : "CANDIDATE_PORTAL",
-      details: `${modeLabel} printed from Central Voter Profile.`,
-      feedTag: "SLIP",
-      feedLocation: `Booth #${boothNumber}`,
-    });
-    showToast(
-      "success",
-      ui("Printing Voter Slip"),
-      String(modeLabel) + " " + ui("prepared (+") + String(printCount) + " " + ui("slip") + String(printCount > 1 ? "s" : "") + " " + ui("recorded).")
-    );
-    setIsSlipPreviewOpen(false);
   };
 
   return (
     <div id="voter-profile-root" className="space-y-6 animate-fade-in pb-20 text-slate-900 dark:text-slate-100 max-w-7xl mx-auto">
+      {busy && <div role="status" className="fixed right-6 top-5 z-[9999] rounded-xl bg-blue-700 px-4 py-2 text-sm text-white shadow-lg">{ui("Saving…")}</div>}
       {/* ===================================================================== */}
       {/* TOP HEADER / ACTION BAR                                               */}
       {/* ===================================================================== */}
@@ -1224,7 +773,7 @@ export function VoterProfileDetailView({
           </button>
           <div className="hidden md:flex items-center gap-2 border-l border-slate-200 dark:border-slate-800 pl-3">
             <span className="text-sm font-extrabold text-slate-900 dark:text-white">
-              {voter.fullName}
+              {voter.fullName || missing}
             </span>
           </div>
         </div>
@@ -1256,14 +805,14 @@ export function VoterProfileDetailView({
         {/* Right: Quick Operational Controls */}
         <div className="flex items-center gap-2 flex-wrap">
           <a
-            href={`tel:${primaryPhone}`}
+              href={primaryPhone ? `tel:${primaryPhone}` : undefined} aria-disabled={!primaryPhone}
             className="p-2 rounded-xl border border-emerald-200 dark:border-emerald-800/80 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 transition shadow-2xs"
             title={ui("Call Voter directly")}
           >
             <Phone className="w-3.5 h-3.5" />
           </a>
           <button
-            onClick={() => showToast("info", ui("WhatsApp Web"), ui("Opening WhatsApp chat with") + " " + String(primaryPhone) + "...")}
+            onClick={() => shareMessage(voter.fullName ? `Hello ${voter.fullName}` : "Hello")}
             className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 transition shadow-2xs cursor-pointer"
             title={ui("Quick message")}
           >
@@ -1273,6 +822,7 @@ export function VoterProfileDetailView({
           {/* Turnout Quick Toggle */}
           {!voter.hasVoted ? (
             <button
+              disabled={busy || !isElectionActive || !onToggleTurnout || householdLoading || householdError}
               onClick={() => setIsConfirmVoteOpen(true)}
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition cursor-pointer"
             >
@@ -1281,6 +831,7 @@ export function VoterProfileDetailView({
             </button>
           ) : (
             <button
+              disabled={busy || !isElectionActive || !onToggleTurnout || householdLoading || householdError}
               onClick={() => setIsCorrectionOpen(true)}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 transition cursor-pointer"
             >
@@ -1290,7 +841,7 @@ export function VoterProfileDetailView({
           )}
 
           <button
-            onClick={() => showToast("info", ui("Print Slip"), ui("Preparing 80mm thermal voter slip for") + " " + String(voter.fullName) + "...")}
+              onClick={openPrint}
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-xl bg-[#1D61E0] hover:bg-blue-700 text-white shadow-xs transition cursor-pointer"
           >
             <Printer className="w-3.5 h-3.5" />
@@ -1325,19 +876,20 @@ export function VoterProfileDetailView({
                 {photoUrlState ? (
                   <img
                     src={photoUrlState}
-                    alt={voter.fullName}
+                    alt={voter.fullName || missing}
                     className="w-full h-full object-cover"
                   />
                 ) : (
                   <div className="p-1 flex flex-col items-center justify-center">
                     <span className="text-xl font-black text-amber-400 tracking-wider">{initials}</span>
-                    <span className="text-[9px] uppercase font-bold text-slate-400 tracking-widest mt-0.5">{ui("ROLL PHOTO")}</span>
+                    <span className="text-[9px] uppercase font-bold text-slate-400 tracking-widest mt-0.5">{ui("No photo")}</span>
                   </div>
                 )}
               </div>
               <button
                 type="button"
-                onClick={() => setActiveEditSection("hero_profile")}
+            disabled={portalMode === "KARYAKARTA"}
+              onClick={() => setActiveEditSection("hero_profile")}
                 className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-blue-600 hover:bg-blue-500 text-white flex items-center justify-center shadow-md cursor-pointer border border-white/20"
                 title={ui("Edit Profile Photo, Cover & Personal Info")}
                 aria-label={ui("Edit Profile Photo, Cover & Personal Info")}
@@ -1348,13 +900,13 @@ export function VoterProfileDetailView({
 
             <div className="space-y-1.5">
               <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white">{voter.fullName}</h1>
+                <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white">{voter.fullName || missing}</h1>
                 <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase bg-blue-900/60 text-blue-300 border border-blue-500/40">
                   {politicalLeaning.replace("_", " ")}
                 </span>
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold text-emerald-400 bg-emerald-950/60 border border-emerald-500/30">
                   <ShieldCheck className="w-3.5 h-3.5" />
-                  {ui("Verified Roll")}
+                  {data.rollVerificationStatus || missing}
                 </span>
               </div>
 
@@ -1362,7 +914,8 @@ export function VoterProfileDetailView({
               <div className="pt-0.5">
                 {!voter.hasVoted ? (
                   <button
-                    onClick={() => setIsConfirmVoteOpen(true)}
+              disabled={busy || !isElectionActive || !onToggleTurnout || householdLoading || householdError}
+              onClick={() => setIsConfirmVoteOpen(true)}
                     className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold uppercase tracking-wider bg-emerald-900/60 hover:bg-emerald-800/80 text-emerald-300 border border-emerald-500/40 transition cursor-pointer"
                   >
                     <CheckCircle2 className="w-3.5 h-3.5" />
@@ -1379,7 +932,7 @@ export function VoterProfileDetailView({
               {/* Subtitle metadata */}
               <div className="flex items-center gap-2 text-xs text-slate-300 font-medium flex-wrap pt-1">
                 <span className="font-mono font-bold text-amber-300 flex items-center gap-1">
-                  {ui("EPIC:")} {voter.epicNumber}
+                  {ui("EPIC:")} {voter.epicNumber || missing}
                   <button
                     onClick={() => handleCopy(voter.epicNumber, "EPIC Number")}
                     className="text-slate-400 hover:text-white cursor-pointer"
@@ -1392,12 +945,12 @@ export function VoterProfileDetailView({
                 <span>•</span>
                 <span>{ui("Serial: #")}{serialNumber}</span>
                 <span>•</span>
-                <span>{voter.age} {ui("Yrs")}</span>
+                <span>{voter.age || missing} {ui("Yrs")}</span>
                 <span>•</span>
-                <span className="uppercase">{voter.gender}</span>
+                <span className="uppercase">{data.gender || (voter.gender === "OTHER" ? missing : voter.gender)}</span>
                 <span>•</span>
                 <span className="font-mono flex items-center gap-1">
-                  {ui("Mob:")} {primaryPhone}
+                  {ui("Mob:")} {primaryPhone || missing}
                   <button
                     onClick={() => handleCopy(primaryPhone, "Mobile Number")}
                     className="text-slate-400 hover:text-white cursor-pointer"
@@ -1424,7 +977,7 @@ export function VoterProfileDetailView({
             <div className="flex justify-between items-center">
               <span className="text-slate-400 font-medium">{ui("Slip Status:")}</span>
               <span className="px-2 py-0.5 rounded-lg text-[10px] font-bold uppercase bg-blue-600/40 text-blue-200 border border-blue-400/30">
-                {voter.voterSlipStatus || ui("PRINTED")}
+                {data.slipDispatches?.[0]?.status || missing}
               </span>
             </div>
             <div className="flex justify-between items-center pt-1 border-t border-white/10">
@@ -1433,7 +986,8 @@ export function VoterProfileDetailView({
                 {ui("Polling Turnout:")}
               </span>
               <button
-                onClick={() => (!voter.hasVoted ? setIsConfirmVoteOpen(true) : setIsCorrectionOpen(true))}
+              disabled={busy || !isElectionActive || !onToggleTurnout || householdLoading || householdError}
+              onClick={() => (!voter.hasVoted ? setIsConfirmVoteOpen(true) : setIsCorrectionOpen(true))}
                 className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer transition shadow-2xs"
               >
                 {voter.hasVoted ? ui("Recorded ✓") : ui("Mark as Voted")}
@@ -1444,7 +998,10 @@ export function VoterProfileDetailView({
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setIsStarFlagged((p) => !p)}
+                  onClick={() => save(async () => {
+                    await patch({ isFavourite: !isStarFlagged });
+                    onVoterUpdated?.({ id: voter.id, isFavorite: !isStarFlagged });
+                  }, ui("Favorite updated"))}
                   className={`p-1 rounded-md transition cursor-pointer ${
                     isStarFlagged ? "text-amber-400 bg-amber-400/20" : "text-slate-500 hover:text-slate-300"
                   }`}
@@ -1454,7 +1011,7 @@ export function VoterProfileDetailView({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setIsVerifiedFlagged((p) => !p)}
+                  disabled={portalMode === "KARYAKARTA"} onClick={() => saveFlags({ verified: !isVerifiedFlagged })}
                   className={`p-1 rounded-md transition cursor-pointer ${
                     isVerifiedFlagged ? "text-emerald-400 bg-emerald-400/20" : "text-slate-500 hover:text-slate-300"
                   }`}
@@ -1464,7 +1021,7 @@ export function VoterProfileDetailView({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setIsHeartFlagged((p) => !p)}
+                  disabled={portalMode === "KARYAKARTA"} onClick={() => saveFlags({ heart: !isHeartFlagged })}
                   className={`p-1 rounded-md transition cursor-pointer ${
                     isHeartFlagged ? "text-rose-400 bg-rose-400/20" : "text-slate-500 hover:text-slate-300"
                   }`}
@@ -1507,7 +1064,7 @@ export function VoterProfileDetailView({
                         </>
                       ) : (
                         <span>
-                          {ui("Auto-selected Kutumb Pramukh (")}{familyMembers?.length ?? 1} {ui("members)")}
+                          {ui("Auto-selected Kutumb Pramukh (")}{familyMembers?.length ?? 0} {ui("members)")}
                         </span>
                       )}
                     </span>
@@ -1551,7 +1108,7 @@ export function VoterProfileDetailView({
               <span className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
                 <Users className="w-3.5 h-3.5 text-[#1D61E0]" />
                 <span>
-                  {householdLoading ? ui("Loading family…") : savedFamily ? ui("Linked Family Members") : ui("Possible Matches")} ({familyMembers?.length ?? 1})
+                  {householdLoading ? ui("Loading family…") : savedFamily ? ui("Linked Family Members") : ui("Possible Matches")} ({familyMembers?.length ?? 0})
                 </span>
               </span>
 
@@ -1663,7 +1220,7 @@ export function VoterProfileDetailView({
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 {portalMode === "KARYAKARTA"
                   ? ui("Essential single-click field cadence & family operations for this voter")
-                  : ui("12 essential single-click administrative and field operations for this voter")}
+                  : ui("Voter actions")}
               </p>
             </div>
           </div>
@@ -1708,7 +1265,8 @@ export function VoterProfileDetailView({
             </div>
           </div>
           <button
-            onClick={() => (!voter.hasVoted ? setIsConfirmVoteOpen(true) : setIsCorrectionOpen(true))}
+              disabled={busy || !isElectionActive || !onToggleTurnout || householdLoading || householdError}
+              onClick={() => (!voter.hasVoted ? setIsConfirmVoteOpen(true) : setIsCorrectionOpen(true))}
             className="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white flex items-center gap-1.5 transition shadow-xs cursor-pointer shrink-0"
           >
             <Check className="w-4 h-4" />
@@ -1719,8 +1277,8 @@ export function VoterProfileDetailView({
         {/* 12 Quick Action Cards Grid (Reference screenshot 2) */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 pt-2">
           {/* 1. Edit Details */}
-          <div
-            onClick={() => setActiveEditSection("roll_details")}
+          <button type="button" disabled={portalMode === "KARYAKARTA"}
+              onClick={() => setActiveEditSection("roll_details")}
             className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-blue-400 dark:hover:border-blue-500 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 transition cursor-pointer text-center group"
           >
             <div className="w-9 h-9 mx-auto rounded-xl bg-blue-100 dark:bg-blue-950 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
@@ -1728,8 +1286,7 @@ export function VoterProfileDetailView({
             </div>
             <div className="font-bold text-xs text-slate-900 dark:text-white">{ui("Edit Details")}</div>
             <div className="text-[10px] text-slate-400 mt-0.5">{ui("Update roll info")}</div>
-          </div>
-
+          </button>
           {/* 2. Voice Auto-Fill Button (Marathi / Hindi / English AI Extraction) */}
           {isVoiceAutofillAllowed && (
             <div
@@ -1751,7 +1308,7 @@ export function VoterProfileDetailView({
 
           {/* 3. Call Voter */}
           <a
-            href={`tel:${primaryPhone}`}
+              href={primaryPhone ? `tel:${primaryPhone}` : undefined} aria-disabled={!primaryPhone}
             className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-emerald-400 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 transition cursor-pointer text-center group block"
           >
             <div className="w-9 h-9 mx-auto rounded-xl bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
@@ -1763,7 +1320,7 @@ export function VoterProfileDetailView({
 
           {/* 4. WhatsApp */}
           <div
-            onClick={() => showToast("info", ui("WhatsApp"), ui("Composing WhatsApp dispatch to") + " " + String(primaryPhone) + "...")}
+            onClick={() => shareMessage(voter.fullName ? `Hello ${voter.fullName}` : "Hello")}
             className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-emerald-400 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 transition cursor-pointer text-center group"
           >
             <div className="w-9 h-9 mx-auto rounded-xl bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
@@ -1775,7 +1332,7 @@ export function VoterProfileDetailView({
 
           {/* 5. Conduct Survey */}
           <div
-            onClick={() => (onOpenExternalSurvey ? onOpenExternalSurvey() : setIsConductSurveyModalOpen(true))}
+            onClick={() => setIsConductSurveyModalOpen(true)}
             className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-purple-400 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 transition cursor-pointer text-center group"
           >
             <div className="w-9 h-9 mx-auto rounded-xl bg-purple-100 dark:bg-purple-950 text-purple-600 dark:text-purple-400 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
@@ -1787,7 +1344,7 @@ export function VoterProfileDetailView({
 
           {/* 6. Create Ticket */}
           <div
-            onClick={() => (onOpenExternalIssue ? onOpenExternalIssue() : setIsCreateTicketModalOpen(true))}
+            onClick={() => setIsCreateTicketModalOpen(true)}
             className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-amber-400 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 transition cursor-pointer text-center group"
           >
             <div className="w-9 h-9 mx-auto rounded-xl bg-amber-100 dark:bg-amber-950 text-amber-600 dark:text-amber-400 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
@@ -1811,14 +1368,7 @@ export function VoterProfileDetailView({
 
           {/* 8. Print Voter Slip */}
           <div
-            onClick={() => {
-              if (onOpenExternalSlip) {
-                onOpenExternalSlip();
-              } else {
-                setSlipModalFlow("PRINT");
-                setIsSlipPreviewOpen(true);
-              }
-            }}
+            onClick={openPrint}
             className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-blue-400 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 transition cursor-pointer text-center group"
           >
             <div className="w-9 h-9 mx-auto rounded-xl bg-blue-100 dark:bg-blue-950 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
@@ -1845,7 +1395,7 @@ export function VoterProfileDetailView({
 
           {/* 10. Booth on WhatsApp (Highlighted in warm yellow as shown in screenshot) */}
           <div
-            onClick={() => showToast("success", ui("Booth Directions"), ui("Dispatched Google Maps polling booth location to") + " " + String(primaryPhone))}
+            onClick={shareBooth}
             className="p-3.5 rounded-2xl border-2 border-amber-300 dark:border-amber-600/80 bg-amber-50/80 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-950/60 transition cursor-pointer text-center group shadow-xs"
           >
             <div className="w-9 h-9 mx-auto rounded-xl bg-amber-500 text-white flex items-center justify-center mb-2 group-hover:scale-105 transition-transform shadow-xs">
@@ -1857,7 +1407,7 @@ export function VoterProfileDetailView({
 
           {/* 11. Share Profile */}
           <div
-            onClick={() => showToast("info", ui("Share Profile"), ui("Secure encrypted voter snapshot link generated."))}
+            onClick={() => shareMessage([voter.fullName, voter.epicNumber, voter.mobile, voter.address].filter(Boolean).join("\n"))}
             className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-cyan-400 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 transition cursor-pointer text-center group"
           >
             <div className="w-9 h-9 mx-auto rounded-xl bg-cyan-100 dark:bg-cyan-950 text-cyan-600 dark:text-cyan-400 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
@@ -1900,7 +1450,8 @@ export function VoterProfileDetailView({
             </div>
           </div>
           <button
-            onClick={() => setActiveEditSection("personal_info")}
+            disabled={portalMode === "KARYAKARTA"}
+              onClick={() => setActiveEditSection("personal_info")}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 text-slate-700 dark:text-slate-200 text-xs font-bold transition shadow-2xs cursor-pointer"
           >
             <Edit3 className="w-3.5 h-3.5" />
@@ -1913,20 +1464,20 @@ export function VoterProfileDetailView({
           {/* Card 1: Full Name */}
           <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
             <span className="text-[11px] font-medium text-slate-400 block mb-1">{ui("Full Name (ECI Roll):")}</span>
-            <span className="font-black text-slate-900 dark:text-white text-sm">{voter.fullName}</span>
+            <span className="font-black text-slate-900 dark:text-white text-sm">{voter.fullName || missing}</span>
           </div>
 
           {/* Card 2: Father's / Relation Name */}
           <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
             <span className="text-[11px] font-medium text-slate-400 block mb-1">{ui("Father's Name:")}</span>
-            <span className="font-black text-slate-900 dark:text-white text-sm">{voter.relativeName || ui("Santosh Deshmukh")}</span>
+            <span className="font-black text-slate-900 dark:text-white text-sm">{voter.relativeName || missing}</span>
           </div>
 
           {/* Card 3: Gender & Blood Group */}
           <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
             <span className="text-[11px] font-medium text-slate-400 block mb-1">{ui("Gender & Blood Group:")}</span>
             <span className="font-black text-slate-900 dark:text-white text-sm uppercase">
-              {voter.gender} {ui("• Blood Group:")} {voter.bloodGroup || "A+"}
+              {data.gender || (voter.gender === "OTHER" ? missing : voter.gender)} {ui("• Blood Group:")} {voter.bloodGroup || missing}
             </span>
           </div>
 
@@ -1934,7 +1485,7 @@ export function VoterProfileDetailView({
           <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
             <span className="text-[11px] font-medium text-slate-400 block mb-1">{ui("Date of Birth & Age:")}</span>
             <span className="font-black text-slate-900 dark:text-white text-sm">
-              {voter.dob || "2003-03-11"} ({voter.age} {ui("Years)")}
+              {voter.dob || missing} ({voter.age || missing} {ui("Years)")}
             </span>
           </div>
 
@@ -1942,7 +1493,7 @@ export function VoterProfileDetailView({
           <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 flex items-center justify-between">
             <div>
               <span className="text-[11px] font-medium text-slate-400 block mb-1">{ui("Primary Mobile Number:")}</span>
-              <span className="font-mono font-black text-blue-600 dark:text-blue-400 text-sm">{primaryPhone}</span>
+              <span className="font-mono font-black text-blue-600 dark:text-blue-400 text-sm">{primaryPhone || missing}</span>
             </div>
             <button
               onClick={() => handleCopy(primaryPhone, "Mobile")}
@@ -1968,7 +1519,7 @@ export function VoterProfileDetailView({
           <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 flex items-center justify-between">
             <div>
               <span className="text-[11px] font-medium text-slate-400 block mb-1">{ui("EPIC / Voter ID Number:")}</span>
-              <span className="font-mono font-black text-slate-900 dark:text-white text-sm">{voter.epicNumber}</span>
+              <span className="font-mono font-black text-slate-900 dark:text-white text-sm">{voter.epicNumber || missing}</span>
             </div>
             <button
               onClick={() => handleCopy(voter.epicNumber, "EPIC Number")}
@@ -1984,16 +1535,9 @@ export function VoterProfileDetailView({
               <span className="text-[11px] font-medium text-slate-400 block mb-1">{ui("Aadhaar (Masked):")}</span>
               <span className="font-mono font-black text-slate-800 dark:text-slate-200 text-sm">
                 <Lock className="w-3 h-3 inline mr-1 text-slate-400" />
-                {showAadhaar ? "4829 1042 8812" : "•••• •••• 8812"}
+                  {missing}
               </span>
             </div>
-            <button
-              onClick={() => setShowAadhaar((p) => !p)}
-              className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
-            >
-              {showAadhaar ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
-              <span>{showAadhaar ? ui("Hide") : ui("Reveal")}</span>
-            </button>
           </div>
 
           {/* Card 10: PAN Card (Masked with Reveal Toggle) */}
@@ -2002,23 +1546,16 @@ export function VoterProfileDetailView({
               <span className="text-[11px] font-medium text-slate-400 block mb-1">{ui("PAN Card (Masked):")}</span>
               <span className="font-mono font-black text-slate-800 dark:text-slate-200 text-sm">
                 <Lock className="w-3 h-3 inline mr-1 text-slate-400" />
-                {showPan ? ui("ABCDE4921K") : "•••••492K"}
+                  {missing}
               </span>
             </div>
-            <button
-              onClick={() => setShowPan((p) => !p)}
-              className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
-            >
-              {showPan ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
-              <span>{showPan ? ui("Hide") : ui("Reveal")}</span>
-            </button>
           </div>
 
           {/* Card 11: Education / Qualification */}
           <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
             <span className="text-[11px] font-medium text-slate-400 block mb-1">{ui("Education / Qualification:")}</span>
             <span className="font-black text-slate-900 dark:text-white text-sm">
-              {voter.qualification || ui("Undergraduate")}
+              {voter.qualification || missing}
             </span>
           </div>
 
@@ -2026,7 +1563,7 @@ export function VoterProfileDetailView({
           <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
             <span className="text-[11px] font-medium text-slate-400 block mb-1">{ui("Caste Cluster:")}</span>
             <span className="font-black text-slate-900 dark:text-white text-sm">
-              {voter.caste || ui("Maratha")}
+              {voter.caste || missing}
             </span>
           </div>
         </div>
@@ -2052,14 +1589,14 @@ export function VoterProfileDetailView({
           </div>
           <div className="flex items-center gap-2">
             <button
-              onClick={() => window.open(`https://maps.google.com/?q=18.5089,73.8152`, "_blank")}
+                  disabled={!mapUrl} onClick={() => window.open(mapUrl, "_blank", "noopener,noreferrer")}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold transition shadow-2xs cursor-pointer"
             >
               <MapPin className="w-3.5 h-3.5 text-blue-500" />
               <span>{ui("View on Map")}</span>
             </button>
             <button
-              onClick={() => showToast("success", ui("Share Location"), ui("Dispatched Google Maps location via WhatsApp."))}
+                  onClick={shareBooth}
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold transition shadow-2xs cursor-pointer"
             >
               <Share2 className="w-3.5 h-3.5" />
@@ -2075,23 +1612,23 @@ export function VoterProfileDetailView({
               <span className="font-black text-xs uppercase tracking-wider text-slate-700 dark:text-slate-300">
                 {ui("Residential Registration")}
               </span>
-              <span className="text-xs font-bold text-slate-500">{ui("House No:")} {voter.houseNo || ui("Flat 402")}</span>
+              <span className="text-xs font-bold text-slate-500">{ui("House No:")} {voter.houseNo || missing}</span>
             </div>
             <div>
               <span className="text-[11px] text-slate-400 block mb-0.5">{ui("Full Residential Address:")}</span>
               <p className="font-extrabold text-slate-900 dark:text-white text-sm">
-                {voter.address || ui("Flat 402, Shiv Plaza, Kasba Peth, Pune 411011")}
+                {voter.address || missing}
               </p>
             </div>
             <div className="grid grid-cols-2 gap-3 pt-2">
               <div>
                 <span className="text-[11px] text-slate-400 block">{ui("Prabhaag:")}</span>
-                <span className="font-bold text-slate-800 dark:text-slate-200 text-xs">{voter.prabhaag || ui("Prabhaag 12")}</span>
+                <span className="font-bold text-slate-800 dark:text-slate-200 text-xs">{voter.prabhaag || missing}</span>
               </div>
               <div>
                 <span className="text-[11px] text-slate-400 block">{ui("Assembly Segment:")}</span>
                 <span className="font-bold text-slate-800 dark:text-slate-200 text-xs">
-                  {voter.assemblySegment || ui("215 - Kasba Peth")}
+                  {voter.assemblySegment || missing}
                 </span>
               </div>
             </div>
@@ -2114,15 +1651,15 @@ export function VoterProfileDetailView({
                 {pollingStation}
               </p>
               <p className="text-[11px] text-slate-500 mt-0.5">
-                {ui("Navbharat High School Ground Floor, Hall No 4, Kothrud Depot Road, Pune 411038")}
+                  {stationAddress || missing}
               </p>
             </div>
             <div className="pt-2 flex items-center justify-between border-t border-slate-200 dark:border-slate-700">
               <span className="text-[11px] font-mono text-slate-500">
-                {ui("GPS Coordinates: 18.5089° N, 73.8152° E")}
+                    {ui("GPS Coordinates")} {gps || missing}
               </span>
               <a
-                href="https://maps.google.com/?q=18.5089,73.8152"
+                    href={mapUrl || undefined} aria-disabled={!mapUrl}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline"
@@ -2149,12 +1686,12 @@ export function VoterProfileDetailView({
                 {ui("Election & Electoral Roll Information")}
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                {ui("Official booth classification, slip generation history, and verified turnout tracking")}
+                {ui("Booth, slip history and turnout")}
               </p>
             </div>
           </div>
           <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
-            {ui("Final Roll Publication: Verified")}
+              {data.rollVerificationStatus || missing}
           </span>
         </div>
 
@@ -2164,15 +1701,10 @@ export function VoterProfileDetailView({
             {ui("Historical Turnout Track Record")}
           </h4>
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-center text-xs">
-            {[
-              { year: "2024 Lok Sabha", status: "VOTED", date: "May 2024" },
-              { year: "2019 Vidhan Sabha", status: "VOTED", date: "Oct 2019" },
-              { year: "2019 Lok Sabha", status: "VOTED", date: "Apr 2019" },
-              { year: "2017 PMC Civic", status: "VOTED", date: "Feb 2017" },
-              { year: "2014 Lok Sabha", status: "VOTED", date: "Apr 2014" },
-            ].map((elec) => (
+              {!history.length && <p className="text-xs text-slate-500">{ui("No historical turnout recorded")}</p>}
+              {history.map((elec) => (
               <div
-                key={elec.year}
+                key={elec.year + elec.date}
                 className="p-3 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-1"
               >
                 <div className="font-bold text-slate-800 dark:text-slate-200 text-[11px]">{ui(elec.year)}</div>
@@ -2187,20 +1719,7 @@ export function VoterProfileDetailView({
 
         {/* Election-Day Voting Status Audit Log (Aligned to Image 19 Mockup) */}
         {(() => {
-          const auditEntries =
-            voter.votingAuditTrail && voter.votingAuditTrail.length > 0
-              ? voter.votingAuditTrail
-              : [
-                  {
-                    id: "default-audit-1",
-                    previousStatus: "NOT_VOTED" as const,
-                    newStatus: voter.hasVoted ? ("VOTED" as const) : ("NOT_VOTED" as const),
-                    updatedBy: "Adv. Vikram Patil (Candidate Admin)",
-                    userId: "usr-01",
-                    timestamp: voter.votedAt || "19 Nov 2024, 09:15 AM",
-                    reason: "",
-                  },
-                ];
+              const auditEntries = voter.votingAuditTrail ?? [];
           return (
             <div className="space-y-2.5 pt-2">
               <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-400">
@@ -2208,6 +1727,7 @@ export function VoterProfileDetailView({
                 <span>{ui("ELECTION-DAY VOTING STATUS AUDIT LOG (")}{auditEntries.length} {ui("EVENTS)")}</span>
               </div>
               <div className="space-y-2">
+                  {!auditEntries.length && <p className="text-xs text-slate-500">{ui("No turnout changes recorded")}</p>}
                 {auditEntries.map((ev) => (
                   <div
                     key={ev.id}
@@ -2216,14 +1736,14 @@ export function VoterProfileDetailView({
                     <div className="space-y-0.5">
                       <div className="font-bold text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
                         <span>
-                          {ui("Status changed:")} {ev.previousStatus} {ui("→")} {ev.newStatus}
+                          {ui("Status changed:")} {ev.previousStatus ?? ui("Not Available")} {ui("→")} {ev.newStatus}
                         </span>
                         <span className="font-normal text-[11px] text-slate-400">
                           {ev.timestamp}
                         </span>
                       </div>
                       <div className="text-[11px] text-slate-600 dark:text-slate-400">
-                        {ui("Updated by")} {ev.updatedBy} {ui("(ID:")} {ev.userId}{ui(") • Booth #")}{boothNumber}
+                        {ui("Updated by")} {ev.updatedBy || missing} {ui("(ID:")} {ev.userId}{ui(") • Booth #")}{boothNumber}
                       </div>
                       {ev.reason && (
                         <div className="text-[11px] font-semibold text-amber-700 dark:text-amber-400">
@@ -2261,7 +1781,8 @@ export function VoterProfileDetailView({
             </div>
           </div>
           <button
-            onClick={() => setActiveEditSection("occupation_welfare")}
+            disabled={portalMode === "KARYAKARTA"}
+              onClick={() => setActiveEditSection("occupation_welfare")}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 text-slate-700 dark:text-slate-200 text-xs font-bold transition shadow-2xs cursor-pointer"
           >
             <Edit3 className="w-3.5 h-3.5" />
@@ -2273,7 +1794,7 @@ export function VoterProfileDetailView({
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 text-xs">
           <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
             <span className="text-[11px] font-medium text-slate-400 block mb-1">{ui("Primary Occupation:")}</span>
-            <span className="font-black text-slate-900 dark:text-white text-sm">{voter.occupation || ui("Student")}</span>
+            <span className="font-black text-slate-900 dark:text-white text-sm">{voter.occupation || missing}</span>
           </div>
 
           <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
@@ -2304,7 +1825,7 @@ export function VoterProfileDetailView({
                 </span>
               ))
             ) : (
-              <span className="text-xs text-slate-400 italic">{ui("No government welfare schemes recorded.")}</span>
+              <span className="text-xs text-slate-400 italic">{ui("No welfare schemes recorded.")}</span>
             )}
           </div>
         </div>
@@ -2332,26 +1853,6 @@ export function VoterProfileDetailView({
                 {ui("Voluntary and verified stakeholder memberships across agricultural, cooperative, trade, and grassroots collectives.")}
               </p>
             </div>
-          </div>
-          <div className="flex items-center gap-2 flex-wrap">
-            <button
-              onClick={() => showToast("info", ui("Not Associated"), ui("Elector recorded as Not Associated."))}
-              className="px-2.5 py-1 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
-            >
-              {ui("Not Associated")}
-            </button>
-            <button
-              onClick={() => showToast("info", ui("Not Disclosed"), ui("Recorded as Not Disclosed."))}
-              className="px-2.5 py-1 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
-            >
-              {ui("Not Disclosed")}
-            </button>
-            <button
-              onClick={() => showToast("info", ui("Assign Group"), ui("Community group assigner ready."))}
-              className="px-3 py-1 text-xs font-bold rounded-lg bg-teal-600 hover:bg-teal-700 text-white cursor-pointer"
-            >
-              {ui("+ Assign Group")}
-            </button>
           </div>
         </div>
 
@@ -2396,16 +1897,7 @@ export function VoterProfileDetailView({
             <h4 className="font-extrabold text-slate-800 dark:text-slate-200 text-sm">
               {ui("No Voluntary Association Disclosed")}
             </h4>
-            <p className="text-xs text-slate-500 max-w-md mx-auto">
-              {ui("The elector opted not to disclose community or stakeholder affiliations during survey intake.")}
-            </p>
-            <button
-              onClick={() => showToast("info", ui("Assign Association"), ui("Opening voluntary association picker..."))}
-              className="px-4 py-2 rounded-xl text-xs font-bold bg-teal-600 hover:bg-teal-700 text-white cursor-pointer shadow-xs inline-flex items-center gap-1.5"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>{ui("Assign First Group Association")}</span>
-            </button>
+              <p className="text-xs text-slate-500">{ui("No community affiliations recorded")}</p>
           </div>
         )}
       </div>
@@ -2424,7 +1916,7 @@ export function VoterProfileDetailView({
                 {ui("Political Interest")}
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                {ui("Surveyor-verified political leaning")}
+                {ui("Recorded classification")}
               </p>
             </div>
           </div>
@@ -2470,11 +1962,11 @@ export function VoterProfileDetailView({
                 <button
                   key={label}
                   type="button"
-                  onClick={() => {
+                  onClick={() => save(async () => {
+                    await patch({ classification: mappedId }, "/classification");
                     setPoliticalLeaning(mappedId);
                     onVoterUpdated?.({ id: voter.id, politicalLeaning: mappedId });
-                    showToast("info", ui("Classification Updated"), ui("Set to") + " " + String(label));
-                  }}
+                  }, ui("Classification updated"))}
                   className={`py-2 px-3 rounded-xl border text-center transition cursor-pointer ${
                     politicalLeaning === mappedId
                       ? "bg-[#1D61E0] text-white border-[#1D61E0] shadow-sm font-black"
@@ -2500,7 +1992,7 @@ export function VoterProfileDetailView({
             </div>
             <div>
               <h3 className="font-black text-slate-900 dark:text-white text-base">
-                {savedFamily ? ui("Family & Household Linkage") : ui("Possible household matches")} ({familyMembers?.length ?? 1})
+                {savedFamily ? ui("Family & Household Linkage") : ui("Possible household matches")} ({familyMembers?.length ?? 0})
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 {savedFamily ? ui("Saved household members") : ui("Matching booth, address and surname")}
@@ -2520,10 +2012,10 @@ export function VoterProfileDetailView({
                 name: m.name,
                 role: m.familyHead ? `${m.relation} (Kutumb Pramukh ★)` : m.relation,
                 epic: m.epicId,
-                sr: m.serialNumber ?? 1,
+                sr: m.serialNumber || "—",
                 age: m.age,
                 gender: m.gender === "M" ? "Male" : m.gender === "F" ? "Female" : m.gender,
-                booth: m.boothNumber.replace(/^#/, ""),
+                booth: m.boothNumber.replace(/^#/, "") || "—",
                 leaning: m.classification.replace(/_/g, " "),
                 color: m.classification.includes("SUPPORTER")
                   ? "text-emerald-600"
@@ -2556,7 +2048,7 @@ export function VoterProfileDetailView({
                     if (mem.id && onSelectFamilyMember) {
                       onSelectFamilyMember(mem.id);
                     } else {
-                      showToast("info", ui("Family Member"), ui("Opening profile for") + " " + String(mem.name) + "...");
+                      showToast("info", ui("Family Member"), ui("Select a family member from voter search."));
                     }
                   }}
                   className="font-bold text-xs text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
@@ -2580,7 +2072,7 @@ export function VoterProfileDetailView({
             </div>
             <div>
               <h3 className="font-black text-slate-900 dark:text-white text-base">
-                {ui("Field Survey History (2 Records)")}
+                {ui("Field Survey History")} ({surveyRecords.length})
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 {ui("Door-to-door feedback, issue intake, and candidate sentiment tracking")}
@@ -2597,41 +2089,18 @@ export function VoterProfileDetailView({
         </div>
 
         <div className="space-y-3">
-          {surveyRecords.map((sr, sIdx) => (
-            <div key={sIdx} className="p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-2 text-xs">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="font-black text-sm text-slate-900 dark:text-white">
-                    {ui("Surveyor:")} {sr.surveyor}
-                  </span>
-                  <span
-                    className={`px-2 py-0.5 rounded-md text-[10px] font-black ${
-                      sr.status === "COMPLETED"
-                        ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
-                        : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
-                    }`}
-                  >
-                    {sr.status}
-                  </span>
+            {!surveyRecords.length && <p className="text-slate-500">{ui("No surveys recorded")}</p>}
+            {surveyRecords.map((record) => (
+              <div key={record.id} className="rounded-xl border border-slate-200 dark:border-slate-700 p-4 space-y-2">
+                <div className="flex justify-between font-bold">
+                  <span>{record.surveyor || missing}</span>
+                  <time>{new Date(record.createdAt).toLocaleString("en-IN")}</time>
                 </div>
-                <span className="font-mono text-slate-400 text-[11px]">{sr.date}</span>
+                <p className="whitespace-pre-line break-words">{surveySummary(record.feedbackNotes) || missing}</p>
+                {record.citizenDemands && <p>{record.citizenDemands}</p>}
+                {record.welfareScheme && <p>{record.welfareScheme}</p>}
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                <div>
-                  <span className="text-slate-400 block mb-0.5">{ui("Key Observation / Status:")}</span>
-                  <p className="font-bold text-slate-800 dark:text-slate-200">{sr.grievance}</p>
-                </div>
-                <div>
-                  <span className="text-slate-400 block mb-0.5">{ui("Opinion on Candidate:")}</span>
-                  <p className="font-bold text-slate-800 dark:text-slate-200">{sr.opinion}</p>
-                </div>
-              </div>
-              <div className="pt-2 border-t border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-[11px]">
-                <span className="font-black text-blue-600 dark:text-blue-400">{sr.likelihood}</span>
-                <span className="text-slate-500 italic">{sr.note}</span>
-              </div>
-            </div>
-          ))}
+            ))}
         </div>
       </div>
 
@@ -2646,62 +2115,23 @@ export function VoterProfileDetailView({
             </div>
             <div>
               <h3 className="font-black text-slate-900 dark:text-white text-base">
-                {ui("Office Interaction & Visit History (2 Visits)")}
+                {ui("Office Interaction & Visit History")} ({data.officeInteractionCount ?? officeVisits.length})
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 {ui("In-person visits to constituency office, representations, and discussions")}
               </p>
             </div>
           </div>
-          <button
-            onClick={() => showToast("info", ui("Add Office Visit"), ui("Office visitor logger initialized."))}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold transition shadow-xs cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>{ui("Add Office Visit")}</span>
-          </button>
         </div>
 
         <div className="space-y-3 text-xs">
-          {/* Visit 1 */}
-          <div className="p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="font-black text-sm text-slate-900 dark:text-white">
-                {ui("Grievance Follow-up & PM Awas Yojana verification")}
-              </span>
-              <span className="font-mono text-slate-400 text-[11px]">{ui("2024-04-02 11:30 AM")}</span>
-            </div>
-            <p className="text-slate-700 dark:text-slate-300">
-              {ui("Discussed water pressure issue resolution and verified PM Awas subsidy acknowledgment documents.")}
-            </p>
-            <div className="pt-2 border-t border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between text-[11px]">
-              <span className="text-slate-500">
-                {ui("Staff In-Charge:")} <strong>{ui("Rohit Shinde (Constituency Office Secretary)")}</strong>
-              </span>
-              <span className="text-amber-600 dark:text-amber-400 font-bold">
-                {ui("Follow-up Scheduled: 2024-04-18")}
-              </span>
-            </div>
-          </div>
-
-          {/* Visit 2 */}
-          <div className="p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="font-black text-sm text-slate-900 dark:text-white">
-                {ui("Voter Roll correction acknowledgment & Senior Citizen ID submission")}
-              </span>
-              <span className="font-mono text-slate-400 text-[11px]">{ui("2024-01-22 04:00 PM")}</span>
-            </div>
-            <p className="text-slate-700 dark:text-slate-300">
-              {ui("Provided application slip for Form 8 address correction. Reassurance given on booth mapping.")}
-            </p>
-            <div className="pt-2 border-t border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between text-[11px]">
-              <span className="text-slate-500">
-                {ui("Staff In-Charge:")} <strong>{ui("Priyanka Deshmukh (Public Relations Desk)")}</strong>
-              </span>
-              <span className="text-slate-400">{ui("Follow-up Scheduled: 2024-02-10")}</span>
-            </div>
-          </div>
+            {!officeVisits.length && <p className="text-slate-500">{ui("No office visit details recorded")}</p>}
+            {data.lastOfficeVisitAt && <p>{ui("Last visit")} {new Date(data.lastOfficeVisitAt).toLocaleString("en-IN")}</p>}
+            {officeVisits.map((visit, i) => (
+              <div key={i} className="rounded-xl border border-slate-200 dark:border-slate-700 p-3">
+                <strong>{visit.date}</strong> {visit.description} {visit.actor}
+              </div>
+            ))}
         </div>
       </div>
 
@@ -2733,6 +2163,7 @@ export function VoterProfileDetailView({
         </div>
 
         <div className="space-y-3 text-xs">
+            {!voterTickets.length && <p className="text-xs text-slate-500">{ui("No tickets recorded")}</p>}
           {voterTickets.map((tkt) => (
             <div
               key={tkt.id}
@@ -2741,9 +2172,9 @@ export function VoterProfileDetailView({
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <div className="flex items-center gap-2">
                   <span className="font-mono font-black text-sm text-slate-900 dark:text-white">
-                    {tkt.id} {tkt.category}
+                    {tkt.ticketNumber} · {tkt.category}
                   </span>
-                  <span className="font-mono text-slate-400 text-[11px]">{tkt.createdAt}</span>
+                    <time>{new Date(tkt.createdAt).toLocaleString("en-IN")}</time>
                   <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300">
                     {tkt.priority} {ui("PRIORITY")}
                   </span>
@@ -2760,8 +2191,8 @@ export function VoterProfileDetailView({
               </div>
               <p className="text-slate-700 dark:text-slate-300">{tkt.description}</p>
               <div className="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[11px]">
-                <strong>{tkt.resolution ? ui("Resolution:") : ui("Assigned To:")}</strong>{" "}
-                {tkt.resolution || tkt.assignedTo}
+                <strong>{tkt.resolutionNotes ? ui("Resolution:") : ui("Assigned To:")}</strong>{" "}
+                  {tkt.resolutionNotes || tkt.assignedTo || missing}
               </div>
             </div>
           ))}
@@ -2788,14 +2219,14 @@ export function VoterProfileDetailView({
           </div>
           <div className="flex items-center gap-2">
             <button
-              onClick={() => showToast("info", ui("Send WhatsApp"), ui("Opening WhatsApp composer for") + " " + String(primaryPhone) + "...")}
+            onClick={() => shareMessage(voter.fullName ? `Hello ${voter.fullName}` : "Hello")}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-xs font-bold hover:bg-emerald-50 dark:hover:bg-emerald-950/40 cursor-pointer"
             >
               <MessageCircle className="w-3.5 h-3.5" />
               <span>{ui("Send WhatsApp")}</span>
             </button>
             <a
-              href={`tel:${primaryPhone}`}
+              href={primaryPhone ? `tel:${primaryPhone}` : undefined} aria-disabled={!primaryPhone}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-blue-300 dark:border-blue-800 text-blue-700 dark:text-blue-300 text-xs font-bold hover:bg-blue-50 dark:hover:bg-blue-950/40 cursor-pointer"
             >
               <Phone className="w-3.5 h-3.5" />
@@ -2805,62 +2236,14 @@ export function VoterProfileDetailView({
         </div>
 
         <div className="space-y-2.5 text-xs">
-          {/* Outreach 1 */}
-          <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-1">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="px-2 py-0.5 rounded-md text-[10px] font-black bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 font-mono">
-                  {ui("WHATSAPP")}
-                </span>
-                <span className="font-bold text-slate-900 dark:text-white">{ui("Voter Slip & Polling Station Card")}</span>
+            {!outreach.length && <p className="text-slate-500">{ui("No outreach recorded")}</p>}
+            {outreach.map((slip) => (
+              <div key={slip.id} className="flex flex-wrap justify-between rounded-xl border border-slate-200 dark:border-slate-700 p-3">
+                <strong>{slip.channel.replace(/_/g, " ")}</strong>
+                <span>{slip.status}</span>
+                <time>{new Date(slip.dispatchedAt).toLocaleString("en-IN")}</time>
               </div>
-              <div className="flex items-center gap-2 text-[11px]">
-                <span className="text-emerald-600 font-black">{ui("DELIVERED")}</span>
-                <span className="text-slate-400 font-mono">{ui("2024-04-15 11:30 AM")}</span>
-              </div>
-            </div>
-            <p className="text-slate-600 dark:text-slate-300 text-[11px]">
-              {ui("Digital slip image sent with booth location and QR code link.")}
-            </p>
-          </div>
-
-          {/* Outreach 2 */}
-          <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-1">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="px-2 py-0.5 rounded-md text-[10px] font-black bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 font-mono">
-                  VOICE_CALL
-                </span>
-                <span className="font-bold text-slate-900 dark:text-white">{ui("Candidate Appeal by Adv. Vikram Patil")}</span>
-              </div>
-              <div className="flex items-center gap-2 text-[11px]">
-                <span className="text-blue-600 font-black">{ui("RESPONDED")}</span>
-                <span className="text-slate-400 font-mono">{ui("2024-04-12 06:15 PM")}</span>
-              </div>
-            </div>
-            <p className="text-slate-600 dark:text-slate-300 text-[11px]">
-              {ui("Listened for 42s; selected '1' to confirm voting support.")}
-            </p>
-          </div>
-
-          {/* Outreach 3 */}
-          <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-1">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="px-2 py-0.5 rounded-md text-[10px] font-black bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 font-mono">
-                  IN_PERSON
-                </span>
-                <span className="font-bold text-slate-900 dark:text-white">{ui("Door-to-Door Outreach Week 3")}</span>
-              </div>
-              <div className="flex items-center gap-2 text-[11px]">
-                <span className="text-amber-600 font-black">{ui("RESPONDED")}</span>
-                <span className="text-slate-400 font-mono">{ui("2024-04-08 10:00 AM")}</span>
-              </div>
-            </div>
-            <p className="text-slate-600 dark:text-slate-300 text-[11px]">
-              {ui("Brochure handed over by local booth team.")}
-            </p>
-          </div>
+            ))}
         </div>
       </div>
 
@@ -2885,7 +2268,7 @@ export function VoterProfileDetailView({
             </div>
           </div>
           <button
-            onClick={() => setIsAddingTag(true)}
+            disabled={portalMode === "KARYAKARTA"} onClick={() => setIsAddingTag(true)}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold transition shadow-2xs cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
@@ -2907,7 +2290,7 @@ export function VoterProfileDetailView({
                 <span>{tag}</span>
                 <button
                   type="button"
-                  onClick={() => handleRemoveTag(tag)}
+                  disabled={portalMode === "KARYAKARTA"} onClick={() => handleRemoveTag(tag)}
                   className="hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer"
                   title={ui("Remove Tag")}
                 >
@@ -2966,7 +2349,7 @@ export function VoterProfileDetailView({
 
           {/* Timeline Filter Pills (Reference Screenshot 15) */}
           <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl text-xs font-bold flex-wrap">
-            {(["ALL", "SURVEY", "TICKET", "COMMUNICATION", "OFFICE", "SYSTEM"] as const).map((filter) => (
+            {(["ALL", "SURVEY", "TICKET", "COMMUNICATION", "OFFICE", "SYSTEM", "NOTE"] as const).map((filter) => (
               <button
                 key={filter}
                 onClick={() => setTimelineFilter(filter)}
@@ -2984,9 +2367,10 @@ export function VoterProfileDetailView({
 
         {/* Timeline Entries */}
         <div className="relative pl-6 space-y-6 before:absolute before:left-2.5 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200 dark:before:bg-slate-800 pt-2">
-          {dynamicTimelineItems.map((item) => (
+            {!timeline.length && <p className="text-xs text-slate-500">{ui("No activity recorded")}</p>}
+            {timeline.map((item) => (
             <div key={item.id} className="relative">
-              <div className={`absolute -left-[19px] top-1 w-3.5 h-3.5 rounded-full ${item.dotColor} border-2 border-white dark:border-slate-900`} />
+              <div className={`absolute -left-[19px] top-1 w-3.5 h-3.5 rounded-full ${"bg-blue-600"} border-2 border-white dark:border-slate-900`} />
               <div className="p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-1.5 text-xs">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
@@ -2997,86 +2381,15 @@ export function VoterProfileDetailView({
                       {item.tag}
                     </span>
                   </div>
-                  <span className="font-mono text-slate-400 text-[11px]">{item.timestamp}</span>
+                  <time>{new Date(item.timestamp).toLocaleString("en-IN")}</time>
                 </div>
-                <p className="text-slate-600 dark:text-slate-300">{item.description}</p>
+                <p className="text-slate-600 dark:text-slate-300">{surveySummary(item.description) || missing}</p>
                 <div className="text-[11px] text-slate-400 pt-1 border-t border-slate-200 dark:border-slate-700">
-                  {ui("Action performed by:")} <strong>{item.actor}</strong>
+                  {ui("Action performed by:")} <strong>{item.actor || missing}</strong>
                 </div>
               </div>
             </div>
           ))}
-          {/* Item 1: Digital Voter Slip */}
-          <div className="relative">
-            <div className="absolute -left-[19px] top-1 w-3.5 h-3.5 rounded-full bg-blue-600 border-2 border-white dark:border-slate-900" />
-            <div className="p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-1.5 text-xs">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="font-black text-sm text-slate-900 dark:text-white">
-                    {ui("Digital Voter Slip Delivered via WhatsApp")}
-                  </span>
-                  <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 font-mono">
-                    {ui("SLIP")}
-                  </span>
-                </div>
-                <span className="font-mono text-slate-400 text-[11px]">{ui("2024-04-15 11:30 AM")}</span>
-              </div>
-              <p className="text-slate-600 dark:text-slate-300">
-                {ui("Official digital voter slip sent to")} {primaryPhone} {ui("with verified status.")}
-              </p>
-              <div className="text-[11px] text-slate-400 pt-1 border-t border-slate-200 dark:border-slate-700">
-                {ui("Action performed by:")} <strong>{ui("WhatsApp Bot Dispatcher")}</strong>
-              </div>
-            </div>
-          </div>
-
-          {/* Item 2: Door-to-Door Survey Completed */}
-          <div className="relative">
-            <div className="absolute -left-[19px] top-1 w-3.5 h-3.5 rounded-full bg-purple-600 border-2 border-white dark:border-slate-900" />
-            <div className="p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-1.5 text-xs">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="font-black text-sm text-slate-900 dark:text-white">
-                    {ui("Door-to-Door Field Survey Completed")}
-                  </span>
-                  <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300 font-mono">
-                    {ui("SURVEY")}
-                  </span>
-                </div>
-                <span className="font-mono text-slate-400 text-[11px]">{ui("2024-04-10 03:15 PM")}</span>
-              </div>
-              <p className="text-slate-600 dark:text-slate-300">
-                {ui("Karyakarta recorded high intent to vote (10/10) and noted water pipeline grievance.")}
-              </p>
-              <div className="text-[11px] text-slate-400 pt-1 border-t border-slate-200 dark:border-slate-700">
-                {ui("Action performed by:")} <strong>{ui("Ganesh Patil (Karyakarta #104)")}</strong>
-              </div>
-            </div>
-          </div>
-
-          {/* Item 3: Grievance Ticket Resolved */}
-          <div className="relative">
-            <div className="absolute -left-[19px] top-1 w-3.5 h-3.5 rounded-full bg-emerald-600 border-2 border-white dark:border-slate-900" />
-            <div className="p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-1.5 text-xs">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="font-black text-sm text-slate-900 dark:text-white">
-                    {ui("Grievance Ticket Resolved (TKT-8491)")}
-                  </span>
-                  <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 font-mono">
-                    {ui("TICKET")}
-                  </span>
-                </div>
-                <span className="font-mono text-slate-400 text-[11px]">{ui("2024-03-26 05:00 PM")}</span>
-              </div>
-              <p className="text-slate-600 dark:text-slate-300">
-                {ui("PMC engineering team completed pressure regulation on Line 3. Citizen acknowledged resolution.")}
-              </p>
-              <div className="text-[11px] text-slate-400 pt-1 border-t border-slate-200 dark:border-slate-700">
-                {ui("Action performed by:")} <strong>{ui("Rohit Shinde (Constituency Office Secretary)")}</strong>
-              </div>
-            </div>
-          </div>
         </div>
       </div>
 
@@ -3094,33 +2407,35 @@ export function VoterProfileDetailView({
                 <h3 className="font-black text-slate-900 dark:text-white text-base">
                   {ui("Confirm Voter Turnout Entry")}
                 </h3>
-                <p className="text-xs text-slate-500">{ui("Record immutable polling day voting status")}</p>
+                <p className="text-xs text-slate-500">{ui("Confirm polling day turnout")}</p>
               </div>
             </div>
 
             <p className="text-xs text-slate-700 dark:text-slate-300">
-              {ui("Are you sure you want to mark")} <strong>{voter.fullName}</strong> {ui("(EPIC:")}{" "}
-              <span className="font-mono font-bold text-blue-600">{voter.epicNumber}</span>{ui(") as")}{" "}
+              {ui("Are you sure you want to mark")} <strong>{voter.fullName || missing}</strong> {ui("(EPIC:")}{" "}
+              <span className="font-mono font-bold text-blue-600">{voter.epicNumber || missing}</span>{ui(") as")}{" "}
               <strong className="text-emerald-600">{ui("VOTED")}</strong> {ui("at Booth #")}{boothNumber}?
             </p>
 
             <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800 text-[11px] text-slate-500 space-y-1">
               <div>{ui("• Exact voting timestamp will be recorded.")}</div>
-              <div>{ui("• Your user identity will be appended to the ECI audit log.")}</div>
-              <div>{ui("• Live turnout calculations across the constituency will update immediately.")}</div>
+              <div>{ui("• Your account and the time of this change will appear in the turnout history.")}</div>
+              <div>{}</div>
             </div>
 
             <div className="flex items-center justify-end gap-2 pt-2">
               <button
                 type="button"
-                onClick={() => setIsConfirmVoteOpen(false)}
+                disabled={busy}
+              onClick={() => setIsConfirmVoteOpen(false)}
                 className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-bold text-xs hover:bg-slate-50 cursor-pointer"
               >
                 {ui("Cancel")}
               </button>
               <button
                 type="button"
-                onClick={handleConfirmVote}
+                disabled={busy}
+              onClick={handleConfirmVote}
                 className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs cursor-pointer flex items-center gap-1.5"
               >
                 <Check className="w-3.5 h-3.5" />
@@ -3181,14 +2496,16 @@ export function VoterProfileDetailView({
             <div className="flex items-center justify-end gap-2 pt-2">
               <button
                 type="button"
-                onClick={() => setIsCorrectionOpen(false)}
+                disabled={busy}
+              onClick={() => setIsCorrectionOpen(false)}
                 className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-bold text-xs hover:bg-slate-50 cursor-pointer"
               >
                 {ui("Cancel")}
               </button>
               <button
                 type="button"
-                onClick={handleExecuteCorrection}
+                disabled={busy}
+              onClick={handleExecuteCorrection}
                 className="px-5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shadow-xs cursor-pointer flex items-center gap-1.5"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
@@ -3217,15 +2534,15 @@ export function VoterProfileDetailView({
       <CreateTicketModal
         isOpen={isCreateTicketModalOpen}
         onClose={() => setIsCreateTicketModalOpen(false)}
-        voterName={voter.fullName}
+        voterName={voter.fullName || missing}
         onCreateTicket={handleCreateTicket}
       />
 
       <AddVoterNoteModal
         isOpen={isAddNoteModalOpen}
         onClose={() => setIsAddNoteModalOpen(false)}
-        voterName={voter.fullName}
-        epicNumber={voter.epicNumber}
+        voterName={voter.fullName || missing}
+        epicNumber={voter.epicNumber || missing}
         onSaveNote={handleSaveOperationalNote}
       />
 
@@ -3233,11 +2550,7 @@ export function VoterProfileDetailView({
         isOpen={isConductSurveyModalOpen}
         onClose={() => setIsConductSurveyModalOpen(false)}
         voter={voter}
-        surveyorName={
-          portalMode === "KARYAKARTA"
-            ? "Booth Karyakarta (#101)"
-            : "Anand Shinde (Candidate)"
-        }
+        surveyorName={user?.name || user?.role || missing}
         initialPoliticalLeaning={politicalLeaning}
         initialSchemes={welfareSchemes}
         initialCommunityGroups={localCommunityGroups}
@@ -3357,7 +2670,7 @@ export function VoterProfileDetailView({
                 </div>
               ) : (
                 <p className="text-[11px] text-slate-400">
-                  {ui("Click \"Re-Parse Transcript\" to extract mobile, sentiment, scheme, or civic issue tags.")}
+                  {ui("Review the transcript and parse it before saving.")}
                 </p>
               )}
             </div>

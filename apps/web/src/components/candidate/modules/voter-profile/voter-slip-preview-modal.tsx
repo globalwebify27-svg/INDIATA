@@ -73,7 +73,7 @@ function PrintableSlipCard({
       <div className="text-center border-b border-dashed border-slate-400 pb-2 space-y-1">
         <div className="flex items-center justify-between px-1 text-[10px] font-bold text-slate-700">
           <span>{settings.candidateNameEn}</span>
-          <span>{ui("Booth #")}{target.boothNumber} {ui("Team")}</span>
+          <span>{ui("Booth #")}{target.boothNumber || "—"} {ui("Team")}</span>
         </div>
         <div className="font-black text-sm tracking-tight text-slate-950">
           {settings.partyNameLocal} / {settings.partyNameEn}
@@ -149,18 +149,18 @@ function PrintableSlipCard({
         <div className="grid grid-cols-2 divide-x divide-dashed divide-slate-400">
           <div className="p-2">
             <span className="text-slate-600 block text-[10px]">{ui("Part No. / भाग संख्या:")}</span>
-            <span className="font-black text-slate-950">{target.partNo}</span>
+            <span className="font-black text-slate-950">{target.partNo || "—"}</span>
           </div>
           <div className="p-2">
             <span className="text-slate-600 block text-[10px]">{ui("Serial No. / अनुक्रमांक:")}</span>
-            <span className="font-black text-slate-950">{target.serialNo}</span>
+            <span className="font-black text-slate-950">{target.serialNo || "—"}</span>
           </div>
         </div>
 
         <div className="p-2">
           <span className="text-slate-600 text-[10px]">{ui("Name / मतदाता का नाम:")} </span>
           <span className="font-black text-slate-950">
-            {target.fullName}
+            {target.fullName || "—"}
             {target.hindiName ? ` (${target.hindiName})` : ""}
           </span>
         </div>
@@ -168,7 +168,7 @@ function PrintableSlipCard({
         <div className="p-2">
           <span className="text-slate-600 text-[10px]">{ui("Gender-Age / लिंग-आयु:")} </span>
           <span className="font-bold text-slate-950">
-            {genderLabel} - {target.age} {ui("yrs")}
+            {genderLabel} - {target.age || "—"} {ui("yrs")}
           </span>
         </div>
 
@@ -176,7 +176,7 @@ function PrintableSlipCard({
           <span className="text-slate-600 text-[10px]">
             {ui("EPIC No. (Voter ID) / मतदाता पहचान पत्र क्र.:")}{" "}
           </span>
-          <span className="font-mono font-black text-slate-950">{target.epicNumber}</span>
+          <span className="font-mono font-black text-slate-950">{target.epicNumber || "—"}</span>
         </div>
 
         <div className="p-2">
@@ -194,7 +194,7 @@ function PrintableSlipCard({
             {ui("Polling Station / मतदान केंद्र:")}
           </span>
           <span className="font-bold text-slate-950">
-            {target.pollingStation} {ui("- Booth #")}{target.boothNumber}
+            {target.pollingStation || "—"} {ui("- Booth #")}{target.boothNumber || "—"}
           </span>
         </div>
 
@@ -204,7 +204,7 @@ function PrintableSlipCard({
           </span>
           <span className="font-bold text-slate-950">
             {target.karyakartaName || ui("Booth Team")} {ui("•")}{" "}
-            {settings.supportHelplinePhone || settings.primaryWhatsAppPhone || "+91 98230 99887"}
+            {settings.supportHelplinePhone || settings.primaryWhatsAppPhone || "—"}
           </span>
         </div>
       </div>
@@ -284,11 +284,12 @@ export function VoterSlipPreviewModal({
     printOption === "FAMILY" ? allFamilyTargets : [primaryTarget];
 
   const handleConfirmWhatsApp = async () => {
+    if (isSubmitting) return;
     setIsSubmitting(true);
     try {
       await onSendWhatsApp(whatsappOption, activeWhatsAppTargets, {
         textMessage:
-          whatsappOption === "IMAGE" ? undefined : previewTextMessage,
+            previewTextMessage,
         imageDataUrl:
           whatsappOption === "IMAGE" || whatsappOption === "TEXT_IMAGE"
             ? generatedImageUrl
@@ -380,7 +381,7 @@ export function VoterSlipPreviewModal({
                 : ui("Print Voter Slip — Select Print Scope")}
             </h3>
             <p className="text-[11px] text-slate-500">
-              {ui("EPIC")} {voter.epicNumber} {ui("• Booth #")}{voter.boothNumber} {ui("•")}{" "}
+              {ui("EPIC")} {voter.epicNumber || "—"} {ui("• Booth #")}{voter.boothNumber || "—"} {ui("•")}{" "}
               {allFamilyTargets.length} {ui("Linked Family Member(s)")}
             </p>
           </div>
@@ -532,7 +533,7 @@ export function VoterSlipPreviewModal({
                         key={m.id}
                         className="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px] font-semibold text-slate-700 dark:text-slate-200"
                       >
-                        {m.fullName} ({m.epicNumber})
+                        {m.fullName || "—"} ({m.epicNumber || "—"})
                       </span>
                     ))}
                   </div>
@@ -591,9 +592,7 @@ export function VoterSlipPreviewModal({
         <div className="flex items-center justify-between gap-2.5 px-5 py-3.5 border-t border-slate-100 dark:border-slate-800 text-xs print:hidden">
           <span className="text-[11px] text-slate-500">
             {flowMode === "WHATSAPP"
-              ? `Count impact: +${activeWhatsAppTargets.length} slip${
-                  activeWhatsAppTargets.length > 1 ? "s" : ""
-                } distributed`
+                  ? `Review ${activeWhatsAppTargets.length} slip(s) before sharing`
               : `Ready to print ${activePrintTargets.length} slip${
                   activePrintTargets.length > 1 ? "s" : ""
                 }`}
@@ -629,7 +628,7 @@ export function VoterSlipPreviewModal({
               >
                 <MessageCircle className="w-3.5 h-3.5" />
                 <span>
-                  {ui("Send via WhatsApp (")}{primaryPhone || ui("Number")})
+                  {ui("Review & open WhatsApp (")}{primaryPhone || ui("Number")})
                 </span>
               </button>
             )}

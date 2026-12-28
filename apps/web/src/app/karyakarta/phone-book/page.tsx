@@ -45,6 +45,8 @@ import {
 interface KaryakartaPhoneBookEntry {
   id: string;
   ownerUserId: string;
+  familyName?: string;
+  notes?: string;
   name: string;
   marathiName?: string;
   phone: string;
@@ -204,6 +206,8 @@ export default function PhoneBookPage() {
   const [newName, setNewName] = useState("");
   const [newPhone, setNewPhone] = useState("");
   const [newEpicId, setNewEpicId] = useState("");
+  const [familyName, setFamilyName] = useState("");
+  const [notes, setNotes] = useState("");
   const [newBooth, setNewBooth] = useState(
     assignedBooths?.[0]?.replace(/^#/, "") || (IS_DEV_PREVIEW ? "101" : ""),
   );
@@ -222,16 +226,24 @@ export default function PhoneBookPage() {
     if (IS_DEV_PREVIEW || !currentOwnerId) return;
     try {
       const query = new URLSearchParams({ ownerUserId: currentOwnerId, limit: "200" });
-      const res = await apiFetch<any>(`/phone-book?${query}`, { signal });
-      if (signal?.aborted) return;
-      const data = res.success ? res.data : null;
-      if (!Array.isArray(data?.contacts)) throw new Error("Invalid contact list.");
+      const ownedContacts = [];
+      let data;
+      let page = 1;
+      let pages = 1;
+      do {
+        query.set("page", String(page++));
+        data = (await apiFetch<any>(`/phone-book?${query}`, { signal })).data;
+        if (signal?.aborted) return;
+        if (!Array.isArray(data?.contacts)) throw new Error("Invalid contact list.");
+        ownedContacts.push(...data.contacts.filter((row: any) => row.ownerUserId === currentOwnerId));
+        pages = data.meta?.totalPages ?? 1;
+      } while (page <= pages);
       setPhoneBookStatus("");
-      const ownedContacts = data.contacts.filter((contact: any) => contact.ownerUserId === currentOwnerId);
       const mapped: KaryakartaPhoneBookEntry[] = ownedContacts.map((c: any) => ({
         id: c.id,
         ownerUserId: c.ownerUserId,
         name: c.name,
+          familyName: c.familyName, notes: c.notes,
         marathiName: c.linkedVoter?.marathiName || undefined,
         phone: c.phone,
         normalizedPhone: c.normalizedPhone || normalizePhoneLast10Digits(c.phone),
@@ -298,7 +310,7 @@ export default function PhoneBookPage() {
       }
       if (debouncedSearch.trim()) {
         const q = debouncedSearch.toLowerCase().trim();
-        const mName = c.name.toLowerCase().includes(q);
+        const mName = [c.name, c.familyName, c.notes].some((v) => v?.toLowerCase().includes(q));
         const mMar = c.marathiName ? c.marathiName.toLowerCase().includes(q) : false;
         const mPhone = c.phone.replace(/\D/g, "").includes(q.replace(/\D/g, "")) && q.replace(/\D/g, "").length > 0;
         const mPhoneRaw = c.phone.toLowerCase().includes(q);
@@ -358,14 +370,16 @@ export default function PhoneBookPage() {
     const hasToken =
       typeof window !== "undefined" && Boolean(localStorage.getItem("rajtantra_access_token"));
 
-    if (hasToken) {
+    if (hasToken || !IS_DEV_PREVIEW) {
       try {
         const result = await apiFetch("/phone-book", {
           method: "POST",
           body: JSON.stringify({
             name: newName.trim(),
             phone: newPhone.trim(),
-            linkedEpicId: newEpicId.trim() || undefined,
+            familyName: familyName.trim(),
+            notes: notes.trim(),
+            linkedEpicId: newEpicId.trim().toUpperCase() || undefined,
             boothNumber: newBooth.trim() || undefined,
           }),
         });
@@ -375,6 +389,8 @@ export default function PhoneBookPage() {
         setIsSavingContact(false);
         setIsAddModalOpen(false);
         setNewName("");
+        setFamilyName("");
+        setNotes("");
         setNewPhone("");
         setNewEpicId("");
         return;
@@ -762,7 +778,10 @@ export default function PhoneBookPage() {
                       <td className="py-3 px-4">
                         <div className="font-bold text-slate-900 dark:text-white">{c.name}</div>
                         <div className="flex items-center gap-1.5 mt-0.5">
-                          {c.marathiName && (
+                          {(c.familyName || c.notes) && (
+          <p className="text-xs text-slate-500 whitespace-pre-wrap break-words">{[c.familyName, c.notes].filter(Boolean).join(" · ")}</p>
+        )}
+        {c.marathiName && (
                             <span className="text-[11px] text-slate-500 font-devanagari">
                               {c.marathiName}
                             </span>
@@ -916,6 +935,16 @@ export default function PhoneBookPage() {
                 <div>
                   <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
                     {ui("Linked EPIC / Voter ID")}
+          <label className="block font-bold text-slate-700 dark:text-slate-300">
+            Family Name
+            <input value={familyName} maxLength={150} onChange={(e) => setFamilyName(e.target.value)}
+              className="mt-1 w-full p-2.5 rounded-xl border dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+          </label>
+          <label className="block font-bold text-slate-700 dark:text-slate-300">
+            Notes
+            <textarea value={notes} maxLength={4000} onChange={(e) => setNotes(e.target.value)}
+              className="mt-1 w-full p-2.5 rounded-xl border dark:border-slate-700 bg-slate-50 dark:bg-slate-800" />
+          </label>
                   </label>
                   <input
                     type="text"

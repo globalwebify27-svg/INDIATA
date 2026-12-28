@@ -26,6 +26,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { useToast } from "@/context/toast-context";
+import { BoothPicker, useBoothDirectory } from "./booth-picker";
 import { apiFetch } from "@/lib/api-client";
 import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";
 import { appendCandidateAuditEvent } from "@/lib/audit-sync";
@@ -88,7 +89,7 @@ export interface PortalUser {
   role: UserRole;
   status: "ACTIVE" | "INACTIVE" | "PENDING" | "BLOCKED";
   prabhaag?: string;
-  assignedBooths: number[];
+  assignedBooths: string[];
   voterSerialRange?: string;
   modulePermissions: string[];
   canImportData: boolean;
@@ -102,8 +103,8 @@ export interface KaryakartaCadre {
   name: string;
   phone: string;
   prabhaag: string;
-  assignedBooth: number;
-  assignedBooths?: number[];
+  assignedBooth: number | string;
+  assignedBooths?: string[];
   surveysCompleted: number;
   voterSlipsDelivered: number;
   status: "APPROVED" | "PENDING" | "REJECTED" | "BLOCKED";
@@ -126,7 +127,7 @@ export interface VoterUpdateRequest {
   voterId: string;
   voterName: string;
   epicNumber: string;
-  boothNumber: number;
+  boothNumber: number | string;
   locality: string;
   karyakartaId: string;
   karyakartaName: string;
@@ -207,8 +208,8 @@ function mapLiveCorrection(row: LiveCorrection): VoterUpdateRequest {
     voterId: row.voterId,
     voterName: row.voter?.name || "Voter",
     epicNumber: row.voter?.epicId || "N/A",
-    boothNumber: Number(row.voter?.boothNumber) || 101,
-    locality: row.voter?.address || `Booth #${row.voter?.boothNumber || 101}`,
+    boothNumber: row.voter?.boothNumber || "—",
+    locality: row.voter?.address || `Booth #${row.voter?.boothNumber || "—"}`,
     karyakartaId: row.karyakartaId ?? "",
     karyakartaName: row.karyakarta?.name || "Karyakarta",
     karyakartaPhone: row.karyakarta?.phone || "—",
@@ -225,18 +226,18 @@ function mapLiveCorrection(row: LiveCorrection): VoterUpdateRequest {
 }
 
 // ============================================================================
-// SEED DATA (Exact match to Indata Candidate Platform)
+// SEED DATA (Exact match to INDIATA Candidate Platform)
 // ============================================================================
 
 export const SEED_PORTAL_USERS: PortalUser[] = [
   {
     id: "usr-01",
     name: "Adv. Vikram Patil",
-    email: "vikram.patil@indata-election.in",
+    email: "vikram.patil@indiata-election.in",
     phone: "+91 98220 99000",
     role: "CANDIDATE_ADMIN",
     status: "ACTIVE",
-    assignedBooths: [101, 102, 103, 104, 105, 106, 107, 108],
+    assignedBooths: [101, 102, 103, 104, 105, 106, 107, 108].map(String),
     modulePermissions: ["ALL"],
     canImportData: true,
     lastActive: "Just now",
@@ -244,11 +245,11 @@ export const SEED_PORTAL_USERS: PortalUser[] = [
   {
     id: "usr-02",
     name: "Dr. Sameer Deshpande",
-    email: "sameer.d@indata-election.in",
+    email: "sameer.d@indiata-election.in",
     phone: "+91 98221 44556",
     role: "WAR_ROOM_HEAD",
     status: "ACTIVE",
-    assignedBooths: [101, 102, 103, 104, 105, 106, 107, 108],
+    assignedBooths: [101, 102, 103, 104, 105, 106, 107, 108].map(String),
     modulePermissions: ["DASHBOARD", "VOTERS", "CAMPAIGN", "REPORTS", "OFFICE", "LIVE_MAP"],
     canImportData: true,
     lastActive: "4 mins ago",
@@ -256,12 +257,12 @@ export const SEED_PORTAL_USERS: PortalUser[] = [
   {
     id: "usr-03",
     name: "Sachin Babar",
-    email: "sachin.babar@indata-election.in",
+    email: "sachin.babar@indiata-election.in",
     phone: "+91 98500 12345",
     role: "PRABHAAG_INCHARGE",
     status: "ACTIVE",
     prabhaag: "Prabhaag 12 - Kothrud West",
-    assignedBooths: [101, 102, 103],
+    assignedBooths: [101, 102, 103].map(String),
     modulePermissions: ["VOTERS", "KARYAKARTAS", "OFFICE", "LIVE_MAP"],
     canImportData: false,
     lastActive: "18 mins ago",
@@ -269,12 +270,12 @@ export const SEED_PORTAL_USERS: PortalUser[] = [
   {
     id: "usr-04",
     name: "Pooja Jadhav",
-    email: "pooja.j@indata-election.in",
+    email: "pooja.j@indiata-election.in",
     phone: "+91 94230 78901",
     role: "KARYAKARTA",
     status: "ACTIVE",
     prabhaag: "Prabhaag 12 - Kothrud West",
-    assignedBooths: [101],
+    assignedBooths: [101].map(String),
     voterSerialRange: "1 to 250",
     modulePermissions: ["VOTER_SEARCH", "SURVEY", "SLIP_DISTRIBUTION", "AI_ASSISTANT"],
     canImportData: false,
@@ -283,12 +284,12 @@ export const SEED_PORTAL_USERS: PortalUser[] = [
   {
     id: "usr-05",
     name: "Ganesh Patil",
-    email: "ganesh.p@indata-election.in",
+    email: "ganesh.p@indiata-election.in",
     phone: "+91 98229 11450",
     role: "KARYAKARTA",
     status: "ACTIVE",
     prabhaag: "Prabhaag 12 - Kothrud West",
-    assignedBooths: [102],
+    assignedBooths: [102].map(String),
     voterSerialRange: "251 to 500",
     modulePermissions: ["VOTER_SEARCH", "SURVEY", "SLIP_DISTRIBUTION"],
     canImportData: false,
@@ -297,11 +298,11 @@ export const SEED_PORTAL_USERS: PortalUser[] = [
   {
     id: "usr-06",
     name: "Mahesh Thorat",
-    email: "mahesh.t@indata-election.in",
+    email: "mahesh.t@indiata-election.in",
     phone: "+91 98909 33221",
     role: "DATA_OPERATOR",
     status: "ACTIVE",
-    assignedBooths: [101, 102, 103, 104],
+    assignedBooths: [101, 102, 103, 104].map(String),
     modulePermissions: ["VOTER_VIEW", "REPORTS_EXPORT"],
     canImportData: false,
     lastActive: "2 hours ago",
@@ -675,16 +676,6 @@ export const SYSTEM_MODULES = [
   { id: "LIVE_MAP", name: "Live Field Map" },
 ];
 
-export const CONSTITUENCY_BOOTHS = [
-  { boothNumber: 101, name: "Navbharat High School, Room 1" },
-  { boothNumber: 102, name: "Navbharat High School, Room 2" },
-  { boothNumber: 103, name: "Saraswati Vidya Mandir, Ground Flr" },
-  { boothNumber: 104, name: "Saraswati Vidya Mandir, Room 4" },
-  { boothNumber: 105, name: "Deccan Gymkhana Pavilion Hall" },
-  { boothNumber: 106, name: "Erandwane Samaj Mandir" },
-  { boothNumber: 107, name: "Kothrud Stand Municipal School" },
-  { boothNumber: 108, name: "Dahanukar Colony Primary School" },
-];
 
 // ============================================================================
 // MAIN COMPONENT & SUBVIEW ORCHESTRATION
@@ -782,8 +773,8 @@ export function KaryakartaWorkforceView({ initialSubView }: KaryakartaWorkforceV
           name: item.name || "Karyakarta",
           phone: item.phone || "N/A",
           prabhaag: item.prabhaag || "215 - Kasba Peth",
-          assignedBooth: Number(item.assignedBooths?.[0]) || 101,
-          assignedBooths: Array.isArray(item.assignedBooths) ? item.assignedBooths.map(Number) : [101],
+            assignedBooth: item.assignedBooths?.[0] ?? "—",
+            assignedBooths: Array.isArray(item.assignedBooths) ? item.assignedBooths.map(String) : [],
           surveysCompleted: item.surveysCompletedCount || 0,
           voterSlipsDelivered: item.slipsDispatchedCount || 0,
           status: item.status === "ACTIVE" ? "APPROVED" : (item.status || "APPROVED"),
@@ -796,13 +787,13 @@ export function KaryakartaWorkforceView({ initialSubView }: KaryakartaWorkforceV
         const livePortalUsers: PortalUser[] = list.map((item: any, idx: number) => ({
           id: item.id || `live-usr-${idx}`,
           name: item.name,
-          email: item.email || `${item.phone?.replace(/[^0-9]/g, "") || "karyakarta"}@indata-election.in`,
+          email: item.email || `${item.phone?.replace(/[^0-9]/g, "") || "karyakarta"}@indiata-election.in`,
           phone: item.phone || "N/A",
           role: "KARYAKARTA" as UserRole,
           status: item.status === "INACTIVE" ? "INACTIVE" : "ACTIVE",
           prabhaag: item.prabhaag || "215 - Kasba Peth",
-          assignedBooths: Array.isArray(item.assignedBooths) ? item.assignedBooths.map(Number) : [101],
-          voterSerialRange: item.voterSerialRange || "Full Roll Range",
+            assignedBooths: Array.isArray(item.assignedBooths) ? item.assignedBooths.map(String) : [],
+          voterSerialRange: item.voterSerialRange || "",
           modulePermissions: Array.isArray(item.extraPermissions) ? item.extraPermissions : [],
           canImportData: false,
           lastActive: "Active today",
@@ -1296,21 +1287,31 @@ function AllUsersView({ users, setUsers, onNavigateToAdd, embedded = false }: Al
     e.preventDefault();
     if (!editingUser) return;
     const bounds = parseSerialBounds(editingUser.voterSerialRange);
+    if (editingUser.voterSerialRange?.trim() && !bounds.serialFrom &&
+        editingUser.voterSerialRange.trim() !== "Full Roll") {
+      showToast("error", "Invalid serial range", "Enter the first and last serial numbers, for example 10-50.");
+      return;
+    }
     const updatedUser: PortalUser = { ...editingUser, role: "KARYAKARTA" };
 
-    setUsers((prev) => prev.map((u) => (u.id === updatedUser.id ? updatedUser : u)));
-    apiFetch(`/booths/workforce/${updatedUser.id}`, {
+    try {
+      await apiFetch(`/booths/workforce/${updatedUser.id}`, {
       method: "PATCH",
       body: JSON.stringify({
         status: updatedUser.status === "INACTIVE" ? "INACTIVE" : "ACTIVE",
         prabhaag: updatedUser.prabhaag,
         assignedBooths: updatedUser.assignedBooths.map(String),
-        voterSerialRange: updatedUser.voterSerialRange,
+        voterSerialRange: updatedUser.voterSerialRange?.trim() || "",
         serialFrom: bounds.serialFrom,
         serialTo: bounds.serialTo,
         extraPermissions: updatedUser.modulePermissions,
       }),
-    }).catch(() => undefined);
+      });
+      setUsers((prev) => prev.map((u) => (u.id === updatedUser.id ? updatedUser : u)));
+    } catch (error) {
+      showToast("error", "Assignment failed", error instanceof Error ? error.message : "Unable to save assignments.");
+      return;
+    }
 
     appendCandidateAuditEvent({
       module: "Users & Karyakartas",
@@ -1714,32 +1715,8 @@ function AllUsersView({ users, setUsers, onNavigateToAdd, embedded = false }: Al
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                     {ui("Allot Polling Booths (Multi-select toggle chips)")}
                   </label>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    {CONSTITUENCY_BOOTHS.map((b) => {
-                      const isSelected = editingUser.assignedBooths.includes(b.boothNumber);
-                      return (
-                        <button
-                          key={b.boothNumber}
-                          type="button"
-                          onClick={() =>
-                            setEditingUser({
-                              ...editingUser,
-                              assignedBooths: isSelected
-                                ? editingUser.assignedBooths.filter((n) => n !== b.boothNumber)
-                                : [...editingUser.assignedBooths, b.boothNumber],
-                            })
-                          }
-                          className={`p-2 rounded-xl border text-center cursor-pointer transition-all font-bold ${
-                            isSelected
-                              ? "bg-blue-50 dark:bg-blue-950/60 border-blue-500 text-blue-900 dark:text-blue-300"
-                              : "bg-slate-50 dark:bg-[#0B101A] border-slate-200 dark:border-[#29364A] text-slate-600 dark:text-slate-300"
-                          }`}
-                        >
-                          {ui("Booth #")}{b.boothNumber}
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <BoothPicker selected={editingUser.assignedBooths}
+                    onChange={(assignedBooths) => setEditingUser({ ...editingUser, assignedBooths })} />
                 </div>
               </div>
 
@@ -1861,7 +1838,7 @@ function AddUserView({ onBack, onUserCreated, onReloadWorkforce }: AddUserViewPr
     phone: "",
     status: "ACTIVE" as "ACTIVE" | "INACTIVE",
     prabhaag: "215 - Kasba Peth",
-    assignedBooths: [101],
+    assignedBooths: [] as string[],
     voterSerialRange: "",
     modulePermissions: [] as string[],
   });
@@ -1873,18 +1850,10 @@ function AddUserView({ onBack, onUserCreated, onReloadWorkforce }: AddUserViewPr
     name: string;
     phone: string;
     activationKey: string;
-    assignedBooths: number[];
+    assignedBooths: string[];
     status: "ACTIVE" | "INACTIVE";
   } | null>(null);
 
-  const toggleBooth = (boothNo: number) => {
-    setForm((prev) => ({
-      ...prev,
-      assignedBooths: prev.assignedBooths.includes(boothNo)
-        ? prev.assignedBooths.filter((b) => b !== boothNo)
-        : [...prev.assignedBooths, boothNo],
-    }));
-  };
 
   const togglePermission = (modId: string) => {
     setForm((prev) => ({
@@ -1910,6 +1879,7 @@ function AddUserView({ onBack, onUserCreated, onReloadWorkforce }: AddUserViewPr
     setIsSubmitting(true);
     try {
       const bounds = parseSerialBounds(form.voterSerialRange);
+      if (form.voterSerialRange.trim() && !bounds.serialFrom) throw new Error("Enter a valid serial range such as 10-50.");
       const payload = {
         name: form.name.trim(),
         phone: form.phone.trim(),
@@ -2026,7 +1996,7 @@ function AddUserView({ onBack, onUserCreated, onReloadWorkforce }: AddUserViewPr
                 <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">{ui("Email Address (Optional)")}</label>
                 <input
                   type="email"
-                  placeholder={ui("user@indata-election.in")}
+                  placeholder={ui("user@indiata-election.in")}
                   value={form.email}
                   onChange={(e) => setForm({ ...form, email: e.target.value })}
                   className="w-full p-2.5 bg-slate-50 dark:bg-[#0B101A] border border-slate-200 dark:border-[#29364A] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-[#94A3B8] rounded-xl focus:ring-2 focus:ring-blue-500"
@@ -2081,24 +2051,8 @@ function AddUserView({ onBack, onUserCreated, onReloadWorkforce }: AddUserViewPr
               <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                 {ui("Allot Polling Booths (Multi-select toggle chips)")}
               </label>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                {CONSTITUENCY_BOOTHS.map((b) => {
-                  const isSelected = form.assignedBooths.includes(b.boothNumber);
-                  return (
-                    <div
-                      key={b.boothNumber}
-                      onClick={() => toggleBooth(b.boothNumber)}
-                      className={`p-2.5 rounded-xl border text-center cursor-pointer transition-all ${
-                        isSelected
-                          ? "bg-blue-50 dark:bg-blue-950/60 border-blue-500 text-blue-900 dark:text-blue-300 font-bold"
-                          : "bg-slate-50 dark:bg-[#0B101A] border-slate-200 dark:border-[#29364A] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1B2638]"
-                      }`}
-                    >
-                      <span>{ui("Booth #")}{b.boothNumber}</span>
-                    </div>
-                  );
-                })}
-              </div>
+              <BoothPicker selected={form.assignedBooths}
+                onChange={(assignedBooths) => setForm((prev) => ({ ...prev, assignedBooths }))} />
             </div>
           </div>
 
@@ -2255,7 +2209,7 @@ function AddUserView({ onBack, onUserCreated, onReloadWorkforce }: AddUserViewPr
                     const newUser: PortalUser = {
                       id: createdKeyData.id,
                       name: createdKeyData.name,
-                      email: form.email.trim() || `${createdKeyData.phone.replace(/[^0-9]/g, "")}@indata-election.in`,
+                      email: form.email.trim() || `${createdKeyData.phone.replace(/[^0-9]/g, "")}@indiata-election.in`,
                       phone: createdKeyData.phone,
                       role: "KARYAKARTA",
                       status: createdKeyData.status,
@@ -2554,6 +2508,7 @@ function UpdateRequestsView({
 
   const [statusTab, setStatusTab] = useState<string>("ALL");
   const [searchTerm, setSearchTerm] = useState("");
+  const { booths } = useBoothDirectory();
   const [boothFilter, setBoothFilter] = useState("ALL");
   const [updateTypeFilter, setUpdateTypeFilter] = useState("ALL");
 
@@ -2583,7 +2538,7 @@ function UpdateRequestsView({
         id: string;
         name: string;
         phone: string;
-        assignedBooth: number;
+        assignedBooth: number | string;
         total: number;
         pending: number;
         approved: number;
@@ -2615,7 +2570,7 @@ function UpdateRequestsView({
           id: req.karyakartaId,
           name: req.karyakartaName,
           phone: req.karyakartaPhone || "—",
-          assignedBooth: req.boothNumber || 101,
+          assignedBooth: req.boothNumber || "—",
           total: 0,
           pending: 0,
           approved: 0,
@@ -2644,7 +2599,7 @@ function UpdateRequestsView({
     return updateRequests.filter((req) => {
       if (statusTab !== "ALL" && req.status !== statusTab) return false;
       if (workerFilter !== "ALL" && req.karyakartaName !== workerFilter) return false;
-      if (boothFilter !== "ALL" && req.boothNumber !== Number(boothFilter)) return false;
+      if (boothFilter !== "ALL" && String(req.boothNumber) !== boothFilter) return false;
 
       if (updateTypeFilter !== "ALL") {
         const matchesType =
@@ -3213,14 +3168,11 @@ function UpdateRequestsView({
               className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 border border-slate-200 text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500 font-medium"
             >
               <option value="ALL">{ui("All Booths")}</option>
-              <option value="101">{ui("Booth #101 (Navbharat School)")}</option>
-              <option value="102">{ui("Booth #102 (Ganesh Krupa)")}</option>
-              <option value="103">{ui("Booth #103 (Swapnanagari)")}</option>
-              <option value="104">{ui("Booth #104 (Karve Nagar)")}</option>
-              <option value="105">{ui("Booth #105 (Prabhat Road)")}</option>
-              <option value="106">{ui("Booth #106 (Erandwane Gaothan)")}</option>
-              <option value="107">{ui("Booth #107 (Shiv Plaza)")}</option>
-              <option value="108">{ui("Booth #108 (Deccan)")}</option>
+              {booths.map((booth) => (
+                <option key={booth.boothNumber} value={booth.boothNumber}>
+                  #{booth.boothNumber} · {booth.boothName} ({booth.actualRegisteredVoters.toLocaleString("en-IN")} {ui("voters")})
+                </option>
+              ))}
             </select>
           </div>
 
@@ -3361,7 +3313,7 @@ function UpdateRequestsView({
                         </td>
                         <td className="py-3 px-3">
                           <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[11px] font-semibold">
-                            #{req.boothNumber || 101}
+                            #{req.boothNumber || "—"}
                           </span>
                         </td>
                         <td className="py-3 px-3">
@@ -3536,7 +3488,7 @@ function UpdateRequestsView({
                     {reviewDrawerReq.voterName || ui("Unnamed Voter")}
                   </div>
                   <div className="text-xs font-mono text-slate-500">
-                    {ui("EPIC:")} {reviewDrawerReq.epicNumber || "N/A"} {ui("• Booth #")}{reviewDrawerReq.boothNumber || 101}
+                    {ui("EPIC:")} {reviewDrawerReq.epicNumber || "N/A"} {ui("• Booth #")}{reviewDrawerReq.boothNumber || "—"}
                   </div>
                   <div className="text-[11px] text-slate-500 mt-1">{reviewDrawerReq.locality}</div>
                 </div>

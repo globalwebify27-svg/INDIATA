@@ -9,7 +9,7 @@ interface AddVoterNoteModalProps {
   onClose: () => void;
   voterName: string;
   epicNumber: string;
-  onSaveNote: (noteText: string) => void;
+  onSaveNote: (noteText: string) => Promise<boolean>;
 }
 
 export function AddVoterNoteModal({
@@ -28,10 +28,10 @@ export function AddVoterNoteModal({
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!noteContent.trim()) return;
-    onSaveNote(noteContent.trim());
+    if (!await onSaveNote(noteContent.trim())) return;
     onClose();
   };
 

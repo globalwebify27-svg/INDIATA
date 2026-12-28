@@ -168,7 +168,7 @@ export class CampaignsService {
         scheduledTime: "2026-11-18 06:00 PM",
         createdDate: "2026-11-17",
         messageTemplate:
-          "Your vote shapes Kasba Peth's future! Check your polling center online at Indata Portal or call 1800-INDATA.",
+          "Your vote shapes Kasba Peth's future! Check your polling center online at INDIATA Portal or call 1800-INDIATA.",
         estimatedCostCredits: 8200,
         estimatedCostInr: 1230,
         booths: ["101", "102", "103", "104", "105", "106", "107", "108"],
@@ -230,7 +230,7 @@ export class CampaignsService {
         channel: CampaignChannel.SMS,
         status: "APPROVED",
         content:
-          "Voting has begun! Cast your vote at Booth #{Booth Number}. Free transport helpline: 1800-INDATA.",
+          "Voting has begun! Cast your vote at Booth #{Booth Number}. Free transport helpline: 1800-INDIATA.",
         variables: ["{Booth Number}"],
       },
       {

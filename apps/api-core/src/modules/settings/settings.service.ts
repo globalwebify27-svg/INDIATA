@@ -117,7 +117,7 @@ export class SettingsService {
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-|-$/g, "");
     const nextVersion = existing ? existing.configVersion + 1 : 1;
-    const downloadUrl = `https://builds.indata.app/apk/${slug}-v${nextVersion}.apk`;
+    const downloadUrl = `https://builds.indiata.app/apk/${slug}-v${nextVersion}.apk`;
     const now = new Date();
 
     const saved = await this.prisma.portalProfileSettings.upsert({

@@ -106,7 +106,7 @@ export class SlipsController {
     @CurrentUser() user: AuthenticatedUser,
     @Body(new ZodValidationPipe(CreateSlipDispatchDtoSchema)) dto: CreateSlipDispatchDto,
   ) {
-    return this.surveysService.dispatchSlip(tenantId, user.id, dto);
+    return this.surveysService.dispatchSlip(tenantId, user.id, dto, user);
   }
 
   /**
@@ -120,7 +120,7 @@ export class SlipsController {
     @CurrentUser() user: AuthenticatedUser,
     @Body(new ZodValidationPipe(BulkSlipDispatchDtoSchema)) dto: BulkSlipDispatchDto,
   ) {
-    return this.surveysService.dispatchBulkSlips(tenantId, user.id, dto);
+    return this.surveysService.dispatchBulkSlips(tenantId, user.id, dto, user);
   }
 
   /**

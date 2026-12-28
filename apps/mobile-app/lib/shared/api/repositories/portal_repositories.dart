@@ -261,11 +261,16 @@ class VoterRepository {
       client.patch(
         '/voters/$voterId/turnout',
         body: {
-          'hasVoted': hasVoted,
+          'isVoted': hasVoted,
           if (correctionReason != null && correctionReason.isNotEmpty)
             'reason': correctionReason,
         },
       );
+
+  Future<PortalApiResponse<dynamic>> recordProfileSurvey(
+    String voterId, String notes,
+  ) =>
+      client.post('/surveys', body: {'voterId': voterId, 'feedbackNotes': notes});
 
   Future<PortalApiResponse<dynamic>> createVoter(Map<String, dynamic> body) =>
       client.post('/voters', body: body);
@@ -280,7 +285,7 @@ class VoterRepository {
     String voterId,
     String note,
   ) =>
-      client.post('/voters/$voterId/notes', body: {'note': note});
+      client.post('/voters/$voterId/notes', body: {'text': note});
 }
 
 /// Live Polling & Queue endpoints mapped to `polling.controller.ts` & `polling-queue.controller.ts`.
@@ -350,12 +355,14 @@ class OperationsRepository {
   const OperationsRepository(this.client);
 
   Future<PortalApiResponse<dynamic>> fetchPhoneBookContacts({
+    int page = 1,
     String? ownerRole,
     String? search,
   }) =>
       client.get(
         '/phone-book',
         queryParams: {
+          'limit': '200', 'page': page.toString(),
           if (ownerRole != null && ownerRole != 'ALL') 'ownerRole': ownerRole,
           if (search != null && search.isNotEmpty) 'q': search,
         },
@@ -366,6 +373,8 @@ class OperationsRepository {
     required String phone,
     String? boothNumber,
     String? notes,
+    String? familyName,
+    String? linkedEpicId,
   }) =>
       client.post(
         '/phone-book',
@@ -374,7 +383,10 @@ class OperationsRepository {
           'phone': phone,
           if (boothNumber != null && boothNumber.isNotEmpty)
             'boothNumber': boothNumber,
-          if (notes != null && notes.isNotEmpty) 'notes': notes,
+          if (familyName != null) 'familyName': familyName.trim(),
+        if (linkedEpicId != null && linkedEpicId.trim().isNotEmpty)
+          'linkedEpicId': linkedEpicId.trim().toUpperCase(),
+        if (notes != null && notes.isNotEmpty) 'notes': notes,
         },
       );
 

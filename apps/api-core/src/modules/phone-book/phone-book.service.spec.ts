@@ -1,5 +1,5 @@
 import { Test, TestingModule } from "@nestjs/testing";
-import { ForbiddenException, NotFoundException } from "@nestjs/common";
+import { ForbiddenException } from "@nestjs/common";
 import { PhoneBookService } from "./phone-book.service";
 import { PrismaService } from "../../prisma/prisma.service";
 import {
@@ -129,17 +129,21 @@ describe("PhoneBookService", () => {
   });
 
   describe("createManualContact", () => {
-    it("throws NotFoundException when EPIC ID is outside Karyakarta assigned scope", async () => {
-      prisma.user.findUnique.mockResolvedValue({ assignedBooths: "101" });
+    it("saves unmatched EPIC without disclosing out-of-scope voters", async () => {
+      prisma.user.findUnique.mockResolvedValue({ assignedBooths: JSON.stringify({ booths: ["101"], serialFrom: 2, serialTo: 9 }) });
       prisma.voter.findFirst.mockResolvedValue(null);
 
-      await expect(
-        service.createManualContact(orgId, karyakartaUser, {
+      await service.createManualContact(orgId, karyakartaUser, {
           name: "External Voter",
           phone: "9822012345",
-          linkedEpicId: "MH/99/999",
-        }),
-      ).rejects.toThrow(NotFoundException);
+        linkedEpicId: " mh/99/999 ",
+      });
+      expect(prisma.voter.findFirst).toHaveBeenCalledWith(expect.objectContaining({
+        where: { organizationId: orgId, epicId: "MH/99/999", boothNumber: { in: ["101"] }, serialNumber: { gte: 2, lte: 9 } },
+      }));
+      expect(prisma.phoneBookContact.upsert).toHaveBeenCalledWith(expect.objectContaining({
+        update: expect.objectContaining({ matchStatus: "UNMAPPED", linkedVoterId: null }),
+      }));
     });
   });
 

@@ -255,7 +255,7 @@ export function SubscriptionPlansView() {
   const [selectedPlanForReview, setSelectedPlanForReview] = useState<PlanItem | null>(null);
   const [showReviewModal, setShowReviewModal] = useState(false);
   const [showDemoModal, setShowDemoModal] = useState(false);
-  const [activeVideoTitle, setActiveVideoTitle] = useState("INDATA Platform Intro & War Room Demo");
+  const [activeVideoTitle, setActiveVideoTitle] = useState("INDIATA Platform Intro & War Room Demo");
   const [tutorialCategory, setTutorialCategory] = useState<
     "ALL" | "WAR_ROOM" | "VOTERS" | "FIELD" | "AI_MODE"
   >("ALL");
@@ -492,7 +492,7 @@ export function SubscriptionPlansView() {
     {
       id: "tut-demo",
       category: "DEMO",
-      title: "Platform Intro Demo — How INDATA Works",
+      title: "Platform Intro Demo — How INDIATA Works",
       duration: "2m 45s",
       description:
         "Quick introductory overview of the Candidate Portal, live telemetry, voter slip workflow, and mobile app.",
@@ -694,7 +694,7 @@ export function SubscriptionPlansView() {
           <div>
             <div className="flex items-center gap-2 mb-1">
               <span className="text-[10px] font-bold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 px-2.5 py-0.5 rounded-full uppercase tracking-wider">
-                {ui("INDATA Portal")}
+                {ui("INDIATA Portal")}
               </span>
               <span className="text-slate-400 dark:text-slate-500 text-xs">/</span>
               <span className="text-xs font-semibold text-slate-600 dark:text-[#94A3B8]">
@@ -746,7 +746,7 @@ export function SubscriptionPlansView() {
               className="flex items-center gap-1.5 px-3.5 py-1.5 bg-blue-50 hover:bg-blue-100 dark:bg-blue-600 dark:hover:bg-blue-500 text-blue-700 dark:text-white border border-blue-200 dark:border-blue-500 rounded-xl text-xs font-bold transition-colors shadow-xs cursor-pointer"
             >
               <Phone className="w-3.5 h-3.5 text-blue-600 dark:text-white" />
-              <span>{ui("Call INDATA:")} {supportPhone}</span>
+              <span>{ui("Call INDIATA:")} {supportPhone}</span>
             </button>
           </div>
         </div>
@@ -874,7 +874,7 @@ export function SubscriptionPlansView() {
               <button
                 type="button"
                 onClick={() => {
-                  setActiveVideoTitle("Platform Intro Demo — How INDATA Works");
+                  setActiveVideoTitle("Platform Intro Demo — How INDIATA Works");
                   setShowDemoModal(true);
                 }}
                 className="flex items-center gap-1.5 px-3.5 py-2 bg-white dark:bg-[#1E293B] hover:bg-amber-100 dark:hover:bg-[#2A374A] text-amber-900 dark:text-white border border-amber-300 dark:border-[#29364A] rounded-xl text-xs font-bold transition-colors shadow-xs cursor-pointer"
@@ -888,7 +888,7 @@ export function SubscriptionPlansView() {
                 className="flex items-center gap-1.5 px-3.5 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold transition-colors shadow-xs cursor-pointer"
               >
                 <Phone className="w-3.5 h-3.5" />
-                <span>{ui("Call INDATA")}</span>
+                <span>{ui("Call INDIATA")}</span>
               </button>
             </div>
           </div>
@@ -1159,7 +1159,7 @@ export function SubscriptionPlansView() {
             <div>
               <strong>{ui("Election Module Pricing: Custom Quote")}</strong>
               <p className="text-blue-800 dark:text-blue-300 text-[11px] mt-0.5 leading-relaxed">
-                {ui("Final pricing will be confirmed by the Super Admin / INDATA team after reviewing your election details and selected constituency.")}
+                {ui("Final pricing will be confirmed by the Super Admin / INDIATA team after reviewing your election details and selected constituency.")}
               </p>
             </div>
           </div>
@@ -1255,7 +1255,7 @@ export function SubscriptionPlansView() {
                   className="w-full py-2 px-3 bg-white dark:bg-[#0B101A] hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold border border-slate-200 dark:border-[#29364A] rounded-xl text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <Phone className="w-3.5 h-3.5 text-slate-500" />
-                  <span>{ui("Call INDATA Desk")}</span>
+                  <span>{ui("Call INDIATA Desk")}</span>
                 </button>
               </div>
             </div>
@@ -1504,7 +1504,7 @@ export function SubscriptionPlansView() {
             </div>
             <p className="text-xs text-slate-500 dark:text-[#94A3B8] mt-0.5">
               {isLocked
-                ? ui("Watch the introductory INDATA platform demo below while awaiting Super Admin subscription approval.")
+                ? ui("Watch the introductory INDIATA platform demo below while awaiting Super Admin subscription approval.")
                 : ui("Step-by-step guides, walkthroughs, and video manuals for your subscribed modules.")}
             </p>
           </div>
@@ -1749,7 +1749,7 @@ export function SubscriptionPlansView() {
               </div>
               <h4 className="font-bold text-base text-white">{activeVideoTitle}</h4>
               <p className="text-xs text-slate-400 mt-1 max-w-md">
-                {ui("Interactive INDATA preview walkthrough. Full module training videos unlock automatically upon Super Admin subscription approval.")}
+                {ui("Interactive INDIATA preview walkthrough. Full module training videos unlock automatically upon Super Admin subscription approval.")}
               </p>
             </div>
 

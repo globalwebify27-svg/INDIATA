@@ -544,7 +544,7 @@ export function GlobalAiModeModal({
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `indata-ai-export-${Date.now()}.csv`;
+    a.download = `indiata-ai-export-${Date.now()}.csv`;
     a.click();
     URL.revokeObjectURL(url);
     showToast("success", ui("CSV Exported"), ui("AI query table downloaded."));
@@ -575,7 +575,7 @@ export function GlobalAiModeModal({
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <h2 className="text-sm font-black text-slate-900 dark:text-white tracking-tight">
-                  {ui("INDATA Global AI Mode")}
+                  {ui("INDIATA Global AI Mode")}
                 </h2>
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800">
                   <span className="w-1.5 h-1.5 rounded-full bg-sky-500" />

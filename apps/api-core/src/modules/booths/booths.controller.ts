@@ -16,6 +16,8 @@ import { TenantIsolationGuard } from "../../common/guards/tenant-isolation.guard
 import { TenantId } from "../../common/decorators/tenant.decorator";
 import { Roles } from "../../common/decorators/roles.decorator";
 import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
+import { CurrentUser } from "../../common/decorators/current-user.decorator";
+import { AuthenticatedUser } from "@rajtantra/common-types";
 import {
   UserRole,
   BoothQueryDto,
@@ -124,9 +126,10 @@ export class BoothsController {
   @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN, UserRole.KARYAKARTA)
   async getBloDirectory(
     @TenantId() tenantId: string,
-    @Query("search") search?: string
+    @Query("search") search?: string,
+    @CurrentUser() user?: AuthenticatedUser
   ) {
-    return this.boothsService.getBloDirectory(tenantId, { search });
+    return this.boothsService.getBloDirectory(tenantId, { search }, user);
   }
 
   /**
@@ -187,9 +190,10 @@ export class BoothsController {
   @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN, UserRole.KARYAKARTA)
   async findAll(
     @TenantId() tenantId: string,
-    @Query(new ZodValidationPipe(BoothQueryDtoSchema)) query: BoothQueryDto
+    @Query(new ZodValidationPipe(BoothQueryDtoSchema)) query: BoothQueryDto,
+    @CurrentUser() user?: AuthenticatedUser
   ) {
-    return this.boothsService.findAll(tenantId, query);
+    return this.boothsService.findAll(tenantId, query, user);
   }
 
   /**

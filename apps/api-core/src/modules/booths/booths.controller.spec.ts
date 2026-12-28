@@ -77,7 +77,7 @@ describe("BoothsController", () => {
       });
 
       expect(result).toBe(mockResult);
-      expect(service.findAll).toHaveBeenCalledWith(tenantId, expect.any(Object));
+      expect(service.findAll).toHaveBeenCalledWith(tenantId, expect.any(Object), undefined);
     });
   });
 
@@ -161,7 +161,7 @@ describe("BoothsController", () => {
       expect(result).toBe(mockBlo);
       expect(service.getBloDirectory).toHaveBeenCalledWith(tenantId, {
         search: undefined,
-      });
+      }, undefined);
     });
 
     it("should update BLO officer contact", async () => {

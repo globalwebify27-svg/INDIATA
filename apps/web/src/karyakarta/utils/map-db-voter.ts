@@ -4,6 +4,7 @@ import { normalizeVoterClassification, type VoterRecord } from "../types/karyaka
 export function mapDbVoterToRecord(raw: any): VoterRecord {
   const boothRaw = String(raw.boothNumber || "").replace(/^#/, "");
   return {
+    profileData: raw,
     id: raw.id,
     epicId: raw.epicId || raw.epicNumber || "",
     serialNumber: raw.serialNumber ?? raw.serialNo ?? undefined,
@@ -12,7 +13,7 @@ export function mapDbVoterToRecord(raw: any): VoterRecord {
     sectionNo: raw.sectionNo ?? raw.rollEntries?.[0]?.sectionNo,
     marathiName: raw.marathiName || raw.hindiName || "",
     relativeName: raw.relativeName || "",
-    relation: "S/o",
+    relation: raw.relation || "",
     age: Number(raw.age ?? 0),
     gender: raw.gender === "FEMALE" || raw.gender === "F" ? "F" : raw.gender === "MALE" || raw.gender === "M" ? "M" : "Other",
     dob: raw.dob || "",
@@ -23,7 +24,7 @@ export function mapDbVoterToRecord(raw: any): VoterRecord {
     prabhaag: raw.prabhaag || "",
     electoralPart: raw.electoralPart || "",
     boothNumber: boothRaw ? `#${boothRaw}` : "",
-    boothName: raw.boothName || `Booth #${boothRaw}`,
+    boothName: raw.booth?.boothName || raw.boothName || "",
     phone: raw.phone || raw.mobile || null,
     hasPhoto: Boolean(raw.hasPhoto),
     caste: raw.caste || "",
@@ -56,7 +57,7 @@ export function mapDbVoterToRecord(raw: any): VoterRecord {
     employmentStatus: raw.employmentStatus ?? null,
     incomeTier: raw.incomeTier ?? null,
     supportScore: raw.supportScore ?? null,
-    rollVerificationStatus: raw.rollVerificationStatus ?? "FINAL_VERIFIED",
+    rollVerificationStatus: raw.rollVerificationStatus ?? "",
     officeInteractionCount: raw.officeInteractionCount ?? 0,
     lastOfficeVisitAt: raw.lastOfficeVisitAt ?? null,
     nextOfficeFollowUpAt: raw.nextOfficeFollowUpAt ?? null,

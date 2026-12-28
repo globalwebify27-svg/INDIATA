@@ -35,16 +35,16 @@ export function normalizeSlipTargets(
     fullName: primaryVoter.fullName,
     hindiName: primaryVoter.hindiName,
     epicNumber: primaryVoter.epicNumber,
-    partNo: primaryVoter.partNo || 1,
-    serialNo: primaryVoter.serialNo || 1,
+    partNo: primaryVoter.partNo || 0,
+    serialNo: primaryVoter.serialNo || 0,
     age: primaryVoter.age,
     gender: primaryVoter.gender,
     relativeName: primaryVoter.relativeName || "N/A",
     relativeHindiName: primaryVoter.relativeHindiName,
     boothNumber: primaryVoter.boothNumber,
     pollingStation: primaryVoter.pollingStation,
-    constituency: primaryVoter.constituency || "Kasba Peth",
-    constituencyNo: primaryVoter.constituencyNo || "215",
+    constituency: primaryVoter.constituency || "—",
+    constituencyNo: primaryVoter.constituencyNo || "—",
     karyakartaName: primaryVoter.karyakartaName,
     mobile: primaryVoter.mobile,
   };
@@ -69,17 +69,17 @@ export function normalizeSlipTargets(
         fullName: m.name,
         hindiName: m.marathiName,
         epicNumber: m.epicId,
-        partNo: primaryVoter.partNo || 1,
-        serialNo: m.serialNumber || 1,
+        partNo: Number(m.boothNumber) === primaryVoter.boothNumber ? primaryVoter.partNo || 0 : 0,
+        serialNo: m.serialNumber || 0,
         age: m.age,
         gender: m.gender,
-        relativeName: primaryVoter.relativeName || "Family Member",
-        boothNumber: Number(m.boothNumber) || primaryVoter.boothNumber,
-        pollingStation: primaryVoter.pollingStation,
-        constituency: primaryVoter.constituency || "Kasba Peth",
-        constituencyNo: primaryVoter.constituencyNo || "215",
+        relativeName: "—",
+        boothNumber: Number(m.boothNumber) || 0,
+        pollingStation: Number(m.boothNumber) === primaryVoter.boothNumber ? primaryVoter.pollingStation : "—",
+        constituency: primaryVoter.constituency || "—",
+        constituencyNo: primaryVoter.constituencyNo || "—",
         karyakartaName: primaryVoter.karyakartaName,
-        mobile: m.phone || primaryVoter.mobile,
+        mobile: m.phone || undefined,
       });
     }
   }
@@ -99,13 +99,13 @@ export function buildIndividualWhatsAppText(
     `*${settings.partyNameLocal || settings.partyNameEn} — Voter Information Slip / मतदाता पर्ची*`,
     `Candidate: *${settings.candidateNameEn}*${settings.candidateNameLocal ? ` (${settings.candidateNameLocal})` : ""}`,
     ``,
-    `Name / नाव: *${voter.fullName}*${voter.hindiName ? ` (${voter.hindiName})` : ""}`,
-    `EPIC No.: *${voter.epicNumber}*`,
+    `Name / नाव: *${voter.fullName || "—"}*${voter.hindiName ? ` (${voter.hindiName})` : ""}`,
+    `EPIC No.: *${voter.epicNumber || "—"}*`,
     `Assembly: ${voter.constituencyNo} - ${voter.constituency}`,
-    `Part No.: *${voter.partNo}* | Serial No.: *${voter.serialNo}*`,
-    `Age / Gender: ${voter.age} yrs • ${voter.gender}`,
-    `Relative: ${voter.relativeName}`,
-    `Polling Booth: *Booth #${voter.boothNumber}* — ${voter.pollingStation}`,
+    `Part No.: *${voter.partNo || "—"}* | Serial No.: *${voter.serialNo || "—"}*`,
+    `Age / Gender: ${voter.age || "—"} yrs • ${voter.gender || "—"}`,
+    `Relative: ${voter.relativeName || "—"}`,
+    `Polling Booth: *Booth #${voter.boothNumber || "—"}* — ${voter.pollingStation || "—"}`,
     `Voting Time: ${settings.pollingStartTime || "07:00 AM"} to ${settings.pollingEndTime || "06:00 PM"}`,
   ];
 
@@ -113,7 +113,7 @@ export function buildIndividualWhatsAppText(
     lines.push(`Digital Slip: ${settings.slipConfig.slipUrl}`);
   }
   lines.push(
-    `Assistance: ${voter.karyakartaName || "Booth Team"} (${settings.supportHelplinePhone || settings.primaryWhatsAppPhone || "+91 98230 99887"})`
+    `Assistance: ${voter.karyakartaName || "Booth Team"} (${settings.supportHelplinePhone || settings.primaryWhatsAppPhone || "—"})`
   );
 
   return lines.join("\n");
@@ -128,21 +128,21 @@ export function buildFamilyWhatsAppText(
     `*${settings.partyNameLocal || settings.partyNameEn} — Family Voter Slip (${members.length} Members)*`,
     `Candidate: *${settings.candidateNameEn}*`,
     `Assembly: ${primaryVoter.constituencyNo} - ${primaryVoter.constituency}`,
-    `Polling Station: *Booth #${primaryVoter.boothNumber}* — ${primaryVoter.pollingStation}`,
+    `Polling Station: *Booth #${primaryVoter.boothNumber || "—"}* — ${primaryVoter.pollingStation || "—"}`,
     `Voting Time: ${settings.pollingStartTime || "07:00 AM"} to ${settings.pollingEndTime || "06:00 PM"}`,
     `--------------------------------`,
   ];
 
   const memberBlocks = members.map((m, idx) => {
     const localPart = m.hindiName ? ` (${m.hindiName})` : "";
-    return `${idx + 1}. *${m.fullName}*${localPart}\n   EPIC: *${m.epicNumber}* | Part: ${m.partNo} | Sr: *#${m.serialNo}* | ${m.age}y ${m.gender}`;
+    return `${idx + 1}. *${m.fullName || "—"}*${localPart}\n   EPIC: *${m.epicNumber || "—"}* | Part: ${m.partNo || "—"} | Sr: *#${m.serialNo || "—"}* | ${m.age || "—"}y ${m.gender || "—"}`;
   });
 
   const footer = [
     `--------------------------------`,
     `Total Family Slips: *${members.length}*`,
     ...(settings.slipConfig?.slipUrl ? [`Digital Slip Link: ${settings.slipConfig.slipUrl}`] : []),
-    `Helpline: ${settings.supportHelplinePhone || settings.primaryWhatsAppPhone || "+91 98230 99887"}`,
+    `Helpline: ${settings.supportHelplinePhone || settings.primaryWhatsAppPhone || "—"}`,
   ];
 
   return [...header, ...memberBlocks, ...footer].join("\n");
@@ -179,7 +179,7 @@ export function generateVoterSlipPngDataUrl(
   ctx.textAlign = "center";
   ctx.font = "bold 24px sans-serif";
   ctx.fillText(
-    `${settings.partyNameLocal || ""} ${settings.partyNameEn || "INDATA"}`.trim(),
+    `${settings.partyNameLocal || ""} ${settings.partyNameEn || "INDIATA"}`.trim(),
     width / 2,
     62
   );
@@ -216,15 +216,15 @@ export function generateVoterSlipPngDataUrl(
     ["Serial No. / अनुक्रमांक", String(voter.serialNo)],
     [
       "Voter Name / मतदार नाव",
-      `${voter.fullName}${voter.hindiName ? ` (${voter.hindiName})` : ""}`,
+      `${voter.fullName || "—"}${voter.hindiName ? ` (${voter.hindiName})` : ""}`,
     ],
     ["EPIC No. / ओळखपत्र क्र.", voter.epicNumber],
-    ["Age & Gender / वय-लिंग", `${voter.age} yrs • ${voter.gender}`],
+    ["Age & Gender / वय-लिंग", `${voter.age || "—"} yrs • ${voter.gender || "—"}`],
     ["Relative / नातेवाईक", voter.relativeName || "N/A"],
-    ["Polling Booth / मतदान केंद्र", `Booth #${voter.boothNumber} - ${voter.pollingStation}`],
+    ["Polling Booth / मतदान केंद्र", `Booth #${voter.boothNumber || "—"} - ${voter.pollingStation || "—"}`],
     [
       "Karyakarta Help / संपर्क",
-      `${voter.karyakartaName || "Booth Team"} • ${settings.supportHelplinePhone || "+91 98230 99887"}`,
+      `${voter.karyakartaName || "Booth Team"} • ${settings.supportHelplinePhone || "—"}`,
     ],
   ];
 

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../../shared/api/repositories/portal_repositories.dart';
 import '../../../../shared/design_system/portal_tokens.dart';
 import '../../../../shared/voter_core/voter_widgets.dart';
@@ -25,41 +27,126 @@ class VoterProfileScreen extends StatefulWidget {
 class _VoterProfileScreenState extends State<VoterProfileScreen> {
   late VoterModel _voter;
   late TextEditingController _notesController;
-  late TextEditingController _orgMetricController;
-  String _cadreInfluence = "High";
+  bool _savingTurnout = false;
   bool _isStarBookmarked = false;
   bool _isSyncingDb = false;
+
+  Map<String, dynamic> _detail = {};
+  bool _saving = false;
+  int _loadVersion = 0;
+
+  List<Map<String, String>> _audits(Map raw) =>
+      (raw['turnoutAudits'] as List? ?? []).whereType<Map>().map((item) => {
+        'action': item['status'].toString(),
+        'timestamp': item['createdAt'].toString(),
+        'actor': item['actingUserName'].toString(),
+      }).toList();
+
+  Future<void> _loadProfile() async {
+    final version = ++_loadVersion;
+    try {
+      final result = await PortalRepositoryRegistry.instance.voters.fetchDossier(_voter.id);
+      if (!mounted || version != _loadVersion) return;
+      final raw = result.data;
+      if (!result.success || raw is! Map || raw['id'] != _voter.id) {
+        throw Exception(result.message);
+      }
+      final surveys = (raw['surveys'] as List? ?? []).whereType<Map>();
+      final notes = (raw['notes'] as List? ?? []).whereType<Map>();
+      final latest = surveys.isEmpty ? null : surveys.first;
+      setState(() {
+        _detail = Map<String, dynamic>.from(raw);
+        _isStarBookmarked = raw["isFavourite"] == true;
+        _voter = _voter.copyWith(
+          hasVoted: raw['isVoted'] == true,
+          votedAt: raw['votedAt']?.toString(),
+          votingAuditTrail: _audits(raw),
+          tags: (raw['tagsJson'] as List? ?? []).whereType<String>().toList(),
+          isSurveyed: surveys.isNotEmpty,
+          surveyDate: latest?['createdAt']?.toString(),
+          surveyorNotes: latest?['feedbackNotes']?.toString(),
+          strategyNotes: notes.map((n) => n['text'].toString()).join('\n'),
+          isSlipDistributed: (raw['slipDispatches'] as List? ?? [])
+              .whereType<Map>().any((slip) => slip['status'] == 'DELIVERED'),
+        );
+      });
+      widget.onVoterUpdated?.call(_voter);
+    } catch (error) {
+      if (mounted && version == _loadVersion) _showFailure(error);
+    }
+  }
+
+  void _showFailure(Object error) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$error')));
+  }
+
+  Future<bool> _confirm(Future<dynamic> Function() request) async {
+    if (_saving || _savingTurnout) return false;
+    _saving = true;
+    try {
+      final result = await request();
+      if (result.success != true) throw Exception(result.message);
+      return mounted;
+    } catch (error) {
+      if (mounted) _showFailure(error);
+      return false;
+    } finally {
+      _saving = false;
+    }
+  }
+
+  String get _pollingAddress {
+    final booth = _booth;
+    if (booth.isEmpty) return 'Not Available';
+    return [booth['pollingCentre'], booth['pollingAddress']]
+        .where((s) => s != null && s.toString().trim().isNotEmpty)
+        .join(' • ');
+  }
+
+
+  Map<String, dynamic> get _booth {
+    final station = _detail['booth'];
+    return station is Map ? Map<String, dynamic>.from(station) : {};
+  }
 
   @override
   void initState() {
     super.initState();
     _voter = widget.voter;
-    _notesController = TextEditingController(text: _voter.strategyNotes);
-    _orgMetricController = TextEditingController(text: "ORG-AC215-${_voter.serialNumber}");
+    _notesController = TextEditingController();
     _isStarBookmarked = _voter.isStarVoter;
+    if (PortalRepositoryRegistry.instance.client.hasSession) _loadProfile();
   }
 
   @override
   void dispose() {
     _notesController.dispose();
-    _orgMetricController.dispose();
     super.dispose();
   }
 
   Future<void> _syncInternalOrgMetrics() async {
+    if (_isSyncingDb || _notesController.text.trim().isEmpty) return;
     setState(() => _isSyncingDb = true);
     try {
-      await PortalRepositoryRegistry.instance.voters.addVoterNote(
-        _voter.id,
-        _notesController.text.trim(),
+      final result = await PortalRepositoryRegistry.instance.voters.addVoterNote(
+        _voter.id, _notesController.text.trim(),
       );
-    } catch (_) {}
+      if (!result.success) throw Exception(result.message);
+      if (!mounted) return;
+      _notesController.clear();
+      await _loadProfile();
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _isSyncingDb = false);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$error')));
+      return;
+    }
     if (!mounted) return;
     setState(() => _isSyncingDb = false);
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         backgroundColor: Color(0xFF10B981),
-        content: Text("Internal organization metrics synced to master database."),
+        content: Text("Note saved."),
         duration: Duration(seconds: 2),
       ),
     );
@@ -124,10 +211,10 @@ class _VoterProfileScreenState extends State<VoterProfileScreen> {
               ),
               const Divider(height: 24),
               _addressDetailRow("House / Flat No.", "#${_voter.houseNumber}", c),
-              _addressDetailRow("Building / Society", "Shree Ganesh Krupa Niwas, Lane 4", c),
-              _addressDetailRow("Street / Locality", "${_voter.address}, Near Shaniwar Wada", c),
-              _addressDetailRow("Ward / Prabhaag", "Ward 12 (Kasba Peth Center)", c),
-              _addressDetailRow("City & Pincode", "Pune, Maharashtra - 411030", c),
+                  _addressDetailRow("Building / Society", _voter.buildingOrChawl, c),
+                  _addressDetailRow("Street / Locality", _voter.address, c),
+                  _addressDetailRow("Area", _voter.area, c),
+                  _addressDetailRow("Pincode", _voter.pincode, c),
               const SizedBox(height: 8),
               Container(
                 padding: const EdgeInsets.all(12),
@@ -145,11 +232,11 @@ class _VoterProfileScreenState extends State<VoterProfileScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const Text(
-                            "GPS Anti-Tamper Telemetry Coordinates:",
+                      "Polling station address",
                             style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: Colors.grey),
                           ),
                           Text(
-                            "Lat: 18.52043° N  •  Long: 73.85674° E (Accuracy: ±2.4m)",
+                      _pollingAddress.isEmpty ? "Not Available" : _pollingAddress,
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
@@ -168,12 +255,10 @@ class _VoterProfileScreenState extends State<VoterProfileScreen> {
                 children: [
                   Expanded(
                     child: OutlinedButton.icon(
-                      onPressed: () {
-                        Navigator.pop(ctx);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text("Address copied to clipboard.")),
-                        );
-                      },
+                    onPressed: _pollingAddress.isEmpty ? null : () async {
+                      await Clipboard.setData(ClipboardData(text: _pollingAddress));
+                      if (ctx.mounted) Navigator.pop(ctx);
+                    },
                       icon: const Icon(Icons.copy_rounded, size: 16),
                       label: const Text("Copy Address"),
                       style: OutlinedButton.styleFrom(
@@ -185,15 +270,10 @@ class _VoterProfileScreenState extends State<VoterProfileScreen> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: ElevatedButton.icon(
-                      onPressed: () {
-                        Navigator.pop(ctx);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            backgroundColor: const Color(0xFF10B981),
-                            content: Text("Launching Google Maps navigation for ${_voter.name}..."),
-                          ),
-                        );
-                      },
+                    onPressed: _pollingAddress.isEmpty ? null : () {
+                      Navigator.pop(ctx);
+                      _openExternal(Uri.https('maps.google.com', '/', {'q': _pollingAddress}));
+                    },
                       icon: const Icon(Icons.navigation_rounded, size: 16, color: Colors.white),
                       label: const Text("Navigate (GPS)", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
                       style: ElevatedButton.styleFrom(
@@ -218,25 +298,18 @@ class _VoterProfileScreenState extends State<VoterProfileScreen> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(label, style: TextStyle(fontSize: 11.5, color: c.textSecondary)),
-          Text(value, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: c.textPrimary)),
+          Text(value.trim().isEmpty ? "Not Available" : value, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: c.textPrimary)),
         ],
       ),
     );
   }
 
   Future<void> _updateSentiment(VoterSentiment newSentiment) async {
-    setState(() {
-      _voter = _voter.copyWith(sentiment: newSentiment);
-    });
+    if (!await _confirm(() => PortalRepositoryRegistry.instance.voters.updateClassification(
+      voterId: _voter.id, classificationCode: newSentiment.code,
+    ))) return;
+    setState(() => _voter = _voter.copyWith(sentiment: newSentiment));
     widget.onVoterUpdated?.call(_voter);
-
-    try {
-      await PortalRepositoryRegistry.instance.voters.updateClassification(
-        voterId: _voter.id,
-        classificationCode: newSentiment.code,
-      );
-    } catch (_) {}
-
     if (!mounted) return;
     final st = PortalSentimentTokens.forCode(newSentiment.code, isDark: widget.c.isDark);
     ScaffoldMessenger.of(context).showSnackBar(
@@ -249,6 +322,10 @@ class _VoterProfileScreenState extends State<VoterProfileScreen> {
   }
 
   Future<void> _toggleKutumbPramukh(bool nextVal) async {
+    if (!await _confirm(() => PortalRepositoryRegistry.instance.voters.setKutumbPramukh(
+      voterId: _voter.id, isKutumbPramukh: nextVal,
+      locked: true,
+    ))) return;
     setState(() {
       _voter = _voter.copyWith(
         isHeadOfFamily: nextVal,
@@ -257,13 +334,6 @@ class _VoterProfileScreenState extends State<VoterProfileScreen> {
       );
     });
     widget.onVoterUpdated?.call(_voter);
-    try {
-      await PortalRepositoryRegistry.instance.voters.setKutumbPramukh(
-        voterId: _voter.id,
-        isKutumbPramukh: nextVal,
-        locked: true,
-      );
-    } catch (_) {}
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -279,20 +349,19 @@ class _VoterProfileScreenState extends State<VoterProfileScreen> {
 
   Future<void> _toggleKutumbLock() async {
     final nextLocked = !_voter.kutumbPramukhLocked;
-    setState(() {
-      _voter = _voter.copyWith(kutumbPramukhLocked: nextLocked);
-    });
+    if (!await _confirm(() => PortalRepositoryRegistry.instance.voters.setKutumbPramukh(
+      voterId: _voter.id, isKutumbPramukh: _voter.isHeadOfFamily,
+      locked: nextLocked,
+    ))) return;
+    setState(() => _voter = _voter.copyWith(kutumbPramukhLocked: nextLocked));
     widget.onVoterUpdated?.call(_voter);
-    try {
-      await PortalRepositoryRegistry.instance.voters.setKutumbPramukh(
-        voterId: _voter.id,
-        isKutumbPramukh: _voter.isHeadOfFamily,
-        locked: nextLocked,
-      );
-    } catch (_) {}
   }
 
   Future<void> _applySentimentToFamily() async {
+    if (!await _confirm(() => PortalRepositoryRegistry.instance.client.patch(
+      '/households/${_voter.familyId}/sentiment',
+      body: {'classification': _voter.sentiment.code, 'voterId': _voter.id},
+    ))) return;
     final updatedMembers = _voter.familyMembers
         .map((fm) => fm.copyWith(sentiment: _voter.sentiment))
         .toList();
@@ -300,14 +369,6 @@ class _VoterProfileScreenState extends State<VoterProfileScreen> {
       _voter = _voter.copyWith(familyMembers: updatedMembers);
     });
     widget.onVoterUpdated?.call(_voter);
-    for (final fm in updatedMembers) {
-      try {
-        await PortalRepositoryRegistry.instance.voters.updateClassification(
-          voterId: fm.id,
-          classificationCode: _voter.sentiment.code,
-        );
-      } catch (_) {}
-    }
     if (!mounted) return;
     final st = PortalSentimentTokens.forCode(_voter.sentiment.code, isDark: widget.c.isDark);
     ScaffoldMessenger.of(context).showSnackBar(
@@ -360,18 +421,25 @@ class _VoterProfileScreenState extends State<VoterProfileScreen> {
             TextField(controller: commCtrl, style: TextStyle(color: c.textPrimary), decoration: InputDecoration(labelText: "Community / Caste", border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)))),
             const SizedBox(height: 16),
             ElevatedButton(
-              onPressed: () {
+                onPressed: () async {
+                  if (!await _confirm(() => PortalRepositoryRegistry.instance.voters.updateVoterProfile(_voter.id, {
+                    'name': nameCtrl.text.trim().isEmpty ? _voter.name : nameCtrl.text.trim(),
+                    'marathiName': nameMrCtrl.text.trim(),
+                    'phone': mobileCtrl.text.trim(),
+                    if (int.tryParse(ageCtrl.text.trim()) != null) 'age': int.parse(ageCtrl.text.trim()),
+                    'communityGroup': commCtrl.text.trim(),
+                  })) || !ctx.mounted || !mounted) return;
                 setState(() {
                   _voter = _voter.copyWith(
                     name: nameCtrl.text.trim().isEmpty ? _voter.name : nameCtrl.text.trim(),
                     nameMr: nameMrCtrl.text.trim().isEmpty ? _voter.nameMr : nameMrCtrl.text.trim(),
                     mobile: mobileCtrl.text.trim(),
-                    whatsapp: mobileCtrl.text.trim(),
                     age: int.tryParse(ageCtrl.text.trim()) ?? _voter.age,
                     communityGroup: commCtrl.text.trim(),
                   );
                 });
                 widget.onVoterUpdated?.call(_voter);
+                if (!ctx.mounted || !mounted) return;
                 Navigator.pop(ctx);
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(backgroundColor: c.green, content: const Text("Voter profile updated.")),
@@ -387,7 +455,7 @@ class _VoterProfileScreenState extends State<VoterProfileScreen> {
   }
 
   void _openConductSurveyModal(CandidateColors c) {
-    final notesCtrl = TextEditingController(text: _voter.surveyorNotes ?? "");
+    final notesCtrl = TextEditingController();
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -420,20 +488,12 @@ class _VoterProfileScreenState extends State<VoterProfileScreen> {
             ),
             const SizedBox(height: 14),
             ElevatedButton.icon(
-              onPressed: () {
-                setState(() {
-                  _voter = _voter.copyWith(
-                    isSurveyed: true,
-                    surveyDate: "Today",
-                    surveyorNotes: notesCtrl.text.trim(),
-                  );
-                });
-                widget.onVoterUpdated?.call(_voter);
-                Navigator.pop(ctx);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(backgroundColor: c.green, content: const Text("✓ Doorstep survey saved & geotagged.")),
-                );
-              },
+                onPressed: () async {
+                  if (!await _confirm(() => PortalRepositoryRegistry.instance.voters
+                      .recordProfileSurvey(_voter.id, notesCtrl.text.trim()))) return;
+                  await _loadProfile();
+                  if (ctx.mounted) Navigator.pop(ctx);
+                },
               icon: const Icon(Icons.fact_check_rounded, size: 18),
               label: const Text("Submit Survey Entry", style: TextStyle(fontWeight: FontWeight.bold)),
               style: ElevatedButton.styleFrom(backgroundColor: c.green, foregroundColor: Colors.white),
@@ -445,12 +505,12 @@ class _VoterProfileScreenState extends State<VoterProfileScreen> {
   }
 
   void _editStrategyNotes() {
-    final controller = TextEditingController(text: _voter.strategyNotes);
+    final controller = TextEditingController(text: '');
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: widget.c.cardBg,
-        title: Text("Candidate Strategy Notes", style: TextStyle(color: widget.c.textPrimary)),
+        title: Text("Add field note", style: TextStyle(color: widget.c.textPrimary)),
         content: TextField(
           controller: controller,
           maxLines: 4,
@@ -468,15 +528,11 @@ class _VoterProfileScreenState extends State<VoterProfileScreen> {
             child: const Text("Cancel"),
           ),
           ElevatedButton(
-            onPressed: () {
-              setState(() {
-                _voter = _voter.copyWith(strategyNotes: controller.text.trim());
-              });
-              widget.onVoterUpdated?.call(_voter);
-              Navigator.pop(ctx);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text("Strategy notes saved successfully.")),
-              );
+            onPressed: () async {
+              if (!await _confirm(() => PortalRepositoryRegistry.instance.voters
+                  .addVoterNote(_voter.id, controller.text.trim()))) return;
+              await _loadProfile();
+              if (ctx.mounted) Navigator.pop(ctx);
             },
             style: ElevatedButton.styleFrom(backgroundColor: widget.c.primary),
             child: const Text("Save Notes", style: TextStyle(color: Colors.white)),
@@ -486,7 +542,75 @@ class _VoterProfileScreenState extends State<VoterProfileScreen> {
     );
   }
 
+  Future<void> _openExternal(Uri uri) async {
+    try {
+      if (uri.scheme == 'tel' && !RegExp(r'^[+0-9() .-]{7,25}$').hasMatch(_voter.mobile)) {
+        throw Exception('No valid phone number recorded.');
+      }
+      if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+        throw Exception('Unable to open the selected application.');
+      }
+    } catch (error) {
+      if (mounted) _showFailure(error);
+    }
+  }
+
+  Future<void> _confirmWhatsApp() async {
+    final phone = _voter.mobile.trim();
+    final digits = phone.replaceAll(RegExp(r'[^0-9]'), '');
+    final recipient = digits.length == 10 && !phone.startsWith('+') ? '91$digits' : digits;
+    if (!RegExp(r'^[+0-9() .-]+$').hasMatch(phone) ||
+        !RegExp(r'^[1-9][0-9]{9,14}$').hasMatch(recipient)) {
+      _showFailure('No valid WhatsApp recipient recorded.');
+      return;
+    }
+    final message = 'Hello ${_voter.name}';
+    final allowed = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('Share voter information?'),
+        content: Text('Recipient +$recipient\n\n$message\n\nConfirm the recipient and permission to share this name.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('Cancel')),
+          ElevatedButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('Open WhatsApp')),
+        ],
+      ),
+    );
+    if (allowed == true && mounted) {
+      await _openExternal(Uri.https('wa.me', '/$recipient', {'text': message}));
+    }
+  }
+
+  Future<void> _saveTurnout(bool value) async {
+    if (_savingTurnout || _saving) return;
+    setState(() => _savingTurnout = true);
+    try {
+      final result = await PortalRepositoryRegistry.instance.voters.updateTurnout(
+        voterId: _voter.id, hasVoted: value,
+        correctionReason: value ? null : 'Turnout correction',
+      );
+      final data = result.data;
+      if (!result.success || data is! Map || data['id'] != _voter.id || data['isVoted'] != value) {
+        throw Exception(result.message.isEmpty ? 'Turnout update unconfirmed' : result.message);
+      }
+      if (!mounted) return;
+      _loadVersion++;
+      final trail = _audits(data);
+      setState(() => _voter = _voter.copyWith(
+        hasVoted: data['isVoted'] as bool,
+        votedAt: data['votedAt']?.toString(),
+        votingAuditTrail: trail,
+      ));
+      widget.onVoterUpdated?.call(_voter);
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$error')));
+    } finally {
+      if (mounted) setState(() => _savingTurnout = false);
+    }
+  }
+
   void _toggleTurnoutStatus(CandidateColors c) {
+    if (_savingTurnout || _saving) return;
     if (!_voter.hasVoted) {
       showDialog(
         context: context,
@@ -504,24 +628,8 @@ class _VoterProfileScreenState extends State<VoterProfileScreen> {
             ),
             ElevatedButton(
               onPressed: () {
-                const nowTime = "Today, 11:45 AM";
-                final trail = List<Map<String, String>>.from(_voter.votingAuditTrail)
-                  ..add({
-                    "action": "MARKED_VOTED",
-                    "timestamp": nowTime,
-                    "actor": "Adv. Vikram Patil (Candidate)",
-                  });
-                setState(() {
-                  _voter = _voter.copyWith(hasVoted: true, votedAt: nowTime, votingAuditTrail: trail);
-                });
-                widget.onVoterUpdated?.call(_voter);
-                Navigator.pop(ctx);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    backgroundColor: Color(0xFF10B981),
-                    content: Text("✓ Voter marked as VOTED! Turnout synced to War Room."),
-                  ),
-                );
+                  Navigator.pop(ctx);
+                  _saveTurnout(true);
               },
               style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF10B981)),
               child: const Text("Confirm Voted", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
@@ -546,23 +654,8 @@ class _VoterProfileScreenState extends State<VoterProfileScreen> {
             ),
             ElevatedButton(
               onPressed: () {
-                final trail = List<Map<String, String>>.from(_voter.votingAuditTrail)
-                  ..add({
-                    "action": "REVERTED_NOT_VOTED",
-                    "timestamp": "Just now",
-                    "actor": "Adv. Vikram Patil (Candidate)",
-                  });
-                setState(() {
-                  _voter = _voter.copyWith(hasVoted: false, votedAt: null, votingAuditTrail: trail);
-                });
-                widget.onVoterUpdated?.call(_voter);
-                Navigator.pop(ctx);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    backgroundColor: Color(0xFFF59E0B),
-                    content: Text("Voting status reverted to Not Voted."),
-                  ),
-                );
+                  Navigator.pop(ctx);
+                  _saveTurnout(false);
               },
               style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF59E0B)),
               child: const Text("Revert Status", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
@@ -666,7 +759,7 @@ class _VoterProfileScreenState extends State<VoterProfileScreen> {
               c: c,
               content: Column(
                 children: [
-                  _infoRow("Age", "${_voter.age} Years", c),
+                  _infoRow("Age", _voter.age > 0 ? "${_voter.age} Years" : "Not Available", c),
                   _infoRow("Gender", _voter.gender == VoterGender.male ? "Male (पुरुष)" : "Female (स्त्री)", c),
                   _infoRow("Date of Birth (Est.)", _voter.dob, c),
                   _infoRow("${_voter.guardianRelation}'s Name", _voter.guardianName, c),
@@ -731,7 +824,7 @@ class _VoterProfileScreenState extends State<VoterProfileScreen> {
               content: Column(
                 children: [
                   _infoRow("Current Sentiment Stance", _voter.sentiment.label, c, isBold: true),
-                  _infoRow("Voting Likelihood", "${_voter.votingLikelihoodPct}% (High Probability)", c),
+                  _infoRow("Voting Likelihood", "${_voter.votingLikelihoodPct}%", c),
                   _infoRow("Historical Pattern", _voter.historicalTrend, c),
                 ],
               ),
@@ -776,17 +869,17 @@ class _VoterProfileScreenState extends State<VoterProfileScreen> {
               content: _voter.isSurveyed
                   ? Column(
                       children: [
-                        _infoRow("Survey Status", "Completed (Doorstep Visited)", c, isGreen: true),
-                        _infoRow("Survey Date", _voter.surveyDate ?? "08 Feb 2026", c),
-                        _infoRow("Assigned Karyakarta", _voter.surveyorKaryakarta ?? "Mahesh Deshmukh", c),
-                        _infoRow("Karyakarta Phone", "+91 ${_voter.surveyorContact ?? '9822011223'}", c),
-                        _infoRow("GPS Geotag", _voter.surveyGpsCoordinates ?? "18.5196° N, 73.8553° E", c, isMono: true),
-                        _infoRow("Surveyor Ground Notes", _voter.surveyorNotes ?? "Positive doorstep reception.", c),
+                _infoRow("Survey Status", "Recorded", c, isGreen: true),
+                for (final survey in (_detail['surveys'] as List? ?? []).whereType<Map>()) ...[
+                  _infoRow("Survey Date", (survey['createdAt'] ?? 'Not Available').toString(), c),
+                  _infoRow("Surveyor", (survey['surveyor'] ?? 'Not Available').toString(), c),
+                  _infoRow("Feedback", (survey['feedbackNotes'] ?? 'No notes recorded').toString(), c),
+                ],
                       ],
                     )
                   : Column(
                       children: [
-                        _infoRow("Survey Status", "Pending Doorstep Survey", c),
+                        _infoRow("Survey Status", "No surveys recorded", c),
                         const SizedBox(height: 8),
                         Text(
                           "This household has not been visited yet. Assign booth karyakarta to conduct doorstep outreach.",
@@ -801,11 +894,12 @@ class _VoterProfileScreenState extends State<VoterProfileScreen> {
               title: "Government Welfare Schemes",
               icon: Icons.volunteer_activism_outlined,
               c: c,
-              content: _voter.welfareSchemes.isNotEmpty
+              content: (_detail['scheme']?.toString().trim().isNotEmpty ?? false)
                   ? Column(
-                      children: _voter.welfareSchemes
-                          .map((ws) => _buildWelfareSchemeCard(ws, c))
-                          .toList(),
+                      children: [
+                        for (final scheme in _detail['scheme'].toString().split(','))
+                          _infoRow("Scheme", scheme.trim(), c),
+                      ],
                     )
                   : Text("No government scheme enrollments recorded yet.", style: TextStyle(fontSize: 12, color: c.textMuted)),
             ),
@@ -815,13 +909,13 @@ class _VoterProfileScreenState extends State<VoterProfileScreen> {
               title: "Civic Grievances & Service Tickets",
               icon: Icons.report_problem_outlined,
               c: c,
-              content: _voter.grievances.isNotEmpty
-                  ? Column(
-                      children: _voter.grievances
-                          .map((g) => _buildGrievanceRow(g, c))
-                          .toList(),
-                    )
-                  : Text("No civic tickets reported from this address.", style: TextStyle(fontSize: 12, color: c.textMuted)),
+              content: Column(children: [
+                if ((_detail['tickets'] as List? ?? []).isEmpty)
+                  _infoRow("Tickets", "No tickets recorded", c),
+                for (final ticket in (_detail['tickets'] as List? ?? []).whereType<Map>())
+                  _infoRow(ticket['ticketNumber'].toString(),
+                      "${ticket['category']} • ${ticket['status']}\n${ticket['description']}", c),
+              ]),
             ),
 
             _buildSectionTile(
@@ -829,13 +923,13 @@ class _VoterProfileScreenState extends State<VoterProfileScreen> {
               title: "Campaign Outreach Ledger",
               icon: Icons.history_rounded,
               c: c,
-              content: _voter.outreachHistory.isNotEmpty
-                  ? Column(
-                      children: _voter.outreachHistory
-                          .map((outreach) => _buildOutreachRow(outreach, c))
-                          .toList(),
-                    )
-                  : Text("No direct broadcast interaction recorded.", style: TextStyle(fontSize: 12, color: c.textMuted)),
+              content: Column(children: [
+                if ((_detail['slipDispatches'] as List? ?? []).isEmpty)
+                  _infoRow("Outreach", "No dispatches recorded", c),
+                for (final entry in (_detail['slipDispatches'] as List? ?? []).whereType<Map>())
+                  _infoRow(entry['channel'].toString(),
+                      "${entry['dispatchedBy']?['name'] ?? 'Not Available'} • ${entry['dispatchedAt']}", c),
+              ]),
             ),
 
             _buildSectionTile(
@@ -845,19 +939,17 @@ class _VoterProfileScreenState extends State<VoterProfileScreen> {
               c: c,
               content: Column(
                 children: [
-                  _infoRow("Voter Slip Generated", _voter.isSlipGenerated ? "Yes (QR Encrypted)" : "Pending", c, isGreen: _voter.isSlipGenerated),
-                  _infoRow("Delivery Status", _voter.isSlipDistributed ? "Delivered at Doorstep" : "Pending Delivery", c, isGreen: _voter.isSlipDistributed),
-                  if (_voter.slipDistributedAt != null)
-                    _infoRow("Delivered On", _voter.slipDistributedAt!, c),
-                  if (_voter.slipDistributedBy != null)
-                    _infoRow("Delivered By", _voter.slipDistributedBy!, c),
+              if ((_detail['slipDispatches'] as List? ?? []).isEmpty)
+                _infoRow("Voter slips", "No dispatches recorded", c),
+              for (final slip in (_detail['slipDispatches'] as List? ?? []).whereType<Map>())
+                _infoRow(slip['channel'].toString(), "${slip['status']} · ${slip['dispatchedAt']}", c),
                 ],
               ),
             ),
 
             _buildSectionTile(
               sectionNum: "13",
-              title: "Candidate Private Strategy Notes & Internal Data Sync",
+              title: "Field notes & activity history",
               icon: Icons.lock_outline_rounded,
               c: c,
               content: Column(
@@ -876,20 +968,20 @@ class _VoterProfileScreenState extends State<VoterProfileScreen> {
                         ),
                       ),
                       Text(
-                        "Auto-saves to Dossier",
-                        style: TextStyle(fontSize: 10, color: c.textMuted),
+                        "Save to profile",
+                                          style: TextStyle(fontSize: 10, color: c.textMuted),
                       ),
                     ],
                   ),
                   const SizedBox(height: 8),
-
-                  // Dynamic Inline Notes Text Area
+              for (final note in (_detail['notes'] as List? ?? []).whereType<Map>())
+                _infoRow(note['authorName'].toString(), note['text'].toString(), c),
                   TextField(
                     controller: _notesController,
                     maxLines: 3,
                     style: TextStyle(fontSize: 12.5, color: c.textPrimary),
                     decoration: InputDecoration(
-                      hintText: "Enter real-time field notes, voter inclinations, or commitments...",
+                      hintText: "Enter a field note...",
                       hintStyle: TextStyle(fontSize: 11.5, color: c.textMuted),
                       filled: true,
                       fillColor: isDark ? const Color(0xFF1E1E24) : const Color(0xFFF8F7FF),
@@ -903,10 +995,6 @@ class _VoterProfileScreenState extends State<VoterProfileScreen> {
                         borderSide: BorderSide(color: c.borderColor),
                       ),
                     ),
-                    onChanged: (val) {
-                      _voter = _voter.copyWith(strategyNotes: val);
-                      widget.onVoterUpdated?.call(_voter);
-                    },
                   ),
                   const SizedBox(height: 12),
 
@@ -920,7 +1008,7 @@ class _VoterProfileScreenState extends State<VoterProfileScreen> {
                           Icon(Icons.sync_alt_rounded, size: 16, color: c.primary),
                           const SizedBox(width: 6),
                           Text(
-                            "INTERNAL ORGANIZATIONAL METRICS",
+                            "TURNOUT & VISIT HISTORY",
                             style: TextStyle(
                               fontSize: 10.5,
                               fontWeight: FontWeight.w900,
@@ -939,74 +1027,34 @@ class _VoterProfileScreenState extends State<VoterProfileScreen> {
                               child: CircularProgressIndicator(strokeWidth: 2, color: c.primary),
                             ),
                             const SizedBox(width: 6),
-                            Text("Syncing...", style: TextStyle(fontSize: 10, color: c.primary)),
+                            Text("Saving…", style: TextStyle(fontSize: 10, color: c.primary)),
                           ],
                         ),
                     ],
                   ),
                   const SizedBox(height: 10),
 
-                  // Custom Field: Cadre Influence
-                  Text("Cadre Influence Priority:", style: TextStyle(fontSize: 11, color: c.textSecondary)),
-                  const SizedBox(height: 6),
-                  Row(
-                    children: ["High Impact", "Key Influencer", "Core Supporter", "Swing"].map((tag) {
-                      final isSel = _cadreInfluence == tag;
-                      return Padding(
-                        padding: const EdgeInsets.only(right: 6),
-                        child: ChoiceChip(
-                          label: Text(tag),
-                          selected: isSel,
-                          selectedColor: c.primary,
-                          backgroundColor: isDark ? const Color(0xFF1E1E24) : const Color(0xFFF1EEFF),
-                          labelStyle: TextStyle(
-                            fontSize: 10,
-                            fontWeight: isSel ? FontWeight.bold : FontWeight.w500,
-                            color: isSel ? Colors.white : c.textSecondary,
-                          ),
-                          onSelected: (val) {
-                            if (val) {
-                              setState(() => _cadreInfluence = tag);
-                              _syncInternalOrgMetrics();
-                            }
-                          },
-                        ),
-                      );
-                    }).toList(),
-                  ),
+                  Text("Tags", style: TextStyle(fontSize: 11, color: c.textSecondary)),
+                  if (_voter.tags.isEmpty)
+                    Text("No tags recorded", style: TextStyle(color: c.textMuted)),
                   const SizedBox(height: 10),
 
-                  // Custom Field: Organization Metric Code
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _orgMetricController,
-                          style: TextStyle(fontSize: 11.5, fontFamily: 'monospace', color: c.textPrimary),
-                          decoration: InputDecoration(
-                            labelText: "Constituency Internal Code",
-                            labelStyle: TextStyle(fontSize: 11, color: c.textSecondary),
-                            filled: true,
-                            fillColor: isDark ? const Color(0xFF1E1E24) : const Color(0xFFF8F7FF),
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      ElevatedButton.icon(
-                        onPressed: _syncInternalOrgMetrics,
-                        icon: const Icon(Icons.cloud_upload_rounded, size: 14, color: Colors.white),
-                        label: const Text("Sync DB", style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: c.primary,
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                        ),
-                      ),
-                    ],
+                  if (_voter.votingAuditTrail.isNotEmpty)
+                    for (final event in _voter.votingAuditTrail)
+                      _infoRow(event['action'] ?? 'Turnout',
+                          [event['actor'], event['timestamp']].join(' • '), c),
+                  if (_voter.votingAuditTrail.isEmpty)
+                    _infoRow("Turnout history", "No changes recorded", c),
+                  for (final visit in (_detail['officeVisits'] as List? ?? []).whereType<Map>())
+                    _infoRow(visit['date'].toString(), visit['description'].toString(), c),
+                  if (_detail['lastOfficeVisitAt'] != null)
+                    _infoRow("Last office visit", _detail['lastOfficeVisitAt'].toString(), c),
+                  ElevatedButton.icon(
+                    onPressed: _isSyncingDb ? null : _syncInternalOrgMetrics,
+                    icon: const Icon(Icons.cloud_upload_rounded, size: 14, color: Colors.white),
+                    label: const Text("Save note", style: TextStyle(color: Colors.white, fontSize: 11)),
+                    style: ElevatedButton.styleFrom(backgroundColor: c.primary),
                   ),
-
                   const SizedBox(height: 14),
                   Wrap(
                     spacing: 6,
@@ -1098,15 +1146,13 @@ class _VoterProfileScreenState extends State<VoterProfileScreen> {
                             color: _isStarBookmarked ? const Color(0xFFF59E0B) : c.textMuted,
                             size: 24,
                           ),
-                          onPressed: () {
-                            setState(() => _isStarBookmarked = !_isStarBookmarked);
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(_isStarBookmarked ? "Voter added to VIP priority list." : "Voter removed from VIP priority."),
-                                duration: const Duration(seconds: 1),
-                              ),
-                            );
-                          },
+                onPressed: () async {
+                  final enabled = !_isStarBookmarked;
+                  if (!await _confirm(() => PortalRepositoryRegistry.instance.voters.updateVoterProfile(
+                    _voter.id, {'isFavourite': enabled},
+                  ))) return;
+                  setState(() => _isStarBookmarked = enabled);
+                },
                         ),
                       ],
                     ),
@@ -1201,15 +1247,15 @@ class _VoterProfileScreenState extends State<VoterProfileScreen> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(
-                        color: _voter.isVoted ? const Color(0xFF10B981).withOpacity(0.15) : const Color(0xFFF59E0B).withOpacity(0.15),
+                        color: _voter.hasVoted ? const Color(0xFF10B981).withOpacity(0.15) : const Color(0xFFF59E0B).withOpacity(0.15),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
-                        _voter.isVoted ? "VOTED ON POLL DAY" : "PENDING POLL DAY",
+                        _voter.hasVoted ? "VOTED ON POLL DAY" : "NOT MARKED VOTED",
                         style: TextStyle(
                           fontSize: 8.5,
                           fontWeight: FontWeight.bold,
-                          color: _voter.isVoted ? const Color(0xFF10B981) : const Color(0xFFD97706),
+                          color: _voter.hasVoted ? const Color(0xFF10B981) : const Color(0xFFD97706),
                         ),
                       ),
                     ),
@@ -1217,7 +1263,7 @@ class _VoterProfileScreenState extends State<VoterProfileScreen> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  "Navbharat High School, Room 1, Kothrud Depot Road, Pune - 411038",
+                    _pollingAddress.isEmpty ? "Not Available" : _pollingAddress,
                   style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: c.textPrimary),
                 ),
               ],
@@ -1272,11 +1318,7 @@ class _VoterProfileScreenState extends State<VoterProfileScreen> {
                 icon: Icons.call_rounded,
                 label: "Call",
                 color: const Color(0xFF10B981),
-                onTap: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text("Calling ${_voter.name} (+91 ${_voter.mobile})...")),
-                  );
-                },
+                onTap: () => _openExternal(Uri(scheme: 'tel', path: _voter.mobile)),
               ),
             ),
             const SizedBox(width: 8),
@@ -1285,11 +1327,7 @@ class _VoterProfileScreenState extends State<VoterProfileScreen> {
                 icon: Icons.chat_rounded,
                 label: "WhatsApp",
                 color: const Color(0xFF22C55E),
-                onTap: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text("Opening WhatsApp message to ${_voter.name}...")),
-                  );
-                },
+                onTap: _confirmWhatsApp,
               ),
             ),
             const SizedBox(width: 8),
@@ -1318,7 +1356,7 @@ class _VoterProfileScreenState extends State<VoterProfileScreen> {
             Expanded(
               child: _quickActionButton(
                 icon: _voter.hasVoted ? Icons.check_circle_rounded : Icons.how_to_vote_rounded,
-                label: _voter.hasVoted ? "Voted (Revert)" : "Mark Voted",
+              label: _savingTurnout ? "Saving…" : _voter.hasVoted ? "Voted (Revert)" : "Mark Voted",
                 color: _voter.hasVoted ? const Color(0xFF10B981) : const Color(0xFFF59E0B),
                 onTap: () => _toggleTurnoutStatus(c),
               ),
@@ -1339,7 +1377,7 @@ class _VoterProfileScreenState extends State<VoterProfileScreen> {
           width: double.infinity,
           child: _quickActionButton(
             icon: Icons.note_alt_outlined,
-            label: "Strategy Notes",
+            label: "Field note",
             color: Colors.purple,
             onTap: _editStrategyNotes,
           ),
@@ -1349,9 +1387,7 @@ class _VoterProfileScreenState extends State<VoterProfileScreen> {
   }
 
   void _openVoiceAutoFillSheet(CandidateColors c) {
-    final transcriptCtrl = TextEditingController(
-      text: "Mobile 98221 44001, strong supporter, water supply issue in lane, availing PM Awas Yojana",
-    );
+    final transcriptCtrl = TextEditingController();
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -1399,35 +1435,27 @@ class _VoterProfileScreenState extends State<VoterProfileScreen> {
             ),
             const SizedBox(height: 12),
             ElevatedButton.icon(
-              onPressed: () {
+              onPressed: () async {
                 final text = transcriptCtrl.text.trim();
-                final lower = text.toLowerCase();
-                final phoneMatch = RegExp(r'[6-9](?:[\s-]?\d){9}').firstMatch(text);
-                final phone = phoneMatch?.group(0)?.replaceAll(RegExp(r'\D'), '');
-                VoterSentiment nextSent = _voter.sentiment;
-                if (lower.contains('strong supporter') || lower.contains('kattar')) {
-                  nextSent = VoterSentiment.strongSupporter;
-                } else if (lower.contains('opponent') || lower.contains('virodhi')) {
-                  nextSent = VoterSentiment.strongOpposition;
-                }
+                if (text.isEmpty) return;
+                if (!await _confirm(() => PortalRepositoryRegistry.instance.voters.recordProfileSurvey(_voter.id, text))) return;
+                if (!mounted || !ctx.mounted) return;
                 setState(() {
                   _voter = _voter.copyWith(
-                    mobile: (phone != null && phone.length == 10) ? phone : _voter.mobile,
-                    sentiment: nextSent,
+                    isSurveyed: true,
                     surveyorNotes: text,
                   );
                 });
                 widget.onVoterUpdated?.call(_voter);
                 Navigator.pop(ctx);
+                await _loadProfile();
+                if (!mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    backgroundColor: Color(0xFF10B981),
-                    content: Text("✓ Voice Auto-Fill applied & saved to profile."),
-                  ),
+                  const SnackBar(content: Text("Survey recorded.")),
                 );
               },
               icon: const Icon(Icons.auto_awesome_rounded, color: Colors.white, size: 17),
-              label: const Text("Apply & Save to Profile", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+              label: const Text("Record survey feedback", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF10B981),
                 padding: const EdgeInsets.symmetric(vertical: 12),
@@ -1531,7 +1559,7 @@ class _VoterProfileScreenState extends State<VoterProfileScreen> {
           const SizedBox(width: 12),
           Flexible(
             child: Text(
-              value,
+              value.trim().isEmpty ? "Not Available" : value,
               textAlign: TextAlign.end,
               style: TextStyle(
                 fontSize: 12,
@@ -1546,92 +1574,5 @@ class _VoterProfileScreenState extends State<VoterProfileScreen> {
     );
   }
 
-  Widget _buildWelfareSchemeCard(WelfareSchemeItem ws, CandidateColors c) {
-    return Container(
-      margin: const EdgeInsets.symmetric(vertical: 4),
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: const Color(0xFF10B981).withOpacity(0.08),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(0xFF10B981).withOpacity(0.2)),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.verified_rounded, size: 20, color: Color(0xFF10B981)),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(ws.schemeName, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: c.textPrimary)),
-                Text(ws.schemeNameMr, style: TextStyle(fontSize: 11, color: c.textSecondary)),
-                Text(ws.benefitDetails, style: const TextStyle(fontSize: 10, color: Color(0xFF10B981))),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 
-  Widget _buildGrievanceRow(CivicGrievanceItem g, CandidateColors c) {
-    return Container(
-      margin: const EdgeInsets.symmetric(vertical: 4),
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: c.scaffoldBg,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: c.cardBorder),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.report_problem_outlined, size: 18, color: Color(0xFFEF4444)),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(g.title, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: c.textPrimary)),
-                Text("${g.category} • Reported: ${g.reportedDate}", style: TextStyle(fontSize: 10, color: c.textMuted)),
-              ],
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF59E0B).withOpacity(0.12),
-              borderRadius: BorderRadius.circular(4),
-            ),
-            child: Text(g.status, style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Color(0xFFD97706))),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildOutreachRow(CampaignOutreachItem o, CandidateColors c) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        children: [
-          Icon(
-            o.channel == "WhatsApp" ? Icons.chat_rounded : Icons.record_voice_over_rounded,
-            size: 16,
-            color: o.channel == "WhatsApp" ? const Color(0xFF22C55E) : const Color(0xFF6366F1),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(o.title, style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: c.textPrimary)),
-                Text("${o.channel} • ${o.date}", style: TextStyle(fontSize: 10, color: c.textMuted)),
-              ],
-            ),
-          ),
-          Text(o.status, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Color(0xFF10B981))),
-        ],
-      ),
-    );
-  }
 }

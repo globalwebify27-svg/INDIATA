@@ -123,7 +123,7 @@ export const SEED_CAMPAIGNS: CampaignRecord[] = [
     scheduledTime: "2024-04-16 06:00 PM",
     createdDate: "2024-04-15",
     messageTemplate:
-      "Your vote shapes Pune's future! Check your polling center online at Indata Portal or contact our helpline at 1800-INDATA.",
+      "Your vote shapes Pune's future! Check your polling center online at INDIATA Portal or contact our helpline at 1800-INDIATA.",
     estimatedCostCredits: 8200,
   },
   {
@@ -233,7 +233,7 @@ export const SEED_TEMPLATES: TemplateItem[] = [
     channel: "SMS",
     status: "APPROVED",
     content:
-      "Voting has begun! Cast your vote at Booth #{Booth Number}. Free transport helpline: 1800-INDATA.",
+      "Voting has begun! Cast your vote at Booth #{Booth Number}. Free transport helpline: 1800-INDIATA.",
     variables: ["{Booth Number}"],
   },
   {

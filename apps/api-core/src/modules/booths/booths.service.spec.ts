@@ -172,8 +172,8 @@ describe("BoothsService", () => {
 
       expect(result.booths).toHaveLength(1);
       expect(result.booths[0]!.boothNumber).toBe("101");
-      expect(result.booths[0]!.grade).toBeDefined();
-      expect(result.booths[0]!.score).toBeDefined();
+      expect(result.booths[0]).toEqual(expect.objectContaining({ grade: expect.any(String) }));
+      expect(result.booths[0]).toEqual(expect.objectContaining({ score: expect.any(Number) }));
       expect(result.meta.totalRecords).toBe(1);
     });
   });
@@ -334,6 +334,7 @@ describe("BoothsService", () => {
 
   describe("updateKaryakarta", () => {
     it("should update status to INACTIVE and persist serial range & extra permissions", async () => {
+      prisma.pollingBooth.count.mockResolvedValue(2);
       prisma.user.findFirst.mockResolvedValue({
         id: "k-01",
         name: "Ramesh Jadhav",

@@ -17,6 +17,7 @@ import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { Roles } from "../../common/decorators/roles.decorator";
 import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
 import {
+  VoterNoteSchema,
   AuthenticatedUser,
   UserRole,
   VoterQueryDto,
@@ -176,6 +177,17 @@ export class VotersController {
   /**
    * Update arbitrary voter demographic or operational attributes.
    */
+  @Post(":id/notes")
+  @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN, UserRole.KARYAKARTA)
+  addNote(
+    @Param("id") id: string,
+    @Body(new ZodValidationPipe(VoterNoteSchema)) dto: { text: string },
+    @CurrentUser() user: AuthenticatedUser,
+    @TenantId() tenantId: string,
+  ) {
+    return this.votersService.addNote(id, dto.text, user, tenantId);
+  }
+
   @Patch(":id")
   @HttpCode(HttpStatus.OK)
   @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN)

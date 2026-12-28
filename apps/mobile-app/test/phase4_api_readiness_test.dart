@@ -152,7 +152,14 @@ void main() {
       await polling.sendLowCrowdAlert(voterIds: ['v-01'], flowType: 'ONE_ON_ONE');
 
       final ops = OperationsRepository(client);
-      await ops.createManualContact(name: 'Suresh', phone: '+91 98221 00001', boothNumber: '101');
+      await ops.createManualContact(
+        name: 'Suresh',
+        phone: '+91 98221 00001',
+        boothNumber: '101',
+        familyName: 'Patil',
+        linkedEpicId: ' abc100 ',
+        notes: 'Follow up',
+      );
       await ops.acknowledgeNotification('rcpt-99');
 
       expect(recorded[0].path, '/api/v1/auth/karyakarta/activate');
@@ -164,9 +171,13 @@ void main() {
       expect(recorded[2].path, '/api/v1/voters/v-01/kutumb-pramukh');
       expect(recorded[2].body?['kutumbPramukhSource'], 'MANUAL');
       expect(recorded[3].path, '/api/v1/voters/v-01/turnout');
+      expect(recorded[3].body, {'isVoted': true});
       expect(recorded[4].path, '/api/v1/polling/low-crowd-alert');
       expect(recorded[4].body?['flowType'], 'ONE_ON_ONE');
       expect(recorded[5].path, '/api/v1/phone-book');
+      expect(recorded[5].body?['familyName'], 'Patil');
+      expect(recorded[5].body?['linkedEpicId'], 'ABC100');
+      expect(recorded[5].body?['notes'], 'Follow up');
       expect(recorded[6].method, 'PATCH');
       expect(recorded[6].path, '/api/v1/karyakarta-notifications/receipts/rcpt-99/acknowledge');
     });

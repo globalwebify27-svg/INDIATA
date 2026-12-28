@@ -114,6 +114,7 @@ export function normalizeIssueCategory(raw?: string | null): IssueCategory {
 }
 
 export interface VoterRecord {
+  profileData?: import("@/lib/voter-profile-data").ProfileData;
   id: string;
   epicId: string;
   serialNumber?: number;

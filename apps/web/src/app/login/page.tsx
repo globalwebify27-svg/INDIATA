@@ -279,7 +279,7 @@ export default function CentralLoginPage() {
               id: authData.user.id || "KAR-01",
               name: authData.user.name || "Karyakarta",
               phone: authData.user.phone || cleanPhone || "",
-              email: authData.user.email || `${cleanPhone}@indata-election.in`,
+              email: authData.user.email || `${cleanPhone}@indiata-election.in`,
               organizationId: authData.user.organizationId || "org-kasba-peth-2026",
               candidateName: "Anand Shinde",
               constituencyName: authData.constituencyName || "215 - Kasba Peth Assembly",

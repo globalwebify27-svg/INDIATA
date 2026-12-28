@@ -58,7 +58,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
       id: "tier_election_ai",
       name: "Election Mode + AI",
       tag: "WAR ROOM ELITE • ACTIVE",
-      description: "Full election command suite powered by Indiata AI voice cloned calls & swing modeling.",
+      description: "Full election command suite powered by INDIATA AI voice cloned calls & swing modeling.",
       features: [
         "All Election Mode features included",
         "Outbound AI Marathi / Hindi Voice Cloned IVR Calls",
@@ -469,7 +469,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
                           backgroundColor: widget.c.primary,
-                          content: Text("Opening Indiata Store (${item.storeUrl}). Link copied to clipboard."),
+                          content: Text("Opening INDIATA Store (${item.storeUrl}). Link copied to clipboard."),
                         ),
                       );
                     },

@@ -182,10 +182,14 @@ export const CreateVoterDtoSchema = z.object({
 
 export type CreateVoterDto = z.infer<typeof CreateVoterDtoSchema>;
 
+export const VoterNoteSchema = z.object({ text: z.string().trim().min(1).max(4000) });
+
 export const UpdateVoterDtoSchema = CreateVoterDtoSchema.partial().extend({
   photoUrl: assetUrlSchema.nullable().optional(),
   coverImage: z.union([assetUrlSchema, z.string().max(255).regex(/^(?:linear|radial)-gradient\([#\w\s%,.()-]+\)$/)]).nullable().optional(),
   colorCode: z.string().max(40).optional(),
+  tagsJson: z.array(z.string().trim().min(1).max(100)).max(100).optional(),
+  quickFlagsJson: z.object({ verified: z.boolean(), heart: z.boolean() }).optional(),
   newAddress: z.string().trim().max(500).optional(),
 });
 export type UpdateVoterDto = z.infer<typeof UpdateVoterDtoSchema>;
@@ -198,8 +202,9 @@ export type UpdateVoterClassificationDto = z.infer<typeof UpdateVoterClassificat
 
 export const UpdateVoterTurnoutDtoSchema = z.object({
   isVoted: z.boolean(),
-  votedAt: z.string().optional(),
-  votedBy: z.string().optional(),
+  votedAt: z.string().trim().min(1).max(50).optional(),
+  votedBy: z.string().max(100).optional(),
+  reason: z.string().trim().max(255).optional(),
 });
 export type UpdateVoterTurnoutDto = z.infer<typeof UpdateVoterTurnoutDtoSchema>;
 

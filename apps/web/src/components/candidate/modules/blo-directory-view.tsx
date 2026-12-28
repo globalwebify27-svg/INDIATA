@@ -5,6 +5,7 @@ import React, { useState, useEffect } from "react";
 import { Search, Phone, Plus, X } from "lucide-react";
 import { useToast } from "@/context/toast-context";
 import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";
+import { useBoothDirectory } from "./booth-picker";
 import { apiFetch } from "@/lib/api-client";
 
 export interface BloOfficer {
@@ -20,16 +21,6 @@ export interface BloOfficer {
   lastVerifiedDate: string;
 }
 
-export const CONSTITUENCY_BOOTHS = [
-  { boothNumber: 101, name: "Navbharat High School, Room 1" },
-  { boothNumber: 102, name: "Navbharat High School, Room 2" },
-  { boothNumber: 103, name: "Dr. Babasaheb Ambedkar Samaj Mandir" },
-  { boothNumber: 104, name: "Pune Municipal Primary School No. 18" },
-  { boothNumber: 105, name: "Abasaheb Garware College, Hall B" },
-  { boothNumber: 106, name: "Modern High School, Wing A" },
-  { boothNumber: 107, name: "Ferguson Junior College Library" },
-  { boothNumber: 108, name: "Gokhale Memorial Community Hall" },
-];
 
 export const SEED_BLOS: BloOfficer[] = [
   {
@@ -169,17 +160,10 @@ export function BloDirectoryView() {
   const [phone, setPhone] = useState("");
   const [designation, setDesignation] = useState("Primary School Teacher");
   const [department, setDepartment] = useState("School Education Department");
-  const [boothNumber, setBoothNumber] = useState<number>(101);
-  const [pollingStation, setPollingStation] = useState("Navbharat High School, Room 1");
-
-  // Sync polling station when booth number changes in dropdown
-  const handleBoothChange = (newBooth: number) => {
-    setBoothNumber(newBooth);
-    const matched = CONSTITUENCY_BOOTHS.find((b) => b.boothNumber === newBooth);
-    if (matched) {
-      setPollingStation(matched.name);
-    }
-  };
+  const { booths, matches, search } = useBoothDirectory();
+  const [boothNumber, setBoothNumber] = useState("");
+  const station = booths.find((b) => b.boothNumber === boothNumber);
+  const pollingStation = station?.boothName || station?.pollingCentre || "";
 
   const filteredBlos = blos.filter((blo) => {
     const matchesSearch =
@@ -193,14 +177,19 @@ export function BloDirectoryView() {
     return matchesSearch && matchesStatus;
   });
 
-  const handleRegisterBlo = (e: React.FormEvent) => {
+  const handleRegisterBlo = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !phone.trim()) return;
+    if (!name.trim() || !phone.trim() || !station) return;
     if (!IS_DEV_PREVIEW) {
-      showToast("warning", ui("BLO Registration Unavailable"), ui("The live directory does not support saving all fields on this form."));
-      return;
+      try {
+        await apiFetch(`/booths/blo/${encodeURIComponent(boothNumber)}`, {
+          method: "PATCH", body: JSON.stringify({ bloName: name.trim(), bloPhone: phone.trim() }),
+        });
+      } catch (error) {
+        showToast("error", "Unable to register BLO", error instanceof Error ? error.message : "Please try again.");
+        return;
+      }
     }
-
     const newRecord: BloOfficer = {
       id: `blo-${Date.now().toString().slice(-4)}`,
       name: name.trim(),
@@ -209,20 +198,24 @@ export function BloDirectoryView() {
       department: department.trim() || "State Administration",
       boothNumber,
       pollingStation: pollingStation.trim(),
-      constituency: "34 - Pune",
+      constituency: "—",
       status: "ACTIVE",
       lastVerifiedDate: "Today",
     };
 
-    setBlos([newRecord, ...blos]);
+    if (IS_DEV_PREVIEW) {
+      setBlos([newRecord, ...blos.filter((row) => String(row.boothNumber) !== boothNumber)]);
+    } else {
+      const response = await apiFetch<BloOfficer[]>("/booths/blo/directory");
+      setBlos(response.data);
+    }
     setShowModal(false);
     showToast("success", ui("BLO Registered"), ui("BLO record for") + " " + String(name) + " " + ui("(Booth #") + String(boothNumber) + ui(") registered."));
     setName("");
     setPhone("");
     setDesignation("Primary School Teacher");
     setDepartment("School Education Department");
-    setBoothNumber(101);
-    setPollingStation("Navbharat High School, Room 1");
+    setBoothNumber("");
   };
 
   const handleCallBlo = (officerName: string, officerPhone: string) => {
@@ -399,14 +392,16 @@ export function BloDirectoryView() {
                   <label className="block font-semibold text-slate-700 mb-1">
                     {ui("Assigned Booth Number")}
                   </label>
-                  <select
+                  {search}
+                  <select required
                     value={boothNumber}
-                    onChange={(e) => handleBoothChange(parseInt(e.target.value, 10))}
+                    onChange={(e) => setBoothNumber(e.target.value)}
                     className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-medium focus:ring-2 focus:ring-blue-500 text-slate-800 cursor-pointer"
                   >
-                    {CONSTITUENCY_BOOTHS.map((b) => (
+                    <option value="">Select a booth</option>
+                    {matches.map((b) => (
                       <option key={b.boothNumber} value={b.boothNumber}>
-                        {ui("Booth #")}{b.boothNumber}
+                        #{b.boothNumber} · {b.boothName} · {b.actualRegisteredVoters} voters
                       </option>
                     ))}
                   </select>
@@ -444,7 +439,7 @@ export function BloDirectoryView() {
                 <input
                   type="text"
                   value={pollingStation}
-                  onChange={(e) => setPollingStation(e.target.value)}
+                  readOnly
                   className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 text-slate-800"
                 />
               </div>

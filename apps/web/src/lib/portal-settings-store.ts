@@ -222,10 +222,10 @@ export const DEFAULT_PORTAL_SETTINGS: PortalProfileSettings = {
   primaryWhatsAppPhone: "+91 98220 99000",
   isPhoneVerified: true,
   supportHelplinePhone: "+91 98230 99887",
-  officialEmail: "vikram.patil@indata-election.in",
+  officialEmail: "vikram.patil@indiata-election.in",
   headOfficeAddress: "Shivaji Nagar, Kasba Peth Campaign Office, Pune 411005",
-  facebookUrl: "https://facebook.com/vikrampatilindata",
-  instagramUrl: "https://instagram.com/vikrampatilindata",
+  facebookUrl: "https://facebook.com/vikrampatilindiata",
+  instagramUrl: "https://instagram.com/vikrampatilindiata",
 
   electionType: "Lok Sabha General Elections",
   electionSubPart: "Maharashtra Parliamentary",
@@ -247,7 +247,7 @@ export const DEFAULT_PORTAL_SETTINGS: PortalProfileSettings = {
     slipWidthMm: 58,
     slipHeightAuto: true,
     slipHeightMm: 115,
-    slipUrl: "https://indata.app/slip",
+    slipUrl: "https://indiata.app/slip",
     showOuterBorder: true,
     borderWidthPx: 1,
     borderStyle: "dashed",
@@ -269,7 +269,7 @@ export const DEFAULT_PORTAL_SETTINGS: PortalProfileSettings = {
   },
   smsSettings: {
     dltEntityId: "110716894021908",
-    senderId: "INDATA",
+    senderId: process.env.NEXT_PUBLIC_SMS_SENDER_ID || "INDATA",
     unicodeEnabled: true,
     dndFilterEnabled: true,
   },
@@ -282,7 +282,7 @@ export const DEFAULT_PORTAL_SETTINGS: PortalProfileSettings = {
   },
 
   mobileApkConfig: {
-    applicationName: "INDATA Karyakarta",
+    applicationName: "INDIATA Karyakarta",
     theme: "Blue",
     accountType: "SALE",
     electionProject: "Maharashtra Election",

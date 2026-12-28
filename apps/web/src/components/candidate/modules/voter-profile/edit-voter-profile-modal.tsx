@@ -106,7 +106,7 @@ interface EditVoterProfileModalProps {
   employmentStatus: string;
   incomeTier: string;
   welfareSchemes: string[];
-  onSave: (payload: EditVoterSectionPayload) => void;
+  onSave: (payload: EditVoterSectionPayload) => Promise<boolean>;
 }
 
 export function EditVoterProfileModal({
@@ -139,29 +139,29 @@ export function EditVoterProfileModal({
   // Shared / section-specific form states (initialized strictly on open)
   const [fullName, setFullName] = useState(voter.fullName || "");
   const [relativeName, setRelativeName] = useState(voter.relativeName || "");
-  const [age, setAge] = useState(String(voter.age || 35));
-  const [gender, setGender] = useState<"MALE" | "FEMALE" | "OTHER">(voter.gender || "MALE");
-  const [bloodGroup, setBloodGroup] = useState(voter.bloodGroup || "A+");
-  const [dob, setDob] = useState(voter.dob || "2003-03-11");
-  const [mobile, setMobile] = useState(voter.mobile || "+91 97654 32110");
-  const [altPhone, setAltPhone] = useState(alternateContact || "+91 94220 88123");
-  const [email, setEmail] = useState(voter.email || "rajesh.verma@example.com");
-  const [qualification, setQualification] = useState(voter.qualification || "Graduate");
-  const [caste, setCaste] = useState(voter.caste || "Maratha");
+  const [age, setAge] = useState(String(voter.age || ""));
+  const [gender, setGender] = useState<"MALE" | "FEMALE" | "OTHER">(voter.gender || "OTHER");
+  const [bloodGroup, setBloodGroup] = useState(voter.bloodGroup || "");
+  const [dob, setDob] = useState(voter.dob || "");
+  const [mobile, setMobile] = useState(voter.mobile || "");
+  const [altPhone, setAltPhone] = useState(alternateContact || "");
+  const [email, setEmail] = useState(voter.email || "");
+  const [qualification, setQualification] = useState(voter.qualification || "");
+  const [caste, setCaste] = useState(voter.caste || "");
 
   // Roll & address states
   const [epicNumber, setEpicNumber] = useState(voter.epicNumber || "");
-  const [partNo, setPartNo] = useState(String(voter.partNo || 325));
-  const [serialNo, setSerialNo] = useState(String(voter.serialNo || 1));
-  const [houseNo, setHouseNo] = useState(voter.houseNo || "Flat 402");
-  const [prabhaag, setPrabhaag] = useState(voter.prabhaag || "Prabhaag 12");
-  const [assemblySegment, setAssemblySegment] = useState(voter.assemblySegment || "215 - Kasba Peth");
+  const [partNo, setPartNo] = useState(String(voter.partNo || ""));
+  const [serialNo, setSerialNo] = useState(String(voter.serialNo || ""));
+  const [houseNo, setHouseNo] = useState(voter.houseNo || "");
+  const [prabhaag, setPrabhaag] = useState(voter.prabhaag || "");
+  const [assemblySegment, setAssemblySegment] = useState(voter.assemblySegment || "");
   const [address, setAddress] = useState(voter.address || "");
 
   // Occupation & welfare states
-  const [occupation, setOccupation] = useState(voter.occupation || "Business");
-  const [empStatus, setEmpStatus] = useState(employmentStatus || "Self-Employed / Business Owner");
-  const [estIncomeTier, setEstIncomeTier] = useState(incomeTier || "Middle Income Tier (MIG)");
+  const [occupation, setOccupation] = useState(voter.occupation || "");
+  const [empStatus, setEmpStatus] = useState(employmentStatus || "");
+  const [estIncomeTier, setEstIncomeTier] = useState(incomeTier || "");
   const [selectedSchemes, setSelectedSchemes] = useState<string[]>(welfareSchemes || []);
 
   useEffect(() => {
@@ -171,27 +171,27 @@ export function EditVoterProfileModal({
     setHeroCoverImage(coverImage || voter.coverImage || "");
     setFullName(voter.fullName || "");
     setRelativeName(voter.relativeName || "");
-    setAge(String(voter.age || 35));
-    setGender(voter.gender || "MALE");
-    setBloodGroup(voter.bloodGroup || "A+");
-    setDob(voter.dob || "2003-03-11");
-    setMobile(voter.mobile || "+91 97654 32110");
-    setAltPhone(alternateContact || voter.alternatePhone || "+91 94220 88123");
-    setEmail(voter.email || "rajesh.verma@example.com");
-    setQualification(voter.qualification || qualificationOptions[0] || "Graduate");
-    setCaste(voter.caste || casteOptions[0] || "Maratha");
+    setAge(String(voter.age || ""));
+    setGender(voter.gender || "OTHER");
+    setBloodGroup(voter.bloodGroup || "");
+    setDob(voter.dob || "");
+    setMobile(voter.mobile || "");
+    setAltPhone(alternateContact || voter.alternatePhone || "");
+    setEmail(voter.email || "");
+    setQualification(voter.qualification || "");
+    setCaste(voter.caste || "");
 
     setEpicNumber(voter.epicNumber || "");
-    setPartNo(String(voter.partNo || 325));
-    setSerialNo(String(voter.serialNo || 1));
-    setHouseNo(voter.houseNo || "Flat 402");
-    setPrabhaag(voter.prabhaag || "Prabhaag 12");
-    setAssemblySegment(voter.assemblySegment || "215 - Kasba Peth");
+    setPartNo(String(voter.partNo || ""));
+    setSerialNo(String(voter.serialNo || ""));
+    setHouseNo(voter.houseNo || "");
+    setPrabhaag(voter.prabhaag || "");
+    setAssemblySegment(voter.assemblySegment || "");
     setAddress(voter.address || "");
 
-    setOccupation(voter.occupation || occupationOptions[0] || "Business");
-    setEmpStatus(employmentStatus || employmentOptions[0] || "Self-Employed / Business Owner");
-    setEstIncomeTier(incomeTier || incomeOptions[0] || "Middle Income Tier (MIG)");
+    setOccupation(voter.occupation || "");
+    setEmpStatus(employmentStatus || "");
+    setEstIncomeTier(incomeTier || "");
     setSelectedSchemes(welfareSchemes || voter.schemeBeneficiary || []);
     // Only reset modal form fields when opening or changing active voter/section
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -261,14 +261,14 @@ export function EditVoterProfileModal({
     );
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (images.busy) return;
     if ([heroPhotoUrl, heroCoverImage].some(value => /^\s*(data|blob):/i.test(value))) { setImageError("Please upload an image or enter its HTTPS URL."); return; }
-    const parsedAge = Math.max(18, Math.min(120, Number(age) || voter.age || 35));
+    const parsedAge = Number(age);
 
     if (section === "hero_profile") {
-      onSave({
+      if (!await onSave({
         section: "hero_profile",
         values: {
           photoUrl: heroPhotoUrl.trim() || undefined,
@@ -278,29 +278,29 @@ export function EditVoterProfileModal({
           gender,
           mobile: mobile.trim(),
         },
-      });
+      })) return;
     } else if (section === "roll_details") {
-      onSave({
+      if (!await onSave({
         section: "roll_details",
         values: {
           fullName: fullName.trim() || voter.fullName,
           epicNumber: epicNumber.trim() || voter.epicNumber,
-          partNo: Math.max(1, Number(partNo) || voter.partNo || 1),
-          serialNo: Math.max(1, Number(serialNo) || voter.serialNo || 1),
+          partNo: Number(partNo),
+          serialNo: Number(serialNo),
           houseNo: houseNo.trim(),
           prabhaag: prabhaag.trim(),
           assemblySegment: assemblySegment.trim(),
           address: address.trim(),
         },
-      });
+      })) return;
     } else if (section === "personal_info") {
-      onSave({
+      if (!await onSave({
         section: "personal_info",
         values: {
           fullName: fullName.trim() || voter.fullName,
           relativeName: relativeName.trim() || voter.relativeName,
           gender,
-          bloodGroup: bloodGroup.trim() || "A+",
+          bloodGroup: bloodGroup.trim(),
           dob: dob.trim() || voter.dob,
           age: parsedAge,
           mobile: mobile.trim(),
@@ -309,9 +309,9 @@ export function EditVoterProfileModal({
           qualification: qualification.trim(),
           caste: caste.trim(),
         },
-      });
+      })) return;
     } else {
-      onSave({
+      if (!await onSave({
         section: "occupation_welfare",
         values: {
           occupation: occupation.trim(),
@@ -319,7 +319,7 @@ export function EditVoterProfileModal({
           incomeTier: estIncomeTier.trim(),
           welfareSchemes: selectedSchemes,
         },
-      });
+      })) return;
     }
 
     onClose();

@@ -105,14 +105,14 @@ export interface VoterUpdateRequest {
 }
 
 // ============================================================================
-// SEED DATA (Exact match to Indata Candidate Platform)
+// SEED DATA (Exact match to INDIATA Candidate Platform)
 // ============================================================================
 
 export const SEED_PORTAL_USERS: PortalUser[] = [
   {
     id: "usr-01",
     name: "Adv. Vikram Patil",
-    email: "vikram.patil@indata-election.in",
+    email: "vikram.patil@indiata-election.in",
     phone: "+91 98220 99000",
     role: "CANDIDATE_ADMIN",
     status: "ACTIVE",
@@ -124,7 +124,7 @@ export const SEED_PORTAL_USERS: PortalUser[] = [
   {
     id: "usr-02",
     name: "Dr. Sameer Deshpande",
-    email: "sameer.d@indata-election.in",
+    email: "sameer.d@indiata-election.in",
     phone: "+91 98221 44556",
     role: "WAR_ROOM_HEAD",
     status: "ACTIVE",
@@ -136,7 +136,7 @@ export const SEED_PORTAL_USERS: PortalUser[] = [
   {
     id: "usr-03",
     name: "Sachin Babar",
-    email: "sachin.babar@indata-election.in",
+    email: "sachin.babar@indiata-election.in",
     phone: "+91 98500 12345",
     role: "PRABHAAG_INCHARGE",
     status: "ACTIVE",
@@ -149,7 +149,7 @@ export const SEED_PORTAL_USERS: PortalUser[] = [
   {
     id: "usr-04",
     name: "Pooja Jadhav",
-    email: "pooja.j@indata-election.in",
+    email: "pooja.j@indiata-election.in",
     phone: "+91 94230 78901",
     role: "KARYAKARTA",
     status: "ACTIVE",
@@ -163,7 +163,7 @@ export const SEED_PORTAL_USERS: PortalUser[] = [
   {
     id: "usr-05",
     name: "Ganesh Patil",
-    email: "ganesh.p@indata-election.in",
+    email: "ganesh.p@indiata-election.in",
     phone: "+91 98229 11450",
     role: "KARYAKARTA",
     status: "ACTIVE",
@@ -177,7 +177,7 @@ export const SEED_PORTAL_USERS: PortalUser[] = [
   {
     id: "usr-06",
     name: "Mahesh Thorat",
-    email: "mahesh.t@indata-election.in",
+    email: "mahesh.t@indiata-election.in",
     phone: "+91 98909 33221",
     role: "DATA_OPERATOR",
     status: "ACTIVE",
@@ -1327,7 +1327,7 @@ function AddUserView({ onBack, onUserCreated }: AddUserViewProps) {
     const created: PortalUser = {
       id: "usr-" + Math.floor(10 + Math.random() * 90),
       name: form.name.trim(),
-      email: form.email.trim() || "user@indata-election.in",
+      email: form.email.trim() || "user@indiata-election.in",
       phone: form.phone.trim(),
       role: form.role,
       status: "ACTIVE",
@@ -1400,7 +1400,7 @@ function AddUserView({ onBack, onUserCreated }: AddUserViewProps) {
                 <label className="block font-semibold text-slate-700 mb-1">Email Address</label>
                 <input
                   type="email"
-                  placeholder="user@indata-election.in"
+                  placeholder="user@indiata-election.in"
                   value={form.email}
                   onChange={(e) => setForm({ ...form, email: e.target.value })}
                   className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500"

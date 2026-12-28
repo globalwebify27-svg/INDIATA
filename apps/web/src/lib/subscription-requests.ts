@@ -188,10 +188,10 @@ export const PARTNER_STORE_CONFIG_KEY = "rajtantra_partner_store_config_v1";
 export const SUBSCRIPTION_UPDATED_EVENT = "rajtantra:subscription-updated";
 
 export const DEFAULT_PARTNER_STORE_CONFIG: PartnerStoreConfig = {
-  storeBaseUrl: "https://store.indata.app",
-  evmDemoUrl: "https://store.indata.app/products/evm-demo-machine",
-  voterKioskUrl: "https://store.indata.app/products/voter-search-kiosk",
-  merchandiseUrl: "https://store.indata.app/products/campaign-merchandise-kits",
+  storeBaseUrl: "https://store.indiata.app",
+  evmDemoUrl: "https://store.indiata.app/products/evm-demo-machine",
+  voterKioskUrl: "https://store.indiata.app/products/voter-search-kiosk",
+  merchandiseUrl: "https://store.indiata.app/products/campaign-merchandise-kits",
   printerOrderPhone: "+91 98220 99000",
   updatedBy: "Super Admin System Default",
   updatedAt: "2026-12-08",

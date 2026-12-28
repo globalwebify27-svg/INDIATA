@@ -5,7 +5,7 @@ import React, { useMemo } from "react";
 import { X } from "lucide-react";
 import { householdHeadChange, useHouseholdProfile } from "@/hooks/use-household-profile";
 import { mapDbVoterToRecord } from "../../utils/map-db-voter";
-import { apiFetch } from "@/lib/api-client";
+import { saveTurnout, turnoutTrail } from "@/lib/voter-profile-data";
 import {
   VoterProfileDetailView,
   type LinkedFamilyMemberItem,
@@ -45,9 +45,9 @@ function normalizeBooth(booth?: string | null): string {
 }
 
 function mapVoterToElector(voter: VoterRecord, boothInfo?: PollingBooth): ElectorRecord {
-  const numericBooth = Number(normalizeBooth(voter.boothNumber)) || 101;
+  const numericBooth = Number(normalizeBooth(voter.boothNumber)) || 0;
   const partMatch = voter.electoralPart?.match(/\d+/);
-  const partNo = partMatch ? Number(partMatch[0]) : numericBooth;
+  const partNo = partMatch ? Number(partMatch[0]) : 0;
   const genderNormalized: ElectorRecord["gender"] =
     voter.gender === "M"
       ? "MALE"
@@ -62,11 +62,14 @@ function mapVoterToElector(voter: VoterRecord, boothInfo?: PollingBooth): Electo
         : "Other";
 
   return {
+    profileData: voter.profileData,
+    householdBooth: normalizeBooth(voter.boothNumber),
+    votingAuditTrail: turnoutTrail(voter.profileData?.turnoutAudits),
     id: voter.id,
     voterCode: voter.id,
     epicNumber: voter.epicId,
     partNo,
-    serialNo: voter.serialNumber ?? 1,
+    serialNo: voter.serialNumber ?? 0,
     fullName: voter.name,
     lastName: voter.lastName,
     familyId: voter.familyId || undefined,
@@ -84,13 +87,13 @@ function mapVoterToElector(voter: VoterRecord, boothInfo?: PollingBooth): Electo
     email: voter.email || undefined,
     address: voter.address,
     houseNo: voter.houseNo,
-    constituency: "Kasba Peth Assembly",
-    constituencyNo: "215",
+    constituency: voter.profileData?.constituency?.name || "",
+    constituencyNo: String(voter.profileData?.constituency?.acNo ?? ""),
     prabhaag: voter.prabhaag,
     ward: voter.ward,
     gan: voter.village || voter.ward,
     boothNumber: numericBooth,
-    pollingStation: boothInfo?.boothName || voter.boothName || `Booth #${numericBooth}`,
+    pollingStation: voter.profileData?.booth?.pollingCentre || voter.boothName || boothInfo?.boothName || "",
     caste: voter.caste,
     occupation: voter.occupation,
     qualification: voter.qualification,
@@ -100,8 +103,8 @@ function mapVoterToElector(voter: VoterRecord, boothInfo?: PollingBooth): Electo
     schemeBeneficiary: voter.scheme ? voter.scheme.split(",").map((s) => s.trim()).filter(Boolean) : [],
     politicalLeaning: normalizeVoterClassification(voter.classification),
     isInfluencer: voter.isImportant,
-    voterSlipStatus: "GENERATED",
-    verified: voter.status !== "Quarantined",
+    voterSlipStatus: voter.profileData?.slipDispatches?.[0]?.status as ElectorRecord["voterSlipStatus"] || "NOT_GENERATED",
+    verified: Boolean(voter.profileData?.quickFlagsJson?.verified),
     hasVoted: voter.isVoted || Boolean(voter.hasVoted),
     votedAt: voter.votedAt,
     votedByUserName: voter.votedBy,
@@ -120,11 +123,7 @@ export function CentralVoterProfile({
   embedded = false,
   allVoters = [],
   allBooths = [],
-  onOpenSurvey,
-  onPrintSlip,
-  onRaiseIssue,
   onSelectFamilyMember,
-  onToggleTurnout,
   onUpdateVoter,
   onBulkUpdateVoters,
 }: CentralVoterProfileProps) {
@@ -179,27 +178,26 @@ export function CentralVoterProfile({
     updateHousehold((row) => householdHeadChange(row, voterId, nextValue, Boolean(voter.familyId)));
   };
 
-  const handleVoterUpdated = async (partial: Partial<ElectorRecord> & { id: string }) => {
-    profile.updateMembers((row) => row.id === partial.id ? {
+  const handleVoterUpdated = (partial: Partial<ElectorRecord> & { id: string }) => {
+    updateHousehold((row) => row.id === partial.id ? {
       ...row,
+      ...(partial.isFavorite !== undefined ? { isFavourite: partial.isFavorite } : {}),
+      ...(partial.profileData ? { profileData: partial.profileData } : {}),
       ...(partial.politicalLeaning ? { classification: normalizeVoterClassification(partial.politicalLeaning) } : {}),
       ...(partial.houseNo !== undefined ? { houseNo: partial.houseNo } : {}),
+      ...(partial.mobile !== undefined ? { phone: partial.mobile } : {}),
+      ...(partial.schemeBeneficiary ? { scheme: partial.schemeBeneficiary.join(", ") } : {}),
     } : row);
-    if (partial.politicalLeaning) {
-      const nextCls = normalizeVoterClassification(partial.politicalLeaning);
-      try {
-        await apiFetch(`/voters/${partial.id}/classification`, {
-          method: "PATCH",
-          body: JSON.stringify({ classification: nextCls }),
-        });
-      } catch {
-        // Offline/demo fallback
-      }
-      onUpdateVoter?.({
-        ...voter,
-        classification: nextCls,
-      });
-    }
+  };
+
+  const confirmTurnout = async (id: string, _time?: string, reason?: string) => {
+    if (id !== voter.id) throw new Error("The selected voter changed.");
+    const data = await saveTurnout(id, !electorRecord.hasVoted, reason);
+    updateHousehold((row) => row.id === id ? {
+      ...row, isVoted: data.isVoted, hasVoted: data.isVoted,
+      votedAt: data.votedAt ?? undefined, votedBy: data.votedBy ?? undefined,
+      profileData: { ...row.profileData, turnoutAudits: data.turnoutAudits },
+    } : row);
   };
 
   const profileContent = (
@@ -230,11 +228,8 @@ export function CentralVoterProfile({
         const ids = new Set(memberIds);
         updateHousehold((row) => ids.has(row.id) ? { ...row, classification } : row);
       }}
-      onToggleTurnout={onToggleTurnout}
+      onToggleTurnout={confirmTurnout}
       onVoterUpdated={handleVoterUpdated}
-      onOpenExternalSurvey={onOpenSurvey ? () => onOpenSurvey(voter) : undefined}
-      onOpenExternalIssue={onRaiseIssue ? () => onRaiseIssue(voter) : undefined}
-      onOpenExternalSlip={onPrintSlip ? () => onPrintSlip(voter) : undefined}
     />
   );
 

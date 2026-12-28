@@ -113,7 +113,8 @@ class _SharedPhoneBookViewState extends State<SharedPhoneBookView> {
   @override
   void initState() {
     super.initState();
-    _contacts = List.from(widget.initialContacts);
+    _contacts = PortalRepositoryRegistry.instance.client.hasSession
+        ? [] : List.from(widget.initialContacts);
     _syncLiveContacts();
   }
 
@@ -121,29 +122,41 @@ class _SharedPhoneBookViewState extends State<SharedPhoneBookView> {
     final repo = PortalRepositoryRegistry.instance;
     if (!repo.client.hasSession) return;
     try {
-      final res = await repo.operations.fetchPhoneBookContacts();
-      final raw = res.data;
-      final list = raw is List
-          ? raw
-          : (raw is Map && raw['items'] is List ? raw['items'] as List : []);
-      if (mounted && list.isNotEmpty) {
+      final list = <dynamic>[];
+      var page = 1;
+      var totalPages = 1;
+      do {
+        final res = await repo.operations.fetchPhoneBookContacts(page: page++);
+        if (!res.success) throw Exception(res.message);
+        final raw = res.data;
+        if (raw is List) {
+          list.addAll(raw);
+        } else {
+          list.addAll(raw['contacts'] as List);
+          totalPages = (raw['meta']?['totalPages'] as int?) ?? 1;
+        }
+      } while (page <= totalPages && mounted);
+      if (mounted) {
         setState(() {
           _contacts = list.whereType<Map>().map((m) {
             return SharedPhoneBookContact(
               id: (m['id'] ?? '').toString(),
               name: (m['name'] ?? 'Contact').toString(),
               phone: (m['phone'] ?? '').toString(),
-              subtitle: (m['notes'] ?? m['subtitle'] ?? 'Synced Contact').toString(),
-              category: m['isMappedToVoter'] == true ? 'Voter Directory' : 'Unmapped',
+              subtitle: [m['familyName'], m['linkedEpicId'], m['notes']]
+                  .where((value) => value != null && value.toString().isNotEmpty).join(' • '),
+              category: m['linkedVoterId'] != null ? 'Voter Directory' : 'Unmapped',
               ownerRole: (m['ownerRole'] ?? 'CANDIDATE').toString(),
               syncedFrom: (m['syncedFrom'] ?? 'Live Backend').toString(),
-              isMappedToVoter: m['isMappedToVoter'] == true,
-              boothNumber: (m['boothNumber'] ?? '101').toString(),
+              isMappedToVoter: m['linkedVoterId'] != null,
+              boothNumber: (m['boothNumber'] ?? '—').toString(),
             );
           }).toList();
         });
       }
-    } catch (_) {}
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$error')));
+    }
   }
 
   void _openAddManualModal() {
@@ -151,8 +164,11 @@ class _SharedPhoneBookViewState extends State<SharedPhoneBookView> {
     final nameCtrl = TextEditingController();
     final phoneCtrl = TextEditingController();
     final noteCtrl = TextEditingController();
-    final boothCtrl = TextEditingController(text: '101');
-    var mapped = false;
+    final boothCtrl = TextEditingController();
+    final epicCtrl = TextEditingController();
+    final familyCtrl = TextEditingController();
+    var saving = false;
+    String? formError;
 
     showModalBottomSheet(
       context: context,
@@ -215,58 +231,46 @@ class _SharedPhoneBookViewState extends State<SharedPhoneBookView> {
                   ),
                 ],
               ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                value: mapped,
-                activeColor: t.primary,
-                title: Text(
-                  'Linked to Electoral Roll Voter',
-                  style: TextStyle(fontSize: 12, color: t.textPrimary),
-                ),
-                onChanged: (v) => setModalState(() => mapped = v),
-              ),
+              TextField(controller: familyCtrl, maxLength: 150,
+                decoration: const InputDecoration(labelText: 'Family Name')),
+              TextField(controller: epicCtrl, maxLength: 30,
+                textCapitalization: TextCapitalization.characters,
+                decoration: const InputDecoration(labelText: 'EPIC / Voter ID')),
               const SizedBox(height: 10),
+              if (formError != null) Text(formError!, style: const TextStyle(color: Colors.red)),
               ElevatedButton(
-                onPressed: () async {
+                onPressed: saving ? null : () async {
                   if (nameCtrl.text.trim().isEmpty ||
-                      phoneCtrl.text.trim().isEmpty) {
+                      phoneCtrl.text.replaceAll(RegExp(r'[^0-9]'), '').length < 7) {
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                      content: Text('Enter a name and a valid phone number.')));
                     return;
                   }
                   final name = nameCtrl.text.trim();
                   final phone = phoneCtrl.text.trim();
                   final note = noteCtrl.text.trim();
                   final booth = boothCtrl.text.trim();
+                  setModalState(() => saving = true);
                   try {
-                    await PortalRepositoryRegistry.instance.operations
+                    final result = await PortalRepositoryRegistry.instance.operations
                         .createManualContact(
-                      name: name,
-                      phone: phone,
-                      boothNumber: booth,
-                      notes: note,
+                      name: name, phone: phone, boothNumber: booth, notes: note,
+                      familyName: familyCtrl.text, linkedEpicId: epicCtrl.text,
                     );
-                  } catch (_) {}
+                    if (!result.success) throw Exception(result.message);
+                  } catch (error) {
+                    if (modalCtx.mounted) {
+                      setModalState(() {
+                        saving = false;
+                        formError = error.toString();
+                      });
+                    }
+                    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$error')));
+                    return;
+                  }
                   if (!mounted) return;
-                  setState(() {
-                    _contacts.insert(
-                      0,
-                      SharedPhoneBookContact(
-                        id: 'pb-${DateTime.now().millisecondsSinceEpoch}',
-                        name: name,
-                        phone: phone,
-                        subtitle: note.isEmpty
-                            ? 'Manual Phone Book Entry'
-                            : note,
-                        category: mapped ? 'Voter Directory' : 'Unmapped',
-                        ownerRole:
-                            widget.isCandidateMode ? 'CANDIDATE' : 'KARYAKARTA',
-                        syncedFrom: widget.isCandidateMode
-                            ? 'Candidate Directory'
-                            : 'Karyakarta Sync',
-                        isMappedToVoter: mapped,
-                        boothNumber: booth,
-                      ),
-                    );
-                  });
+                  await _syncLiveContacts();
+                  if (!ctx.mounted || !mounted) return;
                   Navigator.pop(ctx);
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(

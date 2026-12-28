@@ -313,7 +313,7 @@ export function Header({
                 type="button"
                 onClick={() => setGlobalAiOpen(true)}
                 className="flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold shadow-xs transition-all bg-gradient-to-r from-violet-600 to-indigo-600 text-white hover:opacity-95 cursor-pointer"
-                title={ui("Open INDATA Global AI Mode")}
+                title={ui("Open INDIATA Global AI Mode")}
               >
                 <Sparkles className="w-4 h-4 text-amber-300 animate-pulse shrink-0" />
                 <span className="hidden sm:inline">{ui("AI Mode")}</span>

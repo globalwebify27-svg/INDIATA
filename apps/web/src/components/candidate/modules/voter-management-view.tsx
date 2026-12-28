@@ -67,7 +67,9 @@ export interface CommunityAllocation {
   allocatedBy?: string;
 }
 
+import { saveTurnout, turnoutTrail, type ProfileData } from "@/lib/voter-profile-data";
 export interface ElectorRecord {
+  profileData?: ProfileData;
   id: string;
   voterCode: string;
   epicNumber: string;
@@ -123,7 +125,7 @@ export interface ElectorRecord {
   votedByUserName?: string;
   votingAuditTrail?: {
     id: string;
-    previousStatus: "NOT_VOTED" | "VOTED";
+    previousStatus?: "NOT_VOTED" | "VOTED";
     newStatus: "NOT_VOTED" | "VOTED";
     updatedBy: string;
     userId: string;
@@ -1133,43 +1135,45 @@ function mapDbVoterToElector(db: any): ElectorRecord {
     NEUTRAL: "NEUTRAL",
   };
 
-  const id = String(db.id || Math.random());
+  const id = db.id;
   const serialNo = Number(db.serialNumber) || 0;
-  const boothNum = parseInt(String(db.boothNumber ?? "").replace(/\D/g, ""), 10) || 0;
-  const partNo = parseInt(String(db.electoralPart || "101").replace(/\D/g, "") || "101", 10);
+  const boothNum = Number(db.boothNumber) || 0;
+  const partNo = Number(db.electoralPart || db.booth?.partNumber) || 0;
 
   return {
+    profileData: db,
+    votingAuditTrail: turnoutTrail(db.turnoutAudits),
     id,
-    voterCode: id,
+    voterCode: db.epicId || id,
     epicNumber: db.epicId || "—",
     partNo,
     serialNo,
-    fullName: db.name || "Elector",
+    fullName: db.name || "",
     lastName: db.lastName?.trim() || undefined,
     householdBooth: String(db.boothNumber ?? "").trim(),
     sectionNo: db.sectionNo ?? db.rollEntries?.[0]?.sectionNo,
     hindiName: db.marathiName || db.name || "",
     relativeName: db.relativeName?.trim() || "",
-    relativeHindiName: db.relativeName || "N/A",
+    relativeHindiName: db.relativeName || "",
     relationType: (db.relation || "Other") as ElectorRecord["relationType"],
     gender: /^F/i.test(db.gender ?? "") ? "FEMALE" : /^M/i.test(db.gender ?? "") ? "MALE" : "OTHER",
     age: Number(db.age) || 0,
-    dob: db.dob || "1985-01-01",
+    dob: db.dob || "",
     mobile: db.phone || "",
     email: db.email || "",
     address: householdAddress(db),
     houseNo: db.houseNo || "",
     constituency: db.constituency?.name || "",
-    constituencyNo: String(db.constituency?.acNo ?? ""),
+    constituencyNo: String(db.constituency?.acNo ?? db.booth?.acNo ?? ""),
     assemblySegment: db.constituency?.name || "",
     prabhaag: db.prabhaag || "",
     ward: db.ward || "",
     gan: db.ward || "",
     boothNumber: boothNum,
-    pollingStation: db.boothName || `Polling Station Room ${boothNum}`,
-    caste: db.caste || "General",
-    occupation: db.occupation || "N/A",
-    qualification: db.qualification || "Graduate",
+    pollingStation: db.booth?.pollingCentre || db.booth?.boothName || db.boothName || "",
+    caste: db.caste || "",
+    occupation: db.occupation || "",
+    qualification: db.qualification || "",
     bloodGroup: db.bloodGroup || undefined,
     hasPhoto: Boolean(db.hasPhoto || db.photoUrl),
     photoUrl: db.photoUrl || undefined,
@@ -1185,8 +1189,8 @@ function mapDbVoterToElector(db: any): ElectorRecord {
     politicalLeaning: leaningMap[db.classification] || db.classification || "NEUTRAL",
     isInfluencer: !!db.isKeyInfluencer,
     influencerScope: db.strategyNotes || "",
-    voterSlipStatus: Array.isArray(db.slipDispatches) && db.slipDispatches.length > 0 ? "PRINTED" : "DELIVERED",
-    verified: true,
+    voterSlipStatus: db.slipDispatches?.[0]?.status ?? "NOT_GENERATED",
+    verified: Boolean(db.quickFlagsJson?.verified),
     hasVoted: !!db.isVoted,
     votedAt: db.votedAt || undefined,
     votedByUserName: db.votedBy || undefined,
@@ -1391,7 +1395,6 @@ export interface VoterManagementViewProps {
 export function VoterManagementView({
   portalMode = "CANDIDATE",
   assignedBooths,
-  cadreUserName,
   cadreUserId,
 }: VoterManagementViewProps = {}) {
   const ui = useUiText("voters");
@@ -1658,108 +1661,20 @@ export function VoterManagementView({
     }
   }, []);
 
-  // Toggle Turnout Handler (Enhanced with LPIANE Timestamps & Audit Logs)
-  const handleToggleTurnout = (voterId: string, customTimestamp?: string, reason?: string) => {
-    if (!isElectionDayActive) {
-      showToast("warning", ui("Election Concluded"), ui("Voter turnout recording is restricted to active election polling days only."));
-      return;
-    }
-    const currentTimestamp =
-      customTimestamp ||
-      new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) +
-        ", " +
-        new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
-
-    const actorName =
-      cadreUserName ||
-      (portalMode === "KARYAKARTA" ? "Sachin D. Mane (Booth Agent #101)" : "Candidate Admin (Anand Shinde)");
-    const actorId =
-      cadreUserId || (portalMode === "KARYAKARTA" ? "CADRE-101-01" : "USR-CADMIN-01");
-
-    setElectors((prev) =>
-      prev.map((e) => {
-        if (e.id === voterId) {
-          const nextVoted = !e.hasVoted;
-
-          // Sync live turnout to backend database
-          apiFetch(`/voters/${voterId}/turnout`, {
-            method: "PATCH",
-            body: JSON.stringify({
-              isVoted: nextVoted,
-              votedAt: currentTimestamp,
-              votedBy: actorName,
-            }),
-          }).catch((err) => console.warn("Live DB turnout sync warning:", err));
-
-          const auditEntry = {
-            id: `aud-${Date.now()}`,
-            previousStatus: (e.hasVoted ? "VOTED" : "NOT_VOTED") as "VOTED" | "NOT_VOTED",
-            newStatus: (nextVoted ? "VOTED" : "NOT_VOTED") as "VOTED" | "NOT_VOTED",
-            updatedBy: actorName,
-            userId: actorId,
-            timestamp: currentTimestamp,
-            reason: reason || (nextVoted ? "Polling Booth Turnout Verification" : "Authorized Status Correction"),
-          };
-          const nextAudit = [...(e.votingAuditTrail || []), auditEntry];
-
-          appendCandidateAuditEvent({
-            module: "Live Polling",
-            action: nextVoted ? "MARK_VOTER_VOTED" : "REVERT_VOTER_TURNOUT",
-            operationDescription: `${nextVoted ? "Marked VOTED" : "Corrected to NOT_VOTED"} for ${e.fullName} (${e.epicNumber})`,
-            relatedRecord: `EPIC ${e.epicNumber} • Booth #${e.boothNumber}`,
-            auditType: "ELECTION_LIVE_POLLING",
-            sourceCategory: portalMode === "KARYAKARTA" ? "KARYAKARTA_APP" : "CANDIDATE_PORTAL",
-            isKaryakartaAppUnsynced: portalMode === "KARYAKARTA",
-            beforeAfter: [
-              { field: "Turnout Status", before: auditEntry.previousStatus, after: auditEntry.newStatus },
-            ],
-            details: auditEntry.reason || "Election-day turnout tracking update.",
-            feedTag: "SYSTEM",
-            feedLocation: `Booth #${e.boothNumber}`,
-          });
-
-          showToast(
-            nextVoted ? "success" : "info",
-            nextVoted ? "Voter Turnout Confirmed" : "Turnout Status Reverted",
-            String(e.fullName) + " " + ui("has been marked as") + " " + String(nextVoted
-                ? "VOTED at " + currentTimestamp + " (Booth #" + e.boothNumber + ")"
-                : "NOT VOTED (" + (reason || "Clerical correction") + ")") + "."
-          );
-          return {
-            ...e,
-            hasVoted: nextVoted,
-            votedAt: nextVoted ? currentTimestamp : undefined,
-            votedByUserName: nextVoted ? actorName : undefined,
-            votedByUserId: nextVoted ? actorId : undefined,
-            votingAuditTrail: nextAudit,
-          };
-        }
-        return e;
-      })
-    );
-    if (selectedVoter && selectedVoter.id === voterId) {
-      setSelectedVoter((prev) => {
-        if (!prev) return null;
-        const nextVoted = !prev.hasVoted;
-        const auditEntry = {
-          id: `aud-${Date.now()}`,
-          previousStatus: (prev.hasVoted ? "VOTED" : "NOT_VOTED") as "VOTED" | "NOT_VOTED",
-          newStatus: (nextVoted ? "VOTED" : "NOT_VOTED") as "VOTED" | "NOT_VOTED",
-          updatedBy: actorName,
-          userId: actorId,
-          timestamp: currentTimestamp,
-          reason: reason || (nextVoted ? "Polling Booth Turnout Verification" : "Authorized Status Correction"),
-        };
-        return {
-          ...prev,
-          hasVoted: nextVoted,
-          votedAt: nextVoted ? currentTimestamp : undefined,
-          votedByUserName: nextVoted ? actorName : undefined,
-          votedByUserId: nextVoted ? actorId : undefined,
-          votingAuditTrail: [...(prev.votingAuditTrail || []), auditEntry],
-        };
-      });
-    }
+  const handleToggleTurnout = async (id: string, _timestamp?: string, reason?: string) => {
+    if (!isElectionDayActive) throw new Error("Polling is closed.");
+    const current = selectedVoter?.id === id ? selectedVoter : electors.find((row) => row.id === id);
+    if (!current) throw new Error("Voter unavailable.");
+    const data = await saveTurnout(id, !current.hasVoted, reason);
+    const change = (row: ElectorRecord) => row.id !== id ? row : {
+      ...row, hasVoted: data.isVoted, votedAt: data.votedAt ?? undefined,
+      votedByUserName: data.votedBy ?? undefined,
+      votingAuditTrail: turnoutTrail(data.turnoutAudits),
+      profileData: { ...row.profileData, turnoutAudits: data.turnoutAudits },
+    };
+    profile.updateMembers(change);
+    setElectors((rows) => rows.map(change));
+    setSelectedVoter((row) => row?.id === id ? change(current) : row);
   };
 
   // Candidate 23-card open sub-panels
@@ -2965,7 +2880,7 @@ export function VoterManagementView({
         gender: m.gender,
         relation: m.relationType,
         phone: m.mobile || null,
-        boothNumber: String(m.boothNumber),
+        boothNumber: m.householdBooth || String(m.boothNumber || ""),
         familyHead: Boolean(m.familyHead),
         kutumbPramukhSource: m.kutumbPramukhSource ?? null,
         kutumbPramukhLocked: Boolean(m.kutumbPramukhLocked),
@@ -3014,8 +2929,6 @@ export function VoterManagementView({
             document.body.scrollTop = 0;
           }
         }}
-        communityAllocations={getAllocationsForElector(selectedVoter.id || selectedVoter.voterCode)}
-        electorStatus={getElectorCommunityStatus(selectedVoter.id || selectedVoter.voterCode)}
         isElectionActive={isElectionDayActive}
         onToggleTurnout={handleToggleTurnout}
         onToggleElectionActive={() => setIsElectionDayActive((prev) => !prev)}

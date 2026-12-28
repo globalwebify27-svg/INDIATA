@@ -20,7 +20,9 @@ export type SyncPhoneBookContactsDto = z.infer<typeof SyncPhoneBookContactsDtoSc
 export const CreatePhoneBookContactDtoSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(150),
   phone: z.string().trim().min(7, "Valid mobile number is required").max(25),
-  linkedEpicId: z.string().trim().max(30).optional(),
+  familyName: z.string().trim().max(150).optional(),
+  notes: z.string().trim().max(4000).optional(),
+  linkedEpicId: z.string().trim().toUpperCase().max(30).optional(),
   boothNumber: z.string().trim().max(50).optional(),
 });
 

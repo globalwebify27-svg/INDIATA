@@ -20,7 +20,7 @@ interface CreateTicketModalProps {
   isOpen: boolean;
   onClose: () => void;
   voterName: string;
-  onCreateTicket: (ticket: VoterTicketItem) => void;
+  onCreateTicket: (ticket: VoterTicketItem) => Promise<boolean>;
 }
 
 export function CreateTicketModal({
@@ -35,7 +35,7 @@ export function CreateTicketModal({
 
   const [category, setCategory] = useState(categories[0] || "Water Supply");
   const [priority, setPriority] = useState<"CRITICAL" | "HIGH" | "MEDIUM" | "LOW">("HIGH");
-  const [assignedTo, setAssignedTo] = useState("Karyakarta Rohit Shinde");
+  const [assignedTo, setAssignedTo] = useState("");
   const [description, setDescription] = useState("");
 
   useEffect(() => {
@@ -44,26 +44,27 @@ export function CreateTicketModal({
         categories.includes(prev) ? prev : categories[0] || "Water Supply"
       );
       setPriority("HIGH");
+      setAssignedTo("");
       setDescription("");
     }
   }, [isOpen, categories]);
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!description.trim()) return;
-    const ticketId = `TKT-${Math.floor(9300 + Math.random() * 699)}`;
+    const ticketId = "";
     const today = new Date().toISOString().slice(0, 10);
-    onCreateTicket({
+    if (!await onCreateTicket({
       id: ticketId,
       category,
       priority,
-      assignedTo: assignedTo.trim() || "Karyakarta Rohit Shinde",
+      assignedTo: assignedTo.trim() || "",
       description: description.trim(),
       status: "OPEN",
       createdAt: today,
-    });
+    })) return;
     onClose();
   };
 
@@ -135,7 +136,6 @@ export function CreateTicketModal({
             </label>
             <input
               type="text"
-              required
               value={assignedTo}
               onChange={(e) => setAssignedTo(e.target.value)}
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500"
