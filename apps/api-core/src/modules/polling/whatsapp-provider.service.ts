@@ -47,6 +47,21 @@ export class WhatsappProviderService {
     message: string,
     boothNumber?: string | null,
   ): Promise<WhatsAppDispatchResult> {
+    return this.sendMessage(digits10, message, boothNumber);
+  }
+
+  async sendSlip(
+    digits: string, message: string, booth: string | null, imageDataUrl?: string,
+  ): Promise<WhatsAppDispatchResult> {
+    return this.sendMessage(digits, message, booth, { imageDataUrl });
+  }
+
+  private async sendMessage(
+    digits10: string,
+    message: string,
+    boothNumber?: string | null,
+    slip?: { imageDataUrl?: string },
+  ): Promise<WhatsAppDispatchResult> {
     if (!this.isConfigured()) {
       return {
         confirmed: false,
@@ -68,7 +83,7 @@ export class WhatsappProviderService {
     const endpoint =
       provider === "META_CLOUD" ? `${apiUrl}/${phoneNumberId}/messages` : apiUrl;
 
-    const payload =
+    const payload: Record<string, unknown> =
       provider === "META_CLOUD"
         ? {
             messaging_product: "whatsapp",
@@ -92,8 +107,36 @@ export class WhatsappProviderService {
           };
 
     try {
+      if (slip && provider === "META_CLOUD") {
+        // Alert template metadata is not part of a voter slip.
+        delete payload.metadata;
+        if (slip.imageDataUrl) {
+          const png = Buffer.from(slip.imageDataUrl.split(",")[1]!, "base64");
+          const media = new FormData();
+          media.append("messaging_product", "whatsapp");
+          media.append("file", new Blob([new Uint8Array(png)], { type: "image/png" }), "slip.png");
+          const upload = await fetch(apiUrl + "/" + phoneNumberId + "/media", {
+            signal: AbortSignal.timeout(30_000),
+            method: "POST",
+            headers: { Authorization: "Bearer " + token },
+            body: media,
+          });
+          if (!upload.ok) return { confirmed: false, error: "WhatsApp image upload failed." };
+          const uploaded = await upload.json() as { id?: string };
+          if (!uploaded.id) return { confirmed: false, error: "Missing WhatsApp media ID." };
+          delete payload.text;
+          payload.type = "image";
+          payload.image = { id: uploaded.id, ...(message ? { caption: message } : {}) };
+        }
+      } else if (slip) {
+        if (slip.imageDataUrl) {
+          return { confirmed: false, error: "Image slips require the Meta Cloud provider. Use manual sharing." };
+        }
+        delete payload.templateName;
+      }
       const response = await fetch(endpoint, {
         method: "POST",
+        ...(slip ? { signal: AbortSignal.timeout(30_000) } : {}),
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,

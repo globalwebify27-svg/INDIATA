@@ -1,9 +1,13 @@
+import { WhatsappProviderService } from "../polling/whatsapp-provider.service";
+import { z } from "zod";
 import { resolveKaryakartaVoterScope, scopedVoterRelation } from "../../common/utils/karyakarta-scope.util";
 import { AuthenticatedUser } from "@rajtantra/common-types";
 import { RedisService } from "../../redis/redis.service";
 import {
   Injectable,
   ForbiddenException,
+  BadGatewayException,
+  ServiceUnavailableException,
   NotFoundException,
   BadRequestException,
   Optional,
@@ -45,12 +49,37 @@ export interface TicketStats {
   categoryBreakdown: Record<string, number>;
 }
 
+const correctionFields = z.object({
+  name: z.string().trim().min(1).max(150),
+  phone: z.string().trim().min(1).max(20),
+  email: z.string().email().max(120),
+  address: z.string().trim().min(1),
+  houseNo: z.string().trim().min(1).max(100),
+  age: z.number().int().positive(),
+  isDeceased: z.boolean(),
+  marathiName: z.string().trim().min(1).max(150),
+  gender: z.string().trim().toUpperCase().pipe(z.enum(["MALE", "FEMALE", "OTHER", "M", "F"])),
+  relativeName: z.string().trim().min(1).max(150),
+  relation: z.string().trim().min(1).max(20),
+}).partial().strict();
+
+function parseCorrection(json: string) {
+  try {
+    const changes = correctionFields.parse(JSON.parse(json));
+    if (Object.keys(changes).length) return changes;
+  } catch {
+    throw new BadRequestException("Invalid or unsupported correction. Check the field and proposed value.");
+  }
+  throw new BadRequestException("A correction must contain at least one field.");
+}
+
 @Injectable()
 export class SurveysService {
   constructor(
     private readonly prisma: PrismaService,
     @Optional() private readonly campaignsService?: CampaignsService,
     @Optional() private readonly redis?: RedisService,
+    @Optional() private readonly whatsapp?: WhatsappProviderService,
   ) {}
 
   // ==========================================================================
@@ -440,6 +469,49 @@ export class SurveysService {
     return saved;
   }
 
+  async sendWhatsAppSlip(
+    tenantId: string, actor: AuthenticatedUser,
+    dto: { voterId: string; voterIds: string[]; recipient: string; message: string; imageDataUrl?: string },
+  ) {
+    const provider = this.whatsapp;
+    if (!provider?.isConfigured()) throw new ServiceUnavailableException("WhatsApp API is not configured.");
+    const ids = [...new Set(dto.voterIds)];
+    if (!ids.includes(dto.voterId)) throw new BadRequestException("Missing primary voter.");
+    const voters = await this.prisma.voter.findMany({
+      where: {
+        organizationId: tenantId, id: { in: ids },
+        ...await resolveKaryakartaVoterScope(this.prisma, actor),
+      },
+      select: { id: true, boothNumber: true, phone: true, whatsapp: true, familyId: true },
+    });
+    const primary = voters.find(v => v.id === dto.voterId);
+    if (!primary || voters.length !== ids.length ||
+        (ids.length > 1 && (!primary.familyId || voters.some(v => v.familyId !== primary.familyId)))) {
+      throw new ForbiddenException("Slip recipients are outside the permitted household or assignment.");
+    }
+    const digits = provider.normalizeIndianMobile(primary.whatsapp?.trim() || primary.phone);
+    if (!digits || digits !== provider.normalizeIndianMobile(dto.recipient)) {
+      throw new BadRequestException("Check the voter's saved WhatsApp number and reopen the profile.");
+    }
+    const result = await provider.sendSlip(digits, dto.message, primary.boothNumber, dto.imageDataUrl);
+    if (!result.confirmed) {
+      throw new BadGatewayException("WhatsApp did not confirm the slip. Check the provider and recipient before retrying.");
+    }
+    try {
+      await this.prisma.voterSlipDispatch.createMany({
+        data: voters.map(v => ({
+          organizationId: tenantId, voterId: v.id, boothNumber: v.boothNumber,
+          channel: SlipChannel.WHATSAPP_DIGITAL, status: SlipStatus.GENERATED, dispatchedById: actor.id,
+        })),
+      });
+    } catch {
+      // An external send cannot be rolled back. Never encourage a duplicate send.
+      return { accepted: true, recorded: false };
+    }
+    await this.redis?.invalidatePrefix(`stats:${tenantId}:`).catch(() => undefined);
+    return { accepted: true, recorded: true };
+  }
+
   async dispatchBulkSlips(tenantId: string, actorId: string, dto: BulkSlipDispatchDto, actor?: AuthenticatedUser) {
     const voters = await this.prisma.voter.findMany({
       where: {
@@ -688,8 +760,11 @@ export class SurveysService {
   ) {
     let voterDetails: { name?: string; phone?: string; boothNumber?: string } = {};
 
-    const scope = await resolveKaryakartaVoterScope(this.prisma, actor, dto.voterBooth);
-    if (scope.boothNumber && !dto.voterId) throw new ForbiddenException("An assigned voter is required.");
+    const requestedBooth = dto.voterBooth?.trim() || undefined;
+    const scope = await resolveKaryakartaVoterScope(this.prisma, actor, requestedBooth);
+    if (scope.boothNumber && !dto.voterId) {
+      throw new ForbiddenException("Select a voter in your assignment.");
+    }
     if (dto.voterId) {
       const v = await this.prisma.voter.findFirst({
         where: { ...scope, id: dto.voterId, organizationId: tenantId },
@@ -882,6 +957,8 @@ export class SurveysService {
               id: true,
               name: true,
               marathiName: true,
+              relativeName: true,
+              relation: true,
               epicId: true,
               boothNumber: true,
               phone: true,
@@ -926,12 +1003,13 @@ export class SurveysService {
       throw new NotFoundException(`Voter with ID '${dto.voterId}' not found`);
     }
 
+    const changes = parseCorrection(dto.proposedDataJson);
     return this.prisma.voterCorrectionRequest.create({
       data: {
         organizationId: tenantId,
         voterId: dto.voterId,
         karyakartaId: actorId,
-        proposedDataJson: dto.proposedDataJson,
+        proposedDataJson: JSON.stringify(changes),
         reason: dto.reason,
         status: CorrectionStatus.PENDING_WAR_ROOM,
       },
@@ -960,40 +1038,29 @@ export class SurveysService {
       throw new NotFoundException(`Correction request with ID '${id}' not found`);
     }
 
+    if (existing.status !== CorrectionStatus.PENDING_WAR_ROOM) {
+      throw new BadRequestException("This correction has already been reviewed.");
+    }
+
     const newStatus =
       dto.status === "APPROVED" ? CorrectionStatus.APPROVED : CorrectionStatus.REJECTED;
 
-    const updated = await this.prisma.voterCorrectionRequest.update({
-      where: { id, organizationId: tenantId, voter: { organizationId: tenantId } },
-      data: {
-        status: newStatus,
-        reviewedById: reviewerId,
-        reviewedAt: new Date(),
-      },
-      include: {
-        voter: true,
-      },
+    const changes = newStatus === CorrectionStatus.APPROVED
+      ? parseCorrection(existing.proposedDataJson)
+      : null;
+    // Only one reviewer can finalize a pending request. Roll back both writes on failure.
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const reviewed = await tx.voterCorrectionRequest.update({
+        where: { id, organizationId: tenantId, status: CorrectionStatus.PENDING_WAR_ROOM, voter: { organizationId: tenantId } },
+        data: { status: newStatus, reviewedById: reviewerId, reviewedAt: new Date() },
+      });
+      if (!changes) return reviewed;
+      const voter = await tx.voter.update({
+        where: { id: existing.voterId, organizationId: tenantId },
+        data: changes,
+      });
+      return { ...reviewed, voter };
     });
-
-    // If APPROVED, optionally merge updates into voter
-    if (newStatus === CorrectionStatus.APPROVED && existing.proposedDataJson) {
-      try {
-        const parsed = JSON.parse(existing.proposedDataJson);
-        const allowedFields = ["name", "phone", "email", "address", "houseNo", "age", "isDeceased"];
-        const toUpdate: Record<string, any> = {};
-        for (const f of allowedFields) {
-          if (parsed[f] !== undefined) toUpdate[f] = parsed[f];
-        }
-        if (Object.keys(toUpdate).length > 0) {
-          await this.prisma.voter.update({
-            where: { id: existing.voterId, organizationId: tenantId },
-            data: toUpdate,
-          });
-        }
-      } catch (e) {
-        // Log JSON parse error but maintain correction review
-      }
-    }
 
     await this.redis?.invalidatePrefix(`stats:${tenantId}:`);
     return updated;

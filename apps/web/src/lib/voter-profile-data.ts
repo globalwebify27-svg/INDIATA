@@ -11,6 +11,11 @@ export type Audit = {
 };
 
 export interface ProfileData {
+  marathiName?: string | null;
+  relation?: string | null;
+  address?: string | null;
+  whatsapp?: string | null;
+  phone?: string | null;
   boothNumber?: string;
   electoralPart?: string;
   gender?: string;
@@ -89,7 +94,13 @@ export function surveySummary(notes?: string) {
   }
 }
 
-export function confirmedWhatsAppUrl(phone: string, message: string, image = false, imageOnly = false) {
+export function confirmedWhatsAppUrl(phone: string, message: string, image = false, imageOnly = false, chooseRecipient = false) {
+  if (chooseRecipient) {
+    if (!message.trim()) return;
+    const warning = image ? "\nAttach the downloaded slip manually." : "";
+    if (!window.confirm("Choose an authorized recipient in WhatsApp and review before sending.\n\n" + message + warning)) return;
+    return "https://wa.me/?text=" + encodeURIComponent(message);
+  }
   if (!/^(?:\+|00)?[0-9][0-9() .-]*$/.test(phone.trim())) {
     window.alert("Please check the recipient's phone number.");
     return;

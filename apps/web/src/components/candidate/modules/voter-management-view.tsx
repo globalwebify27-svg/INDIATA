@@ -1591,7 +1591,8 @@ export function VoterManagementView({
     else if (filters.nameAlphabet) params.set("sortBy", "name");
     return params.toString();
   }, [filters, debouncedGlobalSearch, portalMode]), 250);
-  const scope = JSON.stringify([sessionUser?.id, sessionUser?.organizationId, portalMode, cadreUserId, filterQuery, rowsPerPage, rollRevision]);
+  const assignmentKey = JSON.stringify(assignedBooths);
+  const scope = JSON.stringify([assignmentKey, sessionUser?.id, sessionUser?.organizationId, portalMode, cadreUserId, filterQuery, rowsPerPage, rollRevision]);
   const previousScope = useRef(scope);
 
   useEffect(() => {
@@ -1639,11 +1640,12 @@ export function VoterManagementView({
   useEffect(() => {
     if (IS_DEV_PREVIEW) return;
     const controller = new AbortController();
+    setLiveStats(null);
     apiFetch("/voters/stats", { signal: controller.signal })
       .then(({ data }) => { if (!controller.signal.aborted) setLiveStats(data); })
       .catch(() => { if (!controller.signal.aborted) setLiveStats(null); });
     return () => controller.abort();
-  }, [rollRevision, sessionUser?.id, sessionUser?.organizationId]);
+  }, [rollRevision, sessionUser?.id, sessionUser?.organizationId, portalMode, cadreUserId, assignmentKey]);
 
   // Active Election Day State (Client requirement: turnout control active during polling days)
   const [isElectionDayActive, setIsElectionDayActive] = useState<boolean>(true);
@@ -2125,18 +2127,27 @@ export function VoterManagementView({
     { id: "12", label: "Dec" },
   ];
 
-  // Dynamic Counts Derived From Active Roll Dataset (Uses liveStats totals if DB exceeds loaded page in Candidate mode)
   const cardCounts = useMemo(() => {
-    const useLiveHeadline =
-      portalMode === "CANDIDATE" &&
-      Boolean(liveStats && liveStats.totalElectors > scopedElectors.length);
-    const total = useLiveHeadline ? liveStats.totalElectors : scopedElectors.length;
-    const voted = useLiveHeadline ? liveStats.votedCount : scopedElectors.filter((e) => e.hasVoted).length;
+    // The API aggregates the entire authorized assignment, independent of the current page.
+    if (liveStats) {
+      return {
+        ...liveStats.cardCounts,
+        total: liveStats.totalElectors,
+        male: liveStats.maleCount,
+        female: liveStats.femaleCount,
+        mobile: liveStats.mobileAvailable,
+        voted: liveStats.votedCount,
+        non_voted: Math.max(0, liveStats.totalElectors - liveStats.votedCount),
+        visited: liveStats.visitedCount,
+      };
+    }
+    const total = IS_DEV_PREVIEW ? scopedElectors.length : pageMeta?.totalRecords;
+    const voted = scopedElectors.filter((e) => e.hasVoted).length;
     return {
       total,
-      male: useLiveHeadline ? liveStats.maleCount : scopedElectors.filter((e) => e.gender === "MALE").length,
-      female: useLiveHeadline ? liveStats.femaleCount : scopedElectors.filter((e) => e.gender === "FEMALE").length,
-      alphabets: 26,
+      male: scopedElectors.filter((e) => e.gender === "MALE").length,
+      female: scopedElectors.filter((e) => e.gender === "FEMALE").length,
+      alphabets: new Set(scopedElectors.map(e => e.fullName.trim().charAt(0).toUpperCase()).filter(letter => /^[A-Z]$/.test(letter))).size,
       prabhaag: prabhaagOptions.length,
       gan: ganOptions.length,
       parts: partOptions.length,
@@ -2145,8 +2156,8 @@ export function VoterManagementView({
       mobile: scopedElectors.filter((e) => Boolean(e.mobile && e.mobile.trim() !== "")).length,
       dob: scopedElectors.filter((e) => getBirthMonthNumber(e.dob) !== null).length,
       voted,
-      non_voted: useLiveHeadline ? Math.max(0, total - voted) : scopedElectors.filter((e) => !e.hasVoted).length,
-      visited: useLiveHeadline ? liveStats.visitedCount : scopedElectors.filter((e) => e.isVisited).length,
+      non_voted: scopedElectors.filter((e) => !e.hasVoted).length,
+      visited: scopedElectors.filter((e) => e.isVisited).length,
       favorites: scopedElectors.filter((e) => e.isFavorite).length,
       helped: scopedElectors.filter((e) => e.isHelped).length,
       address: scopedElectors.filter((e) => Boolean(e.newAddress && e.newAddress.trim() !== "")).length,
@@ -2161,34 +2172,35 @@ export function VoterManagementView({
         (e) => Boolean(e.familyHead || e.isInfluencer || e.familyId)
       ).length,
     };
-  }, [portalMode, scopedElectors, liveStats, prabhaagOptions.length, ganOptions.length, partOptions.length, karyakartaOptions.length, boothOptions.length]);
+  }, [pageMeta?.totalRecords, scopedElectors, liveStats, prabhaagOptions.length, ganOptions.length, partOptions.length, karyakartaOptions.length, boothOptions.length]);
 
   // 23 Quick Filter / Voter Statistic Cards (Mastermind Reference Spec + Live Counts)
+  const formatStat = (value?: number) => (IS_DEV_PREVIEW || liveStats) && value != null ? value.toLocaleString("en-IN") : "—";
   const quickFilterCards = [
-    { id: "total", label: "Total Voters", subtitle: "Total registered voters", count: cardCounts.total.toLocaleString("en-IN"), icon: Users, badgeBg: "bg-blue-500", iconBg: "bg-blue-50 dark:bg-blue-950/50", iconColor: "text-blue-600 dark:text-blue-400", kind: "STATIC" as const },
-    { id: "male", label: "Male", subtitle: "Male voters", count: cardCounts.male.toLocaleString("en-IN"), icon: User, badgeBg: "bg-blue-600", iconBg: "bg-indigo-50 dark:bg-indigo-950/50", iconColor: "text-indigo-600 dark:text-indigo-400", kind: "DIRECT" as const },
-    { id: "female", label: "Female", subtitle: "Female voters", count: cardCounts.female.toLocaleString("en-IN"), icon: User, badgeBg: "bg-pink-500", iconBg: "bg-pink-50 dark:bg-pink-950/50", iconColor: "text-pink-600 dark:text-pink-400", kind: "DIRECT" as const },
-    { id: "alphabets", label: "Alphabets", subtitle: "Filter by name alphabets A-Z", count: "26", icon: Hash, badgeBg: "bg-slate-500", iconBg: "bg-purple-50 dark:bg-purple-950/50", iconColor: "text-purple-600 dark:text-purple-400", kind: "SUBPANEL" as const },
-    { id: "prabhaag", label: "Prabhaag", subtitle: "Filter by prabhaag", count: cardCounts.prabhaag.toLocaleString("en-IN"), icon: Building2, badgeBg: "bg-teal-500", iconBg: "bg-cyan-50 dark:bg-cyan-950/50", iconColor: "text-cyan-600 dark:text-cyan-400", kind: "SUBPANEL" as const },
-    { id: "gan", label: "Gan", subtitle: "Filter by gan", count: cardCounts.gan.toLocaleString("en-IN"), icon: Users, badgeBg: "bg-amber-500", iconBg: "bg-amber-50 dark:bg-amber-950/50", iconColor: "text-amber-600 dark:text-amber-400", kind: "SUBPANEL" as const },
-    { id: "parts", label: "Parts", subtitle: "Filter by electoral parts", count: cardCounts.parts.toLocaleString("en-IN"), icon: MapPin, badgeBg: "bg-stone-500", iconBg: "bg-blue-50 dark:bg-blue-950/50", iconColor: "text-blue-600 dark:text-blue-400", kind: "SUBPANEL" as const },
-    { id: "karyakarta", label: "Karyakarta", subtitle: "Filter by karyakarta", count: cardCounts.karyakarta.toLocaleString("en-IN"), icon: UserCheck, badgeBg: "bg-indigo-500", iconBg: "bg-purple-50 dark:bg-purple-950/50", iconColor: "text-purple-600 dark:text-purple-400", kind: "SUBPANEL" as const },
-    { id: "booth", label: "Booth No", subtitle: "Filter by booth number", count: cardCounts.booth.toLocaleString("en-IN"), icon: Building2, badgeBg: "bg-sky-500", iconBg: "bg-blue-50 dark:bg-blue-950/50", iconColor: "text-blue-600 dark:text-blue-400", kind: "SUBPANEL" as const },
-    { id: "mobile", label: "With Mobile", subtitle: "Voters with mobile numbers", count: cardCounts.mobile.toLocaleString("en-IN"), icon: Phone, badgeBg: "bg-cyan-500", iconBg: "bg-cyan-50 dark:bg-cyan-950/50", iconColor: "text-cyan-600 dark:text-cyan-400", kind: "DIRECT" as const },
-    { id: "dob", label: "DOB (Month)", subtitle: "Filter by birth months", count: cardCounts.dob.toLocaleString("en-IN"), icon: Calendar, badgeBg: "bg-red-600", iconBg: "bg-rose-50 dark:bg-rose-950/50", iconColor: "text-rose-600 dark:text-rose-400", kind: "SUBPANEL" as const },
+    { id: "total", label: "Total Voters", subtitle: "Total registered voters", count: cardCounts.total?.toLocaleString("en-IN") ?? "—", icon: Users, badgeBg: "bg-blue-500", iconBg: "bg-blue-50 dark:bg-blue-950/50", iconColor: "text-blue-600 dark:text-blue-400", kind: "STATIC" as const },
+    { id: "male", label: "Male", subtitle: "Male voters", count: formatStat(cardCounts.male), icon: User, badgeBg: "bg-blue-600", iconBg: "bg-indigo-50 dark:bg-indigo-950/50", iconColor: "text-indigo-600 dark:text-indigo-400", kind: "DIRECT" as const },
+    { id: "female", label: "Female", subtitle: "Female voters", count: formatStat(cardCounts.female), icon: User, badgeBg: "bg-pink-500", iconBg: "bg-pink-50 dark:bg-pink-950/50", iconColor: "text-pink-600 dark:text-pink-400", kind: "DIRECT" as const },
+    { id: "alphabets", label: "Alphabets", subtitle: "Filter by name alphabets A-Z", count: formatStat(cardCounts.alphabets), icon: Hash, badgeBg: "bg-slate-500", iconBg: "bg-purple-50 dark:bg-purple-950/50", iconColor: "text-purple-600 dark:text-purple-400", kind: "SUBPANEL" as const },
+    { id: "prabhaag", label: "Prabhaag", subtitle: "Filter by prabhaag", count: formatStat(cardCounts.prabhaag), icon: Building2, badgeBg: "bg-teal-500", iconBg: "bg-cyan-50 dark:bg-cyan-950/50", iconColor: "text-cyan-600 dark:text-cyan-400", kind: "SUBPANEL" as const },
+    { id: "gan", label: "Gan", subtitle: "Filter by gan", count: formatStat(cardCounts.gan), icon: Users, badgeBg: "bg-amber-500", iconBg: "bg-amber-50 dark:bg-amber-950/50", iconColor: "text-amber-600 dark:text-amber-400", kind: "SUBPANEL" as const },
+    { id: "parts", label: "Parts", subtitle: "Filter by electoral parts", count: formatStat(cardCounts.parts), icon: MapPin, badgeBg: "bg-stone-500", iconBg: "bg-blue-50 dark:bg-blue-950/50", iconColor: "text-blue-600 dark:text-blue-400", kind: "SUBPANEL" as const },
+    { id: "karyakarta", label: "Karyakarta", subtitle: "Filter by karyakarta", count: formatStat(cardCounts.karyakarta), icon: UserCheck, badgeBg: "bg-indigo-500", iconBg: "bg-purple-50 dark:bg-purple-950/50", iconColor: "text-purple-600 dark:text-purple-400", kind: "SUBPANEL" as const },
+    { id: "booth", label: "Booth No", subtitle: "Filter by booth number", count: formatStat(cardCounts.booth), icon: Building2, badgeBg: "bg-sky-500", iconBg: "bg-blue-50 dark:bg-blue-950/50", iconColor: "text-blue-600 dark:text-blue-400", kind: "SUBPANEL" as const },
+    { id: "mobile", label: "With Mobile", subtitle: "Voters with mobile numbers", count: formatStat(cardCounts.mobile), icon: Phone, badgeBg: "bg-cyan-500", iconBg: "bg-cyan-50 dark:bg-cyan-950/50", iconColor: "text-cyan-600 dark:text-cyan-400", kind: "DIRECT" as const },
+    { id: "dob", label: "DOB (Month)", subtitle: "Filter by birth months", count: formatStat(cardCounts.dob), icon: Calendar, badgeBg: "bg-red-600", iconBg: "bg-rose-50 dark:bg-rose-950/50", iconColor: "text-rose-600 dark:text-rose-400", kind: "SUBPANEL" as const },
     { id: "surname", label: "Surname", subtitle: "Filter by surnames", count: "", icon: User, badgeBg: "bg-neutral-500", iconBg: "bg-indigo-50 dark:bg-indigo-950/50", iconColor: "text-indigo-600 dark:text-indigo-400", kind: "SUBPANEL" as const },
-    { id: "voted", label: "Voted", subtitle: "Voters who have voted", count: cardCounts.voted.toLocaleString("en-IN"), icon: CheckCircle2, badgeBg: "bg-emerald-500", iconBg: "bg-blue-50 dark:bg-blue-950/50", iconColor: "text-blue-600 dark:text-blue-400", kind: "DIRECT" as const },
-    { id: "non_voted", label: "Non Voted", subtitle: "Voters who have NOT voted", count: cardCounts.non_voted.toLocaleString("en-IN"), icon: XCircle, badgeBg: "bg-rose-500", iconBg: "bg-rose-50 dark:bg-rose-950/50", iconColor: "text-rose-600 dark:text-rose-400", kind: "DIRECT" as const },
-    { id: "visited", label: "Visited", subtitle: "Voters who have been visited", count: cardCounts.visited.toLocaleString("en-IN"), icon: Eye, badgeBg: "bg-indigo-500", iconBg: "bg-cyan-50 dark:bg-cyan-950/50", iconColor: "text-cyan-600 dark:text-cyan-400", kind: "DIRECT" as const },
-    { id: "favorites", label: "Favorites", subtitle: "Favorite voters", count: cardCounts.favorites.toLocaleString("en-IN"), icon: Heart, badgeBg: "bg-red-500", iconBg: "bg-rose-50 dark:bg-rose-950/50", iconColor: "text-rose-600 dark:text-rose-400", kind: "DIRECT" as const },
-    { id: "helped", label: "Helped", subtitle: "Voters who have been helped", count: cardCounts.helped.toLocaleString("en-IN"), icon: UserCheck, badgeBg: "bg-teal-500", iconBg: "bg-amber-50 dark:bg-amber-950/50", iconColor: "text-amber-600 dark:text-amber-400", kind: "DIRECT" as const },
-    { id: "address", label: "Address", subtitle: "Voters with new address", count: cardCounts.address.toLocaleString("en-IN"), icon: Home, badgeBg: "bg-lime-500", iconBg: "bg-cyan-50 dark:bg-cyan-950/50", iconColor: "text-cyan-600 dark:text-cyan-400", kind: "DIRECT" as const },
-    { id: "outside", label: "Outside", subtitle: "Voters outside constituency", count: cardCounts.outside.toLocaleString("en-IN"), icon: MapPin, badgeBg: "bg-orange-500", iconBg: "bg-amber-50 dark:bg-amber-950/50", iconColor: "text-amber-600 dark:text-amber-400", kind: "DIRECT" as const },
-    { id: "printed", label: "Printed", subtitle: "Voters with printed cards", count: cardCounts.printed.toLocaleString("en-IN"), icon: Printer, badgeBg: "bg-purple-800", iconBg: "bg-purple-50 dark:bg-purple-950/50", iconColor: "text-purple-600 dark:text-purple-400", kind: "DIRECT" as const },
-    { id: "deceased", label: "Deceased", subtitle: "Deceased voters", count: cardCounts.deceased.toLocaleString("en-IN"), icon: AlertCircle, badgeBg: "bg-gray-500", iconBg: "bg-slate-100 dark:bg-slate-800", iconColor: "text-slate-600 dark:text-slate-400", kind: "DIRECT" as const },
-    { id: "house", label: "House No", subtitle: "Voters with house numbers", count: cardCounts.house.toLocaleString("en-IN"), icon: Hash, badgeBg: "bg-yellow-600", iconBg: "bg-amber-50 dark:bg-amber-950/50", iconColor: "text-amber-600 dark:text-amber-400", kind: "DIRECT" as const },
-    { id: "schemes", label: "Schemes", subtitle: "Filter by government schemes", count: cardCounts.schemes.toLocaleString("en-IN"), icon: Gift, badgeBg: "bg-green-600", iconBg: "bg-blue-50 dark:bg-blue-950/50", iconColor: "text-blue-600 dark:text-blue-400", kind: "DIRECT" as const },
-    { id: "household_influence", label: "Household & Influence", subtitle: "Family clusters, heads & influencers", count: cardCounts.household_influence.toLocaleString("en-IN"), icon: Home, badgeBg: "bg-indigo-600", iconBg: "bg-indigo-50 dark:bg-indigo-950/50", iconColor: "text-indigo-600 dark:text-indigo-400", kind: "DIRECT" as const },
+    { id: "voted", label: "Voted", subtitle: "Voters who have voted", count: formatStat(cardCounts.voted), icon: CheckCircle2, badgeBg: "bg-emerald-500", iconBg: "bg-blue-50 dark:bg-blue-950/50", iconColor: "text-blue-600 dark:text-blue-400", kind: "DIRECT" as const },
+    { id: "non_voted", label: "Non Voted", subtitle: "Voters who have NOT voted", count: formatStat(cardCounts.non_voted), icon: XCircle, badgeBg: "bg-rose-500", iconBg: "bg-rose-50 dark:bg-rose-950/50", iconColor: "text-rose-600 dark:text-rose-400", kind: "DIRECT" as const },
+    { id: "visited", label: "Visited", subtitle: "Voters who have been visited", count: formatStat(cardCounts.visited), icon: Eye, badgeBg: "bg-indigo-500", iconBg: "bg-cyan-50 dark:bg-cyan-950/50", iconColor: "text-cyan-600 dark:text-cyan-400", kind: "DIRECT" as const },
+    { id: "favorites", label: "Favorites", subtitle: "Favorite voters", count: formatStat(cardCounts.favorites), icon: Heart, badgeBg: "bg-red-500", iconBg: "bg-rose-50 dark:bg-rose-950/50", iconColor: "text-rose-600 dark:text-rose-400", kind: "DIRECT" as const },
+    { id: "helped", label: "Helped", subtitle: "Voters who have been helped", count: formatStat(cardCounts.helped), icon: UserCheck, badgeBg: "bg-teal-500", iconBg: "bg-amber-50 dark:bg-amber-950/50", iconColor: "text-amber-600 dark:text-amber-400", kind: "DIRECT" as const },
+    { id: "address", label: "Address", subtitle: "Voters with new address", count: formatStat(cardCounts.address), icon: Home, badgeBg: "bg-lime-500", iconBg: "bg-cyan-50 dark:bg-cyan-950/50", iconColor: "text-cyan-600 dark:text-cyan-400", kind: "DIRECT" as const },
+    { id: "outside", label: "Outside", subtitle: "Voters outside constituency", count: formatStat(cardCounts.outside), icon: MapPin, badgeBg: "bg-orange-500", iconBg: "bg-amber-50 dark:bg-amber-950/50", iconColor: "text-amber-600 dark:text-amber-400", kind: "DIRECT" as const },
+    { id: "printed", label: "Printed", subtitle: "Voters with printed cards", count: formatStat(cardCounts.printed), icon: Printer, badgeBg: "bg-purple-800", iconBg: "bg-purple-50 dark:bg-purple-950/50", iconColor: "text-purple-600 dark:text-purple-400", kind: "DIRECT" as const },
+    { id: "deceased", label: "Deceased", subtitle: "Deceased voters", count: formatStat(cardCounts.deceased), icon: AlertCircle, badgeBg: "bg-gray-500", iconBg: "bg-slate-100 dark:bg-slate-800", iconColor: "text-slate-600 dark:text-slate-400", kind: "DIRECT" as const },
+    { id: "house", label: "House No", subtitle: "Voters with house numbers", count: formatStat(cardCounts.house), icon: Hash, badgeBg: "bg-yellow-600", iconBg: "bg-amber-50 dark:bg-amber-950/50", iconColor: "text-amber-600 dark:text-amber-400", kind: "DIRECT" as const },
+    { id: "schemes", label: "Schemes", subtitle: "Filter by government schemes", count: formatStat(cardCounts.schemes), icon: Gift, badgeBg: "bg-green-600", iconBg: "bg-blue-50 dark:bg-blue-950/50", iconColor: "text-blue-600 dark:text-blue-400", kind: "DIRECT" as const },
+    { id: "household_influence", label: "Household & Influence", subtitle: "Family clusters, heads & influencers", count: formatStat(cardCounts.household_influence), icon: Home, badgeBg: "bg-indigo-600", iconBg: "bg-indigo-50 dark:bg-indigo-950/50", iconColor: "text-indigo-600 dark:text-indigo-400", kind: "DIRECT" as const },
   ];
 
   // Distinct Filter Option Sets

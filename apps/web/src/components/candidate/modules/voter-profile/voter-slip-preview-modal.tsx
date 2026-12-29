@@ -49,7 +49,8 @@ interface VoterSlipPreviewModalProps {
   onSendWhatsApp: (
     option: WhatsAppSlipOption,
     targets: SlipFamilyTarget[],
-    payload: { textMessage?: string; imageDataUrl?: string }
+    payload: { textMessage?: string; imageDataUrl?: string },
+    delivery: "share" | "api",
   ) => Promise<void> | void;
 }
 
@@ -283,10 +284,14 @@ export function VoterSlipPreviewModal({
   const activePrintTargets =
     printOption === "FAMILY" ? allFamilyTargets : [primaryTarget];
 
-  const handleConfirmWhatsApp = async () => {
+  const handleConfirmWhatsApp = async (delivery: "share" | "api") => {
     if (isSubmitting) return;
     setIsSubmitting(true);
     try {
+      if ((whatsappOption === "IMAGE" || whatsappOption === "TEXT_IMAGE") && !generatedImageUrl) {
+        window.alert(ui("Please wait for the slip image to finish generating."));
+        return;
+      }
       await onSendWhatsApp(whatsappOption, activeWhatsAppTargets, {
         textMessage:
             previewTextMessage,
@@ -294,7 +299,7 @@ export function VoterSlipPreviewModal({
           whatsappOption === "IMAGE" || whatsappOption === "TEXT_IMAGE"
             ? generatedImageUrl
             : undefined,
-      });
+      }, delivery);
     } finally {
       setIsSubmitting(false);
     }
@@ -589,15 +594,15 @@ export function VoterSlipPreviewModal({
         </div>
 
         {/* Footer Actions */}
-        <div className="flex items-center justify-between gap-2.5 px-5 py-3.5 border-t border-slate-100 dark:border-slate-800 text-xs print:hidden">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 px-5 py-3.5 border-t border-slate-100 dark:border-slate-800 text-xs print:hidden">
           <span className="text-[11px] text-slate-500">
             {flowMode === "WHATSAPP"
-                  ? `Review ${activeWhatsAppTargets.length} slip(s) before sharing`
+                  ? primaryPhone ? ui("API recipient") + " " + primaryPhone : ui("No API recipient on file")
               : `Ready to print ${activePrintTargets.length} slip${
                   activePrintTargets.length > 1 ? "s" : ""
                 }`}
           </span>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={onClose}
@@ -620,17 +625,26 @@ export function VoterSlipPreviewModal({
                 </span>
               </button>
             ) : (
-              <button
-                type="button"
-                disabled={isSubmitting}
-                onClick={handleConfirmWhatsApp}
-                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-bold inline-flex items-center gap-1.5 shadow-xs cursor-pointer"
-              >
-                <MessageCircle className="w-3.5 h-3.5" />
-                <span>
-                  {ui("Review & open WhatsApp (")}{primaryPhone || ui("Number")})
-                </span>
-              </button>
+              <>
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={() => handleConfirmWhatsApp("share")}
+                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-bold inline-flex items-center gap-1.5 shadow-xs cursor-pointer"
+                >
+                  <MessageCircle className="w-3.5 h-3.5" />
+                  <span>{ui("Share via WhatsApp")}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={() => handleConfirmWhatsApp("api")}
+                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-bold inline-flex items-center gap-1.5 shadow-xs cursor-pointer"
+                >
+                  <MessageCircle className="w-3.5 h-3.5" />
+                  <span>{ui("Send via WhatsApp API")}</span>
+                </button>
+              </>
             )}
           </div>
         </div>

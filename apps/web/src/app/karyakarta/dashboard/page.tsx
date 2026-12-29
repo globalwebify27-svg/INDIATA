@@ -418,12 +418,11 @@ export default function KaryakartaDashboardPage() {
 
       {/* Quarantine Update Request Modal */}
       <VoterUpdateRequestModal
+        key={updateRequestVoter?.id}
         voter={updateRequestVoter}
         isOpen={!!updateRequestVoter}
         onClose={() => setUpdateRequestVoter(null)}
-        onSubmit={(req) => {
-          console.log("Quarantine request submitted from dashboard:", req);
-        }}
+
       />
     </div>
   );

@@ -58,7 +58,7 @@ describe("SurveysService", () => {
         update: jest.fn(),
         updateMany: jest.fn(),
       },
-      $transaction: jest.fn((promises) => Promise.all(promises)),
+      $transaction: jest.fn((work) => typeof work === "function" ? work(prisma) : Promise.all(work)),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -278,6 +278,7 @@ describe("SurveysService", () => {
 
     it("reviewCorrection merges approved fields into voter record", async () => {
       prisma.voterCorrectionRequest.findFirst.mockResolvedValue({
+        status: CorrectionStatus.PENDING_WAR_ROOM,
         id: "corr-01",
         voterId: "v-01",
         proposedDataJson: JSON.stringify({ phone: "+919999999999" }),
@@ -313,6 +314,62 @@ describe("SurveysService", () => {
 
     beforeEach(() => {
       prisma.user = { findUnique: jest.fn().mockResolvedValue({ status: "ACTIVE", assignedBooths }) };
+    });
+
+    it("rejects another booth and a voter outside the selected assignment", async () => {
+      const ticket = { voterId: "v-1", voterBooth: "101" } as any;
+      await expect(service.createTicket(tenantId, actorId, actor.name, ticket, actor)).rejects.toMatchObject({ status: 403 });
+      expect(prisma.voter.findFirst).not.toHaveBeenCalled();
+      prisma.voter.findFirst.mockResolvedValue(null);
+      await expect(service.createTicket(tenantId, actorId, actor.name,
+        { ...ticket, voterBooth: "5" }, actor)).rejects.toMatchObject({ status: 403 });
+      expect(prisma.voter.findFirst).toHaveBeenCalledWith(expect.objectContaining({
+        where: { ...scope, id: ticket.voterId },
+      }));
+      expect(prisma.issueTicket.create).not.toHaveBeenCalled();
+    });
+
+    it("queues a scoped correction without changing the voter", async () => {
+      const dto = { voterId: "v-1", proposedDataJson: JSON.stringify({ age: 40 }), reason: "Verified age" };
+      prisma.voter.findFirst.mockResolvedValueOnce(null).mockResolvedValueOnce({ id: dto.voterId });
+      await expect(service.createCorrection(tenantId, actorId, dto, actor)).rejects.toMatchObject({ status: 403 });
+      await service.createCorrection(tenantId, actorId, dto, actor);
+      expect(prisma.voterCorrectionRequest.create).toHaveBeenCalledTimes(1);
+      expect(prisma.voterCorrectionRequest.create).toHaveBeenCalledWith(expect.objectContaining({
+        data: expect.objectContaining({ organizationId: tenantId, status: CorrectionStatus.PENDING_WAR_ROOM, karyakartaId: actorId }),
+      }));
+      expect(prisma.voter.update).not.toHaveBeenCalled();
+    });
+
+    it("keeps the roll intact on rejection and blocks a second decision", async () => {
+      prisma.voterCorrectionRequest.findFirst.mockResolvedValueOnce({ status: CorrectionStatus.PENDING_WAR_ROOM })
+        .mockResolvedValueOnce({ status: CorrectionStatus.REJECTED });
+      await service.reviewCorrection(tenantId, "reviewer", "request", { status: "REJECTED" });
+      await expect(service.reviewCorrection(tenantId, "reviewer", "request", { status: "APPROVED" }))
+        .rejects.toMatchObject({ status: 400 });
+      expect(prisma.voter.update).not.toHaveBeenCalled();
+      expect(prisma.voterCorrectionRequest.update).toHaveBeenCalledTimes(1);
+    });
+
+    it("checks the stored number and assignment before sending and records only confirmed slips", async () => {
+      const provider = {
+        isConfigured: () => true,
+        normalizeIndianMobile: (value: string) => value,
+        sendSlip: jest.fn().mockResolvedValueOnce({ confirmed: false }).mockResolvedValueOnce({ confirmed: true }),
+      };
+      const slips = new SurveysService(prisma, undefined, undefined, provider as any);
+      const dto = { voterId: "v-1", voterIds: ["v-1"], recipient: "stored-recipient", message: "Voter slip" };
+      const voter = { id: dto.voterId, phone: dto.recipient, boothNumber: "5" };
+      prisma.voter.findMany.mockResolvedValue([voter]);
+      await expect(slips.sendWhatsAppSlip(tenantId, actor, { ...dto, voterIds: ["v-1", "v-2"] }))
+        .rejects.toMatchObject({ status: 403 });
+      await expect(slips.sendWhatsAppSlip(tenantId, actor, { ...dto, recipient: "changed-recipient" }))
+        .rejects.toMatchObject({ status: 400 });
+      expect(provider.sendSlip).not.toHaveBeenCalled();
+      await expect(slips.sendWhatsAppSlip(tenantId, actor, dto)).rejects.toMatchObject({ status: 502 });
+      expect(prisma.voterSlipDispatch.createMany).not.toHaveBeenCalled();
+      await expect(slips.sendWhatsAppSlip(tenantId, actor, dto)).resolves.toMatchObject({ accepted: true });
+      expect(prisma.voterSlipDispatch.createMany).toHaveBeenCalledTimes(1);
     });
 
     it.each([null, { status: "ACTIVE", assignedBooths: "" }, { status: "INACTIVE", assignedBooths }])(

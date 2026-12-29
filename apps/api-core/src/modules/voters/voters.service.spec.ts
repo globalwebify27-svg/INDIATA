@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { Test, TestingModule } from "@nestjs/testing";
 import { NotFoundException } from "@nestjs/common";
 import { VotersService } from "./voters.service";
@@ -199,6 +200,23 @@ describe("VotersService", () => {
   });
 
   describe("getStats", () => {
+    it.each([
+      { booths: ["6", "7"], total: 500 },
+      { booths: ["8"], total: 125 },
+    ])("aggregates the complete assignment for $booths with serial limits", async ({ booths, total }) => {
+      prisma.user.findUnique.mockResolvedValue({ status: "ACTIVE", assignedBooths: JSON.stringify({
+        booths, serialFrom: 11, serialTo: 260,
+      }) });
+      prisma.$queryRaw.mockResolvedValue([{ totalElectors: total, boothCount: booths.length }]);
+      const user = { ...mockKaryakartaUser, id: "worker-" + booths.join("-") };
+      const summary = await service.getStats(user);
+      const [template, ...params] = prisma.$queryRaw.mock.calls[0]!;
+      const query = Prisma.sql(template, ...params);
+      expect(query.values).toEqual([user.organizationId, ...booths, 11, 260]);
+      expect(summary.totalElectors).toBe(total);
+      expect(summary.cardCounts.booth).toBe(booths.length);
+    });
+
     it("should aggregate 5-point political classification and turnout vitals", async () => {
       prisma.$queryRaw.mockResolvedValue([{ totalElectors: 100, strongSupportersCount: 35,
         leaningSupportersCount: 15, neutralCount: 15, leaningOppositionCount: 10,

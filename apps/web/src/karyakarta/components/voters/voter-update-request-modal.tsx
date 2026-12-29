@@ -9,35 +9,44 @@ import {
   AlertCircle,
   CheckCircle2,
 } from "lucide-react";
-import { VoterRecord, VoterUpdateRequest } from "../../types/karyakarta.types";
-import { useKaryakartaAuth } from "../../context/karyakarta-auth-context";
+import { apiFetch } from "@/lib/api-client";
+
+type CorrectionVoter = {
+  id: string;
+  name: string;
+  marathiName?: string;
+  epicId?: string;
+  age?: number;
+  gender: string;
+  relativeName?: string;
+  relation?: string;
+  address?: string;
+  phone?: string | null;
+};
 
 interface VoterUpdateRequestModalProps {
-  voter: VoterRecord | null;
+  voter: CorrectionVoter | null;
   isOpen: boolean;
   onClose: () => void;
-  onSubmit: (request: VoterUpdateRequest) => void;
 }
 
 const EDITABLE_FIELDS = [
-  { id: "name", label: "Voter Full Name (English)", getter: (v: VoterRecord) => v.name },
-  { id: "marathiName", label: "Marathi Spelling (मराठी नाव)", getter: (v: VoterRecord) => v.marathiName },
-  { id: "age", label: "Age", getter: (v: VoterRecord) => String(v.age) },
-  { id: "gender", label: "Gender (M / F / Other)", getter: (v: VoterRecord) => v.gender },
-  { id: "relativeName", label: "Relative Name", getter: (v: VoterRecord) => v.relativeName },
-  { id: "relation", label: "Relation Type (S/o, W/o, D/o)", getter: (v: VoterRecord) => v.relation },
-  { id: "address", label: "House No & Residential Address", getter: (v: VoterRecord) => `${v.houseNo}, ${v.address}` },
-  { id: "phone", label: "Mobile Phone Number", getter: (v: VoterRecord) => v.phone || "Not recorded" },
+  { id: "name", label: "Voter Full Name (English)", getter: (v: CorrectionVoter) => v.name },
+  { id: "marathiName", label: "Marathi Spelling (मराठी नाव)", getter: (v: CorrectionVoter) => v.marathiName },
+  { id: "age", label: "Age", getter: (v: CorrectionVoter) => v.age ? String(v.age) : "" },
+  { id: "gender", label: "Gender (M / F / Other)", getter: (v: CorrectionVoter) => v.gender },
+  { id: "relativeName", label: "Relative Name", getter: (v: CorrectionVoter) => v.relativeName },
+  { id: "relation", label: "Relation Type (S/o, W/o, D/o)", getter: (v: CorrectionVoter) => v.relation },
+  { id: "address", label: "Residential Address", getter: (v: CorrectionVoter) => v.address },
+  { id: "phone", label: "Mobile Phone Number", getter: (v: CorrectionVoter) => v.phone || "Not recorded" },
 ];
 
 export function VoterUpdateRequestModal({
   voter,
   isOpen,
   onClose,
-  onSubmit,
 }: VoterUpdateRequestModalProps) {
   const ui = useUiText("karyakarta");
-  const { user } = useKaryakartaAuth();
 
   const [selectedFieldId, setSelectedFieldId] = useState<string>("name");
   const [proposedValue, setProposedValue] = useState<string>("");
@@ -45,50 +54,42 @@ export function VoterUpdateRequestModal({
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [isSuccess, setIsSuccess] = useState<boolean>(false);
 
+  const [error, setError] = useState("");
+
   if (!isOpen || !voter) return null;
 
   const activeFieldDef = EDITABLE_FIELDS.find((f) => f.id === selectedFieldId) ?? EDITABLE_FIELDS[0]!;
   const currentValue = activeFieldDef.getter(voter);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!proposedValue.trim() || !reason.trim()) return;
-
+    if (isSubmitting || !proposedValue.trim() || !reason.trim()) return;
     setIsSubmitting(true);
-    const newReq: VoterUpdateRequest = {
-      id: `req-${Date.now().toString().slice(-4)}`,
-      voterId: voter.id,
-      karyakartaId: user?.id || "KAR-2026-001",
-      voterName: voter.name,
-      field: activeFieldDef.label,
-      currentValue,
-      proposedValue: proposedValue.trim(),
-      reason: reason.trim(),
-      status: "PENDING",
-      submittedAt: new Date().toLocaleDateString("en-GB", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-      }) + ", " + new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" }),
-      reviewedAt: null,
-      reviewerRemarks: null,
-    };
-
-    setTimeout(() => {
-      onSubmit(newReq);
-      setIsSubmitting(false);
+    setError("");
+    try {
+      const field = activeFieldDef.id;
+      const value = field === "age" ? Number(proposedValue) : proposedValue.trim();
+      const { data } = await apiFetch<{ id: string; voterId: string; status: string }>("/surveys/corrections/propose", {
+        method: "POST",
+        body: JSON.stringify({
+          voterId: voter.id,
+          proposedDataJson: JSON.stringify({ [field]: value }),
+          reason: reason.trim(),
+        }),
+      });
+      if (!data?.id || data.voterId !== voter.id || data.status !== "PENDING_WAR_ROOM") {
+        throw new Error("The server did not confirm the update request.");
+      }
       setIsSuccess(true);
-      setTimeout(() => {
-        setIsSuccess(false);
-        setProposedValue("");
-        setReason("");
-        onClose();
-      }, 1200);
-    }, 400);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to submit the request.");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/70 backdrop-blur-xs overflow-y-auto">
+    <div className="fixed inset-0 z-[150] flex items-center justify-center p-3 sm:p-4 bg-slate-950/70 backdrop-blur-xs overflow-y-auto">
       <div className="relative w-full max-w-lg bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden my-6 animate-in fade-in zoom-in-95 duration-200">
         {/* Header */}
         <div className="p-4 sm:p-5 bg-gradient-to-r from-amber-900 via-orange-900 to-slate-900 text-white flex items-center justify-between">
@@ -107,6 +108,7 @@ export function VoterUpdateRequestModal({
           </div>
 
           <button
+            disabled={isSubmitting}
             onClick={onClose}
             className="p-1.5 rounded-lg text-white/70 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
           >
@@ -131,11 +133,13 @@ export function VoterUpdateRequestModal({
               {ui("Update Request Submitted Successfully!")}
             </h4>
             <p className="text-xs text-slate-500">
-              {ui("Assigned to Candidate War Room Quarantine Review Queue.")}
+              {ui("Candidate Admin will review this request before the voter record changes.")}
             </p>
+            <button type="button" onClick={onClose} className="font-bold text-emerald-700 dark:text-emerald-400">{ui("Done")}</button>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="p-5 space-y-4 text-xs">
+            {error && <p role="alert" className="text-rose-600">{error}</p>}
             {/* Field Picker */}
             <div>
               <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
@@ -173,7 +177,7 @@ export function VoterUpdateRequestModal({
                 {ui("Proposed Corrected Value")} <span className="text-rose-500">*</span>
               </label>
               <input
-                type="text"
+                type={selectedFieldId === "age" ? "number" : "text"}
                 required
                 value={proposedValue}
                 onChange={(e) => setProposedValue(e.target.value)}

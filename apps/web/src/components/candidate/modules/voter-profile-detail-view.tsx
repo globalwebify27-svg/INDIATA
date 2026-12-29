@@ -1,5 +1,6 @@
 "use client";
 
+import { VoterUpdateRequestModal } from "@/karyakarta/components/voters/voter-update-request-modal";
 import { confirmedWhatsAppUrl, turnoutHistory, surveySummary, type ProfileData } from "@/lib/voter-profile-data";
 import { useUiText } from "@/context/app-language";
 import React, { useState, useEffect } from "react";
@@ -145,6 +146,7 @@ export function VoterProfileDetailView({
   const ui = useUiText("voters");
   const { showToast } = useToast();
   const { user } = useAuth();
+  const requestOnly = portalMode === "KARYAKARTA" || user?.role === "KARYAKARTA";
   const isVoiceAutofillAllowed =
     user?.featureEntitlements?.aiMode?.enabled !== false &&
     user?.featureEntitlements?.aiMode?.voiceAutofill !== false;
@@ -595,6 +597,7 @@ export function VoterProfileDetailView({
     .toUpperCase() || "—";
 
   const primaryPhone = voter.mobile?.trim() || "";
+  const slipRecipient = data.whatsapp?.trim() || data.phone?.trim() || primaryPhone;
   const alternatePhone = alternatePhoneState || missing;
   const emailAddr = voter.email || missing;
   const boothNumber = data.boothNumber || voter.householdBooth || voter.boothNumber || missing;
@@ -715,10 +718,38 @@ export function VoterProfileDetailView({
   const handleSlipWhatsAppSend = async (
     option: WhatsAppSlipOption,
     targets: SlipFamilyTarget[],
-    payload: { textMessage?: string; imageDataUrl?: string }
+    payload: { textMessage?: string; imageDataUrl?: string },
+    delivery: "share" | "api",
   ) => {
     const message = payload.textMessage || "";
-    const url = confirmedWhatsAppUrl(primaryPhone, message, Boolean(payload.imageDataUrl), option === "IMAGE");
+    if (delivery === "api") {
+      if (!slipRecipient) {
+        showToast("error", ui("Missing number"), ui("Save a WhatsApp or mobile number for this voter first."));
+        return;
+      }
+      if (!window.confirm("Send the preview to " + voter.fullName + " (" + slipRecipient + ") via WhatsApp API?")) return;
+      try {
+        const { data: receipt } = await apiFetch<{ accepted: boolean; recorded: boolean }>("/slips/whatsapp", {
+          method: "POST",
+          body: JSON.stringify({
+            voterId: voter.id,
+            voterIds: targets.map(target => target.id),
+            recipient: slipRecipient,
+            message: option === "IMAGE" ? "" : message,
+            imageDataUrl: payload.imageDataUrl,
+          }),
+        });
+        if (!receipt?.accepted) throw new Error(ui("WhatsApp acceptance could not be verified."));
+        setIsSlipPreviewOpen(false);
+        showToast(receipt.recorded ? "success" : "warning", ui("WhatsApp accepted the slip"),
+          receipt.recorded ? ui("Submitted to the configured provider.") : ui("History could not be confirmed. Do not resend."));
+        void refresh().catch(() => {});
+      } catch (error) {
+        showToast("error", ui("WhatsApp API confirmation unavailable"), error instanceof Error ? error.message : ui("Check the provider status."));
+      }
+      return;
+    }
+    const url = confirmedWhatsAppUrl("", message, Boolean(payload.imageDataUrl), option === "IMAGE", true);
     if (!url) return;
     // Open synchronously within the confirmed user gesture to avoid popup blocking.
     const chat = window.open("about:blank", "_blank");
@@ -888,8 +919,7 @@ export function VoterProfileDetailView({
               </div>
               <button
                 type="button"
-            disabled={portalMode === "KARYAKARTA"}
-              onClick={() => setActiveEditSection("hero_profile")}
+            onClick={() => setActiveEditSection("hero_profile")}
                 className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-blue-600 hover:bg-blue-500 text-white flex items-center justify-center shadow-md cursor-pointer border border-white/20"
                 title={ui("Edit Profile Photo, Cover & Personal Info")}
                 aria-label={ui("Edit Profile Photo, Cover & Personal Info")}
@@ -1277,15 +1307,15 @@ export function VoterProfileDetailView({
         {/* 12 Quick Action Cards Grid (Reference screenshot 2) */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 pt-2">
           {/* 1. Edit Details */}
-          <button type="button" disabled={portalMode === "KARYAKARTA"}
-              onClick={() => setActiveEditSection("roll_details")}
+          <button type="button"
+            onClick={() => setActiveEditSection("roll_details")}
             className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-blue-400 dark:hover:border-blue-500 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 transition cursor-pointer text-center group"
           >
             <div className="w-9 h-9 mx-auto rounded-xl bg-blue-100 dark:bg-blue-950 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
               <Edit3 className="w-4 h-4" />
             </div>
             <div className="font-bold text-xs text-slate-900 dark:text-white">{ui("Edit Details")}</div>
-            <div className="text-[10px] text-slate-400 mt-0.5">{ui("Update roll info")}</div>
+            <div className="text-[10px] text-slate-400 mt-0.5">{requestOnly ? ui("Request correction") : ui("Update roll info")}</div>
           </button>
           {/* 2. Voice Auto-Fill Button (Marathi / Hindi / English AI Extraction) */}
           {isVoiceAutofillAllowed && (
@@ -1450,12 +1480,11 @@ export function VoterProfileDetailView({
             </div>
           </div>
           <button
-            disabled={portalMode === "KARYAKARTA"}
-              onClick={() => setActiveEditSection("personal_info")}
+            onClick={() => setActiveEditSection("personal_info")}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 text-slate-700 dark:text-slate-200 text-xs font-bold transition shadow-2xs cursor-pointer"
           >
             <Edit3 className="w-3.5 h-3.5" />
-            <span>{ui("Edit Information")}</span>
+            <span>{requestOnly ? ui("Request correction") : ui("Edit Information")}</span>
           </button>
         </div>
 
@@ -1781,8 +1810,7 @@ export function VoterProfileDetailView({
             </div>
           </div>
           <button
-            disabled={portalMode === "KARYAKARTA"}
-              onClick={() => setActiveEditSection("occupation_welfare")}
+            onClick={() => setActiveEditSection("occupation_welfare")}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 text-slate-700 dark:text-slate-200 text-xs font-bold transition shadow-2xs cursor-pointer"
           >
             <Edit3 className="w-3.5 h-3.5" />
@@ -2517,8 +2545,21 @@ export function VoterProfileDetailView({
       )}
 
       {/* CENTRAL VOTER PROFILE INTERACTIVE MODALS */}
+      {requestOnly && activeEditSection && (
+        <VoterUpdateRequestModal
+          key={voter.id}
+          isOpen
+          onClose={() => setActiveEditSection(null)}
+          voter={{
+            id: voter.id, name: voter.fullName, epicId: voter.epicNumber,
+            marathiName: data.marathiName ?? voter.hindiName, age: voter.age, gender: data.gender || voter.gender,
+            relativeName: voter.relativeName, relation: data.relation ?? voter.relationType,
+            address: data.address ?? voter.address, phone: data.phone ?? voter.mobile,
+          }}
+        />
+      )}
       <EditVoterProfileModal
-        isOpen={activeEditSection !== null}
+        isOpen={!requestOnly && activeEditSection !== null}
         section={activeEditSection ?? "hero_profile"}
         onClose={() => setActiveEditSection(null)}
         voter={voter}
@@ -2563,7 +2604,7 @@ export function VoterProfileDetailView({
         onClose={() => setIsSlipPreviewOpen(false)}
         voter={voter}
         familyMembers={familyMembers}
-        primaryPhone={primaryPhone}
+        primaryPhone={slipRecipient}
         onPrintSlip={handlePrintVoterSlip}
         onSendWhatsApp={handleSlipWhatsAppSend}
       />

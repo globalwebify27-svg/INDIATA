@@ -241,6 +241,21 @@ describe("TenantIsolation (e2e)", () => {
       expect(mockPrismaService.voter.update).not.toHaveBeenCalled();
     });
 
+    it("restricts correction proposals, reviews and booth selection at the HTTP boundary", async () => {
+      const credentials = await authorized(UserRole.KARYAKARTA);
+      const http = request(app.getHttpServer());
+      await http.post("/api/v1/surveys/corrections/propose").set(credentials)
+        .send({ voterId, proposedDataJson: JSON.stringify({ age: 40 }), reason: "Verified correction" }).expect(403);
+      expect(mockPrismaService.voter.findFirst).toHaveBeenCalledWith(expect.objectContaining({
+        where: { ...scope, id: voterId },
+      }));
+      await http.patch("/api/v1/surveys/corrections/request/review").set(credentials)
+        .send({ status: "APPROVED" }).expect(403);
+      await http.post("/api/v1/tickets").set(credentials)
+        .send({ voterId, voterBooth: "another-booth", category: "Other", description: "Issue report" }).expect(403);
+      expect(mockPrismaService.voter.update).not.toHaveBeenCalled();
+    });
+
     it("rejects foreign or unassigned profile reads and writes before a mutation", async () => {
       const auth = await authorized(UserRole.KARYAKARTA);
       const http = request(app.getHttpServer());

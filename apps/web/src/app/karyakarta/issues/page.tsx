@@ -82,32 +82,9 @@ function VoterIssuesContent() {
   ).length;
   const urgentCount = scopedTickets.filter((t) => t.priority === "URGENT").length;
 
-  const handleCreateIssue = (ticketData: Partial<IssueTicket>) => {
-    const newTicket: IssueTicket = {
-      id: ticketData.id || `iss-${Date.now().toString().slice(-4)}`,
-      ticketNumber: ticketData.ticketNumber || `TKT-2026-${Math.floor(100 + Math.random() * 900)}`,
-      voterId: ticketData.voterId ?? null,
-      voterName: ticketData.voterName || "Citizen",
-      voterPhone: ticketData.voterPhone || "+91 98000 00000",
-      voterBooth: ticketData.voterBooth || user?.assignedBooths?.[0] || "#101",
-      karyakartaId: ticketData.karyakartaId || user?.id || "KAR-01",
-      karyakartaName: ticketData.karyakartaName || user?.name || "Karyakarta",
-      category: ticketData.category || "Other",
-      title: ticketData.title || `${ticketData.category || "Field"} Grievance`,
-      description: ticketData.description || "",
-      priority: ticketData.priority || "MEDIUM",
-      status: ticketData.status || "NEW",
-      assignedTo: ticketData.assignedTo || "Ward Quick Response Team",
-      organizationId: ticketData.organizationId || user?.organizationId || "org-kasba-peth-2026",
-      attachments: ticketData.attachments || [],
-      location: ticketData.location || "",
-      createdAt: ticketData.createdAt || "Just now",
-      updatedAt: ticketData.updatedAt || "Just now",
-      resolutionNotes: null,
-      followUps: ticketData.followUps || [],
-    };
-
-    setTickets((prev) => [newTicket, ...prev]);
+  const handleCreateIssue = (ticket: IssueTicket) => {
+    const newTicket = { ...ticket, followUps: Array.isArray(ticket.followUps) ? ticket.followUps : [] };
+    setTickets((prev) => [newTicket, ...prev.filter(item => item.id !== newTicket.id)]);
     setSuccessToast(
       `Ticket ${newTicket.ticketNumber} registered successfully and linked to ${newTicket.voterName}${newTicket.voterId ? ` (ID: ${newTicket.voterId})` : ""}!`
     );

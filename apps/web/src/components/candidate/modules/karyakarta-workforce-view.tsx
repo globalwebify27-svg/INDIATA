@@ -166,6 +166,9 @@ interface LiveCorrection {
 const CORRECTION_FIELDS: Record<string, string> = {
   name: "Voter Name",
   marathiName: "Marathi Name",
+  relativeName: "Relative Name",
+  relation: "Relation",
+  gender: "Gender",
   phone: "Mobile Number",
   email: "Email",
   address: "Residential Address",

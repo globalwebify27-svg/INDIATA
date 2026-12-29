@@ -1,6 +1,8 @@
 "use client";
 
 import { useUiText } from "@/context/app-language";
+import { apiFetch } from "@/lib/api-client";
+import { mapDbVoterToRecord } from "../../utils/map-db-voter";
 import React, { useState, useEffect } from "react";
 import {
   X,
@@ -31,10 +33,12 @@ import { VoterSearchResult } from "@/lib/voters/central-voter-store";
 import { CreateVoterProfileModal } from "../voters/create-voter-profile-modal";
 import { CentralVoterProfile } from "../voters/central-voter-profile";
 
+const normalizeBooth = (value?: string) => (value ?? "").trim().replace(/^(?:Booth\s*)?#?\s*/i, "");
+
 interface CreateIssueModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSubmitIssue: (issue: Partial<IssueTicket>) => void;
+  onSubmitIssue: (issue: IssueTicket) => void;
   initialVoterId?: string;
   initialVoterName?: string;
   initialBooth?: string;
@@ -69,9 +73,8 @@ export function CreateIssueModal({
   // Grievance Fields
   const [voterName, setVoterName] = useState(initialVoterName || "");
   const [voterPhone, setVoterPhone] = useState(initialPhone || "");
-  const [boothNumber, setBoothNumber] = useState(
-    initialBooth || (user?.assignedBooths?.[0] ?? "#101")
-  );
+  const [assignedBooths, setAssignedBooths] = useState<string[]>([]);
+  const [boothNumber, setBoothNumber] = useState("");
   const [category, setCategory] = useState<IssueTicket["category"]>(
     ISSUE_CATEGORIES[0] ?? "Water Supply & Drainage"
   );
@@ -87,58 +90,88 @@ export function CreateIssueModal({
   const [copiedEpic, setCopiedEpic] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  // Reset or initialize when modal opens
+  const [searchFailed, setSearchFailed] = useState(false);
+
   useEffect(() => {
-    if (isOpen) {
+    setIsSearching(false);
+    setAssignedBooths([]);
+    setBoothNumber("");
+    setSelectedVoter(null);
+    setSearchQuery("");
+    setSearchResults([]);
+    setHasSearched(false);
+    setErrors({});
+    setVoterName(initialVoterName || "");
+    setVoterPhone(initialPhone || "");
+    if (!isOpen || !user?.id) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const initialize = async () => {
+      const { data } = await apiFetch<{ id: string; assignedBooths?: string[] }>("/auth/me", { signal });
+      if (signal.aborted) return;
+      if (data.id !== user.id) throw new Error("Account changed.");
+      const booths = Array.from(new Set((data.assignedBooths ?? []).map(b => String(b).trim()).filter(Boolean)));
+      setAssignedBooths(booths);
+      const preferred = normalizeBooth(initialBooth);
+      setBoothNumber(booths.find(b => normalizeBooth(b) === preferred) ?? booths[0] ?? "");
       if (initialVoterId) {
-        // Load initial voter if provided
-        VoterTicketService.searchVoters(initialVoterId).then((res) => {
-          if (res.length > 0 && res[0]?.voter) {
-            handleSelectVoter(res[0].voter);
-          }
-        });
+        const result = await apiFetch<{ id: string }>("/voters/" + encodeURIComponent(initialVoterId), { signal });
+        if (!signal.aborted && result.data.id === initialVoterId) {
+          handleSelectVoter(mapDbVoterToRecord(result.data), booths);
+        }
       }
-    } else {
-      // Reset search on close
-      setSearchQuery("");
-      setSearchResults([]);
-      setHasSearched(false);
-      setSelectedVoter(null);
-    }
-  }, [isOpen, initialVoterId]);
+    };
+    initialize().catch(() => {
+      if (!signal.aborted) setErrors({ submission: "Unable to load the assignment or selected voter." });
+    });
+    return () => controller.abort();
+  }, [isOpen, initialVoterId, initialBooth, initialVoterName, initialPhone, user?.id, user?.organizationId]);
 
-  if (!isOpen) return null;
-
-  // Real-time or triggered search
-  const handlePerformSearch = async (queryText: string) => {
-    const q = queryText.trim();
-    if (!q) {
-      setSearchResults([]);
-      setHasSearched(false);
+  useEffect(() => {
+    const query = searchQuery.trim();
+    setSearchResults([]);
+    setHasSearched(false);
+    setSearchFailed(false);
+    if (!isOpen || selectedVoter || !query || !assignedBooths.length) {
+      setIsSearching(false);
       return;
     }
 
+    // The server applies the full assignment before pagination. The form booth
+    // follows the selected voter and must not limit the initial lookup.
+    const controller = new AbortController();
+    const { signal } = controller;
     setIsSearching(true);
-    setHasSearched(true);
-    try {
-      const results = await VoterTicketService.searchVoters(q, {
-        booth: boothNumber !== "all" ? boothNumber : undefined,
-        organizationId: user?.organizationId,
-        limit: 8,
-      });
-      setSearchResults(results);
-    } catch {
-      setSearchResults([]);
-    } finally {
-      setIsSearching(false);
-    }
-  };
+    VoterTicketService.searchVoters(query, {
+      signal,
+      organizationId: user?.organizationId,
+      limit: 8,
+    }).then(results => {
+      if (signal.aborted) return;
+      const allowed = new Set(assignedBooths.map(normalizeBooth));
+      setSearchResults(results.filter(({ voter }) => allowed.has(normalizeBooth(voter.boothNumber))));
+      setHasSearched(true);
+    }).catch(() => {
+      if (!signal.aborted) setSearchFailed(true);
+    }).finally(() => {
+      if (!signal.aborted) setIsSearching(false);
+    });
+    return () => controller.abort();
+  }, [isOpen, searchQuery, selectedVoter, assignedBooths, user?.organizationId]);
 
-  const handleSelectVoter = (voter: VoterRecord) => {
+  if (!isOpen) return null;
+
+  const handleSelectVoter = (voter: VoterRecord, booths = assignedBooths) => {
+    const assigned = booths.find(b => normalizeBooth(b) === normalizeBooth(voter.boothNumber));
+    if (!assigned) {
+      setErrors({ submission: "This voter is outside your assigned booths." });
+      return;
+    }
+    setErrors({});
     setSelectedVoter(voter);
     setVoterName(voter.name);
-    if (voter.phone) setVoterPhone(voter.phone);
-    if (voter.boothNumber) setBoothNumber(voter.boothNumber);
+    setVoterPhone(voter.phone || "");
+    setBoothNumber(assigned);
     if (voter.address) setLocationLandmark(voter.address);
     setSearchResults([]);
     setHasSearched(false);
@@ -180,6 +213,9 @@ export function CreateIssueModal({
 
   const validate = () => {
     const errs: Record<string, string> = {};
+    if (!selectedVoter || !assignedBooths.includes(boothNumber) || normalizeBooth(selectedVoter.boothNumber) !== normalizeBooth(boothNumber)) {
+      errs.submission = "Select a voter from your assigned booth.";
+    }
     if (!voterName.trim()) {
       errs.voterName = "Voter or resident name is required";
     }
@@ -198,19 +234,19 @@ export function CreateIssueModal({
 
     try {
       const ticketPayload: Partial<IssueTicket> = {
-        voterId: selectedVoter?.id || initialVoterId || null,
+        voterId: selectedVoter?.id ?? null,
         voterName: voterName.trim(),
-        voterPhone: voterPhone.trim() || "+91 98000 00000",
+        voterPhone: voterPhone.trim() || undefined,
         voterBooth: boothNumber,
         category,
         title: title.trim() || `${category} Issue - ${voterName.trim()}`,
         priority,
         description: description.trim(),
         location: locationLandmark.trim(),
-        karyakartaId: user?.id || "KAR-01",
-        karyakartaName: user?.name || "Karyakarta",
+        karyakartaId: user?.id,
+        karyakartaName: user?.name,
         assignedTo: `${boothNumber} Quick Response Cell`,
-        organizationId: user?.organizationId || "org-kasba-peth-2026",
+        organizationId: user?.organizationId,
       };
 
       // Call API / service
@@ -367,10 +403,7 @@ export function CreateIssueModal({
                     <input
                       type="text"
                       value={searchQuery}
-                      onChange={(e) => {
-                        setSearchQuery(e.target.value);
-                        handlePerformSearch(e.target.value);
-                      }}
+                      onChange={(e) => setSearchQuery(e.target.value)}
                       placeholder={ui("Search voter by name, Marathi spelling, EPIC ID, or phone...")}
                       className="w-full pl-9 pr-9 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-[#2087fe]"
                     />
@@ -379,11 +412,7 @@ export function CreateIssueModal({
                     ) : searchQuery ? (
                       <button
                         type="button"
-                        onClick={() => {
-                          setSearchQuery("");
-                          setSearchResults([]);
-                          setHasSearched(false);
-                        }}
+                        onClick={() => setSearchQuery("")}
                         className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600 cursor-pointer"
                       >
                         <X className="w-4 h-4" />
@@ -452,7 +481,11 @@ export function CreateIssueModal({
                     </div>
                   )}
 
-                  {/* NO MATCH FOUND BANNER (REQ 5.1 & 5.2) */}
+                  {searchFailed && (
+                    <p role="alert" className="text-xs text-rose-600 dark:text-rose-400">
+                      {ui("Voter search failed. Check your connection and try again.")}
+                    </p>
+                  )}
                   {hasSearched && searchQuery.trim() && searchResults.length === 0 && !isSearching && (
                     <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/40 text-amber-900 dark:text-amber-300 space-y-2">
                       <div className="flex items-start gap-2">
@@ -540,18 +573,19 @@ export function CreateIssueModal({
                 </label>
                 <select
                   value={boothNumber}
-                  onChange={(e) => setBoothNumber(e.target.value)}
+                  disabled={!!selectedVoter || !assignedBooths.length}
+                  onChange={(e) => {
+                    setBoothNumber(e.target.value);
+                    setErrors({});
+                  }}
                   className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-[#2087fe]"
                 >
-                  {user?.assignedBooths?.map((b) => (
+                  {!assignedBooths.length && <option value="">{ui("No assigned booths available")}</option>}
+                  {assignedBooths.map((b) => (
                     <option key={b} value={b}>
                       {ui("Booth")} {b}
                     </option>
                   ))}
-                  <option value="#101">{ui("Booth #101")}</option>
-                  <option value="#102">{ui("Booth #102")}</option>
-                  <option value="#103">{ui("Booth #103")}</option>
-                  <option value="#104">{ui("Booth #104")}</option>
                 </select>
               </div>
 
@@ -707,7 +741,7 @@ export function CreateIssueModal({
               </button>
               <button
                 type="submit"
-                disabled={isSubmitting}
+                disabled={isSubmitting || !assignedBooths.length}
                 className="px-5 py-2 font-bold text-white bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 rounded-xl shadow-md flex items-center gap-2 transition-transform active:scale-95 disabled:opacity-60 cursor-pointer"
               >
                 {isSubmitting ? (
@@ -733,6 +767,8 @@ export function CreateIssueModal({
         onClose={() => setIsCreateProfileOpen(false)}
         onVoterCreated={handleVoterCreated}
         initialQuery={searchQuery}
+        key={boothNumber}
+        assignedBooths={assignedBooths}
         defaultBooth={boothNumber}
       />
 

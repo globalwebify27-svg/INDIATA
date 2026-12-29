@@ -1,3 +1,4 @@
+import { z } from "zod";
 import {
   Controller,
   Get,
@@ -33,6 +34,16 @@ import {
   FilteredBulkSlipDispatchDto,
   FilteredBulkSlipDispatchDtoSchema,
 } from "@rajtantra/common-types";
+
+const whatsappSlipSchema = z.object({
+  voterId: z.string().trim().min(1),
+  voterIds: z.array(z.string().trim().min(1)).min(1),
+  recipient: z.string().trim().min(1).max(20),
+  message: z.string().max(4096),
+  imageDataUrl: z.string().max(7_000_000).regex(/^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/]*={0,2}$/).optional(),
+}).strict().refine(dto => dto.imageDataUrl ? dto.message.length <= 1024 : !!dto.message.trim(), {
+  message: "Check the slip text or shorten the image caption.",
+});
 
 @Controller("slips")
 @UseGuards(TenantIsolationGuard)
@@ -94,6 +105,16 @@ export class SlipsController {
     @Query("boothNumber") boothNumber?: string,
   ) {
     return this.surveysService.findAllSlips(tenantId, query, user, boothNumber);
+  }
+
+  @Post("whatsapp")
+  @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN, UserRole.KARYAKARTA)
+  async sendWhatsAppSlip(
+    @TenantId() tenantId: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body(new ZodValidationPipe(whatsappSlipSchema)) dto: z.infer<typeof whatsappSlipSchema>,
+  ) {
+    return this.surveysService.sendWhatsAppSlip(tenantId, user, dto);
   }
 
   /**

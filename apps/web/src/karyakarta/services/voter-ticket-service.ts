@@ -30,7 +30,11 @@ export class VoterTicketService {
   ): Promise<VoterSearchResult[]> {
     if (!query.trim()) return [];
     if (!IS_DEV_PREVIEW) {
-      const params = new URLSearchParams({ q: query.trim(), limit: String(options?.limit ?? 10) });
+      const term = query.trim();
+      const params = new URLSearchParams({ limit: String(options?.limit ?? 10) });
+      // Use the same indexed EPIC lookup as Search Voter.
+      if (/^[a-z]{3}\d{3,}$/i.test(term)) params.set("epicId", term.toUpperCase());
+      else params.set("q", term);
       if (options?.booth && options.booth !== "all") params.set("boothNumber", options.booth.replace(/^#/, ""));
       const { data } = await apiFetch<{ voters: any[] }>(`/voters?${params}`, { signal: options?.signal });
       return data.voters.map((record) => ({ voter: mapDbVoterToRecord(record), matchType: "fuzzy", score: 1, matchedOn: "Electoral roll" }));

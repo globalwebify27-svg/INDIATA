@@ -37,6 +37,24 @@ function initialHousehold(manualHead: boolean) {
 
 export interface VoterStatsSummary {
   totalElectors: number;
+  cardCounts: {
+    prabhaag: number;
+    gan: number;
+    parts: number;
+    karyakarta: number;
+    booth: number;
+    alphabets: number;
+    dob: number;
+    favorites: number;
+    helped: number;
+    address: number;
+    outside: number;
+    printed: number;
+    deceased: number;
+    house: number;
+    schemes: number;
+    household_influence: number;
+  };
   strongSupportersCount: number;
   leaningSupportersCount: number;
   neutralCount: number;
@@ -565,7 +583,7 @@ export class VotersService {
     const karyakartaScope = await loadKaryakartaAssignment(this.prisma, user);
 
     const scopeKey = karyakartaScope ? createHash("sha256").update(JSON.stringify(karyakartaScope)).digest("hex") : "all";
-    const cacheKey = await this.redis?.statsKey(orgId, `voters:${scopeKey}`) ?? "";
+    const cacheKey = await this.redis?.statsKey(orgId, `voters:cards:v2:${scopeKey}`) ?? "";
     const cachedStats = await this.redis?.getJson<VoterStatsSummary>(cacheKey);
     if (cachedStats) {
       return cachedStats;
@@ -586,11 +604,27 @@ export class VotersService {
           COALESCE(SUM(classification = 'STRONG_OPPOSITION'), 0) AS strongOppositionCount,
           COALESCE(SUM(isVisited = 1), 0) AS visitedCount,
           COALESCE(SUM(isVoted = 1), 0) AS votedCount,
-          COALESCE(SUM(UPPER(gender) IN ('M', 'MALE')), 0) AS maleCount,
-          COALESCE(SUM(UPPER(gender) IN ('F', 'FEMALE')), 0) AS femaleCount,
+          COALESCE(SUM(UPPER(TRIM(gender)) IN ('M', 'MALE')), 0) AS maleCount,
+          COALESCE(SUM(UPPER(TRIM(gender)) IN ('F', 'FEMALE')), 0) AS femaleCount,
           COALESCE(SUM(isKeyInfluencer = 1), 0) AS keyInfluencersCount,
           COALESCE(SUM(familyHead = 1), 0) AS kutumbPramukhCount,
-          COALESCE(SUM(phone IS NOT NULL AND phone <> ''), 0) AS mobileAvailable
+          COALESCE(SUM(phone IS NOT NULL AND phone <> ''), 0) AS mobileAvailable,
+          COUNT(DISTINCT NULLIF(TRIM(prabhaag), '')) AS prabhaagCount,
+          COUNT(DISTINCT NULLIF(TRIM(ward), '')) AS ganCount,
+          COUNT(DISTINCT NULLIF(REPLACE(LOWER(TRIM(electoralPart)), 'part ', ''), '')) AS partsCount,
+          COUNT(DISTINCT assignedKaryakartaId) AS karyakartaCount,
+          COUNT(DISTINCT NULLIF(TRIM(boothNumber), '')) AS boothCount,
+          COUNT(DISTINCT CASE WHEN TRIM(name) REGEXP '^[A-Za-z]' THEN UPPER(LEFT(TRIM(name), 1)) END) AS alphabetsCount,
+          COUNT(CASE WHEN dob REGEXP '^([0-9]{4}-|[0-9]{1,2}[-/])(0?[1-9]|1[0-2])[-/][0-9]{1,4}' THEN 1 END) AS dobCount,
+          SUM(isFavourite = 1) AS favoritesCount,
+          COUNT(NULLIF(TRIM(candidateHelp), '')) AS helpedCount,
+          COUNT(NULLIF(TRIM(newAddress), '')) AS addressCount,
+          SUM(isOutside = 1) AS outsideCount,
+          SUM(EXISTS (SELECT 1 FROM voter_slip_dispatches d WHERE d.organizationId = voters.organizationId AND d.voterId = voters.id AND d.channel IN ('THERMAL_58MM', 'PHYSICAL_DELIVERY'))) AS printedCount,
+          SUM(isDeceased = 1) AS deceasedCount,
+          COUNT(NULLIF(TRIM(houseNo), '')) AS houseCount,
+          COUNT(NULLIF(TRIM(scheme), '')) AS schemesCount,
+          SUM(familyHead = 1 OR isKeyInfluencer = 1 OR familyId IS NOT NULL) AS household_influenceCount
         FROM voters
         WHERE organizationId = ${orgId} ${Prisma.join(scopeConditions, " ")}`;
     const totalElectors = Number(agg?.totalElectors ?? 0);
@@ -620,6 +654,24 @@ export class VotersService {
       totalElectors > 0 ? Math.round((votedCount / totalElectors) * 100) : 0;
 
     const summary: VoterStatsSummary = {
+      cardCounts: {
+        prabhaag: Number(agg?.prabhaagCount ?? 0),
+        gan: Number(agg?.ganCount ?? 0),
+        parts: Number(agg?.partsCount ?? 0),
+        karyakarta: Number(agg?.karyakartaCount ?? 0),
+        booth: Number(agg?.boothCount ?? 0),
+        alphabets: Number(agg?.alphabetsCount ?? 0),
+        dob: Number(agg?.dobCount ?? 0),
+        favorites: Number(agg?.favoritesCount ?? 0),
+        helped: Number(agg?.helpedCount ?? 0),
+        address: Number(agg?.addressCount ?? 0),
+        outside: Number(agg?.outsideCount ?? 0),
+        printed: Number(agg?.printedCount ?? 0),
+        deceased: Number(agg?.deceasedCount ?? 0),
+        house: Number(agg?.houseCount ?? 0),
+        schemes: Number(agg?.schemesCount ?? 0),
+        household_influence: Number(agg?.household_influenceCount ?? 0),
+      },
       totalElectors,
       strongSupportersCount,
       leaningSupportersCount,

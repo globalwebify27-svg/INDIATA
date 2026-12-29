@@ -30,6 +30,7 @@ interface CreateVoterProfileModalProps {
   onVoterCreated: (voter: VoterRecord) => void;
   initialQuery?: string;
   defaultBooth?: string;
+  assignedBooths?: string[];
 }
 
 type SectionTab =
@@ -46,6 +47,7 @@ export function CreateVoterProfileModal({
   onVoterCreated,
   initialQuery = "",
   defaultBooth,
+  assignedBooths,
 }: CreateVoterProfileModalProps) {
   const ui = useUiText("karyakarta");
   const { user } = useKaryakartaAuth();
@@ -70,11 +72,13 @@ export function CreateVoterProfileModal({
   // 2. Electoral Details
   const [epicId, setEpicId] = useState("");
   const [serialNumber, setSerialNumber] = useState("");
-  const [electoralPart, setElectoralPart] = useState("Part 42");
-  const [boothNumber, setBoothNumber] = useState(
-    defaultBooth || user?.assignedBooths?.[0] || "#101"
-  );
-  const [boothName, setBoothName] = useState("Navbharat High School");
+  const [electoralPart, setElectoralPart] = useState("");
+  const booths = assignedBooths ?? user?.assignedBooths ?? [];
+  const [selectedBooth, setSelectedBooth] = useState("");
+  const boothNumber = booths.find(b => b === selectedBooth)
+    ?? booths.find(b => b === defaultBooth)
+    ?? booths[0] ?? "";
+  const [boothName, setBoothName] = useState("");
 
   // 3. Contact & Address
   const [phone, setPhone] = useState("");
@@ -160,6 +164,10 @@ export function CreateVoterProfileModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setServerError(null);
+    if (!boothNumber) {
+      setServerError("No assigned booth is available.");
+      return;
+    }
 
     // Format validation
     if (!validateEnteredFormats()) {
@@ -213,8 +221,8 @@ export function CreateVoterProfileModal({
         candidateHelp: candidateHelp.trim() || undefined,
         extraInfo: extraInfo.trim() || undefined,
         remarks: remarks.trim() || undefined,
-        organizationId: user?.organizationId || "org-kasba-peth-2026",
-        assignedKaryakartaId: user?.id || "KAR-2026-001",
+        organizationId: user?.organizationId,
+        assignedKaryakartaId: user?.id,
       };
 
       const response = await VoterTicketService.createVoter(payload, {
@@ -581,18 +589,16 @@ export function CreateVoterProfileModal({
                   </label>
                   <select
                     value={boothNumber}
-                    onChange={(e) => setBoothNumber(e.target.value)}
+                    disabled={!booths.length}
+                    onChange={(e) => setSelectedBooth(e.target.value)}
                     className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-[#2087fe]"
                   >
-                    {user?.assignedBooths?.map((b) => (
+                    {!booths.length && <option value="">{ui("No assigned booths available")}</option>}
+                    {booths.map((b) => (
                       <option key={b} value={b}>
                         {ui("Booth")} {b}
                       </option>
                     ))}
-                    <option value="#101">{ui("Booth #101")}</option>
-                    <option value="#102">{ui("Booth #102")}</option>
-                    <option value="#103">{ui("Booth #103")}</option>
-                    <option value="#104">{ui("Booth #104")}</option>
                   </select>
                 </div>
 

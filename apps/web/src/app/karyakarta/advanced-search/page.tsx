@@ -27,7 +27,6 @@ import {
 import {
   VoterRecord,
   FilterState,
-  VoterUpdateRequest,
   VOTER_CLASSIFICATION_META,
   normalizeIssueCategory,
 } from "@/karyakarta/types/karyakarta.types";
@@ -1103,12 +1102,11 @@ export default function AdvancedSearchPage() {
 
       {/* Quarantine Update Request Modal */}
       <VoterUpdateRequestModal
+        key={updateRequestVoter?.id}
         voter={updateRequestVoter}
         isOpen={!!updateRequestVoter}
         onClose={() => setUpdateRequestVoter(null)}
-        onSubmit={(req: VoterUpdateRequest) => {
-          console.log("Submitted Quarantine Update Request:", req);
-        }}
+
       />
     </div>
   );

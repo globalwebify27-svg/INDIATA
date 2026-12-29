@@ -1,3 +1,4 @@
+import { WhatsappProviderService } from "../polling/whatsapp-provider.service";
 import { Module } from "@nestjs/common";
 import { SurveysService } from "./surveys.service";
 import { SlipAnalyticsService } from "./slip-analytics.service";
@@ -10,7 +11,7 @@ import { CampaignsModule } from "../campaigns/campaigns.module";
 @Module({
   imports: [PrismaModule, CampaignsModule],
   controllers: [SurveysController, SlipsController, TicketsController],
-  providers: [SurveysService, SlipAnalyticsService],
+  providers: [WhatsappProviderService, SurveysService, SlipAnalyticsService],
   exports: [SurveysService, SlipAnalyticsService],
 })
 export class SurveysModule {}
