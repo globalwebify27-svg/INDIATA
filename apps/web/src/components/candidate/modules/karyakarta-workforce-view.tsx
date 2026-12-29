@@ -997,7 +997,9 @@ export function KaryakartaWorkforceView({ initialSubView }: KaryakartaWorkforceV
         <AddUserView
           onBack={() => setSubView("users-all")}
           onUserCreated={(newUser) => {
-            setUsers((prev) => [newUser, ...prev]);
+            setUsers((prev) =>
+              prev.some((user) => user.id === newUser.id) ? prev : [newUser, ...prev]
+            );
             setSubView("users-all");
           }}
           onReloadWorkforce={loadLiveWorkforce}

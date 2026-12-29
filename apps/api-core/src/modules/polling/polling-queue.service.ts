@@ -1,3 +1,4 @@
+import { resolveKaryakartaVoterScope } from "../../common/utils/karyakarta-scope.util";
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { randomUUID } from "crypto";
 import { PrismaService } from "../../prisma/prisma.service";
@@ -17,10 +18,12 @@ import { Prisma } from "@prisma/client";
 export class PollingQueueService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async getQueueOverview(organizationId: string) {
+  async getQueueOverview(organizationId: string, user?: AuthenticatedUser) {
+    const scope = await resolveKaryakartaVoterScope(this.prisma, user);
+    const where = { organizationId, boothNumber: scope.boothNumber };
     const [booths, recentLogs, supporterAlerts, warRoomAlerts] = await Promise.all([
       this.prisma.pollingBooth.findMany({
-        where: { organizationId },
+        where,
         select: {
           id: true,
           boothNumber: true,
@@ -32,17 +35,17 @@ export class PollingQueueService {
         orderBy: { boothNumber: "asc" },
       }),
       this.prisma.boothQueueStatusLog.findMany({
-        where: { organizationId },
+        where,
         orderBy: { recordedAt: "desc" },
         take: 200,
       }),
       this.prisma.supporterQueueAlert.findMany({
-        where: { organizationId },
+        where,
         orderBy: { sentAt: "desc" },
         take: 30,
       }),
       this.prisma.turnoutWarRoomAlert.findMany({
-        where: { organizationId },
+        where,
         orderBy: [{ status: "asc" }, { createdAt: "desc" }],
         take: 50,
       }),
@@ -65,6 +68,7 @@ export class PollingQueueService {
             isVoted: false,
             isDeceased: false,
             boothNumber: { not: null },
+            ...scope,
           },
           _count: { _all: true },
         });
@@ -85,6 +89,13 @@ export class PollingQueueService {
       }
     }
 
+    const restrictedTotals = new Map<string | null, number>();
+    if (scope.serialNumber) {
+      const totals = await this.prisma.voter.groupBy({
+        by: ["boothNumber"], where: { organizationId, ...scope }, _count: true,
+      });
+      for (const row of totals) restrictedTotals.set(row.boothNumber, row._count);
+    }
     const boothStatuses = booths.map((b) => {
       const latest = latestByBooth.get(b.boothNumber);
       const counts = unvotedByBooth.get(b.boothNumber) || { unvoted: 0, supporters: 0 };
@@ -93,7 +104,7 @@ export class PollingQueueService {
         boothNumber: b.boothNumber,
         boothName: b.boothName,
         locality: b.locality,
-        totalVoters: b.totalVoters,
+        totalVoters: scope.serialNumber ? restrictedTotals.get(b.boothNumber) ?? 0 : b.totalVoters,
         queueLevel: latest?.queueLevel || BoothQueueLevel.LOW,
         estimatedWaitMins: latest?.estimatedWaitMins ?? 5,
         crowdNotes: latest?.crowdNotes ?? null,
@@ -118,6 +129,7 @@ export class PollingQueueService {
     user: AuthenticatedUser,
     dto: ReportBoothQueueDto,
   ) {
+    const scope = await resolveKaryakartaVoterScope(this.prisma, user, dto.boothNumber);
     const booth = await this.prisma.pollingBooth.findFirst({
       where: { organizationId, boothNumber: dto.boothNumber },
       select: { id: true, boothNumber: true, boothName: true },
@@ -145,6 +157,7 @@ export class PollingQueueService {
       const voterWhere: Prisma.VoterWhereInput = {
         organizationId,
         boothNumber: booth.boothNumber,
+        serialNumber: scope.serialNumber,
         isVoted: false,
         isDeceased: false,
         classification: {

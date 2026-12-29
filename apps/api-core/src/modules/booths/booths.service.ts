@@ -1,4 +1,5 @@
-import { parseWorkforceScope } from "../../common/utils/karyakarta-scope.util";
+import { Prisma } from "@prisma/client";
+import { parseWorkforceScope, resolveKaryakartaVoterScope } from "../../common/utils/karyakarta-scope.util";
 import { Optional } from "@nestjs/common";
 import { RedisService } from "../../redis/redis.service";
 import {
@@ -188,7 +189,7 @@ export class BoothsService {
       ]);
       return {
         booths: booths.map(({ _count, ...booth }) => ({
-          ...booth, actualRegisteredVoters: _count.voters,
+          ...booth, ...(scope.boothNumber && { totalVoters: _count.voters }), actualRegisteredVoters: _count.voters,
         })),
         meta: { page, limit, totalRecords, totalPages: Math.ceil(totalRecords / limit) },
       };
@@ -229,7 +230,7 @@ export class BoothsService {
         latitude: b.latitude ? Number(b.latitude) : null,
         longitude: b.longitude ? Number(b.longitude) : null,
         googleMapsUrl: b.googleMapsUrl,
-        totalVoters: b.totalVoters,
+        totalVoters: scope.boothNumber ? b._count.voters : b.totalVoters,
         maleVoters: b.maleVoters,
         femaleVoters: b.femaleVoters,
         actualRegisteredVoters: b._count.voters,
@@ -273,8 +274,10 @@ export class BoothsService {
   // ===========================================================================
   // 2. BOOTH AGGREGATE VITALS & SUMMARY
   // ===========================================================================
-  async getStats(tenantId: string) {
+  async getStats(tenantId: string, user?: AuthenticatedUser) {
     if (!tenantId) throw new BadRequestException("An organization is required.");
+    const scope = await householdScope(this.prisma, user);
+    if (scope.boothNumber) return this.computeStats(tenantId, scope, user?.id);
     const key = await this.redis?.statsKey(tenantId, "booths") ?? "";
     const cached = await this.redis?.getJson<Awaited<ReturnType<BoothsService["computeStats"]>>>(key);
     if (cached) return cached;
@@ -283,8 +286,9 @@ export class BoothsService {
     return summary;
   }
 
-  private async computeStats(tenantId: string) {
+  private async computeStats(tenantId: string, scope: Awaited<ReturnType<typeof householdScope>> = {}, actorId?: string) {
     if (!tenantId) throw new BadRequestException("An organization is required.");
+    const condition = scope.boothNumber ? Prisma.sql`AND boothNumber IN (${Prisma.join(scope.boothNumber.in)})` : Prisma.empty;
     const [row] = await this.prisma.$queryRaw<Array<Record<string, bigint | number>>>`
       SELECT COUNT(*) AS totalBooths, SUM(totalVoters) AS totalVoters,
         SUM(maleVoters) AS totalMaleVoters, SUM(femaleVoters) AS totalFemaleVoters,
@@ -300,13 +304,17 @@ export class BoothsService {
           ROUND(LEAST(GREATEST(COALESCE(projectedTurnout,0),0),100)*0.35 +
             LEAST(GREATEST(slipsPercent,0),100)*0.30 +
             LEAST(karyakartasCount/5,1)*20 + COALESCE(lastTurnout,projectedTurnout,0)*0.15) AS score
-        FROM polling_booths WHERE organizationId = ${tenantId}
+        FROM polling_booths WHERE organizationId = ${tenantId} ${condition}
       ) scored`;
     const n = (column: string) => Number(row?.[column] ?? 0);
     const totalBooths = n("totalBooths");
-    const totalVoters = n("totalVoters");
-    const totalMaleVoters = n("totalMaleVoters");
-    const totalFemaleVoters = n("totalFemaleVoters");
+    const [totalVoters, totalMaleVoters, totalFemaleVoters] = scope.boothNumber
+      ? await Promise.all([
+          this.prisma.voter.count({ where: { organizationId: tenantId, ...scope } }),
+          this.prisma.voter.count({ where: { organizationId: tenantId, ...scope, gender: { startsWith: "M" } } }),
+          this.prisma.voter.count({ where: { organizationId: tenantId, ...scope, gender: { startsWith: "F" } } }),
+        ])
+      : [n("totalVoters"), n("totalMaleVoters"), n("totalFemaleVoters")];
     const sumTurnout = n("sumTurnout");
     const sumSlips = n("sumSlips");
     const blosCount = n("blosCount");
@@ -317,6 +325,7 @@ export class BoothsService {
       where: {
         organizationId: tenantId,
         role: "KARYAKARTA",
+        ...(scope.boothNumber && { id: actorId }),
       },
       select: { assignedBooths: true },
     });
@@ -343,10 +352,12 @@ export class BoothsService {
   // ===========================================================================
   // 3. SINGLE BOOTH DETAIL
   // ===========================================================================
-  async findById(tenantId: string, idOrNumber: string) {
+  async findById(tenantId: string, idOrNumber: string, user?: AuthenticatedUser) {
+    const scope = await householdScope(this.prisma, user);
     const booth = await this.prisma.pollingBooth.findFirst({
       where: {
         organizationId: tenantId,
+        boothNumber: scope.boothNumber,
         OR: [{ id: idOrNumber }, { boothNumber: idOrNumber }],
       },
       include: {
@@ -366,6 +377,7 @@ export class BoothsService {
       where: {
         organizationId: tenantId,
         role: "KARYAKARTA",
+        ...(scope.boothNumber && { id: user?.id }),
       },
       select: {
         id: true,
@@ -396,6 +408,7 @@ export class BoothsService {
       where: {
         organizationId: tenantId,
         boothNumber: booth.boothNumber,
+        serialNumber: scope.serialNumber,
       },
       _count: {
         id: true,
@@ -435,6 +448,7 @@ export class BoothsService {
 
     return {
       ...booth,
+      ...(scope.boothNumber && { totalVoters: totalRecordedVoters }),
       latitude: booth.latitude ? Number(booth.latitude) : null,
       longitude: booth.longitude ? Number(booth.longitude) : null,
       projectedTurnout: booth.projectedTurnout ? Number(booth.projectedTurnout) : null,
@@ -695,12 +709,14 @@ export class BoothsService {
     };
   }
 
-  async getWorkforce(tenantId: string, query?: { search?: string; boothNumber?: string }) {
+  async getWorkforce(tenantId: string, query?: { search?: string; boothNumber?: string }, user?: AuthenticatedUser) {
+    const scope = await resolveKaryakartaVoterScope(this.prisma, user, query?.boothNumber);
     const orgKeys = await this.ensureOrganizationKaryakartaKeys(tenantId);
 
     const where: any = {
       organizationId: tenantId,
       role: "KARYAKARTA",
+      ...(scope.boothNumber && { id: user?.id }),
     };
 
     if (query?.search) {
@@ -717,9 +733,9 @@ export class BoothsService {
       include: {
         _count: {
           select: {
-            assignedVoters: true,
-            surveysConducted: true,
-            slipsDispatched: true,
+            assignedVoters: { where: { organizationId: tenantId, ...scope } },
+            surveysConducted: { where: { organizationId: tenantId, voter: { organizationId: tenantId, ...scope } } },
+            slipsDispatched: { where: { organizationId: tenantId, voter: { organizationId: tenantId, ...scope } } },
           },
         },
       },

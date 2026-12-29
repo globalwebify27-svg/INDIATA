@@ -1,5 +1,6 @@
+import { resolveKaryakartaVoterScope } from "../../common/utils/karyakarta-scope.util";
 import { RedisService } from "../../redis/redis.service";
-import { BadRequestException, Injectable, Optional } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, Injectable, Optional } from "@nestjs/common";
 import type { AuthenticatedUser } from "@rajtantra/common-types";
 import { PrismaService } from "../../prisma/prisma.service";
 import type { GenerateReportExportDto } from "./reports.dto";
@@ -53,6 +54,10 @@ export class ReportsService {
     const boothFilter =
       dto.booth !== "ALL" ? dto.booth.replace(/[^0-9]/g, "") : undefined;
 
+    const scope = await resolveKaryakartaVoterScope(this.prisma, user, boothFilter);
+    if (scope.boothNumber && ["KARYAKARTAS", "AUDIT_TRAILS"].includes(dto.moduleKey)) {
+      throw new ForbiddenException("Organization-wide exports require administrator access.");
+    }
     let headers: string[] = [];
     let rows: string[][] = [];
 
@@ -65,6 +70,7 @@ export class ReportsService {
         where: {
           organizationId,
           ...(boothFilter ? { boothNumber: boothFilter } : {}),
+          ...scope,
         },
         take: 100,
         orderBy: { createdAt: "desc" },
@@ -90,7 +96,7 @@ export class ReportsService {
       ]);
     } else if (dto.moduleKey === "OFFICE_ISSUES") {
       const tickets = await this.prisma.issueTicket.findMany({
-        where: { organizationId },
+        where: { organizationId, ...(scope.boothNumber && { voter: { organizationId, ...scope } }) },
         take: 100,
         orderBy: { createdAt: "desc" },
       });
@@ -118,6 +124,7 @@ export class ReportsService {
         where: {
           organizationId,
           ...(boothFilter ? { boothNumber: boothFilter } : {}),
+          ...(scope.boothNumber && { boothNumber: scope.boothNumber }),
         },
         take: 100,
         orderBy: { boothNumber: "asc" },

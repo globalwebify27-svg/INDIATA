@@ -8,7 +8,7 @@ export interface BullMqConnectionConfig {
   port: number;
   password?: string;
   db: number;
-  tls?: { rejectUnauthorized: false };
+  tls?: { rejectUnauthorized: boolean };
   maxRetriesPerRequest: null;
 }
 
@@ -22,6 +22,10 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
   private client: Redis | null = null;
   private isReady = false;
   private warnedOffline = false;
+
+  private tlsOptions() {
+    return { rejectUnauthorized: env.NODE_ENV === "production" || env.REDIS_TLS_INSECURE !== "true" };
+  }
 
   get isAvailable(): boolean {
     return this.isReady && this.client !== null;
@@ -39,7 +43,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
         port: Number(parsed.port || 6379),
         ...(parsed.password ? { password: decodeURIComponent(parsed.password) } : {}),
         db: dbPath ? Number(dbPath) || 0 : 0,
-        ...(parsed.protocol === "rediss:" ? { tls: { rejectUnauthorized: false } } : {}),
+        ...(parsed.protocol === "rediss:" ? { tls: this.tlsOptions() } : {}),
         maxRetriesPerRequest: null,
       };
     } catch {
@@ -63,7 +67,8 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
       maxRetriesPerRequest: 1,
       enableOfflineQueue: false,
       connectTimeout: 2500,
-      ...(useTls ? { tls: { rejectUnauthorized: false } } : {}),
+      commandTimeout: 2500,
+      ...(useTls ? { tls: this.tlsOptions() } : {}),
       retryStrategy: (times) => {
         if (times > 3) return null;
         return Math.min(times * 500, 2000);

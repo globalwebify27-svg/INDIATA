@@ -14,12 +14,12 @@ import {
   VoiceParseVoterDto,
   VoterClassification,
 } from "@rajtantra/common-types";
-import { assignManualHead, householdScope } from "../households/household-members";
+import { assignManualHead } from "../households/household-members";
 import { TicketPriority, TicketStatus } from "@prisma/client";
 import { PrismaService } from "../../prisma/prisma.service";
 import {
   getKaryakartaExtraPermissions,
-  parseWorkforceScope,
+  resolveKaryakartaVoterScope,
 } from "../../common/utils/karyakarta-scope.util";
 import { getOrganizationEntitlements } from "../../common/utils/feature-entitlements.util";
 
@@ -314,26 +314,14 @@ export class VoiceSyncService {
   ) {
     await this.assertAiAccess(organizationId, user);
 
+    const scope = await resolveKaryakartaVoterScope(this.prisma, user);
     const voter = await this.prisma.voter.findFirst({
-      where: { id: dto.voterId, organizationId },
+      where: { id: dto.voterId, organizationId, ...scope },
       select: { id: true, name: true, boothNumber: true },
     });
 
     if (!voter) {
       throw new NotFoundException(`Voter '${dto.voterId}' not found in workspace.`);
-    }
-
-    if (user.role === UserRole.KARYAKARTA) {
-      const dbUser = await this.prisma.user.findUnique({
-        where: { id: user.id },
-        select: { assignedBooths: true },
-      });
-      const booths = parseWorkforceScope(dbUser?.assignedBooths).booths;
-      if (booths.length > 0 && voter.boothNumber && !booths.includes(voter.boothNumber)) {
-        throw new ForbiddenException(
-          `Voter is in Booth #${voter.boothNumber}, outside your assigned booth scope.`,
-        );
-      }
     }
 
     // Future Gemini API integration point (kept non-blocking for testing without API key)
@@ -358,25 +346,13 @@ export class VoiceSyncService {
   ) {
     await this.assertAiAccess(organizationId, user);
 
+    const scope = await resolveKaryakartaVoterScope(this.prisma, user);
     const voter = await this.prisma.voter.findFirst({
-      where: { id: dto.voterId, organizationId },
+      where: { id: dto.voterId, organizationId, ...scope },
     });
 
     if (!voter) {
       throw new NotFoundException(`Voter '${dto.voterId}' not found in workspace.`);
-    }
-
-    if (user.role === UserRole.KARYAKARTA) {
-      const dbUser = await this.prisma.user.findUnique({
-        where: { id: user.id },
-        select: { assignedBooths: true },
-      });
-      const booths = parseWorkforceScope(dbUser?.assignedBooths).booths;
-      if (booths.length > 0 && voter.boothNumber && !booths.includes(voter.boothNumber)) {
-        throw new ForbiddenException(
-          `Voter is in Booth #${voter.boothNumber}, outside your assigned booth scope.`,
-        );
-      }
     }
 
     const updateData: Record<string, any> = {
@@ -409,7 +385,6 @@ export class VoiceSyncService {
       }
     }
 
-    const scope = dto.familyHead === undefined ? {} : await householdScope(this.prisma, user);
     if (dto.familyHead !== undefined) appliedFields.push("familyHead");
 
     const hasIssue = Boolean(dto.grievanceCategory?.trim());

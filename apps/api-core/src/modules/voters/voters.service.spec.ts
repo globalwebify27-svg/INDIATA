@@ -138,8 +138,16 @@ describe("VotersService", () => {
       expect(result.meta.totalRecords).toBe(1);
     });
 
+    it("rejects a request mixing an assigned and a foreign booth", async () => {
+      prisma.user.findUnique.mockResolvedValue({ status: "ACTIVE", assignedBooths: "5" });
+      await expect(service.findAll(mockKaryakartaUser, {
+        page: 1, limit: 20, sortBy: "serialNumber", sortOrder: "asc", boothNumbers: ["5", "6"],
+      })).rejects.toMatchObject({ status: 403 });
+      expect(prisma.voter.findMany).not.toHaveBeenCalled();
+    });
+
     it("should strictly enforce booth restrictions for Karyakarta cadre", async () => {
-      prisma.user.findUnique.mockResolvedValue({ assignedBooths: "101,102" });
+      prisma.user.findUnique.mockResolvedValue({ status: "ACTIVE", assignedBooths: "101,102" });
       prisma.voter.findMany.mockResolvedValue([]);
       prisma.voter.count.mockResolvedValue(0);
 
@@ -162,7 +170,7 @@ describe("VotersService", () => {
 
     it("should enforce booth & serialNumber range when Karyakarta has JSON serial scope", async () => {
       prisma.user.findUnique.mockResolvedValue({
-        assignedBooths: JSON.stringify({
+        status: "ACTIVE", assignedBooths: JSON.stringify({
           booths: ["101"],
           serialFrom: 1,
           serialTo: 250,
@@ -240,7 +248,7 @@ describe("VotersService", () => {
     });
 
     it("hides mixed legacy households and restricts both profile queries to assigned serials", async () => {
-      prisma.user.findUnique.mockResolvedValue({ assignedBooths: JSON.stringify({
+      prisma.user.findUnique.mockResolvedValue({ status: "ACTIVE", assignedBooths: JSON.stringify({
         booths: ["101"], serialFrom: 5, serialTo: 20,
       }) });
       const voter = { id: "self", name: "Ravi Gupta", boothNumber: "101", address: "Market Road", familyId: "OLD" };
@@ -297,9 +305,9 @@ describe("VotersService", () => {
   });
 
   describe("findAll 7-group filters & RBAC isolation", () => {
-    it("should strip sensitive caste filters for KARYAKARTA and intersect assigned booths", async () => {
+    it("should strip sensitive caste filters for KARYAKARTA within assigned booths", async () => {
       prisma.user.findUnique.mockResolvedValue({
-        assignedBooths: "101,102",
+        status: "ACTIVE", assignedBooths: "101,102",
         assignedSerialFrom: null,
         assignedSerialTo: null,
       });
@@ -313,7 +321,7 @@ describe("VotersService", () => {
           limit: 20,
           sortBy: "serialNumber",
           sortOrder: "asc",
-          boothNumbers: ["101", "999"],
+          boothNumbers: ["101"],
           caste: "Maratha",
           castes: ["Maratha"],
           ticketStatus: "OPEN",

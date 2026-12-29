@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Injectable,
+  ForbiddenException,
   NotFoundException,
 } from "@nestjs/common";
 import { randomUUID } from "crypto";
@@ -15,11 +16,11 @@ import {
   ImportErrorsToHarkatDto,
   QueryHarkatObjectionsDto,
   UpdateHarkatObjectionDto,
-  UserRole,
 } from "@rajtantra/common-types";
 import {
   assertKaryakartaExtraPermission,
-  parseWorkforceScope,
+  resolveKaryakartaVoterScope,
+  scopedVoterRelation,
 } from "../../common/utils/karyakarta-scope.util";
 import { Prisma } from "@prisma/client";
 
@@ -52,21 +53,22 @@ export class HarkatService {
         "Harkat Objections access is not enabled for your Karyakarta account.",
       );
     }
+    const where = { organizationId, ...await scopedVoterRelation(this.prisma, organizationId, user) };
     const [totalObjections, byType, byForm, byStatus] = await Promise.all([
-      this.prisma.voterObjection.count({ where: { organizationId } }),
+      this.prisma.voterObjection.count({ where }),
       this.prisma.voterObjection.groupBy({
         by: ["objectionType"],
-        where: { organizationId },
+        where,
         _count: { _all: true },
       }),
       this.prisma.voterObjection.groupBy({
         by: ["eciFormType"],
-        where: { organizationId },
+        where,
         _count: { _all: true },
       }),
       this.prisma.voterObjection.groupBy({
         by: ["status"],
-        where: { organizationId },
+        where,
         _count: { _all: true },
       }),
     ]);
@@ -110,16 +112,7 @@ export class HarkatService {
         : {}),
     };
 
-    if (user.role === UserRole.KARYAKARTA) {
-      const dbUser = await this.prisma.user.findUnique({
-        where: { id: user.id },
-        select: { assignedBooths: true },
-      });
-      const booths = parseWorkforceScope(dbUser?.assignedBooths).booths;
-      if (booths.length > 0 && !query.boothNumber) {
-        where.boothNumber = { in: booths };
-      }
-    }
+    Object.assign(where, await scopedVoterRelation(this.prisma, organizationId, user, query.boothNumber));
 
     const skip = (query.page - 1) * query.limit;
     const [objections, totalRecords] = await Promise.all([
@@ -158,11 +151,16 @@ export class HarkatService {
       "Harkat Objections access is not enabled for your Karyakarta account.",
     );
 
+    const scope = await resolveKaryakartaVoterScope(this.prisma, user, dto.boothNumber);
+    if (scope.boothNumber && !dto.voterId) throw new ForbiddenException("An assigned voter is required.");
+    let boothNumber = dto.boothNumber;
     if (dto.voterId) {
       const voter = await this.prisma.voter.findFirst({
-        where: { id: dto.voterId, organizationId },
-        select: { id: true },
+        where: { id: dto.voterId, organizationId, ...scope },
+        select: { id: true, boothNumber: true },
       });
+      if (scope.boothNumber && !voter) throw new ForbiddenException("Voter outside assignment.");
+      if (voter?.boothNumber) boothNumber = voter.boothNumber;
       if (!voter) {
         throw new BadRequestException("Voter does not belong to this workspace.");
       }
@@ -202,7 +200,7 @@ export class HarkatService {
         flaggedByName: user.name || user.phone || "BLA / Karyakarta",
         voterName: dto.voterName,
         epicId: dto.epicId ?? null,
-        boothNumber: dto.boothNumber ?? null,
+        boothNumber: boothNumber ?? null,
         partNo: dto.partNo ?? null,
         slnoInPart: dto.slnoInPart ?? null,
         objectionType: dto.objectionType,
@@ -292,8 +290,9 @@ export class HarkatService {
     id: string,
     dto: UpdateHarkatObjectionDto,
   ) {
+    const where = { id, organizationId, ...await scopedVoterRelation(this.prisma, organizationId, user) };
     const existing = await this.prisma.voterObjection.findFirst({
-      where: { id, organizationId },
+      where,
     });
     if (!existing) {
       throw new NotFoundException(`Harkat objection '${id}' not found.`);
@@ -301,7 +300,7 @@ export class HarkatService {
 
     const now = new Date();
     const updated = await this.prisma.voterObjection.update({
-      where: { id },
+      where,
       data: {
         ...(dto.status !== undefined ? { status: dto.status } : {}),
         ...(dto.eciFormType !== undefined ? { eciFormType: dto.eciFormType } : {}),
@@ -331,6 +330,7 @@ export class HarkatService {
   ) {
     const where: Prisma.VoterObjectionWhereInput = {
       organizationId,
+      ...await scopedVoterRelation(this.prisma, organizationId, user, dto.boothNumber),
       ...(dto.objectionIds && dto.objectionIds.length > 0
         ? { id: { in: dto.objectionIds } }
         : {
@@ -364,6 +364,7 @@ export class HarkatService {
     await this.prisma.voterObjection.updateMany({
       where: {
         organizationId,
+        ...where,
         id: { in: items.map((i) => i.id) },
       },
       data: {

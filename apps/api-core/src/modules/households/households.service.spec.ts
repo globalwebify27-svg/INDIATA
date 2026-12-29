@@ -296,7 +296,7 @@ describe("HouseholdsService", () => {
     });
 
     it("should bulk update household sentiment for assigned booths", async () => {
-      prisma.user.findUnique.mockResolvedValue({ assignedBooths: "101,102" });
+      prisma.user.findUnique.mockResolvedValue({ status: "ACTIVE", assignedBooths: "101,102" });
       prisma.voter.findMany.mockResolvedValue([voter("v1"), voter("v2")]);
       prisma.voter.updateMany.mockResolvedValue({ count: 2 });
 

@@ -598,7 +598,7 @@ export function VoterProfileDetailView({
   const alternatePhone = alternatePhoneState || missing;
   const emailAddr = voter.email || missing;
   const boothNumber = data.boothNumber || voter.householdBooth || voter.boothNumber || missing;
-  const partNumber = data.electoralPart || voter.partNo || missing;
+  const partNumber = data.electoralPart?.trim().replace(/^Part\s+/i, "") || voter.partNo || missing;
   const serialNumber = voter.serialNo || missing;
   const constituencyName = voter.constituency || missing;
   const constituencyNo = voter.constituencyNo || missing;

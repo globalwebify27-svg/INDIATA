@@ -1,7 +1,7 @@
 import { ForbiddenException, Injectable } from "@nestjs/common";
 import { type AuthenticatedUser, UserRole, VoterClassification } from "@rajtantra/common-types";
 import { PrismaService } from "../../prisma/prisma.service";
-import { getKaryakartaExtraPermissions } from "../../common/utils/karyakarta-scope.util";
+import { getKaryakartaExtraPermissions, resolveKaryakartaVoterScope } from "../../common/utils/karyakarta-scope.util";
 import { assertOrganizationEntitlement } from "../../common/utils/feature-entitlements.util";
 
 export interface AiQueryKpi {
@@ -88,6 +88,8 @@ export class AiAssistantService {
     // Extract booth number if present (e.g. "booth 125", "booth #101", "booth=101")
     const boothMatch = lower.match(/booth\s*[#=:]?\s*(\d+)/i);
     const boothNumber = boothMatch?.[1];
+    const scope = await resolveKaryakartaVoterScope(this.prisma, user, boothNumber);
+    const recordWhere = scope.boothNumber ? { organizationId, voter: { organizationId, ...scope } } : { organizationId };
 
     // Extract age filter if present (e.g. "above 60", "> 60", "60+", "under 25", "18-25")
     const aboveAgeMatch = lower.match(/(?:above|over|older than|>=?)\s*(\d{2})|(\d{2})\+/i);
@@ -106,15 +108,15 @@ export class AiAssistantService {
     ) {
       const [totalTickets, openTickets, resolvedTickets, tickets] =
         await Promise.all([
-          this.prisma.issueTicket.count({ where: { organizationId } }),
+          this.prisma.issueTicket.count({ where: recordWhere }),
           this.prisma.issueTicket.count({
-            where: { organizationId, status: { in: ["NEW", "ASSIGNED", "IN_PROGRESS"] } },
+            where: { ...recordWhere, status: { in: ["NEW", "ASSIGNED", "IN_PROGRESS"] } },
           }),
           this.prisma.issueTicket.count({
-            where: { organizationId, status: { in: ["RESOLVED", "CLOSED"] } },
+            where: { ...recordWhere, status: { in: ["RESOLVED", "CLOSED"] } },
           }),
           this.prisma.issueTicket.findMany({
-            where: { organizationId },
+            where: recordWhere,
             orderBy: { createdAt: "desc" },
             take: 8,
             select: {
@@ -171,17 +173,17 @@ export class AiAssistantService {
       const [workers, totalSlips, deliveredSlips, slipsByWorker] =
         await Promise.all([
           this.prisma.user.findMany({
-            where: { organizationId, role: UserRole.KARYAKARTA },
+            where: { organizationId, role: UserRole.KARYAKARTA, ...(scope.boothNumber && { id: user?.id }) },
             select: { id: true, name: true, phone: true, assignedBooths: true, status: true },
             take: 10,
           }),
-          this.prisma.voterSlipDispatch.count({ where: { organizationId } }),
+          this.prisma.voterSlipDispatch.count({ where: recordWhere }),
           this.prisma.voterSlipDispatch.count({
-            where: { organizationId, status: "DELIVERED" },
+            where: { ...recordWhere, status: "DELIVERED" },
           }),
           this.prisma.voterSlipDispatch.groupBy({
             by: ["dispatchedById"],
-            where: { organizationId },
+            where: recordWhere,
             _count: { _all: true },
           }),
         ]);
@@ -231,14 +233,14 @@ export class AiAssistantService {
       const [totalVoters, maleCount, femaleCount, boothGroups] = await Promise.all([
         this.prisma.voter.count({ where: { organizationId } }),
         this.prisma.voter.count({
-          where: { organizationId, gender: { startsWith: "M" } },
+          where: { organizationId, ...scope, gender: { startsWith: "M" } },
         }),
         this.prisma.voter.count({
-          where: { organizationId, gender: { startsWith: "F" } },
+          where: { organizationId, ...scope, gender: { startsWith: "F" } },
         }),
         this.prisma.voter.groupBy({
           by: ["boothNumber"],
-          where: { organizationId, boothNumber: { not: null } },
+          where: { organizationId, boothNumber: { not: null }, ...scope },
           _count: { _all: true },
           orderBy: { _count: { boothNumber: "desc" } },
           take: 6,
@@ -277,7 +279,7 @@ export class AiAssistantService {
     }
 
     // 4. Voter Database Query (age, booth, without mobile, pending survey, sentiment, search)
-    const voterWhere: Record<string, unknown> = { organizationId };
+    const voterWhere: Record<string, unknown> = { organizationId, ...scope };
     const clauses: string[] = [];
 
     if (boothNumber) {

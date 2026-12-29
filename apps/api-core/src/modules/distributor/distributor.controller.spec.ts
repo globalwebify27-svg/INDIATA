@@ -1,3 +1,7 @@
+jest.mock("../../config/env.config", () => ({
+  env: { NODE_ENV: "test", CLOUDINARY_FOLDER_PREFIX: "rajtantra", STORAGE_PROVIDER: "local", STORAGE_MAX_FILE_SIZE_MB: 10 },
+}));
+
 import { Test, TestingModule } from "@nestjs/testing";
 import { DistributorController } from "./distributor.controller";
 import { DistributorService } from "./distributor.service";

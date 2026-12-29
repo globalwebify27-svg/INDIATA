@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { ForbiddenException } from "@nestjs/common";
 import { AuthenticatedUser, UserRole } from "@rajtantra/common-types";
 import { PrismaService } from "../../prisma/prisma.service";
@@ -31,8 +32,8 @@ export function parseWorkforceScope(assigned?: string | null): KaryakartaWorkfor
             ? parsed.voterSerialRange
             : undefined,
         serialFrom:
-          typeof parsed.serialFrom === "number" ? parsed.serialFrom : bounds ? Number(bounds[1]) : undefined,
-        serialTo: typeof parsed.serialTo === "number" ? parsed.serialTo : bounds ? Number(bounds[2]) : undefined,
+          parsed.serialFrom != null ? Number(parsed.serialFrom) : bounds ? Number(bounds[1]) : undefined,
+        serialTo: parsed.serialTo != null ? Number(parsed.serialTo) : bounds ? Number(bounds[2]) : undefined,
         extraPermissions: Array.isArray(parsed.extraPermissions)
           ? parsed.extraPermissions.map(String).filter(Boolean)
           : [],
@@ -49,6 +50,66 @@ export function parseWorkforceScope(assigned?: string | null): KaryakartaWorkfor
       .filter(Boolean),
     extraPermissions: [],
   };
+}
+
+type ScopeDb = Pick<Prisma.TransactionClient, "user">;
+
+export async function loadKaryakartaAssignment(db: ScopeDb, user?: AuthenticatedUser) {
+  if (user?.role !== UserRole.KARYAKARTA) return null;
+  if (!user.id || !user.organizationId) throw new ForbiddenException("Missing field assignment.");
+  const account = await db.user.findUnique({
+    where: { id: user.id, organizationId: user.organizationId },
+    select: { status: true, assignedBooths: true },
+  });
+  if (account?.status !== "ACTIVE") throw new ForbiddenException("Inactive field account.");
+  const assignment = parseWorkforceScope(account.assignedBooths);
+  if (assignment.voterSerialRange?.trim() && assignment.serialFrom == null && assignment.serialTo == null) {
+    throw new ForbiddenException("Invalid serial range.");
+  }
+  for (const bound of [assignment.serialFrom, assignment.serialTo]) {
+    if (bound !== undefined && !Number.isSafeInteger(bound)) {
+      throw new ForbiddenException("Invalid serial assignment.");
+    }
+  }
+  if (!assignment.booths.length) throw new ForbiddenException("No booths assigned.");
+  return assignment;
+}
+
+export function voterScopeFilter(
+  assignment: KaryakartaWorkforceScope | null,
+  requested?: string | string[] | null,
+): { boothNumber?: { in: string[] }; serialNumber?: { gte?: number; lte?: number } } {
+  if (!assignment) return {};
+  const filters = typeof requested === "string" ? [requested] : requested;
+  if (filters && !Array.isArray(filters)) throw new ForbiddenException("Invalid booth filter.");
+  if (filters?.some((booth) => !assignment.booths.includes(booth))) {
+    throw new ForbiddenException("Booth outside your assignment.");
+  }
+  const { booths, serialFrom, serialTo } = assignment;
+  return {
+    boothNumber: { in: filters?.length ? filters : booths },
+    ...(serialFrom !== undefined || serialTo !== undefined
+      ? { serialNumber: { gte: serialFrom, lte: serialTo } }
+      : {}),
+  };
+}
+
+export async function resolveKaryakartaVoterScope(
+  db: ScopeDb,
+  user?: AuthenticatedUser,
+  requested?: string | string[] | null,
+) {
+  return voterScopeFilter(await loadKaryakartaAssignment(db, user), requested);
+}
+
+export async function scopedVoterRelation(
+  db: ScopeDb,
+  organizationId: string,
+  user?: AuthenticatedUser,
+  requested?: string,
+) {
+  const scope = await resolveKaryakartaVoterScope(db, user, requested);
+  return scope.boothNumber ? { voter: { organizationId, ...scope } } : {};
 }
 
 export function serializeWorkforceScope(

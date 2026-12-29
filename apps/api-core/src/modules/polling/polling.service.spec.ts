@@ -224,7 +224,7 @@ describe("PollingService", () => {
     };
 
     it("Flow A (ONE_ON_ONE): generates pre-filled wa.me link and skips missing mobile numbers", async () => {
-      prisma.user.findUnique.mockResolvedValue({ assignedBooths: "101" });
+      prisma.user.findUnique.mockResolvedValue({ status: "ACTIVE", assignedBooths: "101" });
       prisma.voter.findMany.mockResolvedValue([
         { id: "v1", name: "Ramesh Kulkarni", boothNumber: "101", phone: "9822011223", whatsapp: null },
         { id: "v2", name: "NoPhone Voter", boothNumber: "101", phone: null, whatsapp: null },
@@ -249,7 +249,7 @@ describe("PollingService", () => {
       delete process.env.WHATSAPP_ACCESS_TOKEN;
       delete process.env.WHATSAPP_PHONE_NUMBER_ID;
 
-      prisma.user.findUnique.mockResolvedValue({ assignedBooths: "101" });
+      prisma.user.findUnique.mockResolvedValue({ status: "ACTIVE", assignedBooths: "101" });
       prisma.voter.findMany.mockResolvedValue([
         { id: "v1", name: "Ramesh Kulkarni", boothNumber: "101", phone: "9822011223", whatsapp: null },
       ]);
@@ -281,7 +281,7 @@ describe("PollingService", () => {
       }) as any;
 
       try {
-        prisma.user.findUnique.mockResolvedValue({ assignedBooths: "101" });
+        prisma.user.findUnique.mockResolvedValue({ status: "ACTIVE", assignedBooths: "101" });
         prisma.voter.findMany.mockResolvedValue([
           { id: "v1", name: "Ramesh Kulkarni", boothNumber: "101", phone: "9822011223", whatsapp: null },
         ]);

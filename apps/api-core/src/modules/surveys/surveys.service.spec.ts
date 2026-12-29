@@ -3,6 +3,8 @@ import { NotFoundException } from "@nestjs/common";
 import { SurveysService } from "./surveys.service";
 import { PrismaService } from "../../prisma/prisma.service";
 import {
+  UserRole,
+  AuthenticatedUser,
   SlipChannel,
   SlipStatus,
   TicketPriority,
@@ -293,10 +295,56 @@ describe("SurveysService", () => {
       expect(res.status).toBe(CorrectionStatus.APPROVED);
       expect(prisma.voter.update).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: "v-01" },
+          where: { id: "v-01", organizationId: tenantId },
           data: { phone: "+919999999999" },
         }),
       );
+    });
+  });
+
+  describe("field access", () => {
+    const actor = { id: actorId, organizationId: tenantId, role: UserRole.KARYAKARTA } as AuthenticatedUser;
+    const assignedBooths = JSON.stringify({ booths: ["5"], serialFrom: 1, serialTo: 200 });
+    const scope = {
+      organizationId: tenantId,
+      boothNumber: { in: ["5"] },
+      serialNumber: { gte: 1, lte: 200 },
+    };
+
+    beforeEach(() => {
+      prisma.user = { findUnique: jest.fn().mockResolvedValue({ status: "ACTIVE", assignedBooths }) };
+    });
+
+    it.each([null, { status: "ACTIVE", assignedBooths: "" }, { status: "INACTIVE", assignedBooths }])(
+      "denies inactive or unassigned workers on reads and writes", async (account) => {
+        prisma.user.findUnique.mockResolvedValue(account);
+        await expect(service.findAllSurveys(tenantId, {} as any, actor)).rejects.toMatchObject({ status: 403 });
+        await expect(service.createSurvey(tenantId, actor.id, { voterId: "v" } as any, actor))
+          .rejects.toMatchObject({ status: 403 });
+        expect(prisma.voterSurveyRecord.findMany).not.toHaveBeenCalled();
+        expect(prisma.voterSurveyRecord.create).not.toHaveBeenCalled();
+      },
+    );
+
+    it("uses the related voter in the tenant even if ticket metadata claims the assigned booth", async () => {
+      prisma.issueTicket.findFirst.mockResolvedValue(null);
+      await expect(service.updateTicket(tenantId, "T-201", {} as any, actor.id, actor))
+        .rejects.toMatchObject({ status: 403 });
+      expect(prisma.issueTicket.findFirst).toHaveBeenCalledWith(expect.objectContaining({
+        where: expect.objectContaining({ organizationId: tenantId, voter: scope }),
+      }));
+      expect(prisma.issueTicket.update).not.toHaveBeenCalled();
+    });
+
+    it("refuses a mixed bulk dispatch before inserting the first slip", async () => {
+      prisma.voter.findMany.mockResolvedValue([{ id: "v-200", boothNumber: "5" }]);
+      await expect(service.dispatchBulkSlips(tenantId, actor.id, {
+        voterIds: ["v-200", "v-201"],
+      } as any, actor)).rejects.toMatchObject({ status: 403 });
+      expect(prisma.voter.findMany).toHaveBeenCalledWith(expect.objectContaining({
+        where: { ...scope, id: { in: ["v-200", "v-201"] } },
+      }));
+      expect(prisma.voterSlipDispatch.createMany).not.toHaveBeenCalled();
     });
   });
 });

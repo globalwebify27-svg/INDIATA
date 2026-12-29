@@ -39,7 +39,7 @@ describe("VoiceSyncService", () => {
         findUnique: jest.fn().mockResolvedValue({
           id: "u-kar",
           hasAiSeat: opts?.hasAiSeat ?? true,
-          assignedBooths: opts?.assignedBooths ?? '["101"]',
+          status: "ACTIVE", assignedBooths: opts?.assignedBooths ?? '["101"]',
         }),
       },
       voter: {

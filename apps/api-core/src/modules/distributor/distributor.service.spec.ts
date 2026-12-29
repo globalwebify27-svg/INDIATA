@@ -29,6 +29,7 @@ describe("DistributorService", () => {
     email: "distributor@indiata.in",
     phone: "+919876543211",
     userId: mockUser.id,
+    canAccessPortal: true,
     status: "ACTIVE",
     commissionRatePct: 20.0,
     bankAccountName: "Sahyadri Franchise Pvt Ltd",
@@ -204,6 +205,39 @@ describe("DistributorService", () => {
   });
 
   describe("resolveDistributor", () => {
+    it("refuses unmapped distributors without provisioning any account", async () => {
+      prisma.distributor.findFirst.mockResolvedValue(null);
+      await expect(service.resolveDistributor(mockUser)).rejects.toMatchObject({ status: 403 });
+      expect(prisma.distributor.findFirst).toHaveBeenCalledWith({ where: { userId: mockUser.id } });
+      expect(prisma.distributor.findFirst).toHaveBeenCalledTimes(1);
+      expect(prisma.distributor.create).not.toHaveBeenCalled();
+    });
+
+    it.each(["PENDING", "SUSPENDED", "REJECTED", "INACTIVE"])("blocks %s accounts", async (status) => {
+      prisma.distributor.findFirst.mockResolvedValue({ ...mockDistributor, status });
+      await expect(service.resolveDistributor(mockUser)).rejects.toMatchObject({ status: 403 });
+    });
+
+    it("requires super admins to select a distributor", async () => {
+      const admin = { ...mockUser, role: UserRole.SUPER_ADMIN };
+      await expect(service.resolveDistributor(admin)).rejects.toMatchObject({ status: 403 });
+      await service.resolveDistributor(admin, mockDistributor.id);
+      expect(prisma.distributor.findFirst).toHaveBeenCalledWith({ where: { id: mockDistributor.id } });
+    });
+
+    it("blocks foreign candidate reads, changes and ledger entries", async () => {
+      prisma.organization.findFirst.mockResolvedValue(null);
+      await expect(service.getCandidateById("a", "b")).rejects.toMatchObject({ status: 404 });
+      await expect(service.updateCandidatePermissions("a", "b", {} as any)).rejects.toMatchObject({ status: 404 });
+      await expect(service.recordTransaction("a", { organizationId: "b" } as any)).rejects.toMatchObject({ status: 403 });
+      expect(prisma.organization.findFirst).toHaveBeenCalledTimes(3);
+      for (const [args] of prisma.organization.findFirst.mock.calls) {
+        expect(args.where).toEqual({ id: "b", distributorId: "a" });
+      }
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+      expect(prisma.distributorTransaction.create).not.toHaveBeenCalled();
+    });
+
     it("resolves distributor for user", async () => {
       const res = await service.resolveDistributor(mockUser);
       expect(res.id).toBe(mockDistributor.id);
@@ -478,7 +512,7 @@ describe("DistributorService", () => {
       expect(res.karyakartas[0]?.extraPermissions).toEqual(["AI_MODE", "HARKAT_OBJECTIONS"]);
       expect(prisma.user.update).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: "kar-1" },
+          where: { id: "kar-1", organizationId: "org-1", role: "KARYAKARTA" },
         }),
       );
     });

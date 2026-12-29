@@ -18,7 +18,9 @@ describe("JwtAuthGuard", () => {
       verifyAsync: jest.fn(),
     } as unknown as jest.Mocked<JwtService>;
 
-    guard = new JwtAuthGuard(reflector, jwtService);
+    guard = new JwtAuthGuard(reflector, jwtService, {
+      user: { findUnique: jest.fn().mockResolvedValue({ status: "ACTIVE", role: UserRole.SUPER_ADMIN, organizationId: null }) },
+    } as any);
   });
 
   function createMockContext(
@@ -84,5 +86,21 @@ describe("JwtAuthGuard", () => {
       authorization: "Bearer expired.jwt.token",
     });
     await expect(guard.canActivate(ctx)).rejects.toThrow(UnauthorizedException);
+  });
+
+  it.each([
+    null,
+    { status: "SUSPENDED", organization: { status: "ACTIVE" } },
+    { status: "ACTIVE", organization: { status: "SUSPENDED" } },
+    { status: "ACTIVE", organization: null },
+  ])("rejects revoked access after JWT verification", async (state) => {
+    const claims = { sub: "user-a", role: UserRole.CANDIDATE_ADMIN, organizationId: "org-a" };
+    jwtService.verifyAsync.mockResolvedValue(claims);
+    const findUnique = jest.fn().mockResolvedValue(state && { ...claims, ...state });
+    const liveGuard = new JwtAuthGuard(reflector, jwtService, { user: { findUnique } } as any);
+    await expect(liveGuard.canActivate(createMockContext({
+      authorization: "Bearer signed.jwt.token",
+    }))).rejects.toThrow(UnauthorizedException);
+    expect(findUnique).toHaveBeenCalledTimes(1);
   });
 });

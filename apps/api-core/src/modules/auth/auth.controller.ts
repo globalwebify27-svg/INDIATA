@@ -1,3 +1,4 @@
+import { Roles } from "../../common/decorators/roles.decorator";
 import {
   Controller,
   Post,
@@ -28,6 +29,7 @@ import {
   RefreshTokenDtoSchema,
   AuthTokenPair,
   AuthenticatedUser,
+  UserRole,
   RegisterEnquiryDto,
   RegisterEnquiryDtoSchema,
   ForgotPasswordDto,
@@ -92,6 +94,7 @@ export class AuthController {
   }
 
   @Post("users/:userId/reset-password")
+  @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN, UserRole.DISTRIBUTOR)
   @HttpCode(HttpStatus.OK)
   async adminResetPassword(
     @CurrentUser() adminUser: AuthenticatedUser,

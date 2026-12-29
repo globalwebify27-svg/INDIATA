@@ -100,17 +100,17 @@ describe("Surveys, Slips & Tickets Controllers", () => {
       const stats = { totalSurveys: 5, geotaggedSurveys: 4, geotaggedPercent: 80.0 };
       service.getSurveyStats.mockResolvedValue(stats);
 
-      const res = await surveysController.getStats(tenantId);
+      const res = await surveysController.getStats(tenantId, mockUser);
       expect(res).toEqual(stats);
-      expect(service.getSurveyStats).toHaveBeenCalledWith(tenantId);
+      expect(service.getSurveyStats).toHaveBeenCalledWith(tenantId, mockUser);
     });
 
     it("findAll calls service.findAllSurveys", async () => {
       service.findAllSurveys.mockResolvedValue({ surveys: [], meta: { total: 0 } });
       const query = { page: 1, limit: 10, sortBy: "createdAt" as const, sortOrder: "desc" as const };
 
-      await surveysController.findAll(tenantId, query);
-      expect(service.findAllSurveys).toHaveBeenCalledWith(tenantId, query);
+      await surveysController.findAll(tenantId, mockUser, query);
+      expect(service.findAllSurveys).toHaveBeenCalledWith(tenantId, query, mockUser, undefined);
     });
 
     it("create passes actor id to service", async () => {
@@ -128,7 +128,7 @@ describe("Surveys, Slips & Tickets Controllers", () => {
       const stats = { totalSlips: 20, deliveredPercent: 65.0 };
       service.getSlipStats.mockResolvedValue(stats);
 
-      const res = await slipsController.getStats(tenantId);
+      const res = await slipsController.getStats(tenantId, mockUser);
       expect(res).toEqual(stats);
     });
 
@@ -151,7 +151,7 @@ describe("Surveys, Slips & Tickets Controllers", () => {
       const stats = { totalTickets: 8, resolutionRate: 75.0 };
       service.getTicketStats.mockResolvedValue(stats);
 
-      const res = await ticketsController.getStats(tenantId);
+      const res = await ticketsController.getStats(tenantId, mockUser);
       expect(res).toEqual(stats);
     });
 

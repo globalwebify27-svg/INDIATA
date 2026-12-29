@@ -26,4 +26,16 @@ describe("HealthController", () => {
     const result = await controller.getHealth();
     expect(result).toEqual(mockHealth);
   });
+
+  it.each(["unreachable", "healthy"])("returns 503 for unavailable required dependencies (%s DB)", async (database) => {
+    const { env } = await import("../../config/env.config");
+    const prior = env.REDIS_REQUIRED;
+    try {
+      env.REDIS_REQUIRED = "true";
+      service.checkHealth.mockResolvedValue({ database, redis: "fallback" } as HealthStatus);
+      await expect(controller.getReadiness()).rejects.toMatchObject({ status: 503 });
+    } finally {
+      env.REDIS_REQUIRED = prior;
+    }
+  });
 });

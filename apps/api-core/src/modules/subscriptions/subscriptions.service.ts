@@ -1,4 +1,5 @@
 import {
+  ForbiddenException,
   Injectable,
   NotFoundException,
   BadRequestException,
@@ -150,9 +151,10 @@ export class SubscriptionsService {
   }
 
   async getCurrentRequest(user: AuthenticatedUser) {
-    const whereClause = user.organizationId
-      ? { organizationId: user.organizationId }
-      : undefined;
+    if (user.role === "DISTRIBUTOR" && !user.distributorId) return { currentRequest: null };
+    const whereClause = user.role === "DISTRIBUTOR"
+      ? { distributorId: user.distributorId }
+      : user.organizationId ? { organizationId: user.organizationId } : undefined;
 
     const latest = await this.prisma.subscriptionRequest.findFirst({
       where: whereClause,
@@ -173,11 +175,14 @@ export class SubscriptionsService {
 
     let distributorId = dto.distributorId ?? null;
     let distributorName = dto.distributorName ?? null;
-    if (!distributorId && user.organizationId) {
+    if (user.organizationId) {
       const org = await this.prisma.organization.findUnique({
         where: { id: user.organizationId },
         include: { distributor: true },
       });
+      if (user.role !== "SUPER_ADMIN" && distributorId && distributorId !== org?.distributor?.id) {
+        throw new ForbiddenException("Distributor outside this organization.");
+      }
       if (org?.distributor) {
         distributorId = org.distributor.id;
         distributorName = org.distributor.companyName;
@@ -265,23 +270,8 @@ export class SubscriptionsService {
   }
 
   async listDistributorReferredRequests(user: AuthenticatedUser) {
-    let distributorId = user.distributorId ?? null;
-    if (!distributorId) {
-      const dist = await this.prisma.distributor.findFirst({
-        where: {
-          OR: [
-            { userId: user.id },
-            ...(user.email ? [{ email: user.email }] : []),
-            ...(user.phone ? [{ phone: user.phone }] : []),
-          ],
-        },
-      });
-      distributorId = dist?.id ?? null;
-    }
-
-    if (!distributorId) {
-      return [];
-    }
+    const distributorId = user.distributorId;
+    if (!distributorId) return [];
 
     // Strict read-only projection scoped exclusively to referred requests
     return this.prisma.subscriptionRequest.findMany({

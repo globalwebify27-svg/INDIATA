@@ -40,8 +40,8 @@ export class PrOfficeController {
   @Get("overview")
   @HttpCode(HttpStatus.OK)
   @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN, UserRole.KARYAKARTA)
-  async getOverview(@TenantId() tenantId: string) {
-    return this.prOfficeService.getPrOfficeOverview(tenantId);
+  async getOverview(@TenantId() tenantId: string, @CurrentUser() user?: AuthenticatedUser) {
+    return this.prOfficeService.getPrOfficeOverview(tenantId, user);
   }
 
   @Post("schemes")

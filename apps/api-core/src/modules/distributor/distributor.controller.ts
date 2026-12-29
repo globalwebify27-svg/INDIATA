@@ -60,8 +60,11 @@ export class DistributorController {
    */
   @Get("ledger/summary")
   @HttpCode(HttpStatus.OK)
-  async getLedgerSummary(@CurrentUser() user: AuthenticatedUser) {
-    const distributor = await this.distributorService.resolveDistributor(user);
+  async getLedgerSummary(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query("distributorId") distributorId?: string,
+  ) {
+    const distributor = await this.distributorService.resolveDistributor(user, distributorId);
     return this.distributorService.getLedgerSummary(distributor.id);
   }
 
@@ -73,8 +76,9 @@ export class DistributorController {
   async getTransactions(
     @CurrentUser() user: AuthenticatedUser,
     @Query(new ZodValidationPipe(QueryTransactionsDtoSchema)) query: QueryTransactionsDto,
+    @Query("distributorId") distributorId?: string,
   ) {
-    const distributor = await this.distributorService.resolveDistributor(user);
+    const distributor = await this.distributorService.resolveDistributor(user, distributorId);
     return this.distributorService.getTransactions(distributor.id, query);
   }
 
@@ -83,8 +87,9 @@ export class DistributorController {
   async recordTransaction(
     @CurrentUser() user: AuthenticatedUser,
     @Body(new ZodValidationPipe(RecordTransactionDtoSchema)) dto: RecordTransactionDto,
+    @Query("distributorId") distributorId?: string,
   ) {
-    const distributor = await this.distributorService.resolveDistributor(user);
+    const distributor = await this.distributorService.resolveDistributor(user, distributorId);
     return this.distributorService.recordTransaction(distributor.id, dto);
   }
 
@@ -96,8 +101,9 @@ export class DistributorController {
   async getPayouts(
     @CurrentUser() user: AuthenticatedUser,
     @Query(new ZodValidationPipe(QueryPayoutsDtoSchema)) query: QueryPayoutsDto,
+    @Query("distributorId") distributorId?: string,
   ) {
-    const distributor = await this.distributorService.resolveDistributor(user);
+    const distributor = await this.distributorService.resolveDistributor(user, distributorId);
     return this.distributorService.getPayouts(distributor.id, query);
   }
 
@@ -106,8 +112,9 @@ export class DistributorController {
   async requestPayout(
     @CurrentUser() user: AuthenticatedUser,
     @Body(new ZodValidationPipe(RequestPayoutDtoSchema)) dto: RequestPayoutDto,
+    @Query("distributorId") distributorId?: string,
   ) {
-    const distributor = await this.distributorService.resolveDistributor(user);
+    const distributor = await this.distributorService.resolveDistributor(user, distributorId);
     return this.distributorService.requestPayout(distributor.id, dto);
   }
 
@@ -119,8 +126,9 @@ export class DistributorController {
   async getCandidates(
     @CurrentUser() user: AuthenticatedUser,
     @Query(new ZodValidationPipe(QueryCandidatesDtoSchema)) query: QueryCandidatesDto,
+    @Query("distributorId") distributorId?: string,
   ) {
-    const distributor = await this.distributorService.resolveDistributor(user);
+    const distributor = await this.distributorService.resolveDistributor(user, distributorId);
     return this.distributorService.getCandidates(distributor.id, query);
   }
 
@@ -129,8 +137,9 @@ export class DistributorController {
   async getCandidateById(
     @CurrentUser() user: AuthenticatedUser,
     @Param("id") id: string,
+    @Query("distributorId") distributorId?: string,
   ) {
-    const distributor = await this.distributorService.resolveDistributor(user);
+    const distributor = await this.distributorService.resolveDistributor(user, distributorId);
     return this.distributorService.getCandidateById(distributor.id, id);
   }
 
@@ -141,8 +150,9 @@ export class DistributorController {
     @Param("id") id: string,
     @Body(new ZodValidationPipe(UpdateCandidatePermissionsDtoSchema))
     dto: UpdateCandidatePermissionsDto,
+    @Query("distributorId") distributorId?: string,
   ) {
-    const distributor = await this.distributorService.resolveDistributor(user);
+    const distributor = await this.distributorService.resolveDistributor(user, distributorId);
     return this.distributorService.updateCandidatePermissions(distributor.id, id, dto);
   }
 
@@ -151,8 +161,9 @@ export class DistributorController {
   async onboardCandidate(
     @CurrentUser() user: AuthenticatedUser,
     @Body(new ZodValidationPipe(OnboardCandidateDtoSchema)) dto: OnboardCandidateDto,
+    @Query("distributorId") distributorId?: string,
   ) {
-    const distributor = await this.distributorService.resolveDistributor(user);
+    const distributor = await this.distributorService.resolveDistributor(user, distributorId);
     return this.distributorService.onboardCandidate(distributor.id, dto);
   }
 
@@ -167,8 +178,9 @@ export class DistributorController {
     @CurrentUser() user: AuthenticatedUser,
     @UploadedFile()
     file: { originalname: string; mimetype: string; buffer: Buffer; size: number } | undefined,
+    @Query("distributorId") distributorId?: string,
   ) {
-    const distributor = await this.distributorService.resolveDistributor(user);
+    const distributor = await this.distributorService.resolveDistributor(user, distributorId);
     if (!file || file.size > 5 * 1024 * 1024) throw new BadRequestException("Choose a branding image under 5 MB.");
     const stored = await this.storage.upload(file, `distributors/${distributor.id}/branding`);
     return { ...stored, fileName: file.originalname };
@@ -182,8 +194,9 @@ export class DistributorController {
   async getEnquiries(
     @CurrentUser() user: AuthenticatedUser,
     @Query(new ZodValidationPipe(QueryEnquiriesDtoSchema)) query: QueryEnquiriesDto,
+    @Query("distributorId") distributorId?: string,
   ) {
-    const distributor = await this.distributorService.resolveDistributor(user);
+    const distributor = await this.distributorService.resolveDistributor(user, distributorId);
     return this.distributorService.getEnquiries(distributor.id, query);
   }
 
@@ -192,8 +205,9 @@ export class DistributorController {
   async createEnquiry(
     @CurrentUser() user: AuthenticatedUser,
     @Body(new ZodValidationPipe(CreateEnquiryDtoSchema)) dto: CreateEnquiryDto,
+    @Query("distributorId") distributorId?: string,
   ) {
-    const distributor = await this.distributorService.resolveDistributor(user);
+    const distributor = await this.distributorService.resolveDistributor(user, distributorId);
     return this.distributorService.createEnquiry(distributor.id, dto);
   }
 
@@ -202,8 +216,11 @@ export class DistributorController {
    */
   @Get("profile")
   @HttpCode(HttpStatus.OK)
-  async getProfile(@CurrentUser() user: AuthenticatedUser) {
-    const distributor = await this.distributorService.resolveDistributor(user);
+  async getProfile(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query("distributorId") distributorId?: string,
+  ) {
+    const distributor = await this.distributorService.resolveDistributor(user, distributorId);
     return this.distributorService.getProfile(distributor.id);
   }
 
@@ -212,8 +229,9 @@ export class DistributorController {
   async updateBankDetails(
     @CurrentUser() user: AuthenticatedUser,
     @Body(new ZodValidationPipe(UpdateBankDetailsDtoSchema)) dto: UpdateBankDetailsDto,
+    @Query("distributorId") distributorId?: string,
   ) {
-    const distributor = await this.distributorService.resolveDistributor(user);
+    const distributor = await this.distributorService.resolveDistributor(user, distributorId);
     return this.distributorService.updateBankDetails(distributor.id, dto);
   }
 
@@ -222,8 +240,11 @@ export class DistributorController {
    */
   @Get("onboarding/status")
   @HttpCode(HttpStatus.OK)
-  async getOnboardingStatus(@CurrentUser() user: AuthenticatedUser) {
-    return this.distributorService.getOnboardingStatus(user);
+  async getOnboardingStatus(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query("distributorId") distributorId?: string,
+  ) {
+    return this.distributorService.getOnboardingStatus(user, distributorId);
   }
 
   @Post("onboarding/upload-kyc")
@@ -236,8 +257,9 @@ export class DistributorController {
   async uploadResubmitKycFile(
     @CurrentUser() user: AuthenticatedUser,
     @UploadedFile() file: UploadedKycFilePayload | undefined,
+    @Query("distributorId") distributorId?: string,
   ) {
-    const dist = await this.distributorService.resolveDistributorOnboardingRecord(user);
+    const dist = await this.distributorService.resolveDistributorOnboardingRecord(user, distributorId);
     return validateAndSaveKycFile(file, dist.id);
   }
 
@@ -247,7 +269,8 @@ export class DistributorController {
     @CurrentUser() user: AuthenticatedUser,
     @Body(new ZodValidationPipe(ResubmitDistributorKycDtoSchema))
     dto: ResubmitDistributorKycDto,
+    @Query("distributorId") distributorId?: string,
   ) {
-    return this.distributorService.resubmitFlaggedKyc(user, dto);
+    return this.distributorService.resubmitFlaggedKyc(user, dto, distributorId);
   }
 }

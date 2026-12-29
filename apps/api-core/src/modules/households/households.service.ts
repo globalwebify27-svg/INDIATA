@@ -1,3 +1,5 @@
+import { ForbiddenException } from "@nestjs/common";
+import { resolveKaryakartaVoterScope, scopedVoterRelation } from "../../common/utils/karyakarta-scope.util";
 import {
   BadRequestException,
   ConflictException,
@@ -290,7 +292,7 @@ export class HouseholdsService {
   }
 
   async listHouseholds(user: AuthenticatedUser, organizationId: string, query: QueryHouseholdsDto) {
-    const scope = await householdScope(this.prisma, user);
+    const scope = await resolveKaryakartaVoterScope(this.prisma, user, query.boothNumber);
     const where: Prisma.VoterWhereInput = {
       organizationId,
       familyId: { not: null },
@@ -435,7 +437,7 @@ export class HouseholdsService {
         organizationId,
         OR: [
           { voterId: { in: memberIds } },
-          ...(firstMember.boothNumber ? [{ boothNumber: firstMember.boothNumber }] : []),
+          ...(!scope.boothNumber && firstMember.boothNumber ? [{ boothNumber: firstMember.boothNumber }] : []),
         ],
       },
       take: 10,
@@ -510,21 +512,22 @@ export class HouseholdsService {
   // 2. LOCAL INFLUENCER MAPPING & OUTREACH FREQUENCY TRACKER
   // ==========================================================================
 
-  async getInfluencerStats(organizationId: string) {
+  async getInfluencerStats(organizationId: string, user?: AuthenticatedUser) {
+    const access = await scopedVoterRelation(this.prisma, organizationId, user);
     const [totalInfluencers, uncontactedCount, totalReachAgg, outreachTotal, byCategory] =
       await Promise.all([
-        this.prisma.localInfluencer.count({ where: { organizationId, isActive: true } }),
+        this.prisma.localInfluencer.count({ where: { organizationId, ...access, isActive: true } }),
         this.prisma.localInfluencer.count({
-          where: { organizationId, isActive: true, outreachCount: 0 },
+          where: { organizationId, ...access, isActive: true, outreachCount: 0 },
         }),
         this.prisma.localInfluencer.aggregate({
-          where: { organizationId, isActive: true },
+          where: { organizationId, ...access, isActive: true },
           _sum: { estimatedReach: true, outreachCount: true },
         }),
-        this.prisma.influencerOutreachLog.count({ where: { organizationId } }),
+        this.prisma.influencerOutreachLog.count({ where: { organizationId, influencer: { organizationId, ...access } } }),
         this.prisma.localInfluencer.groupBy({
           by: ["category"],
-          where: { organizationId, isActive: true },
+          where: { organizationId, ...access, isActive: true },
           _count: { _all: true },
           _sum: { estimatedReach: true },
         }),
@@ -544,8 +547,9 @@ export class HouseholdsService {
     };
   }
 
-  async listInfluencers(organizationId: string, query: QueryInfluencersDto) {
+  async listInfluencers(organizationId: string, query: QueryInfluencersDto, user?: AuthenticatedUser) {
     const where: Prisma.LocalInfluencerWhereInput = {
+      ...await scopedVoterRelation(this.prisma, organizationId, user, query.boothNumber),
       organizationId,
       isActive: true,
       ...(query.category ? { category: query.category } : {}),
@@ -594,10 +598,13 @@ export class HouseholdsService {
     organizationId: string,
     userId: string,
     dto: CreateInfluencerDto,
+    user?: AuthenticatedUser,
   ) {
+    const scope = await resolveKaryakartaVoterScope(this.prisma, user, dto.boothNumber);
+    if (scope.boothNumber && !dto.voterId) throw new ForbiddenException("An assigned voter is required.");
     if (dto.voterId) {
       const voter = await this.prisma.voter.findFirst({
-        where: { id: dto.voterId, organizationId },
+        where: { id: dto.voterId, organizationId, ...scope },
         select: { id: true },
       });
       if (!voter) {
@@ -627,7 +634,7 @@ export class HouseholdsService {
 
       if (dto.voterId) {
         await tx.voter.update({
-          where: { id: dto.voterId },
+          where: { id: dto.voterId, organizationId, ...scope },
           data: { isKeyInfluencer: true },
         });
       }
@@ -640,9 +647,11 @@ export class HouseholdsService {
     organizationId: string,
     id: string,
     dto: UpdateInfluencerDto,
+    user?: AuthenticatedUser,
   ) {
+    const access = await scopedVoterRelation(this.prisma, organizationId, user, dto.boothNumber ?? undefined);
     const existing = await this.prisma.localInfluencer.findFirst({
-      where: { id, organizationId },
+      where: { id, organizationId, ...access },
       select: { id: true },
     });
     if (!existing) {
@@ -650,7 +659,7 @@ export class HouseholdsService {
     }
 
     return this.prisma.localInfluencer.update({
-      where: { id },
+      where: { id, organizationId, ...access },
       data: {
         ...(dto.name !== undefined ? { name: dto.name } : {}),
         ...(dto.marathiName !== undefined ? { marathiName: dto.marathiName } : {}),
@@ -667,9 +676,9 @@ export class HouseholdsService {
     });
   }
 
-  async listOutreachLogs(organizationId: string, influencerId: string) {
+  async listOutreachLogs(organizationId: string, influencerId: string, user?: AuthenticatedUser) {
     const existing = await this.prisma.localInfluencer.findFirst({
-      where: { id: influencerId, organizationId },
+      where: { id: influencerId, organizationId, ...await scopedVoterRelation(this.prisma, organizationId, user) },
       select: { id: true },
     });
     if (!existing) {
@@ -689,7 +698,7 @@ export class HouseholdsService {
     dto: LogInfluencerOutreachDto,
   ) {
     const existing = await this.prisma.localInfluencer.findFirst({
-      where: { id: influencerId, organizationId },
+      where: { id: influencerId, organizationId, ...await scopedVoterRelation(this.prisma, organizationId, user) },
       select: { id: true },
     });
     if (!existing) {

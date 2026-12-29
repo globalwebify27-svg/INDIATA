@@ -20,8 +20,8 @@ export class HealthService {
 
   async checkHealth(): Promise<HealthStatus> {
     const [isDbHealthy, isRedisHealthy] = await Promise.all([
-      this.prisma.isHealthy(),
-      this.redis ? this.redis.isHealthy() : Promise.resolve(false),
+      this.prisma.isHealthy().catch(() => false),
+      this.redis ? this.redis.isHealthy().catch(() => false) : Promise.resolve(false),
     ]);
 
     return {

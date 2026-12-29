@@ -1,8 +1,9 @@
-import { householdScope } from "../households/household-members";
+import { resolveKaryakartaVoterScope, scopedVoterRelation } from "../../common/utils/karyakarta-scope.util";
 import { AuthenticatedUser } from "@rajtantra/common-types";
 import { RedisService } from "../../redis/redis.service";
 import {
   Injectable,
+  ForbiddenException,
   NotFoundException,
   BadRequestException,
   Optional,
@@ -56,7 +57,8 @@ export class SurveysService {
   // 1. DOORSTEP FIELD SURVEYS & VISITS
   // ==========================================================================
 
-  async findAllSurveys(tenantId: string, query: SurveyQueryDto) {
+  async findAllSurveys(tenantId: string, query: SurveyQueryDto, actor?: AuthenticatedUser, boothNumber?: string) {
+    const access = await scopedVoterRelation(this.prisma, tenantId, actor, boothNumber);
     const {
       page = 1,
       limit = 20,
@@ -72,6 +74,7 @@ export class SurveysService {
     const skip = (page - 1) * limit;
     const where: Prisma.VoterSurveyRecordWhereInput = {
       organizationId: tenantId,
+      ...access,
     };
 
     if (voterId) {
@@ -142,17 +145,18 @@ export class SurveysService {
     };
   }
 
-  async getSurveyStats(tenantId: string) {
+  async getSurveyStats(tenantId: string, actor?: AuthenticatedUser) {
+    const where = { organizationId: tenantId, ...await scopedVoterRelation(this.prisma, tenantId, actor) };
     const [totalSurveys, geotaggedSurveys, surveysWithSchemes] = await Promise.all([
       this.prisma.voterSurveyRecord.count({
-        where: { organizationId: tenantId },
+        where,
       }),
       this.prisma.voterSurveyRecord.count({
-        where: { organizationId: tenantId, isGeotagged: true },
+        where: { ...where, isGeotagged: true },
       }),
       this.prisma.voterSurveyRecord.findMany({
         where: {
-          organizationId: tenantId,
+          ...where,
           welfareScheme: { not: null },
         },
         select: { welfareScheme: true, karyakartaId: true },
@@ -182,9 +186,10 @@ export class SurveysService {
     };
   }
 
-  async findSurveyById(tenantId: string, id: string) {
+  async findSurveyById(tenantId: string, id: string, actor?: AuthenticatedUser) {
+    const access = await scopedVoterRelation(this.prisma, tenantId, actor);
     const survey = await this.prisma.voterSurveyRecord.findFirst({
-      where: { id, organizationId: tenantId },
+      where: { id, organizationId: tenantId, ...access },
       include: {
         voter: true,
         karyakarta: {
@@ -193,6 +198,7 @@ export class SurveysService {
       },
     });
 
+    if (!survey && actor?.role === "KARYAKARTA") throw new ForbiddenException("Survey outside assignment.");
     if (!survey) {
       throw new NotFoundException(`Survey record with ID '${id}' not found`);
     }
@@ -201,11 +207,12 @@ export class SurveysService {
   }
 
   async createSurvey(tenantId: string, actorId: string, dto: CreateSurveyDto, actor?: AuthenticatedUser) {
-    const voterWhere = { ...await householdScope(this.prisma, actor), id: dto.voterId, organizationId: tenantId };
+    const voterWhere = { ...await resolveKaryakartaVoterScope(this.prisma, actor), id: dto.voterId, organizationId: tenantId };
     const voter = await this.prisma.voter.findFirst({
       where: voterWhere,
     });
 
+    if (!voter && actor?.role === "KARYAKARTA") throw new ForbiddenException("Voter outside assignment.");
     if (!voter) {
       throw new NotFoundException(`Voter with ID '${dto.voterId}' not found in organization`);
     }
@@ -254,8 +261,9 @@ export class SurveysService {
     return survey;
   }
 
-  async updateSurvey(tenantId: string, id: string, dto: UpdateSurveyDto) {
-    await this.findSurveyById(tenantId, id);
+  async updateSurvey(tenantId: string, id: string, dto: UpdateSurveyDto, actor?: AuthenticatedUser) {
+    const access = await scopedVoterRelation(this.prisma, tenantId, actor);
+    await this.findSurveyById(tenantId, id, actor);
 
     const isGeotagged =
       dto.isGeotagged !== undefined
@@ -265,7 +273,7 @@ export class SurveysService {
         : undefined;
 
     const saved = await this.prisma.voterSurveyRecord.update({
-      where: { id },
+      where: { id, organizationId: tenantId, ...access },
       data: {
         ...(dto.welfareScheme !== undefined && { welfareScheme: dto.welfareScheme }),
         ...(dto.feedbackNotes !== undefined && { feedbackNotes: dto.feedbackNotes }),
@@ -298,7 +306,8 @@ export class SurveysService {
   // 2. ECI VOTER SLIP DISPATCHES
   // ==========================================================================
 
-  async findAllSlips(tenantId: string, query: SlipQueryDto) {
+  async findAllSlips(tenantId: string, query: SlipQueryDto, actor?: AuthenticatedUser, boothNumber?: string) {
+    const access = await scopedVoterRelation(this.prisma, tenantId, actor, boothNumber);
     const {
       page = 1,
       limit = 20,
@@ -313,6 +322,7 @@ export class SurveysService {
     const skip = (page - 1) * limit;
     const where: Prisma.VoterSlipDispatchWhereInput = {
       organizationId: tenantId,
+      ...access,
     };
 
     if (voterId) where.voterId = voterId;
@@ -356,13 +366,14 @@ export class SurveysService {
     };
   }
 
-  async getSlipStats(tenantId: string) {
+  async getSlipStats(tenantId: string, actor?: AuthenticatedUser) {
+    const where = { organizationId: tenantId, ...await scopedVoterRelation(this.prisma, tenantId, actor) };
     const [totalSlips, slips] = await Promise.all([
       this.prisma.voterSlipDispatch.count({
-        where: { organizationId: tenantId },
+        where,
       }),
       this.prisma.voterSlipDispatch.findMany({
-        where: { organizationId: tenantId },
+        where,
         select: { channel: true, status: true },
       }),
     ]);
@@ -399,9 +410,10 @@ export class SurveysService {
 
   async dispatchSlip(tenantId: string, actorId: string, dto: CreateSlipDispatchDto, actor?: AuthenticatedUser) {
     const voter = await this.prisma.voter.findFirst({
-      where: { ...await householdScope(this.prisma, actor), id: dto.voterId, organizationId: tenantId },
+      where: { ...await resolveKaryakartaVoterScope(this.prisma, actor), id: dto.voterId, organizationId: tenantId },
     });
 
+    if (!voter && actor?.role === "KARYAKARTA") throw new ForbiddenException("Voter outside assignment.");
     if (!voter) {
       throw new NotFoundException(`Voter with ID '${dto.voterId}' not found`);
     }
@@ -433,12 +445,13 @@ export class SurveysService {
       where: {
         id: { in: dto.voterIds },
         organizationId: tenantId,
-        ...await householdScope(this.prisma, actor),
+        ...await resolveKaryakartaVoterScope(this.prisma, actor),
       },
       select: { id: true, boothNumber: true },
     });
 
     if (voters.length !== new Set(dto.voterIds).size) {
+      if (actor?.role === "KARYAKARTA") throw new ForbiddenException("Voter outside assignment.");
       throw new BadRequestException("Some voters are unavailable within the assigned scope");
     }
 
@@ -462,17 +475,19 @@ export class SurveysService {
     };
   }
 
-  async updateSlipStatus(tenantId: string, id: string, dto: UpdateSlipStatusDto) {
+  async updateSlipStatus(tenantId: string, id: string, dto: UpdateSlipStatusDto, actor?: AuthenticatedUser) {
+    const access = await scopedVoterRelation(this.prisma, tenantId, actor);
     const existing = await this.prisma.voterSlipDispatch.findFirst({
-      where: { id, organizationId: tenantId },
+      where: { id, organizationId: tenantId, ...access },
     });
 
+    if (!existing && actor?.role === "KARYAKARTA") throw new ForbiddenException("Slip outside assignment.");
     if (!existing) {
       throw new NotFoundException(`Slip dispatch with ID '${id}' not found`);
     }
 
     const saved = await this.prisma.voterSlipDispatch.update({
-      where: { id },
+      where: { id, organizationId: tenantId, ...access },
       data: { status: dto.status },
       include: {
         voter: {
@@ -488,7 +503,11 @@ export class SurveysService {
   // 3. CIVIC GRIEVANCES & OFFICE HELPDESK TICKETS
   // ==========================================================================
 
-  async findAllTickets(tenantId: string, query: TicketQueryDto) {
+  async findAllTickets(tenantId: string, query: TicketQueryDto, actor?: AuthenticatedUser, boothNumber?: string) {
+    const access = await scopedVoterRelation(this.prisma, tenantId, actor, query.voterBooth ?? boothNumber);
+    if (access.voter && boothNumber && query.voterBooth && boothNumber !== query.voterBooth) {
+      throw new ForbiddenException("Conflicting booth filters.");
+    }
     const {
       page = 1,
       limit = 20,
@@ -506,6 +525,7 @@ export class SurveysService {
     const skip = (page - 1) * limit;
     const where: Prisma.IssueTicketWhereInput = {
       organizationId: tenantId,
+      ...access,
     };
 
     if (status) where.status = status;
@@ -560,14 +580,21 @@ export class SurveysService {
     };
   }
 
-  async getTicketStats(tenantId: string) {
+  async getTicketStats(tenantId: string, actor?: AuthenticatedUser) {
     // Asia/Kolkata is UTC+05:30 year-round. Prisma stores UTC timestamps.
     const offset = 330 * 60_000;
     const local = new Date(Date.now() + offset);
     const start = new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate()) - offset);
     const end = new Date(start.getTime() + 86_400_000);
     if (!tenantId) throw new BadRequestException("An organization is required.");
-    const key = await this.redis?.statsKey(tenantId, `tickets:${start.toISOString()}`) ?? "";
+    const scope = await resolveKaryakartaVoterScope(this.prisma, actor);
+    const restriction = scope.boothNumber ? Prisma.sql`AND voterId IN (
+      SELECT id FROM voters WHERE organizationId = ${tenantId}
+      AND boothNumber IN (${Prisma.join(scope.boothNumber.in)})
+      ${scope.serialNumber?.gte !== undefined ? Prisma.sql`AND serialNumber >= ${scope.serialNumber.gte}` : Prisma.empty}
+      ${scope.serialNumber?.lte !== undefined ? Prisma.sql`AND serialNumber <= ${scope.serialNumber.lte}` : Prisma.empty}
+    )` : Prisma.empty;
+    const key = await this.redis?.statsKey(tenantId, `tickets:${start.toISOString()}:${JSON.stringify(scope)}`) ?? "";
     const cached = await this.redis?.getJson<TicketStats>(key);
     if (cached) return cached;
     const tickets = await this.prisma.$queryRaw<Array<{
@@ -575,7 +602,7 @@ export class SurveysService {
     }>>`SELECT status, priority, category, COUNT(*) AS count,
       COUNT(CASE WHEN createdAt >= ${start} AND createdAt < ${end} THEN 1 END) AS today,
       COUNT(CASE WHEN createdAt >= ${start} AND createdAt < ${end} THEN voterId END) AS linked
-      FROM issue_tickets WHERE organizationId = ${tenantId} GROUP BY status, priority, category`;
+      FROM issue_tickets WHERE organizationId = ${tenantId} ${restriction} GROUP BY status, priority, category`;
     let totalTickets = 0;
     let todayVisitors = 0;
     let todayLinkedToVoterRoll = 0;
@@ -628,11 +655,13 @@ export class SurveysService {
     return summary;
   }
 
-  async findTicketById(tenantId: string, id: string) {
+  async findTicketById(tenantId: string, id: string, actor?: AuthenticatedUser) {
+    const access = await scopedVoterRelation(this.prisma, tenantId, actor);
     const ticket = await this.prisma.issueTicket.findFirst({
       where: {
         OR: [{ id }, { ticketNumber: id }],
         organizationId: tenantId,
+        ...access,
       },
       include: {
         voter: true,
@@ -642,6 +671,7 @@ export class SurveysService {
       },
     });
 
+    if (!ticket && actor?.role === "KARYAKARTA") throw new ForbiddenException("Ticket outside assignment.");
     if (!ticket) {
       throw new NotFoundException(`Ticket '${id}' not found in organization`);
     }
@@ -658,11 +688,14 @@ export class SurveysService {
   ) {
     let voterDetails: { name?: string; phone?: string; boothNumber?: string } = {};
 
+    const scope = await resolveKaryakartaVoterScope(this.prisma, actor, dto.voterBooth);
+    if (scope.boothNumber && !dto.voterId) throw new ForbiddenException("An assigned voter is required.");
     if (dto.voterId) {
       const v = await this.prisma.voter.findFirst({
-        where: { ...await householdScope(this.prisma, actor), id: dto.voterId, organizationId: tenantId },
+        where: { ...scope, id: dto.voterId, organizationId: tenantId },
         select: { name: true, phone: true, boothNumber: true },
       });
+      if (!v && scope.boothNumber) throw new ForbiddenException("Voter outside assignment.");
       if (!v) throw new NotFoundException("Voter not found in this organization.");
       if (v) {
         voterDetails = {
@@ -684,7 +717,7 @@ export class SurveysService {
         voterId: dto.voterId,
         voterName: dto.voterName || voterDetails.name,
         voterPhone: dto.voterPhone || voterDetails.phone,
-        voterBooth: dto.voterBooth || voterDetails.boothNumber,
+        voterBooth: voterDetails.boothNumber || dto.voterBooth,
         category: dto.category,
         title: dto.title || `${dto.category} Grievance`,
         description: dto.description,
@@ -714,8 +747,10 @@ export class SurveysService {
     id: string,
     dto: UpdateTicketDto,
     actorId?: string,
+    actor?: AuthenticatedUser,
   ) {
-    const existing = await this.findTicketById(tenantId, id);
+    const access = await scopedVoterRelation(this.prisma, tenantId, actor);
+    const existing = await this.findTicketById(tenantId, id, actor);
 
     const wasAlreadyResolved =
       existing.status === TicketStatus.RESOLVED ||
@@ -728,7 +763,7 @@ export class SurveysService {
       recipientPhone.length > 0 && recipientPhone.toUpperCase() !== "N/A";
 
     const updated = await this.prisma.issueTicket.update({
-      where: { id: existing.id },
+      where: { id: existing.id, organizationId: tenantId, ...access },
       data: {
         ...(dto.title !== undefined && { title: dto.title }),
         ...(dto.description !== undefined && { description: dto.description }),
@@ -821,12 +856,16 @@ export class SurveysService {
   async findAllCorrections(
     tenantId: string,
     query: { page?: number; limit?: number; status?: CorrectionStatus },
+    actor?: AuthenticatedUser,
+    boothNumber?: string,
   ) {
+    const access = await scopedVoterRelation(this.prisma, tenantId, actor, boothNumber);
     const { page = 1, limit = 20, status } = query;
     const skip = (page - 1) * limit;
 
     const where: Prisma.VoterCorrectionRequestWhereInput = {
       organizationId: tenantId,
+      ...access,
     };
     if (status) where.status = status;
 
@@ -879,9 +918,10 @@ export class SurveysService {
 
   async createCorrection(tenantId: string, actorId: string, dto: CreateCorrectionDto, actor?: AuthenticatedUser) {
     const voter = await this.prisma.voter.findFirst({
-      where: { ...await householdScope(this.prisma, actor), id: dto.voterId, organizationId: tenantId },
+      where: { ...await resolveKaryakartaVoterScope(this.prisma, actor), id: dto.voterId, organizationId: tenantId },
     });
 
+    if (!voter && actor?.role === "KARYAKARTA") throw new ForbiddenException("Voter outside assignment.");
     if (!voter) {
       throw new NotFoundException(`Voter with ID '${dto.voterId}' not found`);
     }
@@ -913,7 +953,7 @@ export class SurveysService {
     dto: ReviewCorrectionDto,
   ) {
     const existing = await this.prisma.voterCorrectionRequest.findFirst({
-      where: { id, organizationId: tenantId },
+      where: { id, organizationId: tenantId, voter: { organizationId: tenantId } },
     });
 
     if (!existing) {
@@ -924,7 +964,7 @@ export class SurveysService {
       dto.status === "APPROVED" ? CorrectionStatus.APPROVED : CorrectionStatus.REJECTED;
 
     const updated = await this.prisma.voterCorrectionRequest.update({
-      where: { id },
+      where: { id, organizationId: tenantId, voter: { organizationId: tenantId } },
       data: {
         status: newStatus,
         reviewedById: reviewerId,
@@ -946,7 +986,7 @@ export class SurveysService {
         }
         if (Object.keys(toUpdate).length > 0) {
           await this.prisma.voter.update({
-            where: { id: existing.voterId },
+            where: { id: existing.voterId, organizationId: tenantId },
             data: toUpdate,
           });
         }

@@ -1,14 +1,15 @@
 import { StorageService } from "../storage/storage.service";
 import {
   Injectable,
+  ForbiddenException,
   NotFoundException,
   BadRequestException,
   ConflictException,
-  ForbiddenException,
 } from "@nestjs/common";
 import { PrismaService } from "../../prisma/prisma.service";
 import {
   AuthenticatedUser,
+  UserRole,
   QueryTransactionsDto,
   RecordTransactionDto,
   QueryPayoutsDto,
@@ -49,74 +50,13 @@ import {
 export class DistributorService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /**
-   * Resolve current distributor entity associated with the authenticated user or organization.
-   */
-  async resolveDistributor(user: AuthenticatedUser) {
-    if (user.kycResubmitOnly) {
-      throw new ForbiddenException(
-        "Portal access is restricted while KYC resubmission is pending.",
-      );
+  async resolveDistributor(user: AuthenticatedUser, distributorId?: string) {
+    const distributor = await this.findLinkedDistributor(user, distributorId);
+    if (user.kycResubmitOnly || !distributor.canAccessPortal ||
+        !["ACTIVE", "APPROVED_ACTIVE"].includes(distributor.status)) {
+      throw new ForbiddenException("Distributor portal access denied.");
     }
-
-    // 1. Try finding by userId
-    let distributor = await this.prisma.distributor.findFirst({
-      where: { userId: user.id },
-    });
-
-    if (distributor) {
-      if (user.role === "DISTRIBUTOR" && distributor.canAccessPortal === false) {
-        throw new ForbiddenException(
-          "Your distributor portal access is pending Super Admin verification.",
-        );
-      }
-      return distributor;
-    }
-
-    // 2. Try finding by email or phone
-    const orConditions: Prisma.DistributorWhereInput[] = [];
-    if (user.email) orConditions.push({ email: user.email });
-    if (user.phone) orConditions.push({ phone: user.phone });
-
-    if (orConditions.length > 0) {
-      distributor = await this.prisma.distributor.findFirst({
-        where: { OR: orConditions },
-      });
-    }
-
-    if (distributor) {
-      if (user.role === "DISTRIBUTOR" && distributor.canAccessPortal === false) {
-        throw new ForbiddenException(
-          "Your distributor portal access is pending Super Admin verification.",
-        );
-      }
-      return distributor;
-    }
-
-    // 3. For SUPER_ADMIN or development fallback, pick the primary active distributor
-    distributor = await this.prisma.distributor.findFirst({
-      where: { status: "ACTIVE" },
-      orderBy: { createdAt: "asc" },
-    });
-
-    if (distributor) return distributor;
-
-    // 4. If no distributor exists at all in the database, provision a default franchise
-    return this.prisma.distributor.create({
-      data: {
-        companyName: "Sahyadri Franchise & Political Media Network",
-        contactName: user.name || "Franchise Partner",
-        email: user.email || "distributor@indiata.in",
-        phone: user.phone || "+919876543211",
-        userId: user.id,
-        status: "ACTIVE",
-        commissionRatePct: 20.0,
-        bankAccountName: "Sahyadri Franchise Solutions Pvt Ltd",
-        bankAccountNumber: "50200012345678",
-        bankIfsc: "HDFC0000123",
-        bankName: "HDFC Bank, FC Road Branch",
-      },
-    });
+    return distributor;
   }
 
   // ==========================================================================
@@ -229,11 +169,11 @@ export class DistributorService {
     ]);
 
     const transactions = items.map((t) => {
-      const org = t.organization;
+      const org = t.organization?.distributorId === distributorId ? t.organization : null;
       return {
         id: t.id,
         transactionRef: t.transactionRef,
-        organizationId: t.organizationId,
+        organizationId: org?.id ?? null,
         candidateName: org?.name || "Constituency Candidate",
         constituency: org?.constituencyName || "Maharashtra Assembly",
         planType: t.planType,
@@ -267,6 +207,14 @@ export class DistributorService {
 
     if (!distributor) {
       throw new NotFoundException(`Distributor '${distributorId}' not found`);
+    }
+
+    if (dto.organizationId) {
+      const candidate = await this.prisma.organization.findFirst({
+        where: { id: dto.organizationId, distributorId },
+        select: { id: true },
+      });
+      if (!candidate) throw new ForbiddenException("Candidate is outside your distributor account.");
     }
 
     const commissionRate = dto.commissionRatePct || Number(distributor.commissionRatePct) || 20;
@@ -626,7 +574,7 @@ export class DistributorService {
 
     const updatedKaryakartas = await this.prisma.$transaction(async (tx) => {
       await tx.organization.update({
-        where: { id: org.id },
+        where: { id: org.id, distributorId },
         data: { hasAiMode: normalizedEntitlements.aiMode.enabled },
       });
 
@@ -690,7 +638,7 @@ export class DistributorService {
         });
 
         await tx.user.update({
-          where: { id: k.id },
+          where: { id: k.id, organizationId: org.id, role: "KARYAKARTA" },
           data: { assignedBooths: nextAssignedBooths },
         });
 
@@ -1071,20 +1019,33 @@ export class DistributorService {
     };
   }
 
-  async resolveDistributorOnboardingRecord(user: AuthenticatedUser) {
+  async resolveDistributorOnboardingRecord(user: AuthenticatedUser, distributorId?: string) {
+    const dist = await this.findLinkedDistributor(user, distributorId);
+    if (dist.status !== "MORE_INFO_REQUIRED" &&
+        (!dist.canAccessPortal || !["ACTIVE", "APPROVED_ACTIVE"].includes(dist.status))) {
+      throw new ForbiddenException("Distributor onboarding access denied.");
+    }
+    return dist;
+  }
+
+  private async findLinkedDistributor(user: AuthenticatedUser, distributorId?: string) {
+    const admin = user.role === UserRole.SUPER_ADMIN;
+    if (admin ? typeof distributorId !== "string" || !distributorId.trim()
+              : user.role !== UserRole.DISTRIBUTOR || !user.id) {
+      throw new ForbiddenException("An explicit distributor account is required.");
+    }
     const distributor = await this.prisma.distributor.findFirst({
-      where: user.distributorId
-        ? { id: user.distributorId }
-        : { userId: user.id },
+      where: admin ? { id: distributorId } : { userId: user.id },
     });
-    if (!distributor) {
-      throw new NotFoundException("Distributor onboarding application not found.");
+    if (!distributor || (!admin && distributor.userId !== user.id) ||
+        (distributorId !== undefined && distributorId !== distributor.id)) {
+      throw new ForbiddenException("Distributor account unavailable.");
     }
     return distributor;
   }
 
-  async getOnboardingStatus(user: AuthenticatedUser) {
-    const dist = await this.resolveDistributorOnboardingRecord(user);
+  async getOnboardingStatus(user: AuthenticatedUser, distributorId?: string) {
+    const dist = await this.resolveDistributorOnboardingRecord(user, distributorId);
     return {
       id: dist.id,
       applicationId: dist.applicationId,
@@ -1113,8 +1074,9 @@ export class DistributorService {
   async resubmitFlaggedKyc(
     user: AuthenticatedUser,
     dto: ResubmitDistributorKycDto,
+    distributorId?: string,
   ) {
-    const dist = await this.resolveDistributorOnboardingRecord(user);
+    const dist = await this.resolveDistributorOnboardingRecord(user, distributorId);
     if (String(dist.status) !== "MORE_INFO_REQUIRED") {
       throw new BadRequestException(
         "Resubmission is only allowed when Super Admin marks the application as MORE_INFO_REQUIRED.",

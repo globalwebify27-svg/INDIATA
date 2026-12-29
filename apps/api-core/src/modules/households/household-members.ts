@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from "@nestjs/common";
 import { KutumbPramukhSource, Prisma } from "@prisma/client";
-import { AuthenticatedUser, groupHouseholds, HouseholdVoter, UserRole } from "@rajtantra/common-types";
-import { parseWorkforceScope } from "../../common/utils/karyakarta-scope.util";
+import { groupHouseholds, HouseholdVoter } from "@rajtantra/common-types";
+import { resolveKaryakartaVoterScope } from "../../common/utils/karyakarta-scope.util";
 
 export const householdFields = {
   id: true, name: true, lastName: true, relativeName: true, boothNumber: true,
@@ -12,17 +12,7 @@ export const householdFields = {
 
 type HouseholdDb = Pick<Prisma.TransactionClient, "user" | "voter">;
 
-export async function householdScope(db: HouseholdDb, user?: AuthenticatedUser): Promise<Prisma.VoterWhereInput> {
-  if (user?.role !== UserRole.KARYAKARTA) return {};
-  const assigned = await db.user.findUnique({ where: { id: user.id, organizationId: user.organizationId }, select: { assignedBooths: true } });
-  const { booths, serialFrom, serialTo } = parseWorkforceScope(assigned?.assignedBooths);
-  return {
-    boothNumber: { in: booths },
-    ...(serialFrom !== undefined || serialTo !== undefined
-      ? { serialNumber: { gte: serialFrom, lte: serialTo } }
-      : {}),
-  };
-}
+export const householdScope = resolveKaryakartaVoterScope;
 
 // Old IDs could collide through truncated address prefixes. Fail closed until regrouped.
 export function isValidHousehold(members: HouseholdVoter[]) {

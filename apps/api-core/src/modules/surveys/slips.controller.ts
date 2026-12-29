@@ -69,7 +69,7 @@ export class SlipsController {
     @Body(new ZodValidationPipe(FilteredBulkSlipDispatchDtoSchema))
     dto: FilteredBulkSlipDispatchDto,
   ) {
-    return this.slipAnalyticsService.dispatchFilteredSlips(tenantId, user.id, dto);
+    return this.slipAnalyticsService.dispatchFilteredSlips(tenantId, user.id, dto, user);
   }
 
   /**
@@ -78,8 +78,8 @@ export class SlipsController {
   @Get("stats")
   @HttpCode(HttpStatus.OK)
   @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN, UserRole.KARYAKARTA)
-  async getStats(@TenantId() tenantId: string) {
-    return this.surveysService.getSlipStats(tenantId);
+  async getStats(@TenantId() tenantId: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.surveysService.getSlipStats(tenantId, user);
   }
 
   /**
@@ -89,10 +89,11 @@ export class SlipsController {
   @HttpCode(HttpStatus.OK)
   @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN, UserRole.KARYAKARTA)
   async findAll(
-    @TenantId() tenantId: string,
+    @TenantId() tenantId: string, @CurrentUser() user: AuthenticatedUser,
     @Query(new ZodValidationPipe(SlipQueryDtoSchema)) query: SlipQueryDto,
+    @Query("boothNumber") boothNumber?: string,
   ) {
-    return this.surveysService.findAllSlips(tenantId, query);
+    return this.surveysService.findAllSlips(tenantId, query, user, boothNumber);
   }
 
   /**
@@ -130,10 +131,10 @@ export class SlipsController {
   @HttpCode(HttpStatus.OK)
   @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN, UserRole.KARYAKARTA)
   async updateStatus(
-    @TenantId() tenantId: string,
+    @TenantId() tenantId: string, @CurrentUser() user: AuthenticatedUser,
     @Param("id") id: string,
     @Body(new ZodValidationPipe(UpdateSlipStatusDtoSchema)) dto: UpdateSlipStatusDto,
   ) {
-    return this.surveysService.updateSlipStatus(tenantId, id, dto);
+    return this.surveysService.updateSlipStatus(tenantId, id, dto, user);
   }
 }

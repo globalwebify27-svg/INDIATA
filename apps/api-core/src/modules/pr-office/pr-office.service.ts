@@ -1,4 +1,5 @@
-import { Injectable, NotFoundException } from "@nestjs/common";
+import { resolveKaryakartaVoterScope, scopedVoterRelation } from "../../common/utils/karyakarta-scope.util";
+import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { randomUUID } from "crypto";
 import { Prisma } from "@prisma/client";
 import { PrismaService } from "../../prisma/prisma.service";
@@ -28,7 +29,8 @@ export class PrOfficeService {
     }
   }
 
-  async getPrOfficeOverview(organizationId: string) {
+  async getPrOfficeOverview(organizationId: string, user?: AuthenticatedUser) {
+    const access = await scopedVoterRelation(this.prisma, organizationId, user);
     const [org, schemes, matches, grievances] = await Promise.all([
       this.prisma.organization.findUnique({
         where: { id: organizationId },
@@ -42,7 +44,7 @@ export class PrOfficeService {
         orderBy: [{ organizationId: "asc" }, { createdAt: "desc" }],
       }),
       this.prisma.schemeBeneficiaryMatch.findMany({
-        where: { organizationId },
+        where: { organizationId, ...access },
         include: {
           scheme: {
             select: {
@@ -59,7 +61,7 @@ export class PrOfficeService {
         take: 250,
       }),
       this.prisma.constituencyGrievance.findMany({
-        where: { organizationId },
+        where: { organizationId, ...access },
         orderBy: [{ status: "asc" }, { createdAt: "desc" }],
         take: 200,
       }),
@@ -148,11 +150,12 @@ export class PrOfficeService {
     }
 
     const voterWhere: Prisma.VoterWhereInput = {
+      ...await resolveKaryakartaVoterScope(this.prisma, user, dto.boothNumber?.trim()),
       organizationId,
       isDeceased: false,
     };
 
-    if (dto.boothNumber && dto.boothNumber.trim()) {
+    if (!voterWhere.boothNumber && dto.boothNumber && dto.boothNumber.trim()) {
       voterWhere.boothNumber = dto.boothNumber.trim();
     }
     if (dto.ward && dto.ward.trim()) {
@@ -285,15 +288,16 @@ export class PrOfficeService {
     id: string,
     dto: UpdateSchemeBeneficiaryDto,
   ) {
+    const where = { id, organizationId, ...await scopedVoterRelation(this.prisma, organizationId, user) };
     const existing = await this.prisma.schemeBeneficiaryMatch.findFirst({
-      where: { id, organizationId },
+      where,
     });
     if (!existing) {
       throw new NotFoundException(`Scheme beneficiary record '${id}' not found.`);
     }
 
     return this.prisma.schemeBeneficiaryMatch.update({
-      where: { id },
+      where,
       data: {
         status: dto.status,
         ...(dto.annualIncomeInr !== undefined
@@ -314,12 +318,15 @@ export class PrOfficeService {
     user: AuthenticatedUser,
     dto: CreateGrievanceDto,
   ) {
+    const scope = await resolveKaryakartaVoterScope(this.prisma, user, dto.boothNumber);
+    if (scope.boothNumber && !dto.voterId) throw new ForbiddenException("An assigned voter is required.");
     let validVoterId: string | null = null;
     if (dto.voterId) {
       const voter = await this.prisma.voter.findFirst({
-        where: { id: dto.voterId, organizationId },
+        where: { id: dto.voterId, organizationId, ...scope },
         select: { id: true },
       });
+      if (scope.boothNumber && !voter) throw new ForbiddenException("Voter outside assignment.");
       if (voter) validVoterId = voter.id;
     }
 

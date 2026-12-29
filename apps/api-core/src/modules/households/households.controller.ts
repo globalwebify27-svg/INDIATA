@@ -57,18 +57,20 @@ export class HouseholdsController {
   @Get("influencers/stats")
   @HttpCode(HttpStatus.OK)
   @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN, UserRole.KARYAKARTA)
-  async getInfluencerStats(@TenantId() tenantId: string) {
-    return this.householdsService.getInfluencerStats(tenantId);
+  async getInfluencerStats(@CurrentUser() user: AuthenticatedUser,
+    @TenantId() tenantId: string) {
+    return this.householdsService.getInfluencerStats(tenantId, user);
   }
 
   @Get("influencers")
   @HttpCode(HttpStatus.OK)
   @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN, UserRole.KARYAKARTA)
   async listInfluencers(
+    @CurrentUser() user: AuthenticatedUser,
     @TenantId() tenantId: string,
     @Query(new ZodValidationPipe(QueryInfluencersDtoSchema)) query: QueryInfluencersDto,
   ) {
-    return this.householdsService.listInfluencers(tenantId, query);
+    return this.householdsService.listInfluencers(tenantId, query, user);
   }
 
   @Post("influencers")
@@ -79,25 +81,27 @@ export class HouseholdsController {
     @CurrentUser() user: AuthenticatedUser,
     @Body(new ZodValidationPipe(CreateInfluencerDtoSchema)) dto: CreateInfluencerDto,
   ) {
-    return this.householdsService.createInfluencer(tenantId, user.id, dto);
+    return this.householdsService.createInfluencer(tenantId, user.id, dto, user);
   }
 
   @Patch("influencers/:id")
   @HttpCode(HttpStatus.OK)
   @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN, UserRole.KARYAKARTA)
   async updateInfluencer(
+    @CurrentUser() user: AuthenticatedUser,
     @TenantId() tenantId: string,
     @Param("id") id: string,
     @Body(new ZodValidationPipe(UpdateInfluencerDtoSchema)) dto: UpdateInfluencerDto,
   ) {
-    return this.householdsService.updateInfluencer(tenantId, id, dto);
+    return this.householdsService.updateInfluencer(tenantId, id, dto, user);
   }
 
   @Get("influencers/:id/outreach")
   @HttpCode(HttpStatus.OK)
   @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN, UserRole.KARYAKARTA)
-  async listOutreach(@TenantId() tenantId: string, @Param("id") id: string) {
-    return this.householdsService.listOutreachLogs(tenantId, id);
+  async listOutreach(@CurrentUser() user: AuthenticatedUser,
+    @TenantId() tenantId: string, @Param("id") id: string) {
+    return this.householdsService.listOutreachLogs(tenantId, id, user);
   }
 
   @Post("influencers/:id/outreach")

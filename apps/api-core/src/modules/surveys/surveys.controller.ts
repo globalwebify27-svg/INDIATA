@@ -44,8 +44,8 @@ export class SurveysController {
   @Get("stats")
   @HttpCode(HttpStatus.OK)
   @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN, UserRole.KARYAKARTA)
-  async getStats(@TenantId() tenantId: string) {
-    return this.surveysService.getSurveyStats(tenantId);
+  async getStats(@TenantId() tenantId: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.surveysService.getSurveyStats(tenantId, user);
   }
 
   /**
@@ -55,16 +55,17 @@ export class SurveysController {
   @HttpCode(HttpStatus.OK)
   @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN, UserRole.KARYAKARTA)
   async getCorrections(
-    @TenantId() tenantId: string,
+    @TenantId() tenantId: string, @CurrentUser() user: AuthenticatedUser,
     @Query("page") page?: number,
     @Query("limit") limit?: number,
     @Query("status") status?: CorrectionStatus,
+    @Query("boothNumber") boothNumber?: string,
   ) {
     return this.surveysService.findAllCorrections(tenantId, {
       page: page ? Number(page) : 1,
       limit: limit ? Number(limit) : 20,
       status,
-    });
+    }, user, boothNumber);
   }
 
   /**
@@ -103,10 +104,11 @@ export class SurveysController {
   @HttpCode(HttpStatus.OK)
   @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN, UserRole.KARYAKARTA)
   async findAll(
-    @TenantId() tenantId: string,
+    @TenantId() tenantId: string, @CurrentUser() user: AuthenticatedUser,
     @Query(new ZodValidationPipe(SurveyQueryDtoSchema)) query: SurveyQueryDto,
+    @Query("boothNumber") boothNumber?: string,
   ) {
-    return this.surveysService.findAllSurveys(tenantId, query);
+    return this.surveysService.findAllSurveys(tenantId, query, user, boothNumber);
   }
 
   /**
@@ -115,8 +117,8 @@ export class SurveysController {
   @Get(":id")
   @HttpCode(HttpStatus.OK)
   @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN, UserRole.KARYAKARTA)
-  async findById(@TenantId() tenantId: string, @Param("id") id: string) {
-    return this.surveysService.findSurveyById(tenantId, id);
+  async findById(@TenantId() tenantId: string, @CurrentUser() user: AuthenticatedUser, @Param("id") id: string) {
+    return this.surveysService.findSurveyById(tenantId, id, user);
   }
 
   /**
@@ -140,11 +142,11 @@ export class SurveysController {
   @HttpCode(HttpStatus.OK)
   @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN, UserRole.KARYAKARTA)
   async update(
-    @TenantId() tenantId: string,
+    @TenantId() tenantId: string, @CurrentUser() user: AuthenticatedUser,
     @Param("id") id: string,
     @Body(new ZodValidationPipe(UpdateSurveyDtoSchema)) dto: UpdateSurveyDto,
   ) {
-    return this.surveysService.updateSurvey(tenantId, id, dto);
+    return this.surveysService.updateSurvey(tenantId, id, dto, user);
   }
 
   /**

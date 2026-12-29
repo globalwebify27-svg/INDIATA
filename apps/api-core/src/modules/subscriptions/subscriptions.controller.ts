@@ -1,5 +1,7 @@
+import { TenantIsolationGuard } from "../../common/guards/tenant-isolation.guard";
 import {
   Controller,
+  UseGuards,
   Get,
   Post,
   Patch,
@@ -44,6 +46,7 @@ export class SubscriptionsController {
   }
 
   @Post("requests")
+  @UseGuards(TenantIsolationGuard)
   @HttpCode(HttpStatus.CREATED)
   @Roles(UserRole.CANDIDATE_ADMIN, UserRole.SUPER_ADMIN)
   async submitRequest(

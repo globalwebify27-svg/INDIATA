@@ -15,7 +15,7 @@ import {
   VoterClassification,
 } from "@rajtantra/common-types";
 import { Prisma, Role } from "@prisma/client";
-import { parseWorkforceScope, type KaryakartaWorkforceScope } from "../../common/utils/karyakarta-scope.util";
+import { loadKaryakartaAssignment, voterScopeFilter, type KaryakartaWorkforceScope } from "../../common/utils/karyakarta-scope.util";
 
 @Injectable()
 export class PhoneBookService {
@@ -37,25 +37,6 @@ export class PhoneBookService {
     return `"${escaped}"`;
   }
 
-  private async getKaryakartaAssignedBooths(user: AuthenticatedUser) {
-    if (user.role !== UserRole.KARYAKARTA) return null;
-    const dbUser = await this.prisma.user.findUnique({
-      where: { id: user.id, organizationId: user.organizationId },
-      select: { assignedBooths: true },
-    });
-    return parseWorkforceScope(dbUser?.assignedBooths);
-  }
-
-  private voterScope(scope: KaryakartaWorkforceScope | null): Prisma.VoterWhereInput {
-    if (!scope) return {};
-    const { booths, serialFrom, serialTo } = scope;
-    return {
-      boothNumber: { in: booths },
-      ...(serialFrom !== undefined || serialTo !== undefined
-        ? { serialNumber: { gte: serialFrom, lte: serialTo } } : {}),
-    };
-  }
-
   private async findMatchingVotersByPhone(
     organizationId: string,
     normalizedPhones: string[],
@@ -67,7 +48,7 @@ export class PhoneBookService {
     const candidates = await this.prisma.voter.findMany({
       where: {
         organizationId,
-        ...this.voterScope(assignedBooths),
+        ...voterScopeFilter(assignedBooths),
         OR: tenDigitPhones.slice(0, 250).flatMap((p10) => [
           { phone: { contains: p10 } },
           { whatsapp: { contains: p10 } },
@@ -104,7 +85,7 @@ export class PhoneBookService {
     user: AuthenticatedUser,
     dto: SyncPhoneBookContactsDto,
   ) {
-    const assignedBooths = await this.getKaryakartaAssignedBooths(user);
+    const assignedBooths = await loadKaryakartaAssignment(this.prisma, user);
     const ownerBooths = assignedBooths ? assignedBooths.booths.join(",").slice(0, 255) : null;
 
     const deduped = new Map<
@@ -226,7 +207,7 @@ export class PhoneBookService {
     dto: CreatePhoneBookContactDto,
   ) {
     const normalizedPhone = this.normalizePhoneLast10(dto.phone);
-    const assignedBooths = await this.getKaryakartaAssignedBooths(user);
+    const assignedBooths = await loadKaryakartaAssignment(this.prisma, user);
     const ownerBooths = assignedBooths ? assignedBooths.booths.join(",").slice(0, 255) : null;
 
     let matchedVoter: {
@@ -241,7 +222,7 @@ export class PhoneBookService {
         where: {
           organizationId,
           epicId: epic,
-          ...this.voterScope(assignedBooths),
+          ...voterScopeFilter(assignedBooths),
         },
         select: { id: true, epicId: true, boothNumber: true },
       });
@@ -343,10 +324,11 @@ export class PhoneBookService {
           }
         : {}),
     };
-    const scope = await this.getKaryakartaAssignedBooths(user);
+    const scope = await loadKaryakartaAssignment(this.prisma, user);
+    voterScopeFilter(scope, cleanBooth);
     where.AND = [{ OR: [
       { linkedVoterId: null },
-      { linkedVoter: { organizationId, ...this.voterScope(scope) } },
+      { linkedVoter: { organizationId, ...voterScopeFilter(scope) } },
     ] }];
 
     if (query.phoneStatus === "MATCHED") {
@@ -357,7 +339,7 @@ export class PhoneBookService {
 
     if (query.classification) {
       where.linkedVoter = {
-        organizationId, ...this.voterScope(scope),
+        organizationId, ...voterScopeFilter(scope),
         classification: query.classification as VoterClassification,
       };
     }
@@ -371,7 +353,7 @@ export class PhoneBookService {
         { phone: { contains: term } },
         { normalizedPhone: { contains: term } },
         { linkedEpicId: { contains: term } },
-        { linkedVoter: { organizationId, ...this.voterScope(scope), name: { contains: term } } },
+        { linkedVoter: { organizationId, ...voterScopeFilter(scope), name: { contains: term } } },
       ];
     }
 

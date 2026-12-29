@@ -46,8 +46,8 @@ export class PollingController {
   @Get("live")
   @HttpCode(HttpStatus.OK)
   @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN, UserRole.KARYAKARTA)
-  async getLiveTelemetry(@TenantId() tenantId: string) {
-    return this.pollingService.getLiveTelemetry(tenantId);
+  async getLiveTelemetry(@TenantId() tenantId: string, @CurrentUser() user?: AuthenticatedUser) {
+    return this.pollingService.getLiveTelemetry(tenantId, user);
   }
 
   /**
@@ -60,8 +60,9 @@ export class PollingController {
     @TenantId() tenantId: string,
     @Query("search") search?: string,
     @Query("status") status?: BoothTurnoutPaceStatus,
+    @CurrentUser() user?: AuthenticatedUser,
   ) {
-    return this.pollingService.getBoothTurnoutList(tenantId, { search, status });
+    return this.pollingService.getBoothTurnoutList(tenantId, { search, status }, user);
   }
 
   /**
@@ -73,8 +74,9 @@ export class PollingController {
   async recordHourlyTurnout(
     @TenantId() tenantId: string,
     @Body(new ZodValidationPipe(RecordHourlyTurnoutDtoSchema)) dto: RecordHourlyTurnoutDto,
+    @CurrentUser() user?: AuthenticatedUser,
   ) {
-    return this.pollingService.recordHourlyTurnout(tenantId, dto);
+    return this.pollingService.recordHourlyTurnout(tenantId, dto, user);
   }
 
   /**
@@ -86,8 +88,9 @@ export class PollingController {
   async getHourlyTurnoutLogs(
     @TenantId() tenantId: string,
     @Query(new ZodValidationPipe(QueryHourlyTurnoutDtoSchema)) query: QueryHourlyTurnoutDto,
+    @CurrentUser() user?: AuthenticatedUser,
   ) {
-    return this.pollingService.getHourlyTurnoutLogs(tenantId, query);
+    return this.pollingService.getHourlyTurnoutLogs(tenantId, query, user);
   }
 
   /**
@@ -99,8 +102,9 @@ export class PollingController {
   async getTurnoutAudits(
     @TenantId() tenantId: string,
     @Query(new ZodValidationPipe(QueryTurnoutAuditDtoSchema)) query: QueryTurnoutAuditDto,
+    @CurrentUser() user?: AuthenticatedUser,
   ) {
-    return this.pollingService.getTurnoutAudits(tenantId, query);
+    return this.pollingService.getTurnoutAudits(tenantId, query, user);
   }
 
   /**

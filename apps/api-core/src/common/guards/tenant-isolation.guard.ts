@@ -26,7 +26,7 @@ export class TenantIsolationGuard implements CanActivate {
 
     // Super Admin has global platform-wide access
     if (user.role === UserRole.SUPER_ADMIN) {
-      const headerOrgId = request.headers["x-organization-id"];
+      const headerOrgId = request.headers?.["x-organization-id"];
       const rawHeader = Array.isArray(headerOrgId)
         ? headerOrgId[0]
         : headerOrgId;
@@ -52,16 +52,13 @@ export class TenantIsolationGuard implements CanActivate {
       );
     }
 
-    // Check if client tried to specify an organizationId that differs from their assigned tenant
-    const targetOrgId =
-      request.params["organizationId"] ||
-      request.params["orgId"] ||
-      (request.query["organizationId"] as string) ||
-      (request.body &&
-        typeof request.body === "object" &&
-        (request.body as { organizationId?: string }).organizationId);
-
-    if (targetOrgId && targetOrgId !== user.organizationId) {
+    const supplied = [
+      request.headers?.["x-organization-id"],
+      ...[request.params, request.query, ...(Array.isArray(request.body) ? request.body : [request.body])].flatMap((source) =>
+        source && typeof source === "object" ? [source.organizationId, source.orgId] : [],
+      ),
+    ];
+    if (supplied.some((id) => id !== undefined && id !== user.organizationId)) {
       throw new ForbiddenException(
         "Cross-tenant data access is strictly prohibited",
       );

@@ -62,7 +62,7 @@ describe("PollingController", () => {
 
       const res = await controller.getLiveTelemetry(tenantId);
       expect(res).toEqual(mockTelemetry);
-      expect(service.getLiveTelemetry).toHaveBeenCalledWith(tenantId);
+      expect(service.getLiveTelemetry).toHaveBeenCalledWith(tenantId, undefined);
     });
   });
 
@@ -74,7 +74,7 @@ describe("PollingController", () => {
       expect(service.getBoothTurnoutList).toHaveBeenCalledWith(tenantId, {
         search: "Kothrud",
         status: BoothTurnoutPaceStatus.AHEAD,
-      });
+      }, undefined);
     });
   });
 
@@ -90,7 +90,7 @@ describe("PollingController", () => {
 
       const res = await controller.recordHourlyTurnout(tenantId, dto);
       expect(res.id).toBe("log-01");
-      expect(service.recordHourlyTurnout).toHaveBeenCalledWith(tenantId, dto);
+      expect(service.recordHourlyTurnout).toHaveBeenCalledWith(tenantId, dto, undefined);
     });
   });
 

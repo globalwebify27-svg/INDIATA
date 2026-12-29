@@ -28,6 +28,7 @@ describe("PollingQueueService", () => {
 
   beforeEach(async () => {
     prisma = {
+      user: { findUnique: jest.fn().mockResolvedValue({ status: "ACTIVE", assignedBooths: "101,102,999" }) },
       pollingBooth: {
         findMany: jest.fn(),
         findFirst: jest.fn(),

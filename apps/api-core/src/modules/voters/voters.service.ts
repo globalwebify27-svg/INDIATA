@@ -1,4 +1,4 @@
-import { parseWorkforceScope } from "../../common/utils/karyakarta-scope.util";
+import { loadKaryakartaAssignment, voterScopeFilter } from "../../common/utils/karyakarta-scope.util";
 import { createHash } from "node:crypto";
 import {
   Injectable,
@@ -94,25 +94,6 @@ export class VotersService {
   }
 
   /**
-   * Resolves booth & serial range scope if user is Karyakarta.
-   */
-  private async resolveKaryakartaScope(user: AuthenticatedUser): Promise<{
-    booths: string[];
-    serialFrom?: number;
-    serialTo?: number;
-  } | null> {
-    if (user.role !== UserRole.KARYAKARTA) return null;
-
-    const dbUser = await this.prisma.user.findUnique({
-      where: { id: user.id, organizationId: user.organizationId },
-      select: { assignedBooths: true },
-    });
-
-    const { booths, serialFrom, serialTo } = parseWorkforceScope(dbUser?.assignedBooths);
-    return { booths, serialFrom, serialTo };
-  }
-
-  /**
    * Search and paginated filtering of voters.
    */
   async findAll(
@@ -121,7 +102,7 @@ export class VotersService {
     explicitTenantId?: string,
   ) {
     const orgId = await this.resolveTargetOrgId(user, explicitTenantId);
-    const karyakartaScope = await this.resolveKaryakartaScope(user);
+    const karyakartaScope = await loadKaryakartaAssignment(this.prisma, user);
 
     const boothNumber = query.boothNo ?? query.boothNumber;
     const where: Prisma.VoterWhereInput = {
@@ -130,20 +111,9 @@ export class VotersService {
 
     // Scoping to assigned booths & serial number range for field karyakartas
     if (karyakartaScope !== null) {
-      let allowedBooths = karyakartaScope.booths;
-      const requestedBooths = [
-        ...(boothNumber ? [boothNumber] : []),
-        ...(query.boothNumbers ?? []),
-      ].filter(Boolean);
-      if (requestedBooths.length > 0) {
-        allowedBooths = allowedBooths.filter((b) => requestedBooths.includes(b));
-      }
-      where.boothNumber = { in: allowedBooths };
-      if (karyakartaScope.serialFrom !== undefined || karyakartaScope.serialTo !== undefined) {
-        where.serialNumber = {};
-        if (karyakartaScope.serialFrom !== undefined) where.serialNumber.gte = karyakartaScope.serialFrom;
-        if (karyakartaScope.serialTo !== undefined) where.serialNumber.lte = karyakartaScope.serialTo;
-      }
+      const requested = [query.boothNo, query.boothNumber, ...(query.boothNumbers ?? [])]
+        .filter((booth): booth is string => Boolean(booth));
+      Object.assign(where, voterScopeFilter(karyakartaScope, requested));
     } else if (query.boothNumbers && query.boothNumbers.length > 0) {
       where.boothNumber = { in: query.boothNumbers };
     } else if (boothNumber) {
@@ -592,7 +562,7 @@ export class VotersService {
     explicitTenantId?: string,
   ): Promise<VoterStatsSummary> {
     const orgId = await this.resolveTargetOrgId(user, explicitTenantId);
-    const karyakartaScope = await this.resolveKaryakartaScope(user);
+    const karyakartaScope = await loadKaryakartaAssignment(this.prisma, user);
 
     const scopeKey = karyakartaScope ? createHash("sha256").update(JSON.stringify(karyakartaScope)).digest("hex") : "all";
     const cacheKey = await this.redis?.statsKey(orgId, `voters:${scopeKey}`) ?? "";
@@ -712,6 +682,7 @@ export class VotersService {
     });
 
     if (!voter) {
+      if (user.role === UserRole.KARYAKARTA) throw new ForbiddenException("Voter outside assignment.");
       throw new NotFoundException(`Voter record with ID '${id}' not found.`);
     }
 
@@ -911,6 +882,7 @@ export class VotersService {
     });
 
     if (!existing) {
+      if (user.role === UserRole.KARYAKARTA) throw new ForbiddenException("Voter outside assignment.");
       throw new NotFoundException(`Voter record with ID '${id}' not found.`);
     }
 
@@ -940,6 +912,7 @@ export class VotersService {
       where: { id, organizationId: orgId, ...scope, familyId: dto.expectedFamilyId },
       select: { id: true, familyId: true },
     });
+    if (!existing && user.role === UserRole.KARYAKARTA) throw new ForbiddenException("Voter outside assignment.");
     if (!existing) throw new NotFoundException(`Voter record with ID '${id}' not found.`);
 
     const updated = await this.prisma.$transaction((tx) =>
@@ -971,6 +944,7 @@ export class VotersService {
     });
 
     if (!existing) {
+      if (user.role === UserRole.KARYAKARTA) throw new ForbiddenException("Voter outside assignment.");
       throw new NotFoundException(`Voter record with ID '${id}' not found.`);
     }
 

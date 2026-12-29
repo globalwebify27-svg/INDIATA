@@ -57,7 +57,7 @@ describe("BoothsController", () => {
 
       const result = await controller.getStats(tenantId);
       expect(result).toBe(mockStats);
-      expect(service.getStats).toHaveBeenCalledWith(tenantId);
+      expect(service.getStats).toHaveBeenCalledWith(tenantId, undefined);
     });
   });
 
@@ -88,7 +88,7 @@ describe("BoothsController", () => {
 
       const result = await controller.findById(tenantId, "b1");
       expect(result).toBe(mockBooth);
-      expect(service.findById).toHaveBeenCalledWith(tenantId, "b1");
+      expect(service.findById).toHaveBeenCalledWith(tenantId, "b1", undefined);
     });
   });
 
@@ -121,7 +121,7 @@ describe("BoothsController", () => {
       expect(service.getWorkforce).toHaveBeenCalledWith(tenantId, {
         search: "Suresh",
         boothNumber: undefined,
-      });
+      }, undefined);
     });
 
     it("should assign karyakartas to a booth", async () => {

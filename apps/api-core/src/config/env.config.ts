@@ -44,6 +44,8 @@ export const EnvSchema = z.object({
   DATABASE_URL: z
     .string()
     .default("mysql://app_user:SecurePassword123@localhost:3306/election_db"),
+  REDIS_TLS_INSECURE: z.enum(["true", "false"]).default("false"),
+  REDIS_REQUIRED: z.enum(["true", "false"]).optional(),
   REDIS_URL: z.string().default("redis://:RedisAuthPass@localhost:6379/0"),
   JWT_ACCESS_SECRET: z
     .string()

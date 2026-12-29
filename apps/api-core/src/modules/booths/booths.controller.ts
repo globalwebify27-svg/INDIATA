@@ -50,8 +50,8 @@ export class BoothsController {
   @Get("stats")
   @HttpCode(HttpStatus.OK)
   @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN, UserRole.KARYAKARTA)
-  async getStats(@TenantId() tenantId: string) {
-    return this.boothsService.getStats(tenantId);
+  async getStats(@TenantId() tenantId: string, @CurrentUser() user?: AuthenticatedUser) {
+    return this.boothsService.getStats(tenantId, user);
   }
 
   /**
@@ -64,9 +64,10 @@ export class BoothsController {
   async getWorkforce(
     @TenantId() tenantId: string,
     @Query("search") search?: string,
-    @Query("boothNumber") boothNumber?: string
+    @Query("boothNumber") boothNumber?: string,
+    @CurrentUser() user?: AuthenticatedUser,
   ) {
-    return this.boothsService.getWorkforce(tenantId, { search, boothNumber });
+    return this.boothsService.getWorkforce(tenantId, { search, boothNumber }, user);
   }
 
   /**
@@ -202,8 +203,8 @@ export class BoothsController {
   @Get(":id")
   @HttpCode(HttpStatus.OK)
   @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN, UserRole.KARYAKARTA)
-  async findById(@TenantId() tenantId: string, @Param("id") id: string) {
-    return this.boothsService.findById(tenantId, id);
+  async findById(@TenantId() tenantId: string, @Param("id") id: string, @CurrentUser() user?: AuthenticatedUser) {
+    return this.boothsService.findById(tenantId, id, user);
   }
 
   /**

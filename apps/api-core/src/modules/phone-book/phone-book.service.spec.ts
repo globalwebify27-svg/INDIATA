@@ -88,7 +88,7 @@ describe("PhoneBookService", () => {
 
   describe("syncContacts", () => {
     it("deduplicates mobile contacts, matches booth-scoped voters, and records sync log", async () => {
-      prisma.user.findUnique.mockResolvedValue({ assignedBooths: "101" });
+      prisma.user.findUnique.mockResolvedValue({ status: "ACTIVE", assignedBooths: "101" });
       prisma.voter.findMany.mockResolvedValue([
         {
           id: "v-1",
@@ -130,7 +130,7 @@ describe("PhoneBookService", () => {
 
   describe("createManualContact", () => {
     it("saves unmatched EPIC without disclosing out-of-scope voters", async () => {
-      prisma.user.findUnique.mockResolvedValue({ assignedBooths: JSON.stringify({ booths: ["101"], serialFrom: 2, serialTo: 9 }) });
+      prisma.user.findUnique.mockResolvedValue({ status: "ACTIVE", assignedBooths: JSON.stringify({ booths: ["101"], serialFrom: 2, serialTo: 9 }) });
       prisma.voter.findFirst.mockResolvedValue(null);
 
       await service.createManualContact(orgId, karyakartaUser, {
@@ -166,6 +166,7 @@ describe("PhoneBookService", () => {
       prisma.phoneBookSyncLog.findFirst.mockResolvedValue(null);
       prisma.phoneBookContact.groupBy.mockResolvedValue([]);
 
+      prisma.user.findUnique.mockResolvedValue({ status: "ACTIVE", assignedBooths: "101" });
       await service.listContacts(orgId, karyakartaUser, {
         phoneStatus: "ALL",
         groupDuplicates: false,
@@ -242,6 +243,7 @@ describe("PhoneBookService", () => {
 
   describe("exportContacts", () => {
     it("exports VCF and CSV preserving owner metadata", async () => {
+      prisma.user.findUnique.mockResolvedValue({ status: "ACTIVE", assignedBooths: "101" });
       prisma.phoneBookContact.findMany.mockResolvedValue([
         {
           id: "c1",
@@ -273,6 +275,7 @@ describe("PhoneBookService", () => {
         { id: "k-1", name: "Karyakarta A", role: UserRole.KARYAKARTA },
       ]);
 
+      prisma.user.findUnique.mockResolvedValue({ status: "ACTIVE", assignedBooths: "101" });
       const vcf = await service.exportContacts(
         orgId,
         karyakartaUser,

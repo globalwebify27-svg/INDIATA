@@ -1138,7 +1138,8 @@ function mapDbVoterToElector(db: any): ElectorRecord {
   const id = db.id;
   const serialNo = Number(db.serialNumber) || 0;
   const boothNum = Number(db.boothNumber) || 0;
-  const partNo = Number(db.electoralPart || db.booth?.partNumber) || 0;
+  const partLabel = String(db.electoralPart || db.booth?.partNumber || "").trim();
+  const partNo = Number(partLabel.replace(/^Part\s+/i, "")) || 0;
 
   return {
     profileData: db,
@@ -1276,10 +1277,10 @@ const ElectorTableRow = React.memo(function ElectorTableRow({
 
           <div className="text-[10px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5 flex-wrap">
             <span className="px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 font-semibold text-slate-700 dark:text-slate-300">
-              {ui("Part:")} {elector.partNo}
+              {ui("Part:")} {elector.partNo || "—"}
             </span>
             <span className="px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 font-semibold text-slate-700 dark:text-slate-300">
-              {ui("Sr:")} {elector.serialNo}
+              {ui("Sr:")} {elector.serialNo || "—"}
             </span>
             <span>
               {ui("Rel:")} {elector.relativeName}
@@ -1569,7 +1570,8 @@ export function VoterManagementView({
       ageFrom: agesFrom.length ? String(Math.max(...agesFrom)) : "", ageTo: agesTo.length ? String(Math.min(...agesTo)) : "",
       serialFrom: filters.serialNo, serialTo: filters.serialNo, surname: filters.surname,
       namePrefix: filters.nameAlphabet, prabhaags: filters.prabhaags.join(","), wards: filters.gans.join(","),
-      electoralParts: filters.parts.join(","), boothNumbers: filters.booths.join(","),
+      electoralParts: filters.parts.flatMap((part) => [part, `Part ${part}`]).join(","),
+      boothNumbers: filters.booths.join(","),
       karyakartaName: filters.karyakarta, dobMonth: filters.dobMonth, communityGroups: filters.communityGroups.join(","),
       caste: portalMode === "CANDIDATE" ? filters.caste : "", occupation: filters.occupation,
       color: filters.colorCode, scheme: filters.scheme, qualification: filters.qualification, bloodGroup: filters.bloodGroup,
@@ -2014,7 +2016,7 @@ export function VoterManagementView({
   const partOptions = useMemo(() => {
     const map = new Map<string, number>();
     scopedElectors.forEach((e) => {
-      if (e.partNo !== undefined && e.partNo !== null && !isNaN(e.partNo)) {
+      if (e.partNo > 0) {
         const key = String(e.partNo);
         map.set(key, (map.get(key) || 0) + 1);
       }

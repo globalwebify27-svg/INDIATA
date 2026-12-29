@@ -346,7 +346,7 @@ export class AuthService {
       // Super Admin has global authority
     } else if (adminUser.role === UserRole.DISTRIBUTOR) {
       // Distributor can only reset users in assigned candidate organizations
-      if (!targetUser.organizationId) {
+      if (!adminUser.distributorId || targetUser.organization?.distributorId !== adminUser.distributorId) {
         throw new UnauthorizedException("Unauthorized: User does not belong to your managed candidates.");
       }
     } else if (adminUser.role === UserRole.CANDIDATE_ADMIN) {

@@ -11,7 +11,7 @@ import {
   VoterClassification,
 } from "@rajtantra/common-types";
 import { Prisma } from "@prisma/client";
-import { assertKaryakartaExtraPermission } from "../../common/utils/karyakarta-scope.util";
+import { assertKaryakartaExtraPermission, parseWorkforceScope, resolveKaryakartaVoterScope } from "../../common/utils/karyakarta-scope.util";
 
 @Injectable()
 export class SlipAnalyticsService {
@@ -57,33 +57,14 @@ export class SlipAnalyticsService {
       "SLIP_ANALYTICS",
       "Slip Distribution Analytics access has not been granted to your Karyakarta account.",
     );
-    let scopedBooths: string[] | null = null;
-    if (user.role === UserRole.KARYAKARTA) {
-      const dbUser = await this.prisma.user.findUnique({
-        where: { id: user.id },
-        select: { assignedBooths: true },
-      });
-      scopedBooths = (dbUser?.assignedBooths || "")
-        .split(",")
-        .map((b) => b.trim())
-        .filter(Boolean);
-    }
-
-    const voterWhere = this.buildVoterFilterWhere(tenantId, query);
-    if (scopedBooths && scopedBooths.length > 0 && !query.boothNumber) {
-      voterWhere.boothNumber = { in: scopedBooths };
-    }
-
+    const scope = await resolveKaryakartaVoterScope(this.prisma, user, query.boothNumber);
+    const voterWhere = { ...this.buildVoterFilterWhere(tenantId, query), ...scope };
     const slipWhere: Prisma.VoterSlipDispatchWhereInput = {
       organizationId: tenantId,
-      ...(query.boothNumber
-        ? { OR: [{ boothNumber: query.boothNumber }, { voter: { boothNumber: query.boothNumber } }] }
-        : {}),
-      ...(scopedBooths && scopedBooths.length > 0 && !query.boothNumber
-        ? { voter: { boothNumber: { in: scopedBooths } } }
-        : {}),
-      ...(query.classification || query.demographicSegment !== "ALL" || query.caste
+      ...(scope.boothNumber || query.classification || (query.demographicSegment && query.demographicSegment !== "ALL") || query.caste
         ? { voter: voterWhere }
+        : query.boothNumber
+        ? { OR: [{ boothNumber: query.boothNumber }, { voter: voterWhere }] }
         : {}),
     };
 
@@ -130,12 +111,13 @@ export class SlipAnalyticsService {
         where: {
           organizationId: tenantId,
           ...(query.boothNumber ? { boothNumber: query.boothNumber } : {}),
+          ...(scope.boothNumber && { boothNumber: scope.boothNumber }),
         },
         select: { boothNumber: true, boothName: true, totalVoters: true },
         orderBy: { boothNumber: "asc" },
       }),
       this.prisma.user.findMany({
-        where: { organizationId: tenantId, role: UserRole.KARYAKARTA },
+        where: { organizationId: tenantId, role: UserRole.KARYAKARTA, ...(scope.boothNumber && { id: user.id }) },
         select: { id: true, name: true, phone: true, assignedBooths: true },
       }),
       this.prisma.voter.groupBy({
@@ -241,7 +223,7 @@ export class SlipAnalyticsService {
       .filter((k) => k !== "Unassigned" || (boothDispatchAgg.get(k)?.dispatched ?? 0) > 0)
       .map((boothNo) => {
         const info = boothInfoMap.get(boothNo);
-        const votersInBooth = voterCountByBooth.get(boothNo) || info?.totalVoters || 0;
+        const votersInBooth = voterCountByBooth.get(boothNo) || (scope.boothNumber ? 0 : info?.totalVoters) || 0;
         const agg = boothDispatchAgg.get(boothNo) || {
           dispatched: 0,
           delivered: 0,
@@ -285,9 +267,9 @@ export class SlipAnalyticsService {
 
     const karyakartaAccountability = karyakartas
       .map((k) => {
-        const assignedBooths = parseAssignedBooths(k.assignedBooths);
+        const assignedBooths = parseWorkforceScope(k.assignedBooths).booths.filter((booth) => !scope.boothNumber || scope.boothNumber.in.includes(booth));
         const targetVoters = assignedBooths.reduce(
-          (sum, bNo) => sum + (voterCountByBooth.get(bNo) || boothInfoMap.get(bNo)?.totalVoters || 0),
+          (sum, bNo) => sum + (voterCountByBooth.get(bNo) || (scope.boothNumber ? 0 : boothInfoMap.get(bNo)?.totalVoters) || 0),
           0,
         );
         const agg = karyakartaDispatchAgg.get(k.id) || {
@@ -357,8 +339,12 @@ export class SlipAnalyticsService {
     tenantId: string,
     actorId: string,
     dto: FilteredBulkSlipDispatchDto,
+    actor?: AuthenticatedUser,
   ) {
-    const voterWhere = this.buildVoterFilterWhere(tenantId, dto);
+    const voterWhere = {
+      ...this.buildVoterFilterWhere(tenantId, dto),
+      ...await resolveKaryakartaVoterScope(this.prisma, actor, dto.boothNumber),
+    };
 
     // Exclude voters who already have a slip dispatched via this channel
     const targetVoters = await this.prisma.voter.findMany({
@@ -427,20 +413,4 @@ export class SlipAnalyticsService {
       message: `${targetVoters.length} voter slips queued via ${dto.channel}.`,
     };
   }
-}
-
-function parseAssignedBooths(raw?: string | null): string[] {
-  if (!raw || !raw.trim()) return [];
-  const trimmed = raw.trim();
-  try {
-    const parsed = JSON.parse(trimmed);
-    if (Array.isArray(parsed)) return parsed.map(String).filter(Boolean);
-    if (parsed && typeof parsed === "object" && Array.isArray(parsed.booths)) {
-      return parsed.booths.map(String).filter(Boolean);
-    }
-  } catch {}
-  return trimmed
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
 }

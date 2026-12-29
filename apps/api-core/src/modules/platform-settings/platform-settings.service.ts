@@ -1,3 +1,4 @@
+import { env } from "../../config/env.config";
 import {
   BadRequestException,
   Injectable,
@@ -370,7 +371,7 @@ export class PlatformSettingsService {
 
         const socket =
           encryption === "SSL"
-            ? tlsConnect({ host, port, rejectUnauthorized: false })
+            ? tlsConnect({ host, port, rejectUnauthorized: env.NODE_ENV === "production" || env.REDIS_TLS_INSECURE !== "true" })
             : connect({ host, port });
 
         socket.once("data", (chunk) => {

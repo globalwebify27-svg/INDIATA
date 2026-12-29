@@ -41,8 +41,8 @@ export class TicketsController {
   @Get("stats")
   @HttpCode(HttpStatus.OK)
   @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN, UserRole.KARYAKARTA)
-  async getStats(@TenantId() tenantId: string) {
-    return this.surveysService.getTicketStats(tenantId);
+  async getStats(@TenantId() tenantId: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.surveysService.getTicketStats(tenantId, user);
   }
 
   /**
@@ -52,10 +52,11 @@ export class TicketsController {
   @HttpCode(HttpStatus.OK)
   @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN, UserRole.KARYAKARTA)
   async findAll(
-    @TenantId() tenantId: string,
+    @TenantId() tenantId: string, @CurrentUser() user: AuthenticatedUser,
     @Query(new ZodValidationPipe(TicketQueryDtoSchema)) query: TicketQueryDto,
+    @Query("boothNumber") boothNumber?: string,
   ) {
-    return this.surveysService.findAllTickets(tenantId, query);
+    return this.surveysService.findAllTickets(tenantId, query, user, boothNumber);
   }
 
   /**
@@ -64,8 +65,8 @@ export class TicketsController {
   @Get(":id")
   @HttpCode(HttpStatus.OK)
   @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN, UserRole.KARYAKARTA)
-  async findById(@TenantId() tenantId: string, @Param("id") id: string) {
-    return this.surveysService.findTicketById(tenantId, id);
+  async findById(@TenantId() tenantId: string, @CurrentUser() user: AuthenticatedUser, @Param("id") id: string) {
+    return this.surveysService.findTicketById(tenantId, id, user);
   }
 
   /**
@@ -94,7 +95,7 @@ export class TicketsController {
     @Param("id") id: string,
     @Body(new ZodValidationPipe(UpdateTicketDtoSchema)) dto: UpdateTicketDto,
   ) {
-    return this.surveysService.updateTicket(tenantId, id, dto, user.id);
+    return this.surveysService.updateTicket(tenantId, id, dto, user.id, user);
   }
 
   /**

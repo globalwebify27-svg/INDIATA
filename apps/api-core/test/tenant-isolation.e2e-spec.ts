@@ -23,12 +23,24 @@ describe("TenantIsolation (e2e)", () => {
     phoneBookContact: { findMany: jest.fn(), count: jest.fn(), groupBy: jest.fn(), upsert: jest.fn() },
     phoneBookSyncLog: { findFirst: jest.fn() },
     $transaction: jest.fn((operations: Promise<unknown>[]) => Promise.all(operations)),
+    voterSurveyRecord: { count: jest.fn(), findMany: jest.fn() },
+    voterCorrectionRequest: { count: jest.fn(), findMany: jest.fn() },
+    issueTicket: { count: jest.fn(), findMany: jest.fn() },
+    voterSlipDispatch: { count: jest.fn(), findMany: jest.fn() },
+    voterObjection: { count: jest.fn(), findMany: jest.fn() },
+    distributor: { findFirst: jest.fn(), create: jest.fn() },
     organization: {
       findUnique: jest.fn(),
     },
   };
 
+  const candidate = {
+    role: UserRole.CANDIDATE_ADMIN, status: "ACTIVE", organizationId: "org-kasba-01",
+    organization: { status: "ACTIVE" },
+  };
+
   beforeAll(async () => {
+    mockPrismaService.user.findUnique.mockResolvedValue(candidate);
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     })
@@ -117,6 +129,83 @@ describe("TenantIsolation (e2e)", () => {
     );
   });
 
+  describe("B6 request boundaries", () => {
+    const account = { ...candidate, organizationId: "org-a" };
+    async function tokenFor(role = UserRole.CANDIDATE_ADMIN) {
+      const organizationId = role === UserRole.DISTRIBUTOR ? null : account.organizationId;
+      mockPrismaService.user.findUnique.mockResolvedValue({ ...account, role, organizationId });
+      const token = await jwtService.signAsync(
+        { sub: "user-a", role, organizationId }, { secret: env.JWT_ACCESS_SECRET },
+      );
+      return { Authorization: "Bearer " + token };
+    }
+
+    it("checks the header, query and body independently of matching tenant selectors", async () => {
+      const auth = await tokenFor();
+      const http = request(app.getHttpServer());
+      await http.get("/api/v1/organizations/current").set(auth).set("x-organization-id", "org-b").expect(403);
+      await http.get("/api/v1/organizations/org-a?organizationId=org-b").set(auth).expect(403);
+      await http.post("/api/v1/surveys?organizationId=org-a").set(auth).send({ organizationId: "org-b" }).expect(403);
+    });
+
+    it("rejects replay after user or tenant suspension", async () => {
+      const auth = await tokenFor();
+      const route = "/api/v1/organizations/current";
+      mockPrismaService.user.findUnique.mockResolvedValueOnce({ ...account, status: "SUSPENDED" });
+      await request(app.getHttpServer()).get(route).set(auth).expect(401);
+      mockPrismaService.user.findUnique.mockResolvedValueOnce({ ...account, organization: { status: "SUSPENDED" } });
+      await request(app.getHttpServer()).get(route).set(auth).expect(401);
+    });
+
+    it("denies unmapped distributors before provisioning or listing accounts", async () => {
+      const auth = await tokenFor(UserRole.DISTRIBUTOR);
+      await request(app.getHttpServer()).get("/api/v1/distributor/candidates").set(auth).expect(403);
+      expect(mockPrismaService.distributor.create).not.toHaveBeenCalled();
+    });
+
+    const fieldUser = {
+      ...account, role: UserRole.KARYAKARTA,
+      assignedBooths: JSON.stringify({
+        booths: ["5"], serialFrom: 1, serialTo: 200, extraPermissions: ["HARKAT_OBJECTIONS"],
+      }),
+    };
+
+    it.each([
+      ["tickets", mockPrismaService.issueTicket],
+      ["surveys", mockPrismaService.voterSurveyRecord],
+      ["surveys/corrections/list", mockPrismaService.voterCorrectionRequest],
+      ["harkat/objections", mockPrismaService.voterObjection],
+      ["slips", mockPrismaService.voterSlipDispatch],
+    ] as const)("limits %s to the live voter relation for lists and totals", async (route, model) => {
+      const auth = await tokenFor(UserRole.KARYAKARTA);
+      mockPrismaService.user.findUnique.mockResolvedValue(fieldUser);
+      const http = request(app.getHttpServer());
+      const url = "/api/v1/" + route;
+      await http.get(url + "?boothNumber=6").set(auth).expect(403);
+      model.findMany.mockResolvedValue([]);
+      model.count.mockResolvedValue(0);
+      await http.get(url).set(auth).expect(200);
+      const where = {
+        organizationId: "org-a",
+        voter: { organizationId: "org-a", boothNumber: { in: ["5"] }, serialNumber: { gte: 1, lte: 200 } },
+      };
+      expect(model.findMany).toHaveBeenCalledWith(expect.objectContaining({ where }));
+      expect(model.count).toHaveBeenCalledWith({ where });
+    });
+
+    it("prevents a worker from submitting a survey for serial 201", async () => {
+      const auth = await tokenFor(UserRole.KARYAKARTA);
+      mockPrismaService.user.findUnique.mockResolvedValue(fieldUser);
+      mockPrismaService.voter.findFirst.mockImplementation(async ({ where }) =>
+        where.serialNumber?.lte >= 201 ? { id: "v-201" } : null);
+      await request(app.getHttpServer()).post("/api/v1/surveys").set(auth)
+        .send({ voterId: "v-201" }).expect(403);
+      expect(mockPrismaService.voter.findFirst).toHaveBeenCalledWith({
+        where: { organizationId: "org-a", id: "v-201", boothNumber: { in: ["5"] }, serialNumber: { gte: 1, lte: 200 } },
+      });
+    });
+  });
+
   describe("Live voter profile routes", () => {
     const organizationId = "org-a";
     const scope = {
@@ -124,6 +213,10 @@ describe("TenantIsolation (e2e)", () => {
     };
     const voterId = "v-21";
     async function authorized(role: UserRole, tenant = organizationId) {
+      mockPrismaService.user.findUnique.mockResolvedValue({
+        ...candidate, role, organizationId: tenant,
+        assignedBooths: JSON.stringify({ booths: ["009A"], serialFrom: 20, serialTo: 39 }),
+      });
       const token = await jwtService.signAsync(
         { sub: "user-" + tenant, role, organizationId: tenant, name: "Profile tester", hasAiSeat: true },
         { secret: env.JWT_ACCESS_SECRET },
@@ -134,18 +227,17 @@ describe("TenantIsolation (e2e)", () => {
     beforeEach(() => {
       jest.clearAllMocks();
       mockPrismaService.user.findUnique.mockResolvedValue({
-        assignedBooths: JSON.stringify({ booths: ["009A"], serialFrom: 20, serialTo: 39 }),
+        status: "ACTIVE", assignedBooths: JSON.stringify({ booths: ["009A"], serialFrom: 20, serialTo: 39 }),
       });
       mockPrismaService.voter.findFirst.mockResolvedValue(null);
     });
 
     it("fails closed on an empty booth assignment, including turnout corrections", async () => {
       const auth = await authorized(UserRole.KARYAKARTA);
-      mockPrismaService.user.findUnique.mockResolvedValue({ assignedBooths: null });
+      mockPrismaService.user.findUnique.mockResolvedValue({ ...candidate, role: UserRole.KARYAKARTA, organizationId, assignedBooths: null });
       await request(app.getHttpServer()).patch("/api/v1/voters/" + voterId + "/turnout")
-        .set(auth).send({ isVoted: false, reason: "Correction" }).expect(404);
-      expect(mockPrismaService.voter.findFirst.mock.calls[0]![0].where)
-        .toEqual({ organizationId, id: voterId, boothNumber: { in: [] } });
+        .set(auth).send({ isVoted: false, reason: "Correction" }).expect(403);
+      expect(mockPrismaService.voter.findFirst).not.toHaveBeenCalled();
       expect(mockPrismaService.voter.update).not.toHaveBeenCalled();
     });
 
@@ -153,12 +245,12 @@ describe("TenantIsolation (e2e)", () => {
       const auth = await authorized(UserRole.KARYAKARTA);
       const http = request(app.getHttpServer());
       const path = "/api/v1/voters/" + voterId;
-      await http.get(path).set(auth).expect(404);
-      await http.patch(path + "/turnout").set(auth).send({ isVoted: true }).expect(404);
-      await http.patch(path + "/classification").set(auth).send({ classification: "NEUTRAL" }).expect(404);
-      await http.post("/api/v1/surveys").set(auth).send({ voterId }).expect(404);
-      await http.post("/api/v1/tickets").set(auth).send({ voterId, category: "Other", description: "Test" }).expect(404);
-      await http.post("/api/v1/slips/dispatch").set(auth).send({ voterId }).expect(404);
+      await http.get(path).set(auth).expect(403);
+      await http.patch(path + "/turnout").set(auth).send({ isVoted: true }).expect(403);
+      await http.patch(path + "/classification").set(auth).send({ classification: "NEUTRAL" }).expect(403);
+      await http.post("/api/v1/surveys").set(auth).send({ voterId }).expect(403);
+      await http.post("/api/v1/tickets").set(auth).send({ voterId, category: "Other", description: "Test" }).expect(403);
+      await http.post("/api/v1/slips/dispatch").set(auth).send({ voterId }).expect(403);
       for (const [query] of mockPrismaService.voter.findFirst.mock.calls) {
         expect(query.where).toEqual({ ...scope, id: voterId });
       }
@@ -171,6 +263,7 @@ describe("TenantIsolation (e2e)", () => {
       const path = "/api/v1/voters/" + voterId + "/turnout";
       const http = request(app.getHttpServer());
       await http.patch(path).set(auth).send({ hasVoted: true }).expect(422);
+      mockPrismaService.user.findUnique.mockResolvedValueOnce({ ...candidate, role: UserRole.KARYAKARTA, organizationId });
       mockPrismaService.voter.findFirst.mockResolvedValueOnce({ id: voterId, boothNumber: "009A" });
       mockPrismaService.voter.update.mockResolvedValueOnce({
         id: voterId, isVoted: true, turnoutAudits: [{ status: "VOTED" }],
@@ -190,7 +283,6 @@ describe("TenantIsolation (e2e)", () => {
 
     it("enforces portal write roles and validation before saving a profile", async () => {
       const worker = await authorized(UserRole.KARYAKARTA);
-      const admin = await authorized(UserRole.CANDIDATE_ADMIN);
       const path = "/api/v1/voters/" + voterId;
       const http = request(app.getHttpServer());
       await http.patch(path).set(worker).send({ name: "Edit attempted" }).expect(403);
@@ -202,6 +294,7 @@ describe("TenantIsolation (e2e)", () => {
         data: { notes: { create: expect.objectContaining({ organizationId, text: "Visit", authorId: "user-org-a" }) } },
       }));
       mockPrismaService.voter.findFirst.mockResolvedValueOnce({ id: voterId });
+      const admin = await authorized(UserRole.CANDIDATE_ADMIN);
       mockPrismaService.voter.update.mockResolvedValueOnce({ id: voterId, tagsJson: ["Volunteer"] });
       await http.patch(path).set(admin).send({ tagsJson: ["Volunteer"], quickFlagsJson: { verified: true, heart: false } }).expect(200);
       expect(mockPrismaService.voter.update).toHaveBeenLastCalledWith(expect.objectContaining({

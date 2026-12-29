@@ -36,8 +36,8 @@ export class PollingQueueController {
   @Get("queue-status")
   @HttpCode(HttpStatus.OK)
   @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN, UserRole.KARYAKARTA)
-  async getQueueOverview(@TenantId() tenantId: string) {
-    return this.pollingQueueService.getQueueOverview(tenantId);
+  async getQueueOverview(@TenantId() tenantId: string, @CurrentUser() user?: AuthenticatedUser) {
+    return this.pollingQueueService.getQueueOverview(tenantId, user);
   }
 
   @Post("queue-status")

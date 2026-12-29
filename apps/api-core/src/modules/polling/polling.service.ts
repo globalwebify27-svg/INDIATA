@@ -1,3 +1,4 @@
+import { resolveKaryakartaVoterScope, scopedVoterRelation } from "../../common/utils/karyakarta-scope.util";
 import {
   ForbiddenException,
   Injectable,
@@ -35,20 +36,21 @@ export class PollingService {
   // 1. LIVE TELEMETRY & WAR ROOM vitals (LPIANE ENGINE)
   // ==========================================================================
 
-  async getLiveTelemetry(tenantId: string) {
+  async getLiveTelemetry(tenantId: string, user?: AuthenticatedUser) {
+    const scope = await resolveKaryakartaVoterScope(this.prisma, user);
     const booths = await this.prisma.pollingBooth.findMany({
-      where: { organizationId: tenantId },
+      where: { organizationId: tenantId, boothNumber: scope.boothNumber },
       orderBy: { boothNumber: "asc" },
     });
 
     const [voterCounts, votedCounts, maleVoted, femaleVoted] = await Promise.all([
-      this.prisma.voter.count({ where: { organizationId: tenantId } }),
-      this.prisma.voter.count({ where: { organizationId: tenantId, isVoted: true } }),
+      this.prisma.voter.count({ where: { ...scope, organizationId: tenantId } }),
+      this.prisma.voter.count({ where: { ...scope, organizationId: tenantId, isVoted: true } }),
       this.prisma.voter.count({
-        where: { organizationId: tenantId, isVoted: true, gender: "MALE" },
+        where: { ...scope, organizationId: tenantId, isVoted: true, gender: "MALE" },
       }),
       this.prisma.voter.count({
-        where: { organizationId: tenantId, isVoted: true, gender: "FEMALE" },
+        where: { ...scope, organizationId: tenantId, isVoted: true, gender: "FEMALE" },
       }),
     ]);
 
@@ -63,7 +65,11 @@ export class PollingService {
       totalFemale += b.femaleVoters;
     }
 
-    if (totalRegistered === 0) {
+    if (scope.boothNumber) {
+      totalRegistered = voterCounts;
+      totalMale = await this.prisma.voter.count({ where: { organizationId: tenantId, ...scope, gender: "MALE" } });
+      totalFemale = await this.prisma.voter.count({ where: { organizationId: tenantId, ...scope, gender: "FEMALE" } });
+    } else if (totalRegistered === 0) {
       totalRegistered = voterCounts > 0 ? voterCounts : 10000;
       totalMale = Math.round(totalRegistered * 0.52);
       totalFemale = totalRegistered - totalMale;
@@ -80,8 +86,8 @@ export class PollingService {
       totalFemale > 0 ? Number(((femaleVoted / totalFemale) * 100).toFixed(1)) : 0;
 
     // Hourly progression breakdown from database logs
-    const hourlyLogs = await this.prisma.boothHourlyTurnoutLog.findMany({
-      where: { organizationId: tenantId },
+    const hourlyLogs = scope.serialNumber ? [] : await this.prisma.boothHourlyTurnoutLog.findMany({
+      where: { organizationId: tenantId, boothNumber: scope.boothNumber },
       orderBy: { recordedAt: "asc" },
     });
 
@@ -185,8 +191,11 @@ export class PollingService {
   async getBoothTurnoutList(
     tenantId: string,
     query?: { search?: string; status?: BoothTurnoutPaceStatus },
+    user?: AuthenticatedUser,
   ) {
+    const scope = await resolveKaryakartaVoterScope(this.prisma, user);
     const where: Prisma.PollingBoothWhereInput = {
+      boothNumber: scope.boothNumber,
       organizationId: tenantId,
     };
 
@@ -206,12 +215,12 @@ export class PollingService {
     const [voterCountsByBooth, votedCountsByBooth] = await Promise.all([
       this.prisma.voter.groupBy({
         by: ["boothNumber"],
-        where: { organizationId: tenantId },
+        where: { ...scope, organizationId: tenantId },
         _count: true,
       }),
       this.prisma.voter.groupBy({
         by: ["boothNumber"],
-        where: { organizationId: tenantId, isVoted: true },
+        where: { ...scope, organizationId: tenantId, isVoted: true },
         _count: true,
       }),
     ]);
@@ -228,8 +237,8 @@ export class PollingService {
 
     return booths
       .map((b) => {
-        const reg = registeredMap.get(b.boothNumber) || b.totalVoters;
-        const voted = votedMap.get(b.boothNumber) || Math.round(reg * (Number(b.lastTurnout || 60) / 100));
+        const reg = registeredMap.get(b.boothNumber) || (scope.boothNumber ? 0 : b.totalVoters);
+        const voted = votedMap.get(b.boothNumber) ?? (scope.boothNumber ? 0 : Math.round(reg * (Number(b.lastTurnout || 60) / 100)));
         const rem = Math.max(0, reg - voted);
         const pct = reg > 0 ? Number(((voted / reg) * 100).toFixed(1)) : 0;
         const hist = Number(b.lastTurnout) || 60.0;
@@ -243,7 +252,7 @@ export class PollingService {
           status = BoothTurnoutPaceStatus.CRITICAL_LAG;
         }
 
-        const maleVoters = b.maleVoters || Math.round(reg * 0.52);
+        const maleVoters = (!scope.boothNumber && b.maleVoters) || Math.round(reg * 0.52);
         const femaleVoters = reg - maleVoters;
         const maleVoted = Math.round(voted * 0.53);
         const femaleVoted = voted - maleVoted;
@@ -274,7 +283,8 @@ export class PollingService {
   // 3. HOURLY TURNOUT RECORDING & LOGS
   // ==========================================================================
 
-  async recordHourlyTurnout(tenantId: string, dto: RecordHourlyTurnoutDto) {
+  async recordHourlyTurnout(tenantId: string, dto: RecordHourlyTurnoutDto, user?: AuthenticatedUser) {
+    await resolveKaryakartaVoterScope(this.prisma, user, dto.boothNumber);
     const booth = await this.prisma.pollingBooth.findUnique({
       where: {
         organizationId_boothNumber: {
@@ -310,8 +320,10 @@ export class PollingService {
     });
   }
 
-  async getHourlyTurnoutLogs(tenantId: string, query: QueryHourlyTurnoutDto) {
+  async getHourlyTurnoutLogs(tenantId: string, query: QueryHourlyTurnoutDto, user?: AuthenticatedUser) {
+    const scope = await resolveKaryakartaVoterScope(this.prisma, user, query.boothNumber);
     const where: Prisma.BoothHourlyTurnoutLogWhereInput = {
+      boothNumber: scope.boothNumber,
       organizationId: tenantId,
     };
 
@@ -333,11 +345,12 @@ export class PollingService {
   // 4. TURNOUT AUDIT LEDGER
   // ==========================================================================
 
-  async getTurnoutAudits(tenantId: string, query: QueryTurnoutAuditDto) {
+  async getTurnoutAudits(tenantId: string, query: QueryTurnoutAuditDto, user?: AuthenticatedUser) {
     const { page = 1, limit = 20, boothNumber, voterId, search } = query;
     const skip = (page - 1) * limit;
 
     const where: Prisma.VoterTurnoutAuditWhereInput = {
+      ...await scopedVoterRelation(this.prisma, tenantId, user, boothNumber),
       organizationId: tenantId,
     };
 
@@ -491,24 +504,12 @@ export class PollingService {
   ) {
     const provider = this.whatsappProvider ?? new WhatsappProviderService();
     const uniqueVoterIds = Array.from(new Set(dto.voterIds));
-
-    let assignedBooths: string[] | null = null;
-    if (user.role === UserRole.KARYAKARTA) {
-      const dbUser = await this.prisma.user.findUnique({
-        where: { id: user.id },
-        select: { assignedBooths: true },
-      });
-      assignedBooths = (dbUser?.assignedBooths || "")
-        .split(",")
-        .map((b) => b.trim())
-        .filter(Boolean);
-    }
-
+    const scope = await resolveKaryakartaVoterScope(this.prisma, user);
     const voters = await this.prisma.voter.findMany({
       where: {
         organizationId: tenantId,
         id: { in: uniqueVoterIds },
-        ...(assignedBooths !== null ? { boothNumber: { in: assignedBooths } } : {}),
+        ...scope,
       },
       select: {
         id: true,
@@ -525,7 +526,7 @@ export class PollingService {
       );
     }
 
-    if (assignedBooths !== null && voters.length < uniqueVoterIds.length) {
+    if (scope.boothNumber && voters.length < uniqueVoterIds.length) {
       throw new ForbiddenException(
         "One or more selected voters belong to booths outside your assignment.",
       );
