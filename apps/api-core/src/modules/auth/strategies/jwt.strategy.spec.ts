@@ -41,6 +41,17 @@ describe("JwtStrategy", () => {
     expect(result.role).toBe(UserRole.SUPER_ADMIN);
   });
 
+  it.each([UserRole.CANDIDATE_ADMIN, UserRole.KARYAKARTA])("rechecks %s workspace status on every token", async role => {
+    const payload = { sub: "user", email: null, phone: "9123456789", role, organizationId: "org", hasAiSeat: false };
+    const user = { id: payload.sub, organizationId: "org", role, status: "ACTIVE" };
+    for (const status of ["PENDING", "SUSPENDED", "EXPIRED"]) {
+      prisma.user.findUnique.mockResolvedValueOnce({ ...user, organization: { status } });
+      await expect(strategy.validate(payload)).rejects.toThrow(UnauthorizedException);
+    }
+    prisma.user.findUnique.mockResolvedValueOnce({ ...user, organization: { status: "ACTIVE" } });
+    await expect(strategy.validate(payload)).resolves.toMatchObject({ id: "user", role });
+  });
+
   it("should throw UnauthorizedException if user is not found or inactive", async () => {
     prisma.user.findUnique.mockResolvedValue(null);
 

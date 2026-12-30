@@ -127,7 +127,7 @@ describe("SubscriptionsService", () => {
 
     expect(res.status).toBe("ACTIVE");
     expect(prisma.__tx.organization.update).toHaveBeenCalledWith({
-      where: { id: "org-1" },
+      where: expect.objectContaining({ id: "org-1", status: { not: "PENDING" } }),
       data: expect.objectContaining({
         status: "ACTIVE",
         planType: PlanType.ELECTION_MODULE,

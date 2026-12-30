@@ -538,7 +538,7 @@ export default function NewCandidateWizardPage() {
       if (error instanceof ApiError && error.statusCode >= 400 && error.statusCode < 500 && error.statusCode !== 408) {
         setSubmitError(error.message);
       } else {
-        setSubmitError(ui("Candidate setup could not be confirmed. Check All Candidates before trying again."));
+        setSubmitError(ui("Candidate request could not be confirmed. Check your candidate list before trying again."));
       }
     } finally {
       setIsSubmitting(false);
@@ -547,17 +547,18 @@ export default function NewCandidateWizardPage() {
 
   if (createdCandidate) {
     return (
-      <DistributorLayout title={ui("Candidate Onboarding Complete")}>
+      <DistributorLayout title={ui("Candidate Request Submitted")}>
         <div className="max-w-xl mx-auto py-12 text-center bg-white dark:bg-[#151E2D] rounded-3xl p-8 border border-slate-200 dark:border-[#29364A] shadow-premium">
           <div className="w-16 h-16 rounded-2xl bg-emerald-100 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400 flex items-center justify-center mx-auto mb-4">
             <CheckCircle2 className="w-8 h-8" />
           </div>
           <h2 className="text-xl font-bold text-slate-900 dark:text-[#F8FAFC]">
-            {ui("Onboarding Request Generated!")}
+            {ui("Candidate Request Submitted")}
           </h2>
           <p className="text-xs text-slate-600 dark:text-[#94A3B8] mt-2">
-            {ui("Candidate")} <span className="font-bold text-slate-800 dark:text-slate-200">{formData.candidateName}</span> {ui("has been provisioned under your franchise (")}{distributor?.distributorCode || ui("DIS-101")}).
+            {ui("Candidate")} <span className="font-bold text-slate-800 dark:text-slate-200">{formData.candidateName}</span> {ui("was submitted for Super Admin review.")}
           </p>
+          <p className="text-xs text-slate-600 dark:text-[#94A3B8] mt-2">{ui("Login and commission settlement begin after Super Admin approval.")}</p>
           <div className="mt-4 p-4 rounded-xl bg-slate-50 dark:bg-[#0B101A] text-xs text-left text-slate-700 dark:text-[#94A3B8] space-y-1">
             <div className="flex justify-between">
               <span>{ui("Candidate ID:")}</span>
@@ -567,7 +568,7 @@ export default function NewCandidateWizardPage() {
             </div>
             <div className="flex justify-between">
               <span>{ui("Status:")}</span>
-              <span className="font-bold text-emerald-700">{ui("Provisioned")}</span>
+              <span className="font-bold text-emerald-700">{ui("Pending Super Admin Approval")}</span>
             </div>
             <div className="flex justify-between">
               <span>{ui("Franchise Binding:")}</span>

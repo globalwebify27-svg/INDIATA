@@ -332,11 +332,27 @@ describe("DistributorService", () => {
 
       expect(res.success).toBe(true);
       expect(res.candidate.candidateName).toBe("Pooja Gaikwad");
-      expect(res.candidate.commissionEarned).toBe(30000); // 20% of 150,000
+      expect(res.message).toBe("Pending Super Admin Approval");
+      expect(res.candidate.status).toBe("PENDING");
+      expect(res.candidate.commissionEarned).toBe(0);
+      expect(res.candidate.commissionPending).toBe(30000);
+      expect(prisma.user.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ status: "PENDING_APPROVAL", role: "CANDIDATE_ADMIN" }),
+      });
       expect(prisma.organization.create).toHaveBeenCalledWith(expect.objectContaining({
-        data: expect.objectContaining({ state: "Maharashtra", district: "Pune", constituencyName: "Kasba Peth" }),
+        data: expect.objectContaining({ status: "PENDING", distributorId: mockDistributor.id, state: "Maharashtra", district: "Pune", constituencyName: "Kasba Peth" }),
       }));
-      expect(prisma.distributorTransaction.create).toHaveBeenCalled();
+      expect(prisma.distributorTransaction.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ status: "PENDING", settledAt: null, commissionAmount: 30000 }),
+      });
+    });
+
+    it("prevents manual commission booking while a candidate is pending", async () => {
+      prisma.organization.findFirst.mockResolvedValueOnce({ id: "pending", status: "PENDING" });
+      await expect(service.recordTransaction(mockDistributor.id, {
+        organizationId: "pending", planType: CommissionPlanType.ELECTION_MODULE, grossAmount: 150000,
+      } as any)).rejects.toThrow("Super Admin approval");
+      expect(prisma.distributorTransaction.create).not.toHaveBeenCalled();
     });
 
     it("uses the submitted state for candidates outside Maharashtra", async () => {

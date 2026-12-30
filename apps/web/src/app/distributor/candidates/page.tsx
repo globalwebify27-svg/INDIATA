@@ -443,7 +443,7 @@ function CandidatesDirectoryContent() {
                             }
                             size="sm"
                           >
-                            {cand.status.replace("_", " ")}
+                            {cand.status === "PENDING_APPROVAL" ? ui("Pending Approval") : cand.status.replace("_", " ")}
                           </Badge>
                         </div>
                         <div className="text-[10px] text-slate-400">
@@ -568,7 +568,7 @@ function CandidatesDirectoryContent() {
                       }
                       size="sm"
                     >
-                      {cand.status.replace("_", " ")}
+                      {cand.status === "PENDING_APPROVAL" ? ui("Pending Approval") : cand.status.replace("_", " ")}
                     </Badge>
                   </div>
 

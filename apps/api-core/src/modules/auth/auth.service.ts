@@ -1,3 +1,4 @@
+import { assertCandidateAccess } from "./candidate-access";
 import { resolveGeography } from "../geography/geography.service";
 import {
   Injectable,
@@ -450,6 +451,8 @@ export class AuthService {
       );
     }
 
+    assertCandidateAccess(user);
+
     if (user.role === UserRole.DISTRIBUTOR && user.distributorProfile) {
       const dist = user.distributorProfile;
       const distStatus = String(dist.status) as DistributorStatus;
@@ -772,11 +775,10 @@ export class AuthService {
       );
     }
 
-    if (user.status !== "ACTIVE") {
-      throw new UnauthorizedException(
-        `Karyakarta account is ${user.status.toLowerCase()}. Please contact your candidate war room administrator.`,
-      );
+    if (user.role !== UserRole.KARYAKARTA) {
+      throw new UnauthorizedException("This activation key requires a Karyakarta account.");
     }
+    assertCandidateAccess(user);
 
     // Optional phone number validation if provided
     if (dto.phone && user.phone && !matchesPhone(user.phone)) {
@@ -941,7 +943,7 @@ export class AuthService {
 
     const record = await this.prisma.refreshToken.findUnique({
       where: { tokenHash },
-      include: { user: true },
+      include: { user: { include: { organization: { select: { status: true } } } } },
     });
 
     if (!record || record.isRevoked) {
@@ -954,6 +956,7 @@ export class AuthService {
       throw new UnauthorizedException("Refresh token has expired");
     }
 
+    assertCandidateAccess(record.user);
     if (record.user.status !== "ACTIVE") {
       throw new UnauthorizedException("User account is no longer active");
     }
@@ -1020,6 +1023,7 @@ export class AuthService {
       throw new UnauthorizedException("User not found");
     }
 
+    assertCandidateAccess(user);
     const scope = parseWorkforceScope(user.assignedBooths);
     const featureEntitlements = user.organizationId
       ? await getOrganizationEntitlements(

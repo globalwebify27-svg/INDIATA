@@ -203,7 +203,7 @@ export class SuperAdminController {
   @HttpCode(HttpStatus.OK)
   async handleCandidateRequest(
     @CurrentUser() user: AuthenticatedUser,
-    @Body() body: { id: string; action: "approve" | "decline" },
+    @Body() body: { id: string; action: "approve" | "decline" | "reject" },
   ) {
     return this.superAdminService.handleCandidateRequest(user.id, body.id, body.action);
   }

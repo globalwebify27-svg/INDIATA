@@ -1,3 +1,4 @@
+import type { CandidateRequestItem } from "../types/superadmin.types";
 import { apiFetch } from "@/lib/api-client";
 import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";
 
@@ -203,14 +204,14 @@ export const superAdminApi = {
   },
 
   async getCandidateRequests() {
-    return callSuperAdminEndpoint(
+    return callSuperAdminEndpoint<CandidateRequestItem[]>(
       "/superadmin/candidates/requests",
       "/api/superadmin/candidates/requests",
     );
   },
 
   async handleCandidateRequest(id: string, action: "approve" | "decline") {
-    return callSuperAdminEndpoint(
+    return callSuperAdminEndpoint<{ id: string; status: string }>(
       "/superadmin/candidates/requests",
       "/api/superadmin/candidates/requests",
       {

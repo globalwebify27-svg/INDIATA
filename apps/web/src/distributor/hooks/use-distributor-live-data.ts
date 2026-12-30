@@ -19,10 +19,11 @@ function fmtDate(raw?: string | Date | null): string {
 
 function mapStatus(raw: string): ScopedCandidate["status"] {
   const s = (raw || "").toUpperCase();
+  if (s === "PENDING" || s === "PENDING_APPROVAL") return "PENDING_APPROVAL";
   if (s === "ACTIVE") return "ACTIVE";
   if (s === "SUSPENDED") return "SUSPENDED";
   if (s === "EXPIRED") return "EXPIRED";
-  return "PENDING_APPROVAL";
+  return "SUSPENDED";
 }
 
 export function mapDistributorCandidate(org: any, distributorId: string) {
@@ -46,7 +47,8 @@ export function mapDistributorCandidate(org: any, distributorId: string) {
     state: org.state || "Maharashtra",
     accountType: plan === "TRIAL_5D" ? "DEMO" : "SALE",
     status,
-    accountStatus: status === "ACTIVE" ? "Active" : status === "SUSPENDED" ? "Suspended" : "Inactive",
+    accountStatus: status === "PENDING_APPROVAL" ? "Pending Approval"
+      : status === "ACTIVE" ? "Active" : status === "SUSPENDED" ? "Suspended" : "Inactive",
     subscriptionPlan: plan,
     subscriptionTier: plan.replace(/_/g, " "),
     subscriptionStatus: status === "EXPIRED" ? "Expired" : status === "ACTIVE" ? "Active" : "Pending",

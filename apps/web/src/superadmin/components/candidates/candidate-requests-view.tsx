@@ -27,12 +27,15 @@ type LiveQuotaRequest = Omit<QuotaRequestRecord, "planOrChannelLabel"> & {
 
 export function CandidateRequestsView({
   initialTab = "leads",
+  onReviewed,
 }: {
   initialTab?: "leads" | "enquiries";
+  onReviewed?: () => Promise<void>;
 } = {}) {
   const ui = useUiText("superadmin");
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState<"leads" | "enquiries">(initialTab);
+  const [reviewingId, setReviewingId] = useState<string | null>(null);
   const [leads, setLeads] = useState<CandidateRequestItem[]>([]);
   const [enquiries, setEnquiries] = useState<EnquiryRecord[]>([]);
   const [quotaRequests, setQuotaRequests] = useState<QuotaRequestRecord[]>([]);
@@ -122,14 +125,18 @@ export function CandidateRequestsView({
   };
 
   const handleLeadAction = async (id: string, action: "approve" | "decline") => {
+    if (reviewingId) return;
+    setReviewingId(id);
     try {
       const res = await superAdminApi.handleCandidateRequest(id, action);
-      if (res.success) {
-        toast(ui("Lead") + " " + String(action === "approve" ? "Approved" : "Declined") + ".", "success");
-        loadData();
-      }
+      if (!res.success) throw new Error("Review failed");
+      toast(ui(action === "approve" ? "Candidate request approved." : "Candidate request declined."), "success");
+      await Promise.all([loadData(), onReviewed?.()]);
     } catch {
-      toast(ui("Action failed."), "error");
+      toast(ui("Could not confirm the review. Refreshing requests."), "error");
+      await Promise.all([loadData(), onReviewed?.()]);
+    } finally {
+      setReviewingId(null);
     }
   };
 
@@ -149,7 +156,8 @@ export function CandidateRequestsView({
     (l) =>
       l.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       l.constituency.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      l.party.toLowerCase().includes(searchTerm.toLowerCase())
+      l.party.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      [l.distributorName, l.plan, l.phone, l.email].some(value => value?.toLowerCase().includes(searchTerm.toLowerCase()))
   );
 
   const filteredEnquiries = enquiries.filter(
@@ -166,11 +174,11 @@ export function CandidateRequestsView({
           <div className="flex items-center gap-2">
             <Inbox className="w-5 h-5 text-[#2087FE]" />
             <h2 className="text-base font-bold text-slate-900 dark:text-white">
-              {ui("Candidate Registration Leads & Quota Requests")}
+              {ui("Candidate Requests")}
             </h2>
           </div>
           <p className="text-xs text-slate-500 mt-1">
-            {ui("Review public portal leads and candidate add-on quota requests awaiting administrative clearance.")}
+            {ui("Review distributor submissions, public registrations, and candidate quota requests.")}
           </p>
         </div>
 
@@ -183,7 +191,7 @@ export function CandidateRequestsView({
                 : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
             }`}
           >
-            {ui("Registration Leads (")}{leads.filter((l) => l.status === "Pending").length})
+            {ui("Candidate Requests (")}{leads.filter((l) => l.status === "Pending").length})
           </button>
           <button
             onClick={() => setActiveTab("enquiries")}
@@ -226,7 +234,7 @@ export function CandidateRequestsView({
           <table className="w-full text-left text-xs text-slate-600 dark:text-slate-300">
             <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase text-[10px] font-bold border-b border-slate-200 dark:border-slate-800">
               <tr>
-                <th className="p-4">{ui("Candidate & Party")}</th>
+                <th className="p-4">{ui("Candidate & Plan / Party")}</th>
                 <th className="p-4">{ui("Constituency")}</th>
                 <th className="p-4">{ui("Contact")}</th>
                 <th className="p-4">{ui("Source")}</th>
@@ -239,7 +247,7 @@ export function CandidateRequestsView({
                 <tr key={item.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition">
                   <td className="p-4">
                     <div className="font-bold text-slate-900 dark:text-white">{item.name}</div>
-                    <div className="text-[11px] text-slate-500 font-medium">{item.party}</div>
+                    <div className="text-[11px] text-slate-500 font-medium">{item.plan ? ui("Plan") + " • " + item.plan : item.party}</div>
                   </td>
                   <td className="p-4">
                     <div className="font-medium text-slate-800 dark:text-slate-200">{item.constituency}</div>
@@ -249,7 +257,11 @@ export function CandidateRequestsView({
                     <div>{item.phone}</div>
                     <div className="text-[11px] text-slate-400">{item.email}</div>
                   </td>
-                  <td className="p-4 text-[11px] text-slate-500">{item.source}</td>
+                  <td className="p-4 text-[11px] text-slate-500">
+                    <div>{ui(item.source)}</div>
+                    {item.distributorName && <div className="font-medium">{item.distributorName}</div>}
+                    {item.distributorPhone && <div>{item.distributorPhone}</div>}
+                  </td>
                   <td className="p-4">
                     <span
                       className={`px-2 py-0.5 rounded text-[10px] font-bold ${
@@ -267,12 +279,15 @@ export function CandidateRequestsView({
                     {item.status === "Pending" ? (
                       <div className="flex items-center justify-end gap-1.5">
                         <button
+                          disabled={reviewingId !== null}
+                          aria-busy={reviewingId === item.id}
                           onClick={() => handleLeadAction(item.id, "approve")}
                           className="px-2.5 py-1 rounded-lg text-xs font-bold bg-[#2087FE] hover:bg-blue-600 text-white transition shadow-xs"
                         >
-                          {ui("Approve & Onboard")}
+                          {ui(item.source === "Distributor Onboarding" ? "Approve" : "Approve & Onboard")}
                         </button>
                         <button
+                          disabled={reviewingId !== null}
                           onClick={() => handleLeadAction(item.id, "decline")}
                           className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 transition"
                         >

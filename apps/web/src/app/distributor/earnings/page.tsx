@@ -182,9 +182,10 @@ export default function DistributorEarningsDashboardPage() {
     [candidate.candidateName, candidate.candidateCode, candidate.constituency]
       .some((value) => value.toLowerCase().includes(search)),
   ), [candidateEarnings, search]);
-  const candidateCount = new Set(candidateEarnings.map((candidate) => candidate.candidateId)).size;
+  const candidateCount = new Set(candidateEarnings.filter(item => item.status === "COMPLETED").map(item => item.candidateId)).size;
   const recentCandidates = new Map<string, (typeof candidateEarnings)[number]>();
   for (const earning of candidateEarnings) {
+    if (earning.status !== "COMPLETED") continue;
     if (!recentCandidates.has(earning.candidateId)) recentCandidates.set(earning.candidateId, earning);
     if (recentCandidates.size === 4) break;
   }
@@ -460,7 +461,7 @@ export default function DistributorEarningsDashboardPage() {
                 </div>
 
                 <div className="divide-y divide-slate-100 dark:divide-[#29364A]">
-                  {transactions && candidateIdentities && candidateEarnings.length === 0 && (
+                  {transactions && candidateIdentities && recentCandidateEarnings.length === 0 && (
                     <p className="text-xs text-slate-500 dark:text-[#94A3B8]">{ui("No candidate earnings recorded.")}</p>
                   )}
                   {recentCandidateEarnings.map((c) => (

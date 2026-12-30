@@ -352,7 +352,11 @@ export default function CentralLoginPage() {
       const session = await login(
         cleanId,
         cleanPass,
-        activePortal === "distributor" ? UserRole.DISTRIBUTOR : undefined,
+        {
+          candidate: UserRole.CANDIDATE_ADMIN,
+          superadmin: UserRole.SUPER_ADMIN,
+          distributor: UserRole.DISTRIBUTOR,
+        }[activePortal],
       );
 
       if (session.requiresAction && session.distributorGate) {
@@ -392,7 +396,7 @@ export default function CentralLoginPage() {
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Invalid identifier or password";
       setErrorMessage(msg);
-      showToast("error", "Authentication Failed", msg);
+      showToast("error", msg.includes("pending Super Admin approval") ? "Pending Approval" : "Authentication Failed", msg);
     } finally {
       setIsSubmitting(false);
     }

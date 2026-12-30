@@ -78,9 +78,9 @@ describe("AuthService", () => {
   });
 
   describe("login", () => {
-    it("should successfully authenticate user with valid credentials", async () => {
+    it("allows candidate login only after both the account and workspace are approved", async () => {
       const passwordHash = await bcrypt.hash("Secret123", 10);
-      prisma.user.findFirst.mockResolvedValue({
+      const candidate = {
         id: "user-001",
         email: "candidate@rajtantra.in",
         phone: "+919876543212",
@@ -89,16 +89,22 @@ describe("AuthService", () => {
         role: UserRole.CANDIDATE_ADMIN,
         status: "ACTIVE",
         organizationId: "org-pune-01",
+        organization: { status: "ACTIVE" },
         hasAiSeat: true,
-      });
+      };
+      prisma.user.findFirst.mockResolvedValueOnce({
+        ...candidate, status: "PENDING_APPROVAL", organization: { status: "PENDING" },
+      }).mockResolvedValueOnce(candidate);
 
       prisma.refreshToken.create.mockResolvedValue({});
       prisma.user.update.mockResolvedValue({});
 
-      const result = await service.login({
-        identifier: "candidate@rajtantra.in",
-        password: "Secret123",
-      });
+      const credentials = {
+        identifier: "candidate@rajtantra.in", password: "Secret123", portalRole: UserRole.CANDIDATE_ADMIN,
+      };
+      await expect(service.login(credentials)).rejects.toThrow("pending Super Admin approval");
+      expect(prisma.refreshToken.create).not.toHaveBeenCalled();
+      const result = await service.login(credentials);
 
       expect(result.user.id).toBe("user-001");
       expect(result.user.email).toBe("candidate@rajtantra.in");
@@ -172,6 +178,48 @@ describe("AuthService", () => {
     });
   });
 
+  describe("candidate approval", () => {
+    it.each([
+      ["PENDING_APPROVAL", "PENDING", "pending Super Admin approval"],
+      ["PENDING_APPROVAL", "ACTIVE", "pending Super Admin approval"],
+      ["ACTIVE", "PENDING", "pending Super Admin approval"],
+      ["ACTIVE", "SUSPENDED", "suspended"],
+      ["ACTIVE", "EXPIRED", "expired"],
+    ])("blocks %s user in a %s organization before issuing tokens", async (status, orgStatus, message) => {
+      const passwordHash = await bcrypt.hash("CorrectPass", 4);
+      prisma.user.findFirst.mockResolvedValue({
+        id: "candidate-1", role: UserRole.CANDIDATE_ADMIN, status, passwordHash,
+        organizationId: "org-1", organization: { status: orgStatus },
+      });
+      await expect(service.login({
+        identifier: "test@example.in", password: "CorrectPass", portalRole: UserRole.CANDIDATE_ADMIN,
+      })).rejects.toThrow(message);
+      expect(jwtService.signAsync).not.toHaveBeenCalled();
+      expect(prisma.refreshToken.create).not.toHaveBeenCalled();
+    });
+
+    it("checks current workspace status before rotating a refresh token", async () => {
+      prisma.refreshToken.findUnique.mockResolvedValue({
+        id: "record", isRevoked: false, expiresAt: new Date(Date.now() + 60000),
+        user: { role: UserRole.CANDIDATE_ADMIN, status: "ACTIVE", organization: { status: "PENDING" } },
+      });
+      await expect(service.refresh({ refreshToken: "previous" })).rejects.toThrow("pending Super Admin approval");
+      expect(prisma.refreshToken.update).not.toHaveBeenCalled();
+      expect(jwtService.signAsync).not.toHaveBeenCalled();
+    });
+
+    it("blocks a field worker's activation before device binding", async () => {
+      prisma.user.findFirst.mockResolvedValue({
+        role: UserRole.KARYAKARTA, status: "ACTIVE", activationKey: "ABC123",
+        organization: { status: "PENDING" }, organizationId: "org-1",
+      });
+      await expect(service.activateKaryakarta({ activationKey: "ABC123", keyType: "AUTO", deviceUuid: "worker-device" }))
+        .rejects.toThrow("pending Super Admin approval");
+      expect(prisma.user.update).not.toHaveBeenCalled();
+      expect(jwtService.signAsync).not.toHaveBeenCalled();
+    });
+  });
+
   describe("refresh", () => {
     it("should rotate refresh token and issue new token pair", async () => {
       const futureDate = new Date(Date.now() + 100000);
@@ -187,6 +235,7 @@ describe("AuthService", () => {
           role: UserRole.CANDIDATE_ADMIN,
           status: "ACTIVE",
           organizationId: "org-01",
+          organization: { status: "ACTIVE" },
           hasAiSeat: true,
         },
       });
@@ -273,7 +322,8 @@ describe("AuthService", () => {
         role: UserRole.CANDIDATE_ADMIN,
         organizationId: "org-1",
         hasAiSeat: true,
-        organization: { name: "Kasba Peth Campaign" },
+        status: "ACTIVE",
+        organization: { name: "Kasba Peth Campaign", status: "ACTIVE" },
       });
 
       const profile = await service.getMe("usr-1");

@@ -128,7 +128,7 @@ export interface ScopedCandidate {
   state: string;
   accountType: "SALE" | "DEMO" | "Sale" | "Demo";
   status: "ACTIVE" | "PENDING_APPROVAL" | "EXPIRED" | "SUSPENDED";
-  accountStatus: "Active" | "Inactive" | "Suspended";
+  accountStatus: "Active" | "Inactive" | "Suspended" | "Pending Approval";
   subscriptionPlan: "TRIAL_5D" | "OFFICE_6M" | "OFFICE_12M" | "ELECTION_MODULE" | "ELECTION_AI" | "ELECTION_NO_AI" | "OFFICE_6M_AI" | "OFFICE_6M_NO_AI" | "OFFICE_12M_AI" | "OFFICE_12M_NO_AI";
   subscriptionTier: string;
   subscriptionStatus: "Active" | "Expiring" | "Expired" | "Pending";

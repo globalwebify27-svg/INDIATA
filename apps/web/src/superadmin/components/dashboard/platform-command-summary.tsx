@@ -64,7 +64,7 @@ export interface PlatformCommandSummaryProps {
     }>;
     enquiries: Array<{
       id: string;
-      source: "SUBSCRIPTION" | "REGISTRATION";
+      source: "SUBSCRIPTION" | "REGISTRATION" | "DISTRIBUTOR";
       status: string;
       submittedAt: string;
     }>;
@@ -185,7 +185,9 @@ function deriveFallbackSummary({
     ? candidateOverview.totalEnquiries || candidateOverview.enquiries.length
     : enquiries.length;
 
-  const pendingCandidates = candidates.filter((c) => c.status === "Pending").length;
+  const pendingCandidates = candidateOverview?.enquiries.filter(
+    e => e.source === "DISTRIBUTOR" && e.status === "Pending",
+  ).length ?? candidates.filter(c => c.status === "Pending").length;
 
   return {
     candidateFootprint: {
@@ -297,8 +299,7 @@ export function PlatformCommandSummary({
   ];
 
   const handleReviewRequestsClick = () => {
-    const candidatePending = candidates.filter((c) => c.status === "Pending").length;
-    if (candidatePending === 0 && summary.distributors.pendingApprovals > 0) {
+    if (reviewRequestsCount === summary.distributors.pendingApprovals && summary.distributors.pendingApprovals > 0) {
       onNavigate("distributor-requests");
       return;
     }

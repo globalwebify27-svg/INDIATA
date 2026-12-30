@@ -233,7 +233,7 @@ export default function CandidateControlPanelPage() {
               <>
                 <dl className="grid gap-4 rounded-2xl border border-slate-200 bg-white p-5 text-sm sm:grid-cols-2 dark:border-[#29364A] dark:bg-[#151E2D]">
                   {[
-                    ["Candidate ID", liveCandidate.code], ["Status", liveCandidate.status],
+                    ["Candidate ID", liveCandidate.code], ["Status", liveCandidate.status === "PENDING" ? ui("Pending Approval") : liveCandidate.status],
                     ["Constituency", liveCandidate.constituency], ["District", liveCandidate.district],
                     ["Election Type", liveCandidate.electionType], ["Plan", liveCandidate.planType],
                     ["Voters", liveCandidate.totalVoters.toLocaleString()], ["Users", liveCandidate.totalUsers.toLocaleString()],
@@ -371,7 +371,7 @@ export default function CandidateControlPanelPage() {
               }
               size="md"
             >
-              {candidate.status.replace("_", " ")}
+              {candidate.status === "PENDING_APPROVAL" ? ui("Pending Approval") : candidate.status.replace("_", " ")}
             </Badge>
           </div>
         </div>

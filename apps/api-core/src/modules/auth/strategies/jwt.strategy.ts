@@ -1,3 +1,4 @@
+import { assertCandidateAccess } from "../candidate-access";
 import { Injectable, UnauthorizedException } from "@nestjs/common";
 import { PassportStrategy } from "@nestjs/passport";
 import { ExtractJwt, Strategy } from "passport-jwt";
@@ -26,6 +27,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       include: {
         organization: {
           select: {
+            status: true,
             hasAiMode: true,
           },
         },
@@ -52,12 +54,17 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       },
     });
 
+    if (!user || user.role !== payload.role || user.organizationId !== (payload.organizationId ?? null)) {
+      throw new UnauthorizedException("Invalid or outdated account context");
+    }
+    assertCandidateAccess(user);
+
     const isScopedKycResubmit =
       Boolean(payload.kycResubmitOnly) &&
       user?.role === "DISTRIBUTOR" &&
       user?.distributorProfile?.status === "MORE_INFO_REQUIRED";
 
-    if (!user || (!isScopedKycResubmit && user.status !== "ACTIVE")) {
+    if (!isScopedKycResubmit && user.status !== "ACTIVE") {
       throw new UnauthorizedException(
         "User account is inactive or no longer exists",
       );

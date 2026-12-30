@@ -2,6 +2,7 @@ import { resolveGeography } from "../geography/geography.service";
 import { StorageService } from "../storage/storage.service";
 import {
   Injectable,
+  Optional,
   ForbiddenException,
   NotFoundException,
   BadRequestException,
@@ -25,7 +26,9 @@ import {
   ResubmitDistributorKycDto,
   KARYAKARTA_ACCESS_MODULES,
 } from "@rajtantra/common-types";
-import { Prisma, PlanType } from "@prisma/client";
+import { OrganizationStatus, Prisma, PlanType, TransactionStatus, UserStatus } from "@prisma/client";
+import { RedisService } from "../../redis/redis.service";
+import { candidateDeclinedAction } from "../../common/utils/candidate-review.util";
 import { randomUUID } from "node:crypto";
 import { hash } from "bcryptjs";
 import {
@@ -50,7 +53,7 @@ import {
 
 @Injectable()
 export class DistributorService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, @Optional() private readonly redis?: RedisService) {}
 
   async resolveDistributor(user: AuthenticatedUser, distributorId?: string) {
     const distributor = await this.findLinkedDistributor(user, distributorId);
@@ -107,7 +110,7 @@ export class DistributorService {
       { month: "Jan 2026", gross: 350000, commission: 70000 },
       { month: "Feb 2026", gross: 420000, commission: 84000 },
       { month: "Mar 2026", gross: 500000, commission: 100000 },
-      { month: "Current", gross: grossTurnover || 250000, commission: totalCommission || 50000 },
+      { month: "Current", gross: grossTurnover, commission: totalCommission },
     ];
 
     return {
@@ -214,9 +217,15 @@ export class DistributorService {
     if (dto.organizationId) {
       const candidate = await this.prisma.organization.findFirst({
         where: { id: dto.organizationId, distributorId },
-        select: { id: true },
+        select: {
+          id: true, status: true,
+          auditLogs: { where: { action: candidateDeclinedAction }, select: { id: true }, take: 1 },
+        },
       });
       if (!candidate) throw new ForbiddenException("Candidate is outside your distributor account.");
+      if (candidate.status === OrganizationStatus.PENDING || candidate.auditLogs?.length) {
+        throw new BadRequestException("Candidate payments require Super Admin approval.");
+      }
     }
 
     const commissionRate = dto.commissionRatePct || Number(distributor.commissionRatePct) || 20;
@@ -773,7 +782,7 @@ export class DistributorService {
           ...(hasExplicitAiEntitlement
             ? { hasAiMode: Boolean(dto.featureEntitlements?.aiMode?.enabled) }
             : {}),
-          status: "ACTIVE",
+          status: OrganizationStatus.PENDING,
           distributorId,
           karyakartaUniqueKey: randomUUID().replace(/-/g, "").slice(0, 6).toUpperCase(),
           karyakartaReactivationKey: String(Math.floor(100000 + Math.random() * 900000)),
@@ -786,7 +795,7 @@ export class DistributorService {
           email: dto.email,
           passwordHash,
           role: "CANDIDATE_ADMIN",
-          status: "ACTIVE",
+          status: UserStatus.PENDING_APPROVAL,
           organizationId,
           userRoles: candidateRole ? { create: { roleId: candidateRole.id } } : undefined,
           portalAssignments: candidatePortal
@@ -804,10 +813,10 @@ export class DistributorService {
           grossAmount,
           commissionRatePct: commissionRate,
           commissionAmount,
-          status: "COMPLETED",
+          status: TransactionStatus.PENDING,
           paymentMethod: "Bank Transfer (NEFT)",
           utrNumber: `UTR-${reference}`,
-          settledAt: new Date(),
+          settledAt: null,
         },
       }),
       ...(settingsJson ? [
@@ -833,6 +842,7 @@ export class DistributorService {
       throw error;
     });
 
+    await this.redis?.del("superadmin:dashboard:overview");
     const exposeTempPassword = !hasExplicitPassword && isNonProductionEnv();
     if (exposeTempPassword) {
       logDevCandidateCredentials({
@@ -846,7 +856,7 @@ export class DistributorService {
 
     return {
       success: true,
-      message: `Candidate '${dto.candidateName}' onboarded successfully under ${distributor.companyName || distributor.contactName}`,
+      message: "Pending Super Admin Approval",
       candidate: {
         organizationId: organization.id,
         code: organization.slug ? organization.slug.toUpperCase() : organization.id.slice(0, 8).toUpperCase(),
@@ -855,7 +865,9 @@ export class DistributorService {
         constituency: organization.constituencyName,
         planType: organization.planType,
         grossAmount,
-        commissionEarned: commissionAmount,
+        commissionEarned: 0,
+        commissionPending: commissionAmount,
+        status: OrganizationStatus.PENDING,
         transactionRef: transaction.transactionRef,
         ...(exposeTempPassword ? { tempPassword: rawPassword } : {}),
       },

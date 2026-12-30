@@ -1,3 +1,4 @@
+import { reviewedCandidate } from "../../common/utils/candidate-review.util";
 import {
   ForbiddenException,
   Injectable,
@@ -253,7 +254,7 @@ export class SubscriptionsService {
 
       if (dto.decision === "APPROVE" && existing.organizationId) {
         await tx.organization.update({
-          where: { id: existing.organizationId },
+          where: { id: existing.organizationId, ...reviewedCandidate },
           data: {
             status: "ACTIVE",
             planType: existing.planType,

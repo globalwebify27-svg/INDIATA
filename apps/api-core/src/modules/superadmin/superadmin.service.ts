@@ -12,6 +12,7 @@ import { randomUUID } from "crypto";
 import { readFileSync } from "node:fs";
 import { basename, extname } from "node:path";
 import { PrismaService } from "../../prisma/prisma.service";
+import { candidateDeclinedAction, reviewedCandidate } from "../../common/utils/candidate-review.util";
 import { RedisService } from "../../redis/redis.service";
 import {
   generateTemporaryPassword,
@@ -22,6 +23,7 @@ import {
   DistributorStatus,
   EnquiryStatus,
   OrganizationStatus,
+  TransactionStatus,
   PayoutStatus,
   PlanType,
   Prisma,
@@ -112,8 +114,9 @@ export class SuperAdminService {
     const cached = await this.redis?.getJson<Record<string, unknown>>(cacheKey);
     if (cached) return cached;
 
-    const [orgs, pendingEnquiries, pendingPayouts, settledSum] = await Promise.all([
+    const [workspaces, pendingEnquiries, pendingPayouts, settledSum] = await Promise.all([
       this.prisma.organization.findMany({
+        where: { auditLogs: reviewedCandidate.auditLogs },
         select: { id: true, status: true, electionType: true },
       }),
       this.prisma.registrationEnquiry.count({
@@ -127,6 +130,8 @@ export class SuperAdminService {
       }),
     ]);
 
+    const orgs = workspaces.filter(org => org.status !== OrganizationStatus.PENDING);
+    const pendingCandidates = workspaces.length - orgs.length;
     const totalOrgs = orgs.length;
     const activeSubs = orgs.filter((o) => o.status === OrganizationStatus.ACTIVE).length;
     const vsCount = orgs.filter((o) => formatElectionLabel(o.electionType) === "Vidhan Sabha").length;
@@ -144,7 +149,7 @@ export class SuperAdminService {
       kpis: {
         totalOrganizations: totalOrgs,
         activeSubscriptions: activeSubs,
-        pendingRequests: pendingEnquiries,
+        pendingRequests: pendingEnquiries + pendingCandidates,
         settlementsTotal,
         settlementBatches: pendingPayouts,
       },
@@ -188,7 +193,7 @@ export class SuperAdminService {
 
   async getCommandOverview() {
     const [
-      orgs,
+      workspaces,
       profileSettingsList,
       regEnquiries,
       subRequests,
@@ -197,6 +202,7 @@ export class SuperAdminService {
       auditLogs,
     ] = await Promise.all([
       this.prisma.organization.findMany({
+        where: { auditLogs: reviewedCandidate.auditLogs },
         include: {
           distributor: { select: { id: true, companyName: true, contactName: true } },
           users: {
@@ -255,6 +261,8 @@ export class SuperAdminService {
       }
     }
 
+    const pendingWorkspaces = workspaces.filter(org => org.status === OrganizationStatus.PENDING);
+    const orgs = workspaces.filter(org => org.status !== OrganizationStatus.PENDING);
     const candidates = orgs.map((org) => {
       const admin = org.users.find((u) => u.role === Role.CANDIDATE_ADMIN) || org.users[0];
       const karykartas = org.users.filter((u) => u.role === Role.KARYAKARTA);
@@ -289,6 +297,17 @@ export class SuperAdminService {
     });
 
     const enquiries = [
+      ...pendingWorkspaces.map(org => ({
+        id: org.id,
+        source: "DISTRIBUTOR" as const,
+        referenceId: org.slug,
+        candidateName: org.users.find(u => u.role === Role.CANDIDATE_ADMIN)?.name || org.name,
+        constituency: [org.constituencyName, org.district, org.state].filter(Boolean).join(", "),
+        enquiryType: "Distributor Onboarding",
+        summary: [org.distributor?.companyName || org.distributor?.contactName, org.planType.replace(/_/g, " "), org.users.find(u => u.role === Role.CANDIDATE_ADMIN)?.phone].filter(Boolean).join(" • "),
+        status: "Pending",
+        submittedAt: org.createdAt.toISOString(),
+      })),
       ...subRequests.map((s) => ({
         id: s.id,
         source: "SUBSCRIPTION" as const,
@@ -445,6 +464,7 @@ export class SuperAdminService {
 
     const weekAgoMs = nowMs - sevenDaysMs;
     const enquiriesPendingReview =
+      pendingWorkspaces.length +
       regEnquiries.filter((e) => e.status === EnquiryStatus.PENDING).length +
       subRequests.filter((s) => String(s.status).toUpperCase() === "PENDING").length;
     const enquiriesUnderProcessing =
@@ -486,11 +506,11 @@ export class SuperAdminService {
         pendingReview: enquiriesPendingReview,
         underProcessing: enquiriesUnderProcessing,
         approvedThisWeek: enquiriesApprovedThisWeek,
-        totalLogged: regEnquiries.length + subRequests.length,
+        totalLogged: enquiries.length,
       },
       pendingReviewRequestsCount:
         distributorApprovalQueue.length +
-        orgs.filter((o) => o.status === OrganizationStatus.PENDING).length,
+        pendingWorkspaces.length,
     };
 
     return {
@@ -632,13 +652,49 @@ export class SuperAdminService {
     return { id: updated.id, hasAiMode: updated.hasAiMode, aiSeatsLimit: updated.aiSeatsLimit };
   }
 
-  async getPendingApprovals() {
-    const enquiries = await this.prisma.registrationEnquiry.findMany({
+  private async pendingCandidateOrganizations() {
+    const organizations = await this.prisma.organization.findMany({
+      where: { status: OrganizationStatus.PENDING },
+      select: {
+        id: true, name: true, planType: true, district: true, state: true, createdAt: true,
+        constituencyName: true, electionType: true, distributorId: true,
+        distributor: { select: { companyName: true, contactName: true, phone: true, email: true } },
+        users: {
+          where: { role: Role.CANDIDATE_ADMIN },
+          select: { name: true, phone: true, email: true },
+          orderBy: { createdAt: "asc" }, take: 1,
+        },
+      },
       orderBy: { createdAt: "desc" },
-      take: 30,
     });
+    return organizations.map(org => ({
+      id: org.id,
+      name: org.users[0]?.name || org.name,
+      phone: org.users[0]?.phone ?? "",
+      email: org.users[0]?.email ?? "",
+      constituency: [org.constituencyName, org.district, org.state].filter(Boolean).join(", "),
+      electionType: formatElectionLabel(org.electionType),
+      party: "",
+      source: "Distributor Onboarding",
+      distributorId: org.distributorId,
+      distributorName: org.distributor?.companyName || org.distributor?.contactName || "—",
+      distributorContact: org.distributor?.contactName,
+      distributorPhone: org.distributor?.phone,
+      distributorEmail: org.distributor?.email,
+      plan: org.planType.replace(/_/g, " "),
+      planType: org.planType,
+      submittedAt: org.createdAt.toISOString(),
+      status: "Pending" as const,
+      priority: "High" as const,
+    }));
+  }
 
-    return enquiries.map((e) => ({
+  async getPendingApprovals() {
+    const [enquiries, candidates] = await Promise.all([
+      this.prisma.registrationEnquiry.findMany({ orderBy: { createdAt: "desc" }, take: 30 }),
+      this.pendingCandidateOrganizations(),
+    ]);
+    const registrations = enquiries.map((e) => ({
       id: e.id,
       entityName: `${e.candidateName} (${e.constituencyName})`,
       type: "KYC Clearance",
@@ -652,6 +708,63 @@ export class SuperAdminService {
             : "Actionable",
       timestamp: e.createdAt.toISOString().slice(0, 16).replace("T", " "),
     }));
+    return [
+      ...candidates.map(item => ({
+        ...item,
+        entityName: item.name,
+        type: item.source,
+        submittedBy: item.distributorName,
+        locus: item.constituency + " • " + item.plan,
+        status: "Actionable",
+        timestamp: item.submittedAt.slice(0, 16).replace("T", " "),
+      })),
+      ...registrations,
+    ].sort((a, b) => b.timestamp.localeCompare(a.timestamp));
+  }
+
+  private async reviewCandidateOrganization(actorUserId: string, id: string, approve: boolean) {
+    const org = await this.prisma.organization.findUnique({
+      where: { id },
+      select: { id: true, status: true, distributorId: true },
+    });
+    if (!org) throw new NotFoundException("Candidate request not found.");
+    if (org.status !== OrganizationStatus.PENDING) {
+      throw new ConflictException("This candidate request has already been reviewed.");
+    }
+    const status = approve ? OrganizationStatus.ACTIVE : OrganizationStatus.SUSPENDED;
+    const userStatus = approve ? UserStatus.ACTIVE : UserStatus.INACTIVE;
+    const transactionStatus = approve ? TransactionStatus.COMPLETED : TransactionStatus.FAILED;
+
+    await this.prisma.$transaction(async tx => {
+      // Claim the pending row before any user or ledger writes, even when two admins review it.
+      const claimed = await tx.organization.updateMany({
+        where: { id, status: OrganizationStatus.PENDING, distributorId: org.distributorId },
+        data: { status },
+      });
+      if (claimed.count !== 1) throw new ConflictException("This request has changed. Please refresh.");
+
+      const admin = await tx.user.updateMany({
+        where: { organizationId: id, role: Role.CANDIDATE_ADMIN, status: UserStatus.PENDING_APPROVAL },
+        data: { status: userStatus },
+      });
+      if (admin.count !== 1) throw new ConflictException("Expected one pending candidate administrator.");
+
+      const transactions = await tx.distributorTransaction.updateMany({
+        where: { organizationId: id, distributorId: org.distributorId ?? undefined, status: TransactionStatus.PENDING },
+        data: { status: transactionStatus, settledAt: approve ? new Date() : null },
+      });
+      await tx.auditLog.create({
+        data: {
+          userId: actorUserId, organizationId: id, resource: "Organization", resourceId: id,
+          action: approve ? "DISTRIBUTOR_CANDIDATE_APPROVED" : candidateDeclinedAction,
+          diff: JSON.stringify({ previous: org.status, status, userStatus, transactionStatus,
+            distributorId: org.distributorId, transactions: transactions.count }),
+        },
+      });
+    }, { maxWait: 5000, timeout: 15000 });
+
+    await this.redis?.del("superadmin:dashboard:overview");
+    return { id, status, userStatus, transactionStatus };
   }
 
   async handlePendingApproval(
@@ -659,11 +772,13 @@ export class SuperAdminService {
     id: string,
     action: "approve" | "reject" | "verify",
   ) {
-    const enquiry = await this.prisma.registrationEnquiry.findUnique({
-      where: { id },
-    });
+    if (typeof id !== "string" || !id.trim() || !["approve", "reject", "verify"].includes(action)) {
+      throw new BadRequestException("A request ID and valid review action are required.");
+    }
+    const enquiry = await this.prisma.registrationEnquiry.findUnique({ where: { id } });
     if (!enquiry) {
-      throw new NotFoundException(`Approval item '${id}' not found.`);
+      if (action === "verify") throw new BadRequestException("Explicitly approve or decline candidate requests.");
+      return this.reviewCandidateOrganization(actorUserId, id, action === "approve");
     }
 
     const nextStatus =
@@ -685,6 +800,7 @@ export class SuperAdminService {
     search?: string;
   }) {
     const orgs = await this.prisma.organization.findMany({
+      where: reviewedCandidate,
       include: {
         distributor: { select: { id: true, companyName: true } },
         users: {
@@ -1015,7 +1131,7 @@ export class SuperAdminService {
     const { org: updated, creds: backfilledCreds } = await this.prisma.$transaction(async (tx) => {
       let creds: { email: string; phone: string; tempPassword: string } | null = null;
       const org = await tx.organization.update({
-        where: { id },
+        where: { id, ...reviewedCandidate },
         data: {
           name,
           slug: requestedSlug,
@@ -1146,8 +1262,11 @@ export class SuperAdminService {
       throw new BadRequestException(`Invalid organization status '${status}'.`);
     }
 
+    if (norm === OrganizationStatus.PENDING) {
+      throw new BadRequestException("Use Candidate Requests to review new candidates.");
+    }
     const updated = await this.prisma.organization.update({
-      where: { id },
+      where: { id, ...reviewedCandidate },
       data: { status: norm },
     });
 
@@ -1167,6 +1286,7 @@ export class SuperAdminService {
   }) {
     const [orgs, profileRows] = await Promise.all([
       this.prisma.organization.findMany({
+        where: reviewedCandidate,
         include: {
           distributor: { select: { companyName: true } },
           users: {
@@ -1215,9 +1335,7 @@ export class SuperAdminService {
             ? "Active"
             : org.status === OrganizationStatus.SUSPENDED
               ? "Suspended"
-              : org.status === OrganizationStatus.PENDING
-                ? "Pending"
-                : "Inactive";
+              : "Inactive";
 
         return {
           id: org.id,
@@ -1959,7 +2077,7 @@ export class SuperAdminService {
   }
 
   async toggleCandidateStatus(actorUserId: string, orgId: string) {
-    const org = await this.prisma.organization.findUnique({ where: { id: orgId } });
+    const org = await this.prisma.organization.findUnique({ where: { id: orgId, ...reviewedCandidate } });
     if (!org) throw new NotFoundException(`Candidate workspace '${orgId}' not found.`);
 
     const next =
@@ -1968,7 +2086,7 @@ export class SuperAdminService {
         : OrganizationStatus.ACTIVE;
 
     await this.prisma.organization.update({
-      where: { id: orgId },
+      where: { id: orgId, ...reviewedCandidate },
       data: { status: next },
     });
 
@@ -1984,11 +2102,12 @@ export class SuperAdminService {
   }
 
   async getCandidateRequests() {
-    const enquiries = await this.prisma.registrationEnquiry.findMany({
-      orderBy: { createdAt: "desc" },
-    });
+    const [enquiries, candidates] = await Promise.all([
+      this.prisma.registrationEnquiry.findMany({ orderBy: { createdAt: "desc" } }),
+      this.pendingCandidateOrganizations(),
+    ]);
 
-    return enquiries.map((e) => ({
+    const registrations = enquiries.map((e) => ({
       id: e.id,
       name: e.candidateName || e.fullName,
       phone: e.mobile,
@@ -2006,13 +2125,15 @@ export class SuperAdminService {
             : "Pending",
       priority: "High",
     }));
+    return [...candidates, ...registrations];
   }
 
   async handleCandidateRequest(
     actorUserId: string,
     id: string,
-    action: "approve" | "decline",
+    action: "approve" | "decline" | "reject",
   ) {
+    if (!["approve", "decline", "reject"].includes(action)) throw new BadRequestException("Invalid candidate review decision.");
     return this.handlePendingApproval(
       actorUserId,
       id,

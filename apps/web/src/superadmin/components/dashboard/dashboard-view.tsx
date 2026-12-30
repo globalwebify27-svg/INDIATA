@@ -47,6 +47,7 @@ export interface DashboardViewProps {
   pricingVisible: boolean;
   onTogglePricingVisibility: (visible: boolean) => void;
   onNavigate: (key: NavKey) => void;
+  onReviewed?: () => Promise<void>;
   onOpenAddCandidate: () => void;
   onOpenCandidateProfile?: (candidate: CandidateRecord) => void;
 }
@@ -71,7 +72,7 @@ interface CommandOverviewCandidate {
 
 interface CommandOverviewEnquiry {
   id: string;
-  source: "SUBSCRIPTION" | "REGISTRATION";
+  source: "SUBSCRIPTION" | "REGISTRATION" | "DISTRIBUTOR";
   referenceId: string;
   candidateName: string;
   constituency: string;
@@ -285,6 +286,7 @@ export function DashboardView({
   enquiries,
   audits,
   onNavigate,
+  onReviewed,
   onOpenAddCandidate,
   onOpenCandidateProfile,
 }: DashboardViewProps) {
@@ -577,7 +579,9 @@ export function DashboardView({
             }),
           });
         } else {
-          await superAdminApi.handlePendingApproval(enq.id, decision);
+          const review = await superAdminApi.handlePendingApproval(enq.id, decision);
+          if (!review.success) throw new Error("Unable to confirm approval decision.");
+          await onReviewed?.();
         }
       }
       toast(

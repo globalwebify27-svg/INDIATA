@@ -141,6 +141,13 @@ export interface EnquiryRecord {
 }
 
 export interface CandidateRequestItem {
+  distributorId?: string | null;
+  distributorName?: string;
+  distributorContact?: string;
+  distributorPhone?: string;
+  distributorEmail?: string;
+  plan?: string;
+  planType?: string;
   id: string;
   name: string;
   phone: string;

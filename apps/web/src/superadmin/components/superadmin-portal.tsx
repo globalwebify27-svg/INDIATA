@@ -327,6 +327,7 @@ export function SuperAdminPortal() {
       {/* 1. Dashboard Overview */}
       {activeNav === "dashboard" && (
         <DashboardView
+          onReviewed={refreshData}
           candidates={candidates}
           distributors={distributors}
           enquiries={enquiries}
@@ -374,6 +375,7 @@ export function SuperAdminPortal() {
       {/* 4. Candidate Requests & Enquiries */}
       {(activeNav === "candidate-requests" || activeNav === "enquiries") && (
         <CandidateRequestsView
+          onReviewed={refreshData}
           initialTab={activeNav === "enquiries" ? "enquiries" : "leads"}
         />
       )}
