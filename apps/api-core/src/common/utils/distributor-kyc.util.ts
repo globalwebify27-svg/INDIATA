@@ -63,6 +63,7 @@ export function hasValidKycDocumentSignature(buffer: Buffer, mimetype: string): 
     buffer.subarray(0, 4).toString("ascii") === "%PDF";
 
   if (mimetype === "image/jpeg" || mimetype === "image/jpg") return isJpeg;
+  if (mimetype === "image/webp") return buffer.toString("ascii", 0, 4) === "RIFF" && buffer.toString("ascii", 8, 12) === "WEBP";
   if (mimetype === "image/png") return isPng;
   if (mimetype === "application/pdf") return isPdf;
   return false;
@@ -77,7 +78,7 @@ export interface UploadedKycFilePayload {
 
 export async function validateAndSaveKycFile(file: UploadedKycFilePayload | undefined, owner: string) {
   if (!file || file.size > MAX_KYC_FILE_BYTES || !hasValidKycDocumentSignature(file.buffer, file.mimetype)) {
-    throw new BadRequestException("Choose a JPG, PNG, or PDF document under 5 MB.");
+    throw new BadRequestException("Choose a JPG, PNG, WebP, or PDF document under 5 MB.");
   }
   const stored = await new StorageService().upload(file, `distributors/${owner}/kyc`);
   return { fileKey: stored.key, fileName: file.originalname, mimeType: stored.mimeType };
@@ -87,7 +88,7 @@ export async function validateAndSaveKycFile(file: UploadedKycFilePayload | unde
 export function resolvePrivateKycFilePath(value: string | null | undefined, owner: string): string | null {
   if (!value || !/^[\w-]+$/.test(owner) || !value.startsWith(owner + "/")) return null;
   const name = value.slice(owner.length + 1);
-  if (!/^[\w-]+\.(pdf|jpg|jpeg|png)$/i.test(name)) return null;
+  if (!/^[\w-]+\.(pdf|jpg|jpeg|png|webp)$/i.test(name)) return null;
   const path = join(PRIVATE_KYC_ROOT, owner, name);
   return existsSync(path) ? path : null;
 }
@@ -95,7 +96,7 @@ export function resolvePrivateKycFilePath(value: string | null | undefined, owne
 async function promoteStagedKycFile(storage: StorageService, value: string, distributorId: string) {
   const legacy = resolvePrivateKycFilePath(value, "staging");
   const buffer = legacy ? await readFile(legacy) : await storage.privateContent("distributors/staging/kyc", value);
-  const mimetype = value.endsWith(".pdf") ? "application/pdf" : value.endsWith(".png") ? "image/png" : "image/jpeg";
+  const mimetype = value.endsWith(".webp") ? "image/webp" : value.endsWith(".pdf") ? "application/pdf" : value.endsWith(".png") ? "image/png" : "image/jpeg";
   const stored = await storage.upload({ buffer, mimetype, originalname: basename(value), size: buffer.length }, `distributors/${distributorId}/kyc`);
   return stored.key;
 }

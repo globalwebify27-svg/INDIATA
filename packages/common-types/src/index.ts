@@ -48,3 +48,5 @@ export * from "./household";
 
 export * from "./validation/asset.schema";
 export * from "./languages";
+
+export * from "./validation/geography.schema";

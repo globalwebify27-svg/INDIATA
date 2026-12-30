@@ -1,6 +1,7 @@
 import { Test, TestingModule } from "@nestjs/testing";
 import { NotFoundException, BadRequestException } from "@nestjs/common";
 import { DistributorService } from "./distributor.service";
+import { Prisma } from "@prisma/client";
 import { PrismaService } from "../../prisma/prisma.service";
 import {
   AuthenticatedUser,
@@ -42,7 +43,7 @@ describe("DistributorService", () => {
 
   beforeEach(async () => {
     prisma = {
-      $transaction: jest.fn((operation) => operation(prisma)),
+      $transaction: jest.fn((operation) => Array.isArray(operation) ? Promise.all(operation) : operation(prisma)),
       distributor: {
         findFirst: jest.fn().mockResolvedValue(mockDistributor),
         findUnique: jest.fn().mockResolvedValue(mockDistributor),
@@ -158,7 +159,7 @@ describe("DistributorService", () => {
         findUnique: jest.fn().mockResolvedValue(null),
       },
       portalProfileSettings: {
-        upsert: jest.fn().mockResolvedValue({ id: "pps-new" }),
+        create: jest.fn().mockResolvedValue({ id: "pps-new" }),
       },
       registrationEnquiry: {
         count: jest.fn().mockResolvedValue(1),
@@ -332,11 +333,27 @@ describe("DistributorService", () => {
       expect(res.success).toBe(true);
       expect(res.candidate.candidateName).toBe("Pooja Gaikwad");
       expect(res.candidate.commissionEarned).toBe(30000); // 20% of 150,000
-      expect(prisma.organization.create).toHaveBeenCalled();
+      expect(prisma.organization.create).toHaveBeenCalledWith(expect.objectContaining({
+        data: expect.objectContaining({ state: "Maharashtra", district: "Pune", constituencyName: "Kasba Peth" }),
+      }));
       expect(prisma.distributorTransaction.create).toHaveBeenCalled();
     });
 
+    it("uses the submitted state for candidates outside Maharashtra", async () => {
+      await service.onboardCandidate(mockDistributor.id, {
+        candidateName: "Test Candidate", mobile: "+919822055665", partyName: "Independent",
+        electionType: "Vidhan Sabha", constituencyName: "Lucknow Central",
+        state: "Uttar Pradesh", district: "Lucknow", planType: CommissionPlanType.ELECTION_MODULE,
+        grossAmount: 150000,
+      });
+      expect(prisma.organization.create).toHaveBeenCalledWith(expect.objectContaining({
+        data: expect.objectContaining({ state: "Uttar Pradesh", district: "Lucknow" }),
+      }));
+    });
+
     it("persists whiteLabel branding, social links, support number, and image assets into portalProfileSettings", async () => {
+      prisma.roleDefinition.findUnique.mockResolvedValueOnce({ id: "candidate-role" });
+      prisma.portal.findUnique.mockResolvedValueOnce({ id: "candidate-portal" });
       await service.onboardCandidate(mockDistributor.id, {
         candidateName: "Pooja Gaikwad",
         mobile: "+919822055665",
@@ -361,9 +378,27 @@ describe("DistributorService", () => {
         },
       });
 
-      expect(prisma.portalProfileSettings.upsert).toHaveBeenCalledTimes(1);
-      const callArg = prisma.portalProfileSettings.upsert.mock.calls[0][0];
-      const savedSettings = JSON.parse(callArg.create.settingsJson);
+      expect(prisma.portalProfileSettings.create).toHaveBeenCalledTimes(1);
+      const callArg = prisma.portalProfileSettings.create.mock.calls[0][0];
+      const organizationId = prisma.organization.create.mock.calls[0][0].data.id;
+      expect(organizationId).toEqual(expect.any(String));
+      expect(callArg.data.organizationId).toBe(organizationId);
+      expect(prisma.user.create.mock.calls[0][0].data).toMatchObject({
+        organizationId,
+        userRoles: { create: { roleId: "candidate-role" } },
+        portalAssignments: { create: { portalId: "candidate-portal", isDefault: true } },
+      });
+      expect(prisma.distributorTransaction.create.mock.calls[0][0].data).toMatchObject({
+        distributorId: mockDistributor.id, organizationId, commissionAmount: 30000,
+      });
+      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+      expect(prisma.$transaction.mock.calls[0][0]).toEqual([
+        prisma.organization.create.mock.results[0].value,
+        prisma.user.create.mock.results[0].value,
+        prisma.distributorTransaction.create.mock.results[0].value,
+        prisma.portalProfileSettings.create.mock.results[0].value,
+      ]);
+      const savedSettings = JSON.parse(callArg.data.settingsJson);
       expect(savedSettings.facebookUrl).toBe("https://facebook.com/pooja");
       expect(savedSettings.instagramUrl).toBe("https://instagram.com/pooja");
       expect(savedSettings.supportHelplinePhone).toBe("+91 98765 43210");
@@ -377,6 +412,30 @@ describe("DistributorService", () => {
         whatsappSplashUrl: "/uploads/branding/dist-001/wa.png",
         printerSplashBwUrl: "/uploads/branding/dist-001/bw.png",
       });
+    });
+
+    it.each([
+      ["P2028", 503, "timed out"],
+      ["P2024", 503, "timed out"],
+      ["P2002", 409, "already exists"],
+    ] as const)("handles %s without retrying candidate or ledger writes", async (code, status, message) => {
+      prisma.$transaction.mockRejectedValueOnce(
+        new Prisma.PrismaClientKnownRequestError("Internal Prisma path and transaction ID", {
+          code, clientVersion: "5.22.0",
+        }),
+      );
+      await expect(service.onboardCandidate(mockDistributor.id, {
+        candidateName: "Test Candidate",
+        mobile: "+919822055665",
+        partyName: "Independent",
+        electionType: "Vidhan Sabha",
+        constituencyName: "Kasba Peth",
+        district: "Pune",
+        planType: CommissionPlanType.ELECTION_MODULE,
+        grossAmount: 150000,
+        whiteLabel: { appTitle: "Campaign", pdfExcelImport: false, allowImage: false, buildApk: false },
+      })).rejects.toMatchObject({ status, message: expect.stringContaining(message) });
+      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
     });
 
     it("rejects an already registered phone before provisioning a candidate", async () => {

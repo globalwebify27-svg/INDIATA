@@ -1,5 +1,6 @@
 "use client";
 
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { useUiText } from "@/context/app-language";
 import React, { useState, useMemo } from "react";
 import {
@@ -56,6 +57,7 @@ export function OrganizationDirectory({
 
   // Search, Filters & Sorting
   const [searchTerm, setSearchTerm] = useState("");
+  const delayedSearchTerm = useDebouncedValue(searchTerm, 300);
   const [selectedStatus, setSelectedStatus] = useState<string>("ALL");
   const [selectedType, setSelectedType] = useState<string>("ALL");
   const [sortBy, setSortBy] = useState<SortField>("createdAt");
@@ -101,7 +103,7 @@ export function OrganizationDirectory({
   const filteredOrganizations = useMemo(() => {
     return organizations
       .filter((org) => {
-        const query = searchTerm.toLowerCase();
+        const query = delayedSearchTerm.toLowerCase();
         const matchesSearch =
           org.name.toLowerCase().includes(query) ||
           org.slug.toLowerCase().includes(query) ||
@@ -130,7 +132,7 @@ export function OrganizationDirectory({
         }
         return sortAsc ? comp : -comp;
       });
-  }, [organizations, searchTerm, selectedStatus, selectedType, sortBy, sortAsc]);
+  }, [organizations, delayedSearchTerm, selectedStatus, selectedType, sortBy, sortAsc]);
 
   // Pagination slice
   const totalRecords = filteredOrganizations.length;

@@ -1,3 +1,4 @@
+import { GeographyModule } from "./modules/geography/geography.module";
 import { StorageModule } from "./modules/storage/storage.module";
 import { Module, NestModule, MiddlewareConsumer } from "@nestjs/common";
 import { APP_GUARD, APP_INTERCEPTOR, APP_FILTER } from "@nestjs/core";
@@ -42,6 +43,7 @@ import { RequestIdMiddleware } from "./common/middleware/request-id.middleware";
 
 @Module({
   imports: [
+    GeographyModule,
     StorageModule,
     PrismaModule,
     RedisModule,

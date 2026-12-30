@@ -258,8 +258,8 @@ export default function DistributorRegisterPage() {
       setError(ui("Selected file exceeds the 5 MB maximum upload limit."));
       return;
     }
-    if (!["image/jpeg", "image/jpg", "image/png", "application/pdf"].includes(file.type)) {
-      setError(ui("Only JPG, PNG, or PDF files are accepted."));
+    if (!["image/jpeg", "image/jpg", "image/png", "image/webp", "application/pdf"].includes(file.type)) {
+      setError(ui("Only JPG, PNG, WebP, or PDF files are accepted."));
       return;
     }
 
@@ -326,7 +326,7 @@ export default function DistributorRegisterPage() {
       return;
     }
     if (!aadhaarFront || !aadhaarBack) {
-      setError(ui("Both Aadhaar Front and Back documents (JPG/PNG/PDF, max 5 MB) are mandatory."));
+      setError(ui("Both Aadhaar Front and Back documents (JPG/PNG/WebP/PDF, max 5 MB) are mandatory."));
       return;
     }
     const cleanPan = panNumber.trim().toUpperCase();
@@ -886,8 +886,8 @@ export default function DistributorRegisterPage() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {[
-                    { key: "aadhaarFront" as const, label: "Aadhaar Front (JPG/PNG/PDF, max 5 MB) *", value: aadhaarFront },
-                    { key: "aadhaarBack" as const, label: "Aadhaar Back (JPG/PNG/PDF, max 5 MB) *", value: aadhaarBack },
+                    { key: "aadhaarFront" as const, label: "Aadhaar Front (JPG/PNG/WebP/PDF, max 5 MB) *", value: aadhaarFront },
+                    { key: "aadhaarBack" as const, label: "Aadhaar Back (JPG/PNG/WebP/PDF, max 5 MB) *", value: aadhaarBack },
                   ].map((slot) => (
                     <label
                       key={slot.key}
@@ -904,7 +904,7 @@ export default function DistributorRegisterPage() {
                       </span>
                       <input
                         type="file"
-                        accept=".jpg,.jpeg,.png,.pdf"
+                        accept=".jpg,.jpeg,.png,.webp,.pdf"
                         className="hidden"
                         onChange={(e) => handleKycUpload(slot.key, e.target.files?.[0])}
                       />
@@ -940,11 +940,11 @@ export default function DistributorRegisterPage() {
                         ? ui("Uploading PAN...")
                         : panCard
                         ? `Uploaded: ${panCard.fileName}`
-                        : ui("Upload Scanned PAN (JPG/PNG/PDF) *")}
+                        : ui("Upload Scanned PAN (JPG/PNG/WebP/PDF) *")}
                     </span>
                     <input
                       type="file"
-                      accept=".jpg,.jpeg,.png,.pdf"
+                      accept=".jpg,.jpeg,.png,.webp,.pdf"
                       className="hidden"
                       onChange={(e) => handleKycUpload("panCard", e.target.files?.[0])}
                     />
@@ -1029,11 +1029,11 @@ export default function DistributorRegisterPage() {
                             ? ui("Uploading...")
                             : cancelledCheque
                             ? `Uploaded: ${cancelledCheque.fileName}`
-                            : ui("Upload Optional Cancelled Cheque / Passbook (JPG/PNG/PDF, max 5 MB)")}
+                            : ui("Upload Optional Cancelled Cheque / Passbook (JPG/PNG/WebP/PDF, max 5 MB)")}
                         </span>
                         <input
                           type="file"
-                          accept=".jpg,.jpeg,.png,.pdf"
+                          accept=".jpg,.jpeg,.png,.webp,.pdf"
                           className="hidden"
                           onChange={(e) => handleKycUpload("cancelledCheque", e.target.files?.[0])}
                         />

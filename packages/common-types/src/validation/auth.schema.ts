@@ -66,6 +66,7 @@ export const KaryakartaActivationDtoSchema = z.object({
 export type KaryakartaActivationDto = z.infer<typeof KaryakartaActivationDtoSchema>;
 
 export const RegisterEnquiryDtoSchema = z.object({
+  geoNodeId: z.string().trim().min(1).max(36).optional(),
   fullName: z.string().min(2, "Full name must be at least 2 characters").max(150),
   mobile: z.string().min(10, "Mobile number must be at least 10 digits").max(15),
   email: z.string().email("Invalid email address").optional().or(z.literal("")),

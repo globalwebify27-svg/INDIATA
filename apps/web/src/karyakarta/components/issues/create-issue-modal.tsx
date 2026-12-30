@@ -1,5 +1,6 @@
 "use client";
 
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { useUiText } from "@/context/app-language";
 import { apiFetch } from "@/lib/api-client";
 import { mapDbVoterToRecord } from "../../utils/map-db-voter";
@@ -61,6 +62,7 @@ export function CreateIssueModal({
 
   // Voter Search & Association State
   const [searchQuery, setSearchQuery] = useState("");
+  const delayedSearchQuery = useDebouncedValue(searchQuery, 350);
   const [isSearching, setIsSearching] = useState(false);
   const [searchResults, setSearchResults] = useState<VoterSearchResult[]>([]);
   const [hasSearched, setHasSearched] = useState(false);
@@ -128,11 +130,11 @@ export function CreateIssueModal({
   }, [isOpen, initialVoterId, initialBooth, initialVoterName, initialPhone, user?.id, user?.organizationId]);
 
   useEffect(() => {
-    const query = searchQuery.trim();
+    const query = delayedSearchQuery.trim();
     setSearchResults([]);
     setHasSearched(false);
     setSearchFailed(false);
-    if (!isOpen || selectedVoter || !query || !assignedBooths.length) {
+    if (!isOpen || selectedVoter || delayedSearchQuery !== searchQuery || !query || !assignedBooths.length) {
       setIsSearching(false);
       return;
     }
@@ -157,7 +159,7 @@ export function CreateIssueModal({
       if (!signal.aborted) setIsSearching(false);
     });
     return () => controller.abort();
-  }, [isOpen, searchQuery, selectedVoter, assignedBooths, user?.organizationId]);
+  }, [isOpen, searchQuery, delayedSearchQuery, selectedVoter, assignedBooths, user?.organizationId]);
 
   if (!isOpen) return null;
 

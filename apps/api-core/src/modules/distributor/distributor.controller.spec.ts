@@ -1,3 +1,4 @@
+import sharp from "sharp";
 jest.mock("../../config/env.config", () => ({
   env: { NODE_ENV: "test", CLOUDINARY_FOLDER_PREFIX: "rajtantra", STORAGE_PROVIDER: "local", STORAGE_MAX_FILE_SIZE_MB: 10 },
 }));
@@ -206,7 +207,7 @@ describe("DistributorController", () => {
     });
 
     it("stores valid PNG branding image under distributor directory", async () => {
-      const pngBuffer = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+      const pngBuffer = await sharp({ create: { width: 8, height: 8, channels: 3, background: "white" } }).png().toBuffer();
       const res = await controller.uploadBrandingAsset(mockUser, {
         originalname: "splash.png",
         mimetype: "image/png",
@@ -215,7 +216,7 @@ describe("DistributorController", () => {
       });
 
       expect(res.fileName).toBe("splash.png");
-      expect(res.url).toMatch(/^\/uploads\/rajtantra\/test\/distributors\/dist-001\/branding\/.+\.png$/);
+      expect(res.url).toMatch(/^\/uploads\/rajtantra\/test\/distributors\/dist-001\/branding\/.+\.webp$/);
 
       const { unlinkSync, existsSync } = await import("fs");
       const { join } = await import("path");

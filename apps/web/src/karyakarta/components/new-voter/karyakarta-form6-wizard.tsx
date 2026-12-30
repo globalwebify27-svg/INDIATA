@@ -224,17 +224,17 @@ export function KaryakartaForm6Wizard({
     }
 
     const isPhoto = slot === "photo";
-    if (isPhoto && !["image/jpeg", "image/jpg", "image/png"].includes(file.type)) {
-      setErrorMsg("Passport-size photograph must be a JPG or PNG image.");
+    if (isPhoto && !["image/jpeg", "image/jpg", "image/png", "image/webp"].includes(file.type)) {
+      setErrorMsg("Passport-size photograph must be a JPG, PNG or WebP image.");
       return;
     }
     if (
       !isPhoto &&
-      !["image/jpeg", "image/jpg", "image/png", "application/pdf"].includes(
+      !["image/jpeg", "image/jpg", "image/png", "image/webp", "application/pdf"].includes(
         file.type
       )
     ) {
-      setErrorMsg("Proof documents must be JPG, PNG, or PDF files.");
+      setErrorMsg("Proof documents must be JPG, PNG, WebP, or PDF files.");
       return;
     }
 
@@ -1151,7 +1151,7 @@ export function KaryakartaForm6Wizard({
                     {ui("1. Passport-Size Photograph *")}
                   </span>
                   <span className="text-[11px] text-slate-500">
-                    {ui("4.5 cm × 3.5 cm color photo (JPG/PNG, max 5 MB)")}
+                    {ui("4.5 cm × 3.5 cm color photo (JPG/PNG/WebP, max 5 MB)")}
                   </span>
                 </div>
                 {form.photoFileName && (
@@ -1217,7 +1217,7 @@ export function KaryakartaForm6Wizard({
                 )}
                 <input
                   type="file"
-                  accept="image/png,image/jpeg,image/jpg"
+                  accept="image/png,image/jpeg,image/jpg,image/webp"
                   onChange={(e) =>
                     void handleFileSelect(e.target.files?.[0], "photo")
                   }
@@ -1281,7 +1281,7 @@ export function KaryakartaForm6Wizard({
                       {uploadingSlot === "ageProof"
                         ? ui("Uploading Age Proof...")
                         : form.ageProofFileName ||
-                          ui("Drag & drop or browse Age Proof (JPG, PNG, PDF • max 5 MB)")}
+                          ui("Drag & drop or browse Age Proof (JPG, PNG, WebP, PDF • max 5 MB)")}
                     </div>
                     <div className="text-[10px] text-slate-400">
                       {ui("Selected Type:")} {form.ageProofType}
@@ -1308,7 +1308,7 @@ export function KaryakartaForm6Wizard({
                 )}
                 <input
                   type="file"
-                  accept="image/png,image/jpeg,image/jpg,.pdf"
+                  accept="image/png,image/jpeg,image/jpg,image/webp,.pdf"
                   onChange={(e) =>
                     void handleFileSelect(e.target.files?.[0], "ageProof")
                   }
@@ -1385,7 +1385,7 @@ export function KaryakartaForm6Wizard({
                       {uploadingSlot === "addressProof"
                         ? ui("Uploading Address Proof...")
                         : form.addressProofFileName ||
-                          ui("Drag & drop or browse Address Proof (JPG, PNG, PDF • max 5 MB)")}
+                          ui("Drag & drop or browse Address Proof (JPG, PNG, WebP, PDF • max 5 MB)")}
                     </div>
                     <div className="text-[10px] text-slate-400">
                       {ui("Selected Type:")} {form.addressProofType}
@@ -1412,7 +1412,7 @@ export function KaryakartaForm6Wizard({
                 )}
                 <input
                   type="file"
-                  accept="image/png,image/jpeg,image/jpg,.pdf"
+                  accept="image/png,image/jpeg,image/jpg,image/webp,.pdf"
                   onChange={(e) =>
                     void handleFileSelect(e.target.files?.[0], "addressProof")
                   }

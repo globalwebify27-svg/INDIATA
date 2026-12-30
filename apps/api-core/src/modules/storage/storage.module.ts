@@ -13,9 +13,9 @@ class StorageController {
   @Post("upload")
   @Roles(UserRole.CANDIDATE_ADMIN, UserRole.SUPER_ADMIN)
   @UseInterceptors(FileInterceptor("file", { limits: { fileSize: uploadLimit, files: 1 } }))
-  async upload(@TenantId() org: string, @Body("folder") folder: string, @UploadedFile() file?: MultipartFile) {
+  async upload(@TenantId() org: string, @Body("folder") folder: string, @UploadedFile() file?: MultipartFile, @Body("preserveFormat") preserveFormat?: string) {
     if (!org || !["voters", "branding", "symbols"].includes(folder)) throw new BadRequestException("Select an organization and upload folder.");
-    return this.storage.upload(file, `orgs/${org}/${folder}`);
+    return this.storage.upload(file, `orgs/${org}/${folder}`, { preserveFormat: preserveFormat === "true" });
   }
 }
 @Global()

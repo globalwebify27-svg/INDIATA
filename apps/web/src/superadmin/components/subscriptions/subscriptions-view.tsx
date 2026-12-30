@@ -1,5 +1,6 @@
 "use client";
 
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { useUiText } from "@/context/app-language";
 import React, { useState, useEffect, useCallback } from "react";
 import {
@@ -74,6 +75,7 @@ export function SubscriptionsView() {
   const [licenses, setLicenses] = useState<LicenseRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
+  const delayedSearchTerm = useDebouncedValue(searchTerm, 300);
   const [showGenModal, setShowGenModal] = useState(false);
   const [newCandidateName, setNewCandidateName] = useState("");
   const [newPlanName, setNewPlanName] = useState("Vidhan Sabha Enterprise (12M)");
@@ -441,9 +443,9 @@ export function SubscriptionsView() {
     }
   };
 
-  const filteredRequests = subRequests.filter((r) => {
+  const filteredRequests = React.useMemo(() => subRequests.filter((r) => {
     const matchesStatus = statusFilter === "ALL" || r.status === statusFilter;
-    const q = searchTerm.toLowerCase().trim();
+    const q = delayedSearchTerm.toLowerCase().trim();
     const matchesQuery =
       !q ||
       r.referenceId.toLowerCase().includes(q) ||
@@ -454,14 +456,14 @@ export function SubscriptionsView() {
       r.planName.toLowerCase().includes(q) ||
       (r.distributorName || "").toLowerCase().includes(q);
     return matchesStatus && matchesQuery;
-  });
+  }), [subRequests, delayedSearchTerm, statusFilter]);
 
-  const filteredLicenses = licenses.filter(
+  const filteredLicenses = React.useMemo(() => licenses.filter(
     (l) =>
-      l.candidateName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      l.licenseKey.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      l.planName.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+      l.candidateName.toLowerCase().includes(delayedSearchTerm.toLowerCase()) ||
+      l.licenseKey.toLowerCase().includes(delayedSearchTerm.toLowerCase()) ||
+      l.planName.toLowerCase().includes(delayedSearchTerm.toLowerCase())
+  ), [licenses, delayedSearchTerm]);
 
   const pendingReqCount = subRequests.filter((r) => r.status === "PENDING").length;
 

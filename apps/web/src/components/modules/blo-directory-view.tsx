@@ -1,5 +1,6 @@
 "use client";
 
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import React, { useState } from "react";
 import { Search, Phone, Plus, X } from "lucide-react";
 import { useToast } from "@/context/toast-context";
@@ -131,6 +132,7 @@ export function BloDirectoryView() {
   const { showToast } = useToast();
   const [blos, setBlos] = useState<BloOfficer[]>(SEED_BLOS);
   const [searchTerm, setSearchTerm] = useState("");
+  const delayedSearchTerm = useDebouncedValue(searchTerm, 300);
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [showModal, setShowModal] = useState(false);
 
@@ -151,17 +153,17 @@ export function BloDirectoryView() {
     }
   };
 
-  const filteredBlos = blos.filter((blo) => {
+  const filteredBlos = React.useMemo(() => blos.filter((blo) => {
     const matchesSearch =
-      blo.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      blo.phone.includes(searchTerm) ||
-      blo.boothNumber.toString().includes(searchTerm) ||
-      blo.pollingStation.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      blo.department.toLowerCase().includes(searchTerm.toLowerCase());
+      blo.name.toLowerCase().includes(delayedSearchTerm.toLowerCase()) ||
+      blo.phone.includes(delayedSearchTerm) ||
+      blo.boothNumber.toString().includes(delayedSearchTerm) ||
+      blo.pollingStation.toLowerCase().includes(delayedSearchTerm.toLowerCase()) ||
+      blo.department.toLowerCase().includes(delayedSearchTerm.toLowerCase());
 
     const matchesStatus = statusFilter === "ALL" || blo.status === statusFilter;
     return matchesSearch && matchesStatus;
-  });
+  }), [blos, delayedSearchTerm, statusFilter]);
 
   const handleRegisterBlo = (e: React.FormEvent) => {
     e.preventDefault();

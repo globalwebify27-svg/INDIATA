@@ -1,5 +1,6 @@
 "use client";
 
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { useUiText } from "@/context/app-language";
 import React, { useState, useMemo, useEffect } from "react";
 import {
@@ -77,6 +78,7 @@ export default function SlipHistoryPage() {
     return () => controller.abort();
   }, [userId, boothKey]);
   const [searchQuery, setSearchQuery] = useState("");
+  const delayedSearchQuery = useDebouncedValue(searchQuery, 300);
   const [methodFilter, setMethodFilter] = useState<"ALL" | "PRINTED" | "DIGITAL_WHATSAPP">("ALL");
   const [selectedBooth, setSelectedBooth] = useState<string>("ALL");
   const [selectedVoterForSlip, setSelectedVoterForSlip] = useState<VoterRecord | null>(null);
@@ -104,8 +106,8 @@ export default function SlipHistoryPage() {
         return false;
       }
 
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase().trim();
+      if (delayedSearchQuery.trim()) {
+        const q = delayedSearchQuery.toLowerCase().trim();
         const mSlip = s.slipNumber.toLowerCase().includes(q);
         const mVoter = s.voterName.toLowerCase().includes(q);
         const mEpic = s.epicId.toLowerCase().includes(q);
@@ -113,7 +115,7 @@ export default function SlipHistoryPage() {
       }
       return true;
     });
-  }, [scopedSlips, methodFilter, selectedBooth, searchQuery]);
+  }, [scopedSlips, methodFilter, selectedBooth, delayedSearchQuery]);
 
   // KPI Metrics
   const totalCount = scopedSlips.length;

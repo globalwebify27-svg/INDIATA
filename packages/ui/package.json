@@ -21,6 +21,10 @@
       "import": "./src/buttons/index.ts",
       "default": "./src/buttons/index.ts"
     },
+    "./forms/use-search-draft": {
+      "types": "./src/forms/use-search-draft.ts",
+      "default": "./src/forms/use-search-draft.ts"
+    },
     "./forms": {
       "types": "./src/forms/index.ts",
       "import": "./src/forms/index.ts",

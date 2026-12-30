@@ -1,5 +1,6 @@
 "use client";
 
+import { LazyImage } from "@/components/ui/lazy-image";
 import { useUiText } from "@/context/app-language";
 import React, { useState } from "react";
 import {
@@ -110,7 +111,7 @@ export function CandidateAppPreview({ candidate }: CandidateAppPreviewProps) {
                   {/* Hero Cover Banner */}
                   <div className="relative h-32 w-full bg-slate-800 overflow-hidden">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
+                    <LazyImage
                       src={candidate.images.coverBannerUrl}
                       alt="Candidate Cover Banner"
                       className="w-full h-full object-cover"
@@ -120,7 +121,7 @@ export function CandidateAppPreview({ candidate }: CandidateAppPreviewProps) {
                     {/* App Launcher Icon & Name Badge */}
                     <div className="absolute top-2 left-3 flex items-center gap-2 bg-slate-900/80 backdrop-blur-md px-2.5 py-1 rounded-full border border-white/10">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
+                      <LazyImage
                         src={candidate.images.appIconUrl}
                         alt="App Icon"
                         className="w-4 h-4 rounded-md object-contain"
@@ -133,7 +134,7 @@ export function CandidateAppPreview({ candidate }: CandidateAppPreviewProps) {
                     {/* ECI Symbol overlay on top right */}
                     <div className="absolute top-2 right-3 w-8 h-8 rounded-lg bg-white p-1 shadow-md border border-slate-200">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
+                      <LazyImage
                         src={candidate.images.partySymbolUrl}
                         alt="Election Symbol"
                         className="w-full h-full object-contain"
@@ -145,7 +146,7 @@ export function CandidateAppPreview({ candidate }: CandidateAppPreviewProps) {
                   <div className="px-4 -mt-10 relative z-10 flex items-end gap-3">
                     <div className="w-18 h-18 rounded-2xl bg-white p-1 shadow-xl ring-2 ring-[#1D61E0] overflow-hidden shrink-0">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
+                      <LazyImage
                         src={candidate.images.profilePhotoUrl}
                         alt={candidate.name}
                         className="w-full h-full object-cover rounded-xl"
@@ -228,7 +229,7 @@ export function CandidateAppPreview({ candidate }: CandidateAppPreviewProps) {
                     {/* Header Banner */}
                     <div className="w-full h-16 rounded-lg overflow-hidden border border-slate-200 bg-slate-900">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
+                      <LazyImage
                         src={candidate.images.slipBannerUrl}
                         alt="Voter Slip Header Banner"
                         className="w-full h-full object-cover"
@@ -259,7 +260,7 @@ export function CandidateAppPreview({ candidate }: CandidateAppPreviewProps) {
                       <div className="text-right flex flex-col items-end justify-between">
                         <div className="w-12 h-12 rounded-lg border border-slate-300 p-0.5 bg-slate-50">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
+                          <LazyImage
                             src={candidate.images.partySymbolUrl}
                             alt="Candidate Symbol"
                             className="w-full h-full object-contain"
@@ -285,7 +286,7 @@ export function CandidateAppPreview({ candidate }: CandidateAppPreviewProps) {
                       <div className="flex items-center gap-2">
                         <div className="w-8 h-8 rounded-lg overflow-hidden border border-slate-300">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
+                          <LazyImage
                             src={candidate.images.profilePhotoUrl}
                             alt={candidate.name}
                             className="w-full h-full object-cover"
@@ -319,7 +320,7 @@ export function CandidateAppPreview({ candidate }: CandidateAppPreviewProps) {
                     {/* Shared Image Card */}
                     <div className="rounded-xl overflow-hidden border border-white/10 bg-slate-900">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
+                      <LazyImage
                         src={candidate.images.coverBannerUrl}
                         alt="WhatsApp Preview"
                         className="w-full h-28 object-cover"

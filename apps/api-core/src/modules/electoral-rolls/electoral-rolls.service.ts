@@ -1,3 +1,4 @@
+import { resolveGeography } from "../geography/geography.service";
 import {
   BadRequestException,
   ConflictException,
@@ -42,6 +43,7 @@ export class ElectoralRollsService {
   }
 
   async createConstituency(organizationId: string, dto: CreateConstituencyDto) {
+    await resolveGeography(this.prisma, { ...dto, constituencyName: dto.name });
     const existing = await this.prisma.constituency.findFirst({
       where: {
         organizationId,
@@ -59,6 +61,7 @@ export class ElectoralRollsService {
     return this.prisma.constituency.create({
       data: {
         organizationId,
+        geoNodeId: dto.geoNodeId,
         acNo: dto.acNo,
         pcNo: dto.pcNo ?? null,
         name: dto.name,

@@ -103,7 +103,7 @@ export class NewVoterRegistrationsService {
   }
 
   verifyDocumentAccess(orgId: string, fileName: string, expRaw?: string, sigRaw?: string): boolean {
-    if (!/^[a-z0-9_-]+$/i.test(orgId) || !/^[a-f0-9-]+\.(jpg|jpeg|png|pdf)$/i.test(fileName)) {
+    if (!/^[a-z0-9_-]+$/i.test(orgId) || !/^[a-f0-9-]+\.(jpg|jpeg|png|webp|pdf)$/i.test(fileName)) {
       return false;
     }
     const exp = Number(expRaw);
@@ -132,7 +132,7 @@ export class NewVoterRegistrationsService {
     const safeOrg = this.getSafeFolderKey(organizationId);
 
     const folder = this.storage.folder(`orgs/${safeOrg}/form6`) + "/";
-    if (trimmed.startsWith(folder) && /^[a-f0-9-]{36}\.(jpg|png|pdf)$/.test(trimmed.slice(folder.length))) return trimmed;
+    if (trimmed.startsWith(folder) && /^[a-f0-9-]{36}\.(jpg|png|webp|pdf)$/.test(trimmed.slice(folder.length))) return trimmed;
 
     // Match signed API document route: /api/v1/new-voter-registrations/documents/:orgId/:fileName?...
     const docRouteMatch = trimmed.match(

@@ -7,6 +7,7 @@ import {
 } from "../enums/electoral-roll.enum";
 
 export const CreateConstituencyDtoSchema = z.object({
+  geoNodeId: z.string().trim().min(1).max(36).optional(),
   acNo: z.coerce.number().int().positive(),
   pcNo: z.coerce.number().int().positive().optional(),
   name: z.string().trim().min(2).max(150),

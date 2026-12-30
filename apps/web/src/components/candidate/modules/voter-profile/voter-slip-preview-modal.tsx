@@ -1,5 +1,6 @@
 "use client";
 
+import { LazyImage } from "@/components/ui/lazy-image";
 import { useUiText } from "@/context/app-language";
 import React, { useEffect, useMemo, useState } from "react";
 import {
@@ -548,7 +549,7 @@ export function VoterSlipPreviewModal({
               {(whatsappOption === "IMAGE" || whatsappOption === "TEXT_IMAGE") &&
                 generatedImageUrl && (
                   <div className="flex flex-col items-center gap-2">
-                    <img
+                    <LazyImage
                       src={generatedImageUrl}
                       alt={`Voter Slip ${primaryTarget.epicNumber}`}
                       className="w-full max-w-[300px] rounded-xl border border-slate-300 shadow-sm bg-white"

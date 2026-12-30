@@ -186,9 +186,10 @@ export class SuperAdminController {
     @CurrentUser() user: AuthenticatedUser,
     @UploadedFile()
     file: { originalname: string; mimetype: string; buffer: Buffer; size: number } | undefined,
+    @Body("preserveFormat") preserveFormat?: string,
   ) {
     if (!file || file.size > 5 * 1024 * 1024) throw new BadRequestException("Choose a branding image under 5 MB.");
-    const stored = await this.storage.upload(file, `platform/${user.id}/branding`);
+    const stored = await this.storage.upload(file, `platform/${user.id}/branding`, { preserveFormat: preserveFormat === "true" });
     return { ...stored, fileName: file.originalname };
   }
 

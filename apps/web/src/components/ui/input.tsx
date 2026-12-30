@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchDraft } from "@rajtantra/ui/forms/use-search-draft";
 import React, { forwardRef } from "react";
 import { clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
@@ -88,20 +89,25 @@ Input.displayName = "Input";
 
 export interface SearchInputProps
   extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "type"> {
-  onClear?: () => void;
   debounceMs?: number;
+  onDebouncedChange?: (value: string) => void;
+  onClear?: () => void;
 }
 
 export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
-  ({ className = "", value, onClear, onChange, ...props }, ref) => {
+  ({ className = "", value, onClear, onChange, debounceMs, onDebouncedChange, onKeyDown, ...props }, ref) => {
+    const { draftValue, change, clear, keyDown } = useSearchDraft(
+      value, onChange, debounceMs, onDebouncedChange, onKeyDown,
+    );
     return (
       <div className="relative flex items-center w-full">
         <Search className="absolute left-3 w-4 h-4 text-slate-400 dark:text-slate-500 pointer-events-none" />
         <input
           ref={ref}
           type="search"
-          value={value}
-          onChange={onChange}
+          value={draftValue}
+          onChange={change}
+          onKeyDown={keyDown}
           className={twMerge(
             clsx(
               "w-full rounded-xl border bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 text-xs pl-9 pr-8 py-2 transition-colors",
@@ -113,10 +119,10 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
           )}
           {...props}
         />
-        {value && onClear && (
+        {draftValue && onClear && (
           <button
             type="button"
-            onClick={onClear}
+            onClick={() => { clear(); onClear(); }}
             className="absolute right-2.5 p-0.5 rounded text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
           >
             <X className="w-3.5 h-3.5" />

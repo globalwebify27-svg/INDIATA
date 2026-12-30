@@ -1,5 +1,6 @@
 "use client";
 
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { useUiText } from "@/context/app-language";
 import React, { useState, useEffect } from "react";
 import {
@@ -19,24 +20,28 @@ export function SecurityAuditView() {
   const [audits, setAudits] = useState<AuditRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
+  const delayedSearchTerm = useDebouncedValue(searchTerm, 300);
   const [selectedModule, setSelectedModule] = useState("ALL");
   const [exporting, setExporting] = useState(false);
 
+  const request = React.useRef(0);
   const loadData = async () => {
+    const version = ++request.current;
     setLoading(true);
     try {
-      const res = await superAdminApi.getAudits(searchTerm, selectedModule);
-      if (res.success) setAudits(res.data);
+      const res = await superAdminApi.getAudits(delayedSearchTerm, selectedModule);
+      if (request.current === version && res.success) setAudits(res.data);
     } catch {
-      toast(ui("Failed to load audit records."), "error");
+      if (request.current === version) toast(ui("Failed to load audit records."), "error");
     } finally {
-      setLoading(false);
+      if (request.current === version) setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadData();
-  }, [selectedModule]);
+    void loadData();
+    return () => { request.current++; };
+  }, [selectedModule, delayedSearchTerm]);
 
   const handleExport = async () => {
     setExporting(true);
@@ -53,12 +58,12 @@ export function SecurityAuditView() {
     }
   };
 
-  const filtered = audits.filter(
+  const filtered = React.useMemo(() => audits.filter(
     (a) =>
-      a.action.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      a.affectedEntity.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      a.actor.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+      a.action.toLowerCase().includes(delayedSearchTerm.toLowerCase()) ||
+      a.affectedEntity.toLowerCase().includes(delayedSearchTerm.toLowerCase()) ||
+      a.actor.toLowerCase().includes(delayedSearchTerm.toLowerCase())
+  ), [audits, delayedSearchTerm]);
 
   return (
     <div className="space-y-6">

@@ -1,5 +1,6 @@
 "use client";
 
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { useUiText } from "@/context/app-language";
 import React, { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
@@ -395,6 +396,7 @@ export function CampaignControlView() {
   const [channelFilter, setChannelFilter] = useState<string>("ALL");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState<string>("");
+  const delayedSearchQuery = useDebouncedValue(searchQuery, 300);
 
   // Modals
   const [showGenerateModal, setShowGenerateModal] = useState<boolean>(false);
@@ -458,14 +460,14 @@ export function CampaignControlView() {
 
       const matchStatus = statusFilter === "ALL" || c.status === statusFilter;
       const matchSearch =
-        !searchQuery.trim() ||
-        c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        c.targetAudience.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        c.channel.toLowerCase().includes(searchQuery.toLowerCase());
+        !delayedSearchQuery.trim() ||
+        c.name.toLowerCase().includes(delayedSearchQuery.toLowerCase()) ||
+        c.targetAudience.toLowerCase().includes(delayedSearchQuery.toLowerCase()) ||
+        c.channel.toLowerCase().includes(delayedSearchQuery.toLowerCase());
 
       return matchChannel && matchStatus && matchSearch;
     });
-  }, [campaigns, activeTab, channelFilter, statusFilter, searchQuery]);
+  }, [campaigns, activeTab, channelFilter, statusFilter, delayedSearchQuery]);
 
   const toggleCampaignStatus = async (id: string, currentStatus: CampaignStatus) => {
     const nextStatus: CampaignStatus = currentStatus === "RUNNING" ? "PAUSED" : "RUNNING";

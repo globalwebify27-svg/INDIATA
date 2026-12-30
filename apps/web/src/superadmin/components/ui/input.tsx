@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchDraft } from "@rajtantra/ui/forms/use-search-draft";
 import React, { forwardRef } from "react";
 import { Search, X } from "lucide-react";
 
@@ -80,6 +81,8 @@ export interface SearchInputProps
   extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "onChange"> {
   value: string;
   onChange: (value: string) => void;
+  debounceMs?: number;
+  onDebouncedChange?: (value: string) => void;
   onClear?: () => void;
 }
 
@@ -89,23 +92,29 @@ export function SearchInput({
   onClear,
   placeholder = "Search...",
   className = "",
+  debounceMs, onDebouncedChange, onKeyDown,
   ...props
 }: SearchInputProps) {
+  const { draftValue, change, clear, keyDown } = useSearchDraft(
+    value, event => onChange(event.target.value), debounceMs, onDebouncedChange, onKeyDown,
+  );
   return (
     <div className={`relative flex items-center ${className}`}>
       <Search className="w-4 h-4 absolute left-3 text-[#717785] dark:text-[#94A3B8] pointer-events-none" />
       <input
         type="text"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
+        value={draftValue}
+        onChange={change}
+        onKeyDown={keyDown}
         placeholder={placeholder}
         className="w-full text-xs pl-9 pr-8 py-1.5 rounded-lg border border-[#ACB9D1] dark:border-[#0e3554] bg-[#FDFEFE] dark:bg-[#072439] text-[#010627] dark:text-[#F5F6F6] placeholder:text-[#717785] dark:placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#2087FE]/20 dark:focus:ring-[#0D79FD]/20 focus:border-[#2087FE] dark:focus:border-[#0D79FD]"
         {...props}
       />
-      {value && (
+      {draftValue && (
         <button
           type="button"
           onClick={() => {
+            clear();
             onChange("");
             if (onClear) onClear();
           }}

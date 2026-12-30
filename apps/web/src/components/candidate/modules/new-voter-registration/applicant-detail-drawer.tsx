@@ -1,5 +1,6 @@
 "use client";
 
+import { LazyImage } from "@/components/ui/lazy-image";
 import { useUiText } from "@/context/app-language";
 import React, { useState } from "react";
 import {
@@ -99,7 +100,7 @@ export function ApplicantDetailDrawer({
           <div className="p-5 border-b border-slate-200 dark:border-slate-800 flex items-start justify-between gap-3 bg-slate-50/70 dark:bg-slate-900">
             <div className="flex items-center gap-3.5 min-w-0">
               {applicant.photoUrl ? (
-                <img
+                <LazyImage
                   src={resolveUploadUrl(applicant.photoUrl)}
                   alt={fullNameEn}
                   className="w-14 h-14 rounded-2xl object-cover border border-slate-200 shrink-0"
@@ -312,7 +313,7 @@ export function ApplicantDetailDrawer({
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       {doc.isImage && doc.dataUrl ? (
-                        <img
+                        <LazyImage
                           src={doc.dataUrl}
                           alt={doc.title}
                           className="w-12 h-12 rounded-xl object-cover border border-slate-200 shrink-0"
@@ -406,7 +407,7 @@ export function ApplicantDetailDrawer({
           <div className="w-full max-w-3xl max-h-[80vh] bg-slate-900 border border-slate-700 rounded-2xl p-6 flex items-center justify-center overflow-auto">
             {lightboxDoc.dataUrl ? (
               lightboxDoc.isImage || lightboxDoc.dataUrl.startsWith("data:image/") ? (
-                <img
+                <LazyImage
                   src={lightboxDoc.dataUrl}
                   alt={lightboxDoc.title}
                   className="max-h-[70vh] rounded-xl object-contain"

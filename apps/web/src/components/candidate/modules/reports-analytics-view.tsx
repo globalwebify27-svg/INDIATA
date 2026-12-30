@@ -1,5 +1,6 @@
 "use client";
 
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { useUiText } from "@/context/app-language";
 import React, { useState, useMemo } from "react";
 import {
@@ -361,6 +362,7 @@ export function ReportsAnalyticsView() {
 
   // Global Header & 5-Column Filter Bar State
   const [searchQuery, setSearchQuery] = useState("");
+  const delayedSearchQuery = useDebouncedValue(searchQuery, 300);
   const [prabhaagFilter, setPrabhaagFilter] = useState("All Prabhaags");
   const [boothFilter, setBoothFilter] = useState("All Booths (#101-#108)");
   const [karyakartaFilter, setKaryakartaFilter] = useState("All Karyakartas");
@@ -388,7 +390,7 @@ export function ReportsAnalyticsView() {
   );
 
   const visibleModuleGroups = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = delayedSearchQuery.trim().toLowerCase();
     return REPORT_MODULES.filter((grp) => selectedModule === "ALL" || grp.moduleKey === selectedModule)
       .map((grp) => ({
         ...grp,
@@ -401,7 +403,7 @@ export function ReportsAnalyticsView() {
         ),
       }))
       .filter((grp) => grp.reports.length > 0);
-  }, [selectedModule, searchQuery]);
+  }, [selectedModule, delayedSearchQuery]);
 
   const getRowScope = (rep: ReportRowConfig) =>
     rowScopes[rep.id] ?? rep.scopeOptions[0] ?? "Standard";

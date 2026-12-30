@@ -2,7 +2,9 @@
 
 import { useUiText } from "@/context/app-language";
 import { useImageUpload, imageSource } from "@/hooks/use-image-upload";
-import React, { useState } from "react";
+import { INDIA_STATES_AND_UTS } from "@/superadmin/data/india-geography";
+import { getElectionTypes, getGeoNodes, legacyElections, type ElectionConfig, type LocationNode } from "@/lib/geography-api";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ChevronRight,
@@ -32,7 +34,7 @@ import {
   DEFAULT_CANDIDATE_FEATURE_ENTITLEMENTS,
   type CandidateFeatureEntitlements,
 } from "@rajtantra/common-types";
-import { apiFetch } from "@/lib/api-client";
+import { ApiError, apiFetch } from "@/lib/api-client";
 
 interface FormData {
   // Step 1: Account
@@ -55,7 +57,7 @@ interface FormData {
   partySymbolUrl: string;
 
   // Step 4: Election
-  electionType: "VIDHAN_SABHA" | "LOK_SABHA" | "MUNICIPAL_CORP" | "ZILLA_PARISHAD";
+  electionType: string;
   electionName: string;
   electionYear: string;
   pollingDate: string;
@@ -219,6 +221,110 @@ export default function NewCandidateWizardPage() {
     agreedToTerms: false,
   });
 
+  const [elections, setElections] = useState<ElectionConfig[]>(legacyElections);
+  const [manualLocation, setManualLocation] = useState(false);
+  const [selectedPath, setSelectedPath] = useState<LocationNode[]>([]);
+  const [choices, setChoices] = useState<LocationNode[][]>([]);
+  const election = elections.find(item => item.code === formData.electionType);
+  const levels = election?.levelSchemaJson ?? [];
+  const nextLevel = levels[selectedPath.length];
+  const last = selectedPath.at(-1);
+  const geoNodeId = !manualLocation ? last?.id || undefined : undefined;
+  const keyedName = !manualLocation ? selectedPath.slice(2).filter(node => node.levelType !== "BOOTH").at(-1)?.name : undefined;
+  const constituencyName = keyedName || ({
+    VIDHAN_SABHA: formData.acName,
+    LOK_SABHA: formData.pcName,
+    MUNICIPAL_CORP: formData.wardNumber,
+    ZILLA_PARISHAD: formData.gatName,
+  }[formData.electionType] ?? formData.acName);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    getElectionTypes(controller.signal).then(types => {
+      if (controller.signal.aborted) return;
+      setElections(types);
+      setManualLocation(types === legacyElections);
+      if (types[0]) setFormData(prev => types.some(t => t.code === prev.electionType)
+        ? prev : { ...prev, electionType: types[0]!.code });
+    }).catch(() => {});
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    if (manualLocation || currentStep < 4 || currentStep > 5) return;
+    // Each response belongs to exactly one parent. Switching parents aborts the previous request.
+    if (!selectedPath.length && choices[0]?.length && formData.state) {
+      const state = choices[0].find(node => node.name === formData.state);
+      if (state) setSelectedPath([state]);
+      else setManualLocation(true);
+      return;
+    }
+    const depth = selectedPath.length;
+    if (depth === 1 && choices[1]?.length && formData.district) {
+      const district = choices[1].find(node => node.name === formData.district);
+      if (district) setSelectedPath([...selectedPath, district]);
+      else setManualLocation(true);
+      return;
+    }
+    if (choices[depth]?.length === 0 && nextLevel !== "BOOTH") {
+      setManualLocation(true);
+      return;
+    }
+    if (choices[depth] !== undefined) return;
+    if (!nextLevel || !election) return;
+    const controller = new AbortController();
+    getGeoNodes(election.code, nextLevel, selectedPath.at(-1), controller.signal).then(nodes => {
+      if (!controller.signal.aborted) setChoices(prev => [...prev.slice(0, depth), nodes]);
+    }).catch(() => {});
+    return () => controller.abort();
+  }, [currentStep, election, nextLevel, selectedPath, choices, manualLocation, formData.state, formData.district]);
+
+  function selectLocation(depth: number, node?: LocationNode) {
+    const path = selectedPath.slice(0, depth);
+    if (node) path.push(node);
+    setSelectedPath(path);
+    setChoices(prev => prev.slice(0, depth + 1));
+    setStepError("");
+    setFormData(prev => ({
+      ...prev, state: path[0]?.name ?? "", district: path[1]?.name ?? "",
+      acName: path.find(n => n.levelType === "ASSEMBLY_CONSTITUENCY")?.name ?? "",
+      pcName: path.find(n => n.levelType === "PARLIAMENTARY_CONSTITUENCY")?.name ?? "",
+      wardNumber: path.find(n => n.levelType === "WARD")?.name ?? "",
+      gatName: path.find(n => n.levelType === "GAT")?.name ?? "",
+      corporationName: path.find(n => n.levelType === "CORPORATION")?.name ?? "",
+      zpName: path.find(n => n.levelType === "ZILLA_PARISHAD")?.name ?? "",
+      acNumber: path.find(n => n.levelType === "ASSEMBLY_CONSTITUENCY")?.code.split("-").pop() ?? "",
+      pcNumber: path.find(n => n.levelType === "PARLIAMENTARY_CONSTITUENCY")?.code.split("-").pop() ?? "",
+    }));
+  }
+
+  function renderLocation(level: string, depth: number) {
+    const locationKey = (node: LocationNode) => node.id || "local:" + node.name;
+    const options = choices[depth];
+    if (!options?.length) return null;
+    return (
+      <div key={level}>
+        <label htmlFor={"location-" + level} className="block text-xs font-bold text-slate-700 dark:text-white mb-1">
+          {ui(level === "STATE" ? "State / Union Territory" : level === "DISTRICT" ? "Administrative District" : level.replaceAll("_", " "))}
+          {level !== "BOOTH" && " *"}
+        </label>
+        <select
+          className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC]"
+          id={"location-" + level}
+          value={selectedPath[depth] ? locationKey(selectedPath[depth]) : ""}
+          onChange={e => {
+            if (e.target.value === "__manual") setManualLocation(true);
+            else selectLocation(depth, options.find(n => locationKey(n) === e.target.value));
+          }}
+        >
+          <option value="">{ui("Select")}</option>
+          {options.map(node => <option key={locationKey(node)} value={locationKey(node)}>{node.name}</option>)}
+          <option value="__manual">{ui("Enter manually")}</option>
+        </select>
+      </div>
+    );
+  }
+
   const steps = [
     { id: 1, title: "Account Details", icon: User },
     { id: 2, title: "Candidate Details", icon: User },
@@ -310,8 +416,12 @@ export default function NewCandidateWizardPage() {
       return "Party full name is required (at least 2 characters).";
     }
     if (step === 5) {
+      if (!formData.state.trim()) return "State / Union Territory is required.";
       if (!formData.district.trim()) return "Administrative district is required.";
-      const locus = (formData.acName || formData.pcName || formData.wardNumber || "").trim();
+      if (!manualLocation && choices[0]?.length && nextLevel && nextLevel !== "BOOTH") {
+        return choices[selectedPath.length] ? "Select a location or enter it manually." : "Please wait for locations to load.";
+      }
+      const locus = constituencyName.trim();
       if (locus.length < 2) return "Constituency / Ward name is required.";
     }
     if (step === 6) {
@@ -394,7 +504,9 @@ export default function NewCandidateWizardPage() {
             password: formData.password,
             partyName: formData.partyName.trim() || "Independent",
             electionType: formData.electionType,
-            constituencyName: formData.acName || formData.pcName || formData.wardNumber,
+            geoNodeId: keyedName ? geoNodeId : undefined,
+            state: formData.state,
+            constituencyName,
             district: formData.district,
             planType: planMap[formData.requestedPlan] || "ELECTION_MODULE",
             grossAmount: Number(String(formData.estimatedPrice).replace(/[^\d]/g, "")) || 150000,
@@ -423,7 +535,11 @@ export default function NewCandidateWizardPage() {
       }
       setCreatedCandidate(response.candidate);
     } catch (error) {
-      setSubmitError(error instanceof Error ? error.message : "Unable to onboard this candidate.");
+      if (error instanceof ApiError && error.statusCode >= 400 && error.statusCode < 500 && error.statusCode !== 408) {
+        setSubmitError(error.message);
+      } else {
+        setSubmitError(ui("Candidate setup could not be confirmed. Check All Candidates before trying again."));
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -792,13 +908,20 @@ export default function NewCandidateWizardPage() {
                     </label>
                     <select
                       value={formData.electionType}
-                      onChange={(e) => updateField("electionType", e.target.value)}
+                      onChange={(e) => {
+                        selectLocation(0);
+                        setManualLocation(elections === legacyElections);
+                        setSelectedPath([]);
+                        setChoices([]);
+                        updateField("electionType", e.target.value);
+                      }}
                       className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC] focus:outline-none focus:ring-2 focus:ring-[#1D61E0]"
                     >
-                      <option value="VIDHAN_SABHA">{ui("Vidhan Sabha (Assembly)")}</option>
-                      <option value="LOK_SABHA">{ui("Lok Sabha (Parliament)")}</option>
-                      <option value="MUNICIPAL_CORP">{ui("Municipal Corporation (Mahanagarpalika)")}</option>
-                      <option value="ZILLA_PARISHAD">{ui("Zilla Parishad & Panchayat Samiti")}</option>
+                      {elections.map(item => (
+                        <option key={item.code} value={item.code}>
+                          {ui(legacyElections.find(e => e.code === item.code)?.name ?? item.name)}
+                        </option>
+                      ))}
                     </select>
                   </div>
 
@@ -849,57 +972,96 @@ export default function NewCandidateWizardPage() {
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 dark:text-white mb-1">
-                      {ui("State / Union Territory *")}
-                    </label>
-                    <input
-                      type="text"
-                      value={formData.state}
-                      onChange={(e) => updateField("state", e.target.value)}
-                      className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC]"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 dark:text-white mb-1">
-                      {ui("Administrative District *")}
-                    </label>
-                    <input
-                      type="text"
-                      value={formData.district}
-                      onChange={(e) => updateField("district", e.target.value)}
-                      className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC]"
-                    />
-                  </div>
-
-                  {/* Morphing according to Election Type */}
-                  {formData.electionType === "VIDHAN_SABHA" && (
+                  {!manualLocation && choices[0]?.length && election ? (
+                    <>
+                      {levels.slice(0, 2).map(renderLocation)}
+                      {formData.electionType === "VIDHAN_SABHA" && (
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 dark:text-white mb-1">
+                            {ui("AC Number (Assembly Constituency) *")}
+                          </label>
+                          <input
+                            type="text"
+                            value={formData.acNumber}
+                            onChange={(e) => updateField("acNumber", e.target.value)}
+                            placeholder="e.g. 214"
+                            className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC]"
+                          />
+                        </div>
+                      )}
+                      {formData.electionType === "LOK_SABHA" && (
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 dark:text-white mb-1">
+                            {ui("PC Number (Parliamentary Constituency) *")}
+                          </label>
+                          <input
+                            type="text"
+                            value={formData.pcNumber}
+                            onChange={(e) => updateField("pcNumber", e.target.value)}
+                            placeholder="e.g. 34"
+                            className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC]"
+                          />
+                        </div>
+                      )}
+                      {levels.slice(2).map((level, index) => renderLocation(level, index + 2))}
+                    </>
+                  ) : (
                     <>
                       <div>
                         <label className="block text-xs font-bold text-slate-700 dark:text-white mb-1">
-                          {ui("AC Number (Assembly Constituency) *")}
+                          {ui("State / Union Territory *")}
                         </label>
                         <input
+                          list="state-options"
                           type="text"
-                          value={formData.acNumber}
-                          onChange={(e) => updateField("acNumber", e.target.value)}
-                          placeholder="e.g. 214"
+                          value={formData.state}
+                          onChange={(e) => updateField("state", e.target.value)}
                           className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC]"
                         />
+                        <datalist id="state-options">{INDIA_STATES_AND_UTS.map(n => <option key={n.name} value={n.name} />)}</datalist>
                       </div>
+
                       <div>
                         <label className="block text-xs font-bold text-slate-700 dark:text-white mb-1">
-                          {ui("AC Name (English & Marathi) *")}
+                          {ui("Administrative District *")}
                         </label>
                         <input
+                          list="district-options"
                           type="text"
-                          value={formData.acName}
-                          onChange={(e) => updateField("acName", e.target.value)}
-                          placeholder={ui("Pune Cantonment (à¤ªà¥à¤£à¥‡ à¤›à¤¾à¤µà¤£à¥€)")}
+                          value={formData.district}
+                          onChange={(e) => updateField("district", e.target.value)}
                           className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC]"
                         />
+                        <datalist id="district-options">{INDIA_STATES_AND_UTS.find(state => state.name === formData.state)?.districts.map(name => <option key={name} value={name} />)}</datalist>
                       </div>
+
+                      {/* Morphing according to Election Type */}
+                      {!["LOK_SABHA", "MUNICIPAL_CORP", "ZILLA_PARISHAD"].includes(formData.electionType) && (
+                        <>
+                          <div>
+                            <label className="block text-xs font-bold text-slate-700 dark:text-white mb-1">
+                              {ui("AC Number (Assembly Constituency) *")}
+                            </label>
+                            <input
+                              type="text"
+                              value={formData.acNumber}
+                              onChange={(e) => updateField("acNumber", e.target.value)}
+                              placeholder="e.g. 214"
+                              className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC]"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-xs font-bold text-slate-700 dark:text-white mb-1">
+                              {ui("AC Name (English & Marathi) *")}
+                            </label>
+                            <input
+                              type="text"
+                              value={formData.acName}
+                              onChange={(e) => updateField("acName", e.target.value)}
+                              placeholder={ui("Pune Cantonment (à¤ªà¥à¤£à¥‡ à¤›à¤¾à¤µà¤£à¥€)")}
+                              className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC]"
+                            />
+                          </div>
                     </>
                   )}
 
@@ -987,6 +1149,8 @@ export default function NewCandidateWizardPage() {
                           className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC]"
                         />
                       </div>
+                    </>
+                  )}
                     </>
                   )}
                 </div>
@@ -1624,7 +1788,7 @@ export default function NewCandidateWizardPage() {
                     </div>
                     <div className="flex justify-between">
                       <span className="text-slate-600 dark:text-[#94A3B8]">{ui("Constituency:")}</span>
-                      <span>{formData.acName || formData.pcName || formData.wardNumber}</span>
+                      <span>{constituencyName}</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-slate-600 dark:text-[#94A3B8]">{ui("District:")}</span>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { useUiText } from "@/context/app-language";
 import React, { useCallback, useEffect, useState } from "react";
 import {
@@ -85,6 +86,7 @@ export function HarkatObjectionsView({
   const [loading, setLoading] = useState(true);
 
   const [search, setSearch] = useState("");
+  const delayedSearch = useDebouncedValue(search, 300);
   const [typeFilter, setTypeFilter] = useState("");
   const [formFilter, setFormFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
@@ -132,11 +134,13 @@ export function HarkatObjectionsView({
   const [compiling, setCompiling] = useState(false);
   const [syncingErrors, setSyncingErrors] = useState(false);
 
+  const request = React.useRef(0);
   const loadData = useCallback(async () => {
+    const version = ++request.current;
     setLoading(true);
     try {
       const params = new URLSearchParams({ page: "1", limit: "50" });
-      if (search.trim()) params.set("q", search.trim());
+      if (delayedSearch.trim()) params.set("q", delayedSearch.trim());
       if (typeFilter) params.set("objectionType", typeFilter);
       if (formFilter) params.set("eciFormType", formFilter);
       if (statusFilter) params.set("status", statusFilter);
@@ -147,21 +151,24 @@ export function HarkatObjectionsView({
         ),
         apiFetch<HarkatStats>("/harkat/stats"),
       ]);
+      if (request.current !== version) return;
       setObjections(listRes.data?.objections || []);
       setStats(statsRes.data || null);
     } catch (err) {
+      if (request.current !== version) return;
       showToast(
         "error",
         ui("Harkat Load Failed"),
         err instanceof Error ? err.message : "Could not load objections",
       );
     } finally {
-      setLoading(false);
+      if (request.current === version) setLoading(false);
     }
-  }, [search, typeFilter, formFilter, statusFilter, showToast, ui]);
+  }, [delayedSearch, typeFilter, formFilter, statusFilter, showToast, ui]);
 
   useEffect(() => {
-    loadData();
+    void loadData();
+    return () => { request.current++; };
   }, [loadData]);
 
   const handleFlagVoter = async (e: React.FormEvent) => {

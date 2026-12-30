@@ -1,5 +1,6 @@
 "use client";
 
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { useUiText } from "@/context/app-language";
 import React, { useState, useMemo } from "react";
 import {
@@ -49,6 +50,7 @@ export function CandidateDirectory({
 
   // Filters & Search
   const [searchTerm, setSearchTerm] = useState("");
+  const delayedSearchTerm = useDebouncedValue(searchTerm, 300);
   const [selectedElectionType, setSelectedElectionType] = useState<string>("ALL");
   const [selectedStatus, setSelectedStatus] = useState<string>("ALL");
   const [selectedAccountType, setSelectedAccountType] = useState<string>("ALL");
@@ -70,14 +72,14 @@ export function CandidateDirectory({
   // Filter candidates
   const filteredCandidates = useMemo(() => {
     return candidates.filter((c) => {
-      const q = searchTerm.toLowerCase();
+      const q = delayedSearchTerm.toLowerCase();
       const matchSearch =
         c.name.toLowerCase().includes(q) ||
-        c.marathiName.includes(searchTerm) ||
+        c.marathiName.includes(delayedSearchTerm) ||
         c.id.toLowerCase().includes(q) ||
         c.geography.toLowerCase().includes(q) ||
         c.party.toLowerCase().includes(q) ||
-        c.phone.includes(searchTerm) ||
+        c.phone.includes(delayedSearchTerm) ||
         c.email.toLowerCase().includes(q);
 
       const matchElection =
@@ -96,7 +98,7 @@ export function CandidateDirectory({
     });
   }, [
     candidates,
-    searchTerm,
+    delayedSearchTerm,
     selectedElectionType,
     selectedStatus,
     selectedAccountType,

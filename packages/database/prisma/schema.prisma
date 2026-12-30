@@ -344,6 +344,8 @@ enum GrievanceNotifyChannel {
 // =============================================================
 
 model Organization {
+  geoNodeId String? @db.VarChar(36)
+  geoNode GeoLocationNode? @relation(fields: [geoNodeId], references: [id], onDelete: SetNull)
   id                    String                 @id @default(uuid()) @db.VarChar(36)
   name                  String                 @db.VarChar(150)
   slug                  String                 @unique @db.VarChar(100)
@@ -762,6 +764,8 @@ model PasswordResetToken {
 }
 
 model RegistrationEnquiry {
+  geoNodeId String? @db.VarChar(36)
+  geoNode GeoLocationNode? @relation(fields: [geoNodeId], references: [id], onDelete: SetNull)
   id                    String        @id @default(uuid()) @db.VarChar(36)
   enquiryNumber         String        @unique @db.VarChar(32)
   fullName              String        @db.VarChar(150)
@@ -802,6 +806,8 @@ model RegistrationEnquiry {
 // =============================================================
 
 model Constituency {
+  geoNodeId String? @db.VarChar(36)
+  geoNode GeoLocationNode? @relation(fields: [geoNodeId], references: [id], onDelete: SetNull)
   id             String          @id @default(uuid()) @db.VarChar(36)
   organizationId String          @db.VarChar(36)
   organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -2369,4 +2375,42 @@ model NotificationDeliveryLog {
   @@index([jobId, status])
   @@index([channel, sentAt])
   @@map("notification_delivery_logs")
+}
+
+model ElectionTypeConfig {
+  id              String   @id @default(uuid()) @db.VarChar(36)
+  code            String   @unique @db.VarChar(40)
+  name            String   @db.VarChar(120)
+  nameLocal       String?  @db.VarChar(150)
+  levelSchemaJson Json
+  isActive        Boolean  @default(true)
+  sortOrder       Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@map("election_type_configs")
+}
+
+model GeoLocationNode {
+  id                    String  @id @default(uuid()) @db.VarChar(36)
+  parentId              String? @db.VarChar(36)
+  parent                GeoLocationNode? @relation("GeoChildren", fields: [parentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  children              GeoLocationNode[] @relation("GeoChildren")
+  levelType             String @db.VarChar(40)
+  code                  String @db.VarChar(64)
+  name                  String @db.VarChar(150)
+  nameLocal             String? @db.VarChar(150)
+  defaultLanguage       String? @db.VarChar(16)
+  electionTypeCodesJson Json
+  latitude              Float?
+  longitude             Float?
+  isActive              Boolean @default(true)
+  sortOrder             Int @default(0)
+  organizations         Organization[]
+  enquiries             RegistrationEnquiry[]
+  constituencies        Constituency[]
+
+  @@index([parentId, levelType, isActive])
+  @@unique([levelType, code])
+  @@map("geo_location_nodes")
 }

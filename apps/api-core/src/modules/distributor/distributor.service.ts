@@ -1,3 +1,4 @@
+import { resolveGeography } from "../geography/geography.service";
 import { StorageService } from "../storage/storage.service";
 import {
   Injectable,
@@ -5,6 +6,7 @@ import {
   NotFoundException,
   BadRequestException,
   ConflictException,
+  ServiceUnavailableException,
 } from "@nestjs/common";
 import { PrismaService } from "../../prisma/prisma.service";
 import {
@@ -665,6 +667,63 @@ export class DistributorService {
     };
   }
 
+  private candidatePortalSettings(dto: OnboardCandidateDto) {
+    const whiteLabel = dto.whiteLabel;
+    const permissions = dto.defaultKaryakartaPermissions ?? [];
+    if (!whiteLabel && !dto.featureEntitlements && !permissions.length) return undefined;
+
+    const portalSettingsPayload: Record<string, unknown> = {
+      configVersion: 1,
+      candidateNameEn: dto.candidateName,
+      partyNameEn: dto.partyName,
+      primaryWhatsAppPhone: dto.mobile,
+      officialEmail: dto.email || "",
+      electionType: dto.electionType,
+      constituencyGeography: dto.constituencyName,
+    };
+
+    if (whiteLabel) {
+      portalSettingsPayload.supportHelplinePhone =
+        whiteLabel.supportNumber || "+91 98765 43210";
+      portalSettingsPayload.facebookUrl = whiteLabel.facebookUrl || "";
+      portalSettingsPayload.instagramUrl = whiteLabel.instagramUrl || "";
+      portalSettingsPayload.mobileApkConfig = {
+        applicationName: whiteLabel.appTitle || `${dto.candidateName} Connect`,
+        theme: "Blue",
+        accountType: dto.planType === "TRIAL_5D" ? "DEMO" : "SALE",
+        electionProject: `${dto.district} Election`,
+        pdfExcelImport: whiteLabel.pdfExcelImport ?? false,
+        allowImage: whiteLabel.allowImage ?? false,
+        buildApkChecked: whiteLabel.buildApk ?? false,
+        lastBuildStatus: "IDLE",
+        lastApkDownloadUrl: "",
+        lastApkBuiltAt: "",
+      };
+      portalSettingsPayload.mobileImageAssets = {
+        splashScreenUrl: whiteLabel.splashScreenUrl || "",
+        appIconUrl: whiteLabel.appIconUrl || "",
+        whatsappSplashUrl: whiteLabel.whatsappSplashUrl || "",
+        printerSplashBwUrl: whiteLabel.printerSplashBwUrl || "",
+      };
+    }
+
+    if (dto.featureEntitlements) {
+      portalSettingsPayload.featureEntitlements = mergeCandidateEntitlements(
+        dto.featureEntitlements,
+        dto.featureEntitlements.aiMode.enabled,
+      );
+    }
+
+    if (permissions.length) {
+      const validCodes = new Set<string>(
+        KARYAKARTA_ACCESS_MODULES.map((m) => m.code),
+      );
+      portalSettingsPayload.defaultKaryakartaPermissions = permissions.filter(code => validCodes.has(code));
+    }
+
+    return JSON.stringify(portalSettingsPayload);
+  }
+
   async onboardCandidate(distributorId: string, dto: OnboardCandidateDto) {
     const distributor = await this.prisma.distributor.findUnique({
       where: { id: distributorId },
@@ -674,6 +733,7 @@ export class DistributorService {
       throw new NotFoundException(`Distributor '${distributorId}' not found`);
     }
 
+    const geo = await resolveGeography(this.prisma, dto);
     const reference = randomUUID().slice(0, 18);
     const commissionRate = Number(distributor.commissionRatePct);
     const grossAmount = dto.grossAmount ?? 150000;
@@ -685,18 +745,27 @@ export class DistributorService {
     if (Buffer.byteLength(rawPassword) > 72) {
       throw new BadRequestException("Password must be at most 72 bytes.");
     }
-    const passwordHash = await hash(rawPassword, 12);
-    const { organization, transaction } = await this.prisma.$transaction(async (tx) => {
-      const existingUser = await tx.user.findUnique({ where: { phone: dto.mobile } });
-      if (existingUser) throw new ConflictException("A user with this mobile number already exists.");
+    const [existingUser, candidateRole, candidatePortal] = await Promise.all([
+      this.prisma.user.findUnique({ where: { phone: dto.mobile }, select: { id: true } }),
+      this.prisma.roleDefinition.findUnique({ where: { code: "CANDIDATE_ADMIN" }, select: { id: true } }),
+      this.prisma.portal.findUnique({ where: { key: "CANDIDATE_WAR_ROOM" }, select: { id: true } }),
+    ]);
+    if (existingUser) throw new ConflictException("A user with this mobile number already exists.");
 
-      const hasExplicitAiEntitlement =
-        dto.featureEntitlements?.aiMode?.enabled !== undefined;
-      const organization = await tx.organization.create({
+    const passwordHash = await hash(rawPassword, 12);
+    const hasExplicitAiEntitlement = dto.featureEntitlements?.aiMode?.enabled !== undefined;
+    const settingsJson = this.candidatePortalSettings(dto);
+    // Preallocate the tenant ID so Prisma can run every write in one ordered,
+    // atomic batch without holding an interactive transaction across round trips.
+    const organizationId = randomUUID();
+    const [organization, , transaction] = await this.prisma.$transaction([
+      this.prisma.organization.create({
         data: {
+          id: organizationId,
           name: `${dto.candidateName} Campaign (${dto.constituencyName})`,
           slug: `cand-${reference}`,
-          state: "Maharashtra",
+          geoNodeId: geo?.geoNodeId,
+          state: geo?.state ?? dto.state ?? "Maharashtra",
           district: dto.district,
           constituencyName: dto.constituencyName,
           electionType: dto.electionType,
@@ -709,9 +778,8 @@ export class DistributorService {
           karyakartaUniqueKey: randomUUID().replace(/-/g, "").slice(0, 6).toUpperCase(),
           karyakartaReactivationKey: String(Math.floor(100000 + Math.random() * 900000)),
         },
-      });
-
-      const candidateUser = await tx.user.create({
+      }),
+      this.prisma.user.create({
         data: {
           name: dto.candidateName,
           phone: dto.mobile,
@@ -719,38 +787,19 @@ export class DistributorService {
           passwordHash,
           role: "CANDIDATE_ADMIN",
           status: "ACTIVE",
-          organizationId: organization.id,
+          organizationId,
+          userRoles: candidateRole ? { create: { roleId: candidateRole.id } } : undefined,
+          portalAssignments: candidatePortal
+            ? { create: { portalId: candidatePortal.id, isDefault: true } }
+            : undefined,
           hasAiSeat: true,
         },
-      });
-
-      const candidateRole = await tx.roleDefinition.findUnique({
-        where: { code: "CANDIDATE_ADMIN" },
-      });
-      if (candidateRole) {
-        await tx.userRole.create({
-          data: { userId: candidateUser.id, roleId: candidateRole.id },
-        });
-      }
-
-      const candidatePortal = await tx.portal.findUnique({
-        where: { key: "CANDIDATE_WAR_ROOM" },
-      });
-      if (candidatePortal) {
-        await tx.portalAssignment.create({
-          data: {
-            userId: candidateUser.id,
-            portalId: candidatePortal.id,
-            isDefault: true,
-          },
-        });
-      }
-
-      const transaction = await tx.distributorTransaction.create({
+      }),
+      this.prisma.distributorTransaction.create({
         data: {
           transactionRef: `TXN-${new Date().getFullYear()}-${reference}`,
           distributorId,
-          organizationId: organization.id,
+          organizationId,
           planType: dto.planType as PlanType,
           grossAmount,
           commissionRatePct: commissionRate,
@@ -760,85 +809,28 @@ export class DistributorService {
           utrNumber: `UTR-${reference}`,
           settledAt: new Date(),
         },
-      });
-
-      const whiteLabel = dto.whiteLabel;
-      const hasEntitlements = Boolean(dto.featureEntitlements);
-      const hasDefaultKaryakartaPerms = Boolean(
-        dto.defaultKaryakartaPermissions && dto.defaultKaryakartaPermissions.length > 0,
-      );
-
-      if (
-        (whiteLabel || hasEntitlements || hasDefaultKaryakartaPerms) &&
-        (tx as any).portalProfileSettings?.upsert
-      ) {
-        const portalSettingsPayload: Record<string, unknown> = {
-          configVersion: 1,
-          candidateNameEn: dto.candidateName,
-          partyNameEn: dto.partyName,
-          primaryWhatsAppPhone: dto.mobile,
-          officialEmail: dto.email || "",
-          electionType: dto.electionType,
-          constituencyGeography: dto.constituencyName,
-        };
-
-        if (whiteLabel) {
-          portalSettingsPayload.supportHelplinePhone =
-            whiteLabel.supportNumber || "+91 98765 43210";
-          portalSettingsPayload.facebookUrl = whiteLabel.facebookUrl || "";
-          portalSettingsPayload.instagramUrl = whiteLabel.instagramUrl || "";
-          portalSettingsPayload.mobileApkConfig = {
-            applicationName: whiteLabel.appTitle || `${dto.candidateName} Connect`,
-            theme: "Blue",
-            accountType: dto.planType === "TRIAL_5D" ? "DEMO" : "SALE",
-            electionProject: `${dto.district} Election`,
-            pdfExcelImport: whiteLabel.pdfExcelImport ?? false,
-            allowImage: whiteLabel.allowImage ?? false,
-            buildApkChecked: whiteLabel.buildApk ?? false,
-            lastBuildStatus: "IDLE",
-            lastApkDownloadUrl: "",
-            lastApkBuiltAt: "",
-          };
-          portalSettingsPayload.mobileImageAssets = {
-            splashScreenUrl: whiteLabel.splashScreenUrl || "",
-            appIconUrl: whiteLabel.appIconUrl || "",
-            whatsappSplashUrl: whiteLabel.whatsappSplashUrl || "",
-            printerSplashBwUrl: whiteLabel.printerSplashBwUrl || "",
-          };
-        }
-
-        if (dto.featureEntitlements) {
-          portalSettingsPayload.featureEntitlements = mergeCandidateEntitlements(
-            dto.featureEntitlements,
-            dto.featureEntitlements.aiMode.enabled,
-          );
-        }
-
-        if (hasDefaultKaryakartaPerms) {
-          const validCodes = new Set<string>(
-            KARYAKARTA_ACCESS_MODULES.map((m) => m.code),
-          );
-          portalSettingsPayload.defaultKaryakartaPermissions = (
-            dto.defaultKaryakartaPermissions || []
-          ).filter((code) => validCodes.has(code));
-        }
-
-        await (tx as any).portalProfileSettings.upsert({
-          where: { organizationId: organization.id },
-          create: {
-            organizationId: organization.id,
+      }),
+      ...(settingsJson ? [
+        this.prisma.portalProfileSettings.create({
+          data: {
+            organizationId,
             configVersion: 1,
-            settingsJson: JSON.stringify(portalSettingsPayload),
+            settingsJson,
             updatedBy: distributor.contactName || "Distributor",
           },
-          update: {
-            settingsJson: JSON.stringify(portalSettingsPayload),
-            updatedBy: distributor.contactName || "Distributor",
-          },
-        });
+        }),
+      ] : []),
+    ]).catch((error: unknown) => {
+      if (error instanceof Prisma.PrismaClientKnownRequestError) {
+        // Concurrent submissions can pass the phone check before either commits.
+        if (error.code === "P2002") {
+          throw new ConflictException("A candidate with this email, phone, or workspace key already exists.");
+        }
+        if (error.code === "P2028" || error.code === "P2024") {
+          throw new ServiceUnavailableException("Candidate setup timed out. Check All Candidates before trying again.");
+        }
       }
-
-      return { organization, transaction };
+      throw error;
     });
 
     const exposeTempPassword = !hasExplicitPassword && isNonProductionEnv();
@@ -1085,7 +1077,7 @@ export class DistributorService {
 
     const folder = new StorageService().folder(`distributors/${dist.id}/kyc`) + "/";
     for (const key of [dto.aadhaarFrontUrl, dto.aadhaarBackUrl, dto.panCardUrl, dto.cancelledChequeUrl]) {
-      if (key && (!key.startsWith(folder) || !/^[a-f0-9-]{36}\.(jpg|png|pdf)$/.test(key.slice(folder.length)))) {
+      if (key && (!key.startsWith(folder) || !/^[a-f0-9-]{36}\.(jpg|png|webp|pdf)$/.test(key.slice(folder.length)))) {
         throw new BadRequestException("Invalid distributor document reference.");
       }
     }

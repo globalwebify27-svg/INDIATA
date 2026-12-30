@@ -1,5 +1,6 @@
 "use client";
 
+import { LazyImage } from "@/components/ui/lazy-image";
 import { useUiText } from "@/context/app-language";
 import { useImageUpload, imageSource } from "@/hooks/use-image-upload";
 import React, { useState, useEffect, useMemo } from "react";
@@ -369,18 +370,18 @@ export function EditVoterProfileModal({
                   (images.previews.cover || heroCoverImage)
                     ? isGradientCover
                       && !images.previews.cover ? { background: heroCoverImage }
-                      : {
-                          backgroundImage: `linear-gradient(135deg, rgba(7,11,20,0.70), rgba(15,23,42,0.78)), url(${images.previews.cover || imageSource(heroCoverImage)})`,
-                          backgroundSize: "cover",
-                          backgroundPosition: "center",
-                        }
-                    : { background: DEFAULT_HERO_COVER_GRADIENT }
+                      : undefined
+                      : { background: DEFAULT_HERO_COVER_GRADIENT }
                 }
               >
-                <div className="flex items-center gap-4">
+                {(images.previews.cover || (heroCoverImage && !isGradientCover)) && (<>
+                  <LazyImage alt="" src={images.previews.cover || imageSource(heroCoverImage)} className="absolute inset-0 w-full h-full object-cover" />
+                  <div className="absolute inset-0" style={{ background: "linear-gradient(135deg, rgba(7,11,20,0.70), rgba(15,23,42,0.78))" }} />
+                </>)}
+                <div className="relative flex items-center gap-4">
                   <div className="w-16 h-16 rounded-2xl bg-slate-800 border-2 border-white/20 overflow-hidden flex flex-col items-center justify-center shrink-0">
                     {images.previews.photo || heroPhotoUrl ? (
-                      <img
+                      <LazyImage
                         src={images.previews.photo || imageSource(heroPhotoUrl)}
                         alt={fullName}
                         className="w-full h-full object-cover"

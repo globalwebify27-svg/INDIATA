@@ -21,11 +21,15 @@ export class CloudinaryStorageProvider implements StorageProvider {
         type: opts.visibility === "private" ? "authenticated" : "upload", overwrite: false },
         (error, value) => error || !value ? reject(error ?? new Error("Upload failed")) : resolve(value)).end(file.buffer);
     });
-    return { provider: "cloudinary", key, url: opts.visibility === "private" ? key : result.secure_url, bytes: result.bytes, mimeType: file.mimeType };
+    return { provider: "cloudinary", key, url: opts.visibility === "private" ? key : this.deliveryUrl(key), bytes: result.bytes, mimeType: file.mimeType };
+  }
+  private deliveryUrl(key: string) {
+    // Preserve original PNG/JPEG delivery for printer and messaging integrations.
+    return cloudinary.url(key, { secure: true, ...(key.endsWith(".webp") && { fetch_format: "auto", quality: "auto" }) });
   }
   async getAccessUrl(keyOrUrl: string, opts: AccessOptions = {}) {
     const asset = this.asset(keyOrUrl);
-    if (!isPrivateKey(asset.key)) return cloudinary.url(asset.key, { secure: true });
+    if (!isPrivateKey(asset.key)) return this.deliveryUrl(asset.key);
     const options = { type: asset.type, resource_type: asset.resource_type, expires_at: Math.floor(Date.now()/1000) + (opts.expiresInSeconds ?? 300), attachment: Boolean(opts.downloadFilename) };
     return cloudinary.utils.private_download_url(asset.id, asset.resource_type === "raw" ? "" : asset.key.split(".").pop()!, options);
   }

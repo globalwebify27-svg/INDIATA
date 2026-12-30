@@ -1,5 +1,6 @@
 "use client";
 
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { useUiText } from "@/context/app-language";
 import React, { useState, useEffect, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
@@ -60,6 +61,7 @@ function GeneratedEnquiriesContent() {
   const [referredLoading, setReferredLoading] = useState(false);
   const [referredError, setReferredError] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
+  const delayedSearchTerm = useDebouncedValue(searchTerm, 300);
   const [enquiryStatusFilter, setEnquiryStatusFilter] = useState<string>(() =>
     resolveInitialEnquiryFilter(searchParams)
   );
@@ -134,12 +136,12 @@ function GeneratedEnquiriesContent() {
     }
   }, [liveCandidates, newCandidateId]);
 
-  const filteredEnquiries = liveEnquiries.filter((enq) => {
+  const filteredEnquiries = React.useMemo(() => liveEnquiries.filter((enq) => {
     const matchesSearch =
-      enq.enquiryNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      enq.candidateName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      enq.requestedPackage.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      enq.constituency.toLowerCase().includes(searchTerm.toLowerCase());
+      enq.enquiryNumber.toLowerCase().includes(delayedSearchTerm.toLowerCase()) ||
+      enq.candidateName.toLowerCase().includes(delayedSearchTerm.toLowerCase()) ||
+      enq.requestedPackage.toLowerCase().includes(delayedSearchTerm.toLowerCase()) ||
+      enq.constituency.toLowerCase().includes(delayedSearchTerm.toLowerCase());
 
     const matchesEnquiry =
       enquiryStatusFilter === "ALL" ||
@@ -154,10 +156,10 @@ function GeneratedEnquiriesContent() {
       fulfilmentStatusFilter === "ALL" || enq.fulfilmentStatus === fulfilmentStatusFilter;
 
     return matchesSearch && matchesEnquiry && matchesPayment && matchesFulfilment;
-  });
+  }), [liveEnquiries, delayedSearchTerm, enquiryStatusFilter, paymentStatusFilter, fulfilmentStatusFilter]);
 
   const hasActiveFilters =
-    searchTerm.trim() !== "" ||
+    delayedSearchTerm.trim() !== "" ||
     enquiryStatusFilter !== "ALL" ||
     paymentStatusFilter !== "ALL" ||
     fulfilmentStatusFilter !== "ALL";

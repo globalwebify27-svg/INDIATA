@@ -1,5 +1,6 @@
 "use client";
 
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { useUiText } from "@/context/app-language";
 import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import {
@@ -110,6 +111,7 @@ export default function DistributorEarningsDashboardPage() {
 
   const [activeTab, setActiveTab] = useState<"overview" | "candidates" | "pricing" | "transactions">("overview");
   const [searchTerm, setSearchTerm] = useState("");
+  const delayedSearchTerm = useDebouncedValue(searchTerm, 300);
   const [isPayoutModalOpen, setIsPayoutModalOpen] = useState(false);
   const [payoutAmount, setPayoutAmount] = useState("");
   const [isRequestingPayout, setIsRequestingPayout] = useState(false);
@@ -163,7 +165,7 @@ export default function DistributorEarningsDashboardPage() {
     () => new Map((candidateIdentities ?? []).map((candidate) => [candidate.id, candidate])),
     [candidateIdentities],
   );
-  const candidateEarnings = (transactions ?? []).flatMap((txn) => {
+  const candidateEarnings = React.useMemo(() => (transactions ?? []).flatMap((txn) => {
     const candidate = txn.organizationId ? candidatesById.get(txn.organizationId) : undefined;
     if (!candidate) return [];
     return [{
@@ -174,12 +176,12 @@ export default function DistributorEarningsDashboardPage() {
       constituency: candidate.constituency || "—",
       planName: txn.planType.replaceAll("_", " "),
     }];
-  });
-  const search = searchTerm.trim().toLowerCase();
-  const filteredCandidateEarnings = candidateEarnings.filter((candidate) =>
+  }), [transactions, candidatesById]);
+  const search = delayedSearchTerm.trim().toLowerCase();
+  const filteredCandidateEarnings = React.useMemo(() => candidateEarnings.filter((candidate) =>
     [candidate.candidateName, candidate.candidateCode, candidate.constituency]
       .some((value) => value.toLowerCase().includes(search)),
-  );
+  ), [candidateEarnings, search]);
   const candidateCount = new Set(candidateEarnings.map((candidate) => candidate.candidateId)).size;
   const recentCandidates = new Map<string, (typeof candidateEarnings)[number]>();
   for (const earning of candidateEarnings) {

@@ -1,5 +1,6 @@
 "use client";
 
+import { LazyImage } from "@/components/ui/lazy-image";
 import { VoterUpdateRequestModal } from "@/karyakarta/components/voters/voter-update-request-modal";
 import { confirmedWhatsAppUrl, turnoutHistory, surveySummary, type ProfileData } from "@/lib/voter-profile-data";
 import { useUiText } from "@/context/app-language";
@@ -891,21 +892,21 @@ export function VoterProfileDetailView({
           coverImageState
             ? coverImageState.startsWith("linear-gradient") || coverImageState.startsWith("radial-gradient")
               ? { background: coverImageState }
-              : {
-                  backgroundImage: `linear-gradient(135deg, rgba(7,11,20,0.72), rgba(15,23,42,0.78)), url(${coverImageState})`,
-                  backgroundSize: "cover",
-                  backgroundPosition: "center",
-                }
-            : { background: DEFAULT_HERO_COVER_GRADIENT }
+              : undefined
+              : { background: DEFAULT_HERO_COVER_GRADIENT }
         }
       >
+        {(coverImageState && !/^(linear|radial)-gradient/.test(coverImageState)) && (<>
+          <LazyImage alt="" src={coverImageState} className="absolute inset-0 w-full h-full object-cover" />
+          <div className="absolute inset-0" style={{ background: "linear-gradient(135deg, rgba(7,11,20,0.72), rgba(15,23,42,0.78))" }} />
+        </>)}
         <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 relative z-10">
           {/* Left: Avatar & Identity Details */}
           <div className="flex items-start sm:items-center gap-5">
             <div className="relative shrink-0">
               <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-slate-800 to-slate-900 border-2 border-slate-700/80 overflow-hidden flex flex-col items-center justify-center shadow-lg">
                 {photoUrlState ? (
-                  <img
+                  <LazyImage
                     src={photoUrlState}
                     alt={voter.fullName || missing}
                     className="w-full h-full object-cover"

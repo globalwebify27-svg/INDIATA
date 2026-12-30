@@ -1,5 +1,6 @@
 "use client";
 
+import { LazyImage } from "@/components/ui/lazy-image";
 import { useUiText } from "@/context/app-language";
 import { useImageUpload, imageSource } from "@/hooks/use-image-upload";
 import React from "react";
@@ -395,7 +396,7 @@ export function TabKaryakartaMobileApp({
                   <div>
                     <div className="aspect-video rounded-lg bg-white dark:bg-[#151E2D] border border-dashed border-slate-300 dark:border-slate-700 flex items-center justify-center overflow-hidden mb-2.5">
                       {previewUrl ? (
-                        <img
+                        <LazyImage
                           src={previewUrl}
                           alt={slot.title}
                           className="w-full h-full object-contain"

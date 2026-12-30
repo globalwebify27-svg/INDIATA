@@ -179,10 +179,11 @@ export class DistributorController {
     @UploadedFile()
     file: { originalname: string; mimetype: string; buffer: Buffer; size: number } | undefined,
     @Query("distributorId") distributorId?: string,
+    @Body("preserveFormat") preserveFormat?: string,
   ) {
     const distributor = await this.distributorService.resolveDistributor(user, distributorId);
     if (!file || file.size > 5 * 1024 * 1024) throw new BadRequestException("Choose a branding image under 5 MB.");
-    const stored = await this.storage.upload(file, `distributors/${distributor.id}/branding`);
+    const stored = await this.storage.upload(file, `distributors/${distributor.id}/branding`, { preserveFormat: preserveFormat === "true" });
     return { ...stored, fileName: file.originalname };
   }
 

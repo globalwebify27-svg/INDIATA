@@ -182,6 +182,8 @@ export const UpdateCandidatePermissionsDtoSchema = z.object({
 export type UpdateCandidatePermissionsDto = z.infer<typeof UpdateCandidatePermissionsDtoSchema>;
 
 export const OnboardCandidateDtoSchema = z.object({
+  geoNodeId: z.string().trim().min(1).max(36).optional(),
+  state: z.string().trim().min(2).max(80).optional(),
   candidateName: z.string().min(3, "Candidate name must be at least 3 characters"),
   mobile: z.string().regex(/^\+?[1-9]\d{9,14}$/, "Valid mobile number required"),
   email: z.string().email("Valid email required").optional(),

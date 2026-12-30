@@ -1,3 +1,4 @@
+import { resolveGeography } from "../geography/geography.service";
 import { StorageService } from "../storage/storage.service";
 import {
   BadRequestException,
@@ -761,6 +762,10 @@ export class SuperAdminService {
   }
 
   async createOrganization(actorUserId: string, body: Record<string, any>) {
+    const geo = await resolveGeography(this.prisma, {
+      ...body, constituencyName: body.constituencyName ?? body.geography,
+    });
+    if (geo) body = { ...body, ...geo, geography: geo.constituencyName };
     const name = String(body.name || body.constituencyName || "").trim();
     if (!name) {
       throw new BadRequestException("Organization name is required.");
@@ -841,10 +846,11 @@ export class SuperAdminService {
         data: {
           name,
           slug,
+          geoNodeId: geo?.geoNodeId,
           state: String(body.state || "Maharashtra").trim(),
           district: String(body.district || "Pune").trim(),
           constituencyName: String(body.constituencyName || name).trim(),
-          electionType: toDbElectionType(body.electionType),
+          electionType: geo ? body.electionType : toDbElectionType(body.electionType),
           status: OrganizationStatus.ACTIVE,
           planType: toDbPlanType(body.planType),
           hasAiMode: Boolean(body.hasAiMode),
@@ -1301,6 +1307,10 @@ export class SuperAdminService {
   }
 
   async addCandidate(actorUserId: string, body: Record<string, any>) {
+    const geo = await resolveGeography(this.prisma, {
+      ...body, constituencyName: body.constituencyName ?? body.geography,
+    });
+    if (geo) body = { ...body, ...geo, geography: geo.constituencyName };
     const candidateName = String(body.name || body.nameEnglish || "New Candidate").trim();
     const nativeName = String(body.marathiName || body.nameNative || candidateName).trim();
     const nativeLanguage = String(body.nativeLanguage || "mr").trim().slice(0, 16);
@@ -1428,12 +1438,13 @@ export class SuperAdminService {
 
           const org = await tx.organization.create({
             data: {
+              geoNodeId: geo?.geoNodeId,
               name: orgName,
               slug,
               state,
               district,
               constituencyName: constituency,
-              electionType: toDbElectionType(body.electionType),
+              electionType: geo ? body.electionType : toDbElectionType(body.electionType),
               status: OrganizationStatus.ACTIVE,
               planType,
               hasAiMode,
@@ -1485,7 +1496,7 @@ export class SuperAdminService {
             votingSymbol: String(body.symbol || body.votingSymbol || "Official"),
             primaryWhatsAppPhone: phone,
             officialEmail: email,
-            electionType: toDbElectionType(body.electionType),
+            electionType: geo ? body.electionType : toDbElectionType(body.electionType),
             electionName: String(body.electionName || `${constituency} Election`),
             electionYear: String(body.electionYear || "2026"),
             electionProject: String(body.electionProject || ""),
@@ -2202,7 +2213,7 @@ export class SuperAdminService {
     const mimeType =
       ext === ".pdf"
         ? "application/pdf"
-        : ext === ".png"
+        : ext === ".webp" ? "image/webp" : ext === ".png"
         ? "image/png"
         : "image/jpeg";
     return {

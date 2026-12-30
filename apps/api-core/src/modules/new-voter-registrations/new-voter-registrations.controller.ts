@@ -90,12 +90,12 @@ export class NewVoterRegistrationsController {
   constructor(private readonly service: NewVoterRegistrationsService, @Optional() private readonly storage: StorageService = new StorageService()) {}
 
   private async saveDocument(org: string, file: MultipartFile | undefined, docType?: string) {
-    if (!file || file.size > 5 * 1024 * 1024 || !["image/png", "image/jpeg", "image/jpg", ...(docType === "photo" ? [] : ["application/pdf"])].includes(file.mimetype)) {
+    if (!file || file.size > 5 * 1024 * 1024 || !["image/webp", "image/png", "image/jpeg", "image/jpg", ...(docType === "photo" ? [] : ["application/pdf"])].includes(file.mimetype)) {
       throw new BadRequestException("Choose a supported document under 5 MB.");
     }
     const stored = await this.storage.upload(file, `orgs/${org}/form6`);
     const url = this.service.signDocumentUrl(org, basename(stored.key));
-    return { url, storagePath: stored.key, fileName: file.originalname };
+    return { url, storagePath: stored.key, fileName: stored.mimeType === "image/webp" ? file.originalname.replace(/\.[^.]+$/, "") + ".webp" : file.originalname };
   }
 
   @Get("documents/:orgId/:fileName")
@@ -123,7 +123,7 @@ export class NewVoterRegistrationsController {
     const contentType =
       ext === ".pdf"
         ? "application/pdf"
-        : ext === ".png"
+        : ext === ".webp" ? "image/webp" : ext === ".png"
           ? "image/png"
           : "image/jpeg";
 

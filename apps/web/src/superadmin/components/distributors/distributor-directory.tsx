@@ -1,5 +1,6 @@
 "use client";
 
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { useUiText } from "@/context/app-language";
 import React, { useEffect, useMemo, useState } from "react";
 import {
@@ -153,6 +154,7 @@ export function DistributorDirectory({
 
   // Directory filters
   const [searchTerm, setSearchTerm] = useState("");
+  const delayedSearchTerm = useDebouncedValue(searchTerm, 300);
   const [stateFilter, setStateFilter] = useState("ALL");
   const [districtFilter, setDistrictFilter] = useState("ALL");
   const [onboardingFilter, setOnboardingFilter] = useState("ALL");
@@ -658,7 +660,7 @@ export function DistributorDirectory({
 
   const filteredDistributors = useMemo(() => {
     return distributors.filter((d) => {
-      const q = searchTerm.trim().toLowerCase();
+      const q = delayedSearchTerm.trim().toLowerCase();
       if (q) {
         const matchQ =
           d.name.toLowerCase().includes(q) ||
@@ -700,7 +702,7 @@ export function DistributorDirectory({
     });
   }, [
     distributors,
-    searchTerm,
+    delayedSearchTerm,
     stateFilter,
     districtFilter,
     onboardingFilter,
@@ -709,7 +711,7 @@ export function DistributorDirectory({
   ]);
 
   const filteredLiveApplications = useMemo(() => {
-    const q = searchTerm.trim().toLowerCase();
+    const q = delayedSearchTerm.trim().toLowerCase();
     return liveApplications.filter((app) => {
       if (requestStatusFilter === "PENDING") {
         if (!["PENDING_VERIFICATION", "UNDER_REVIEW"].includes(app.status)) {
@@ -729,7 +731,7 @@ export function DistributorDirectory({
         (app.cityTaluka || "").toLowerCase().includes(q)
       );
     });
-  }, [liveApplications, requestStatusFilter, searchTerm]);
+  }, [liveApplications, requestStatusFilter, delayedSearchTerm]);
 
   const pendingActionCount = requestStats.pending + requestStats.moreInfo;
 

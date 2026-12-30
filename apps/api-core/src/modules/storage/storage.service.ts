@@ -1,3 +1,4 @@
+import sharp from "sharp";
 import { BadRequestException, Injectable, ServiceUnavailableException } from "@nestjs/common";
 import { readFile } from "node:fs/promises";
 import { env } from "../../config/env.config";
@@ -29,10 +30,10 @@ export class StorageService {
     return `${env.CLOUDINARY_FOLDER_PREFIX}/${env.NODE_ENV}/${scope}`;
   }
 
-  async upload(file: MultipartFile | undefined, scope: string) {
+  async upload(file: MultipartFile | undefined, scope: string, options?: { preserveFormat?: boolean }) {
     const folder = this.folder(scope);
     if (!file?.buffer?.length || file.buffer.length > uploadLimit) throw new BadRequestException("Invalid upload size.");
-    const mimeType = file.mimetype === "image/jpg" ? "image/jpeg" : file.mimetype;
+    let mimeType = file.mimetype === "image/jpg" ? "image/jpeg" : file.mimetype;
     const privateFile = isPrivateKey(folder + "/");
     const b = file.buffer;
     const signatures: Record<string, boolean> = {
@@ -42,7 +43,21 @@ export class StorageService {
       "application/pdf": privateFile && b.toString("ascii", 0, 5) === "%PDF-",
     };
     if (signatures[mimeType] !== true) throw new BadRequestException("File type or signature is invalid.");
-    const stored = await this.active.upload({ buffer: b, originalName: file.originalname, mimeType },
+    let buffer: Buffer = b;
+    let originalName = file.originalname;
+    if (!options?.preserveFormat && (mimeType === "image/png" || mimeType === "image/jpeg")) {
+      const maxDim = /\/(symbols|voters)$/.test(scope) ? 512 : 1600;
+      try {
+        buffer = await sharp(b, { limitInputPixels: 50_000_000 }).rotate()
+          .resize({ width: maxDim, height: maxDim, fit: "inside", withoutEnlargement: true })
+          .webp({ quality: 82 }).toBuffer();
+      } catch {
+        throw new BadRequestException("Unable to decode image.");
+      }
+      originalName = originalName.replace(/\.[^.]+$/, "") + ".webp";
+      mimeType = "image/webp";
+    }
+    const stored = await this.active.upload({ buffer, originalName, mimeType },
       { folder, visibility: privateFile ? "private" : "public", resourceType: mimeType === "application/pdf" ? "raw" : "image" });
     if (stored.url.length > 255 || stored.key.length > 255 || (!privateFile && stored.provider !== "local" && !stored.url.startsWith("https://"))) {
       await this.active.delete(stored.key);

@@ -344,7 +344,7 @@ export function Form6WizardModal({
       return;
     }
     if (imageOnly && !file.type.startsWith("image/")) {
-      setErrorMsg("Passport-size photograph must be a JPG or PNG image.");
+      setErrorMsg("Passport-size photograph must be a JPG, PNG or WebP image.");
       return;
     }
 
@@ -1010,7 +1010,7 @@ export function Form6WizardModal({
                     {ui("1. Passport-Size Photograph")}
                   </span>
                   <span className="text-[11px] text-slate-500">
-                    {ui("4.5 cm × 3.5 cm, recent color photo, white background (JPG/PNG, max 5 MB)")}
+                    {ui("4.5 cm × 3.5 cm, recent color photo, white background (JPG/PNG/WebP, max 5 MB)")}
                   </span>
                 </div>
                 {form.photoFileName && (
@@ -1072,7 +1072,7 @@ export function Form6WizardModal({
                 )}
                 <input
                   type="file"
-                  accept="image/png,image/jpeg,image/jpg"
+                  accept="image/png,image/jpeg,image/jpg,image/webp"
                   onChange={(e) =>
                     void handleFileSelect(
                       e.target.files?.[0],
@@ -1124,7 +1124,7 @@ export function Form6WizardModal({
                       {uploadingSlot === "ageProofUrl"
                         ? ui("Uploading Age Proof...")
                         : form.ageProofFileName ||
-                          ui("Upload Age Proof (JPG, PNG, PDF • max 5 MB)")}
+                          ui("Upload Age Proof (JPG, PNG, WebP, PDF • max 5 MB)")}
                     </div>
                     <div className="text-[10px] text-slate-400">
                       {ui("Selected Type:")} {form.ageProofType}
@@ -1206,7 +1206,7 @@ export function Form6WizardModal({
                       {uploadingSlot === "addressProofUrl"
                         ? ui("Uploading Address Proof...")
                         : form.addressProofFileName ||
-                          ui("Upload Address Proof (JPG, PNG, PDF • max 5 MB)")}
+                          ui("Upload Address Proof (JPG, PNG, WebP, PDF • max 5 MB)")}
                     </div>
                     <div className="text-[10px] text-slate-400">
                       {ui("Selected Type:")} {form.addressProofType}

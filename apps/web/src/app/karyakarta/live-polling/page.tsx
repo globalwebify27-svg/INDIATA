@@ -1,5 +1,6 @@
 "use client";
 
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { useUiText } from "@/context/app-language";
 import React, { useState, useMemo, useEffect } from "react";
 import {
@@ -69,6 +70,7 @@ export default function KaryakartaLivePollingPage() {
     return () => controller.abort();
   }, [userId]);
   const [searchQuery, setSearchQuery] = useState("");
+  const delayedSearchQuery = useDebouncedValue(searchQuery, 300);
   const [selectedBoothFilter, setSelectedBoothFilter] = useState("all");
   const [turnoutFilter, setTurnoutFilter] = useState<"all" | "voted" | "unvoted">("all");
 
@@ -121,8 +123,8 @@ export default function KaryakartaLivePollingPage() {
       if (turnoutFilter === "voted" && !isElectorVoted) return false;
       if (turnoutFilter === "unvoted" && isElectorVoted) return false;
 
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase().trim();
+      if (delayedSearchQuery.trim()) {
+        const q = delayedSearchQuery.toLowerCase().trim();
         const matchName = v.name.toLowerCase().includes(q);
         const matchMr = v.marathiName.toLowerCase().includes(q);
         const matchEpic = v.epicId.toLowerCase().includes(q);
@@ -132,7 +134,7 @@ export default function KaryakartaLivePollingPage() {
       }
       return true;
     });
-  }, [scopedVoters, selectedBoothFilter, turnoutFilter, searchQuery]);
+  }, [scopedVoters, selectedBoothFilter, turnoutFilter, delayedSearchQuery]);
 
   const handleConfirmVote = async () => {
     if (!confirmVoteVoter || isSavingTurnout) return;

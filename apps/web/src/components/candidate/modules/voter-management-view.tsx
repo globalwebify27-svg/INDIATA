@@ -1,5 +1,6 @@
 "use client";
 
+import { LazyImage } from "@/components/ui/lazy-image";
 import { useUiText } from "@/context/app-language";
 import { extractSurname as getSurname, householdAddress } from "@rajtantra/common-types";
 import { householdHeadChange, useHouseholdProfile } from "@/hooks/use-household-profile";
@@ -923,6 +924,7 @@ function CommunityGroupDropdown({
   const ui = useUiText("voters");
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const delayedSearchQuery = useDebouncedValue(searchQuery, 300);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -936,12 +938,12 @@ function CommunityGroupDropdown({
   }, []);
 
   const filteredGroups = useMemo(() => {
-    if (!searchQuery.trim()) return COMMUNITY_GROUPS;
-    const q = searchQuery.toLowerCase().trim();
+    if (!delayedSearchQuery.trim()) return COMMUNITY_GROUPS;
+    const q = delayedSearchQuery.toLowerCase().trim();
     return COMMUNITY_GROUPS.filter(
       (g) => g.label.toLowerCase().includes(q) || g.shortLabel.toLowerCase().includes(q)
     );
-  }, [searchQuery]);
+  }, [delayedSearchQuery]);
 
   return (
     <div className={`relative ${isOpen ? "z-50" : "z-10"}`} ref={dropdownRef}>
@@ -1236,7 +1238,7 @@ const ElectorTableRow = React.memo(function ElectorTableRow({
       {/* Photo (from DB photoUrl / hasPhoto) */}
       <td className="py-2.5 px-2">
         {elector.photoUrl ? (
-          <img
+          <LazyImage
             src={elector.photoUrl}
             alt={elector.fullName}
             className="w-8 h-8 rounded-full object-cover border border-slate-200 dark:border-slate-700"
@@ -1556,41 +1558,42 @@ export function VoterManagementView({
     bloodGroup: "ALL",
   });
 
-  const filterQuery = useDebouncedValue(useMemo(() => {
+  const delayedFilters = useDebouncedValue(filters, 250);
+  const filterQuery = useMemo(() => {
     const params = new URLSearchParams();
-    const [presetMin = 0, presetMax = 0] = filters.agePreset.replace("+", "").split("-").map(Number);
-    const agesFrom = [Number(filters.ageMin), presetMin].filter(Boolean);
-    const agesTo = [Number(filters.ageMax), presetMax].filter(Boolean);
+    const [presetMin = 0, presetMax = 0] = delayedFilters.agePreset.replace("+", "").split("-").map(Number);
+    const agesFrom = [Number(delayedFilters.ageMin), presetMin].filter(Boolean);
+    const agesTo = [Number(delayedFilters.ageMax), presetMax].filter(Boolean);
     const search = debouncedGlobalSearch.trim();
     const values = {
-      q: /^[a-z]{3}\d{3,}$/i.test(search) && !filters.epicNumber.trim() ? "" : search,
-      epicId: (filters.epicNumber.trim() || (/^[a-z]{3}\d{3,}$/i.test(search) ? search : "")).toUpperCase(), voterName: filters.voterName.trim(),
-      houseNo: filters.houseNumber, boothNo: filters.boothNo, boothStation: filters.boothStation,
-      constituencyNo: filters.constituencyNo, ward: filters.ward, gender: filters.gender,
+      q: /^[a-z]{3}\d{3,}$/i.test(search) && !delayedFilters.epicNumber.trim() ? "" : search,
+      epicId: (delayedFilters.epicNumber.trim() || (/^[a-z]{3}\d{3,}$/i.test(search) ? search : "")).toUpperCase(), voterName: delayedFilters.voterName.trim(),
+      houseNo: delayedFilters.houseNumber, boothNo: delayedFilters.boothNo, boothStation: delayedFilters.boothStation,
+      constituencyNo: delayedFilters.constituencyNo, ward: delayedFilters.ward, gender: delayedFilters.gender,
       ageFrom: agesFrom.length ? String(Math.max(...agesFrom)) : "", ageTo: agesTo.length ? String(Math.min(...agesTo)) : "",
-      serialFrom: filters.serialNo, serialTo: filters.serialNo, surname: filters.surname,
-      namePrefix: filters.nameAlphabet, prabhaags: filters.prabhaags.join(","), wards: filters.gans.join(","),
-      electoralParts: filters.parts.flatMap((part) => [part, `Part ${part}`]).join(","),
-      boothNumbers: filters.booths.join(","),
-      karyakartaName: filters.karyakarta, dobMonth: filters.dobMonth, communityGroups: filters.communityGroups.join(","),
-      caste: portalMode === "CANDIDATE" ? filters.caste : "", occupation: filters.occupation,
-      color: filters.colorCode, scheme: filters.scheme, qualification: filters.qualification, bloodGroup: filters.bloodGroup,
+      serialFrom: delayedFilters.serialNo, serialTo: delayedFilters.serialNo, surname: delayedFilters.surname,
+      namePrefix: delayedFilters.nameAlphabet, prabhaags: delayedFilters.prabhaags.join(","), wards: delayedFilters.gans.join(","),
+      electoralParts: delayedFilters.parts.flatMap((part) => [part, `Part ${part}`]).join(","),
+      boothNumbers: delayedFilters.booths.join(","),
+      karyakartaName: delayedFilters.karyakarta, dobMonth: delayedFilters.dobMonth, communityGroups: delayedFilters.communityGroups.join(","),
+      caste: portalMode === "CANDIDATE" ? delayedFilters.caste : "", occupation: delayedFilters.occupation,
+      color: delayedFilters.colorCode, scheme: delayedFilters.scheme, qualification: delayedFilters.qualification, bloodGroup: delayedFilters.bloodGroup,
     };
     for (const [key, value] of Object.entries(values)) if (value && value !== "ALL") params.set(key, value);
     for (const [key, value] of Object.entries({
-      isVisited: filters.visited, isFavourite: filters.favorites, helped: filters.helped,
-      isOutside: filters.outside, hasHouseNo: filters.hasHouseNo, hasScheme: filters.hasScheme,
-      householdOnly: filters.householdOnly, hasKaryakarta: filters.hasKaryakarta, hasDob: filters.dobMonth === "ALL",
+      isVisited: delayedFilters.visited, isFavourite: delayedFilters.favorites, helped: delayedFilters.helped,
+      isOutside: delayedFilters.outside, hasHouseNo: delayedFilters.hasHouseNo, hasScheme: delayedFilters.hasScheme,
+      householdOnly: delayedFilters.householdOnly, hasKaryakarta: delayedFilters.hasKaryakarta, hasDob: delayedFilters.dobMonth === "ALL",
     })) if (value) params.set(key, "true");
     for (const [key, value] of Object.entries({
-      isDeceased: filters.deceased, hasMobile: filters.hasMobile, hasEmail: filters.hasEmail, hasNewAddress: filters.hasNewAddress,
+      isDeceased: delayedFilters.deceased, hasMobile: delayedFilters.hasMobile, hasEmail: delayedFilters.hasEmail, hasNewAddress: delayedFilters.hasNewAddress,
     })) if (value !== "ALL") params.set(key, String(value === "YES"));
-    if (filters.votedStatus !== "ALL") params.set("isVoted", String(filters.votedStatus === "VOTED"));
-    if (filters.printed) params.set("slipDeliveryStatus", "PRINTED");
-    if (filters.surname === "ALL") params.set("sortBy", "lastName");
-    else if (filters.nameAlphabet) params.set("sortBy", "name");
+    if (delayedFilters.votedStatus !== "ALL") params.set("isVoted", String(delayedFilters.votedStatus === "VOTED"));
+    if (delayedFilters.printed) params.set("slipDeliveryStatus", "PRINTED");
+    if (delayedFilters.surname === "ALL") params.set("sortBy", "lastName");
+    else if (delayedFilters.nameAlphabet) params.set("sortBy", "name");
     return params.toString();
-  }, [filters, debouncedGlobalSearch, portalMode]), 250);
+  }, [delayedFilters, debouncedGlobalSearch, portalMode]);
   const assignmentKey = JSON.stringify(assignedBooths);
   const scope = JSON.stringify([assignmentKey, sessionUser?.id, sessionUser?.organizationId, portalMode, cadreUserId, filterQuery, rowsPerPage, rollRevision]);
   const previousScope = useRef(scope);
@@ -1692,6 +1695,7 @@ export function VoterManagementView({
     booth: "",
     surname: "",
   });
+  const delayedPanelSearch = useDebouncedValue(subPanelSearch, 300);
 
   // Advanced Filters State (Collapsed by default across Candidate & Karyakarta portals)
   const [isFilterPanelOpen, setIsFilterPanelOpen] = useState<boolean>(false);
@@ -2254,73 +2258,73 @@ export function VoterManagementView({
       }
 
       // 3. Multi-Filter Card & Status Filters
-      if (filters.deceased === "YES" && !e.isDeceased) return false;
-      if (filters.deceased === "NO" && e.isDeceased) return false;
-      if (filters.hasMobile === "YES" && (!e.mobile || e.mobile.trim() === "")) return false;
-      if (filters.hasMobile === "NO" && e.mobile && e.mobile.trim() !== "") return false;
-      if (filters.hasEmail === "YES" && (!e.email || e.email.trim() === "")) return false;
-      if (filters.hasEmail === "NO" && e.email && e.email.trim() !== "") return false;
-      if (filters.hasNewAddress === "YES" && (!e.newAddress || e.newAddress.trim() === "")) return false;
-      if (filters.hasNewAddress === "NO" && e.newAddress && e.newAddress.trim() !== "") return false;
-      if (filters.votedStatus === "VOTED" && !e.hasVoted) return false;
-      if (filters.votedStatus === "NON_VOTED" && e.hasVoted) return false;
-      if (filters.visited && !e.isVisited) return false;
-      if (filters.favorites && !e.isFavorite) return false;
-      if (filters.helped && !e.isHelped) return false;
-      if (filters.outside && !e.isOutside) return false;
-      if (filters.printed && e.voterSlipStatus !== "PRINTED" && e.voterSlipStatus !== "DELIVERED") return false;
-      if (filters.hasHouseNo && (!e.houseNo || e.houseNo.trim() === "")) return false;
-      if (filters.hasScheme && (!e.schemeBeneficiary || e.schemeBeneficiary.length === 0)) return false;
-      if (filters.householdOnly && !e.familyHead && !e.isInfluencer && !e.familyId) return false;
+      if (delayedFilters.deceased === "YES" && !e.isDeceased) return false;
+      if (delayedFilters.deceased === "NO" && e.isDeceased) return false;
+      if (delayedFilters.hasMobile === "YES" && (!e.mobile || e.mobile.trim() === "")) return false;
+      if (delayedFilters.hasMobile === "NO" && e.mobile && e.mobile.trim() !== "") return false;
+      if (delayedFilters.hasEmail === "YES" && (!e.email || e.email.trim() === "")) return false;
+      if (delayedFilters.hasEmail === "NO" && e.email && e.email.trim() !== "") return false;
+      if (delayedFilters.hasNewAddress === "YES" && (!e.newAddress || e.newAddress.trim() === "")) return false;
+      if (delayedFilters.hasNewAddress === "NO" && e.newAddress && e.newAddress.trim() !== "") return false;
+      if (delayedFilters.votedStatus === "VOTED" && !e.hasVoted) return false;
+      if (delayedFilters.votedStatus === "NON_VOTED" && e.hasVoted) return false;
+      if (delayedFilters.visited && !e.isVisited) return false;
+      if (delayedFilters.favorites && !e.isFavorite) return false;
+      if (delayedFilters.helped && !e.isHelped) return false;
+      if (delayedFilters.outside && !e.isOutside) return false;
+      if (delayedFilters.printed && e.voterSlipStatus !== "PRINTED" && e.voterSlipStatus !== "DELIVERED") return false;
+      if (delayedFilters.hasHouseNo && (!e.houseNo || e.houseNo.trim() === "")) return false;
+      if (delayedFilters.hasScheme && (!e.schemeBeneficiary || e.schemeBeneficiary.length === 0)) return false;
+      if (delayedFilters.householdOnly && !e.familyHead && !e.isInfluencer && !e.familyId) return false;
 
       // 4. Alphabet / Surname Sub-Filters
-      if (filters.nameAlphabet && filters.nameAlphabet !== "ALL") {
+      if (delayedFilters.nameAlphabet && delayedFilters.nameAlphabet !== "ALL") {
         const cleanedName = e.fullName.replace(/^Late\s+/i, "").trim().toUpperCase();
-        if (!cleanedName.startsWith(filters.nameAlphabet.toUpperCase())) return false;
+        if (!cleanedName.startsWith(delayedFilters.nameAlphabet.toUpperCase())) return false;
       }
-      if (filters.surname && filters.surname !== "ALL") {
+      if (delayedFilters.surname && delayedFilters.surname !== "ALL") {
         const s = getSurname(e).toLowerCase();
-        if (s !== filters.surname.toLowerCase()) return false;
+        if (s !== delayedFilters.surname.toLowerCase()) return false;
       }
 
       // 5. Geographical & Cadre Sub-Panel Multi-Selects
-      if (filters.prabhaags.length > 0 && !filters.prabhaags.includes(e.prabhaag)) return false;
-      if (filters.gans.length > 0 && !filters.gans.includes(e.gan)) return false;
-      if (filters.parts.length > 0 && !filters.parts.includes(String(e.partNo))) return false;
-      if (filters.booths.length > 0 && !filters.booths.includes(String(e.boothNumber))) return false;
-      if (filters.hasKaryakarta && (!e.karyakartaName || e.karyakartaName.trim() === "")) return false;
-      if (filters.karyakarta && (e.karyakartaName || "") !== filters.karyakarta) return false;
+      if (delayedFilters.prabhaags.length > 0 && !delayedFilters.prabhaags.includes(e.prabhaag)) return false;
+      if (delayedFilters.gans.length > 0 && !delayedFilters.gans.includes(e.gan)) return false;
+      if (delayedFilters.parts.length > 0 && !delayedFilters.parts.includes(String(e.partNo))) return false;
+      if (delayedFilters.booths.length > 0 && !delayedFilters.booths.includes(String(e.boothNumber))) return false;
+      if (delayedFilters.hasKaryakarta && (!e.karyakartaName || e.karyakartaName.trim() === "")) return false;
+      if (delayedFilters.karyakarta && (e.karyakartaName || "") !== delayedFilters.karyakarta) return false;
 
       // 6. DOB Month Sub-Filter
-      if (filters.dobMonth) {
+      if (delayedFilters.dobMonth) {
         const m = getBirthMonthNumber(e.dob);
-        if (filters.dobMonth === "ALL") {
+        if (delayedFilters.dobMonth === "ALL") {
           if (m === null) return false;
-        } else if (m !== Number(filters.dobMonth)) {
+        } else if (m !== Number(delayedFilters.dobMonth)) {
           return false;
         }
       }
 
       // 7. Personal Information
-      if (filters.gender !== "ALL" && e.gender !== filters.gender) return false;
-      if (filters.ageMin !== "") {
-        const min = parseInt(filters.ageMin, 10);
+      if (delayedFilters.gender !== "ALL" && e.gender !== delayedFilters.gender) return false;
+      if (delayedFilters.ageMin !== "") {
+        const min = parseInt(delayedFilters.ageMin, 10);
         if (!isNaN(min) && e.age < min) return false;
       }
-      if (filters.ageMax !== "") {
-        const max = parseInt(filters.ageMax, 10);
+      if (delayedFilters.ageMax !== "") {
+        const max = parseInt(delayedFilters.ageMax, 10);
         if (!isNaN(max) && e.age > max) return false;
       }
-      if (filters.agePreset !== "ALL") {
-        if (filters.agePreset === "18-25" && (e.age < 18 || e.age > 25)) return false;
-        if (filters.agePreset === "26-40" && (e.age < 26 || e.age > 40)) return false;
-        if (filters.agePreset === "41-60" && (e.age < 41 || e.age > 60)) return false;
-        if (filters.agePreset === "60+" && e.age < 60) return false;
+      if (delayedFilters.agePreset !== "ALL") {
+        if (delayedFilters.agePreset === "18-25" && (e.age < 18 || e.age > 25)) return false;
+        if (delayedFilters.agePreset === "26-40" && (e.age < 26 || e.age > 40)) return false;
+        if (delayedFilters.agePreset === "41-60" && (e.age < 41 || e.age > 60)) return false;
+        if (delayedFilters.agePreset === "60+" && e.age < 60) return false;
       }
 
       // 8. Name Filters
-      if (filters.voterName.trim() !== "") {
-        const nq = filters.voterName.toLowerCase().trim();
+      if (delayedFilters.voterName.trim() !== "") {
+        const nq = delayedFilters.voterName.toLowerCase().trim();
         const m1 = e.fullName.toLowerCase().includes(nq);
         const m2 = e.hindiName?.toLowerCase().includes(nq);
         const m3 = e.relativeName.toLowerCase().includes(nq);
@@ -2329,31 +2333,31 @@ export function VoterManagementView({
       }
 
       // 9. Location & Identity
-      if (filters.constituencyNo !== "ALL" && e.constituencyNo !== filters.constituencyNo) return false;
-      if (filters.boothNo !== "ALL" && e.boothNumber.toString() !== filters.boothNo) return false;
-      if (filters.serialNo.trim() !== "" && !e.serialNo.toString().includes(filters.serialNo.trim())) return false;
-      if (filters.houseNumber.trim() !== "") {
-        const hq = filters.houseNumber.toLowerCase().trim();
+      if (delayedFilters.constituencyNo !== "ALL" && e.constituencyNo !== delayedFilters.constituencyNo) return false;
+      if (delayedFilters.boothNo !== "ALL" && e.boothNumber.toString() !== delayedFilters.boothNo) return false;
+      if (delayedFilters.serialNo.trim() !== "" && !e.serialNo.toString().includes(delayedFilters.serialNo.trim())) return false;
+      if (delayedFilters.houseNumber.trim() !== "") {
+        const hq = delayedFilters.houseNumber.toLowerCase().trim();
         const mh = e.houseNo.toLowerCase().includes(hq) || e.address.toLowerCase().includes(hq);
         if (!mh) return false;
       }
-      if (filters.epicNumber.trim() !== "" && !e.epicNumber.toLowerCase().includes(filters.epicNumber.toLowerCase().trim())) return false;
-      if (filters.boothStation !== "ALL" && e.pollingStation !== filters.boothStation) return false;
-      if (filters.ward !== "ALL" && (e.ward || e.prabhaag || "") !== filters.ward) return false;
+      if (delayedFilters.epicNumber.trim() !== "" && !e.epicNumber.toLowerCase().includes(delayedFilters.epicNumber.toLowerCase().trim())) return false;
+      if (delayedFilters.boothStation !== "ALL" && e.pollingStation !== delayedFilters.boothStation) return false;
+      if (delayedFilters.ward !== "ALL" && (e.ward || e.prabhaag || "") !== delayedFilters.ward) return false;
 
       // 10. Cast (Candidate only), Occupation, Color, Scheme, Qualification, Blood Group
-      if (portalMode === "CANDIDATE" && filters.caste !== "ALL" && (e.caste || "") !== filters.caste) return false;
-      if (filters.occupation !== "ALL" && (e.occupation || "") !== filters.occupation) return false;
-      if (filters.colorCode !== "ALL" && (e.colorCode || "") !== filters.colorCode) return false;
-      if (filters.scheme !== "ALL" && !(e.schemeBeneficiary || []).includes(filters.scheme)) return false;
-      if (filters.qualification !== "ALL" && (e.qualification || "") !== filters.qualification) return false;
-      if (filters.bloodGroup !== "ALL" && (e.bloodGroup || "") !== filters.bloodGroup) return false;
+      if (portalMode === "CANDIDATE" && delayedFilters.caste !== "ALL" && (e.caste || "") !== delayedFilters.caste) return false;
+      if (delayedFilters.occupation !== "ALL" && (e.occupation || "") !== delayedFilters.occupation) return false;
+      if (delayedFilters.colorCode !== "ALL" && (e.colorCode || "") !== delayedFilters.colorCode) return false;
+      if (delayedFilters.scheme !== "ALL" && !(e.schemeBeneficiary || []).includes(delayedFilters.scheme)) return false;
+      if (delayedFilters.qualification !== "ALL" && (e.qualification || "") !== delayedFilters.qualification) return false;
+      if (delayedFilters.bloodGroup !== "ALL" && (e.bloodGroup || "") !== delayedFilters.bloodGroup) return false;
 
       // 11. Community Groups
-      if (filters.communityGroups.length > 0) {
+      if (delayedFilters.communityGroups.length > 0) {
         const allocs = getAllocationsForElector(e.id || e.voterCode);
         const st = getElectorCommunityStatus(e.id || e.voterCode);
-        const hasMatch = filters.communityGroups.some((gid) => {
+        const hasMatch = delayedFilters.communityGroups.some((gid) => {
           if (gid === "NOT_ASSOCIATED") return st === "NOT_ASSOCIATED";
           if (gid === "NOT_DISCLOSED") return st === "NOT_DISCLOSED";
           return allocs.some((a) => a.category === gid);
@@ -2364,16 +2368,16 @@ export function VoterManagementView({
       return true;
     });
 
-    if (filters.surname === "ALL") {
+    if (delayedFilters.surname === "ALL") {
       return [...list].sort((a, b) => getSurname(a).localeCompare(getSurname(b)));
     }
-    if (filters.nameAlphabet) {
+    if (delayedFilters.nameAlphabet) {
       return [...list].sort((a, b) =>
         a.fullName.replace(/^Late\s+/i, "").localeCompare(b.fullName.replace(/^Late\s+/i, ""))
       );
     }
     return list;
-  }, [scopedElectors, portalMode, debouncedGlobalSearch, filters]);
+  }, [scopedElectors, portalMode, debouncedGlobalSearch, delayedFilters]);
 
   const totalRecords = IS_DEV_PREVIEW ? filteredElectors.length : pageMeta?.totalRecords ?? 0;
   const totalPages = IS_DEV_PREVIEW ? Math.ceil(totalRecords / rowsPerPage) : pageMeta?.totalPages ?? 0;
@@ -3345,7 +3349,7 @@ export function VoterManagementView({
                     <div className="max-h-48 overflow-y-auto space-y-1">
                       {prabhaagOptions
                         .filter((o) =>
-                          o.name.toLowerCase().includes(subPanelSearch.prabhaag.toLowerCase())
+                          o.name.toLowerCase().includes(delayedPanelSearch.prabhaag.toLowerCase())
                         )
                         .map((o) => {
                           const checked = filters.prabhaags.includes(o.name);
@@ -3378,7 +3382,7 @@ export function VoterManagementView({
                           );
                         })}
                       {prabhaagOptions.filter((o) =>
-                        o.name.toLowerCase().includes(subPanelSearch.prabhaag.toLowerCase())
+                        o.name.toLowerCase().includes(delayedPanelSearch.prabhaag.toLowerCase())
                       ).length === 0 && (
                         <p className="text-center py-3 text-xs text-slate-400">{ui("No options found")}</p>
                       )}
@@ -3441,7 +3445,7 @@ export function VoterManagementView({
                     <div className="max-h-48 overflow-y-auto space-y-1">
                       {ganOptions
                         .filter((o) =>
-                          o.name.toLowerCase().includes(subPanelSearch.gan.toLowerCase())
+                          o.name.toLowerCase().includes(delayedPanelSearch.gan.toLowerCase())
                         )
                         .map((o) => {
                           const checked = filters.gans.includes(o.name);
@@ -3474,7 +3478,7 @@ export function VoterManagementView({
                           );
                         })}
                       {ganOptions.filter((o) =>
-                        o.name.toLowerCase().includes(subPanelSearch.gan.toLowerCase())
+                        o.name.toLowerCase().includes(delayedPanelSearch.gan.toLowerCase())
                       ).length === 0 && (
                         <p className="text-center py-3 text-xs text-slate-400">{ui("No options found")}</p>
                       )}
@@ -3539,7 +3543,7 @@ export function VoterManagementView({
                     <div className="max-h-48 overflow-y-auto space-y-1">
                       {partOptions
                         .filter((o) =>
-                          `Part ${o.partNo}`.toLowerCase().includes(subPanelSearch.parts.toLowerCase())
+                          `Part ${o.partNo}`.toLowerCase().includes(delayedPanelSearch.parts.toLowerCase())
                         )
                         .map((o) => {
                           const checked = filters.parts.includes(o.partNo);
@@ -3711,7 +3715,7 @@ export function VoterManagementView({
               <div className="flex flex-wrap gap-1.5">
                 {boothOptions
                   .filter((b) =>
-                    b.boothNumber.toLowerCase().includes(subPanelSearch.booth.toLowerCase())
+                    b.boothNumber.toLowerCase().includes(delayedPanelSearch.booth.toLowerCase())
                   )
                   .map((b) => {
                     const selected = filters.booths.includes(b.boothNumber);
@@ -3894,7 +3898,7 @@ export function VoterManagementView({
                       <div className="max-h-48 overflow-y-auto space-y-1">
                         {surnameOptions
                           .filter((s) =>
-                            s.surname.toLowerCase().includes(subPanelSearch.surname.toLowerCase())
+                            s.surname.toLowerCase().includes(delayedPanelSearch.surname.toLowerCase())
                           )
                           .map((s) => (
                             <button

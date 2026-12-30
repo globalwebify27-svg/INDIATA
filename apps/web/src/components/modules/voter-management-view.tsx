@@ -1,5 +1,6 @@
 "use client";
 
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import React, { useState, useMemo, useRef, useEffect } from "react";
 import {
   Search,
@@ -811,6 +812,7 @@ function CommunityGroupDropdown({
 }: CommunitySelectProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const delayedSearchQuery = useDebouncedValue(searchQuery, 300);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -824,12 +826,12 @@ function CommunityGroupDropdown({
   }, []);
 
   const filteredGroups = useMemo(() => {
-    if (!searchQuery.trim()) return COMMUNITY_GROUPS;
-    const q = searchQuery.toLowerCase().trim();
+    if (!delayedSearchQuery.trim()) return COMMUNITY_GROUPS;
+    const q = delayedSearchQuery.toLowerCase().trim();
     return COMMUNITY_GROUPS.filter(
       (g) => g.label.toLowerCase().includes(q) || g.shortLabel.toLowerCase().includes(q)
     );
-  }, [searchQuery]);
+  }, [delayedSearchQuery]);
 
   return (
     <div className={`relative ${isOpen ? "z-50" : "z-10"}`} ref={dropdownRef}>
@@ -1508,6 +1510,7 @@ export function VoterManagementView() {
 
   // Global Search State
   const [globalSearch, setGlobalSearch] = useState<string>("");
+  const delayedGlobalSearch = useDebouncedValue(globalSearch, 300);
 
   // Advanced Filters State
   const [isFilterPanelOpen, setIsFilterPanelOpen] = useState<boolean>(true);
@@ -1845,8 +1848,8 @@ export function VoterManagementView() {
       if (activeQuickFilter === "schemes" && (!e.schemeBeneficiary || e.schemeBeneficiary.length === 0)) return false;
 
       // 2. Global Search
-      if (globalSearch.trim() !== "") {
-        const q = globalSearch.toLowerCase().trim();
+      if (delayedGlobalSearch.trim() !== "") {
+        const q = delayedGlobalSearch.toLowerCase().trim();
         const matchesName = e.fullName.toLowerCase().includes(q);
         const matchesHindi = e.hindiName?.toLowerCase().includes(q);
         const matchesRelative = e.relativeName.toLowerCase().includes(q);
@@ -1942,7 +1945,7 @@ export function VoterManagementView() {
 
       return true;
     });
-  }, [activeQuickFilter, globalSearch, filters]);
+  }, [activeQuickFilter, delayedGlobalSearch, filters]);
 
   // Total pages and Paginated Slice
   const totalPages = Math.ceil(filteredElectors.length / rowsPerPage) || 1;
@@ -1955,7 +1958,7 @@ export function VoterManagementView() {
   const activeChips = useMemo(() => {
     const chips: { id: string; category: string; label: string; value: string; onClear: () => void }[] = [];
 
-    if (globalSearch.trim() !== "") {
+    if (delayedGlobalSearch.trim() !== "") {
       chips.push({
         id: "globalSearch",
         category: "Search",
@@ -2087,7 +2090,7 @@ export function VoterManagementView() {
     });
 
     return chips;
-  }, [filters, globalSearch]);
+  }, [filters, delayedGlobalSearch]);
 
   const activeFiltersCount = activeChips.length;
 

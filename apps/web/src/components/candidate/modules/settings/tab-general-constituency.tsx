@@ -1,5 +1,6 @@
 "use client";
 
+import { LazyImage } from "@/components/ui/lazy-image";
 import { useUiText } from "@/context/app-language";
 import { useImageUpload, imageSource } from "@/hooks/use-image-upload";
 import React from "react";
@@ -163,7 +164,7 @@ export function TabGeneralConstituency({
             <div className="flex items-center gap-3">
               <div className="w-12 h-12 rounded-xl bg-white dark:bg-[#151E2D] border border-slate-200 dark:border-[#29364A] flex items-center justify-center overflow-hidden shrink-0">
                 {images.previews.symbol || settings.votingSymbolImage ? (
-                  <img
+                  <LazyImage
                     src={images.previews.symbol || imageSource(settings.votingSymbolImage)}
                     alt="Voting Symbol"
                     className="w-full h-full object-contain"

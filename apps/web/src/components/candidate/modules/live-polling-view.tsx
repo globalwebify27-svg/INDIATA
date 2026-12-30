@@ -1,5 +1,6 @@
 "use client";
 
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { useUiText } from "@/context/app-language";
 import React, { useState, useMemo, useEffect } from "react";
 import {
@@ -277,6 +278,7 @@ export function LivePollingView() {
   const [lifecycleState, setLifecycleState] = useState<string>("Active: Day 1 (28h left)");
   const [perspective, setPerspective] = useState<string>("Entire Constituency (Consolidated)");
   const [searchQuery, setSearchQuery] = useState<string>("");
+  const delayedSearchQuery = useDebouncedValue(searchQuery, 300);
   const [turnoutRangeFilter, setTurnoutRangeFilter] = useState<string>("ALL");
   const [bloFilter, setBloFilter] = useState<string>("ALL");
 
@@ -313,6 +315,7 @@ export function LivePollingView() {
   const [selectedKaryakartaIds, setSelectedKaryakartaIds] = useState<string[]>(["kar-101", "kar-102"]);
   const [allKaryakartasSelected, setAllKaryakartasSelected] = useState<boolean>(false);
   const [recipientSearch, setRecipientSearch] = useState<string>("");
+  const delayedRecipientSearch = useDebouncedValue(recipientSearch, 300);
   const [recipientTab, setRecipientTab] = useState<"ALL" | "ACTIVE" | "SELECTED">("ALL");
 
   const [categoryOverallTurnout, setCategoryOverallTurnout] = useState<boolean>(true);
@@ -437,7 +440,7 @@ export function LivePollingView() {
   // Filtered Booths
   const filteredBooths = useMemo(() => {
     return booths.filter((booth) => {
-      const q = searchQuery.toLowerCase().trim();
+      const q = delayedSearchQuery.toLowerCase().trim();
       const matchSearch =
         q === "" ||
         booth.name.toLowerCase().includes(q) ||
@@ -463,7 +466,7 @@ export function LivePollingView() {
 
       return matchSearch && matchTurnout && matchBlo && matchLowCrowd;
     });
-  }, [booths, searchQuery, turnoutRangeFilter, bloFilter, showLowCrowdOnly, queueMap]);
+  }, [booths, delayedSearchQuery, turnoutRangeFilter, bloFilter, showLowCrowdOnly, queueMap]);
 
   const lowCrowdSummary = useMemo(() => {
     let count = 0;
@@ -595,7 +598,7 @@ export function LivePollingView() {
   };
 
   const filteredRecipients = useMemo(() => {
-    const q = recipientSearch.trim().toLowerCase();
+    const q = delayedRecipientSearch.trim().toLowerCase();
     return karyakartaRecipients.filter((k) => {
       if (recipientTab === "ACTIVE" && !k.isOnline) return false;
       if (recipientTab === "SELECTED" && !selectedKaryakartaIds.includes(k.id)) return false;
@@ -606,7 +609,7 @@ export function LivePollingView() {
         `booth #${k.boothNumber}`.includes(q)
       );
     });
-  }, [karyakartaRecipients, recipientSearch, recipientTab, selectedKaryakartaIds]);
+  }, [karyakartaRecipients, delayedRecipientSearch, recipientTab, selectedKaryakartaIds]);
 
   const selectedRecipientCountDisplay = allKaryakartasSelected
     ? totalKaryakartaPoolCount

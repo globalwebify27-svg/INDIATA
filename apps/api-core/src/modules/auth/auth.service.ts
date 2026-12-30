@@ -1,3 +1,4 @@
+import { resolveGeography } from "../geography/geography.service";
 import {
   Injectable,
   UnauthorizedException,
@@ -65,6 +66,7 @@ export class AuthService {
   }
 
   async registerEnquiry(dto: RegisterEnquiryDto): Promise<RegisterEnquiryResult> {
+    const geo = await resolveGeography(this.prisma, dto);
     const mobile = dto.mobile.trim();
     const email = dto.email && dto.email.trim().length > 0 ? dto.email.trim() : null;
 
@@ -113,6 +115,7 @@ export class AuthService {
         mobile,
         email,
         passwordHash,
+        ...geo,
         candidateName: dto.candidateName.trim(),
         candidateContact: dto.candidateContact.trim(),
         candidateType: dto.candidateType,

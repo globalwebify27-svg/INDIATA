@@ -1,5 +1,7 @@
 "use client";
 
+import { LazyImage } from "@/components/ui/lazy-image";
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { useUiText } from "@/context/app-language";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -61,6 +63,7 @@ export function NewVoterRegistrationView() {
 
   // Toolbar filters
   const [searchQuery, setSearchQuery] = useState("");
+  const delayedSearchQuery = useDebouncedValue(searchQuery, 300);
   const [sourceFilter, setSourceFilter] = useState<"ALL" | "LINK" | "MANUAL">("ALL");
   const [genderFilter, setGenderFilter] = useState<
     "ALL" | "Male" | "Female" | "Third Gender"
@@ -154,7 +157,7 @@ export function NewVoterRegistrationView() {
   };
 
   const filteredRecords = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = delayedSearchQuery.trim().toLowerCase();
     const now = Date.now();
     const monthStart = new Date();
     monthStart.setDate(1);
@@ -198,7 +201,7 @@ export function NewVoterRegistrationView() {
 
       return true;
     });
-  }, [records, searchQuery, sourceFilter, genderFilter, dateRangeFilter]);
+  }, [records, delayedSearchQuery, sourceFilter, genderFilter, dateRangeFilter]);
 
   const computedKpis: Form6KpiSummary = useMemo(() => {
     if (serverKpis && records.length === serverKpis.totalNewVoters) {
@@ -624,7 +627,7 @@ export function NewVoterRegistrationView() {
                       <td className="py-3 px-4">
                         <div className="flex items-center gap-3">
                           {rec.photoUrl ? (
-                            <img
+                            <LazyImage
                               src={resolveUploadUrl(rec.photoUrl)}
                               alt={fullName}
                               className="w-9 h-9 rounded-full object-cover border border-slate-200 shrink-0"

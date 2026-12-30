@@ -1,7 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  images: { remotePatterns: [
+  images: { formats: ["image/avif", "image/webp"], remotePatterns: [
+    ...(process.env.NODE_ENV === "development" ? ["localhost", "127.0.0.1"].map(hostname => ({
+      protocol: "http" as const, hostname, port: "4000", pathname: "/uploads/**",
+    })) : []),
     { protocol: "https", hostname: "res.cloudinary.com" },
     ...(process.env.S3_PUBLIC_BASE_URL ? [{ protocol: "https" as const, hostname: new URL(process.env.S3_PUBLIC_BASE_URL).hostname }] : []),
   ] },

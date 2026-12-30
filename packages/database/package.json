@@ -6,6 +6,7 @@
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "scripts": {
+    "test": "tsx --test test/geography.test.ts",
     "build": "prisma generate && tsc",
     "type-check": "tsc --noEmit",
     "clean": "rimraf dist",

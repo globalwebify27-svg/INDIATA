@@ -1,5 +1,6 @@
 "use client";
 
+import { LazyImage } from "@/components/ui/lazy-image";
 import { useUiText } from "@/context/app-language";
 import { useImageUpload, imageSource } from "@/hooks/use-image-upload";
 import React, { useState, useRef } from "react";
@@ -307,7 +308,7 @@ export function CandidateImageManager({
                   >
                     {currentUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img
+                      <LazyImage
                         src={currentUrl}
                         alt={config.title}
                         className="w-full h-full object-contain p-2"
@@ -434,7 +435,7 @@ export function CandidateImageManager({
             </div>
             <div className="max-h-[70vh] flex items-center justify-center bg-slate-50 dark:bg-[#080D16] rounded-2xl p-4 overflow-hidden">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
+              <LazyImage
                 src={previewModalUrl.url}
                 alt={previewModalUrl.title}
                 className="max-h-[60vh] max-w-full object-contain rounded-xl"

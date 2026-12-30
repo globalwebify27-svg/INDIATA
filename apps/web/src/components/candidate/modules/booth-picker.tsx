@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useDebouncedValue } from "@/lib/use-debounced-value";
+import { useEffect, useMemo, useState } from "react";
 import { apiFetch } from "@/lib/api-client";
 
 type Booth = {
@@ -13,6 +14,7 @@ type Booth = {
 export function useBoothDirectory() {
   const [booths, setBooths] = useState<Booth[]>([]);
   const [query, setQuery] = useState("");
+  const delayedQuery = useDebouncedValue(query, 300);
   const [status, setStatus] = useState("Loading booths…");
   useEffect(() => {
     const controller = new AbortController();
@@ -38,9 +40,9 @@ export function useBoothDirectory() {
     });
     return () => controller.abort();
   }, []);
-  const matches = booths.filter((b) =>
-    [b.boothNumber, b.boothName, b.pollingCentre].join(" ").toLowerCase().includes(query.trim().toLowerCase()),
-  );
+  const matches = useMemo(() => booths.filter((b) =>
+    [b.boothNumber, b.boothName, b.pollingCentre].join(" ").toLowerCase().includes(delayedQuery.trim().toLowerCase()),
+  ), [booths, delayedQuery]);
   const search = (
     <>
       <input type="search" value={query} placeholder="Search booth number or name"

@@ -1,5 +1,6 @@
 "use client";
 
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { useUiText } from "@/context/app-language";
 import React, { useState, useMemo, useEffect, useCallback } from "react";
 import { usePathname } from "next/navigation";
@@ -1233,16 +1234,17 @@ function AllUsersView({ users, setUsers, onNavigateToAdd, embedded = false }: Al
   const ui = useUiText("karyakarta");
   const { showToast } = useToast();
   const [searchTerm, setSearchTerm] = useState("");
+  const delayedSearchTerm = useDebouncedValue(searchTerm, 300);
   const [keyFilter, setKeyFilter] = useState("ALL");
   const [editingUser, setEditingUser] = useState<PortalUser | null>(null);
 
   const filteredUsers = useMemo(() => {
     return users.filter((u) => {
       const matchesSearch =
-        u.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        u.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        u.phone.includes(searchTerm) ||
-        (u.activationKey || "").toLowerCase().includes(searchTerm.toLowerCase());
+        u.name.toLowerCase().includes(delayedSearchTerm.toLowerCase()) ||
+        u.email.toLowerCase().includes(delayedSearchTerm.toLowerCase()) ||
+        u.phone.includes(delayedSearchTerm) ||
+        (u.activationKey || "").toLowerCase().includes(delayedSearchTerm.toLowerCase());
       const matchesKey =
         keyFilter === "ALL"
           ? true
@@ -1251,7 +1253,7 @@ function AllUsersView({ users, setUsers, onNavigateToAdd, embedded = false }: Al
           : u.activationKey === keyFilter;
       return matchesSearch && matchesKey;
     });
-  }, [users, searchTerm, keyFilter]);
+  }, [users, delayedSearchTerm, keyFilter]);
 
   const toggleStatus = async (id: string) => {
     const target = users.find((u) => u.id === id);
@@ -2256,18 +2258,19 @@ function MembersRosterView({ karyakartas, setKaryakartas, onNavigateToAdd }: Mem
   const ui = useUiText("karyakarta");
   const { showToast } = useToast();
   const [searchTerm, setSearchTerm] = useState("");
+  const delayedSearchTerm = useDebouncedValue(searchTerm, 300);
   const [statusFilter, setStatusFilter] = useState("ALL");
 
   const filtered = useMemo(() => {
     return karyakartas.filter((k) => {
       const matchesSearch =
-        k.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        k.phone.includes(searchTerm) ||
-        k.prabhaag.toLowerCase().includes(searchTerm.toLowerCase());
+        k.name.toLowerCase().includes(delayedSearchTerm.toLowerCase()) ||
+        k.phone.includes(delayedSearchTerm) ||
+        k.prabhaag.toLowerCase().includes(delayedSearchTerm.toLowerCase());
       const matchesStatus = statusFilter === "ALL" || k.status === statusFilter;
       return matchesSearch && matchesStatus;
     });
-  }, [karyakartas, searchTerm, statusFilter]);
+  }, [karyakartas, delayedSearchTerm, statusFilter]);
 
   const handleApprove = (id: string, name: string) => {
     setKaryakartas((prev) =>
@@ -2513,6 +2516,7 @@ function UpdateRequestsView({
 
   const [statusTab, setStatusTab] = useState<string>("ALL");
   const [searchTerm, setSearchTerm] = useState("");
+  const delayedSearchTerm = useDebouncedValue(searchTerm, 300);
   const { booths } = useBoothDirectory();
   const [boothFilter, setBoothFilter] = useState("ALL");
   const [updateTypeFilter, setUpdateTypeFilter] = useState("ALL");
@@ -2616,8 +2620,8 @@ function UpdateRequestsView({
         if (!matchesType) return false;
       }
 
-      if (searchTerm.trim()) {
-        const q = searchTerm.toLowerCase();
+      if (delayedSearchTerm.trim()) {
+        const q = delayedSearchTerm.toLowerCase();
         const matches =
           req.voterName?.toLowerCase().includes(q) ||
           req.epicNumber?.toLowerCase().includes(q) ||
@@ -2629,7 +2633,7 @@ function UpdateRequestsView({
 
       return true;
     });
-  }, [updateRequests, statusTab, workerFilter, boothFilter, updateTypeFilter, searchTerm]);
+  }, [updateRequests, statusTab, workerFilter, boothFilter, updateTypeFilter, delayedSearchTerm]);
 
   const handleRefreshQueue = async () => {
     if (isUpdatingQueue) return;

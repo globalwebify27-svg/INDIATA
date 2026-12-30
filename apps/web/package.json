@@ -9,6 +9,7 @@
     "start": "next start -H 0.0.0.0 -p 3000",
     "lint": "next lint",
     "type-check": "tsc --noEmit",
+    "test": "tsx --test test/performance.test.cjs",
     "clean": "rimraf .next dist"
   },
   "dependencies": {
@@ -38,6 +39,7 @@
     "postcss": "^8.5.3",
     "rimraf": "^6.0.1",
     "tailwindcss": "^4.0.9",
+    "tsx": "^4.19.3",
     "typescript": "^5.8.2"
   }
 }

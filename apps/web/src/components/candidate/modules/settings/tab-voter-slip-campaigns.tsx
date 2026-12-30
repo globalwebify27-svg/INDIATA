@@ -1,5 +1,6 @@
 "use client";
 
+import { LazyImage } from "@/components/ui/lazy-image";
 import { useUiText } from "@/context/app-language";
 import React from "react";
 import {
@@ -305,7 +306,7 @@ export function TabVoterSlipCampaigns({
                     {slip.showCandidatePhotoSymbol && (
                       <div className="flex items-center justify-center gap-2 mb-1">
                         {settings.votingSymbolImage ? (
-                          <img
+                          <LazyImage
                             src={settings.votingSymbolImage}
                             alt="Symbol"
                             className="w-7 h-7 object-contain"

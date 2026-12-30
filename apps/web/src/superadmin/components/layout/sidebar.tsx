@@ -345,7 +345,9 @@ export function Sidebar({
             >
               <div className="h-8 flex items-center">
                 <img
-                  src="/brand/indiata-logo-dark.png"
+                  loading="eager"
+                  decoding="async"
+                  src="/brand/indiata-logo-dark.webp"
                   alt="INDIATA"
                   className="h-7 w-auto object-contain"
                 />

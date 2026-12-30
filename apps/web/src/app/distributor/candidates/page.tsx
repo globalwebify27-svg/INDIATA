@@ -1,5 +1,6 @@
 "use client";
 
+import { LazyImage } from "@/components/ui/lazy-image";
 import { useUiText } from "@/context/app-language";
 import React, { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
@@ -115,7 +116,7 @@ function CandidatesDirectoryContent() {
     const matchesSearch =
       !IS_DEV_PREVIEW || !q ||
       cand.name.toLowerCase().includes(q) ||
-      (cand.marathiName && cand.marathiName.includes(searchTerm)) ||
+      (cand.marathiName && cand.marathiName.includes(debouncedSearch)) ||
       cand.mobile.includes(q) ||
       (cand.email && cand.email.toLowerCase().includes(q)) ||
       cand.constituency.toLowerCase().includes(q) ||
@@ -359,7 +360,7 @@ function CandidatesDirectoryContent() {
                         <div className="flex items-center gap-3">
                           <div className="w-11 h-11 rounded-2xl bg-blue-100 dark:bg-blue-950/60 p-0.5 border border-slate-200 dark:border-[#29364A] shrink-0 overflow-hidden shadow-xs">
                             {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
+                            <LazyImage
                               src={cand.images?.profilePhotoUrl}
                               alt={cand.name}
                               className="w-full h-full object-cover rounded-xl"
@@ -384,7 +385,7 @@ function CandidatesDirectoryContent() {
                         <div className="flex items-center gap-2">
                           <div className="w-7 h-7 rounded-lg bg-white p-0.5 border border-slate-200 shrink-0">
                             {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
+                            <LazyImage
                               src={cand.images?.partySymbolUrl}
                               alt="Party Symbol"
                               className="w-full h-full object-contain"
@@ -538,7 +539,7 @@ function CandidatesDirectoryContent() {
                     <div className="flex items-center gap-3">
                       <div className="w-13 h-13 rounded-2xl bg-blue-100 dark:bg-blue-950/60 p-0.5 border border-slate-200 dark:border-[#29364A] shrink-0 overflow-hidden shadow-xs">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
+                        <LazyImage
                           src={cand.images?.profilePhotoUrl}
                           alt={cand.name}
                           className="w-full h-full object-cover rounded-xl"
@@ -578,7 +579,7 @@ function CandidatesDirectoryContent() {
                       <div className="flex items-center gap-1.5 font-semibold text-slate-800 dark:text-[#F8FAFC]">
                         <div className="w-5 h-5 rounded bg-white p-0.5 border border-slate-200 shrink-0">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
+                          <LazyImage
                             src={cand.images?.partySymbolUrl}
                             alt="Symbol"
                             className="w-full h-full object-contain"

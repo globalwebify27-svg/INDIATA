@@ -133,16 +133,18 @@ export function Header({
         >
           <div className="h-5 flex items-center flex-shrink-0">
             <Image
+              priority
               width={90}
               height={20}
-              src="/brand/indiata-logo.png"
+              src="/brand/indiata-logo.webp"
               alt="INDIATA"
               className="h-5 w-auto object-contain dark:hidden"
             />
             <Image
+              priority
               width={90}
               height={20}
-              src="/brand/indiata-logo-dark.png"
+              src="/brand/indiata-logo-dark.webp"
               alt="INDIATA"
               className="h-5 w-auto object-contain hidden dark:block"
             />
