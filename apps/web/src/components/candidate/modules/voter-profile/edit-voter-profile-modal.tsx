@@ -77,6 +77,12 @@ const COVER_PRESETS = [
 
 const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 
+function cleanPlaceholder(value?: string | null): string {
+  const trimmed = (value ?? "").trim();
+  if (!trimmed || /^(not\s+available|n\/a|na|—|-)$/i.test(trimmed)) return "";
+  return trimmed;
+}
+
 const SECTION_META: Record<EditSectionMode, { title: string; subtitle: string }> = {
   hero_profile: {
     title: "Edit Profile Photo, Cover & Personal Summary",
@@ -133,67 +139,68 @@ export function EditVoterProfileModal({
   const casteOptions = getActiveNames("Caste / Social Category");
 
   // Hero profile states
-  const [heroPhotoUrl, setHeroPhotoUrl] = useState(photoUrl || "");
-  const [heroCoverImage, setHeroCoverImage] = useState(coverImage || "");
+  const [heroPhotoUrl, setHeroPhotoUrl] = useState(cleanPlaceholder(photoUrl));
+  const [heroCoverImage, setHeroCoverImage] = useState(cleanPlaceholder(coverImage));
   const [imageError, setImageError] = useState<string | null>(null);
+  const images = useImageUpload();
 
   // Shared / section-specific form states (initialized strictly on open)
-  const [fullName, setFullName] = useState(voter.fullName || "");
-  const [relativeName, setRelativeName] = useState(voter.relativeName || "");
-  const [age, setAge] = useState(String(voter.age || ""));
+  const [fullName, setFullName] = useState(cleanPlaceholder(voter.fullName));
+  const [relativeName, setRelativeName] = useState(cleanPlaceholder(voter.relativeName));
+  const [age, setAge] = useState(voter.age && voter.age >= 1 ? String(voter.age) : "");
   const [gender, setGender] = useState<"MALE" | "FEMALE" | "OTHER">(voter.gender || "OTHER");
-  const [bloodGroup, setBloodGroup] = useState(voter.bloodGroup || "");
-  const [dob, setDob] = useState(voter.dob || "");
-  const [mobile, setMobile] = useState(voter.mobile || "");
-  const [altPhone, setAltPhone] = useState(alternateContact || "");
-  const [email, setEmail] = useState(voter.email || "");
-  const [qualification, setQualification] = useState(voter.qualification || "");
-  const [caste, setCaste] = useState(voter.caste || "");
+  const [bloodGroup, setBloodGroup] = useState(cleanPlaceholder(voter.bloodGroup));
+  const [dob, setDob] = useState(cleanPlaceholder(voter.dob));
+  const [mobile, setMobile] = useState(cleanPlaceholder(voter.mobile));
+  const [altPhone, setAltPhone] = useState(cleanPlaceholder(alternateContact));
+  const [email, setEmail] = useState(cleanPlaceholder(voter.email));
+  const [qualification, setQualification] = useState(cleanPlaceholder(voter.qualification));
+  const [caste, setCaste] = useState(cleanPlaceholder(voter.caste));
 
   // Roll & address states
-  const [epicNumber, setEpicNumber] = useState(voter.epicNumber || "");
-  const [partNo, setPartNo] = useState(String(voter.partNo || ""));
-  const [serialNo, setSerialNo] = useState(String(voter.serialNo || ""));
-  const [houseNo, setHouseNo] = useState(voter.houseNo || "");
-  const [prabhaag, setPrabhaag] = useState(voter.prabhaag || "");
-  const [assemblySegment, setAssemblySegment] = useState(voter.assemblySegment || "");
-  const [address, setAddress] = useState(voter.address || "");
+  const [epicNumber, setEpicNumber] = useState(cleanPlaceholder(voter.epicNumber));
+  const [partNo, setPartNo] = useState(voter.partNo && voter.partNo > 0 ? String(voter.partNo) : "");
+  const [serialNo, setSerialNo] = useState(voter.serialNo && voter.serialNo > 0 ? String(voter.serialNo) : "");
+  const [houseNo, setHouseNo] = useState(cleanPlaceholder(voter.houseNo));
+  const [prabhaag, setPrabhaag] = useState(cleanPlaceholder(voter.prabhaag));
+  const [assemblySegment, setAssemblySegment] = useState(cleanPlaceholder(voter.assemblySegment));
+  const [address, setAddress] = useState(cleanPlaceholder(voter.address));
 
   // Occupation & welfare states
-  const [occupation, setOccupation] = useState(voter.occupation || "");
-  const [empStatus, setEmpStatus] = useState(employmentStatus || "");
-  const [estIncomeTier, setEstIncomeTier] = useState(incomeTier || "");
+  const [occupation, setOccupation] = useState(cleanPlaceholder(voter.occupation));
+  const [empStatus, setEmpStatus] = useState(cleanPlaceholder(employmentStatus));
+  const [estIncomeTier, setEstIncomeTier] = useState(cleanPlaceholder(incomeTier));
   const [selectedSchemes, setSelectedSchemes] = useState<string[]>(welfareSchemes || []);
 
   useEffect(() => {
     if (!isOpen) return;
     setImageError(null);
-    setHeroPhotoUrl(photoUrl || voter.photoUrl || "");
-    setHeroCoverImage(coverImage || voter.coverImage || "");
-    setFullName(voter.fullName || "");
-    setRelativeName(voter.relativeName || "");
-    setAge(String(voter.age || ""));
+    setHeroPhotoUrl(cleanPlaceholder(photoUrl) || cleanPlaceholder(voter.photoUrl));
+    setHeroCoverImage(cleanPlaceholder(coverImage) || cleanPlaceholder(voter.coverImage));
+    setFullName(cleanPlaceholder(voter.fullName));
+    setRelativeName(cleanPlaceholder(voter.relativeName));
+    setAge(voter.age && voter.age >= 1 ? String(voter.age) : "");
     setGender(voter.gender || "OTHER");
-    setBloodGroup(voter.bloodGroup || "");
-    setDob(voter.dob || "");
-    setMobile(voter.mobile || "");
-    setAltPhone(alternateContact || voter.alternatePhone || "");
-    setEmail(voter.email || "");
-    setQualification(voter.qualification || "");
-    setCaste(voter.caste || "");
+    setBloodGroup(cleanPlaceholder(voter.bloodGroup));
+    setDob(cleanPlaceholder(voter.dob));
+    setMobile(cleanPlaceholder(voter.mobile));
+    setAltPhone(cleanPlaceholder(alternateContact) || cleanPlaceholder(voter.alternatePhone));
+    setEmail(cleanPlaceholder(voter.email));
+    setQualification(cleanPlaceholder(voter.qualification));
+    setCaste(cleanPlaceholder(voter.caste));
 
-    setEpicNumber(voter.epicNumber || "");
-    setPartNo(String(voter.partNo || ""));
-    setSerialNo(String(voter.serialNo || ""));
-    setHouseNo(voter.houseNo || "");
-    setPrabhaag(voter.prabhaag || "");
-    setAssemblySegment(voter.assemblySegment || "");
-    setAddress(voter.address || "");
+    setEpicNumber(cleanPlaceholder(voter.epicNumber));
+    setPartNo(voter.partNo && voter.partNo > 0 ? String(voter.partNo) : "");
+    setSerialNo(voter.serialNo && voter.serialNo > 0 ? String(voter.serialNo) : "");
+    setHouseNo(cleanPlaceholder(voter.houseNo));
+    setPrabhaag(cleanPlaceholder(voter.prabhaag));
+    setAssemblySegment(cleanPlaceholder(voter.assemblySegment));
+    setAddress(cleanPlaceholder(voter.address));
 
-    setOccupation(voter.occupation || "");
-    setEmpStatus(employmentStatus || "");
-    setEstIncomeTier(incomeTier || "");
-    setSelectedSchemes(welfareSchemes || voter.schemeBeneficiary || []);
+    setOccupation(cleanPlaceholder(voter.occupation));
+    setEmpStatus(cleanPlaceholder(employmentStatus));
+    setEstIncomeTier(cleanPlaceholder(incomeTier));
+    setSelectedSchemes((welfareSchemes || voter.schemeBeneficiary || []).map(cleanPlaceholder).filter(Boolean));
     // Only reset modal form fields when opening or changing active voter/section
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, section, voter.id]);
@@ -234,7 +241,6 @@ export function EditVoterProfileModal({
       .join("")
       .toUpperCase() || "VT";
 
-  const images = useImageUpload();
   const handleImageFileChange = async (
     e: React.ChangeEvent<HTMLInputElement>,
     target: "photo" | "cover"
@@ -266,59 +272,60 @@ export function EditVoterProfileModal({
     e.preventDefault();
     if (images.busy) return;
     if ([heroPhotoUrl, heroCoverImage].some(value => /^\s*(data|blob):/i.test(value))) { setImageError("Please upload an image or enter its HTTPS URL."); return; }
-    const parsedAge = Number(age);
+    const rawAge = Number(age);
+    const parsedAge = Number.isFinite(rawAge) && rawAge >= 18 && rawAge <= 120 ? Math.round(rawAge) : 0;
 
     if (section === "hero_profile") {
       if (!await onSave({
         section: "hero_profile",
         values: {
-          photoUrl: heroPhotoUrl.trim() || undefined,
-          coverImage: heroCoverImage.trim() || undefined,
-          fullName: fullName.trim() || voter.fullName,
+          photoUrl: cleanPlaceholder(heroPhotoUrl) || undefined,
+          coverImage: cleanPlaceholder(heroCoverImage) || undefined,
+          fullName: cleanPlaceholder(fullName) || cleanPlaceholder(voter.fullName),
           age: parsedAge,
           gender,
-          mobile: mobile.trim(),
+          mobile: cleanPlaceholder(mobile),
         },
       })) return;
     } else if (section === "roll_details") {
       if (!await onSave({
         section: "roll_details",
         values: {
-          fullName: fullName.trim() || voter.fullName,
-          epicNumber: epicNumber.trim() || voter.epicNumber,
-          partNo: Number(partNo),
-          serialNo: Number(serialNo),
-          houseNo: houseNo.trim(),
-          prabhaag: prabhaag.trim(),
-          assemblySegment: assemblySegment.trim(),
-          address: address.trim(),
+          fullName: cleanPlaceholder(fullName) || cleanPlaceholder(voter.fullName),
+          epicNumber: cleanPlaceholder(epicNumber) || cleanPlaceholder(voter.epicNumber),
+          partNo: Number(partNo) || 0,
+          serialNo: Number(serialNo) || 0,
+          houseNo: cleanPlaceholder(houseNo),
+          prabhaag: cleanPlaceholder(prabhaag),
+          assemblySegment: cleanPlaceholder(assemblySegment),
+          address: cleanPlaceholder(address),
         },
       })) return;
     } else if (section === "personal_info") {
       if (!await onSave({
         section: "personal_info",
         values: {
-          fullName: fullName.trim() || voter.fullName,
-          relativeName: relativeName.trim() || voter.relativeName,
+          fullName: cleanPlaceholder(fullName) || cleanPlaceholder(voter.fullName),
+          relativeName: cleanPlaceholder(relativeName) || cleanPlaceholder(voter.relativeName),
           gender,
-          bloodGroup: bloodGroup.trim(),
-          dob: dob.trim() || voter.dob,
+          bloodGroup: cleanPlaceholder(bloodGroup),
+          dob: cleanPlaceholder(dob) || cleanPlaceholder(voter.dob),
           age: parsedAge,
-          mobile: mobile.trim(),
-          alternateContact: altPhone.trim(),
-          email: email.trim(),
-          qualification: qualification.trim(),
-          caste: caste.trim(),
+          mobile: cleanPlaceholder(mobile),
+          alternateContact: cleanPlaceholder(altPhone),
+          email: cleanPlaceholder(email),
+          qualification: cleanPlaceholder(qualification),
+          caste: cleanPlaceholder(caste),
         },
       })) return;
     } else {
       if (!await onSave({
         section: "occupation_welfare",
         values: {
-          occupation: occupation.trim(),
-          employmentStatus: empStatus.trim(),
-          incomeTier: estIncomeTier.trim(),
-          welfareSchemes: selectedSchemes,
+          occupation: cleanPlaceholder(occupation),
+          employmentStatus: cleanPlaceholder(empStatus),
+          incomeTier: cleanPlaceholder(estIncomeTier),
+          welfareSchemes: selectedSchemes.map(cleanPlaceholder).filter(Boolean),
         },
       })) return;
     }
@@ -727,6 +734,7 @@ export function EditVoterProfileModal({
                   onChange={(e) => setBloodGroup(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
                 >
+                  <option value="">{ui("Not specified")}</option>
                   {BLOOD_GROUPS.map((bg) => (
                     <option key={bg} value={bg}>
                       {ui(bg)}
@@ -807,6 +815,7 @@ export function EditVoterProfileModal({
                   onChange={(e) => setQualification(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
                 >
+                  <option value="">{ui("Not specified")}</option>
                   {mergedQualifications.map((q) => (
                     <option key={q} value={q}>
                       {q}
@@ -824,6 +833,7 @@ export function EditVoterProfileModal({
                   onChange={(e) => setCaste(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
                 >
+                  <option value="">{ui("Not specified")}</option>
                   {mergedCastes.map((c) => (
                     <option key={c} value={c}>
                       {c}
@@ -849,6 +859,7 @@ export function EditVoterProfileModal({
                     onChange={(e) => setOccupation(e.target.value)}
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
                   >
+                    <option value="">{ui("Not specified")}</option>
                     {mergedOccupations.map((occ) => (
                       <option key={occ} value={occ}>
                         {occ}
@@ -866,6 +877,7 @@ export function EditVoterProfileModal({
                     onChange={(e) => setEmpStatus(e.target.value)}
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
                   >
+                    <option value="">{ui("Not specified")}</option>
                     {mergedEmployment.map((emp) => (
                       <option key={emp} value={emp}>
                         {emp}
@@ -883,6 +895,7 @@ export function EditVoterProfileModal({
                     onChange={(e) => setEstIncomeTier(e.target.value)}
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
                   >
+                    <option value="">{ui("Not specified")}</option>
                     {mergedIncome.map((tier) => (
                       <option key={tier} value={tier}>
                         {tier}

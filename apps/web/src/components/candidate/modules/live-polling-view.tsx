@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { useToast } from "@/context/toast-context";
 import { apiFetch } from "@/lib/api-client";
+import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";
 import { appendCandidateAuditEvent } from "@/lib/audit-sync";
 
 // ============================================================================
@@ -311,8 +312,12 @@ export function LivePollingView() {
     { id: "kar-112", name: "Madhavi Joshi", boothNumber: 107, isOnline: true },
   ];
 
-  const [karyakartaRecipients, setKaryakartaRecipients] = useState<KaryakartaRecipient[]>(SEED_RECIPIENTS);
-  const [selectedKaryakartaIds, setSelectedKaryakartaIds] = useState<string[]>(["kar-101", "kar-102"]);
+  const [karyakartaRecipients, setKaryakartaRecipients] = useState<KaryakartaRecipient[]>(
+    IS_DEV_PREVIEW ? SEED_RECIPIENTS : [],
+  );
+  const [selectedKaryakartaIds, setSelectedKaryakartaIds] = useState<string[]>(
+    IS_DEV_PREVIEW ? ["kar-101", "kar-102"] : [],
+  );
   const [allKaryakartasSelected, setAllKaryakartasSelected] = useState<boolean>(false);
   const [recipientSearch, setRecipientSearch] = useState<string>("");
   const delayedRecipientSearch = useDebouncedValue(recipientSearch, 300);
@@ -327,9 +332,18 @@ export function LivePollingView() {
   // Selected Historical Election
   const [selectedHistoricalElection, setSelectedHistoricalElection] = useState<HistoricalElection | null>(null);
 
-  // Dynamic Telemetry & Booth Data
-  const [booths, setBooths] = useState<BoothTurnoutRecord[]>(INITIAL_BOOTHS);
-  const [checkpoints, setCheckpoints] = useState<TimeCheckpoint[]>(TIME_CHECKPOINTS);
+  // Dynamic Telemetry & Booth Data (strict zero-fallback in live mode)
+  const [booths, setBooths] = useState<BoothTurnoutRecord[]>(IS_DEV_PREVIEW ? INITIAL_BOOTHS : []);
+  const [checkpoints, setCheckpoints] = useState<TimeCheckpoint[]>(IS_DEV_PREVIEW ? TIME_CHECKPOINTS : []);
+  const [liveTelemetry, setLiveTelemetry] = useState<{
+    turnoutPercentage: number;
+    verifiedTurnoutPercentage?: number;
+    totalRegistered: number;
+    votesCast: number;
+    remainingVoters: number;
+  } | null>(null);
+  const [isLoadingTelemetry, setIsLoadingTelemetry] = useState<boolean>(!IS_DEV_PREVIEW);
+  const [telemetryError, setTelemetryError] = useState<string>("");
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
 
   // Embedded Live Queue Status & Mobilization State
@@ -347,95 +361,128 @@ export function LivePollingView() {
   const [mobilizeMessage, setMobilizeMessage] = useState<string>("");
   const [isSendingMobilization, setIsSendingMobilization] = useState<boolean>(false);
 
-  // Sync Telemetry from backend if available
-  useEffect(() => {
-    let isMounted = true;
-    async function loadTelemetry() {
-      try {
-        const [telRes, boothsRes, workforceRes, queueRes] = await Promise.allSettled([
-          apiFetch<any>("/polling/live"),
-          apiFetch<any>("/polling/booths"),
-          apiFetch<any>("/booths/workforce"),
-          apiFetch<any>("/polling/queue-status"),
-        ]);
+  const loadTelemetry = React.useCallback(async (signal?: AbortSignal) => {
+    if (IS_DEV_PREVIEW) {
+      setIsLoadingTelemetry(false);
+      return true;
+    }
+    setIsLoadingTelemetry(true);
+    setTelemetryError("");
+    try {
+      const [telRes, boothsRes, workforceRes, queueRes] = await Promise.allSettled([
+        apiFetch<any>("/polling/live", { signal }),
+        apiFetch<any>("/polling/booths", { signal }),
+        apiFetch<any>("/booths/workforce", { signal }),
+        apiFetch<any>("/polling/queue-status", { signal }),
+      ]);
+      if (signal?.aborted) return false;
 
-        if (queueRes.status === "fulfilled" && isMounted) {
-          const qData = queueRes.value?.data ?? queueRes.value;
-          const statuses = Array.isArray(qData?.boothStatuses) ? qData.boothStatuses : [];
-          const nextMap: Record<string, BoothQueueMeta> = {};
-          statuses.forEach((s: any) => {
-            nextMap[String(s.boothNumber)] = {
-              queueLevel: s.queueLevel || "LOW",
-              estimatedWaitMins: Number(s.estimatedWaitMins ?? 5),
-              unvotedCount: Number(s.unvotedCount ?? 0),
-              unvotedSupportersCount: Number(s.unvotedSupportersCount ?? 0),
-              notifiedSupportersCount: Number(s.notifiedSupportersCount ?? 0),
-              reportedByName: s.reportedByName ?? null,
-            };
-          });
-          setQueueMap(nextMap);
-        }
+      if (queueRes.status === "fulfilled") {
+        const qData = queueRes.value?.data ?? queueRes.value;
+        const statuses = Array.isArray(qData?.boothStatuses) ? qData.boothStatuses : [];
+        const nextMap: Record<string, BoothQueueMeta> = {};
+        statuses.forEach((s: any) => {
+          nextMap[String(s.boothNumber)] = {
+            queueLevel: s.queueLevel || "LOW",
+            estimatedWaitMins: Number(s.estimatedWaitMins ?? 5),
+            unvotedCount: Number(s.unvotedCount ?? 0),
+            unvotedSupportersCount: Number(s.unvotedSupportersCount ?? 0),
+            notifiedSupportersCount: Number(s.notifiedSupportersCount ?? 0),
+            reportedByName: s.reportedByName ?? null,
+          };
+        });
+        setQueueMap(nextMap);
+      }
 
-        if (workforceRes.status === "fulfilled" && isMounted) {
-          const wList = workforceRes.value?.data ?? workforceRes.value;
-          if (Array.isArray(wList) && wList.length > 0) {
-            setKaryakartaRecipients(
-              wList.map((item: any, idx: number) => ({
+      if (workforceRes.status === "fulfilled") {
+        const wList = workforceRes.value?.data ?? workforceRes.value;
+        setKaryakartaRecipients(
+          Array.isArray(wList)
+            ? wList.map((item: any, idx: number) => ({
                 id: item.id || `live-kar-${idx}`,
                 name: item.name || "Karyakarta",
-                boothNumber: Number(item.assignedBooths?.[0]) || 101,
+                boothNumber: Number(item.assignedBooths?.[0]) || 0,
                 isOnline: item.status === "ACTIVE" || Boolean(item.isOnline),
               }))
-            );
-          }
-        }
-
-        if (telRes.status === "fulfilled" && telRes.value?.data && isMounted) {
-          const data = telRes.value.data;
-          if (Array.isArray(data.timeSlots) && data.timeSlots.length > 0) {
-            setCheckpoints(
-              data.timeSlots.map((ts: any) => ({
-                time: ts.time,
-                percentage: ts.percentage,
-                votes: ts.cumulativeVotes || ts.votes,
-                delta: ts.delta || "+0.0%",
-                surge: ts.delta || "+0.0%",
-              }))
-            );
-          }
-        }
-
-        if (boothsRes.status === "fulfilled" && Array.isArray(boothsRes.value?.data) && isMounted) {
-          if (boothsRes.value.data.length > 0) {
-            setBooths(
-              boothsRes.value.data.map((b: any, idx: number) => ({
-                boothNumber: b.boothNumber || 101 + idx,
-                name: b.name || "Polling Station",
-                locality: b.locality || "Pune",
-                totalVoters: b.registeredVoters || 1000,
-                bloName: b.assignedAgent || "Officer",
-                bloPhone: b.agentPhone || "+91 98000 00000",
-                karyakartaCount: b.cadreCount || 4,
-                slipDeliveryPct: b.slipDeliveryPct || 85,
-                projectedTurnout: b.projectedTurnout || 70.0,
-                lastTurnout: b.historical2024Turnout || 65.0,
-                votesCast: b.votesCast || 600,
-                remainingVoters: b.remainingVoters || 400,
-                liveTurnoutPct: b.turnoutPercentage || 60.0,
-                grade: b.grade || (b.turnoutPercentage >= 60 ? "A" : b.turnoutPercentage >= 50 ? "B" : "C"),
-              }))
-            );
-          }
-        }
-      } catch {
-        // Fallback to static reference data gracefully
+            : [],
+        );
       }
+
+      if (telRes.status === "fulfilled" && telRes.value?.data) {
+        const data = telRes.value.data;
+        setLiveTelemetry({
+          turnoutPercentage: Number(data.turnoutPercentage ?? 0),
+          verifiedTurnoutPercentage: Number(data.verifiedTurnoutPercentage ?? data.turnoutPercentage ?? 0),
+          totalRegistered: Number(data.totalRegistered ?? 0),
+          votesCast: Number(data.votesCast ?? 0),
+          remainingVoters: Number(data.remainingVoters ?? 0),
+        });
+        if (Array.isArray(data.timeSlots)) {
+          setCheckpoints(
+            data.timeSlots.map((ts: any) => {
+              const pct = Number(ts.percentage ?? 0);
+              return {
+                time: ts.time,
+                percentage: pct,
+                votes: Number(ts.cumulativeVotes ?? ts.votes ?? 0),
+                delta: ts.delta || `+${pct.toFixed(1)}%`,
+                surge: ts.delta || `+${pct.toFixed(1)}%`,
+              };
+            }),
+          );
+        }
+      }
+
+      if (boothsRes.status === "fulfilled") {
+        const rawList = Array.isArray(boothsRes.value?.data) ? boothsRes.value.data : [];
+        setBooths(
+          rawList.map((b: any) => {
+            const pct = Number(b.turnoutPercentage ?? 0);
+            const totalVoters = Number(b.registeredVoters ?? 0);
+            const votesCast = Number(b.votesCast ?? 0);
+            const remainingVoters = Number(b.remainingVoters ?? Math.max(0, totalVoters - votesCast));
+            return {
+              boothNumber: Number(b.boothNumber) || b.boothNumber || 0,
+              name: b.name || "Polling Station",
+              locality: b.locality || "—",
+              totalVoters,
+              bloName: b.assignedAgent || "Unassigned",
+              bloPhone: b.agentPhone || "—",
+              karyakartaCount: Number(b.karyakartasCount ?? b.cadreCount ?? 0),
+              slipDeliveryPct: Number(b.slipsPercent ?? b.slipDeliveryPct ?? 0),
+              projectedTurnout: Number(b.projectedTurnout ?? 0),
+              lastTurnout: Number(b.historical2024Turnout ?? 0),
+              votesCast,
+              remainingVoters,
+              liveTurnoutPct: pct,
+              grade: b.grade || (pct >= 60 ? "A" : pct >= 50 ? "B" : pct > 0 ? "C" : "D"),
+            };
+          }),
+        );
+      }
+
+      const bothFailed = telRes.status === "rejected" && boothsRes.status === "rejected";
+      if (bothFailed) {
+        setTelemetryError("Unable to load live polling telemetry.");
+        return false;
+      }
+      return true;
+    } catch (error) {
+      if (!signal?.aborted) {
+        setTelemetryError(error instanceof Error ? error.message : "Unable to load live polling telemetry.");
+      }
+      return false;
+    } finally {
+      if (!signal?.aborted) setIsLoadingTelemetry(false);
     }
-    loadTelemetry();
-    return () => {
-      isMounted = false;
-    };
   }, []);
+
+  // Sync Telemetry from backend
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadTelemetry(controller.signal);
+    return () => controller.abort();
+  }, [loadTelemetry]);
 
   // Filtered Booths
   const filteredBooths = useMemo(() => {
@@ -554,12 +601,60 @@ export function LivePollingView() {
     }
   };
 
-  // Aggregate Key Metrics (calculated dynamically from current booth records)
-  const totalRegistered = useMemo(() => booths.reduce((acc, b) => acc + b.totalVoters, 0), [booths]);
-  const totalVotesCast = useMemo(() => booths.reduce((acc, b) => acc + b.votesCast, 0), [booths]);
-  const totalRemaining = useMemo(() => booths.reduce((acc, b) => acc + b.remainingVoters, 0), [booths]);
-  const overallVotingPct = totalRegistered > 0 ? ((totalVotesCast / totalRegistered) * 100).toFixed(1) : "57.2";
-  const verifiedTurnoutPct = "56.3%";
+  // Aggregate Key Metrics (calculated dynamically from current booth/telemetry records)
+  const boothTotalRegistered = useMemo(() => booths.reduce((acc, b) => acc + b.totalVoters, 0), [booths]);
+  const boothTotalVotesCast = useMemo(() => booths.reduce((acc, b) => acc + b.votesCast, 0), [booths]);
+  const totalRegistered = liveTelemetry ? liveTelemetry.totalRegistered : boothTotalRegistered;
+  const totalVotesCast = liveTelemetry ? liveTelemetry.votesCast : boothTotalVotesCast;
+  const totalRemaining = liveTelemetry ? liveTelemetry.remainingVoters : Math.max(0, totalRegistered - totalVotesCast);
+  const overallVotingPct = totalRegistered > 0 ? ((totalVotesCast / totalRegistered) * 100).toFixed(1) : "0.0";
+  const verifiedTurnoutPct = IS_DEV_PREVIEW
+    ? "56.3%"
+    : liveTelemetry
+      ? `${Number(liveTelemetry.verifiedTurnoutPercentage ?? overallVotingPct).toFixed(1)}%`
+      : `${overallVotingPct}%`;
+  const boothsReportingCount = useMemo(() => booths.filter((b) => b.votesCast > 0).length, [booths]);
+
+  const chartNodes = useMemo(() => {
+    const source = checkpoints.length > 0
+      ? checkpoints
+      : [
+          { time: "07:00 AM", percentage: 0 },
+          { time: "09:00 AM", percentage: 0 },
+          { time: "11:00 AM", percentage: 0 },
+          { time: "01:00 PM", percentage: 0 },
+          { time: "03:00 PM", percentage: 0 },
+          { time: "05:00 PM", percentage: 0 },
+          { time: "06:00 PM", percentage: 0 },
+        ];
+    const span = source.length > 1 ? 900 / (source.length - 1) : 0;
+    return source.map((cp, idx) => {
+      const pctNum = Math.min(100, Math.max(0, Number(cp.percentage) || 0));
+      const x = Math.round(60 + idx * span);
+      const y = Math.round(185 - (pctNum / 100) * 160);
+      return { x, y, pct: `${pctNum.toFixed(1)}%`, time: cp.time };
+    });
+  }, [checkpoints]);
+
+  const chartLinePath = useMemo(() => {
+    if (chartNodes.length === 0) return "";
+    if (chartNodes.length === 1) return `M ${chartNodes[0]!.x} ${chartNodes[0]!.y}`;
+    let d = `M ${chartNodes[0]!.x} ${chartNodes[0]!.y}`;
+    for (let i = 1; i < chartNodes.length; i++) {
+      const prev = chartNodes[i - 1]!;
+      const cur = chartNodes[i]!;
+      const cx = Math.round((prev.x + cur.x) / 2);
+      d += ` C ${cx} ${prev.y}, ${cx} ${cur.y}, ${cur.x} ${cur.y}`;
+    }
+    return d;
+  }, [chartNodes]);
+
+  const chartAreaPath = useMemo(() => {
+    if (!chartLinePath || chartNodes.length === 0) return "";
+    const first = chartNodes[0]!;
+    const last = chartNodes[chartNodes.length - 1]!;
+    return `${chartLinePath} L ${last.x} 185 L ${first.x} 185 Z`;
+  }, [chartLinePath, chartNodes]);
 
   // Reset Filters Handler
   const handleResetFilters = () => {
@@ -570,10 +665,12 @@ export function LivePollingView() {
   };
 
   // Notification Recipients Helpers
-  const totalKaryakartaPoolCount = Math.max(4850, karyakartaRecipients.length);
-  const activeFieldPoolCount = karyakartaRecipients.length > 12
-    ? karyakartaRecipients.filter((k) => k.isOnline).length
-    : 3120;
+  const totalKaryakartaPoolCount = IS_DEV_PREVIEW
+    ? Math.max(4850, karyakartaRecipients.length)
+    : karyakartaRecipients.length;
+  const activeFieldPoolCount = IS_DEV_PREVIEW
+    ? (karyakartaRecipients.length > 12 ? karyakartaRecipients.filter((k) => k.isOnline).length : 3120)
+    : karyakartaRecipients.filter((k) => k.isOnline).length;
   const totalUsersPoolCount = totalKaryakartaPoolCount + 1;
 
   const isSelectAllUsersChecked = notifyCandidateAdmin && allKaryakartasSelected;
@@ -616,16 +713,23 @@ export function LivePollingView() {
     : selectedKaryakartaIds.length;
 
   // Sync Action Handler
-  const handleSyncTelemetry = () => {
+  const handleSyncTelemetry = async () => {
     setIsSyncing(true);
-    setTimeout(() => {
-      setIsSyncing(false);
+    const ok = await loadTelemetry();
+    setIsSyncing(false);
+    if (ok) {
       showToast("success", ui("ECI Cadre Live Sync"), ui("Polling station counts, BLO stamps, and voter turnout records refreshed."));
-    }, 600);
+    } else {
+      showToast("error", ui("Sync Failed"), ui("Unable to refresh live polling telemetry."));
+    }
   };
 
   // Reset Demo Data
   const handleResetDemo = () => {
+    if (!IS_DEV_PREVIEW) {
+      void handleSyncTelemetry();
+      return;
+    }
     setBooths(INITIAL_BOOTHS);
     setCheckpoints(TIME_CHECKPOINTS);
     setLifecycleState("Active: Day 1 (28h left)");
@@ -825,6 +929,18 @@ export function LivePollingView() {
       {/* ===================================================================== */}
       {activeTab === "LIVE" && (
         <div className="space-y-5">
+          {telemetryError && (
+            <div role="alert" className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 flex items-center justify-between gap-3 text-xs text-rose-700 dark:text-rose-300">
+              <span className="font-semibold">{telemetryError}</span>
+              <button
+                type="button"
+                onClick={() => void loadTelemetry()}
+                className="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer"
+              >
+                {ui("Retry")}
+              </button>
+            </div>
+          )}
           {/* 7 KPI SUMMARY METRIC CARDS */}
           <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
             {/* 1. TOTAL REGISTERED */}
@@ -838,7 +954,7 @@ export function LivePollingView() {
                 </div>
               </div>
               <div className="mt-2 text-2xl font-black text-slate-900 dark:text-[#F8FAFC]">
-                {totalRegistered.toLocaleString()}
+                {isLoadingTelemetry ? "—" : totalRegistered.toLocaleString()}
               </div>
               <span className="text-[10px] text-slate-400 dark:text-[#64748B] mt-1">{ui("100% Electoral Roll")}</span>
             </div>
@@ -854,10 +970,10 @@ export function LivePollingView() {
                 </div>
               </div>
               <div className="mt-2 text-2xl font-black text-emerald-600 dark:text-emerald-400">
-                {totalVotesCast.toLocaleString()}
+                {isLoadingTelemetry ? "—" : totalVotesCast.toLocaleString()}
               </div>
               <span className="text-[10px] text-emerald-600 dark:text-emerald-400/80 font-medium mt-1">
-                {overallVotingPct}{ui("% Cast so far")}
+                {isLoadingTelemetry ? "—" : `${overallVotingPct}${ui("% Cast so far")}`}
               </span>
             </div>
 
@@ -872,10 +988,12 @@ export function LivePollingView() {
                 </div>
               </div>
               <div className="mt-2 text-2xl font-black text-amber-500 dark:text-amber-400">
-                {totalRemaining.toLocaleString()}
+                {isLoadingTelemetry ? "—" : totalRemaining.toLocaleString()}
               </div>
               <span className="text-[10px] text-amber-600 dark:text-amber-400/80 font-medium mt-1">
-                {(100 - parseFloat(overallVotingPct)).toFixed(1)}{ui("% Yet to Vote")}
+                {isLoadingTelemetry
+                  ? "—"
+                  : `${totalRegistered > 0 ? Math.max(0, 100 - parseFloat(overallVotingPct)).toFixed(1) : "0.0"}${ui("% Yet to Vote")}`}
               </span>
             </div>
 
@@ -890,7 +1008,7 @@ export function LivePollingView() {
                 </div>
               </div>
               <div className="mt-2 text-2xl font-black text-indigo-600 dark:text-[#818CF8]">
-                {overallVotingPct}%
+                {isLoadingTelemetry ? "—" : `${overallVotingPct}%`}
               </div>
               <span className="text-[10px] text-slate-400 dark:text-[#64748B] mt-1">{ui("(Cast / Total) × 100")}</span>
             </div>
@@ -906,7 +1024,7 @@ export function LivePollingView() {
                 </div>
               </div>
               <div className="mt-2 text-2xl font-black text-slate-900 dark:text-[#F8FAFC]">
-                {booths.length}
+                {isLoadingTelemetry ? "—" : booths.length}
               </div>
               <span className="text-[10px] text-slate-400 dark:text-[#64748B] mt-1">{ui("Constituency Matrix")}</span>
             </div>
@@ -922,10 +1040,12 @@ export function LivePollingView() {
                 </div>
               </div>
               <div className="mt-2 text-2xl font-black text-emerald-600 dark:text-emerald-400">
-                {booths.length} / {booths.length}
+                {isLoadingTelemetry ? "—" : `${IS_DEV_PREVIEW ? booths.length : boothsReportingCount} / ${booths.length}`}
               </div>
               <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold mt-1">
-                {ui("100% Online")}
+                {booths.length > 0
+                  ? `${Math.round(((IS_DEV_PREVIEW ? booths.length : boothsReportingCount) / booths.length) * 100)}% ${ui("Online")}`
+                  : ui("0% Online")}
               </span>
             </div>
 
@@ -940,7 +1060,7 @@ export function LivePollingView() {
                 </div>
               </div>
               <div className="mt-2 text-2xl font-black text-purple-600 dark:text-[#C084FC]">
-                {verifiedTurnoutPct}
+                {isLoadingTelemetry ? "—" : verifiedTurnoutPct}
               </div>
               <span className="text-[10px] text-slate-400 dark:text-[#64748B] mt-1">{ui("ECI Serial Audited")}</span>
             </div>
@@ -1030,31 +1150,27 @@ export function LivePollingView() {
                   ))}
 
                   {/* Area Fill */}
-                  <path
-                    d="M 60 178 C 120 170, 160 162, 210 162 C 270 162, 300 144, 360 144 C 420 144, 450 128, 510 128 C 570 128, 600 114, 660 114 C 720 114, 760 99, 810 99 C 870 99, 900 93, 960 93 L 960 185 L 60 185 Z"
-                    fill="url(#turnoutAreaGradient)"
-                  />
+                  {chartAreaPath && (
+                    <path
+                      d={chartAreaPath}
+                      fill="url(#turnoutAreaGradient)"
+                    />
+                  )}
 
                   {/* Smooth Curved Line */}
-                  <path
-                    d="M 60 178 C 120 170, 160 162, 210 162 C 270 162, 300 144, 360 144 C 420 144, 450 128, 510 128 C 570 128, 600 114, 660 114 C 720 114, 760 99, 810 99 C 870 99, 900 93, 960 93"
-                    fill="none"
-                    stroke="#3B82F6"
-                    strokeWidth="3.5"
-                    strokeLinecap="round"
-                    filter="url(#glow)"
-                  />
+                  {chartLinePath && (
+                    <path
+                      d={chartLinePath}
+                      fill="none"
+                      stroke="#3B82F6"
+                      strokeWidth="3.5"
+                      strokeLinecap="round"
+                      filter="url(#glow)"
+                    />
+                  )}
 
                   {/* Checkpoint Nodes & Floating Tags */}
-                  {[
-                    { x: 60, y: 178, pct: "4.6%", time: "07:00 AM" },
-                    { x: 210, y: 162, pct: "12.6%", time: "09:00 AM" },
-                    { x: 360, y: 144, pct: "23.5%", time: "11:00 AM" },
-                    { x: 510, y: 128, pct: "34.3%", time: "01:00 PM" },
-                    { x: 660, y: 114, pct: "44.1%", time: "03:00 PM" },
-                    { x: 810, y: 99, pct: "53.8%", time: "05:00 PM" },
-                    { x: 960, y: 93, pct: "57.2%", time: "06:00 PM" },
-                  ].map((node, i) => (
+                  {chartNodes.map((node, i) => (
                     <g key={i}>
                       {/* Floating percentage label directly above point */}
                       <text
@@ -1232,7 +1348,25 @@ export function LivePollingView() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200 dark:divide-[#29364A]">
-                  {filteredBooths.map((booth) => {
+                  {isLoadingTelemetry ? (
+                    <tr>
+                      <td colSpan={12} className="py-10 text-center text-slate-500 dark:text-[#94A3B8] font-medium">
+                        {ui("Loading live booth telemetry…")}
+                      </td>
+                    </tr>
+                  ) : telemetryError && filteredBooths.length === 0 ? (
+                    <tr>
+                      <td colSpan={12} className="py-10 text-center text-rose-600 dark:text-rose-400 font-medium">
+                        {telemetryError}
+                      </td>
+                    </tr>
+                  ) : filteredBooths.length === 0 ? (
+                    <tr>
+                      <td colSpan={12} className="py-10 text-center text-slate-500 dark:text-[#94A3B8] font-medium">
+                        {ui("No polling stations or turnout records found.")}
+                      </td>
+                    </tr>
+                  ) : filteredBooths.map((booth) => {
                     const isSlipHigh = booth.slipDeliveryPct >= 80;
                     const isTurnoutHigh = booth.liveTurnoutPct >= 60;
                     const isTurnoutMid = booth.liveTurnoutPct >= 45 && booth.liveTurnoutPct < 60;

@@ -256,18 +256,15 @@ export default function NewCandidateWizardPage() {
     if (!selectedPath.length && choices[0]?.length && formData.state) {
       const state = choices[0].find(node => node.name === formData.state);
       if (state) setSelectedPath([state]);
-      else setManualLocation(true);
       return;
     }
     const depth = selectedPath.length;
     if (depth === 1 && choices[1]?.length && formData.district) {
       const district = choices[1].find(node => node.name === formData.district);
       if (district) setSelectedPath([...selectedPath, district]);
-      else setManualLocation(true);
       return;
     }
     if (choices[depth]?.length === 0 && nextLevel !== "BOOTH") {
-      setManualLocation(true);
       return;
     }
     if (choices[depth] !== undefined) return;
@@ -279,6 +276,60 @@ export default function NewCandidateWizardPage() {
     return () => controller.abort();
   }, [currentStep, election, nextLevel, selectedPath, choices, manualLocation, formData.state, formData.district]);
 
+  const EMPTY_SUBDISTRICT_GEO = {
+    acNumber: "",
+    acName: "",
+    pcNumber: "",
+    pcName: "",
+    wardNumber: "",
+    gatName: "",
+    corporationName: "",
+    zpName: "",
+  };
+
+  function resetGeographyFromLevel(
+    level: "electionType" | "state" | "district" | "subdistrict",
+    value = "",
+  ) {
+    setStepError("");
+    if (level === "electionType") {
+      setManualLocation(elections === legacyElections);
+      setSelectedPath([]);
+      setChoices([]);
+      setFormData((prev) => ({
+        ...prev,
+        electionType: value || prev.electionType,
+        ...EMPTY_SUBDISTRICT_GEO,
+      }));
+      return;
+    }
+    if (level === "state") {
+      setSelectedPath([]);
+      setChoices((prev) => prev.slice(0, 1));
+      setFormData((prev) => ({
+        ...prev,
+        state: value,
+        district: "",
+        ...EMPTY_SUBDISTRICT_GEO,
+      }));
+      return;
+    }
+    if (level === "district") {
+      setSelectedPath((prev) => prev.slice(0, 1));
+      setChoices((prev) => prev.slice(0, 2));
+      setFormData((prev) => ({
+        ...prev,
+        district: value,
+        ...EMPTY_SUBDISTRICT_GEO,
+      }));
+      return;
+    }
+    setFormData((prev) => ({
+      ...prev,
+      ...EMPTY_SUBDISTRICT_GEO,
+    }));
+  }
+
   function selectLocation(depth: number, node?: LocationNode) {
     const path = selectedPath.slice(0, depth);
     if (node) path.push(node);
@@ -286,15 +337,17 @@ export default function NewCandidateWizardPage() {
     setChoices(prev => prev.slice(0, depth + 1));
     setStepError("");
     setFormData(prev => ({
-      ...prev, state: path[0]?.name ?? "", district: path[1]?.name ?? "",
-      acName: path.find(n => n.levelType === "ASSEMBLY_CONSTITUENCY")?.name ?? "",
-      pcName: path.find(n => n.levelType === "PARLIAMENTARY_CONSTITUENCY")?.name ?? "",
-      wardNumber: path.find(n => n.levelType === "WARD")?.name ?? "",
-      gatName: path.find(n => n.levelType === "GAT")?.name ?? "",
-      corporationName: path.find(n => n.levelType === "CORPORATION")?.name ?? "",
-      zpName: path.find(n => n.levelType === "ZILLA_PARISHAD")?.name ?? "",
-      acNumber: path.find(n => n.levelType === "ASSEMBLY_CONSTITUENCY")?.code.split("-").pop() ?? "",
-      pcNumber: path.find(n => n.levelType === "PARLIAMENTARY_CONSTITUENCY")?.code.split("-").pop() ?? "",
+      ...prev,
+      state: path[0]?.name ?? "",
+      district: depth === 0 ? "" : (path[1]?.name ?? ""),
+      acName: depth <= 1 ? "" : (path.find(n => n.levelType === "ASSEMBLY_CONSTITUENCY")?.name ?? ""),
+      pcName: depth <= 1 ? "" : (path.find(n => n.levelType === "PARLIAMENTARY_CONSTITUENCY")?.name ?? ""),
+      wardNumber: depth <= 1 ? "" : (path.find(n => n.levelType === "WARD")?.name ?? ""),
+      gatName: depth <= 1 ? "" : (path.find(n => n.levelType === "GAT")?.name ?? ""),
+      corporationName: depth <= 1 ? "" : (path.find(n => n.levelType === "CORPORATION")?.name ?? ""),
+      zpName: depth <= 1 ? "" : (path.find(n => n.levelType === "ZILLA_PARISHAD")?.name ?? ""),
+      acNumber: depth <= 1 ? "" : (path.find(n => n.levelType === "ASSEMBLY_CONSTITUENCY")?.code.split("-").pop() ?? ""),
+      pcNumber: depth <= 1 ? "" : (path.find(n => n.levelType === "PARLIAMENTARY_CONSTITUENCY")?.code.split("-").pop() ?? ""),
     }));
   }
 
@@ -419,7 +472,13 @@ export default function NewCandidateWizardPage() {
       if (!formData.state.trim()) return "State / Union Territory is required.";
       if (!formData.district.trim()) return "Administrative district is required.";
       if (!manualLocation && choices[0]?.length && nextLevel && nextLevel !== "BOOTH") {
-        return choices[selectedPath.length] ? "Select a location or enter it manually." : "Please wait for locations to load.";
+        const pendingChoices = choices[selectedPath.length];
+        if (pendingChoices === undefined) {
+          return "Please wait for locations to load.";
+        }
+        if (pendingChoices.length > 0) {
+          return "Select a location or enter it manually.";
+        }
       }
       const locus = constituencyName.trim();
       if (locus.length < 2) return "Constituency / Ward name is required.";
@@ -910,11 +969,7 @@ export default function NewCandidateWizardPage() {
                     <select
                       value={formData.electionType}
                       onChange={(e) => {
-                        selectLocation(0);
-                        setManualLocation(elections === legacyElections);
-                        setSelectedPath([]);
-                        setChoices([]);
-                        updateField("electionType", e.target.value);
+                        resetGeographyFromLevel("electionType", e.target.value);
                       }}
                       className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC] focus:outline-none focus:ring-2 focus:ring-[#1D61E0]"
                     >
@@ -1005,9 +1060,113 @@ export default function NewCandidateWizardPage() {
                         </div>
                       )}
                       {levels.slice(2).map((level, index) => renderLocation(level, index + 2))}
+                      {selectedPath.length >= 2 && nextLevel && nextLevel !== "BOOTH" && choices[selectedPath.length]?.length === 0 && (
+                        <>
+                          {!["LOK_SABHA", "MUNICIPAL_CORP", "ZILLA_PARISHAD"].includes(formData.electionType) && (
+                            <div>
+                              <label className="block text-xs font-bold text-slate-700 dark:text-white mb-1">
+                                {ui("AC Name (English & Marathi) *")}
+                              </label>
+                              <input
+                                type="text"
+                                value={formData.acName}
+                                onChange={(e) => updateField("acName", e.target.value)}
+                                placeholder={ui("Pune Cantonment")}
+                                className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC]"
+                              />
+                            </div>
+                          )}
+                          {formData.electionType === "LOK_SABHA" && (
+                            <div>
+                              <label className="block text-xs font-bold text-slate-700 dark:text-white mb-1">
+                                {ui("PC Name *")}
+                              </label>
+                              <input
+                                type="text"
+                                value={formData.pcName}
+                                onChange={(e) => updateField("pcName", e.target.value)}
+                                placeholder={ui("Pune")}
+                                className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC]"
+                              />
+                            </div>
+                          )}
+                          {formData.electionType === "MUNICIPAL_CORP" && (
+                            <>
+                              <div>
+                                <label className="block text-xs font-bold text-slate-700 dark:text-white mb-1">
+                                  {ui("Municipal Corporation Name *")}
+                                </label>
+                                <input
+                                  type="text"
+                                  value={formData.corporationName}
+                                  onChange={(e) => updateField("corporationName", e.target.value)}
+                                  placeholder={ui("Pune Municipal Corporation (PMC)")}
+                                  className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC]"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-xs font-bold text-slate-700 dark:text-white mb-1">
+                                  {ui("Ward / Prabhag Number & Name *")}
+                                </label>
+                                <input
+                                  type="text"
+                                  value={formData.wardNumber}
+                                  onChange={(e) => updateField("wardNumber", e.target.value)}
+                                  placeholder={ui("Ward No. 12")}
+                                  className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC]"
+                                />
+                              </div>
+                            </>
+                          )}
+                          {formData.electionType === "ZILLA_PARISHAD" && (
+                            <>
+                              <div>
+                                <label className="block text-xs font-bold text-slate-700 dark:text-white mb-1">
+                                  {ui("Zilla Parishad Body *")}
+                                </label>
+                                <input
+                                  type="text"
+                                  value={formData.zpName}
+                                  onChange={(e) => updateField("zpName", e.target.value)}
+                                  placeholder={ui("Pune ZP")}
+                                  className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC]"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-xs font-bold text-slate-700 dark:text-white mb-1">
+                                  {ui("Gat / Gan Electoral Circle *")}
+                                </label>
+                                <input
+                                  type="text"
+                                  value={formData.gatName}
+                                  onChange={(e) => updateField("gatName", e.target.value)}
+                                  placeholder={ui("Haveli Gan")}
+                                  className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC]"
+                                />
+                              </div>
+                            </>
+                          )}
+                        </>
+                      )}
                     </>
                   ) : (
                     <>
+                      {elections !== legacyElections && (
+                        <div className="md:col-span-2 flex justify-end">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setManualLocation(false);
+                              setSelectedPath([]);
+                              setChoices([]);
+                              setStepError("");
+                            }}
+                            className="text-xs font-bold text-[#1D61E0] hover:underline cursor-pointer"
+                          >
+                            {ui("Use location dropdowns")}
+                          </button>
+                        </div>
+                      )}
                       <div>
                         <label className="block text-xs font-bold text-slate-700 dark:text-white mb-1">
                           {ui("State / Union Territory *")}
@@ -1016,7 +1175,7 @@ export default function NewCandidateWizardPage() {
                           list="state-options"
                           type="text"
                           value={formData.state}
-                          onChange={(e) => updateField("state", e.target.value)}
+                          onChange={(e) => resetGeographyFromLevel("state", e.target.value)}
                           className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC]"
                         />
                         <datalist id="state-options">{INDIA_STATES_AND_UTS.map(n => <option key={n.name} value={n.name} />)}</datalist>
@@ -1030,7 +1189,7 @@ export default function NewCandidateWizardPage() {
                           list="district-options"
                           type="text"
                           value={formData.district}
-                          onChange={(e) => updateField("district", e.target.value)}
+                          onChange={(e) => resetGeographyFromLevel("district", e.target.value)}
                           className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#0B101A] text-slate-900 dark:text-[#F8FAFC]"
                         />
                         <datalist id="district-options">{INDIA_STATES_AND_UTS.find(state => state.name === formData.state)?.districts.map(name => <option key={name} value={name} />)}</datalist>

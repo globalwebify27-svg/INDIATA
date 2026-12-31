@@ -618,24 +618,25 @@ export function VoterProfileDetailView({
   const handleSaveEditSection = (payload: EditVoterSectionPayload) => save(async () => {
     if (payload.section === "hero_profile") {
       const v = payload.values;
-      await patch({ name: v.fullName, age: v.age || undefined, gender: v.gender, phone: v.mobile,
+      await patch({ name: v.fullName, age: v.age >= 18 ? v.age : undefined, gender: v.gender, phone: v.mobile,
         photoUrl: v.photoUrl || null, coverImage: v.coverImage || null });
-      onVoterUpdated?.({ id: voter.id, ...v });
+      onVoterUpdated?.({ id: voter.id, ...v, age: v.age >= 18 ? v.age : voter.age });
       setPhotoUrlState(v.photoUrl || "");
       setCoverImageState(v.coverImage || "");
     } else if (payload.section === "roll_details") {
       const v = payload.values;
-      await patch({ name: v.fullName, epicId: v.epicNumber || undefined,
+      const validEpic = v.epicNumber && v.epicNumber !== "—" ? v.epicNumber : undefined;
+      await patch({ name: v.fullName, epicId: validEpic,
         electoralPart: v.partNo ? String(v.partNo) : undefined, serialNumber: v.serialNo || undefined,
         houseNo: v.houseNo, prabhaag: v.prabhaag, address: v.address });
-      onVoterUpdated?.({ id: voter.id, ...v });
+      onVoterUpdated?.({ id: voter.id, ...v, epicNumber: validEpic ?? voter.epicNumber });
     } else if (payload.section === "personal_info") {
       const v = payload.values;
       await patch({ name: v.fullName, relativeName: v.relativeName, gender: v.gender,
-        dob: v.dob, age: v.age || undefined, phone: v.mobile, alternatePhone: v.alternateContact,
+        dob: v.dob, age: v.age >= 18 ? v.age : undefined, phone: v.mobile, alternatePhone: v.alternateContact,
         bloodGroup: v.bloodGroup, email: v.email, qualification: v.qualification, caste: v.caste });
       setAlternatePhoneState(v.alternateContact);
-      onVoterUpdated?.({ id: voter.id, ...v, alternatePhone: v.alternateContact });
+      onVoterUpdated?.({ id: voter.id, ...v, age: v.age >= 18 ? v.age : voter.age, alternatePhone: v.alternateContact });
     } else {
       const v = payload.values;
       await patch({ occupation: v.occupation, scheme: v.welfareSchemes.join(", "),
@@ -2566,7 +2567,7 @@ export function VoterProfileDetailView({
         voter={voter}
         photoUrl={photoUrlState}
         coverImage={coverImageState}
-        alternateContact={alternatePhone}
+        alternateContact={alternatePhoneState}
         employmentStatus={employmentStatus}
         incomeTier={incomeTier}
         welfareSchemes={welfareSchemes}

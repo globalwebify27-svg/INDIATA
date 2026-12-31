@@ -70,9 +70,16 @@ export class PollingService {
       totalMale = await this.prisma.voter.count({ where: { organizationId: tenantId, ...scope, gender: "MALE" } });
       totalFemale = await this.prisma.voter.count({ where: { organizationId: tenantId, ...scope, gender: "FEMALE" } });
     } else if (totalRegistered === 0) {
-      totalRegistered = voterCounts > 0 ? voterCounts : 10000;
-      totalMale = Math.round(totalRegistered * 0.52);
-      totalFemale = totalRegistered - totalMale;
+      totalRegistered = voterCounts;
+      if (voterCounts > 0) {
+        [totalMale, totalFemale] = await Promise.all([
+          this.prisma.voter.count({ where: { ...scope, organizationId: tenantId, gender: "MALE" } }),
+          this.prisma.voter.count({ where: { ...scope, organizationId: tenantId, gender: "FEMALE" } }),
+        ]);
+      } else {
+        totalMale = 0;
+        totalFemale = 0;
+      }
     }
 
     const votesCast = votedCounts;
@@ -110,40 +117,59 @@ export class PollingService {
 
     let runningVotes = 0;
     const timeSlots = Object.entries(slotMap).map(([time, data], idx) => {
-      const slotVotes = data.votes > 0 ? data.votes : Math.round(votesCast * ((idx + 1) / 7));
+      const slotVotes = votesCast === 0 ? 0 : data.votes;
       runningVotes += slotVotes;
+      const cumulativeVotes = Math.min(runningVotes, votesCast);
       const pct =
-        totalRegistered > 0
-          ? Number(((Math.min(runningVotes, votesCast || totalRegistered) / totalRegistered) * 100).toFixed(1))
+        totalRegistered > 0 && votesCast > 0
+          ? Number(((cumulativeVotes / totalRegistered) * 100).toFixed(1))
           : 0;
       return {
         time,
         votes: slotVotes,
-        cumulativeVotes: Math.min(runningVotes, totalRegistered),
+        cumulativeVotes,
         percentage: pct,
-        status: idx <= 4 ? "REPORTED" : "PROJECTED",
+        status: votesCast === 0 ? "PENDING" : idx <= 4 ? "REPORTED" : "PROJECTED",
       };
     });
 
-    // Classify booths into pace categories
+    // Classify booths into pace categories from live database voted counts
     let aheadCount = 0;
     let onTrackCount = 0;
     let criticalLagCount = 0;
 
     const lagAlertBooths: Array<{ boothNumber: string; boothName: string; turnout: number }> = [];
+    const votedByBoothRaw = await this.prisma.voter.groupBy({
+      by: ["boothNumber"],
+      where: { ...scope, organizationId: tenantId, isVoted: true },
+      _count: true,
+    });
+    const votedByBooth = new Map<string, number>();
+    if (Array.isArray(votedByBoothRaw)) {
+      for (const row of votedByBoothRaw) {
+        if (row.boothNumber) votedByBooth.set(row.boothNumber, row._count);
+      }
+    }
 
     for (const b of booths) {
-      const historical = Number(b.lastTurnout) || 60.0;
-
-      // Simulated or actual turnout relative to booth
+      const historical = Number(b.lastTurnout ?? 0);
+      const boothVoted = votedByBooth.get(b.boothNumber) ?? 0;
       const boothTurnout =
-        turnoutPercentage > 0
-          ? Number((turnoutPercentage + (Number(b.boothNumber) % 5 - 2) * 4).toFixed(1))
-          : 50.0;
+        votesCast === 0
+          ? 0
+          : b.totalVoters > 0 && Array.isArray(votedByBoothRaw)
+            ? Number(((boothVoted / b.totalVoters) * 100).toFixed(1))
+            : turnoutPercentage;
 
-      if (boothTurnout >= historical - 3) {
+      if (votesCast === 0 && booths.length > 0 && historical === 0) {
+        criticalLagCount++;
+        continue;
+      }
+
+      const target = historical > 0 ? historical : 60;
+      if (boothTurnout >= target - 3) {
         aheadCount++;
-      } else if (boothTurnout >= historical - 10) {
+      } else if (boothTurnout >= target - 10) {
         onTrackCount++;
       } else {
         criticalLagCount++;
@@ -157,6 +183,7 @@ export class PollingService {
 
     return {
       turnoutPercentage,
+      verifiedTurnoutPercentage: turnoutPercentage,
       totalRegistered,
       votesCast,
       remainingVoters,
@@ -237,41 +264,47 @@ export class PollingService {
 
     return booths
       .map((b) => {
-        const reg = registeredMap.get(b.boothNumber) || (scope.boothNumber ? 0 : b.totalVoters);
-        const voted = votedMap.get(b.boothNumber) ?? (scope.boothNumber ? 0 : Math.round(reg * (Number(b.lastTurnout || 60) / 100)));
+        const reg = registeredMap.get(b.boothNumber) ?? (scope.boothNumber ? 0 : b.totalVoters);
+        const voted = votedMap.get(b.boothNumber) ?? 0;
         const rem = Math.max(0, reg - voted);
         const pct = reg > 0 ? Number(((voted / reg) * 100).toFixed(1)) : 0;
-        const hist = Number(b.lastTurnout) || 60.0;
+        const hist = Number(b.lastTurnout ?? 0);
+        const benchmark = hist > 0 ? hist : 60.0;
 
         let status: BoothTurnoutPaceStatus;
-        if (pct >= hist - 3) {
+        if (pct >= benchmark - 3) {
           status = BoothTurnoutPaceStatus.AHEAD;
-        } else if (pct >= hist - 10) {
+        } else if (pct >= benchmark - 10) {
           status = BoothTurnoutPaceStatus.ON_TRACK;
         } else {
           status = BoothTurnoutPaceStatus.CRITICAL_LAG;
         }
 
-        const maleVoters = (!scope.boothNumber && b.maleVoters) || Math.round(reg * 0.52);
-        const femaleVoters = reg - maleVoters;
-        const maleVoted = Math.round(voted * 0.53);
-        const femaleVoted = voted - maleVoted;
+        const maleVoters = !scope.boothNumber ? b.maleVoters : 0;
+        const femaleVoters = !scope.boothNumber ? b.femaleVoters : Math.max(0, reg - maleVoters);
+        const maleRatio = reg > 0 && maleVoters > 0 ? maleVoters / reg : 0.5;
+        const maleVoted = voted > 0 ? Math.round(voted * maleRatio) : 0;
+        const femaleVoted = Math.max(0, voted - maleVoted);
 
         return {
           boothNumber: Number(b.boothNumber) || b.boothNumber,
           name: b.boothName,
-          locality: b.locality || "Constituency Ward",
+          locality: b.locality || "—",
           registeredVoters: reg,
           votesCast: voted,
           remainingVoters: rem,
           turnoutPercentage: pct,
+          slipsPercent: b.slipsPercent ?? 0,
+          projectedTurnout: Number(b.projectedTurnout ?? 0),
+          karyakartasCount: b.karyakartasCount ?? 0,
+          grade: pct >= 60 ? "A" : pct >= 50 ? "B" : pct > 0 ? "C" : "D",
           maleVoters,
           maleVoted,
           femaleVoters,
           femaleVoted,
-          assignedAgent: b.bloName || "Booth Adhyaksh",
-          agentPhone: b.bloPhone || "+91 98220 00000",
-          lastReportedTime: "Just now",
+          assignedAgent: b.bloName || "Unassigned",
+          agentPhone: b.bloPhone || "—",
+          lastReportedTime: voted > 0 && b.updatedAt ? new Date(b.updatedAt).toISOString() : "—",
           historical2024Turnout: hist,
           status,
         };

@@ -111,6 +111,37 @@ describe("PollingService", () => {
       expect(telemetry.timeSlots).toHaveLength(7);
       expect(telemetry.paceSummary).toBeDefined();
     });
+
+    it("returns zero KPIs when booth and voter vote counts are zero", async () => {
+      prisma.pollingBooth.findMany.mockResolvedValue([
+        {
+          id: "b-01",
+          boothNumber: "101",
+          boothName: "Navbharat Room 1",
+          totalVoters: 1000,
+          maleVoters: 500,
+          femaleVoters: 500,
+          lastTurnout: 65.0,
+          projectedTurnout: 70.0,
+        },
+      ]);
+
+      prisma.voter.count
+        .mockResolvedValueOnce(1000) // total
+        .mockResolvedValueOnce(0)    // voted
+        .mockResolvedValueOnce(0)    // male voted
+        .mockResolvedValueOnce(0);   // female voted
+
+      prisma.boothHourlyTurnoutLog.findMany.mockResolvedValue([]);
+
+      const telemetry = await service.getLiveTelemetry(tenantId);
+
+      expect(telemetry.votesCast).toBe(0);
+      expect(telemetry.turnoutPercentage).toBe(0);
+      expect(telemetry.verifiedTurnoutPercentage).toBe(0);
+      expect(telemetry.remainingVoters).toBe(1000);
+      expect(telemetry.timeSlots.every((slot) => slot.votes === 0 && slot.percentage === 0)).toBe(true);
+    });
   });
 
   describe("getBoothTurnoutList", () => {
@@ -139,6 +170,36 @@ describe("PollingService", () => {
       expect(list).toHaveLength(1);
       expect(list[0]?.turnoutPercentage).toBe(67.0);
       expect(list[0]?.status).toBe(BoothTurnoutPaceStatus.AHEAD);
+    });
+
+    it("returns 0 votesCast and 0% turnout when no voters have voted", async () => {
+      prisma.pollingBooth.findMany.mockResolvedValue([
+        {
+          id: "b-01",
+          boothNumber: "101",
+          boothName: "Navbharat Room 1",
+          locality: "Kothrud",
+          totalVoters: 1000,
+          maleVoters: 520,
+          femaleVoters: 480,
+          lastTurnout: 60.0,
+          bloName: "Sanjay Kulkarni",
+          bloPhone: "+919822011234",
+        },
+      ]);
+
+      prisma.voter.groupBy
+        .mockResolvedValueOnce([{ boothNumber: "101", _count: 1000 }])
+        .mockResolvedValueOnce([]);
+
+      const list = await service.getBoothTurnoutList(tenantId);
+
+      expect(list).toHaveLength(1);
+      expect(list[0]?.votesCast).toBe(0);
+      expect(list[0]?.turnoutPercentage).toBe(0);
+      expect(list[0]?.remainingVoters).toBe(1000);
+      expect(list[0]?.maleVoted).toBe(0);
+      expect(list[0]?.femaleVoted).toBe(0);
     });
   });
 

@@ -23,7 +23,7 @@ import { Badge } from "@rajtantra/ui/feedback";
 export default function DistributorDashboardPage() {
   const ui = useUiText("distributor");
   const { distributor } = useDistributorAuth();
-  const { candidates, enquiries, loading, error } = useDistributorLiveData(distributor?.id);
+  const { candidates, enquiries, loading, error, refresh } = useDistributorLiveData(distributor?.id);
 
   const totalCandidates = candidates.length;
   const activeCandidates = candidates.filter((c) => c.status === "ACTIVE").length;
@@ -128,7 +128,27 @@ export default function DistributorDashboardPage() {
       title={ui("Distributor Operations Center")}
       subtitle={`Franchise ID: ${distributor?.distributorCode || "—"}`}
     >
-      {(loading || error) && <p role="status" className="text-sm">{loading ? ui("Loading dashboard?") : error}</p>}
+      {(loading || error) && (
+        <div
+          role={error ? "alert" : "status"}
+          className={`mb-4 px-4 py-2.5 rounded-xl border text-xs font-semibold flex items-center justify-between gap-3 ${
+            error
+              ? "bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300"
+              : "bg-blue-50 dark:bg-blue-950/40 border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300"
+          }`}
+        >
+          <span>{loading ? ui("Loading dashboard…") : error}</span>
+          {error && !loading && (
+            <button
+              type="button"
+              onClick={() => void refresh()}
+              className="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer"
+            >
+              {ui("Retry")}
+            </button>
+          )}
+        </div>
+      )}
       <div className="space-y-6">
         {/* Franchise Welcome & Action Banner */}
         <div className="rounded-2xl bg-gradient-to-r from-[#010627] to-[#0A1950] p-6 text-white shadow-premium flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border border-blue-900/50">
@@ -188,7 +208,7 @@ export default function DistributorDashboardPage() {
                   </div>
                 </div>
                 <div className="text-2xl font-extrabold text-slate-900 dark:text-[#F8FAFC]">
-                  {kpi.value}
+                  {loading ? "—" : kpi.value}
                 </div>
                 <div className="text-[11px] text-slate-600 dark:text-[#94A3B8] mt-0.5 flex items-center justify-between">
                   <span>{ui(kpi.subtitle)}</span>

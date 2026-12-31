@@ -295,7 +295,8 @@ export function DashboardView({
   const { toast } = useToast();
 
   const [overview, setOverview] = useState<CommandOverviewData | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!IS_DEV_PREVIEW);
+  const [loadError, setLoadError] = useState("");
 
   // Section 1: Candidate Overview State
   const [candTab, setCandTab] = useState<"candidates" | "enquiries">("candidates");
@@ -439,10 +440,12 @@ export function DashboardView({
   const loadCommandOverview = useCallback(async () => {
     if (IS_DEV_PREVIEW) {
       setOverview(null);
+      setLoadError("");
       setLoading(false);
       return;
     }
     setLoading(true);
+    setLoadError("");
     try {
       const [core, telemetry, ai] = await Promise.allSettled([
         superAdminApi.getCommandOverview(),
@@ -488,10 +491,16 @@ export function DashboardView({
         incomplete = true;
       }
       setOverview(next);
-      if (incomplete) toast(ui("Some platform overview records could not be loaded."), "error");
+      if (incomplete) {
+        const msg = ui("Some platform overview records could not be loaded.");
+        setLoadError(msg);
+        toast(msg, "error");
+      }
     } catch {
       setOverview(EMPTY_OVERVIEW);
-      toast(ui("Platform overview records could not be loaded."), "error");
+      const msg = ui("Platform overview records could not be loaded.");
+      setLoadError(msg);
+      toast(msg, "error");
     } finally {
       setLoading(false);
     }
@@ -737,6 +746,19 @@ export function DashboardView({
         onNavigateToCandidates={() => onNavigate("all-candidates")}
         onExportSummary={handleExportAuditCsv}
       />
+
+      {loadError && !loading && (
+        <div role="alert" className="px-4 py-2.5 rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 text-xs font-semibold text-rose-700 dark:text-rose-300 flex items-center justify-between gap-3">
+          <span>{loadError}</span>
+          <button
+            type="button"
+            onClick={() => void loadCommandOverview()}
+            className="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer"
+          >
+            {ui("Retry")}
+          </button>
+        </div>
+      )}
 
       {/* Page 1: Platform Command Dashboard (Candidate Footprint + Distributors/Subscriptions/Enquiries Pipeline) */}
       <PlatformCommandSummary

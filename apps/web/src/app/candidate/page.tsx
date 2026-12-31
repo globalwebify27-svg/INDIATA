@@ -405,21 +405,24 @@ export default function CandidateWarRoomDashboard() {
   const [liveWorkforce, setLiveWorkforce] = useState<any[] | null>(null);
   const [liveTicketStats, setLiveTicketStats] = useState<any>(null);
   const [pendingCorrections, setPendingCorrections] = useState<number | null>(null);
+  const [dashboardLoading, setDashboardLoading] = useState<boolean>(!IS_DEV_PREVIEW);
+  const [dashboardError, setDashboardError] = useState<string>("");
 
-  useEffect(() => {
-    let active = true;
-    const ctrl = new AbortController();
+  const loadOrganizationContext = React.useCallback(async (signal?: AbortSignal) => {
+    if (IS_DEV_PREVIEW) {
+      setDashboardLoading(false);
+      return;
+    }
+    if (typeof window !== "undefined" && !localStorage.getItem("rajtantra_access_token")) {
+      setDashboardLoading(false);
+      return;
+    }
+    setDashboardLoading(true);
+    setDashboardError("");
 
-    async function loadOrganizationContext() {
-      if (typeof window !== "undefined" && !localStorage.getItem("rajtantra_access_token")) {
-        return;
-      }
-      function load<T>(path: string, apply: (data: T) => void) {
-        void apiFetch<T>(path, { signal: ctrl.signal }).then(({ data }) => {
-          if (active && !ctrl.signal.aborted) apply(data);
-        }).catch(() => { /* Each panel retains its own empty state. */ });
-      }
-      load<any>("/organizations/current", (data) => {
+    const results = await Promise.allSettled([
+      apiFetch<any>("/organizations/current", { signal }).then(({ data }) => {
+        if (signal?.aborted) return;
         const org = data;
         const plan = String(org.planType || "ELECTION_MODULE").toUpperCase();
         setSubscriptionPlanType(plan);
@@ -438,13 +441,12 @@ export default function CandidateWarRoomDashboard() {
             setOrgDisplayName(org.name || "War Room");
           }
         }
-      });
-
-      load<any>("/voters/stats", (data) => {
-        setLiveVoterStats(data);
-      });
-
-      load<any>("/booths?limit=50", (data) => {
+      }),
+      apiFetch<any>("/voters/stats", { signal }).then(({ data }) => {
+        if (!signal?.aborted) setLiveVoterStats(data);
+      }),
+      apiFetch<any>("/booths?limit=50", { signal }).then(({ data }) => {
+        if (signal?.aborted) return;
         const rawBooths = Array.isArray(data?.booths)
           ? data.booths
           : Array.isArray(data)
@@ -478,34 +480,38 @@ export default function CandidateWarRoomDashboard() {
             lastTurnout: Number(b.lastTurnout || 0),
           })),
         );
-      });
+      }),
+      apiFetch<any>("/booths/stats", { signal }).then(({ data }) => {
+        if (!signal?.aborted) setLiveBoothStats(data);
+      }),
+      apiFetch<any>("/booths/workforce", { signal }).then(({ data }) => {
+        if (!signal?.aborted) setLiveWorkforce(Array.isArray(data) ? data : []);
+      }),
+      apiFetch<any>("/surveys/corrections/list?status=PENDING_WAR_ROOM&limit=1", { signal }).then(({ data }) => {
+        if (!signal?.aborted) setPendingCorrections(data?.meta?.total ?? null);
+      }),
+      apiFetch<any>("/tickets/stats", { signal }).then(({ data }) => {
+        if (!signal?.aborted) setLiveTicketStats(data);
+      }),
+    ]);
 
-      load<any>("/booths/stats", (data) => {
-        setLiveBoothStats(data);
-      });
-
-      load<any>("/booths/workforce", (data) => {
-        const rawCadre = Array.isArray(data) ? data : [];
-        setLiveWorkforce(rawCadre);
-      });
-
-      load<any>("/surveys/corrections/list?status=PENDING_WAR_ROOM&limit=1", (data) => {
-        setPendingCorrections(data?.meta?.total ?? null);
-      });
-
-      load<any>("/tickets/stats", (data) => {
-        setLiveTicketStats(data);
-      });
+    if (signal?.aborted) return;
+    const failedCount = results.filter((r) => r.status === "rejected").length;
+    if (failedCount === results.length) {
+      setDashboardError("Unable to load War Room dashboard metrics. Please try again.");
+    } else if (failedCount > 0) {
+      setDashboardError("Some War Room metrics could not be loaded.");
     }
+    setDashboardLoading(false);
+  }, []);
 
-    if (!IS_DEV_PREVIEW) {
-      void loadOrganizationContext();
-    }
+  useEffect(() => {
+    const ctrl = new AbortController();
+    void loadOrganizationContext(ctrl.signal);
     return () => {
-      active = false;
       ctrl.abort();
     };
-  }, [user?.id, user?.organizationId]);
+  }, [loadOrganizationContext, user?.id, user?.organizationId]);
 
   // Computed live KPI numbers (preserve IS_DEV_PREVIEW values only when IS_DEV_PREVIEW is true)
   const kpi = useMemo(() => {
@@ -964,6 +970,27 @@ export default function CandidateWarRoomDashboard() {
 
   return (
     <div className="space-y-6 pb-16 font-sans text-slate-800">
+      {(dashboardLoading || dashboardError) && (
+        <div
+          role={dashboardError ? "alert" : "status"}
+          className={`px-4 py-2.5 rounded-xl border text-xs font-semibold flex items-center justify-between gap-3 ${
+            dashboardError
+              ? "bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300"
+              : "bg-blue-50 dark:bg-blue-950/40 border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300"
+          }`}
+        >
+          <span>{dashboardError || ui("Loading War Room telemetry…")}</span>
+          {dashboardError && (
+            <button
+              type="button"
+              onClick={() => void loadOrganizationContext()}
+              className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer"
+            >
+              {ui("Retry")}
+            </button>
+          )}
+        </div>
+      )}
       {/* ========================================================================= */}
       {/* SECTION 0: CENTRAL WAR ROOM COMMAND HEADER CARD                           */}
       {/* ========================================================================= */}
@@ -1152,7 +1179,7 @@ export default function CandidateWarRoomDashboard() {
             </div>
           </div>
           <div className="my-1">
-            <span className="text-lg lg:text-xl font-black text-slate-900 dark:text-[#F8FAFC] tracking-tight">{fmtDashCount(kpi.totalVoters)}</span>
+            <span className="text-lg lg:text-xl font-black text-slate-900 dark:text-[#F8FAFC] tracking-tight">{dashboardLoading ? "—" : fmtDashCount(kpi.totalVoters)}</span>
           </div>
           <div className="flex items-center gap-1 text-[10.5px] font-semibold text-emerald-600 dark:text-emerald-400">
             <CheckCircle2 className="w-3 h-3" />
@@ -1170,11 +1197,11 @@ export default function CandidateWarRoomDashboard() {
             </div>
           </div>
           <div className="my-1">
-            <span className="text-lg lg:text-xl font-black text-slate-900 dark:text-[#F8FAFC] tracking-tight">{fmtDashCount(kpi.totalKaryakartas)}</span>
+            <span className="text-lg lg:text-xl font-black text-slate-900 dark:text-[#F8FAFC] tracking-tight">{dashboardLoading ? "—" : fmtDashCount(kpi.totalKaryakartas)}</span>
           </div>
           <div className="flex items-center gap-1 text-[10.5px] font-semibold text-indigo-600 dark:text-indigo-400">
             <span className="w-1.5 h-1.5 rounded-full bg-indigo-600 dark:bg-indigo-400" />
-            <span>{kpi.activeKaryakartas.toLocaleString("en-IN")} {ui("Active Mem")}</span>
+            <span>{dashboardLoading ? "—" : kpi.activeKaryakartas.toLocaleString("en-IN")} {ui("Active Mem")}</span>
           </div>
         </div>
 
@@ -1188,9 +1215,9 @@ export default function CandidateWarRoomDashboard() {
             </div>
           </div>
           <div className="my-1">
-            <span className="text-lg lg:text-xl font-black text-slate-900 dark:text-[#F8FAFC] tracking-tight">{kpi.totalBooths.toLocaleString("en-IN")}</span>
+            <span className="text-lg lg:text-xl font-black text-slate-900 dark:text-[#F8FAFC] tracking-tight">{dashboardLoading ? "—" : kpi.totalBooths.toLocaleString("en-IN")}</span>
           </div>
-          <div className="text-[10.5px] font-semibold text-slate-500 dark:text-[#94A3B8]">{kpi.assignedBooths.toLocaleString("en-IN")} {ui("Active Stations")}</div>
+          <div className="text-[10.5px] font-semibold text-slate-500 dark:text-[#94A3B8]">{dashboardLoading ? "—" : kpi.assignedBooths.toLocaleString("en-IN")} {ui("Active Stations")}</div>
         </div>
 
         {/* Card 4: BLO OFFICERS */}
@@ -1203,9 +1230,9 @@ export default function CandidateWarRoomDashboard() {
             </div>
           </div>
           <div className="my-1">
-            <span className="text-lg lg:text-xl font-black text-slate-900 dark:text-[#F8FAFC] tracking-tight">{kpi.totalBooths.toLocaleString("en-IN")}</span>
+            <span className="text-lg lg:text-xl font-black text-slate-900 dark:text-[#F8FAFC] tracking-tight">{dashboardLoading ? "—" : kpi.totalBooths.toLocaleString("en-IN")}</span>
           </div>
-          <div className="text-[10.5px] font-semibold text-emerald-600 dark:text-emerald-400">{kpi.boothCoveragePct}{ui("% Verified Assign")}</div>
+          <div className="text-[10.5px] font-semibold text-emerald-600 dark:text-emerald-400">{dashboardLoading ? "—" : kpi.boothCoveragePct}{ui("% Verified Assign")}</div>
         </div>
 
         {/* Card 5: KARYAKARTAS */}
@@ -1218,11 +1245,11 @@ export default function CandidateWarRoomDashboard() {
             </div>
           </div>
           <div className="my-1">
-            <span className="text-lg lg:text-xl font-black text-slate-900 dark:text-[#F8FAFC] tracking-tight">{kpi.totalKaryakartas.toLocaleString("en-IN")}</span>
+            <span className="text-lg lg:text-xl font-black text-slate-900 dark:text-[#F8FAFC] tracking-tight">{dashboardLoading ? "—" : kpi.totalKaryakartas.toLocaleString("en-IN")}</span>
           </div>
           <div className="flex items-center gap-1 text-[10.5px] font-semibold text-emerald-600 dark:text-emerald-400">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400" />
-            <span>{kpi.activeKaryakartas.toLocaleString("en-IN")} {ui("On Field")}</span>
+            <span>{dashboardLoading ? "—" : kpi.activeKaryakartas.toLocaleString("en-IN")} {ui("On Field")}</span>
           </div>
         </div>
 
@@ -1236,7 +1263,7 @@ export default function CandidateWarRoomDashboard() {
             </div>
           </div>
           <div className="my-1">
-            <span className="text-lg lg:text-xl font-black text-slate-900 dark:text-[#F8FAFC] tracking-tight">{kpi.reachPct}%</span>
+            <span className="text-lg lg:text-xl font-black text-slate-900 dark:text-[#F8FAFC] tracking-tight">{dashboardLoading ? "—" : `${kpi.reachPct}%`}</span>
           </div>
           <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-1.5 overflow-hidden">
             <div className="bg-amber-500 h-1.5 rounded-full" style={{ width: `${kpi.reachPct}%` }} />
@@ -1253,9 +1280,9 @@ export default function CandidateWarRoomDashboard() {
             </div>
           </div>
           <div className="my-1">
-            <span className="text-lg lg:text-xl font-black text-slate-900 dark:text-[#F8FAFC] tracking-tight">{kpi.slipsPct}%</span>
+            <span className="text-lg lg:text-xl font-black text-slate-900 dark:text-[#F8FAFC] tracking-tight">{dashboardLoading ? "—" : `${kpi.slipsPct}%`}</span>
           </div>
-          <div className="text-[10.5px] font-semibold text-violet-700 dark:text-violet-400">{fmtDashCount(kpi.totalSlipsDelivered)} {ui("Handed")}</div>
+          <div className="text-[10.5px] font-semibold text-violet-700 dark:text-violet-400">{dashboardLoading ? "—" : fmtDashCount(kpi.totalSlipsDelivered)} {ui("Handed")}</div>
         </div>
 
         {/* Card 8: OPEN ISSUES */}
@@ -1268,9 +1295,9 @@ export default function CandidateWarRoomDashboard() {
             </div>
           </div>
           <div className="my-1">
-            <span className="text-lg lg:text-xl font-black text-slate-900 dark:text-[#F8FAFC] tracking-tight">{kpi.totalIssues.toLocaleString("en-IN")}</span>
+            <span className="text-lg lg:text-xl font-black text-slate-900 dark:text-[#F8FAFC] tracking-tight">{dashboardLoading ? "—" : kpi.totalIssues.toLocaleString("en-IN")}</span>
           </div>
-          <div className="text-[10.5px] font-semibold text-rose-600 dark:text-rose-400">{kpi.resolvedPct}{ui("% Resolved")}</div>
+          <div className="text-[10.5px] font-semibold text-rose-600 dark:text-rose-400">{dashboardLoading ? "—" : kpi.resolvedPct}{ui("% Resolved")}</div>
         </div>
       </section>
 
@@ -1476,6 +1503,13 @@ export default function CandidateWarRoomDashboard() {
             </div>
 
             {/* Horizontal Split: Circular Ring + Metrics Stack */}
+            {(() => {
+              const orgHealthPct = IS_DEV_PREVIEW
+                ? 82
+                : kpi.totalBooths > 0 || kpi.totalVoters > 0
+                  ? Math.min(100, Math.round((kpi.boothCoveragePct + kpi.reachPct) / 2))
+                  : 0;
+              return (
             <div className="flex items-center gap-5 my-2">
               <div className="relative w-24 h-24 shrink-0 flex items-center justify-center">
                 <svg className="w-full h-full -rotate-90" viewBox="0 0 36 36">
@@ -1490,12 +1524,12 @@ export default function CandidateWarRoomDashboard() {
                     fill="none"
                     stroke="#2563EB"
                     strokeWidth="3.6"
-                    strokeDasharray="82, 100"
+                    strokeDasharray={`${orgHealthPct}, 100`}
                     strokeLinecap="round"
                   />
                 </svg>
                 <div className="absolute text-center">
-                  <span className="text-xl font-black text-slate-900 dark:text-white block leading-none tracking-tight">82%</span>
+                  <span className="text-xl font-black text-slate-900 dark:text-white block leading-none tracking-tight">{orgHealthPct}%</span>
                   <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block mt-0.5">{ui("HEALTH")}</span>
                 </div>
               </div>
@@ -1526,6 +1560,8 @@ export default function CandidateWarRoomDashboard() {
                 </div>
               </div>
             </div>
+              );
+            })()}
           </div>
 
           <div className="mt-4 pt-3 border-t border-slate-100 dark:border-[#29364A]">
@@ -1540,6 +1576,16 @@ export default function CandidateWarRoomDashboard() {
         </div>
 
         {/* Card 2: Gender Distribution */}
+        {(() => {
+          const gTotal = IS_DEV_PREVIEW ? 2154320 : kpi.totalVoters;
+          const gMale = IS_DEV_PREVIEW ? 1107320 : Number(liveVoterStats?.maleCount || 0);
+          const gFemale = IS_DEV_PREVIEW ? 1045280 : Number(liveVoterStats?.femaleCount || 0);
+          const gOther = Math.max(0, gTotal - gMale - gFemale);
+          const malePct = gTotal > 0 ? Number(((gMale / gTotal) * 100).toFixed(1)) : 0;
+          const femalePct = gTotal > 0 ? Number(((gFemale / gTotal) * 100).toFixed(1)) : 0;
+          const otherPct = gTotal > 0 ? Number(((gOther / gTotal) * 100).toFixed(1)) : 0;
+          const classifiedPct = gTotal > 0 ? Math.min(100, Math.round(malePct + femalePct + otherPct)) : 0;
+          return (
         <div className="bg-white dark:bg-[#151E2D] p-5 rounded-2xl border border-slate-200 dark:border-[#29364A] shadow-xs flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-4">
@@ -1547,7 +1593,7 @@ export default function CandidateWarRoomDashboard() {
                 <Users className="w-4 h-4 text-purple-600 dark:text-purple-400" />
                 <h3 className="font-bold text-slate-900 dark:text-white text-sm">{ui("Gender Distribution")}</h3>
               </div>
-              <span className="text-[11px] text-slate-400 font-mono">{ui("21,54,320 total")}</span>
+              <span className="text-[11px] text-slate-400 font-mono">{gTotal.toLocaleString("en-IN")} {ui("total")}</span>
             </div>
 
             {/* Horizontal Split: Dual-Segment Donut + Stacked Tinted Pills */}
@@ -1557,22 +1603,32 @@ export default function CandidateWarRoomDashboard() {
                   <path
                     d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
                     fill="none"
-                    stroke="#8B5CF6"
+                    className="stroke-slate-100 dark:stroke-slate-800"
                     strokeWidth="4"
-                    strokeDasharray="48.5, 51.5"
-                    strokeDashoffset="0"
                   />
-                  <path
-                    d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-                    fill="none"
-                    stroke="#2563EB"
-                    strokeWidth="4"
-                    strokeDasharray="51.4, 48.6"
-                    strokeDashoffset="-48.5"
-                  />
+                  {femalePct > 0 && (
+                    <path
+                      d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                      fill="none"
+                      stroke="#8B5CF6"
+                      strokeWidth="4"
+                      strokeDasharray={`${femalePct}, ${100 - femalePct}`}
+                      strokeDashoffset="0"
+                    />
+                  )}
+                  {malePct > 0 && (
+                    <path
+                      d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                      fill="none"
+                      stroke="#2563EB"
+                      strokeWidth="4"
+                      strokeDasharray={`${malePct}, ${100 - malePct}`}
+                      strokeDashoffset={`-${femalePct}`}
+                    />
+                  )}
                 </svg>
                 <div className="absolute text-center">
-                  <span className="text-xs font-black text-slate-900 dark:text-white block leading-tight">100%</span>
+                  <span className="text-xs font-black text-slate-900 dark:text-white block leading-tight">{classifiedPct}%</span>
                   <span className="text-[8px] font-bold text-slate-400 uppercase block">{ui("CLASSIFIED")}</span>
                 </div>
               </div>
@@ -1584,8 +1640,8 @@ export default function CandidateWarRoomDashboard() {
                     <span>{ui("Male")}</span>
                   </span>
                   <div className="text-right">
-                    <span className="text-xs font-bold text-slate-900 dark:text-white font-mono block leading-tight">11,07,320</span>
-                    <span className="text-[10px] font-bold text-blue-600 dark:text-blue-400 block">51.4%</span>
+                    <span className="text-xs font-bold text-slate-900 dark:text-white font-mono block leading-tight">{gMale.toLocaleString("en-IN")}</span>
+                    <span className="text-[10px] font-bold text-blue-600 dark:text-blue-400 block">{malePct}%</span>
                   </div>
                 </div>
 
@@ -1595,8 +1651,8 @@ export default function CandidateWarRoomDashboard() {
                     <span>{ui("Female")}</span>
                   </span>
                   <div className="text-right">
-                    <span className="text-xs font-bold text-slate-900 dark:text-white font-mono block leading-tight">10,45,280</span>
-                    <span className="text-[10px] font-bold text-purple-600 dark:text-purple-400 block">48.5%</span>
+                    <span className="text-xs font-bold text-slate-900 dark:text-white font-mono block leading-tight">{gFemale.toLocaleString("en-IN")}</span>
+                    <span className="text-[10px] font-bold text-purple-600 dark:text-purple-400 block">{femalePct}%</span>
                   </div>
                 </div>
               </div>
@@ -1605,11 +1661,20 @@ export default function CandidateWarRoomDashboard() {
 
           <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-[#29364A] flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
             <span>{ui("Third Gender / Others:")}</span>
-            <span className="font-bold text-slate-700 dark:text-slate-200 font-mono">1,720 (0.1%)</span>
+            <span className="font-bold text-slate-700 dark:text-slate-200 font-mono">{gOther.toLocaleString("en-IN")} ({otherPct}%)</span>
           </div>
         </div>
+          );
+        })()}
 
         {/* Card 3: Member Summary */}
+        {(() => {
+          const mTotal = IS_DEV_PREVIEW ? 34200 : kpi.totalKaryakartas;
+          const mActive = IS_DEV_PREVIEW ? 28450 : kpi.activeKaryakartas;
+          const mInactive = IS_DEV_PREVIEW ? 4120 : kpi.inactiveKaryakartas;
+          const mEnrolled = IS_DEV_PREVIEW ? 1630 : 0;
+          const mActivePct = mTotal > 0 ? Number(((mActive / mTotal) * 100).toFixed(1)) : 0;
+          return (
         <div className="bg-white dark:bg-[#151E2D] p-5 rounded-2xl border border-slate-200 dark:border-[#29364A] shadow-xs flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-4">
@@ -1626,25 +1691,25 @@ export default function CandidateWarRoomDashboard() {
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="p-2.5 bg-slate-50 dark:bg-[#1B2638] rounded-xl border border-slate-200/80 dark:border-[#29364A]">
                   <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">{ui("Total Members")}</span>
-                  <span className="text-lg font-black text-slate-900 dark:text-white font-mono mt-0.5 block">34,200</span>
+                  <span className="text-lg font-black text-slate-900 dark:text-white font-mono mt-0.5 block">{mTotal.toLocaleString("en-IN")}</span>
                   <span className="text-[10px] font-semibold text-indigo-600 dark:text-indigo-400 block">{ui("Across all booths")}</span>
                 </div>
                 <div className="p-2.5 bg-blue-50/80 dark:bg-blue-950/40 rounded-xl border border-blue-200/70 dark:border-blue-800/50">
                   <span className="text-[10px] font-bold text-blue-700 dark:text-blue-300 uppercase tracking-wider block">{ui("Active Members")}</span>
-                  <span className="text-lg font-black text-slate-900 dark:text-white font-mono mt-0.5 block">28,450</span>
-                  <span className="text-[10px] font-semibold text-blue-600 dark:text-blue-400 block">{ui("83.2% active")}</span>
+                  <span className="text-lg font-black text-slate-900 dark:text-white font-mono mt-0.5 block">{mActive.toLocaleString("en-IN")}</span>
+                  <span className="text-[10px] font-semibold text-blue-600 dark:text-blue-400 block">{mActivePct}% {ui("active")}</span>
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="p-2 bg-amber-50/70 dark:bg-amber-950/40 rounded-xl border border-amber-200/70 dark:border-amber-800/50">
                   <span className="text-[10px] font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider block">{ui("Standby / Inactive")}</span>
-                  <span className="text-sm font-bold text-amber-900 dark:text-amber-200 font-mono mt-0.5 block">4,120</span>
+                  <span className="text-sm font-bold text-amber-900 dark:text-amber-200 font-mono mt-0.5 block">{mInactive.toLocaleString("en-IN")}</span>
                   <span className="text-[10px] text-amber-700 dark:text-amber-300 block">{ui("Needs activation")}</span>
                 </div>
                 <div className="p-2 bg-purple-50/70 dark:bg-purple-950/40 rounded-xl border border-purple-200/70 dark:border-purple-800/50">
                   <span className="text-[10px] font-bold text-purple-600 dark:text-purple-400 uppercase tracking-wider block">{ui("Newly Enrolled")}</span>
-                  <span className="text-sm font-bold text-purple-900 dark:text-purple-200 font-mono mt-0.5 block">+1,630</span>
+                  <span className="text-sm font-bold text-purple-900 dark:text-purple-200 font-mono mt-0.5 block">{mEnrolled > 0 ? `+${mEnrolled.toLocaleString("en-IN")}` : "0"}</span>
                   <span className="text-[10px] text-purple-700 dark:text-purple-300 block">{ui("Past 14 days")}</span>
                 </div>
               </div>
@@ -1653,9 +1718,11 @@ export default function CandidateWarRoomDashboard() {
 
           <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-[#29364A] flex items-center justify-between text-[11px]">
             <span className="text-slate-500 dark:text-slate-400">{ui("Cadre Readiness Rate:")}</span>
-            <span className="font-bold text-blue-600 dark:text-blue-400 font-mono">{ui("83.2% Verified")}</span>
+            <span className="font-bold text-blue-600 dark:text-blue-400 font-mono">{mActivePct}% {ui("Verified")}</span>
           </div>
         </div>
+          );
+        })()}
       </section>
 
       {/* ========================================================================= */}
@@ -2543,16 +2610,28 @@ export default function CandidateWarRoomDashboard() {
           </div>
 
           {/* Net Leaning Bar */}
+          {(() => {
+            const leanTotal = kpi.strongSupporters + kpi.leaningSupporters + kpi.neutralCount + kpi.leaningOpp + kpi.strongOpp;
+            const pct = (val: number, fallback: number) =>
+              IS_DEV_PREVIEW ? fallback : leanTotal > 0 ? Number(((val / leanTotal) * 100).toFixed(1)) : 0;
+            const supW = pct(kpi.strongSupporters, 46.8);
+            const favW = pct(kpi.leaningSupporters, 14.0);
+            const neuW = pct(kpi.neutralCount, 16.0);
+            const swgW = pct(kpi.leaningOpp, 18.5);
+            const oppW = pct(kpi.strongOpp, 4.8);
+            return (
           <div className="pt-2">
             <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 block mb-1">{ui("Constituency Field Leaning Balance")}</span>
             <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-3 overflow-hidden flex">
-              <div className="bg-blue-600 h-3" style={{ width: "46.8%" }} title={ui("Supporters: 46.8%")} />
-              <div className="bg-cyan-500 h-3" style={{ width: "14.0%" }} title={ui("Leaning Favorable: 14.0%")} />
-              <div className="bg-amber-400 h-3" style={{ width: "16.0%" }} title={ui("Neutral: 16.0%")} />
-              <div className="bg-purple-500 h-3" style={{ width: "18.5%" }} title={ui("Swing: 18.5%")} />
-              <div className="bg-rose-500 h-3" style={{ width: "4.8%" }} title={ui("Opposition: 4.8%")} />
+              <div className="bg-blue-600 h-3" style={{ width: `${supW}%` }} title={`Supporters: ${supW}%`} />
+              <div className="bg-cyan-500 h-3" style={{ width: `${favW}%` }} title={`Leaning Favorable: ${favW}%`} />
+              <div className="bg-amber-400 h-3" style={{ width: `${neuW}%` }} title={`Neutral: ${neuW}%`} />
+              <div className="bg-purple-500 h-3" style={{ width: `${swgW}%` }} title={`Swing: ${swgW}%`} />
+              <div className="bg-rose-500 h-3" style={{ width: `${oppW}%` }} title={`Opposition: ${oppW}%`} />
             </div>
           </div>
+            );
+          })()}
         </div>
       </section>
 
@@ -2595,7 +2674,7 @@ export default function CandidateWarRoomDashboard() {
               />
             </div>
             <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 uppercase block pr-5">{ui("TOTAL VOTERS")}</span>
-            <span className="text-xl font-black text-emerald-900 dark:text-emerald-200 mt-1 block">10</span>
+            <span className="text-xl font-black text-emerald-900 dark:text-emerald-200 mt-1 block">{IS_DEV_PREVIEW ? 10 : kpi.totalVoters.toLocaleString("en-IN")}</span>
             <span className="text-[10px] text-emerald-700/80 dark:text-slate-400 block mt-0.5">{ui("All Registered Voters")}</span>
           </div>
 
@@ -2607,7 +2686,7 @@ export default function CandidateWarRoomDashboard() {
               />
             </div>
             <span className="text-[10px] font-bold text-blue-700 dark:text-blue-400 uppercase block pr-5">{ui("TOTAL COMMUNITIES")}</span>
-            <span className="text-xl font-black text-blue-900 dark:text-blue-200 mt-1 block">12</span>
+            <span className="text-xl font-black text-blue-900 dark:text-blue-200 mt-1 block">{IS_DEV_PREVIEW ? 12 : COMMUNITY_DISTRIBUTION_LIST.length}</span>
             <span className="text-[10px] text-blue-700/80 dark:text-slate-400 block mt-0.5">{ui("Active Community Groups")}</span>
           </div>
 
@@ -2619,7 +2698,7 @@ export default function CandidateWarRoomDashboard() {
               />
             </div>
             <span className="text-[10px] font-bold text-amber-700 dark:text-amber-400 uppercase block pr-5">{ui("NOT DISCLOSED")}</span>
-            <span className="text-xl font-black text-amber-900 dark:text-amber-200 mt-1 block">1</span>
+            <span className="text-xl font-black text-amber-900 dark:text-amber-200 mt-1 block">{IS_DEV_PREVIEW ? 1 : 0}</span>
             <span className="text-[10px] text-amber-700/80 dark:text-slate-400 block mt-0.5">{ui("Declaration Opt-out")}</span>
           </div>
 
@@ -2631,7 +2710,7 @@ export default function CandidateWarRoomDashboard() {
               />
             </div>
             <span className="text-[10px] font-bold text-purple-700 dark:text-purple-400 uppercase block pr-5">{ui("NOT ASSOCIATED")}</span>
-            <span className="text-xl font-black text-purple-900 dark:text-purple-200 mt-1 block">1</span>
+            <span className="text-xl font-black text-purple-900 dark:text-purple-200 mt-1 block">{IS_DEV_PREVIEW ? 1 : 0}</span>
             <span className="text-[10px] text-purple-700/80 dark:text-slate-400 block mt-0.5">{ui("Confirmed Independent")}</span>
           </div>
         </div>

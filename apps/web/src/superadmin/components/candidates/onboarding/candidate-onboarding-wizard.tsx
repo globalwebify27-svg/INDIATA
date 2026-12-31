@@ -368,19 +368,78 @@ export function CandidateOnboardingWizard({
     });
   };
 
-  const handleStateChange = (nextState: string) => {
-    const info = getStateInfo(nextState);
-    const pcs = PARLIAMENTARY_CONSTITUENCIES_BY_STATE[nextState] || [];
-    const firstPc = pcs[0];
+  const resetGeographyFromLevel = (
+    level: "electionType" | "state" | "district" | "pc",
+    value: string,
+  ) => {
+    setAcDropdownOpen(false);
+    setAcSearch("");
+
+    if (level === "state") {
+      const info = getStateInfo(value);
+      const pcs = PARLIAMENTARY_CONSTITUENCIES_BY_STATE[value] || [];
+      const firstPc = pcs[0];
+      setFormData((prev) => ({
+        ...prev,
+        state: value,
+        district: info?.districts[0] || "",
+        nativeLanguage: info?.defaultLanguage || prev.nativeLanguage,
+        parliamentaryConstituency: firstPc ? firstPc.label : `${value} PC-01`,
+        assemblySegments: firstPc ? firstPc.assemblies.map((a) => a.name) : [],
+        assemblyConstituency: firstPc?.assemblies[0]?.name || `${info?.districts[0] || value} AC-01`,
+        ward: "",
+        electoralCircle: "",
+        gat: "",
+        taluka: "",
+        gramPanchayat: "",
+        mlcSegment: "",
+      }));
+      return;
+    }
+
+    if (level === "district") {
+      setFormData((prev) => ({
+        ...prev,
+        district: value,
+        assemblyConstituency: "",
+        ward: "",
+        electoralCircle: "",
+        gat: "",
+        taluka: "",
+        gramPanchayat: "",
+        mlcSegment: "",
+      }));
+      return;
+    }
+
+    if (level === "pc") {
+      const nextPc = availablePCs.find((p) => p.label === value);
+      setFormData((prev) => ({
+        ...prev,
+        parliamentaryConstituency: value,
+        assemblySegments: nextPc ? nextPc.assemblies.map((a) => a.name) : [],
+        assemblyConstituency: nextPc?.assemblies[0]?.name || "",
+      }));
+      return;
+    }
+
+    const firstPc = availablePCs[0];
     setFormData((prev) => ({
       ...prev,
-      state: nextState,
-      district: info?.districts[0] || "",
-      nativeLanguage: info?.defaultLanguage || prev.nativeLanguage,
-      parliamentaryConstituency: firstPc ? firstPc.label : `${nextState} PC-01`,
-      assemblySegments: firstPc ? firstPc.assemblies.map((a) => a.name) : [],
-      assemblyConstituency: firstPc?.assemblies[0]?.name || `${info?.districts[0] || nextState} AC-01`,
+      electionType: value as ElectionType,
+      assemblySegments: value === "Lok Sabha" && firstPc ? firstPc.assemblies.map((a) => a.name) : [],
+      assemblyConstituency: value === "Vidhan Sabha" ? (firstPc?.assemblies[0]?.name || "") : prev.assemblyConstituency,
+      ward: "",
+      electoralCircle: "",
+      gat: "",
+      taluka: "",
+      gramPanchayat: "",
+      mlcSegment: "",
     }));
+  };
+
+  const handleStateChange = (nextState: string) => {
+    resetGeographyFromLevel("state", nextState);
   };
 
   const handleAutoGenerateUsername = () => {
@@ -748,7 +807,7 @@ export function CandidateOnboardingWizard({
                 <Select
                   label={ui("City / District Hub")}
                   value={formData.district}
-                  onChange={(e) => updateField("district", e.target.value)}
+                  onChange={(e) => resetGeographyFromLevel("district", e.target.value)}
                   options={availableDistricts.map((d) => ({ value: d, label: d }))}
                 />
                 <Select
@@ -928,7 +987,7 @@ export function CandidateOnboardingWizard({
                   <Select
                     label={ui("Election Category *")}
                     value={formData.electionType}
-                    onChange={(e) => updateField("electionType", e.target.value as ElectionType)}
+                    onChange={(e) => resetGeographyFromLevel("electionType", e.target.value)}
                     options={ELECTION_CATEGORIES}
                   />
                   <Input
@@ -975,7 +1034,7 @@ export function CandidateOnboardingWizard({
                   <Select
                     label={ui("District / Administrative Hub *")}
                     value={formData.district}
-                    onChange={(e) => updateField("district", e.target.value)}
+                    onChange={(e) => resetGeographyFromLevel("district", e.target.value)}
                     options={availableDistricts.map((d) => ({ value: d, label: d }))}
                   />
                 </div>
@@ -987,14 +1046,7 @@ export function CandidateOnboardingWizard({
                         <Select
                           label={ui("Parliamentary Constituency (PC) *")}
                           value={formData.parliamentaryConstituency}
-                          onChange={(e) => {
-                            const nextPc = availablePCs.find((p) => p.label === e.target.value);
-                            setFormData((prev) => ({
-                              ...prev,
-                              parliamentaryConstituency: e.target.value,
-                              assemblySegments: nextPc ? nextPc.assemblies.map((a) => a.name) : [],
-                            }));
-                          }}
+                          onChange={(e) => resetGeographyFromLevel("pc", e.target.value)}
                           options={availablePCs.map((p) => ({ value: p.label, label: p.label }))}
                         />
                       ) : (

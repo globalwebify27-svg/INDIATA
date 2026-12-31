@@ -120,7 +120,7 @@ export default function KaryakartaDashboardPage() {
       IS_DEV_PREVIEW ? MOCK_SLIPS : [],
     );
     if (IS_DEV_PREVIEW) return base;
-    const recorded = liveStats && assignedBooths.length ? {
+    const recorded = liveStats ? {
       totalAssignedVoters: liveStats.totalElectors,
       visitedVoters: liveStats.visitedCount,
       unvisitedVoters: liveStats.surveysRemaining,
@@ -147,7 +147,7 @@ export default function KaryakartaDashboardPage() {
       slipsPrinted: liveSlips.filter((slip) => slip.channel === "THERMAL_58MM" && ["PRINTED", "DELIVERED"].includes(slip.status)).length,
       digitalSlipsSent: liveSlips.filter((slip) => slip.channel === "WHATSAPP_DIGITAL" && slip.status === "DELIVERED").length,
     };
-  }, [scopedVoters, scopedBooths, liveIssues, liveStats, liveSlips, assignedBooths.length]);
+  }, [scopedVoters, scopedBooths, liveIssues, liveStats, liveSlips]);
 
   // Modals state
   const [activeKpiFilter, setActiveKpiFilter] = useState<string>("all");
