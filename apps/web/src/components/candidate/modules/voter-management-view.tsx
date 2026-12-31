@@ -1866,6 +1866,7 @@ export function VoterManagementView({
     if (portalMode !== "CANDIDATE") {
       setGlobalSearch("");
     }
+    setShowHouseholdPanel(false);
     setActiveSubDropdown(null);
     setCurrentPage(1);
     showToast("info", ui("Filters Cleared"), ui("All statistic and advanced voter filters have been cleared."));
@@ -2844,6 +2845,14 @@ export function VoterManagementView({
       return;
     }
 
+    if (cardId === "household_influence") {
+      const nextOpen = !(filters.householdOnly || showHouseholdPanel);
+      setCurrentPage(1);
+      setShowHouseholdPanel(nextOpen);
+      setFilters((prev) => ({ ...prev, householdOnly: nextOpen }));
+      return;
+    }
+
     setCurrentPage(1);
     setFilters((prev) => {
       switch (cardId) {
@@ -2875,10 +2884,6 @@ export function VoterManagementView({
           return { ...prev, hasHouseNo: !prev.hasHouseNo };
         case "schemes":
           return { ...prev, hasScheme: !prev.hasScheme };
-        case "household_influence": {
-          setShowHouseholdPanel((open) => !open);
-          return { ...prev, householdOnly: !prev.householdOnly };
-        }
         default:
           return prev;
       }
