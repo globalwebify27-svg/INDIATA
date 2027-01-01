@@ -1,8 +1,9 @@
 import { Test, TestingModule } from "@nestjs/testing";
-import { ConflictException, NotFoundException } from "@nestjs/common";
+import { ConflictException, ForbiddenException, NotFoundException } from "@nestjs/common";
 import { ElectoralRollsService } from "./electoral-rolls.service";
 import { PrismaService } from "../../prisma/prisma.service";
 import {
+  AuthenticatedUser, UserRole,
   ElectoralRollStatus,
   ImportErrorResolution,
   VoterImportBatchStatus,
@@ -11,12 +12,15 @@ import {
 describe("ElectoralRollsService", () => {
   let service: ElectoralRollsService;
   let prisma: {
+    $queryRaw: jest.Mock;
+    voterRollSnapshot: { createMany: jest.Mock };
     constituency: {
       findMany: jest.Mock;
       findFirst: jest.Mock;
       create: jest.Mock;
     };
     electoralRoll: {
+      findFirstOrThrow: jest.Mock;
       findMany: jest.Mock;
       findFirst: jest.Mock;
       create: jest.Mock;
@@ -31,6 +35,7 @@ describe("ElectoralRollsService", () => {
       count: jest.Mock;
     };
     pollingBooth: {
+      update: jest.Mock;
       findMany: jest.Mock;
       createMany: jest.Mock;
     };
@@ -62,12 +67,18 @@ describe("ElectoralRollsService", () => {
 
   beforeEach(async () => {
     prisma = {
+      $queryRaw: jest
+        .fn()
+        .mockResolvedValueOnce([{ id: orgId }])
+        .mockResolvedValue([]),
+      voterRollSnapshot: { createMany: jest.fn() },
       constituency: {
         findMany: jest.fn(),
         findFirst: jest.fn(),
         create: jest.fn(),
       },
       electoralRoll: {
+        findFirstOrThrow: jest.fn().mockResolvedValue({ isCurrent: true }),
         findMany: jest.fn(),
         findFirst: jest.fn(),
         create: jest.fn(),
@@ -82,6 +93,7 @@ describe("ElectoralRollsService", () => {
         count: jest.fn(),
       },
       pollingBooth: {
+        update: jest.fn(),
         findMany: jest.fn(),
         createMany: jest.fn(),
       },
@@ -119,10 +131,7 @@ describe("ElectoralRollsService", () => {
     });
 
     const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        ElectoralRollsService,
-        { provide: PrismaService, useValue: prisma },
-      ],
+      providers: [ElectoralRollsService, { provide: PrismaService, useValue: prisma }],
     }).compile();
 
     service = module.get<ElectoralRollsService>(ElectoralRollsService);
@@ -377,5 +386,202 @@ describe("ElectoralRollsService", () => {
 
       expect(res.resolution).toBe(ImportErrorResolution.RESOLVED);
     });
+  });
+
+  it("skips a moved EPIC when a different voter owns the target position in this edition", async () => {
+    const rollId = "roll-current";
+    const batch = {
+      id: "occupied",
+      organizationId: orgId,
+      status: VoterImportBatchStatus.PROCESSING,
+      electoralRollId: rollId,
+      electoralRoll: { id: rollId, constituencyId: "ac", isCurrent: true },
+    };
+    prisma.voterImportBatch.findFirst.mockResolvedValue(batch);
+    prisma.voterImportBatch.update.mockResolvedValue(batch);
+    prisma.pollingBooth.findMany.mockResolvedValue([{ id: "b15", boothNumber: "15" }]);
+    prisma.electoralRollEntry.findMany.mockResolvedValue([{
+      id: "occupied-entry", acNo: 162, partNo: 15, slnoInPart: 5, voterId: "other",
+      voter: { epicId: "OTHER001" },
+    }]);
+    prisma.$queryRaw.mockResolvedValue([{ id: "prior" }]);
+    prisma.voter.findMany.mockResolvedValue([
+      { id: "prior", epicId: "ABC123", boothNumber: "14", serialNumber: 1, age: 28,
+        rollEntries: [{ id: "old", electoralRollId: rollId, isCurrent: true }] },
+      { id: "other", epicId: "OTHER001", rollEntries: [{ id: "occupied-entry", electoralRollId: rollId, isCurrent: true }] },
+    ]);
+    const result = await service.ingestImportChunk(orgId, userId, batch.id, {
+      rows: [{ sourceRowNumber: 2, epicId: " ab c123 ", acNo: 162, partNo: 15,
+        slnoInPart: 5, name: "Meera Joshi", age: 30 }],
+    });
+    expect(result).toMatchObject({ insertedCount: 0, updatedCount: 0, errorCount: 1, warningCount: 1 });
+    expect(prisma.voterImportError.createMany).toHaveBeenCalledWith({
+      data: expect.arrayContaining([
+        expect.objectContaining({ errorCode: "DUPLICATE_EPIC_IN_ROLL" }),
+        expect.objectContaining({ errorCode: "POSITION_OCCUPIED", message: expect.stringContaining("new roll edition") }),
+      ]),
+    });
+    expect(prisma.voter.createMany).not.toHaveBeenCalled();
+    expect(prisma.voter.update).not.toHaveBeenCalled();
+    expect(prisma.electoralRollEntry.createMany).not.toHaveBeenCalled();
+    expect(prisma.voterRollSnapshot.createMany).not.toHaveBeenCalled();
+  });
+
+  it("moves the same EPIC from 2024 to 2026 and rolls back only official fields", async () => {
+    const priorEntry = { id: "entry-24", electoralRollId: "roll-24", isCurrent: true };
+    const voter = {
+      id: "voter-1",
+      epicId: "ab c123",
+      boothId: "b5",
+      boothNumber: "5",
+      serialNumber: 42,
+      gender: "F",
+      name: "Meera",
+      age: 35,
+      address: "Old address",
+      rollEntries: [priorEntry],
+    };
+    const crm = {
+      phone: "9876543210",
+      classification: "SUPPORTER",
+      familyHead: true,
+      strategyNotes: "Visit Friday",
+    };
+    const stored = { ...voter, ...crm };
+    const batch = {
+      id: "batch26",
+      organizationId: orgId,
+      status: VoterImportBatchStatus.PROCESSING,
+      electoralRollId: "roll-26",
+      electoralRoll: { id: "roll-26", constituencyId: "ac", isCurrent: true },
+    };
+    prisma.voterImportBatch.findFirst.mockResolvedValue(batch);
+    prisma.voterImportBatch.update.mockResolvedValue(batch);
+    prisma.pollingBooth.findMany.mockResolvedValue([
+      { id: "b8", boothNumber: "8", boothName: "Eight" },
+    ]);
+    prisma.electoralRollEntry.findMany.mockResolvedValue([]);
+    prisma.$queryRaw.mockResolvedValue([{ id: voter.id }]);
+    prisma.voter.findMany.mockResolvedValue([voter]);
+    prisma.voter.update.mockImplementation(({ data }) => Object.assign(stored, data));
+    const entries = [priorEntry];
+    prisma.electoralRollEntry.updateMany.mockImplementation(({ where, data }) => {
+      for (const e of entries) if (where.id.in.includes(e.id)) Object.assign(e, data);
+    });
+    prisma.electoralRollEntry.createMany.mockImplementation(({ data }) => entries.push(...data));
+    await service.ingestImportChunk(orgId, userId, batch.id, {
+      rows: [
+        {
+          sourceRowNumber: 2,
+          epicId: " A BC 123 ",
+          acNo: 162,
+          partNo: 8,
+          slnoInPart: 117,
+          name: "Meera Joshi",
+          age: 37,
+          phone: "9000000000",
+        },
+      ],
+    });
+    expect(prisma.voter.createMany).not.toHaveBeenCalled();
+    expect(entries).toHaveLength(2);
+    expect(entries[0]).toMatchObject({ isCurrent: false });
+    expect(entries[1]).toMatchObject({ isCurrent: true, voterId: voter.id });
+    expect(stored).toMatchObject({
+      ...crm, age: 37, boothNumber: "8", electoralPart: "Part 8", serialNumber: 117,
+    });
+    expect(entries[1]).toMatchObject({ partNo: 8, slnoInPart: 117 });
+    expect(prisma.pollingBooth.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: "b5", organizationId: orgId },
+        data: expect.objectContaining({
+          totalVoters: { increment: -1 },
+          femaleVoters: { increment: -1 },
+        }),
+      }),
+    );
+    const snapshot = prisma.voterRollSnapshot.createMany.mock.calls[0][0].data[0];
+    expect(snapshot.previousState).toMatchObject({ boothNumber: "5", serialNumber: 42 });
+    expect(snapshot.previousState).not.toHaveProperty("phone");
+    Object.assign(prisma.voterRollSnapshot, {
+      findMany: jest.fn().mockResolvedValue([{ ...snapshot, id: 1, previousEntry: null }]),
+      findFirst: jest.fn().mockResolvedValue(null),
+      updateMany: jest.fn(),
+    });
+    Object.assign(prisma.voter, {
+      findFirst: jest.fn().mockResolvedValue({ ...snapshot.appliedState, gender: "F" }),
+    });
+    Object.assign(prisma.electoralRollEntry, {
+      delete: jest.fn().mockImplementation(() => entries.pop()),
+    });
+    Object.assign(prisma, { auditLog: { create: jest.fn() } });
+    prisma.voterImportBatch.findFirst.mockResolvedValue({
+      ...batch,
+      status: VoterImportBatchStatus.COMPLETED,
+    });
+    await service.rollbackImportBatch(orgId, userId, batch.id);
+    expect(entries).toEqual([{ id: "entry-24", electoralRollId: "roll-24", isCurrent: true }]);
+    expect(stored).toMatchObject({ ...crm, boothNumber: "5", serialNumber: 42 });
+  });
+
+  it("keeps two different positions for the same EPIC in one roll and warns", async () => {
+    prisma.voterImportBatch.findFirst.mockResolvedValue({
+      electoralRollId: "roll-26",
+      status: VoterImportBatchStatus.PROCESSING,
+      electoralRoll: { id: "roll-26", constituencyId: "ac", isCurrent: true },
+    });
+    prisma.voterImportBatch.update.mockResolvedValue({});
+    prisma.pollingBooth.findMany.mockResolvedValue([{ id: "b8", boothNumber: "8" }]);
+    prisma.electoralRollEntry.findMany.mockResolvedValue([]);
+    const row = {
+      sourceRowNumber: 2,
+      epicId: "abc 123",
+      acNo: 162,
+      partNo: 8,
+      slnoInPart: 117,
+      name: "Asha",
+      age: 30,
+    };
+    await service.ingestImportChunk(orgId, userId, "batch", {
+      rows: [row, { ...row, sourceRowNumber: 3, slnoInPart: 118, epicId: "ABC123" }],
+    });
+    const data = prisma.electoralRollEntry.createMany.mock.calls[0][0].data;
+    expect(data).toHaveLength(2);
+    expect(data[0].voterId).not.toBe(data[1].voterId);
+    expect(prisma.voterImportError.createMany).toHaveBeenCalledWith({
+      data: expect.arrayContaining([
+        expect.objectContaining({ errorCode: "DUPLICATE_EPIC_IN_ROLL" }),
+      ]),
+    });
+  });
+
+  it("checks the active assignment and current booth and serial before disclosing history", async () => {
+    const worker = {
+      id: userId,
+      role: UserRole.KARYAKARTA,
+      organizationId: orgId,
+    } as AuthenticatedUser;
+    const account = jest
+      .fn()
+      .mockResolvedValueOnce({ status: "PENDING" })
+      .mockResolvedValue({
+        status: "ACTIVE",
+        assignedBooths: JSON.stringify({ booths: ["5"], serialFrom: 40, serialTo: 45 }),
+      });
+    const findFirst = jest.fn().mockResolvedValue(null);
+    Object.assign(prisma, { user: { findUnique: account } });
+    Object.assign(prisma.voter, { findFirst });
+    await expect(service.voterHistory(orgId, worker, "other")).rejects.toThrow(ForbiddenException);
+    await expect(service.voterHistory(orgId, worker, "other")).rejects.toThrow(NotFoundException);
+    expect(findFirst).toHaveBeenCalledWith({
+      where: {
+        organizationId: orgId,
+        id: "other",
+        boothNumber: { in: ["5"] },
+        serialNumber: { gte: 40, lte: 45 },
+      },
+      select: { id: true },
+    });
+    expect(prisma.electoralRollEntry.findMany).not.toHaveBeenCalled();
   });
 });

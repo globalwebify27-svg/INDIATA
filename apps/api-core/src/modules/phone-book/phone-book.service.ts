@@ -1,3 +1,6 @@
+import { ImportEnrichmentBatchDto, ResolveEnrichmentConflictDto, QueryEnrichmentConflicts } from "@rajtantra/common-types";
+import { NotFoundException } from "@nestjs/common";
+import { syncTransaction, importContacts, resolveConflict, rollbackContacts, requireAdmin } from "./enrichment";
 import {
   BadRequestException,
   ForbiddenException,
@@ -627,5 +630,56 @@ export class PhoneBookService {
       take: Math.min(Math.max(limit, 1), 100),
     });
     return { logs };
+  }
+
+  importEnrichmentBatch(org: string, user: AuthenticatedUser, dto: ImportEnrichmentBatchDto) {
+    return syncTransaction(this.prisma, org, user, (tx) => importContacts(tx, org, user, dto));
+  }
+
+  listEnrichmentBatches(organizationId: string, user: AuthenticatedUser) {
+    requireAdmin(organizationId, user);
+    return this.prisma.contactEnrichmentBatch.findMany({
+      where: { organizationId },
+      orderBy: { versionNumber: "desc" },
+    });
+  }
+
+  async getEnrichmentBatch(organizationId: string, user: AuthenticatedUser, id: string) {
+    requireAdmin(organizationId, user);
+    const batch = await this.prisma.contactEnrichmentBatch.findFirst({
+      where: { organizationId, id },
+      include: {
+        conflicts: { where: { organizationId }, orderBy: { rowNumber: "asc" } },
+        mutations: { where: { organizationId }, orderBy: { sequence: "asc" } },
+      },
+    });
+    if (!batch) throw new NotFoundException("Batch not found.");
+    return batch;
+  }
+
+  listEnrichmentConflicts(
+    organizationId: string,
+    user: AuthenticatedUser,
+    query: QueryEnrichmentConflicts,
+  ) {
+    requireAdmin(organizationId, user);
+    return this.prisma.contactEnrichmentConflict.findMany({
+      where: { organizationId, status: query.status, batchId: query.batchId },
+      orderBy: [{ createdAt: "desc" }, { rowNumber: "asc" }],
+      include: { batch: { select: { versionNumber: true } } },
+    });
+  }
+
+  resolveEnrichmentConflict(
+    org: string,
+    user: AuthenticatedUser,
+    id: string,
+    dto: ResolveEnrichmentConflictDto,
+  ) {
+    return syncTransaction(this.prisma, org, user, (tx) => resolveConflict(tx, org, user, id, dto));
+  }
+
+  rollbackEnrichmentBatch(org: string, user: AuthenticatedUser, id: string) {
+    return syncTransaction(this.prisma, org, user, (tx) => rollbackContacts(tx, org, user, id));
   }
 }

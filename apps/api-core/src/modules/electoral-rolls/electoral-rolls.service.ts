@@ -1,7 +1,11 @@
+import { AuthenticatedUser } from "@rajtantra/common-types";
+import { resolveKaryakartaVoterScope } from "../../common/utils/karyakarta-scope.util";
+import { lockOrganization, normalizeEpic } from "../../common/utils/sync-transaction";
 import { resolveGeography } from "../geography/geography.service";
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
   Optional,
@@ -23,6 +27,33 @@ import {
   VoterImportBatchStatus,
 } from "@rajtantra/common-types";
 import { Prisma } from "@prisma/client";
+
+const officialFields = {
+  epicId: true,
+  serialNumber: true,
+  name: true,
+  marathiName: true,
+  firstName: true,
+  firstNameLocal: true,
+  lastName: true,
+  lastNameLocal: true,
+  relation: true,
+  relativeName: true,
+  relativeNameLocal: true,
+  relativeLastName: true,
+  relativeLastNameLocal: true,
+  age: true,
+  houseNo: true,
+  address: true,
+  marathiAddress: true,
+  ward: true,
+  prabhaag: true,
+  boothId: true,
+  boothNumber: true,
+  boothName: true,
+  electoralPart: true,
+  constituencyId: true,
+} as const;
 
 @Injectable()
 export class ElectoralRollsService {
@@ -274,19 +305,19 @@ export class ElectoralRollsService {
       throw new NotFoundException(`Import batch '${batchId}' not found.`);
     }
 
-    if (batch.status === VoterImportBatchStatus.FAILED) {
+    if (batch.rolledBackAt || batch.status === VoterImportBatchStatus.FAILED) {
       throw new BadRequestException("Cannot ingest chunks into a failed import batch.");
     }
-    if (receipt && (
-      batch.status === VoterImportBatchStatus.COMPLETED ||
-      batch.status === VoterImportBatchStatus.COMPLETED_WITH_WARNINGS
-    )) {
+    if (
+      receipt &&
+      (batch.status === VoterImportBatchStatus.COMPLETED ||
+        batch.status === VoterImportBatchStatus.COMPLETED_WITH_WARNINGS)
+    ) {
       throw new BadRequestException("Cannot ingest chunks into a completed import batch.");
     }
 
     const rollId = batch.electoralRollId;
     const constituencyId = batch.electoralRoll.constituencyId;
-    const isCurrentRoll = batch.electoralRoll.isCurrent;
 
     // 1. Pre-load & auto-create polling booths referenced in this chunk (zero N+1 queries)
     const uniqueParts = Array.from(new Set(dto.rows.map((r) => String(r.partNo))));
@@ -338,172 +369,241 @@ export class ElectoralRollsService {
       }
     }
 
-    // 2. Pre-load existing ElectoralRollEntry positions in this chunk
-    const uniquePartNumbers = Array.from(new Set(dto.rows.map((r) => r.partNo)));
-    const existingEntries = await this.prisma.electoralRollEntry.findMany({
-      where: {
-        electoralRollId: rollId,
-        partNo: { in: uniquePartNumbers },
-      },
-      select: {
-        id: true,
-        voterId: true,
-        acNo: true,
-        partNo: true,
-        slnoInPart: true,
-      },
-    });
-    const entryByPosition = new Map(
-      existingEntries.map((e) => [`${e.acNo}:${e.partNo}:${e.slnoInPart}`, e]),
-    );
-
-    // 3. Pre-load existing Voters by non-empty EPICs in this chunk (for duplicate/update detection)
-    const epicValues = Array.from(
-      new Set(
-        dto.rows
-          .map((r) => r.epicId?.trim())
-          .filter((e): e is string => Boolean(e && e.length > 0)),
-      ),
-    );
-    const existingVotersByEpic = new Map<string, string>();
-    if (epicValues.length > 0) {
-      const existingEpicVoters = await this.prisma.voter.findMany({
-        where: {
-          organizationId,
-          epicId: { in: epicValues },
-        },
-        select: { id: true, epicId: true },
-      });
-      for (const v of existingEpicVoters) {
-        if (v.epicId && !existingVotersByEpic.has(v.epicId)) {
-          existingVotersByEpic.set(v.epicId, v.id);
-        }
-      }
-    }
-
-    // 4. Validate rows and prepare batched DB writes
-    const seenEpicsInChunk = new Set<string>();
-    const votersToCreate: Prisma.VoterCreateManyInput[] = [];
-    const entriesToCreate: Prisma.ElectoralRollEntryCreateManyInput[] = [];
-    const errorsToCreate: Prisma.VoterImportErrorCreateManyInput[] = [];
-    const entryUpdates: Array<{ voterId: string; data: Prisma.VoterUncheckedUpdateInput; entryId: string; sectionNo?: number; sourceRowNumber: number }> = [];
-
-    let insertedCount = 0;
-    let updatedCount = 0;
-    let warningCount = 0;
-    let errorCount = 0;
-
-    for (const row of dto.rows) {
-      const cleanEpic = row.epicId?.trim() || null;
-      const computedFullName =
-        row.name?.trim() ||
-        [row.firstName?.trim(), row.lastName?.trim()].filter(Boolean).join(" ") ||
-        row.marathiName?.trim() ||
-        "";
-
-      // Hard error check: missing name
-      if (!computedFullName) {
-        errorCount += 1;
-        errorsToCreate.push({
-          id: randomUUID(),
-          organizationId,
-          importBatchId: batchId,
-          sourceRowNumber: row.sourceRowNumber,
-          epicId: cleanEpic,
-          partNo: row.partNo,
-          slnoInPart: row.slnoInPart,
-          severity: ImportErrorSeverity.ERROR,
-          errorCode: "MISSING_VOTER_NAME",
-          fieldName: "name",
-          rawValue: null,
-          message: `Row ${row.sourceRowNumber}: Voter name is missing; row skipped.`,
-          resolution: ImportErrorResolution.OPEN,
+    const result = await this.prisma.$transaction(
+      async (tx) => {
+        await lockOrganization(tx, organizationId);
+        const activeRoll = await tx.electoralRoll.findFirstOrThrow({
+          where: { id: rollId, organizationId },
+          select: { isCurrent: true },
         });
-        continue;
-      }
-
-      // Soft warning checks (row is STILL imported for election/Harkat audit!)
-      if (!cleanEpic) {
-        warningCount += 1;
-        errorsToCreate.push({
-          id: randomUUID(),
-          organizationId,
-          importBatchId: batchId,
-          sourceRowNumber: row.sourceRowNumber,
-          epicId: null,
-          partNo: row.partNo,
-          slnoInPart: row.slnoInPart,
-          severity: ImportErrorSeverity.WARNING,
-          errorCode: "MISSING_EPIC",
-          fieldName: "epicId",
-          rawValue: null,
-          message: `Row ${row.sourceRowNumber}: EPIC number missing for ${computedFullName} (Part ${row.partNo}, Sl ${row.slnoInPart}).`,
-          resolution: ImportErrorResolution.OPEN,
-        });
-      } else {
-        const positionKey = `${row.acNo}:${row.partNo}:${row.slnoInPart}`;
-        const existingPos = entryByPosition.get(positionKey);
-        const alreadyInChunk = seenEpicsInChunk.has(cleanEpic);
-        const existingEpicVoterId = existingVotersByEpic.get(cleanEpic);
-
-        if (alreadyInChunk || (existingEpicVoterId && (!existingPos || existingPos.voterId !== existingEpicVoterId))) {
-          warningCount += 1;
-          errorsToCreate.push({
-            id: randomUUID(),
+        const isCurrentRoll = activeRoll.isCurrent;
+        // 2. Pre-load existing ElectoralRollEntry positions in this chunk
+        const uniquePartNumbers = Array.from(new Set(dto.rows.map((r) => r.partNo)));
+        const existingEntries = await tx.electoralRollEntry.findMany({
+          where: {
             organizationId,
-            importBatchId: batchId,
-            sourceRowNumber: row.sourceRowNumber,
-            epicId: cleanEpic,
-            partNo: row.partNo,
-            slnoInPart: row.slnoInPart,
-            severity: ImportErrorSeverity.WARNING,
-            errorCode: "DUPLICATE_EPIC_IN_ROLL",
-            fieldName: "epicId",
-            rawValue: cleanEpic,
-            message: `Row ${row.sourceRowNumber}: Duplicate EPIC '${cleanEpic}' detected in roll (Dubar candidate).`,
-            resolution: ImportErrorResolution.OPEN,
-          });
-        }
-        seenEpicsInChunk.add(cleanEpic);
-      }
-
-      if (row.age !== undefined && row.age !== null && (row.age < 18 || row.age > 120)) {
-        warningCount += 1;
-        errorsToCreate.push({
-          id: randomUUID(),
-          organizationId,
-          importBatchId: batchId,
-          sourceRowNumber: row.sourceRowNumber,
-          epicId: cleanEpic,
-          partNo: row.partNo,
-          slnoInPart: row.slnoInPart,
-          severity: ImportErrorSeverity.WARNING,
-          errorCode: "AGE_OUT_OF_RANGE",
-          fieldName: "age",
-          rawValue: String(row.age),
-          message: `Row ${row.sourceRowNumber}: Age '${row.age}' is outside valid 18–120 electoral range.`,
-          resolution: ImportErrorResolution.OPEN,
+            electoralRollId: rollId,
+            partNo: { in: uniquePartNumbers },
+          },
+          select: {
+            id: true,
+            voterId: true,
+            importBatchId: true,
+            sectionNo: true,
+            sourceRowNumber: true,
+            isCurrent: true,
+            voter: { select: { epicId: true } },
+            acNo: true,
+            partNo: true,
+            slnoInPart: true,
+          },
         });
-      }
+        const entryByPosition = new Map(
+          existingEntries.map((e) => [`${e.acNo}:${e.partNo}:${e.slnoInPart}`, e]),
+        );
 
-      const partKey = String(row.partNo);
-      const booth = boothMap.get(partKey);
-      const positionKey = `${row.acNo}:${row.partNo}:${row.slnoInPart}`;
-      const existingEntry = entryByPosition.get(positionKey);
+        const epicValues = [
+          ...new Set(dto.rows.map((row) => normalizeEpic(row.epicId)).filter(Boolean)),
+        ];
+        // Earlier imports stored whitespace inside EPICs. Restrict the legacy lookup to this tenant.
+        const identities = epicValues.length
+          ? await tx.$queryRaw<{ id: string; epicId: string }[]>`
+      SELECT id, epicId FROM voters WHERE organizationId = ${organizationId}
+      AND UPPER(REGEXP_REPLACE(epicId, '[[:space:]]+', '')) IN (${Prisma.join(epicValues)})`
+          : [];
+        const voters =
+          identities.length || existingEntries.length
+            ? await tx.voter.findMany({
+                where: {
+                  organizationId,
+                  id: {
+                    in: [...identities.map((v) => v.id), ...existingEntries.map((e) => e.voterId)],
+                  },
+                },
+                select: {
+                  ...officialFields,
+                  id: true,
+                  gender: true,
+                  rollEntries: {
+                    where: { organizationId },
+                    select: { id: true, electoralRollId: true, isCurrent: true },
+                  },
+                },
+              })
+            : [];
+        const byId = new Map(voters.map((v) => [v.id, v]));
+        const byEpic = new Map<string, typeof voters>();
+        for (const voter of voters) {
+          const key = normalizeEpic(voter.epicId);
+          byEpic.set(key, [...(byEpic.get(key) ?? []), voter]);
+        }
+        const snapshots: Prisma.VoterRollSnapshotCreateManyInput[] = [];
+        const moves: string[] = [];
+        const usedPositions = new Set<string>();
+        // 4. Validate rows and prepare batched DB writes
+        const seenEpicsInChunk = new Set<string>();
+        const votersToCreate: Prisma.VoterCreateManyInput[] = [];
+        const entriesToCreate: Prisma.ElectoralRollEntryCreateManyInput[] = [];
+        const errorsToCreate: Prisma.VoterImportErrorCreateManyInput[] = [];
+        const entryUpdates: Array<{
+          voterId: string;
+          data: { boothId: string | null } & Prisma.VoterUncheckedUpdateInput;
+          previousBooth: string | null;
+          gender: string | null;
+          entryId?: string;
+          sectionNo?: number;
+          sourceRowNumber: number;
+        }> = [];
 
-      const computedMarathiName =
-        row.marathiName?.trim() ||
-        [row.firstNameLocal?.trim(), row.lastNameLocal?.trim()].filter(Boolean).join(" ") ||
-        null;
+        let insertedCount = 0;
+        let updatedCount = 0;
+        let warningCount = 0;
+        let errorCount = 0;
 
-      if (existingEntry) {
-        updatedCount += 1;
-        entryUpdates.push({
-          voterId: existingEntry.voterId,
-          entryId: existingEntry.id,
-          sectionNo: row.sectionNo,
-          sourceRowNumber: row.sourceRowNumber,
-          data: {
+        for (const row of dto.rows) {
+          const cleanEpic = normalizeEpic(row.epicId) || null;
+          const computedFullName =
+            row.name?.trim() ||
+            [row.firstName?.trim(), row.lastName?.trim()].filter(Boolean).join(" ") ||
+            row.marathiName?.trim() ||
+            "";
+
+          // Hard error check: missing name
+          if (!computedFullName) {
+            errorCount += 1;
+            errorsToCreate.push({
+              id: randomUUID(),
+              organizationId,
+              importBatchId: batchId,
+              sourceRowNumber: row.sourceRowNumber,
+              epicId: cleanEpic,
+              partNo: row.partNo,
+              slnoInPart: row.slnoInPart,
+              severity: ImportErrorSeverity.ERROR,
+              errorCode: "MISSING_VOTER_NAME",
+              fieldName: "name",
+              rawValue: null,
+              message: `Row ${row.sourceRowNumber}: Voter name is missing; row skipped.`,
+              resolution: ImportErrorResolution.OPEN,
+            });
+            continue;
+          }
+
+          // Soft warning checks (row is STILL imported for election/Harkat audit!)
+          const positionKey = `${row.acNo}:${row.partNo}:${row.slnoInPart}`;
+          const existingEntry = entryByPosition.get(positionKey);
+          const matches = cleanEpic ? (byEpic.get(cleanEpic) ?? []) : [];
+          const sameRoll = matches.some((v) =>
+            v.rollEntries.some((e) => e.electoralRollId === rollId),
+          );
+          const duplicate =
+            !!cleanEpic && (seenEpicsInChunk.has(cleanEpic) || sameRoll || matches.length > 1);
+          const positionMismatch =
+            existingEntry &&
+            cleanEpic &&
+            matches.length &&
+            !matches.some((v) => v.id === existingEntry.voterId);
+          if (!cleanEpic) {
+            warningCount += 1;
+            errorsToCreate.push({
+              id: randomUUID(),
+              organizationId,
+              importBatchId: batchId,
+              sourceRowNumber: row.sourceRowNumber,
+              epicId: null,
+              partNo: row.partNo,
+              slnoInPart: row.slnoInPart,
+              severity: ImportErrorSeverity.WARNING,
+              errorCode: "MISSING_EPIC",
+              fieldName: "epicId",
+              rawValue: null,
+              message: `Row ${row.sourceRowNumber}: EPIC number missing for ${computedFullName} (Part ${row.partNo}, Sl ${row.slnoInPart}).`,
+              resolution: ImportErrorResolution.OPEN,
+            });
+          } else {
+            if (duplicate) {
+              warningCount += 1;
+              errorsToCreate.push({
+                id: randomUUID(),
+                organizationId,
+                importBatchId: batchId,
+                sourceRowNumber: row.sourceRowNumber,
+                epicId: cleanEpic,
+                partNo: row.partNo,
+                slnoInPart: row.slnoInPart,
+                severity: ImportErrorSeverity.WARNING,
+                errorCode: "DUPLICATE_EPIC_IN_ROLL",
+                fieldName: "epicId",
+                rawValue: cleanEpic,
+                message: `Row ${row.sourceRowNumber}: Duplicate EPIC '${cleanEpic}' detected in roll (Dubar candidate).`,
+                resolution: ImportErrorResolution.OPEN,
+              });
+            }
+            seenEpicsInChunk.add(cleanEpic);
+          }
+
+          if (row.age !== undefined && row.age !== null && (row.age < 18 || row.age > 120)) {
+            warningCount += 1;
+            errorsToCreate.push({
+              id: randomUUID(),
+              organizationId,
+              importBatchId: batchId,
+              sourceRowNumber: row.sourceRowNumber,
+              epicId: cleanEpic,
+              partNo: row.partNo,
+              slnoInPart: row.slnoInPart,
+              severity: ImportErrorSeverity.WARNING,
+              errorCode: "AGE_OUT_OF_RANGE",
+              fieldName: "age",
+              rawValue: String(row.age),
+              message: `Row ${row.sourceRowNumber}: Age '${row.age}' is outside valid 18–120 electoral range.`,
+              resolution: ImportErrorResolution.OPEN,
+            });
+          }
+
+          const partKey = String(row.partNo);
+          const booth = boothMap.get(partKey);
+          // Never transfer the CRM attached to an occupied position to a different EPIC.
+          if (
+            positionMismatch ||
+            usedPositions.has(positionKey) ||
+            (existingEntry &&
+              cleanEpic &&
+              normalizeEpic(existingEntry.voter.epicId) &&
+              normalizeEpic(existingEntry.voter.epicId) !== cleanEpic)
+          ) {
+            errorCount++;
+            errorsToCreate.push({
+              organizationId,
+              importBatchId: batchId,
+              sourceRowNumber: row.sourceRowNumber,
+              partNo: row.partNo,
+              slnoInPart: row.slnoInPart,
+              epicId: cleanEpic,
+              severity: ImportErrorSeverity.ERROR,
+              errorCode: "POSITION_OCCUPIED",
+              message: usedPositions.has(positionKey)
+                ? "Another row in this upload uses this position. Check the part and serial."
+                : "A different voter holds this position in the selected roll. Row skipped. Check the part and serial or import a revised list as a new roll edition.",
+            });
+            continue;
+          }
+          usedPositions.add(positionKey);
+
+          const computedMarathiName =
+            row.marathiName?.trim() ||
+            [row.firstNameLocal?.trim(), row.lastNameLocal?.trim()].filter(Boolean).join(" ") ||
+            null;
+
+          const prior = existingEntry
+            ? byId.get(existingEntry.voterId)
+            : duplicate
+              ? undefined
+              : matches[0];
+          if (existingEntry && !prior) throw new ConflictException("Missing voter for roll entry.");
+          const voterId = prior?.id ?? randomUUID();
+          const entryId = existingEntry?.id ?? randomUUID();
+          const official = {
             epicId: cleanEpic,
             serialNumber: row.slnoInPart,
             name: computedFullName,
@@ -518,160 +618,340 @@ export class ElectoralRollsService {
             relativeLastName: row.relativeLastName?.trim() || null,
             relativeLastNameLocal: row.relativeLastNameLocal?.trim() || null,
             age: row.age ?? null,
-            gender: row.gender?.trim() || null,
+
             houseNo: row.houseNo?.trim() || null,
             address: row.address?.trim() || null,
             marathiAddress: row.marathiAddress?.trim() || null,
-            ward: row.ward?.trim() || undefined,
-            prabhaag: row.prabhaag?.trim() || undefined,
+            ward: row.ward?.trim() || prior?.ward || null,
+            prabhaag: row.prabhaag?.trim() || prior?.prabhaag || null,
             boothId: booth?.id ?? null,
             boothNumber: partKey,
             boothName: booth?.boothName ?? row.boothName?.trim() ?? null,
             electoralPart: `Part ${partKey}`,
             constituencyId,
-          },
-        });
-      } else {
-        insertedCount += 1;
-        const voterId = randomUUID();
-        votersToCreate.push({
-          id: voterId,
-          organizationId,
-          constituencyId,
-          epicId: cleanEpic,
-          serialNumber: row.slnoInPart,
-          name: computedFullName,
-          marathiName: computedMarathiName,
-          firstName: row.firstName?.trim() || null,
-          firstNameLocal: row.firstNameLocal?.trim() || null,
-          lastName: row.lastName?.trim() || null,
-          lastNameLocal: row.lastNameLocal?.trim() || null,
-          relation: row.relation?.trim() || null,
-          relativeName: row.relativeName?.trim() || null,
-          relativeNameLocal: row.relativeNameLocal?.trim() || null,
-          relativeLastName: row.relativeLastName?.trim() || null,
-          relativeLastNameLocal: row.relativeLastNameLocal?.trim() || null,
-          age: row.age ?? null,
-          gender: row.gender?.trim() || null,
-          houseNo: row.houseNo?.trim() || null,
-          address: row.address?.trim() || null,
-          marathiAddress: row.marathiAddress?.trim() || null,
-          ward: row.ward?.trim() || null,
-          prabhaag: row.prabhaag?.trim() || null,
-          phone: row.phone?.trim() || null,
-          boothId: booth?.id ?? null,
-          boothNumber: partKey,
-          boothName: booth?.boothName ?? row.boothName?.trim() ?? null,
-          electoralPart: `Part ${partKey}`,
-          source: "ECI_IMPORT",
-          status: "VERIFIED",
-          createdById: userId,
-        });
-
-        entriesToCreate.push({
-          id: randomUUID(),
-          organizationId,
-          electoralRollId: rollId,
-          voterId,
-          boothId: booth?.id ?? null,
-          importBatchId: batchId,
-          acNo: row.acNo,
-          partNo: row.partNo,
-          slnoInPart: row.slnoInPart,
-          sectionNo: row.sectionNo ?? null,
-          sourceRowNumber: row.sourceRowNumber,
-          isCurrent: isCurrentRoll,
-        });
-      }
-    }
-
-    // 5. Execute chunk writes in one short transaction & update pre-aggregated booth counters
-    const boothDeltas = new Map<
-      string,
-      { total: number; male: number; female: number }
-    >();
-    for (const v of votersToCreate) {
-      if (!v.boothId) continue;
-      const cur = boothDeltas.get(v.boothId) ?? { total: 0, male: 0, female: 0 };
-      cur.total += 1;
-      const g = (v.gender || "").toUpperCase();
-      if (g === "M" || g === "MALE") cur.male += 1;
-      else if (g === "F" || g === "FEMALE") cur.female += 1;
-      boothDeltas.set(v.boothId, cur);
-    }
-
-    const updatedBatch = await this.prisma.$transaction(async (tx) => {
-      // Acquire the batch row lock before inserting any rows that reference it.
-      const batchProgress = await tx.voterImportBatch.update({
-        where: { id: batchId, status: batch.status },
-        data: {
-          processedRows: { increment: dto.rows.length },
-          insertedCount: { increment: insertedCount },
-          updatedCount: { increment: updatedCount },
-          warningCount: { increment: warningCount },
-          errorCount: { increment: errorCount },
-        },
-      });
-      if (receipt) await tx.voterImportChunkReceipt.create({ data: receipt });
-
-      if (votersToCreate.length > 0) {
-        await tx.voter.createMany({ data: votersToCreate });
-      }
-      if (entriesToCreate.length > 0) {
-        await tx.electoralRollEntry.createMany({ data: entriesToCreate });
-      }
-      for (const upd of entryUpdates) {
-        await tx.voter.update({
-          where: { id: upd.voterId },
-          data: upd.data,
-        });
-        await tx.electoralRollEntry.update({
-          where: { id: upd.entryId },
-          data: {
+          };
+          const currentIds =
+            prior?.rollEntries
+              .filter((e) => e.isCurrent && e.electoralRollId !== rollId)
+              .map((e) => e.id) ?? [];
+          const previous = prior
+            ? Object.fromEntries(
+                Object.keys(officialFields).map((key) => [
+                  key,
+                  prior[key as keyof typeof officialFields],
+                ]),
+              )
+            : null;
+          const apply = !prior || isCurrentRoll || !prior.rollEntries.some((e) => e.isCurrent);
+          if (existingEntry && !apply) continue;
+          snapshots.push({
+            organizationId,
+            voterId,
             importBatchId: batchId,
-            sectionNo: upd.sectionNo ?? null,
-            sourceRowNumber: upd.sourceRowNumber,
+            electoralRollId: rollId,
+            entryId,
+            previousState: previous ?? Prisma.DbNull,
+            appliedState: apply ? official : (previous ?? official),
+            previousEntry: existingEntry
+              ? {
+                  importBatchId: existingEntry.importBatchId,
+                  sectionNo: existingEntry.sectionNo,
+                  sourceRowNumber: existingEntry.sourceRowNumber,
+                  isCurrent: existingEntry.isCurrent,
+                }
+              : Prisma.DbNull,
+            previousCurrentIds: isCurrentRoll ? currentIds : [],
+          });
+          if (prior) {
+            updatedCount++;
+            if (isCurrentRoll && currentIds.length) moves.push(...currentIds);
+            if (apply)
+              entryUpdates.push({
+                voterId,
+                entryId: existingEntry?.id,
+                sectionNo: row.sectionNo,
+                sourceRowNumber: row.sourceRowNumber,
+                data: official,
+                previousBooth: prior.boothId,
+                gender: prior.gender,
+              });
+          } else {
+            insertedCount++;
+            votersToCreate.push({
+              id: voterId,
+              organizationId,
+              ...official,
+              gender: row.gender?.trim() || null,
+              phone: row.phone?.trim() || null,
+              source: "ECI_IMPORT",
+              status: "VERIFIED",
+              createdById: userId,
+            });
+          }
+          if (!existingEntry) {
+            entriesToCreate.push({
+              id: entryId,
+              organizationId,
+              electoralRollId: rollId,
+              voterId,
+              boothId: booth?.id ?? null,
+              importBatchId: batchId,
+              acNo: row.acNo,
+              partNo: row.partNo,
+              slnoInPart: row.slnoInPart,
+              sectionNo: row.sectionNo ?? null,
+              sourceRowNumber: row.sourceRowNumber,
+              isCurrent: isCurrentRoll,
+            });
+          }
+        }
+
+        // 5. Execute chunk writes in one short transaction & update pre-aggregated booth counters
+        const boothDeltas = new Map<string, BoothDelta>();
+        for (const v of votersToCreate) adjustBooth(boothDeltas, v.boothId, v.gender, 1);
+        for (const change of entryUpdates) {
+          if (change.previousBooth !== change.data.boothId) {
+            adjustBooth(boothDeltas, change.previousBooth, change.gender, -1);
+            adjustBooth(boothDeltas, change.data.boothId, change.gender, 1);
+          }
+        }
+        // Acquire the batch row lock before inserting any rows that reference it.
+        const updatedBatch = await tx.voterImportBatch.update({
+          where: { id: batchId, organizationId, status: batch.status, rolledBackAt: null },
+          data: {
+            processedRows: { increment: dto.rows.length },
+            insertedCount: { increment: insertedCount },
+            updatedCount: { increment: updatedCount },
+            warningCount: { increment: warningCount },
+            errorCount: { increment: errorCount },
           },
         });
-      }
-      if (errorsToCreate.length > 0) {
-        await tx.voterImportError.createMany({ data: errorsToCreate });
-      }
-      if (typeof tx.pollingBooth?.update === "function") {
-        for (const [bId, delta] of boothDeltas.entries()) {
-          await tx.pollingBooth.update({
-            where: { id: bId },
-            data: {
-              totalVoters: { increment: delta.total },
-              maleVoters: { increment: delta.male },
-              femaleVoters: { increment: delta.female },
-            },
-          });
+        if (receipt) await tx.voterImportChunkReceipt.create({ data: receipt });
+
+        if (votersToCreate.length > 0) {
+          await tx.voter.createMany({ data: votersToCreate });
         }
-      }
+        if (entriesToCreate.length > 0) {
+          await tx.electoralRollEntry.createMany({ data: entriesToCreate });
+        }
+        if (snapshots.length) await tx.voterRollSnapshot.createMany({ data: snapshots });
+        if (moves.length)
+          await tx.electoralRollEntry.updateMany({
+            where: { organizationId, id: { in: moves } },
+            data: { isCurrent: false },
+          });
+        for (const upd of entryUpdates) {
+          await tx.voter.update({
+            where: { id: upd.voterId, organizationId },
+            data: upd.data,
+          });
+          if (upd.entryId)
+            await tx.electoralRollEntry.update({
+              where: { id: upd.entryId, organizationId },
+              data: {
+                importBatchId: batchId,
+                isCurrent: isCurrentRoll,
+                sectionNo: upd.sectionNo ?? null,
+                sourceRowNumber: upd.sourceRowNumber,
+              },
+            });
+        }
+        if (errorsToCreate.length > 0) {
+          await tx.voterImportError.createMany({ data: errorsToCreate });
+        }
+        await applyBoothDeltas(tx, organizationId, boothDeltas);
 
-      return batchProgress;
-    });
-
+        return {
+          batchId: updatedBatch.id,
+          chunkSize: dto.rows.length,
+          insertedCount,
+          updatedCount,
+          warningCount,
+          errorCount,
+          batchProgress: {
+            totalRows: updatedBatch.totalRows,
+            processedRows: updatedBatch.processedRows,
+            totalInserted: updatedBatch.insertedCount,
+            totalUpdated: updatedBatch.updatedCount,
+            totalWarnings: updatedBatch.warningCount,
+            totalErrors: updatedBatch.errorCount,
+          },
+        };
+      },
+      { timeout: 120000 },
+    );
     await this.redis?.invalidatePrefix(`stats:${organizationId}:`);
     void this.redis?.invalidatePrefix(`booths:${organizationId}:`);
 
-    return {
-      batchId: updatedBatch.id,
-      chunkSize: dto.rows.length,
-      insertedCount,
-      updatedCount,
-      warningCount,
-      errorCount,
-      batchProgress: {
-        totalRows: updatedBatch.totalRows,
-        processedRows: updatedBatch.processedRows,
-        totalInserted: updatedBatch.insertedCount,
-        totalUpdated: updatedBatch.updatedCount,
-        totalWarnings: updatedBatch.warningCount,
-        totalErrors: updatedBatch.errorCount,
+    return result;
+  }
+
+  async voterHistory(organizationId: string, user: AuthenticatedUser, voterId: string) {
+    if (
+      !organizationId ||
+      !user?.id ||
+      (user.role !== "SUPER_ADMIN" && user.organizationId !== organizationId)
+    )
+      throw new ForbiddenException();
+    const scope = await resolveKaryakartaVoterScope(this.prisma, user);
+    const voter = await this.prisma.voter.findFirst({
+      where: { organizationId, id: voterId, ...scope },
+      select: { id: true },
+    });
+    if (!voter) throw new NotFoundException("Voter not found.");
+    const entries = await this.prisma.electoralRollEntry.findMany({
+      where: {
+        organizationId,
+        voterId,
+        electoralRoll: { organizationId },
+        ...(scope.boothNumber
+          ? {
+              booth: { organizationId, boothNumber: scope.boothNumber },
+              slnoInPart: scope.serialNumber,
+            }
+          : {}),
       },
+      include: {
+        electoralRoll: { select: { revisionYear: true, rollName: true, editionCode: true } },
+      },
+      orderBy: { electoralRoll: { revisionYear: "desc" } },
+    });
+    const inScope = (state: Prisma.JsonValue) => {
+      if (!scope.boothNumber || !state) return true;
+      const { boothNumber, serialNumber } = state as { boothNumber: string; serialNumber: number };
+      if (scope.serialNumber && !Number.isInteger(serialNumber)) return false;
+      return (
+        scope.boothNumber.in.includes(boothNumber) &&
+        serialNumber >= (scope.serialNumber?.gte ?? 0) &&
+        serialNumber <= (scope.serialNumber?.lte ?? Infinity)
+      );
     };
+    const snapshots = await this.prisma.voterRollSnapshot.findMany({
+      where: {
+        organizationId,
+        voterId,
+        ...(scope.boothNumber ? { entryId: { in: entries.map((e) => e.id) } } : {}),
+      },
+      orderBy: { id: "desc" },
+    });
+    return {
+      entries,
+      snapshots: snapshots
+        .filter((s) => inScope(s.previousState) && inScope(s.appliedState))
+        .map(({ previousCurrentIds, ...snapshot }) => snapshot),
+    };
+  }
+
+  async rollbackImportBatch(organizationId: string, userId: string, batchId: string) {
+    const result = await this.prisma.$transaction(
+      async (tx) => {
+        await lockOrganization(tx, organizationId);
+        const batch = await tx.voterImportBatch.findFirst({
+          where: { id: batchId, organizationId },
+        });
+        if (!batch) throw new NotFoundException("Import batch not found.");
+        if (batch.rolledBackAt || !["COMPLETED", "COMPLETED_WITH_WARNINGS"].includes(batch.status))
+          throw new ConflictException("Select a completed, active import.");
+        const snapshots = await tx.voterRollSnapshot.findMany({
+          where: { organizationId, importBatchId: batchId, revertedAt: null },
+          orderBy: { id: "desc" },
+        });
+        if (!snapshots.length)
+          throw new ConflictException("This batch has no reversible snapshots.");
+        const deltas = new Map<string, BoothDelta>();
+        const now = new Date();
+        for (const snapshot of snapshots) {
+          const { voterId, entryId, previousState, previousEntry, previousCurrentIds } = snapshot;
+          const later = await tx.voterRollSnapshot.findFirst({
+            where: {
+              organizationId,
+              voterId,
+              id: { gt: snapshot.id },
+              importBatchId: { not: batchId },
+              revertedAt: null,
+            },
+          });
+          const current = await tx.voter.findFirst({
+            where: { id: voterId, organizationId },
+            select: { ...officialFields, gender: true },
+          });
+          if (!current || later) throw new ConflictException("Undo newer imports first.");
+          const { gender, ...official } = current;
+          const applied = snapshot.appliedState as typeof official;
+          if (
+            Object.keys(official).some(
+              (key) =>
+                official[key as keyof typeof official] !== applied[key as keyof typeof official],
+            )
+          )
+            throw new ConflictException("Official data has changed since this batch.");
+          const where = {
+            id: entryId,
+            organizationId,
+            voterId,
+            importBatchId: batchId,
+            electoralRollId: batch.electoralRollId,
+          };
+          if (previousEntry) {
+            await tx.electoralRollEntry.update({
+              where,
+              data: previousEntry as Prisma.ElectoralRollEntryUncheckedUpdateInput,
+            });
+          } else {
+            await tx.electoralRollEntry.delete({ where });
+          }
+          // Retain new voters and their CRM relations, detaching the withdrawn assignment.
+          const restore = previousState as typeof official | null;
+          const data = restore ?? {
+            boothId: null,
+            boothName: null,
+            boothNumber: null,
+            serialNumber: null,
+            electoralPart: null,
+          };
+          await tx.voter.update({ where: { id: voterId, organizationId }, data });
+          if (data.boothId !== current.boothId) {
+            adjustBooth(deltas, current.boothId, gender, -1);
+            adjustBooth(deltas, data.boothId, gender, 1);
+          }
+          if (Array.isArray(previousCurrentIds) && previousCurrentIds.length)
+            await tx.electoralRollEntry.updateMany({
+              where: { organizationId, voterId, id: { in: previousCurrentIds as string[] } },
+              data: { isCurrent: true },
+            });
+        }
+        await applyBoothDeltas(tx, organizationId, deltas);
+        await tx.voterRollSnapshot.updateMany({
+          where: { organizationId, importBatchId: batchId, revertedAt: null },
+          data: { revertedAt: now },
+        });
+        await tx.voterImportBatch.update({
+          where: { id: batchId, organizationId },
+          data: { rolledBackAt: now },
+        });
+        const totalEntries = await tx.electoralRollEntry.count({
+          where: { organizationId, electoralRollId: batch.electoralRollId },
+        });
+        await tx.electoralRoll.update({
+          where: { id: batch.electoralRollId, organizationId },
+          data: { totalEntries },
+        });
+        await tx.auditLog.create({
+          data: {
+            organizationId,
+            userId,
+            resource: "VoterImportBatch",
+            resourceId: batchId,
+            action: "ROLL_IMPORT_ROLLBACK",
+          },
+        });
+        return { batchId, revertedCount: snapshots.length };
+      },
+      { timeout: 120000 },
+    );
+    await this.redis?.invalidatePrefix(`stats:${organizationId}:`);
+    await this.redis?.invalidatePrefix(`booths:${organizationId}:`);
+    return result;
   }
 
   async completeImportBatch(organizationId: string, batchId: string) {
@@ -683,7 +963,7 @@ export class ElectoralRollsService {
       throw new NotFoundException(`Import batch '${batchId}' not found.`);
     }
 
-    if (batch.status === VoterImportBatchStatus.FAILED) {
+    if (batch.rolledBackAt || batch.status === VoterImportBatchStatus.FAILED) {
       throw new BadRequestException("Cannot complete a failed import batch.");
     }
     if (batch.totalRows > 0 && batch.processedRows !== batch.totalRows) {
@@ -701,7 +981,7 @@ export class ElectoralRollsService {
 
     const [updatedBatch] = await this.prisma.$transaction([
       this.prisma.voterImportBatch.update({
-        where: { id: batch.id },
+        where: { id: batch.id, organizationId, rolledBackAt:null },
         data: {
           status: finalStatus,
           completedAt: new Date(),
@@ -852,5 +1132,24 @@ export class ElectoralRollsService {
       where: { id: errorId },
       data: { resolution: dto.resolution },
     });
+  }
+}
+
+
+type BoothDelta = {total:number;male:number;female:number};
+function adjustBooth(deltas:Map<string,BoothDelta>,id:string|null|undefined,gender:string|null|undefined,amount:number) {
+  if(!id) return;
+  const delta=deltas.get(id) ?? {total:0,male:0,female:0};
+  delta.total+=amount;
+  if (/^(M|MALE)$/i.test(gender ?? "")) delta.male+=amount;
+  if (/^(F|FEMALE)$/i.test(gender ?? "")) delta.female+=amount;
+  deltas.set(id,delta);
+}
+
+async function applyBoothDeltas(tx:Prisma.TransactionClient,organizationId:string,deltas:Map<string,BoothDelta>) {
+  for (const [id,delta] of deltas) {
+    await tx.pollingBooth.update({where:{id,organizationId},data:{
+      totalVoters:{increment:delta.total},maleVoters:{increment:delta.male},femaleVoters:{increment:delta.female}
+    }});
   }
 }

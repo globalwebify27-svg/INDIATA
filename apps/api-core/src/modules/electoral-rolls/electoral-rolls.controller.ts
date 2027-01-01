@@ -217,4 +217,24 @@ export class ElectoralRollsController {
   ) {
     return this.electoralRollsService.resolveImportError(tenantId, errorId, dto);
   }
+
+  @Get("voters/:voterId/history")
+  @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN, UserRole.KARYAKARTA)
+  history(
+    @TenantId() org: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("voterId") id: string,
+  ) {
+    return this.electoralRollsService.voterHistory(org, user, id);
+  }
+
+  @Post("import-batches/:batchId/rollback")
+  @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN)
+  rollback(
+    @TenantId() org: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("batchId") id: string,
+  ) {
+    return this.electoralRollsService.rollbackImportBatch(org, user.id, id);
+  }
 }

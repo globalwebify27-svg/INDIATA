@@ -42,3 +42,33 @@ export const QueryPhoneBookContactsDtoSchema = z.object({
 });
 
 export type QueryPhoneBookContactsDto = z.infer<typeof QueryPhoneBookContactsDtoSchema>;
+
+const contactNumber = z.string().trim().max(25).regex(/^[+()0-9 .-]+$/)
+  .refine(value => value.replace(/\D/g, "").length >= 10, "A ten-digit number is required");
+
+export const ImportEnrichmentBatchDtoSchema = z.object({
+  fileName: z.string().trim().min(1).max(255),
+  sourceType: z.enum(["CSV", "EXCEL"]),
+  rows: z.array(z.object({
+    rowNumber: z.number().int().positive().max(2147483647),
+    epicId: z.string().trim().max(30).optional(),
+    name: z.string().trim().max(150).optional(),
+    phone: contactNumber,
+    whatsapp: contactNumber.optional(),
+    email: z.string().trim().email().max(120).optional(),
+    boothNumber: z.coerce.string().trim().max(50).optional(),
+  })).min(1).max(5000),
+});
+export type ImportEnrichmentBatchDto = z.infer<typeof ImportEnrichmentBatchDtoSchema>;
+
+export const ResolveEnrichmentConflictDtoSchema = z.object({
+  resolution: z.enum(["KEEP_EXISTING","ACCEPT_INCOMING","SAVE_AS_ALTERNATE","DISMISS"]),
+  selectedVoterId: z.string().trim().min(1).max(36).optional(),
+});
+export type ResolveEnrichmentConflictDto = z.infer<typeof ResolveEnrichmentConflictDtoSchema>;
+
+export const QueryEnrichmentConflictsSchema = z.object({
+  status: z.enum(["PENDING","KEPT_EXISTING","ACCEPTED_INCOMING","SAVED_AS_ALTERNATE","DISMISSED"]).optional(),
+  batchId: z.string().min(1).max(36).optional(),
+});
+export type QueryEnrichmentConflicts = z.infer<typeof QueryEnrichmentConflictsSchema>;

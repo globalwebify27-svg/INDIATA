@@ -4,6 +4,8 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  Param,
+  Patch,
   Post,
   Query,
   Res,
@@ -18,6 +20,8 @@ import { Roles } from "../../common/decorators/roles.decorator";
 import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
 import {
   AuthenticatedUser,
+  ImportEnrichmentBatchDto, ImportEnrichmentBatchDtoSchema, ResolveEnrichmentConflictDto,
+  ResolveEnrichmentConflictDtoSchema,QueryEnrichmentConflicts,QueryEnrichmentConflictsSchema,
   CreatePhoneBookContactDto,
   CreatePhoneBookContactDtoSchema,
   QueryPhoneBookContactsDto,
@@ -116,5 +120,63 @@ export class PhoneBookController {
     query: QueryPhoneBookContactsDto,
   ) {
     return this.phoneBookService.listContacts(tenantId, user, query);
+  }
+
+  @Post("enrichment/import")
+  @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN)
+  importEnrichmentBatch(
+    @TenantId() org: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body(new ZodValidationPipe(ImportEnrichmentBatchDtoSchema)) dto: ImportEnrichmentBatchDto,
+  ) {
+    return this.phoneBookService.importEnrichmentBatch(org, user, dto);
+  }
+
+  @Get("enrichment/batches")
+  @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN)
+  listEnrichmentBatches(@TenantId() org: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.phoneBookService.listEnrichmentBatches(org, user);
+  }
+
+  @Get("enrichment/batches/:batchId")
+  @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN)
+  getEnrichmentBatch(
+    @TenantId() org: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("batchId") id: string,
+  ) {
+    return this.phoneBookService.getEnrichmentBatch(org, user, id);
+  }
+
+  @Get("enrichment/conflicts")
+  @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN)
+  listEnrichmentConflicts(
+    @TenantId() org: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Query(new ZodValidationPipe(QueryEnrichmentConflictsSchema)) query: QueryEnrichmentConflicts,
+  ) {
+    return this.phoneBookService.listEnrichmentConflicts(org, user, query);
+  }
+
+  @Patch("enrichment/conflicts/:id/resolve")
+  @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN)
+  resolveEnrichmentConflict(
+    @TenantId() org: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("id") id: string,
+    @Body(new ZodValidationPipe(ResolveEnrichmentConflictDtoSchema))
+    dto: ResolveEnrichmentConflictDto,
+  ) {
+    return this.phoneBookService.resolveEnrichmentConflict(org, user, id, dto);
+  }
+
+  @Post("enrichment/batches/:batchId/rollback")
+  @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN)
+  rollbackEnrichmentBatch(
+    @TenantId() org: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("batchId") id: string,
+  ) {
+    return this.phoneBookService.rollbackEnrichmentBatch(org, user, id);
   }
 }

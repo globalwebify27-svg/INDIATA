@@ -59,6 +59,9 @@ export function BulkElectoralImportModal({
   const [isUploading, setIsUploading] = useState(false);
   const [progress, setProgress] = useState<BatchProgressState | null>(null);
   const [importErrors, setImportErrors] = useState<any[]>([]);
+  const [newEdition, setNewEdition] = useState(false);
+  const [revisionYear, setRevisionYear] = useState(String(new Date().getFullYear()));
+  const [targetRollId, setTargetRollId] = useState<string | null>(null);
   const [queuedBatchId, setQueuedBatchId] = useState<string | null>(null);
   const [uploadedRows, setUploadedRows] = useState(0);
   const acknowledgedOffsets = useRef(new Set<number>());
@@ -94,11 +97,11 @@ export function BulkElectoralImportModal({
     return { total: parsedRows.length, boothsCount: booths.size, missingEpic };
   }, [parsedRows]);
 
-  const handleFileSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    e.target.value = "";
-    setIsParsing(true);
+  // A new edition starts a new batch. Resume always uses the same roll and chunk receipts.
+  const prepareImport = (revised: boolean) => {
+    setNewEdition(revised);
+    setTargetRollId(null);
+    setRevisionYear(String(new Date().getFullYear()));
     setProgress(null);
     setImportErrors([]);
     setQueuedBatchId(null);
@@ -106,6 +109,14 @@ export function BulkElectoralImportModal({
     setUploadedRows(0);
     setErrorPage(0);
     setHasMoreErrors(false);
+  };
+
+  const handleFileSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    e.target.value = "";
+    setIsParsing(true);
+    prepareImport(false);
     setParsedRows([]);
     setFileName("");
 
@@ -170,15 +181,16 @@ export function BulkElectoralImportModal({
       `/electoral-rolls?${new URLSearchParams({ constituencyId })}`,
     );
     const currentRoll = rollsRes.data.find((roll) => roll.isCurrent);
-    if (currentRoll) return currentRoll.id;
+    if (currentRoll && !newEdition) return currentRoll.id;
 
-    const createdRoll = await apiFetch<any>("/electoral-rolls", {
+    const year = newEdition ? Number(revisionYear) : new Date().getFullYear();
+    const createdRoll = await apiFetch<{ id: string }>("/electoral-rolls", {
       method: "POST",
       body: JSON.stringify({
         constituencyId,
-        rollName: `AC-${sampleAcNo || 162} Electoral Roll`,
-        editionCode: `ROLL-${new Date().getFullYear()}-${Date.now().toString().slice(-4)}`,
-        revisionYear: new Date().getFullYear(),
+        rollName: `AC-${sampleAcNo} Electoral Roll ${year}`,
+        editionCode: `ROLL-${year}-${Date.now()}-${crypto.getRandomValues(new Uint32Array(1))[0]}`,
+        revisionYear: year,
         isCurrent: true,
       }),
     });
@@ -210,7 +222,8 @@ export function BulkElectoralImportModal({
       let batchId = queuedBatchId;
       if (!batchId) {
         const sampleAc = parsedRows[0]?.acNo || 162;
-        const electoralRollId = await resolveOrCreateElectoralRollId(sampleAc);
+        const electoralRollId = targetRollId ?? (await resolveOrCreateElectoralRollId(sampleAc));
+        setTargetRollId(electoralRollId);
 
         const batchRes = await apiFetch<{ id: string }>("/electoral-rolls/import-batches", {
           method: "POST",
@@ -380,10 +393,14 @@ export function BulkElectoralImportModal({
         void loadErrorPage(batchId, 1);
       }
 
+      const applied = finalProgress.totalInserted + finalProgress.totalUpdated;
       showToast(
-        "success",
-        ui("Bulk Import Completed"),
-        ui("Processed") + " " + String(finalProgress.processedRows.toLocaleString()) + " " + ui("voter rows."),
+        applied ? "success" : "info",
+        applied ? ui("Bulk Import Completed") : ui("No voters were changed"),
+        applied
+          ? ui("Inserted:") + " " + finalProgress.totalInserted.toLocaleString() +
+            " · " + ui("Updated:") + " " + finalProgress.totalUpdated.toLocaleString()
+          : ui("Check the flagged rows before retrying."),
       );
       onImportCompleted();
     } catch (err: any) {
@@ -403,6 +420,14 @@ export function BulkElectoralImportModal({
     ? Math.floor(uploadedRows / parsedRows.length * 1_000) / 10
     : 0;
   const batchFinished = progress?.status.startsWith("COMPLETED") || progress?.status === "FAILED";
+  const canRetryEdition =
+    progress?.status === "COMPLETED_WITH_WARNINGS" &&
+    progress.totalInserted === 0 &&
+    progress.totalUpdated === 0 &&
+    importErrors.some((error) => error.errorCode === "POSITION_OCCUPIED");
+  const invalidYear =
+    newEdition && (!/^\d{4}$/.test(revisionYear) || Number(revisionYear) < 1950 || Number(revisionYear) > 2100);
+
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
@@ -453,6 +478,61 @@ export function BulkElectoralImportModal({
               disabled={isParsing || isUploading}
             />
           </label>
+
+          {parsedRows.length > 0 && !queuedBatchId && (
+            <div className="space-y-1.5 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
+              <label className="flex items-center gap-2 font-bold text-slate-800 dark:text-slate-200">
+                <input
+                  type="checkbox"
+                  checked={newEdition}
+                  disabled={isUploading || !!targetRollId}
+                  onChange={(event) => setNewEdition(event.target.checked)}
+                  className="accent-blue-600"
+                />
+                {ui("New roll edition")}
+              </label>
+              {newEdition ? (
+                <>
+                  <label className="flex items-center gap-2">
+                    {ui("Revision year")}
+                    <input
+                      type="number"
+                      min={1950}
+                      max={2100}
+                      value={revisionYear}
+                      onChange={(event) => setRevisionYear(event.target.value)}
+                      disabled={isUploading || !!targetRollId}
+                      aria-invalid={invalidYear}
+                      className="w-24 rounded-lg border border-slate-200 bg-transparent px-2 py-1 dark:border-slate-700"
+                    />
+                  </label>
+                  <p className="text-slate-500">
+                    {ui("This becomes the current edition for this constituency. A unique EPIC updates the existing voter's age, part and serial. Earlier entries stay in history.")}
+                  </p>
+                </>
+              ) : (
+                <p className="text-slate-500">
+                  {ui("Use the current edition for additional pages. Select New roll edition for a revised list with changed positions.")}
+                </p>
+              )}
+            </div>
+          )}
+
+          {canRetryEdition && (
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-900 dark:bg-amber-950/30 dark:text-amber-300">
+              <span className="flex-1">
+                {ui("No rows were saved. A position is already taken in this edition. Check the part and serial, or use a new edition for a revised list.")}
+              </span>
+              <button
+                type="button"
+                disabled={isUploading || loadingErrors}
+                onClick={() => prepareImport(true)}
+                className="rounded-lg border border-amber-400 px-3 py-2 font-bold"
+              >
+                {ui("Retry as new roll edition")}
+              </button>
+            </div>
+          )}
 
           {/* Summary KPIs */}
           {parsedRows.length > 0 && (
@@ -628,7 +708,7 @@ export function BulkElectoralImportModal({
           </button>
           <button
             type="button"
-            disabled={parsedRows.length === 0 || isParsing || isUploading || batchFinished}
+            disabled={parsedRows.length === 0 || isParsing || isUploading || batchFinished || invalidYear}
             onClick={handleStartAsyncImport}
             className="px-5 py-2 rounded-xl text-xs font-bold bg-[#2563EB] hover:bg-blue-700 disabled:opacity-50 text-white shadow-xs cursor-pointer flex items-center gap-2"
           >
@@ -638,7 +718,9 @@ export function BulkElectoralImportModal({
                 ? !queuedBatchId ? ui("Starting import…") : uploadedRows < parsedRows.length ? ui("Uploading rows…") : ui("Processing import…")
                 : queuedBatchId
                   ? uploadedRows < parsedRows.length ? ui("Resume upload") : ui("Check batch progress")
-                  : `Start Bulk Import (${parsedRows.length.toLocaleString()} Rows)`}
+                  : newEdition
+                    ? ui("Import new edition") + " (" + revisionYear + ")"
+                    : `Start Bulk Import (${parsedRows.length.toLocaleString()} Rows)`}
             </span>
           </button>
         </div>

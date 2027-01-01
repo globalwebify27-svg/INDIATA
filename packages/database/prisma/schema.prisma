@@ -344,6 +344,8 @@ enum GrievanceNotifyChannel {
 // =============================================================
 
 model Organization {
+  enrichmentBatches ContactEnrichmentBatch[]
+  rollSnapshots VoterRollSnapshot[]
   geoNodeId String? @db.VarChar(36)
   geoNode GeoLocationNode? @relation(fields: [geoNodeId], references: [id], onDelete: SetNull)
   id                    String                 @id @default(uuid()) @db.VarChar(36)
@@ -832,6 +834,7 @@ model Constituency {
 }
 
 model ElectoralRoll {
+  snapshots VoterRollSnapshot[]
   id             String               @id @default(uuid()) @db.VarChar(36)
   organizationId String               @db.VarChar(36)
   organization   Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -904,6 +907,9 @@ model PollingBooth {
 // =============================================================
 
 model Voter {
+  rollSnapshots VoterRollSnapshot[]
+  enrichmentMutations ContactEnrichmentMutation[]
+  enrichmentConflicts ContactEnrichmentConflict[]
   id                   String                 @id @default(uuid()) @db.VarChar(36)
   
   // 1. Identity & ECI Roll
@@ -1096,6 +1102,8 @@ model ElectoralRollEntry {
 }
 
 model VoterImportBatch {
+  snapshots VoterRollSnapshot[]
+  rolledBackAt DateTime?
   id              String                 @id @default(uuid()) @db.VarChar(36)
   organizationId  String                 @db.VarChar(36)
   organization    Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -2413,4 +2421,129 @@ model GeoLocationNode {
   @@index([parentId, levelType, isActive])
   @@unique([levelType, code])
   @@map("geo_location_nodes")
+}
+
+
+model VoterRollSnapshot {
+  id Int @id @default(autoincrement())
+  organizationId String @db.VarChar(36)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  voterId String @db.VarChar(36)
+  voter Voter @relation(fields: [voterId], references: [id], onDelete: Cascade)
+  importBatchId String @db.VarChar(36)
+  importBatch VoterImportBatch @relation(fields: [importBatchId], references: [id], onDelete: Cascade)
+  electoralRollId String @db.VarChar(36)
+  electoralRoll ElectoralRoll @relation(fields: [electoralRollId], references: [id], onDelete: Cascade)
+  entryId String @db.VarChar(36)
+  previousState Json?
+  appliedState Json
+  previousEntry Json?
+  previousCurrentIds Json
+  revertedAt DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([organizationId, voterId, id])
+  @@index([organizationId, importBatchId])
+  @@map("voter_roll_snapshots")
+}
+
+enum EnrichmentStatus {
+  COMPLETED
+  COMPLETED_WITH_CONFLICTS
+  ROLLED_BACK
+  FAILED
+}
+
+enum EnrichmentConflictType {
+  PHONE_MISMATCH
+  NAME_MISMATCH
+  SHARED_PHONE_CONFLICT
+  AMBIGUOUS_MATCH
+}
+
+enum EnrichmentResolution {
+  PENDING
+  KEPT_EXISTING
+  ACCEPTED_INCOMING
+  SAVED_AS_ALTERNATE
+  DISMISSED
+}
+
+enum EnrichmentSource {
+  CSV
+  EXCEL
+}
+
+model ContactEnrichmentBatch {
+  id String @id @default(uuid()) @db.VarChar(36)
+  organizationId String @db.VarChar(36)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  uploadedById String @db.VarChar(36)
+  fileName String @db.VarChar(255)
+  sourceType EnrichmentSource
+  versionNumber Int
+  status EnrichmentStatus @default(COMPLETED)
+  totalRows Int
+  matchedRows Int @default(0)
+  enrichedCount Int @default(0)
+  conflictCount Int @default(0)
+  skippedCount Int @default(0)
+  rolledBackAt DateTime?
+  rolledBackById String? @db.VarChar(36)
+  createdAt DateTime @default(now())
+  mutations ContactEnrichmentMutation[]
+  conflicts ContactEnrichmentConflict[]
+
+  @@unique([organizationId,versionNumber])
+  @@unique([organizationId,id])
+  @@map("contact_enrichment_batches")
+}
+
+model ContactEnrichmentConflict {
+  id String @id @default(uuid()) @db.VarChar(36)
+  organizationId String @db.VarChar(36)
+  batchId String @db.VarChar(36)
+  batch ContactEnrichmentBatch @relation(fields:[organizationId,batchId],references:[organizationId,id],onDelete:Cascade)
+  voterId String? @db.VarChar(36)
+  voter Voter? @relation(fields:[voterId],references:[id],onDelete:SetNull)
+  rowNumber Int
+  incomingName String? @db.VarChar(150)
+  incomingEpicId String? @db.VarChar(30)
+  incomingPhone String @db.VarChar(20)
+  incomingWhatsapp String? @db.VarChar(20)
+  incomingEmail String? @db.VarChar(120)
+  incomingBooth String? @db.VarChar(50)
+  conflictType EnrichmentConflictType
+  fieldName String @db.VarChar(30)
+  existingValue String?
+  incomingValue String?
+  candidateMatchesJson Json?
+  status EnrichmentResolution @default(PENDING)
+  resolvedById String? @db.VarChar(36)
+  resolvedAt DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([organizationId,batchId,status])
+  @@index([organizationId,status])
+  @@map("contact_enrichment_conflicts")
+}
+
+model ContactEnrichmentMutation {
+  id String @id @default(uuid()) @db.VarChar(36)
+  sequence Int @unique @default(autoincrement())
+  organizationId String @db.VarChar(36)
+  batchId String @db.VarChar(36)
+  batch ContactEnrichmentBatch @relation(fields:[organizationId,batchId],references:[organizationId,id],onDelete:Cascade)
+  voterId String @db.VarChar(36)
+  voter Voter @relation(fields:[voterId],references:[id],onDelete:Cascade)
+  fieldName String @db.VarChar(40)
+  previousValue String? @db.Text
+  newValue String? @db.Text
+  revertedAt DateTime?
+  skipped Boolean @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([organizationId,batchId])
+  @@index([organizationId,voterId,fieldName,sequence])
+  @@map("contact_enrichment_mutations")
 }

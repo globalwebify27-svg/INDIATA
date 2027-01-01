@@ -318,4 +318,188 @@ describe("PhoneBookService", () => {
       );
     });
   });
+
+  describe("external contact versions", () => {
+    const voter = {
+      id: "person1",
+      name: "Riya",
+      epicId: "EP123",
+      phone: null,
+      alternatePhone: null,
+      whatsapp: null,
+      email: null,
+      boothNumber: "5",
+    };
+    const dto = {
+      fileName: "campaign.csv",
+      sourceType: "CSV" as const,
+      rows: [
+        {
+          rowNumber: 2,
+          epicId: " ep 123 ",
+          phone: "+91 98765 43210",
+          whatsapp: "9876543210",
+          email: "r@example.org",
+        },
+      ],
+    };
+    function setup() {
+      const tx = {
+        ...prisma,
+        $queryRaw: jest
+          .fn()
+          .mockResolvedValueOnce([{ id: orgId }])
+          .mockResolvedValue([{ id: voter.id }]),
+        voter: {
+          ...prisma.voter,
+          update: jest.fn(),
+          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        },
+        phoneBookContact: { ...prisma.phoneBookContact, createMany: jest.fn() },
+        contactEnrichmentBatch: {
+          findFirst: jest.fn().mockResolvedValue({ id: "b1", versionNumber: 2 }),
+          create: jest.fn().mockImplementation(({ data }) => ({ id: "b3", ...data })),
+          update: jest.fn().mockImplementation(({ data }) => data),
+        },
+        contactEnrichmentConflict: {
+          createMany: jest.fn(),
+          findFirst: jest.fn(),
+          update: jest.fn(),
+          updateMany: jest.fn(),
+        },
+        contactEnrichmentMutation: {
+          createMany: jest.fn(),
+          findMany: jest.fn(),
+          findFirst: jest.fn(),
+          update: jest.fn(),
+        },
+        auditLog: { create: jest.fn() },
+      };
+      Object.assign(prisma, { $transaction: jest.fn().mockImplementation((work) => work(tx)) });
+      tx.phoneBookContact.findMany.mockResolvedValue([]);
+      tx.voter.findMany.mockResolvedValue([{ ...voter }]);
+      return tx;
+    }
+    it("enriches blanks, links the contact, and journals reversible fields", async () => {
+      const tx = setup();
+      const result = await service.importEnrichmentBatch(orgId, candidateUser, dto);
+      expect(result).toMatchObject({ matchedRows: 1, enrichedCount: 1, conflictCount: 0 });
+      expect(tx.contactEnrichmentBatch.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ versionNumber: 3, organizationId: orgId }),
+      });
+      expect(tx.voter.update).toHaveBeenCalledWith({
+        where: { id: voter.id, organizationId: orgId },
+        data: { phone: "9876543210", whatsapp: "9876543210", email: "r@example.org" },
+      });
+      expect(tx.phoneBookContact.createMany.mock.calls[0][0].data[0]).toMatchObject({
+        linkedVoterId: voter.id,
+        ownerUserId: candidateUser.id,
+      });
+      const changes = tx.contactEnrichmentMutation.createMany.mock.calls[0][0].data;
+      expect(changes).toContainEqual(
+        expect.objectContaining({
+          fieldName: "phone",
+          previousValue: null,
+          newValue: "9876543210",
+        }),
+      );
+    });
+    it.each(["SAVE_AS_ALTERNATE", "ACCEPT_INCOMING"] as const)(
+      "stages a mismatch, applies %s and safely undoes the chosen field",
+      async (resolution) => {
+        const tx = setup();
+        const old = { ...voter, phone: "9000000001" };
+        tx.voter.findMany.mockResolvedValue([{ ...old }]);
+        await service.importEnrichmentBatch(orgId, candidateUser, { ...dto, sourceType: "EXCEL" });
+        expect(tx.voter.update).not.toHaveBeenCalled();
+        const conflict = tx.contactEnrichmentConflict.createMany.mock.calls[0][0].data[0];
+        expect(conflict).toMatchObject({
+          conflictType: "PHONE_MISMATCH",
+          existingValue: old.phone,
+        });
+        tx.contactEnrichmentConflict.findFirst.mockResolvedValue({
+          ...conflict,
+          id: "conf",
+          status: "PENDING",
+          batch: {},
+        });
+        tx.voter.findFirst.mockResolvedValue({ ...old });
+        await service.resolveEnrichmentConflict(orgId, candidateUser, "conf", { resolution });
+        const fieldName = resolution === "SAVE_AS_ALTERNATE" ? "alternatePhone" : "phone";
+        expect(tx.voter.update.mock.calls[0][0].data).toEqual({ [fieldName]: "9876543210" });
+        const mutation = tx.contactEnrichmentMutation.createMany.mock.calls[0][0].data[0];
+        expect(mutation).toMatchObject({
+          fieldName,
+          previousValue: old[fieldName],
+          newValue: "9876543210",
+        });
+        tx.contactEnrichmentMutation.findMany.mockResolvedValue([
+          { ...mutation, id: "change", sequence: 1 },
+        ]);
+        const result = await service.rollbackEnrichmentBatch(orgId, candidateUser, "b3");
+        expect(result).toMatchObject({ revertedCount: 1, skippedSupersededCount: 0 });
+        expect(tx.voter.updateMany).toHaveBeenCalledWith({
+          where: { id: voter.id, organizationId: orgId, [fieldName]: "9876543210" },
+          data: { [fieldName]: old[fieldName] },
+        });
+        expect(tx.auditLog.create).toHaveBeenCalledTimes(3);
+      },
+    );
+    it("skips a superseding batch and preserves its rollback baseline", async () => {
+      const tx = setup();
+      tx.contactEnrichmentMutation.findMany.mockResolvedValue([
+        {
+          id: "old",
+          sequence: 1,
+          voterId: voter.id,
+          fieldName: "phone",
+          previousValue: null,
+          newValue: "9876543210",
+        },
+      ]);
+      tx.contactEnrichmentMutation.findFirst.mockResolvedValue({
+        id: "new",
+        batchId: "b2",
+        previousValue: "9876543210",
+      });
+      expect(await service.rollbackEnrichmentBatch(orgId, candidateUser, "b1")).toMatchObject({
+        revertedCount: 0,
+        skippedSupersededCount: 1,
+      });
+      expect(tx.voter.updateMany).not.toHaveBeenCalled();
+      expect(tx.contactEnrichmentMutation.update).toHaveBeenCalledWith({
+        where: { id: "new", organizationId: orgId },
+        data: { previousValue: null },
+      });
+    });
+    it("denies workers and foreign admins before matching", () => {
+      expect(() => service.importEnrichmentBatch(orgId, karyakartaUser, dto)).toThrow(
+        ForbiddenException,
+      );
+      expect(() => service.listEnrichmentConflicts("another-org", candidateUser, {})).toThrow(
+        ForbiddenException,
+      );
+    });
+    it("queues ambiguous booth matches and numbers shared with a different voter", async () => {
+      const tx = setup();
+      tx.voter.findMany.mockResolvedValue([
+        { ...voter },
+        { ...voter, id: "second", epicId: "EP987", phone: "9876543210" },
+      ]);
+      await service.importEnrichmentBatch(orgId, candidateUser, {
+        ...dto,
+        rows: [
+          ...dto.rows,
+          { rowNumber: 3, phone: "9876543210", name: " RIYA ", boothNumber: "5" },
+        ],
+      });
+      const conflicts = tx.contactEnrichmentConflict.createMany.mock.calls[0][0].data;
+      expect(conflicts.map((c: { conflictType: string }) => c.conflictType)).toEqual([
+        "SHARED_PHONE_CONFLICT",
+        "AMBIGUOUS_MATCH",
+      ]);
+      expect(conflicts[1].candidateMatchesJson).toHaveLength(2);
+      expect(tx.voter.update).not.toHaveBeenCalled();
+    });
+  });
 });

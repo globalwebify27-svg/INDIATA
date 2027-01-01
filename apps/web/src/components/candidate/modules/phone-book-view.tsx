@@ -31,6 +31,8 @@ import {
   UserPlus,
 } from "lucide-react";
 import { useToast } from "@/context/toast-context";
+import { useAuth } from "@/context/auth-context";
+import { EnrichmentDialog, parseContacts, type ImportVersion } from "./contact-enrichment";
 import { apiFetch } from "@/lib/api-client";
 import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
@@ -714,7 +716,11 @@ export function PhoneBookView() {
   const [duplicateStrategy, setDuplicateStrategy] = useState<"MERGE" | "SKIP">("MERGE");
 
   // Import / Export State
-  const [importFileName, setImportFileName] = useState<string>("");
+  const { user } = useAuth();
+  const canImport = ["CANDIDATE_ADMIN", "SUPER_ADMIN"].includes(user?.role ?? "");
+  const [importFile, setImportFile] = useState<File | null>(null);
+  const [showVersions, setShowVersions] = useState(false);
+  const importFileName = importFile?.name;
   const [isImporting, setIsImporting] = useState<boolean>(false);
   const [exportScope, setExportScope] = useState<"ALL" | "VOTER" | "CAMPAIGN_TEAM" | string>("ALL");
   const [exportFormat, setExportFormat] = useState<"VCF" | "CSV">("VCF");
@@ -1127,22 +1133,31 @@ export function PhoneBookView() {
     setManualEpicId("");
   };
 
-  // Simulate file import
-  const handleSimulateImport = () => {
-    if (!importFileName) {
-      showToast("warning", ui("Select File"), ui("Please choose a CSV or VCF file to import."));
-      return;
-    }
+  const handleImport = async () => {
+    if (!importFile || isImporting) return;
     setIsImporting(true);
-    setTimeout(() => {
-      setIsImporting(false);
+    try {
+      const body = await parseContacts(importFile);
+      const { data } = await apiFetch<ImportVersion>("/phone-book/enrichment/import", {
+        method: "POST",
+        body: JSON.stringify(body),
+      });
+      setImportFile(null);
       showToast(
         "success",
-        ui("Import Successful"),
-        ui("Successfully imported 24 contacts from \"") + String(importFileName) + ui("\". Verified and tagged.")
+        ui("Import Successful") + " v" + data.versionNumber,
+        `${data.matchedRows} matched, ${data.enrichedCount} enriched, ${data.conflictCount} conflicts flagged, ${data.skippedCount} skipped.`,
       );
-      setImportFileName("");
-    }, 1200);
+      await loadCrossPortalPhoneBook();
+    } catch (error) {
+      showToast(
+        "error",
+        ui("Import failed"),
+        error instanceof Error ? error.message : "Check the file format.",
+      );
+    } finally {
+      setIsImporting(false);
+    }
   };
 
   // Click-to-Call Handler
@@ -2085,7 +2100,7 @@ export function PhoneBookView() {
                 <h3 className="text-base font-extrabold text-slate-900 dark:text-white">{ui("Import Contact Records")}</h3>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                {ui("Import voter contacts, society rosters, or party worker lists in CSV, vCard (.vcf), or Excel format.")}
+                {ui("Import voter contacts, society rosters, or party worker lists in CSV or Excel format.")}
               </p>
 
               {/* Drag and Drop Zone */}
@@ -2095,14 +2110,16 @@ export function PhoneBookView() {
                   {importFileName ? importFileName : ui("Drag & drop contact file here, or click to browse")}
                 </span>
                 <span className="text-[10px] text-slate-400 block mt-1">
-                  {ui("Supported formats: .CSV, .VCF (vCard 3.0), .XLSX (Max 25MB)")}
+                  {ui("Supported formats: .CSV, .XLS, .XLSX (25 MB, up to 5,000 rows)")}
                 </span>
                 <input
                   type="file"
-                  accept=".csv,.vcf,.xlsx"
+                  disabled={!canImport || isImporting}
+                  accept=".csv,.xlsx,.xls"
                   onChange={(e) => {
                     if (e.target.files && e.target.files[0]) {
-                      setImportFileName(e.target.files[0].name);
+                      setImportFile(e.target.files[0]);
+                      e.target.value = "";
                     }
                   }}
                   className="mt-3 text-xs text-slate-500 file:mr-2 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer"
@@ -2113,7 +2130,7 @@ export function PhoneBookView() {
               <div className="mt-4 p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl text-xs space-y-1">
                 <span className="font-bold text-slate-700 dark:text-slate-300 block">{ui("Auto-Detected Field Headers:")}</span>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  {ui("Full Name, Mobile Phone (E.164), Role/Designation, Booth No, EPIC ID")}
+                  {ui("Full Name, Mobile Phone, Booth No, EPIC ID, WhatsApp, Email")}
                 </p>
               </div>
             </div>
@@ -2121,8 +2138,8 @@ export function PhoneBookView() {
             <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center gap-3">
               <button
                 type="button"
-                onClick={handleSimulateImport}
-                disabled={isImporting || !importFileName}
+                onClick={handleImport}
+                disabled={!canImport || isImporting || !importFileName}
                 className={`flex-1 py-2.5 px-4 font-bold rounded-xl text-xs flex items-center justify-center gap-2 shadow-xs transition-colors cursor-pointer ${
                   importFileName
                     ? "bg-blue-600 hover:bg-blue-700 text-white"
@@ -2133,6 +2150,11 @@ export function PhoneBookView() {
                 <span>{isImporting ? ui("Processing Import...") : ui("Import Contacts Now")}</span>
               </button>
             </div>
+            {canImport && <button type="button" onClick={()=>setShowVersions(true)}
+              className="text-xs font-bold text-blue-600 dark:text-blue-400">
+              {ui("Conflicts & Sync Versions")}
+            </button>}
+            {showVersions && canImport && <EnrichmentDialog close={()=>setShowVersions(false)} refresh={loadCrossPortalPhoneBook}/>}
           </div>
 
           {/* Panel B: Export Contacts */}
