@@ -1,5 +1,7 @@
+"use client";
+
 import type { Facets } from "@/lib/voter-facets";
-import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";"use client";
+import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";
 
 import { useUiText } from "@/context/app-language";
 import React, { useState } from "react";
