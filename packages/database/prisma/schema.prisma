@@ -343,7 +343,25 @@ enum GrievanceNotifyChannel {
 // MULTI-TENANCY & FRANCHISE COMMERCIAL ENTITIES
 // =============================================================
 
+model TenantFilterOption {
+  organizationId String @db.VarChar(36)
+  organization Organization @relation(fields: [organizationId], references: [id])
+  id String @db.VarChar(64)
+  category String @db.VarChar(100)
+  name String @db.VarChar(200)
+  code String @db.VarChar(100)
+  description String @db.Text
+  usageCount Int @default(0)
+  isActive Boolean @default(true)
+  sortOrder Int
+
+  @@id([organizationId, id])
+  @@index([organizationId, sortOrder])
+  @@map("tenant_filter_options")
+}
+
 model Organization {
+  filterOptions TenantFilterOption[]
   enrichmentBatches ContactEnrichmentBatch[]
   rollSnapshots VoterRollSnapshot[]
   geoNodeId String? @db.VarChar(36)
@@ -899,6 +917,8 @@ model PollingBooth {
   @@unique([organizationId, boothNumber])
   @@index([organizationId, constituencyId, acNo])
   @@index([organizationId, partNumber])
+  @@index([organizationId, totalVoters, id])
+  @@index([organizationId, partNumber, id])
   @@map("polling_booths")
 }
 
@@ -1063,6 +1083,10 @@ model Voter {
   @@index([organizationId, constituencyId])
   @@index([organizationId, assignedKaryakartaId])
   @@fulltext([name, marathiName, address])
+  @@index([organizationId, lastName, id])
+  @@index([organizationId, age, id])
+  @@index([organizationId, name, id])
+  @@index([organizationId, boothNumber, id])
   @@map("voters")
 }
 
