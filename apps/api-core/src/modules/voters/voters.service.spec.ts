@@ -54,6 +54,91 @@ describe("VotersService", () => {
     permissions: ["voters.view"],
   };
 
+  const base = { page: 1, limit: 1, sortBy: "serialNumber", sortOrder: "asc" } as const;
+
+  it("uses limit + 1, ties on id and omits the total query on the next batch", async () => {
+    const a = { id: "a", age: 36 }, b = { id: "b", age: 36 };
+    prisma.voter.findMany.mockResolvedValueOnce([a, b]).mockResolvedValueOnce([a])
+      .mockResolvedValueOnce([b]).mockResolvedValueOnce([b]);
+    prisma.voter.count.mockResolvedValue(2);
+    const query = { ...base, sortBy: "age", sortOrder: "desc" } as const;
+    const first = await service.findAll(mockCandidateUser, query);
+    expect(first.meta).toMatchObject({ totalRecords: 2, hasMore: true });
+    const second = await service.findAll(mockCandidateUser, {
+      ...query, cursor: first.meta.nextCursor!, skipCount: true,
+    });
+    expect(prisma.voter.count).toHaveBeenCalledTimes(1);
+    expect(prisma.voter.findMany.mock.calls[2][0].where.AND[1].OR).toEqual([
+      { age: 36, id: { lt: "a" } }, { age: { lt: 36 } }, { age: null },
+    ]);
+    expect(second.meta).not.toHaveProperty("totalRecords");
+    expect(second.meta.nextCursor).toBeNull();
+    await expect(service.findAll(mockCandidateUser, { ...base, cursor: first.meta.nextCursor! })).rejects.toMatchObject({ status: 400 });
+  });
+
+  it("uses the same household definition for the card and the list", async () => {
+    prisma.voter.findMany.mockResolvedValue([]);
+    prisma.voter.count.mockResolvedValue(7);
+    prisma.$queryRaw.mockResolvedValue([{ household_influenceCount: 7 }]);
+    const list = await service.findAll(mockCandidateUser, { ...base, householdOnly: true });
+    const stats = await service.getStats(mockCandidateUser);
+    expect(list.meta.totalRecords).toBe(stats.cardCounts.household_influence);
+    expect(prisma.voter.count.mock.calls[0][0].where.AND).toContainEqual({
+      OR: [{ familyHead: true }, { isKeyInfluencer: true }, { familyId: { not: "" } }],
+    });
+    expect(prisma.$queryRaw.mock.calls[0][0].join(" ")).toContain("familyId IS NOT NULL AND familyId <> ''");
+  });
+
+  it("binds the tenant, booth and both serial bounds for every field worker facet", async () => {
+    prisma.user.findUnique.mockResolvedValue({ status: "ACTIVE", assignedBooths: JSON.stringify({
+      booths: ["19"], serialFrom: 23, serialTo: 29,
+    }) });
+    prisma.$queryRaw.mockResolvedValue([]);
+    const options = await service.getFilterOptions(mockKaryakartaUser, "foreign");
+    expect(options).not.toHaveProperty("castes");
+    expect(prisma.$queryRaw.mock.calls.length).toBeGreaterThan(10);
+    for (const [template, ...args] of prisma.$queryRaw.mock.calls) {
+      const sql = Prisma.sql(template, ...args);
+      expect(sql.values).toEqual([mockKaryakartaUser.organizationId, "19", 23, 29]);
+      expect(sql.sql).not.toContain("caste");
+    }
+  });
+
+  it("keys the facet cache by tenant, role and current serial assignment", async () => {
+    const redis = { statsKey: jest.fn(async (org, variant) => org + ":" + variant),
+      getJson: jest.fn(), setJson: jest.fn() };
+    Object.assign(service, { redis });
+    prisma.$queryRaw.mockResolvedValue([{ label: "Sample", n: 2n }]);
+    Object.assign(prisma.user, { findMany: jest.fn().mockResolvedValue([]) });
+    const admin = await service.getFilterOptions(mockCandidateUser);
+    expect(admin.castes).toEqual([{ name: "Sample", count: 2 }]);
+    prisma.$queryRaw.mockResolvedValue([]);
+    for (const serialFrom of [10, 20]) {
+      prisma.user.findUnique.mockResolvedValue({ status: "ACTIVE", assignedBooths: JSON.stringify({
+        booths: ["1"], serialFrom, serialTo: 30,
+      }) });
+      await service.getFilterOptions(mockKaryakartaUser);
+    }
+    expect(redis.statsKey.mock.calls.every(([org]) => org === mockCandidateUser.organizationId)).toBe(true);
+    expect(new Set(redis.statsKey.mock.calls.map(([, variant]) => variant)).size).toBe(3);
+    expect(redis.setJson).toHaveBeenCalledTimes(3);
+  });
+
+  it("saves master options inside the tenant transaction and denies field writes", async () => {
+    const tenantFilterOption = { deleteMany: jest.fn(), createMany: jest.fn() };
+    const redis = { invalidatePrefix: jest.fn() };
+    Object.assign(service, { redis });
+    Object.assign(prisma, { tenantFilterOption });
+    const option = { id: "1", category: "Test", name: "Test", code: "A", usageCount: 0, description: "", sortOrder: 1, isActive: true };
+    await service.saveMasterOptions(mockCandidateUser, [option], "foreign");
+    const organizationId = mockCandidateUser.organizationId;
+    expect(redis.invalidatePrefix).toHaveBeenCalledWith(`stats:${organizationId}:`);
+    expect(tenantFilterOption.deleteMany).toHaveBeenCalledWith({ where: { organizationId } });
+    expect(tenantFilterOption.createMany).toHaveBeenCalledWith({ data: [{ ...option, organizationId }] });
+    await expect(service.saveMasterOptions(mockKaryakartaUser, [])).rejects.toMatchObject({ status: 403 });
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+  });
+
   beforeEach(async () => {
     prisma = {
       $queryRaw: jest.fn(),

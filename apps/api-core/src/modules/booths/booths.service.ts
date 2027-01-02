@@ -1,3 +1,5 @@
+import { encodeCursor, decodeCursor, seek } from "../../common/utils/keyset";
+import { stationScope, stationSeek, StationRow } from "../../common/utils/station-page";
 import { Prisma } from "@prisma/client";
 import { parseWorkforceScope, resolveKaryakartaVoterScope } from "../../common/utils/karyakarta-scope.util";
 import { Optional } from "@nestjs/common";
@@ -133,6 +135,16 @@ export class BoothsService {
   // ===========================================================================
   // 1. BOOTH LIST & PAGINATION
   // ===========================================================================
+  async parts(organizationId: string, user: AuthenticatedUser) {
+    const scope = await householdScope(this.prisma, user);
+    const rows = await this.prisma.pollingBooth.groupBy({
+      by: ["partNumber"], where: { organizationId, boothNumber: scope.boothNumber, partNumber: { not: "" },
+        ...(scope.serialNumber && { voters: { some: { organizationId, ...scope } } }) },
+      orderBy: { partNumber: "asc" },
+    });
+    return rows.flatMap(row => row.partNumber ? [row.partNumber] : []);
+  }
+
   async findAll(tenantId: string, query: BoothQueryDto, user?: AuthenticatedUser) {
     const {
       page = 1,
@@ -147,7 +159,9 @@ export class BoothsService {
     } = query;
 
     const scope = await householdScope(this.prisma, user);
-    const where: any = {
+    const part = query.partNumber ?? query.prabhaag;
+    const where: Prisma.PollingBoothWhereInput = {
+      ...(part && { partNumber: part }),
       ...(scope.boothNumber ? { boothNumber: scope.boothNumber } : {}),
       organizationId: tenantId,
       ...(scope.serialNumber ? { voters: { some: { organizationId: tenantId, ...scope } } } : {}),
@@ -168,45 +182,82 @@ export class BoothsService {
     }
 
     if (minTurnout !== undefined || maxTurnout !== undefined) {
-      where.projectedTurnout = {};
-      if (minTurnout !== undefined) where.projectedTurnout.gte = minTurnout;
-      if (maxTurnout !== undefined) where.projectedTurnout.lte = maxTurnout;
+      const range: Prisma.DecimalNullableFilter = {};
+      where.projectedTurnout = range;
+      if (minTurnout !== undefined) range.gte = minTurnout;
+      if (maxTurnout !== undefined) range.lte = maxTurnout;
     }
 
-    if (query.lightweight === "true") {
-      const [booths, totalRecords] = await this.prisma.$transaction([
+    const field = query.lightweight === "true" ? "boothNumber" : sortBy;
+    const direction = query.lightweight === "true" ? "asc" : sortOrder;
+    const skip = query.cursor ? 0 : (page - 1) * limit;
+    type Row = import("@prisma/client").PollingBooth & { _count: { voters: number } };
+    let batch: Row[];
+    let totalRecords: number | undefined;
+
+    if (grade || (scope.boothNumber && field === "totalVoters")) {
+      // Derived values must participate in the filter and sort before LIMIT.
+      const { predicates, match: scoped } = stationScope(tenantId, scope, search);
+      if (part) predicates.push(Prisma.sql`b.partNumber = ${part}`);
+      if (locality) predicates.push(Prisma.sql`INSTR(b.locality, ${locality}) > 0`);
+      if (minTurnout !== undefined) predicates.push(Prisma.sql`b.projectedTurnout >= ${minTurnout}`);
+      if (maxTurnout !== undefined) predicates.push(Prisma.sql`b.projectedTurnout <= ${maxTurnout}`);
+      const score = Prisma.sql`ROUND(LEAST(GREATEST(COALESCE(b.projectedTurnout,65),0),100)*0.35 +
+        LEAST(GREATEST(b.slipsPercent,0),100)*0.30 + LEAST(b.karyakartasCount/5,1)*20 + COALESCE(b.lastTurnout,60)*0.15)`;
+      if (grade) predicates.push(Prisma.sql`CASE WHEN ${score} >= 75 THEN 'A' WHEN ${score} >= 60 THEN 'B'
+        WHEN ${score} >= 45 THEN 'C' ELSE 'D' END = ${grade}`);
+      const condition = Prisma.join(predicates, " AND ");
+      const rank = scope.boothNumber && field === "totalVoters" ? "registered" : field;
+      const seekClause = stationSeek(query.cursor, field, direction, rank);
+      const order = direction === "asc" ? Prisma.sql`ASC` : Prisma.sql`DESC`;
+      const rows = await this.prisma.$queryRaw<StationRow[]>`
+        SELECT * FROM (SELECT b.*, (SELECT COALESCE(SUM(1),0) FROM voters v WHERE ${scoped} AND v.boothId = b.id) AS registered
+          FROM polling_booths b WHERE ${condition}) s
+        WHERE TRUE ${seekClause}
+        ORDER BY ${Prisma.raw("s." + rank)} ${order}, s.id ${order} LIMIT ${limit + 1} OFFSET ${skip}`;
+      batch = rows.map(b => ({ ...b, _count: { voters: Number(b.registered) } }));
+      if (!query.skipCount) {
+        const [result] = await this.prisma.$queryRaw<{ n: bigint }[]>`SELECT COUNT(*) n FROM polling_booths b WHERE ${condition}`;
+        totalRecords = Number(result?.n ?? 0);
+      }
+    } else {
+      const boundary = query.cursor && seek(field, direction, decodeCursor(query.cursor, field, direction),
+        field === "projectedTurnout" || field === "partNumber");
+      [batch, totalRecords] = await Promise.all([
         this.prisma.pollingBooth.findMany({
-          where,
-          orderBy: [{ boothNumber: "asc" }, { id: "asc" }],
-          select: {
-            boothNumber: true, boothName: true, pollingCentre: true,
-            _count: { select: { voters: { where: { organizationId: tenantId, ...scope } } } },
-          },
-          skip: (page - 1) * limit,
-          take: limit,
+          where: boundary ? { AND: [where, boundary] } : where,
+          orderBy: [{ [field]: direction }, { id: direction }],
+          skip, take: limit + 1,
+          // Prisma relation counts can aggregate the full tenant. Hydrate just this page below.
+        }).then(async rows => {
+          if (!rows.length) return [];
+          const { match } = stationScope(tenantId, scope);
+          const groups = await this.prisma.$queryRaw<{ boothId: string; n: bigint }[]>`
+            SELECT v.boothId, SUM(1) AS n FROM voters v JOIN polling_booths b ON b.id = v.boothId
+            WHERE b.organizationId = ${tenantId} AND b.id IN (${Prisma.join(rows.map(row => row.id))})
+              AND ${match} GROUP BY v.boothId`;
+          const counts = new Map(groups.map(g => [g.boothId, Number(g.n)]));
+          return rows.map(row => ({ ...row, _count: { voters: counts.get(row.id) ?? 0 } }));
         }),
-        this.prisma.pollingBooth.count({ where }),
+        query.skipCount ? undefined : this.prisma.pollingBooth.count({ where }),
       ]);
+    }
+    const hasMore = batch.length > limit;
+    const allMatching = batch.slice(0, limit);
+    const lastRow = allMatching.at(-1);
+    const meta = {
+      page, limit, hasMore,
+      nextCursor: hasMore && lastRow ? encodeCursor({ ...lastRow, ...(scope.boothNumber && { totalVoters: lastRow._count.voters }) }, field, direction) : null,
+      ...(totalRecords === undefined ? {} : { totalRecords, totalPages: Math.ceil(totalRecords / limit) || 1 }),
+    };
+    if (query.lightweight === "true") {
       return {
-        booths: booths.map(({ _count, ...booth }) => ({
-          ...booth, ...(scope.boothNumber && { totalVoters: _count.voters }), actualRegisteredVoters: _count.voters,
+        booths: allMatching.map(({ boothNumber, boothName, pollingCentre, _count }) => ({
+          boothNumber, boothName, pollingCentre, ...(scope.boothNumber && { totalVoters: _count.voters }), actualRegisteredVoters: _count.voters,
         })),
-        meta: { page, limit, totalRecords, totalPages: Math.ceil(totalRecords / limit) },
+        meta,
       };
     }
-
-    // Retrieve all matching booths for score calculation and potential grade filtering
-    const allMatching = await this.prisma.pollingBooth.findMany({
-      where,
-      orderBy: [{ [sortBy]: sortOrder }, { id: "asc" }],
-      include: {
-        _count: {
-          select: {
-            voters: { where: { organizationId: tenantId, ...scope } },
-          },
-        },
-      },
-    });
 
     // Enrich booths with dynamic score and grade calculation
     const enriched = allMatching.map((b) => {
@@ -231,8 +282,8 @@ export class BoothsService {
         longitude: b.longitude ? Number(b.longitude) : null,
         googleMapsUrl: b.googleMapsUrl,
         totalVoters: scope.boothNumber ? b._count.voters : b.totalVoters,
-        maleVoters: b.maleVoters,
-        femaleVoters: b.femaleVoters,
+        maleVoters: scope.boothNumber ? 0 : b.maleVoters,
+        femaleVoters: scope.boothNumber ? 0 : b.femaleVoters,
         actualRegisteredVoters: b._count.voters,
         bloName: b.bloName,
         bloPhone: b.bloPhone,
@@ -250,25 +301,7 @@ export class BoothsService {
       };
     });
 
-    // If grade filter was supplied, filter in-memory by computed grade
-    const filteredByGrade = grade
-      ? enriched.filter((b) => b.grade === grade)
-      : enriched;
-
-    const totalRecords = filteredByGrade.length;
-    const totalPages = Math.ceil(totalRecords / limit) || 1;
-    const startIndex = (page - 1) * limit;
-    const paginatedBooths = filteredByGrade.slice(startIndex, startIndex + limit);
-
-    return {
-      booths: paginatedBooths,
-      meta: {
-        page,
-        limit,
-        totalRecords,
-        totalPages,
-      },
-    };
+    return { booths: enriched, meta };
   }
 
   // ===========================================================================

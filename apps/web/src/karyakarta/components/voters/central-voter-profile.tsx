@@ -25,7 +25,7 @@ interface CentralVoterProfileProps {
   onClose: () => void;
   embedded?: boolean;
   allVoters?: VoterRecord[];
-  allBooths?: PollingBooth[];
+  allBooths?: Pick<PollingBooth, "id" | "boothNumber" | "boothName">[];
   allActivities?: ActivityLogRecord[];
   allIssues?: IssueTicket[];
   onOpenSurvey?: (voter: VoterRecord) => void;
@@ -44,7 +44,7 @@ function normalizeBooth(booth?: string | null): string {
   return (booth || "").trim().replace(/^#/, "");
 }
 
-function mapVoterToElector(voter: VoterRecord, boothInfo?: PollingBooth): ElectorRecord {
+function mapVoterToElector(voter: VoterRecord, boothInfo?: Pick<PollingBooth, "boothName">): ElectorRecord {
   const numericBooth = Number(normalizeBooth(voter.boothNumber)) || 0;
   const partMatch = voter.electoralPart?.match(/\d+/);
   const partNo = partMatch ? Number(partMatch[0]) : 0;

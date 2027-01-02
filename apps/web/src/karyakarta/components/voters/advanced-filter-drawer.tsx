@@ -1,4 +1,5 @@
-"use client";
+import type { Facets } from "@/lib/voter-facets";
+import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";"use client";
 
 import { useUiText } from "@/context/app-language";
 import React, { useState } from "react";
@@ -22,7 +23,6 @@ import {
 } from "lucide-react";
 import {
   FilterState,
-  PollingBooth,
   STANDARD_ISSUE_CATEGORIES,
   VOTER_CLASSIFICATION_META,
   VoterClassification,
@@ -35,7 +35,8 @@ interface AdvancedFilterDrawerProps {
   filters: FilterState;
   onFiltersChange: (filters: FilterState) => void;
   onResetFilters: () => void;
-  booths: PollingBooth[];
+  facets?: Facets;
+  booths: { id: string; boothNumber: string; totalVoters?: number }[];
   matchingCount: number;
   allowCasteFilter?: boolean;
   surveyorOptions?: { id: string; name: string }[];
@@ -125,11 +126,12 @@ export function AdvancedFilterDrawer({
   booths,
   matchingCount,
   allowCasteFilter = false,
-  surveyorOptions = [
+  facets,
+  surveyorOptions = IS_DEV_PREVIEW ? [
     { id: "KAR-2026-001", name: "Sachin D. Mane (#KAR-001)" },
     { id: "KAR-2026-104", name: "Ganesh Patil (#104)" },
     { id: "KAR-2026-108", name: "Pooja Jadhav (#108)" },
-  ],
+  ] : [],
 }: AdvancedFilterDrawerProps) {
   const ui = useUiText("karyakarta");
   const [openGroups, setOpenGroups] = useState<Record<number, boolean>>({
@@ -157,15 +159,9 @@ export function AdvancedFilterDrawer({
   const collapseAll = () =>
     setOpenGroups({ 1: false, 2: false, 3: false, 4: false, 5: false, 6: false, 7: false });
 
-  const prabhaagChoices = Array.from(
-    new Set([
-      "Prabhaag 12",
-      "Prabhaag 14",
-      "Prabhaag 15",
-      "Prabhaag 18",
-      ...booths.map((b) => `Prabhaag ${b.partNumber || "18"}`).filter(Boolean),
-    ])
-  );
+  const names = (key: keyof Facets, preview: string[]) =>
+    IS_DEV_PREVIEW ? preview : facets?.[key].map(option => option.name) ?? [];
+  const prabhaagChoices = names("prabhaags", []);
 
   // Per-group active filter counts
   const g1Count = [
@@ -403,7 +399,7 @@ export function AdvancedFilterDrawer({
                             : "bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700"
                         }`}
                       >
-                        {ui("Booth")} {b.boothNumber}
+                        {ui("Booth")} {b.boothNumber} {facets && `(${b.totalVoters})`}
                       </button>
                     );
                   })}
@@ -654,7 +650,7 @@ export function AdvancedFilterDrawer({
                     className="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
                   >
                     <option value="">{ui("All Surveyors")}</option>
-                    {surveyorOptions.map((s) => (
+                    {(facets ? facets.karyakartas.map(k => ({ id: k.id!, name: k.name })) : surveyorOptions).map((s) => (
                       <option key={s.id} value={s.id}>
                         {s.name}
                       </option>
@@ -784,7 +780,7 @@ export function AdvancedFilterDrawer({
                   {ui("Blood Group (Emergency Community Outreach)")}
                 </label>
                 <div className="flex flex-wrap gap-1.5">
-                  {BLOOD_GROUPS.map((bg) => {
+                  {names("bloodGroups", BLOOD_GROUPS).map((bg) => {
                     const selected = (filters.bloodGroups || []).includes(bg);
                     return (
                       <button
@@ -811,7 +807,7 @@ export function AdvancedFilterDrawer({
                   {ui("Education / Qualification")}
                 </label>
                 <div className="flex flex-wrap gap-1.5">
-                  {QUALIFICATIONS.map((q) => {
+                  {names("qualifications", QUALIFICATIONS).map((q) => {
                     const selected = (filters.qualifications || []).includes(q);
                     return (
                       <button
@@ -955,7 +951,7 @@ export function AdvancedFilterDrawer({
                   {ui("Employment Status (Multi-Select)")}
                 </label>
                 <div className="flex flex-wrap gap-1.5">
-                  {EMPLOYMENT_STATUSES.map((emp) => {
+                  {names("employmentStatuses", EMPLOYMENT_STATUSES).map((emp) => {
                     const selected = (filters.employmentStatuses || []).includes(emp);
                     return (
                       <button
@@ -990,7 +986,7 @@ export function AdvancedFilterDrawer({
                     className="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
                   >
                     <option value="">{ui("All Occupations")}</option>
-                    {OCCUPATION_LIST.map((occ) => (
+                    {names("occupations", OCCUPATION_LIST).map((occ) => (
                       <option key={occ} value={occ}>
                         {ui(occ)}
                       </option>
@@ -1022,7 +1018,7 @@ export function AdvancedFilterDrawer({
                   {ui("Government Welfare Schemes (Multi-Select)")}
                 </label>
                 <div className="flex flex-wrap gap-1.5">
-                  {SCHEME_LIST.map((sch) => {
+                  {names("schemes", SCHEME_LIST).map((sch) => {
                     const selected =
                       (filters.schemes || []).includes(sch) || filters.scheme === sch;
                     return (
@@ -1078,7 +1074,7 @@ export function AdvancedFilterDrawer({
                     className="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
                   >
                     <option value="">{ui("All Collectives / Mandals")}</option>
-                    {COMMUNITY_GROUPS_LIST.map((cg) => (
+                    {(IS_DEV_PREVIEW ? COMMUNITY_GROUPS_LIST : names("communityGroups", []).map(name => ({ id: name, label: name }))).map((cg) => (
                       <option key={cg.id} value={cg.id}>
                         {ui(cg.label)}
                       </option>

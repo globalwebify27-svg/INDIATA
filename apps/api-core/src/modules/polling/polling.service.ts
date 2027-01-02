@@ -1,3 +1,5 @@
+import { stationScope, stationSeek, StationRow } from "../../common/utils/station-page";
+import { encodeCursor } from "../../common/utils/keyset";
 import { resolveKaryakartaVoterScope, scopedVoterRelation } from "../../common/utils/karyakarta-scope.util";
 import {
   ForbiddenException,
@@ -16,6 +18,7 @@ import {
   QueryBroadcastNotificationDto,
   QueryTurnoutAuditDto,
   SendLowCrowdAlertDto,
+  PollingListQuery,
   BoothTurnoutPaceStatus,
   BroadcastScope,
   BroadcastPriority,
@@ -39,7 +42,8 @@ export class PollingService {
   async getLiveTelemetry(tenantId: string, user?: AuthenticatedUser) {
     const scope = await resolveKaryakartaVoterScope(this.prisma, user);
     const booths = await this.prisma.pollingBooth.findMany({
-      where: { organizationId: tenantId, boothNumber: scope.boothNumber },
+      where: { organizationId: tenantId, boothNumber: scope.boothNumber,
+        ...(scope.serialNumber && { voters: { some: { organizationId: tenantId, ...scope } } }) },
       orderBy: { boothNumber: "asc" },
     });
 
@@ -200,6 +204,7 @@ export class PollingService {
         aheadCount,
         onTrackCount,
         criticalLagCount,
+        reporting: [...votedByBooth.values()].filter(total => total > 0).length,
         totalBooths: booths.length,
       },
       criticalLagAlerts: lagAlertBooths,
@@ -217,13 +222,18 @@ export class PollingService {
 
   async getBoothTurnoutList(
     tenantId: string,
-    query?: { search?: string; status?: BoothTurnoutPaceStatus },
+    query?: PollingListQuery,
     user?: AuthenticatedUser,
   ) {
+    if (user?.role === UserRole.KARYAKARTA && user.organizationId !== tenantId) throw new ForbiddenException();
     const scope = await resolveKaryakartaVoterScope(this.prisma, user);
+    const paged = query?.limit !== undefined || Boolean(query?.cursor) || query?.skipCount !== undefined || Boolean(query?.range || query?.blo || query?.lowCrowd);
+    const limit = query?.limit ?? 50;
+    const page = paged ? await this.turnoutPage(tenantId, scope, query ?? {}, limit) : null;
     const where: Prisma.PollingBoothWhereInput = {
       boothNumber: scope.boothNumber,
       organizationId: tenantId,
+      ...(scope.serialNumber && { voters: { some: { organizationId: tenantId, ...scope } } }),
     };
 
     if (query?.search) {
@@ -234,12 +244,15 @@ export class PollingService {
       ];
     }
 
-    const booths = await this.prisma.pollingBooth.findMany({
+    const booths = page?.rows ?? await this.prisma.pollingBooth.findMany({
       where,
       orderBy: { boothNumber: "asc" },
     });
 
-    const [voterCountsByBooth, votedCountsByBooth] = await Promise.all([
+    const [voterCountsByBooth, votedCountsByBooth] = page ? [
+      page.rows.map(b => ({ boothNumber: b.boothNumber, _count: Number(b.registered) })),
+      page.rows.map(b => ({ boothNumber: b.boothNumber, _count: Number(b.voted) })),
+    ] : await Promise.all([
       this.prisma.voter.groupBy({
         by: ["boothNumber"],
         where: { ...scope, organizationId: tenantId },
@@ -262,7 +275,7 @@ export class PollingService {
       if (v.boothNumber) votedMap.set(v.boothNumber, v._count);
     }
 
-    return booths
+    const items = booths
       .map((b) => {
         const reg = registeredMap.get(b.boothNumber) ?? (scope.boothNumber ? 0 : b.totalVoters);
         const voted = votedMap.get(b.boothNumber) ?? 0;
@@ -287,7 +300,8 @@ export class PollingService {
         const femaleVoted = Math.max(0, voted - maleVoted);
 
         return {
-          boothNumber: Number(b.boothNumber) || b.boothNumber,
+          id: b.id,
+          boothNumber: page ? b.boothNumber : Number(b.boothNumber) || b.boothNumber,
           name: b.boothName,
           locality: b.locality || "—",
           registeredVoters: reg,
@@ -309,7 +323,76 @@ export class PollingService {
           status,
         };
       })
-      .filter((item) => !query?.status || item.status === query.status);
+      .filter((item) => page || !query?.status || item.status === query.status);
+    if (!page) return items;
+    return { booths: items, meta: page.meta };
+  }
+
+  private async turnoutPage(tenantId: string, scope: Awaited<ReturnType<typeof resolveKaryakartaVoterScope>>,
+    query: PollingListQuery, limit: number) {
+    const { predicates, match } = stationScope(tenantId, scope, query.search);
+    if (query.blo) predicates.push(Prisma.sql`COALESCE(NULLIF(b.bloName,''),'Unassigned') = ${query.blo}`);
+    if (query.lowCrowd === "true") {
+      predicates.push(Prisma.sql`COALESCE((
+        SELECT q.queueLevel FROM booth_queue_status_logs q
+        WHERE q.organizationId=b.organizationId AND q.boothNumber=b.boothNumber AND q.boothId=b.id
+        ORDER BY q.recordedAt DESC, q.id DESC LIMIT 1
+      ), 'LOW') IN ('NO_QUEUE','LOW')`);
+    }
+    // Apply the station boundary before touching either voter aggregate.
+    const where = Prisma.join(predicates, " AND ");
+    const seek = stationSeek(query.cursor, "boothNumber", "asc");
+    const byTurnout = Boolean(query.status || query.range);
+    const stations = Prisma.sql`(SELECT b.* FROM polling_booths b WHERE ${where}) s`;
+    const window = Prisma.sql`SELECT s.* FROM ${stations} WHERE TRUE ${seek}
+      ORDER BY s.boothNumber, s.id LIMIT ${limit + 1}`;
+    if (!byTurnout) {
+      const batch = await this.prisma.$queryRaw<StationRow[]>`${window}`;
+      const hasMore = batch.length > limit;
+      const stationsPage = batch.slice(0, limit);
+      const numbers = stationsPage.map(b => b.boothNumber);
+      const bounds = [Prisma.sql`v.organizationId = ${tenantId}`];
+      if (scope.serialNumber?.gte !== undefined) bounds.push(Prisma.sql`v.serialNumber >= ${scope.serialNumber.gte}`);
+      if (scope.serialNumber?.lte !== undefined) bounds.push(Prisma.sql`v.serialNumber <= ${scope.serialNumber.lte}`);
+      const summary = numbers.length ? await this.prisma.$queryRaw<Pick<StationRow, "boothNumber" | "registered" | "voted">[]>`
+        SELECT v.boothNumber, SUM(1) AS registered, SUM(v.isVoted) AS voted FROM voters v
+        WHERE ${Prisma.join(bounds, " AND ")} AND v.boothNumber IN (${Prisma.join(numbers)})
+        GROUP BY v.boothNumber` : [];
+      const byNumber = new Map(summary.map(row => [row.boothNumber, row]));
+      const rows = stationsPage.map(booth => ({
+        ...booth, registered: scope.boothNumber ? 0 : booth.totalVoters, voted: 0, ...byNumber.get(booth.boothNumber),
+      }));
+      const meta = { limit, hasMore, nextCursor: hasMore ? encodeCursor(rows[limit - 1]!, "boothNumber", "asc") : null };
+      if (query.skipCount) return { rows, meta };
+      const [count] = await this.prisma.$queryRaw<{ n: bigint }[]>`SELECT COUNT(*) AS n FROM ${stations}`;
+      return { rows, meta: { ...meta, totalRecords: Number(count?.n ?? 0) } };
+    }
+    const base = Prisma.sql`(SELECT b.* FROM polling_booths b WHERE ${where}) b`;
+    const source = Prisma.sql`(SELECT p.id, p.boothNumber, p.boothName, p.locality, p.bloName, p.bloPhone, p.totalVoters,
+      p.karyakartasCount, p.slipsPercent, p.projectedTurnout, p.lastTurnout, p.maleVoters, p.femaleVoters, p.updatedAt,
+        COALESCE(t.registered, ${scope.boothNumber ? Prisma.sql`0` : Prisma.sql`p.totalVoters`}) AS registered,
+        COALESCE(t.voted, 0) AS voted
+      FROM (
+        SELECT b.id, NULLIF(SUM(v.isVoted IS NOT NULL),0) AS registered, SUM(v.isVoted) AS voted
+        FROM ${base} LEFT JOIN voters v ON ${match}
+        GROUP BY b.id
+      ) t STRAIGHT_JOIN polling_booths p ON p.organizationId=${tenantId} AND p.id=t.id) s`;
+    const pct = Prisma.sql`COALESCE(ROUND(100*s.voted/NULLIF(s.registered,0),1),0)`;
+    const target = Prisma.sql`IF(s.lastTurnout > 0,s.lastTurnout,60)`;
+    const filters = [Prisma.sql`TRUE`];
+    if (query.status) filters.push(Prisma.sql`CASE WHEN ${pct} >= ${target}-3 THEN ${BoothTurnoutPaceStatus.AHEAD}
+      WHEN ${pct} >= ${target}-10 THEN ${BoothTurnoutPaceStatus.ON_TRACK} ELSE ${BoothTurnoutPaceStatus.CRITICAL_LAG} END = ${query.status}`);
+    if (query.range) filters.push(Prisma.sql`CASE WHEN ${pct} >= 60 THEN 'HIGH' WHEN ${pct} >= 45 THEN 'MID' ELSE 'LOW' END = ${query.range}`);
+    const condition = Prisma.join(filters, " AND ");
+    const batch = await this.prisma.$queryRaw<StationRow[]>`
+      SELECT * FROM ${source} WHERE ${condition} ${seek}
+      ORDER BY s.boothNumber, s.id LIMIT ${limit + 1}`;
+    const hasMore = batch.length > limit;
+    const rows = batch.slice(0, limit);
+    const meta = { limit, hasMore, nextCursor: hasMore ? encodeCursor(rows[limit - 1]!, "boothNumber", "asc") : null };
+    if (query.skipCount) return { rows, meta };
+    const [count] = await this.prisma.$queryRaw<{ n: bigint }[]>`SELECT COUNT(*) AS n FROM ${source} WHERE ${condition}`;
+    return { rows, meta: { ...meta, totalRecords: Number(count?.n ?? 0) } };
   }
 
   // ==========================================================================

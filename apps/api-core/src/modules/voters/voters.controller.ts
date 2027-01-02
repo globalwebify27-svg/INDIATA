@@ -2,6 +2,7 @@ import {
   Controller,
   Get,
   Post,
+  Put,
   Patch,
   Param,
   Query,
@@ -20,6 +21,8 @@ import {
   VoterNoteSchema,
   AuthenticatedUser,
   UserRole,
+  MasterOptionsDto,
+  MasterOptionsSchema,
   VoterQueryDto,
   VoterQueryDtoSchema,
   CreateVoterDto,
@@ -45,6 +48,25 @@ export class VotersController {
    * Aggregate statistics for dashboard vitals cards.
    * Declared before `:id` to prevent route collision.
    */
+  @Get("filter-options")
+  @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN, UserRole.KARYAKARTA, UserRole.DISTRIBUTOR)
+  filterOptions(@CurrentUser() user: AuthenticatedUser, @TenantId() tenant: string) {
+    return this.votersService.getFilterOptions(user, tenant);
+  }
+
+  @Get("master-options")
+  @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN)
+  masterOptions(@CurrentUser() user: AuthenticatedUser, @TenantId() tenant: string) {
+    return this.votersService.getMasterOptions(user, tenant);
+  }
+
+  @Put("master-options")
+  @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN)
+  saveMasterOptions(@CurrentUser() user: AuthenticatedUser, @TenantId() tenant: string,
+    @Body(new ZodValidationPipe(MasterOptionsSchema)) dto: MasterOptionsDto) {
+    return this.votersService.saveMasterOptions(user, dto.options, tenant);
+  }
+
   @Get("stats")
   @HttpCode(HttpStatus.OK)
   @Roles(

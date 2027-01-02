@@ -21,11 +21,12 @@ import {
   ShieldCheck,
   ChevronDown,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
 } from "lucide-react";
 import { useToast } from "@/context/toast-context";
 import { apiFetch } from "@/lib/api-client";
+import { VirtualRows, useInfiniteCursorTable } from "@/components/infinite-cursor-table";
+import { useAuth } from "@/context/auth-context";
+import styles from "./turnout-table.module.css";
 import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";
 import { appendCandidateAuditEvent } from "@/lib/audit-sync";
 
@@ -42,7 +43,7 @@ interface TimeCheckpoint {
 }
 
 interface BoothTurnoutRecord {
-  boothNumber: number;
+  boothNumber: string | number;
   name: string;
   locality: string;
   totalVoters: number;
@@ -333,7 +334,12 @@ export function LivePollingView() {
   const [selectedHistoricalElection, setSelectedHistoricalElection] = useState<HistoricalElection | null>(null);
 
   // Dynamic Telemetry & Booth Data (strict zero-fallback in live mode)
+  const { user } = useAuth();
   const [booths, setBooths] = useState<BoothTurnoutRecord[]>(IS_DEV_PREVIEW ? INITIAL_BOOTHS : []);
+  const [revision, setRevision] = useState(0);
+  const [agents, setAgents] = useState<string[]>([]);
+  const [stationCount, setStationCount] = useState(0);
+
   const [checkpoints, setCheckpoints] = useState<TimeCheckpoint[]>(IS_DEV_PREVIEW ? TIME_CHECKPOINTS : []);
   const [liveTelemetry, setLiveTelemetry] = useState<{
     turnoutPercentage: number;
@@ -341,6 +347,8 @@ export function LivePollingView() {
     totalRegistered: number;
     votesCast: number;
     remainingVoters: number;
+    reporting: number;
+    totalBooths: number;
   } | null>(null);
   const [isLoadingTelemetry, setIsLoadingTelemetry] = useState<boolean>(!IS_DEV_PREVIEW);
   const [telemetryError, setTelemetryError] = useState<string>("");
@@ -369,9 +377,9 @@ export function LivePollingView() {
     setIsLoadingTelemetry(true);
     setTelemetryError("");
     try {
-      const [telRes, boothsRes, workforceRes, queueRes] = await Promise.allSettled([
+      const [telRes, workforceRes, queueRes] = await Promise.allSettled([
         apiFetch<any>("/polling/live", { signal }),
-        apiFetch<any>("/polling/booths", { signal }),
+
         apiFetch<any>("/booths/workforce", { signal }),
         apiFetch<any>("/polling/queue-status", { signal }),
       ]);
@@ -381,6 +389,9 @@ export function LivePollingView() {
         const qData = queueRes.value?.data ?? queueRes.value;
         const statuses = Array.isArray(qData?.boothStatuses) ? qData.boothStatuses : [];
         const nextMap: Record<string, BoothQueueMeta> = {};
+        setStationCount(statuses.length);
+        setAgents(Array.from(new Set<string>(statuses.map((s: any) => s.bloName || "Unassigned"))).sort());
+
         statuses.forEach((s: any) => {
           nextMap[String(s.boothNumber)] = {
             queueLevel: s.queueLevel || "LOW",
@@ -416,6 +427,8 @@ export function LivePollingView() {
           totalRegistered: Number(data.totalRegistered ?? 0),
           votesCast: Number(data.votesCast ?? 0),
           remainingVoters: Number(data.remainingVoters ?? 0),
+          reporting: Number(data.paceSummary?.reporting ?? 0),
+          totalBooths: Number(data.paceSummary?.totalBooths ?? 0),
         });
         if (Array.isArray(data.timeSlots)) {
           setCheckpoints(
@@ -433,35 +446,7 @@ export function LivePollingView() {
         }
       }
 
-      if (boothsRes.status === "fulfilled") {
-        const rawList = Array.isArray(boothsRes.value?.data) ? boothsRes.value.data : [];
-        setBooths(
-          rawList.map((b: any) => {
-            const pct = Number(b.turnoutPercentage ?? 0);
-            const totalVoters = Number(b.registeredVoters ?? 0);
-            const votesCast = Number(b.votesCast ?? 0);
-            const remainingVoters = Number(b.remainingVoters ?? Math.max(0, totalVoters - votesCast));
-            return {
-              boothNumber: Number(b.boothNumber) || b.boothNumber || 0,
-              name: b.name || "Polling Station",
-              locality: b.locality || "—",
-              totalVoters,
-              bloName: b.assignedAgent || "Unassigned",
-              bloPhone: b.agentPhone || "—",
-              karyakartaCount: Number(b.karyakartasCount ?? b.cadreCount ?? 0),
-              slipDeliveryPct: Number(b.slipsPercent ?? b.slipDeliveryPct ?? 0),
-              projectedTurnout: Number(b.projectedTurnout ?? 0),
-              lastTurnout: Number(b.historical2024Turnout ?? 0),
-              votesCast,
-              remainingVoters,
-              liveTurnoutPct: pct,
-              grade: b.grade || (pct >= 60 ? "A" : pct >= 50 ? "B" : pct > 0 ? "C" : "D"),
-            };
-          }),
-        );
-      }
-
-      const bothFailed = telRes.status === "rejected" && boothsRes.status === "rejected";
+      const bothFailed = telRes.status === "rejected" && queueRes.status === "rejected";
       if (bothFailed) {
         setTelemetryError("Unable to load live polling telemetry.");
         return false;
@@ -485,7 +470,7 @@ export function LivePollingView() {
   }, [loadTelemetry]);
 
   // Filtered Booths
-  const filteredBooths = useMemo(() => {
+  const previewRows = useMemo(() => {
     return booths.filter((booth) => {
       const q = delayedSearchQuery.toLowerCase().trim();
       const matchSearch =
@@ -514,8 +499,52 @@ export function LivePollingView() {
       return matchSearch && matchTurnout && matchBlo && matchLowCrowd;
     });
   }, [booths, delayedSearchQuery, turnoutRangeFilter, bloFilter, showLowCrowdOnly, queueMap]);
+  const turnout = useInfiniteCursorTable<BoothTurnoutRecord>({
+    scope: JSON.stringify([user?.id, user?.organizationId, user?.role, delayedSearchQuery, turnoutRangeFilter, bloFilter, showLowCrowdOnly, revision]),
+    preview: IS_DEV_PREVIEW ? previewRows : undefined, delay: 0,
+    identify: row => String(row.boothNumber),
+    load: async (params, signal) => {
+      params.set("limit", "16");
+      if (delayedSearchQuery.trim()) params.set("search", delayedSearchQuery.trim());
+      if (turnoutRangeFilter !== "ALL") params.set("range", turnoutRangeFilter);
+      if (bloFilter !== "ALL") params.set("blo", bloFilter);
+      if (showLowCrowdOnly) params.set("lowCrowd", "true");
+      const { data, meta } = await apiFetch<any[]>(`/polling/booths?${params}`, { signal });
+      const rows = data.map((b): BoothTurnoutRecord => {
+        const pct = Number(b.turnoutPercentage ?? 0);
+        const totalVoters = Number(b.registeredVoters ?? 0);
+        const votesCast = Number(b.votesCast ?? 0);
+        const remainingVoters = Number(b.remainingVoters ?? Math.max(0, totalVoters - votesCast));
+        return {
+          boothNumber: b.boothNumber,
+          name: b.name || "Polling Station",
+          locality: b.locality || "—",
+          totalVoters,
+          bloName: b.assignedAgent || "Unassigned",
+          bloPhone: b.agentPhone || "—",
+          karyakartaCount: Number(b.karyakartasCount ?? 0),
+          slipDeliveryPct: Number(b.slipsPercent ?? b.slipDeliveryPct ?? 0),
+          projectedTurnout: Number(b.projectedTurnout ?? 0),
+          lastTurnout: Number(b.historical2024Turnout ?? 0),
+          votesCast,
+          remainingVoters,
+          liveTurnoutPct: pct,
+          grade: b.grade || (pct >= 60 ? "A" : pct >= 50 ? "B" : pct > 0 ? "C" : "D"),
+        };
+      });
+      return { rows, meta };
+    },
+  });
+  const filteredBooths = IS_DEV_PREVIEW ? previewRows : turnout.rows;
+  const totalStations = IS_DEV_PREVIEW ? booths.length : liveTelemetry?.totalBooths ?? stationCount;
+  const matchedStations = turnout.meta?.totalRecords ?? filteredBooths.length;
+
 
   const lowCrowdSummary = useMemo(() => {
+    if (!IS_DEV_PREVIEW) {
+      const low = Object.values(queueMap).filter(q => q.queueLevel === "NO_QUEUE" || q.queueLevel === "LOW");
+      return { count: low.length, totalUnvoted: low.reduce((sum, q) => sum + q.unvotedCount, 0) };
+    }
     let count = 0;
     let totalUnvoted = 0;
     booths.forEach((b) => {
@@ -532,7 +561,7 @@ export function LivePollingView() {
   const openMobilizeModal = (booth: BoothTurnoutRecord) => {
     const qMeta = queueMap[String(booth.boothNumber)];
     const waitMins = qMeta?.estimatedWaitMins ?? 5;
-    const unvotedCount = qMeta?.unvotedCount || booth.remainingVoters;
+    const unvotedCount = qMeta?.unvotedCount ?? booth.remainingVoters;
     const unvotedSupportersCount =
       qMeta?.unvotedSupportersCount || Math.round(booth.remainingVoters * 0.45);
     setMobilizeBooth({
@@ -613,7 +642,7 @@ export function LivePollingView() {
     : liveTelemetry
       ? `${Number(liveTelemetry.verifiedTurnoutPercentage ?? overallVotingPct).toFixed(1)}%`
       : `${overallVotingPct}%`;
-  const boothsReportingCount = useMemo(() => booths.filter((b) => b.votesCast > 0).length, [booths]);
+  const boothsReportingCount = liveTelemetry?.reporting ?? 0;
 
   const chartNodes = useMemo(() => {
     const source = checkpoints.length > 0
@@ -716,6 +745,7 @@ export function LivePollingView() {
   const handleSyncTelemetry = async () => {
     setIsSyncing(true);
     const ok = await loadTelemetry();
+    setRevision(n => n + 1);
     setIsSyncing(false);
     if (ok) {
       showToast("success", ui("ECI Cadre Live Sync"), ui("Polling station counts, BLO stamps, and voter turnout records refreshed."));
@@ -934,7 +964,7 @@ export function LivePollingView() {
               <span className="font-semibold">{telemetryError}</span>
               <button
                 type="button"
-                onClick={() => void loadTelemetry()}
+                onClick={() => void handleSyncTelemetry()}
                 className="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer"
               >
                 {ui("Retry")}
@@ -1024,7 +1054,7 @@ export function LivePollingView() {
                 </div>
               </div>
               <div className="mt-2 text-2xl font-black text-slate-900 dark:text-[#F8FAFC]">
-                {isLoadingTelemetry ? "—" : booths.length}
+                {isLoadingTelemetry ? "—" : totalStations}
               </div>
               <span className="text-[10px] text-slate-400 dark:text-[#64748B] mt-1">{ui("Constituency Matrix")}</span>
             </div>
@@ -1040,11 +1070,11 @@ export function LivePollingView() {
                 </div>
               </div>
               <div className="mt-2 text-2xl font-black text-emerald-600 dark:text-emerald-400">
-                {isLoadingTelemetry ? "—" : `${IS_DEV_PREVIEW ? booths.length : boothsReportingCount} / ${booths.length}`}
+                {isLoadingTelemetry ? "—" : `${IS_DEV_PREVIEW ? totalStations : boothsReportingCount} / ${totalStations}`}
               </div>
               <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold mt-1">
-                {booths.length > 0
-                  ? `${Math.round(((IS_DEV_PREVIEW ? booths.length : boothsReportingCount) / booths.length) * 100)}% ${ui("Online")}`
+                {totalStations > 0
+                  ? `${Math.round(((IS_DEV_PREVIEW ? totalStations : boothsReportingCount) / totalStations) * 100)}% ${ui("Online")}`
                   : ui("0% Online")}
               </span>
             </div>
@@ -1260,7 +1290,7 @@ export function LivePollingView() {
                     {ui("Polling Station Turnout Intelligence Table")}
                   </h3>
                   <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 dark:bg-[#1E293B] text-slate-700 dark:text-[#94A3B8] border border-slate-200 dark:border-[#29364A]">
-                    {filteredBooths.length} {ui("Stations Found")}
+                    {matchedStations} {ui("Stations Found")}
                   </span>
                 </div>
                 <p className="text-xs text-slate-500 dark:text-[#94A3B8] mt-0.5">
@@ -1317,10 +1347,8 @@ export function LivePollingView() {
                     className="appearance-none pl-3 pr-8 py-1.5 rounded-xl border border-slate-200 dark:border-[#29364A] bg-white dark:bg-[#0B101A] text-slate-800 dark:text-[#F8FAFC] text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[#635BFF] cursor-pointer"
                   >
                     <option value="ALL">{ui("All Assigned BLO Officers")}</option>
-                    {booths.map((b) => (
-                      <option key={b.boothNumber} value={b.bloName}>
-                        {b.bloName}
-                      </option>
+                    {(IS_DEV_PREVIEW ? booths.map(b => b.bloName) : agents).map(name => (
+                      <option key={name} value={name}>{name}</option>
                     ))}
                   </select>
                   <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -1328,9 +1356,12 @@ export function LivePollingView() {
               </div>
             </div>
 
-            {/* Embedded 10-Column Table Container */}
-            <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-[#29364A]">
+            <div ref={turnout.scroll} className={`${styles.wrapper} rounded-xl border border-slate-200 dark:border-[#29364A]`}>
               <table className="w-full text-left text-xs border-collapse">
+                <colgroup>
+                  {[5, 13, 7, 12, 7, 8, 8, 6, 7, 8, 9, 10].map((width, index) =>
+                    <col key={index} style={{ width: width + "%" }} />)}
+                </colgroup>
                 <thead className="bg-slate-50 dark:bg-[#101827] text-slate-500 dark:text-[#94A3B8] text-[10px] uppercase font-bold tracking-wider border-b border-slate-200 dark:border-[#29364A]">
                   <tr>
                     <th className="py-3 px-3.5 whitespace-nowrap">{ui("BOOTH #")}</th>
@@ -1348,32 +1379,26 @@ export function LivePollingView() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200 dark:divide-[#29364A]">
-                  {isLoadingTelemetry ? (
-                    <tr>
-                      <td colSpan={12} className="py-10 text-center text-slate-500 dark:text-[#94A3B8] font-medium">
-                        {ui("Loading live booth telemetry…")}
-                      </td>
-                    </tr>
-                  ) : telemetryError && filteredBooths.length === 0 ? (
+                  {telemetryError && filteredBooths.length === 0 && !turnout.loading ? (
                     <tr>
                       <td colSpan={12} className="py-10 text-center text-rose-600 dark:text-rose-400 font-medium">
                         {telemetryError}
                       </td>
                     </tr>
-                  ) : filteredBooths.length === 0 ? (
+                  ) : !filteredBooths.length && !turnout.error && !turnout.loading ? (
                     <tr>
                       <td colSpan={12} className="py-10 text-center text-slate-500 dark:text-[#94A3B8] font-medium">
                         {ui("No polling stations or turnout records found.")}
                       </td>
                     </tr>
-                  ) : filteredBooths.map((booth) => {
+                  ) : <VirtualRows table={turnout} columns={12} rows={filteredBooths}>{(booth) => {
                     const isSlipHigh = booth.slipDeliveryPct >= 80;
                     const isTurnoutHigh = booth.liveTurnoutPct >= 60;
                     const isTurnoutMid = booth.liveTurnoutPct >= 45 && booth.liveTurnoutPct < 60;
                     const qMeta = queueMap[String(booth.boothNumber)];
-                    const qLevel = qMeta?.queueLevel || (booth.liveTurnoutPct < 60 ? "LOW" : "MODERATE");
-                    const waitMins = qMeta?.estimatedWaitMins ?? (qLevel === "LOW" ? 5 : 14);
-                    const unvotedCount = qMeta?.unvotedCount || booth.remainingVoters;
+                    const qLevel = qMeta?.queueLevel ?? (IS_DEV_PREVIEW ? (booth.liveTurnoutPct < 60 ? "LOW" : "MODERATE") : "UNKNOWN");
+                    const waitMins = qMeta?.estimatedWaitMins ?? (IS_DEV_PREVIEW ? (qLevel === "LOW" ? 5 : 14) : 0);
+                    const unvotedCount = qMeta?.unvotedCount ?? booth.remainingVoters;
 
                     return (
                       <tr
@@ -1477,7 +1502,7 @@ export function LivePollingView() {
                                   : "bg-rose-50 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-700/60"
                               }`}
                             >
-                              {qLevel.replace("_", " ")} (~{waitMins}m)
+                              {qLevel === "UNKNOWN" ? ui("Unknown") : `${qLevel.replace("_", " ")} (~${waitMins}m)`}
                             </span>
                             {qMeta?.notifiedSupportersCount ? (
                               <span className="block text-[10px] text-slate-400">
@@ -1500,7 +1525,7 @@ export function LivePollingView() {
                         </td>
                       </tr>
                     );
-                  })}
+                  }}</VirtualRows>}
                 </tbody>
               </table>
             </div>
@@ -1508,24 +1533,10 @@ export function LivePollingView() {
             {/* Table Footer with Pagination Controls */}
             <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-[#29364A] text-xs">
               <span className="text-slate-500 dark:text-[#94A3B8]">
-                {ui("Showing")} {filteredBooths.length} {ui("of")} {booths.length} {ui("Polling Stations")}
+                {ui("Showing")} {filteredBooths.length} {ui("of")} {matchedStations} {ui("Polling Stations")}
               </span>
 
-              <div className="flex items-center gap-2">
-                <button
-                  disabled
-                  className="p-1 rounded-lg border border-slate-200 dark:border-[#29364A] text-slate-400 dark:text-[#64748B] opacity-50 cursor-not-allowed"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-                <span className="px-2 font-bold text-slate-700 dark:text-[#F8FAFC]">{ui("Page 1 of 1")}</span>
-                <button
-                  disabled
-                  className="p-1 rounded-lg border border-slate-200 dark:border-[#29364A] text-slate-400 dark:text-[#64748B] opacity-50 cursor-not-allowed"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              </div>
+
             </div>
           </div>
         </div>

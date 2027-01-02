@@ -1,3 +1,4 @@
+import { decodeCursor, encodeCursor, seek } from "../../common/utils/keyset";
 import { loadKaryakartaAssignment, voterScopeFilter } from "../../common/utils/karyakarta-scope.util";
 import { createHash } from "node:crypto";
 import {
@@ -12,6 +13,7 @@ import { RedisService } from "../../redis/redis.service";
 import {
   AuthenticatedUser,
   UserRole,
+  MasterOptionsDto,
   VoterQueryDto,
   CreateVoterDto,
   UpdateVoterDto,
@@ -250,7 +252,11 @@ export class VotersService {
       andConditions.push({ name: { startsWith: query.namePrefix.trim() } });
     }
     if (query.surname && query.surname.trim() && query.surname.toUpperCase() !== "ALL") {
-      andConditions.push({ name: { endsWith: query.surname.trim() } });
+      const surname = query.surname.trim();
+      andConditions.push({ OR: [
+        { lastName: surname },
+        { AND: [{ OR: [{ lastName: null }, { lastName: "" }] }, { OR: [{ name: surname }, { name: { endsWith: " " + surname } }] }] },
+      ] });
     }
     if (query.voterName && query.voterName.trim()) {
       const vn = query.voterName.trim();
@@ -466,7 +472,7 @@ export class VotersService {
     if (query.followUp) where.nextOfficeFollowUpAt = { not: null };
     if (query.color) where.colorCode = query.color;
     if (query.bloodGroup) where.bloodGroup = query.bloodGroup;
-    if (query.householdOnly) andConditions.push({ OR: [{ familyHead: true }, { isKeyInfluencer: true }, { familyId: { not: null } }] });
+    if (query.householdOnly) andConditions.push({ OR: [{ familyHead: true }, { isKeyInfluencer: true }, { familyId: { not: "" } }] });
     for (const [field, flag] of [
       ["newAddress", query.hasNewAddress], ["houseNo", query.hasHouseNo],
       ["communityGroup", query.hasCommunity], ["dob", query.hasDob], ["candidateHelp", query.helped],
@@ -484,7 +490,7 @@ export class VotersService {
 
     const sortOrder: Prisma.SortOrder = query.sortOrder === "desc" ? "desc" : "asc";
     const sortBy = query.sortBy ?? "serialNumber";
-    const backward = Boolean(query.cursorId && query.cursorDirection === "previous");
+    const backward = Boolean(!query.cursor && query.cursorId && query.cursorDirection === "previous");
     const direction = backward ? (sortOrder === "asc" ? "desc" : "asc") : sortOrder;
     const orderBy: Prisma.VoterOrderByWithRelationInput[] = [
       { [sortBy]: direction },
@@ -492,7 +498,10 @@ export class VotersService {
     ];
 
     let boundary: Prisma.VoterWhereInput | undefined;
-    if (query.cursorId) {
+    const nullableSort = !["name", "createdAt", "updatedAt"].includes(sortBy);
+    if (query.cursor) {
+      boundary = seek(sortBy, sortOrder, decodeCursor(query.cursor, sortBy, sortOrder), nullableSort);
+    } else if (query.cursorId) {
       let value: string | number | Date | null;
       if (sortBy === "serialNumber" && query.cursorSerialNumber !== undefined) {
         value = query.cursorSerialNumber;
@@ -504,28 +513,20 @@ export class VotersService {
         if (!cursor) throw new BadRequestException("The voter cursor is no longer available.");
         value = cursor[sortBy];
       }
-      const comparison = direction === "asc" ? "gt" : "lt";
-      const alternatives: Prisma.VoterWhereInput[] = [
-        { [sortBy]: value, id: { [comparison]: query.cursorId } },
-      ];
-      if (value !== null) alternatives.push({ [sortBy]: { [comparison]: value } });
-      const nullableSort = !["name", "createdAt", "updatedAt"].includes(sortBy);
-      if (nullableSort && direction === "desc" && value !== null) alternatives.push({ [sortBy]: null });
-      if (direction === "asc" && value === null) alternatives.push({ [sortBy]: { not: null } });
-      boundary = { OR: alternatives };
+      boundary = seek(sortBy, direction, { id: query.cursorId, value }, nullableSort);
     } else if (query.cursorSerialNumber !== undefined && sortBy === "serialNumber") {
       boundary = { serialNumber: { [direction === "asc" ? "gt" : "lt"]: query.cursorSerialNumber } };
     }
     const pageWhere = boundary ? { AND: [where, boundary] } : where;
     const [ids, totalRecords] = await Promise.all([
       this.prisma.voter.findMany({ where: pageWhere, orderBy, skip: boundary ? 0 : skip, take: limit + 1, select: { id: true } }),
-      this.countMatches(orgId, where),
+      query.skipCount ? undefined : this.countMatches(orgId, where, user.role),
     ]);
     const rows = ids.length ? await this.prisma.voter.findMany({
       where: { AND: [where, { id: { in: ids.slice(0, limit).map(row => row.id) } }] },
       orderBy,
       select: {
-        id: true, serialNumber: true, name: true, lastName: true, marathiName: true,
+        id: true, serialNumber: true, name: true, lastName: true, createdAt: true, marathiName: true,
         relativeName: true, relation: true, gender: true, age: true, dob: true, epicId: true,
         communityGroup: true, alternatePhone: true, village: true, votedAt: true, votedBy: true,
         employmentStatus: true, incomeTier: true, lastVisitDate: true, updatedAt: true,
@@ -547,24 +548,107 @@ export class VotersService {
       constituency: constituency?.organizationId === orgId ? { acNo: constituency.acNo, name: constituency.name } : null,
     }));
     if (backward) voters.reverse();
-    const lastVoter = (backward ? page * limit < totalRecords : ids.length > limit) ? voters[voters.length - 1] : null;
+    const lastVoter = (backward ? page * limit < (totalRecords ?? Infinity) : ids.length > limit) ? voters[voters.length - 1] : null;
 
     return {
       voters,
       meta: {
         page,
         limit,
-        totalRecords,
-        totalPages: Math.ceil(totalRecords / limit),
+        ...(totalRecords === undefined ? {} : { totalRecords, totalPages: Math.ceil(totalRecords / limit) }),
+        hasMore: Boolean(lastVoter),
+        nextCursor: lastVoter ? encodeCursor(lastVoter, sortBy, sortOrder) : null,
         nextCursorId: lastVoter?.id ?? null,
         nextCursorSerialNumber: lastVoter?.serialNumber ?? null,
       },
     };
   }
 
-  private async countMatches(orgId: string, where: Prisma.VoterWhereInput): Promise<number> {
+  private async masterTenant(user: AuthenticatedUser, tenant?: string) {
+    if (user.role !== UserRole.SUPER_ADMIN && user.role !== UserRole.CANDIDATE_ADMIN) {
+      throw new ForbiddenException("Admin access required.");
+    }
+    return this.resolveTargetOrgId(user, tenant);
+  }
+
+  async getMasterOptions(user: AuthenticatedUser, tenant?: string) {
+    const organizationId = await this.masterTenant(user, tenant);
+    return this.prisma.tenantFilterOption.findMany({
+      where: { organizationId }, orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+    });
+  }
+
+  async saveMasterOptions(user: AuthenticatedUser, options: MasterOptionsDto["options"], tenant?: string) {
+    const organizationId = await this.masterTenant(user, tenant);
+    if (new Set(options.map(option => option.id.toLowerCase())).size !== options.length) {
+      throw new BadRequestException("Duplicate master option id.");
+    }
+    await this.prisma.$transaction(async tx => {
+      await tx.tenantFilterOption.deleteMany({ where: { organizationId } });
+      if (options.length) await tx.tenantFilterOption.createMany({
+        data: options.map(option => ({ ...option, organizationId })),
+      });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    await this.redis?.invalidatePrefix(`stats:${organizationId}:`);
+    return options;
+  }
+
+  async getFilterOptions(user: AuthenticatedUser, tenant?: string) {
+    const organizationId = await this.resolveTargetOrgId(user, tenant);
+    const assignment = await loadKaryakartaAssignment(this.prisma, user);
+    const scope = voterScopeFilter(assignment);
+    const hash = createHash("sha256").update(JSON.stringify(assignment)).digest("hex");
+    const key = await this.redis?.statsKey(organizationId, `voters:facets:v2:${user.role}:${hash}`);
+    type Option = { name: string; count: number; id?: string };
+    const cached = key && await this.redis?.getJson<Record<string, Option[]>>(key);
+    if (cached) return cached;
+
+    const columns: Record<string, string> = {
+      prabhaags: "prabhaag", gans: "ward", parts: "electoralPart", booths: "boothNumber",
+      karyakartas: "assignedKaryakartaId", surnames: "lastName", occupations: "occupation",
+      qualifications: "qualification", schemes: "scheme", colors: "colorCode", bloodGroups: "bloodGroup",
+      communityGroups: "communityGroup", employmentStatuses: "employmentStatus",
+    };
+    if (user.role === UserRole.SUPER_ADMIN || user.role === UserRole.CANDIDATE_ADMIN) columns.castes = "caste";
+    const scopeSql = [Prisma.sql`TRUE`];
+    if (scope.boothNumber) scopeSql.push(scope.boothNumber.in.length ? Prisma.sql`AND boothNumber IN (${Prisma.join(scope.boothNumber.in)})` : Prisma.sql`AND FALSE`);
+    if (scope.serialNumber?.gte !== undefined) scopeSql.push(Prisma.sql`AND serialNumber >= ${scope.serialNumber.gte}`);
+    if (scope.serialNumber?.lte !== undefined) scopeSql.push(Prisma.sql`AND serialNumber <= ${scope.serialNumber.lte}`);
+    const result: Record<string, Option[]> = {};
+    // Only the server's closed column list is interpolated. Bound values always use parameters.
+    for (const [facet, column] of Object.entries(columns)) {
+      const expression = facet === "surnames" ? Prisma.sql`COALESCE(NULLIF(TRIM(lastName), ''), SUBSTRING_INDEX(TRIM(name), ' ', -1))`
+        : facet === "parts" ? Prisma.sql`REPLACE(LOWER(TRIM(electoralPart)), 'part ', '')`
+        : Prisma.sql`TRIM(${Prisma.raw("`" + column + "`")})`;
+      const rows = await this.prisma.$queryRaw<Array<{ label: string; n: bigint }>>`
+        SELECT ${expression} AS label, COUNT(*) AS n FROM voters
+        WHERE organizationId = ${organizationId} AND ${Prisma.join(scopeSql, " ")}
+        GROUP BY label HAVING label <> '' ORDER BY label`;
+      result[facet] = rows.map(row => ({ name: row.label, count: Number(row.n) }));
+    }
+    // Schemes are stored as a comma-separated list. Count each voter once per scheme.
+    const counts = new Map<string, number>();
+    for (const { name, count } of result.schemes!) {
+      const labels = new Set(name.split(",").map(s => s.trim()).filter(Boolean));
+      for (const label of labels) counts.set(label, (counts.get(label) ?? 0) + count);
+    }
+    result.schemes = Array.from(counts, ([name, count]) => ({ name, count }));
+    const assigned = result.karyakartas!;
+    const users = assigned.length ? await this.prisma.user.findMany({
+      where: { organizationId, id: { in: assigned.map(item => item.name) } }, select: { id: true, name: true },
+    }) : [];
+    const names = new Map(users.map(person => [person.id, person.name]));
+    result.karyakartas = assigned.flatMap(({ name: id, count }) => {
+      const name = names.get(id);
+      return name ? [{ id, name, count }] : [];
+    });
+    if (key) await this.redis?.setJson(key, result, 90);
+    return result;
+  }
+
+  private async countMatches(orgId: string, where: Prisma.VoterWhereInput, role: UserRole): Promise<number> {
     const hash = createHash("sha256").update(JSON.stringify(where)).digest("hex");
-    const key = await this.redis?.statsKey(orgId, `voter-count:${hash}`) ?? "";
+    const key = await this.redis?.statsKey(orgId, `voter-count:${role}:${hash}`) ?? "";
     const cached = await this.redis?.getJson<number>(key);
     if (cached != null) return cached;
     const count = await this.prisma.voter.count({ where });
@@ -583,7 +667,7 @@ export class VotersService {
     const karyakartaScope = await loadKaryakartaAssignment(this.prisma, user);
 
     const scopeKey = karyakartaScope ? createHash("sha256").update(JSON.stringify(karyakartaScope)).digest("hex") : "all";
-    const cacheKey = await this.redis?.statsKey(orgId, `voters:cards:v2:${scopeKey}`) ?? "";
+    const cacheKey = await this.redis?.statsKey(orgId, `voters:cards:v3:${user.role}:${scopeKey}`) ?? "";
     const cachedStats = await this.redis?.getJson<VoterStatsSummary>(cacheKey);
     if (cachedStats) {
       return cachedStats;
@@ -624,7 +708,7 @@ export class VotersService {
           SUM(isDeceased = 1) AS deceasedCount,
           COUNT(NULLIF(TRIM(houseNo), '')) AS houseCount,
           COUNT(NULLIF(TRIM(scheme), '')) AS schemesCount,
-          SUM(familyHead = 1 OR isKeyInfluencer = 1 OR familyId IS NOT NULL) AS household_influenceCount
+          SUM(familyHead = 1 OR isKeyInfluencer = 1 OR (familyId IS NOT NULL AND familyId <> '')) AS household_influenceCount
         FROM voters
         WHERE organizationId = ${orgId} ${Prisma.join(scopeConditions, " ")}`;
     const totalElectors = Number(agg?.totalElectors ?? 0);

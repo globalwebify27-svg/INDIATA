@@ -21,14 +21,18 @@ export class PollingQueueService {
   async getQueueOverview(organizationId: string, user?: AuthenticatedUser) {
     const scope = await resolveKaryakartaVoterScope(this.prisma, user);
     const where = { organizationId, boothNumber: scope.boothNumber };
+    const boothWhere = scope.serialNumber ? {
+      ...where, voters: { some: { organizationId, ...scope } },
+    } : where;
     const [booths, recentLogs, supporterAlerts, warRoomAlerts] = await Promise.all([
       this.prisma.pollingBooth.findMany({
-        where,
+        where: boothWhere,
         select: {
           id: true,
           boothNumber: true,
           boothName: true,
           locality: true,
+          bloName: true,
           totalVoters: true,
           projectedTurnout: true,
         },
@@ -90,7 +94,7 @@ export class PollingQueueService {
     }
 
     const restrictedTotals = new Map<string | null, number>();
-    if (scope.serialNumber) {
+    if (scope.boothNumber) {
       const totals = await this.prisma.voter.groupBy({
         by: ["boothNumber"], where: { organizationId, ...scope }, _count: true,
       });
@@ -103,8 +107,9 @@ export class PollingQueueService {
         boothId: b.id,
         boothNumber: b.boothNumber,
         boothName: b.boothName,
+        bloName: b.bloName,
         locality: b.locality,
-        totalVoters: scope.serialNumber ? restrictedTotals.get(b.boothNumber) ?? 0 : b.totalVoters,
+        totalVoters: scope.boothNumber ? restrictedTotals.get(b.boothNumber) ?? 0 : b.totalVoters,
         queueLevel: latest?.queueLevel || BoothQueueLevel.LOW,
         estimatedWaitMins: latest?.estimatedWaitMins ?? 5,
         crowdNotes: latest?.crowdNotes ?? null,

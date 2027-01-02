@@ -1,6 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { apiFetch } from "./api-client";
+import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";
+import { useAuth } from "@/context/auth-context";
 
 export type MasterFilterCategory =
   | "Political Interest / Orientation"
@@ -160,13 +163,14 @@ const rawSeed: Omit<MasterFilterOptionRecord, "isActive" | "sortOrder">[] = [
   { id: "mo-cv-2", category: "Custom Values", name: "Youth Club / Ganesh Mandal Worker", code: "CST_MND", usageCount: 8900, description: "Grassroots youth & cultural organizers" },
 ];
 
-export const INITIAL_MASTER_OPTIONS: MasterFilterOptionRecord[] = rawSeed.map((item, idx) => ({
+export const INITIAL_MASTER_OPTIONS: MasterFilterOptionRecord[] = !IS_DEV_PREVIEW ? [] : rawSeed.map((item, idx) => ({
   ...item,
   isActive: true,
   sortOrder: idx + 1,
 }));
 
 export function loadMasterFilterOptions(): MasterFilterOptionRecord[] {
+  if (!IS_DEV_PREVIEW) return [];
   if (typeof window === "undefined") return INITIAL_MASTER_OPTIONS;
   try {
     const raw = window.localStorage.getItem(MASTER_OPTIONS_STORAGE_KEY);
@@ -187,7 +191,7 @@ export function loadMasterFilterOptions(): MasterFilterOptionRecord[] {
 }
 
 export function saveMasterFilterOptions(options: MasterFilterOptionRecord[]): void {
-  if (typeof window === "undefined") return;
+  if (!IS_DEV_PREVIEW || typeof window === "undefined") return;
   try {
     window.localStorage.setItem(MASTER_OPTIONS_STORAGE_KEY, JSON.stringify(options));
     window.dispatchEvent(new CustomEvent(MASTER_OPTIONS_EVENT));
@@ -206,24 +210,38 @@ export function getActiveOptionsByCategory(
     .map((o) => o.name);
 }
 
-export function useMasterFilterOptions() {
-  const [options, setOptions] = useState<MasterFilterOptionRecord[]>(INITIAL_MASTER_OPTIONS);
+export function useMasterFilterOptions(enabled = true) {
+  const { user } = useAuth();
+  const authorized = enabled && (user?.role === "CANDIDATE_ADMIN" || user?.role === "SUPER_ADMIN");
+  const [options, setOptions] = useState<MasterFilterOptionRecord[]>([]);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const sync = useCallback(() => {
-    try {
-      setOptions(loadMasterFilterOptions());
-      setError(null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load filter options.");
-    } finally {
-      setReady(true);
+  const [version, setVersion] = useState(0);
+  const sync = useCallback(() => setVersion(n => n + 1), []);
+  useEffect(() => {
+    const controller = new AbortController();
+    setOptions([]);
+    setReady(false);
+    async function read() {
+      try {
+        const records = IS_DEV_PREVIEW ? loadMasterFilterOptions() :
+          authorized ? (await apiFetch<MasterFilterOptionRecord[]>("/voters/master-options", { signal: controller.signal })).data : [];
+        if (controller.signal.aborted) return;
+        setOptions(records);
+        setError(null);
+      } catch (err) {
+        if (!controller.signal.aborted) setError(err instanceof Error ? err.message : "Failed to load filter options.");
+      } finally {
+        if (!controller.signal.aborted) setReady(true);
+      }
     }
-  }, []);
+    void read();
+    return () => controller.abort();
+  }, [authorized, user?.organizationId, user?.id, version]);
 
   useEffect(() => {
-    sync();
+
     window.addEventListener(MASTER_OPTIONS_EVENT, sync);
     window.addEventListener("storage", sync);
     return () => {
@@ -233,10 +251,14 @@ export function useMasterFilterOptions() {
   }, [sync]);
 
   const updateAndPersist = useCallback(async (next: MasterFilterOptionRecord[]) => {
+    if (!IS_DEV_PREVIEW && (!authorized || !ready || error)) throw new Error("Master options are unavailable.");
     const normalized = next.map((item, idx) => ({ ...item, sortOrder: idx + 1 }));
-    setOptions(normalized);
-    saveMasterFilterOptions(normalized);
-  }, []);
+    if (IS_DEV_PREVIEW) saveMasterFilterOptions(normalized);
+    else {
+      await apiFetch("/voters/master-options", { method: "PUT", body: JSON.stringify({ options: normalized }) });
+      window.dispatchEvent(new CustomEvent(MASTER_OPTIONS_EVENT));
+    }
+  }, [authorized, ready, error]);
 
   const activeByCategory = useMemo(() => {
     const map = {} as Record<MasterFilterCategory, string[]>;

@@ -159,8 +159,25 @@ describe("BoothsService", () => {
     });
   });
 
+  it("ranks globally and continues tied totals without a count", async () => {
+    prisma.$queryRaw.mockResolvedValue([]);
+    prisma.pollingBooth.findMany.mockResolvedValueOnce([mockBooth, { ...mockBooth, id: "b" }]).mockResolvedValueOnce([]);
+    prisma.pollingBooth.count.mockResolvedValue(2);
+    const query = { page: 1, limit: 1, sortBy: "totalVoters", sortOrder: "desc", partNumber: "12" } as const;
+    const result = await service.findAll(tenantId, query);
+    expect(result.meta.hasMore).toBe(true);
+    await service.findAll(tenantId, { ...query, cursor: result.meta.nextCursor!, skipCount: true });
+    expect(prisma.pollingBooth.count).toHaveBeenCalledTimes(1);
+    expect(prisma.pollingBooth.findMany).toHaveBeenLastCalledWith(expect.objectContaining({
+      take: 2, skip: 0, orderBy: [{ totalVoters: "desc" }, { id: "desc" }],
+      where: { AND: [expect.objectContaining({ organizationId: tenantId, partNumber: "12" }), expect.anything()] },
+    }));
+  });
+
   describe("findAll", () => {
     it("should return paginated booths with calculated scores and grades", async () => {
+      prisma.$queryRaw.mockResolvedValue([{ boothId: mockBooth.id, n: 10 }]);
+      prisma.pollingBooth.count.mockResolvedValue(1);
       prisma.pollingBooth.findMany.mockResolvedValue([mockBooth]);
 
       const result = await service.findAll(tenantId, {

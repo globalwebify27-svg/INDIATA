@@ -4,6 +4,11 @@ import { BoothGrade, BloStatus } from "../enums/booth.enum";
 export const BoothQueryDtoSchema = z.object({
   page: z.coerce.number().int().positive().default(1),
   limit: z.coerce.number().int().positive().max(100).default(20),
+  cursor: z.string().min(1).max(2048).optional(),
+  skipCount: z.enum(["true","false","1","0"]).transform(v => v === "true" || v === "1").optional(),
+  partNumber: z.string().trim().min(1).max(50).optional(),
+  prabhaag: z.string().trim().min(1).max(50).optional(),
+
   lightweight: z.enum(["true", "false"]).optional(),
   search: z.string().trim().optional(),
   grade: z.nativeEnum(BoothGrade).optional(),
@@ -14,6 +19,7 @@ export const BoothQueryDtoSchema = z.object({
     .enum([
       "boothNumber",
       "boothName",
+      "partNumber",
       "totalVoters",
       "projectedTurnout",
       "slipsPercent",

@@ -25,6 +25,8 @@ export interface ApiResponse<T> {
     limit: number;
     totalRecords: number;
     totalPages: number;
+    hasMore?: boolean;
+    nextCursor?: string | null;
     nextCursorId?: string | null;
     nextCursorSerialNumber?: number | null;
   };

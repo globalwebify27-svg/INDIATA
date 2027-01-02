@@ -1,6 +1,19 @@
+import { BoothTurnoutPaceStatus } from "../enums/polling.enum";
 import { z } from "zod";
 import { BroadcastScope, BroadcastPriority } from "../enums/polling.enum";
 import { LowCrowdAlertFlowType } from "../enums/voter.enum";
+
+export const PollingListSchema = z.object({
+  search: z.string().trim().max(200).optional(),
+  status: z.nativeEnum(BoothTurnoutPaceStatus).optional(),
+  range: z.enum(["HIGH","MID","LOW"]).optional(),
+  blo: z.string().max(100).optional(),
+  lowCrowd: z.enum(["true", "false"]).optional(),
+  limit: z.coerce.number().int().min(1).max(500).optional(),
+  cursor: z.string().min(1).max(2048).optional(),
+  skipCount: z.enum(["true","false","1","0"]).transform(v => v === "true" || v === "1").optional(),
+});
+export type PollingListQuery = z.infer<typeof PollingListSchema>;
 
 // ============================================================================
 // HOURLY TURNOUT SCHEMAS

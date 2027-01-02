@@ -5,8 +5,10 @@ import { useUiText } from "@/context/app-language";
 import { extractSurname as getSurname, householdAddress } from "@rajtantra/common-types";
 import { householdHeadChange, useHouseholdProfile } from "@/hooks/use-household-profile";
 import { useVirtualizer } from "@tanstack/react-virtual";
+import { InfiniteTableSentinel, useInfiniteCursorTable } from "@/components/infinite-cursor-table";
+import { useVoterFacets } from "@/lib/voter-facets";
 import { useAuth } from "@/context/auth-context";
-import type { ApiResponse } from "@/lib/api-client";
+
 import React, { useState, useMemo, useRef, useEffect } from "react";
 import {
   Search,
@@ -20,8 +22,7 @@ import {
   MapPin,
   ChevronDown,
   ChevronUp,
-  ChevronLeft,
-  ChevronRight,
+
   Filter,
   X,
   Check,
@@ -907,6 +908,7 @@ export const SEED_ELECTORS: ElectorRecord[] = [
 // ============================================================================
 
 interface CommunitySelectProps {
+  groups: CommunityGroupItem[];
   selectedGroups: string[];
   onToggleGroup: (groupId: string) => void;
   onClearAll: () => void;
@@ -915,6 +917,7 @@ interface CommunitySelectProps {
 }
 
 function CommunityGroupDropdown({
+  groups,
   selectedGroups,
   onToggleGroup,
   onClearAll,
@@ -938,12 +941,12 @@ function CommunityGroupDropdown({
   }, []);
 
   const filteredGroups = useMemo(() => {
-    if (!delayedSearchQuery.trim()) return COMMUNITY_GROUPS;
+    if (!delayedSearchQuery.trim()) return groups;
     const q = delayedSearchQuery.toLowerCase().trim();
-    return COMMUNITY_GROUPS.filter(
+    return groups.filter(
       (g) => g.label.toLowerCase().includes(q) || g.shortLabel.toLowerCase().includes(q)
     );
-  }, [delayedSearchQuery]);
+  }, [delayedSearchQuery, groups]);
 
   return (
     <div className={`relative ${isOpen ? "z-50" : "z-10"}`} ref={dropdownRef}>
@@ -958,7 +961,7 @@ function CommunityGroupDropdown({
             {selectedGroups.length === 0
               ? ui("Select community / stakeholder groups...")
               : selectedGroups
-                  .map((id) => COMMUNITY_GROUPS.find((g) => g.id === id)?.shortLabel || id)
+                  .map((id) => groups.find((g) => g.id === id)?.shortLabel || id)
                   .join(", ")}
           </span>
         </div>
@@ -1082,7 +1085,7 @@ function CommunityGroupDropdown({
           <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-2">
             <div className="text-[11px] text-slate-500 dark:text-slate-400">
               <span className="font-bold text-slate-700 dark:text-slate-200">{selectedGroups.length}</span> {ui("of")}{" "}
-              {COMMUNITY_GROUPS.length} {ui("groups selected")}
+              {groups.length} {ui("groups selected")}
             </div>
             <button
               type="button"
@@ -1097,7 +1100,7 @@ function CommunityGroupDropdown({
           {selectedGroups.length > 0 && (
             <div className="flex items-center gap-1 flex-wrap max-h-16 overflow-y-auto pt-1">
               {selectedGroups.map((id) => {
-                const grp = COMMUNITY_GROUPS.find((g) => g.id === id);
+                const grp = groups.find((g) => g.id === id);
                 return (
                   <span
                     key={id}
@@ -1258,7 +1261,6 @@ const ElectorTableRow = React.memo(function ElectorTableRow({
         )}
       </td>
 
-
       {/* Voter Name (with Part, Sr, Rel & Community badges) */}
       <td className="py-2.5 px-2.5">
         <div className="space-y-0.5 min-w-0">
@@ -1402,20 +1404,14 @@ export function VoterManagementView({
 }: VoterManagementViewProps = {}) {
   const ui = useUiText("voters");
   const { showToast } = useToast();
-  const { getActiveNames } = useMasterFilterOptions();
+  const { getActiveNames } = useMasterFilterOptions(portalMode === "CANDIDATE");
 
-  // Local state of electors for reactive updates (defaults to seed, replaced by live DB)
-  const [electors, setElectors] = useState<ElectorRecord[]>(IS_DEV_PREVIEW ? SEED_ELECTORS : []);
   const [liveStats, setLiveStats] = useState<any>(null);
-  const [rollStatus, setRollStatus] = useState("");
-  const [rollLoading, setRollLoading] = useState(false);
+
   const [rollRevision, setRollRevision] = useState(0);
   const { user: sessionUser } = useAuth();
-  const [currentPage, setCurrentPage] = useState(1);
+
   const [rowsPerPage, setRowsPerPage] = useState(10);
-  const [pageMeta, setPageMeta] = useState<ApiResponse<unknown>["meta"]>();
-  const cursors = useRef(new Map<number, { id: string; serial: number | null; direction?: "previous" }>());
-  const scrollContainer = useRef<HTMLDivElement>(null);
 
   // Global Search State (debounced 350ms for 22-30L backend queries)
   const [globalSearch, setGlobalSearch] = useState<string>("");
@@ -1467,7 +1463,7 @@ export function VoterManagementView({
           .trim();
         if (transcript) {
           setGlobalSearch(transcript);
-          setCurrentPage(1);
+
         }
       };
 
@@ -1504,13 +1500,6 @@ export function VoterManagementView({
     if (!assignedBooths || assignedBooths.length === 0) return new Set<string>();
     return new Set(assignedBooths.map((b) => String(b).trim().replace(/^#/, "")));
   }, [assignedBooths]);
-
-  const scopedElectors = useMemo(() => {
-    if (portalMode !== "KARYAKARTA" || normalizedAssignedBooths.size === 0) {
-      return electors;
-    }
-    return electors.filter((e) => normalizedAssignedBooths.has(String(e.boothNumber).trim()));
-  }, [electors, portalMode, normalizedAssignedBooths]);
 
   // Filter Form Values (Unified across all 23 Statistic Cards & 9 Advanced Filter Groups)
   const [filters, setFilters] = useState({
@@ -1575,7 +1564,7 @@ export function VoterManagementView({
       namePrefix: delayedFilters.nameAlphabet, prabhaags: delayedFilters.prabhaags.join(","), wards: delayedFilters.gans.join(","),
       electoralParts: delayedFilters.parts.flatMap((part) => [part, `Part ${part}`]).join(","),
       boothNumbers: delayedFilters.booths.join(","),
-      karyakartaName: delayedFilters.karyakarta, dobMonth: delayedFilters.dobMonth, communityGroups: delayedFilters.communityGroups.join(","),
+      assignedKaryakartaId: delayedFilters.karyakarta, dobMonth: delayedFilters.dobMonth, communityGroups: delayedFilters.communityGroups.join(","),
       caste: portalMode === "CANDIDATE" ? delayedFilters.caste : "", occupation: delayedFilters.occupation,
       color: delayedFilters.colorCode, scheme: delayedFilters.scheme, qualification: delayedFilters.qualification, bloodGroup: delayedFilters.bloodGroup,
     };
@@ -1595,50 +1584,30 @@ export function VoterManagementView({
     return params.toString();
   }, [delayedFilters, debouncedGlobalSearch, portalMode]);
   const assignmentKey = JSON.stringify(assignedBooths);
-  const scope = JSON.stringify([assignmentKey, sessionUser?.id, sessionUser?.organizationId, portalMode, cadreUserId, filterQuery, rowsPerPage, rollRevision]);
-  const previousScope = useRef(scope);
-
-  useEffect(() => {
-    if (previousScope.current !== scope) {
-      previousScope.current = scope;
-      cursors.current.clear();
-      setPageMeta(undefined);
-      if (currentPage !== 1) { setCurrentPage(1); return; }
+  const scope = JSON.stringify([assignmentKey, sessionUser?.role, sessionUser?.id, sessionUser?.organizationId, portalMode, cadreUserId, filterQuery, rowsPerPage, rollRevision]);
+  const facetScope = JSON.stringify([assignmentKey, sessionUser?.role, sessionUser?.id, sessionUser?.organizationId, portalMode, cadreUserId, rollRevision]);
+  const facets = useVoterFacets(facetScope);
+  const roll = useInfiniteCursorTable<ElectorRecord>({
+    scope, delay: 0,
+    preview: IS_DEV_PREVIEW ? SEED_ELECTORS : undefined,
+    identify: row => row.id,
+    load: async (params, signal) => {
+      const query = new URLSearchParams(filterQuery);
+      params.forEach((value, key) => query.set(key, value));
+      query.set("limit", String(rowsPerPage));
+      const { data, meta } = await apiFetch<{ voters: unknown[] }>(`/voters?${query}`, { signal });
+      return { rows: data.voters.map(mapDbVoterToElector), meta };
+    },
+  });
+  const { rows: electors, setRows: setElectors, loading: rollLoading, error: rollStatus, meta: pageMeta, scroll: scrollContainer } = roll;
+  const scopedElectors = useMemo(() => {
+    if (portalMode !== "KARYAKARTA" || normalizedAssignedBooths.size === 0) {
+      return electors;
     }
-    if (IS_DEV_PREVIEW) return;
-    const controller = new AbortController();
-    setElectors([]);
-    setRollLoading(true);
-    setRollStatus("");
-    const query = new URLSearchParams(filterQuery);
-    query.set("page", String(currentPage));
-    query.set("limit", String(rowsPerPage));
-    const cursor = cursors.current.get(currentPage);
-    if (cursor && !query.has("sortBy")) {
-      query.set("cursorId", cursor.id);
-      if (cursor.direction) query.set("cursorDirection", cursor.direction);
-      if (cursor.serial !== null) query.set("cursorSerialNumber", String(cursor.serial));
-    }
-    apiFetch<{ voters: Array<{ id: string; serialNumber: number | null }> }>(`/voters?${query}`, { signal: controller.signal })
-      .then(({ data, meta }) => {
-        if (controller.signal.aborted || !meta) return;
-        setPageMeta(meta);
-        if (currentPage > Math.max(1, meta.totalPages)) { setCurrentPage(Math.max(1, meta.totalPages)); return; }
-        setElectors(data.voters.map(mapDbVoterToElector));
-        const first = data.voters[0];
-        if (first && currentPage > 1) cursors.current.set(currentPage - 1, { id: first.id, serial: first.serialNumber, direction: "previous" });
-        if (meta.nextCursorId) cursors.current.set(currentPage + 1, { id: meta.nextCursorId, serial: meta.nextCursorSerialNumber ?? null });
-        scrollContainer.current?.scrollTo({ top: 0 });
-      })
-      .catch((error) => {
-        if (!controller.signal.aborted) {
-          setPageMeta(undefined);
-          setRollStatus(error instanceof Error ? error.message : "Unable to load the electoral roll.");
-        }
-      })
-      .finally(() => { if (!controller.signal.aborted) setRollLoading(false); });
-    return () => controller.abort();
-  }, [scope, currentPage, rowsPerPage, filterQuery]);
+    return electors.filter((e) => normalizedAssignedBooths.has(String(e.boothNumber).trim()));
+  }, [electors, portalMode, normalizedAssignedBooths]);
+  const groups = useMemo(() => IS_DEV_PREVIEW ? COMMUNITY_GROUPS :
+    facets.communityGroups.map(({ name }) => ({ id: name, label: name, shortLabel: name })), [facets]);
 
   useEffect(() => {
     if (IS_DEV_PREVIEW) return;
@@ -1704,7 +1673,7 @@ export function VoterManagementView({
   const [selectedElectors] = useState<string[]>([]);
 
   // Household & Influence inline panel (via Voter Statistics shortcut)
-  const [showHouseholdPanel, setShowHouseholdPanel] = useState<boolean>(false);
+  const showHouseholdPanel = filters.householdOnly;
 
   // Modals
   const [isAddVoterOpen, setIsAddVoterOpen] = useState<boolean>(false);
@@ -1805,17 +1774,15 @@ export function VoterManagementView({
         : [...prev.communityGroups, groupId];
       return { ...prev, communityGroups: next };
     });
-    setCurrentPage(1);
+
   };
 
   const handleSelectAllCommunityGroups = () => {
-    setFilters((prev) => ({ ...prev, communityGroups: COMMUNITY_GROUPS.map((g) => g.id) }));
-    setCurrentPage(1);
+    setFilters((prev) => ({ ...prev, communityGroups: groups.map((g) => g.id) }));
   };
 
   const handleClearCommunityGroups = () => {
     setFilters((prev) => ({ ...prev, communityGroups: [] }));
-    setCurrentPage(1);
   };
 
   // Reset All Filters
@@ -1866,9 +1833,7 @@ export function VoterManagementView({
     if (portalMode !== "CANDIDATE") {
       setGlobalSearch("");
     }
-    setShowHouseholdPanel(false);
     setActiveSubDropdown(null);
-    setCurrentPage(1);
     showToast("info", ui("Filters Cleared"), ui("All statistic and advanced voter filters have been cleared."));
   };
 
@@ -1879,7 +1844,6 @@ export function VoterManagementView({
   };
 
   const handleSyncRoll = () => {
-    setCurrentPage(1);
     setRollRevision((revision) => revision + 1);
   };
 
@@ -1997,126 +1961,27 @@ export function VoterManagementView({
     return null;
   };
 
-  // Dynamic Option Counts for Sub-Panels & Advanced Filters
-  const prabhaagOptions = useMemo(() => {
-    const map = new Map<string, number>();
-    scopedElectors.forEach((e) => {
-      const val = e.prabhaag?.trim();
-      if (val) map.set(val, (map.get(val) || 0) + 1);
-    });
-    return Array.from(map.entries())
-      .map(([name, count]) => ({ name, count }))
-      .sort((a, b) => a.name.localeCompare(b.name));
-  }, [scopedElectors]);
-
-  const ganOptions = useMemo(() => {
-    const map = new Map<string, number>();
-    scopedElectors.forEach((e) => {
-      const val = e.gan?.trim();
-      if (val) map.set(val, (map.get(val) || 0) + 1);
-    });
-    return Array.from(map.entries())
-      .map(([name, count]) => ({ name, count }))
-      .sort((a, b) => a.name.localeCompare(b.name));
-  }, [scopedElectors]);
-
-  const partOptions = useMemo(() => {
-    const map = new Map<string, number>();
-    scopedElectors.forEach((e) => {
-      if (e.partNo > 0) {
-        const key = String(e.partNo);
-        map.set(key, (map.get(key) || 0) + 1);
-      }
-    });
-    return Array.from(map.entries())
-      .map(([partNo, count]) => ({ partNo, count }))
-      .sort((a, b) => Number(a.partNo) - Number(b.partNo));
-  }, [scopedElectors]);
-
-  const karyakartaOptions = useMemo(() => {
-    const map = new Map<string, number>();
-    scopedElectors.forEach((e) => {
-      const val = e.karyakartaName?.trim();
-      if (val) map.set(val, (map.get(val) || 0) + 1);
-    });
-    return Array.from(map.entries())
-      .map(([name, count]) => ({ name, count }))
-      .sort((a, b) => a.name.localeCompare(b.name));
-  }, [scopedElectors]);
-
-  const boothOptions = useMemo(() => {
-    const map = new Map<string, number>();
-    scopedElectors.forEach((e) => {
-      if (e.boothNumber) {
-        const key = String(e.boothNumber);
-        map.set(key, (map.get(key) || 0) + 1);
-      }
-    });
-    return Array.from(map.entries())
-      .map(([boothNumber, count]) => ({ boothNumber, count }))
-      .sort((a, b) => Number(a.boothNumber) - Number(b.boothNumber));
-  }, [scopedElectors]);
-
-  const surnameOptions = useMemo(() => {
-    const map = new Map<string, number>();
-    scopedElectors.forEach((e) => {
-      const s = getSurname(e);
-      if (s) map.set(s, (map.get(s) || 0) + 1);
-    });
-    return Array.from(map.entries())
-      .map(([surname, count]) => ({ surname, count }))
-      .sort((a, b) => b.count - a.count || a.surname.localeCompare(b.surname));
-  }, [scopedElectors]);
+  // Facets describe the complete authorized assignment, independent of loaded rows.
+  const prabhaagOptions = facets.prabhaags;
+  const ganOptions = facets.gans;
+  const partOptions = facets.parts.map(({ name, count }) => ({ partNo: name, count }));
+  const karyakartaOptions = facets.karyakartas;
+  const boothOptions = facets.booths.map(({ name, count }) => ({ boothNumber: name, count }));
+  const surnameOptions = useMemo(() => facets.surnames.map(({ name, count }) => ({ surname: name, count })).sort((a, b) => b.count - a.count), [facets]);
 
   const masterCastes = getActiveNames("Caste / Social Category");
   const masterOccupations = getActiveNames("Primary Occupation");
   const masterSchemes = getActiveNames("Government Welfare Schemes");
   const masterQualifications = getActiveNames("Educational Qualification");
 
-  const uniqueCastes = useMemo(() => {
-    if (portalMode !== "CANDIDATE") return [];
-    const s = new Set<string>([...masterCastes, "Agri", "Kunbi", "Koli"]);
-    scopedElectors.forEach((e) => {
-      if (e.caste?.trim()) s.add(e.caste.trim());
-    });
-    return Array.from(s);
-  }, [scopedElectors, masterCastes, portalMode]);
-
-  const uniqueOccupations = useMemo(() => {
-    const s = new Set<string>(masterOccupations);
-    scopedElectors.forEach((e) => {
-      if (e.occupation?.trim() && e.occupation !== "N/A") s.add(e.occupation.trim());
-    });
-    return Array.from(s);
-  }, [scopedElectors, masterOccupations]);
-
-  const uniqueColors = useMemo(() => {
-    const s = new Set<string>(["Green", "Red", "Yellow", "Grey", "Blue", "Orange", "Purple", "Slate"]);
-    scopedElectors.forEach((e) => {
-      if (e.colorCode?.trim()) s.add(e.colorCode.trim());
-    });
-    return Array.from(s);
-  }, [scopedElectors]);
-
-  const uniqueSchemes = useMemo(() => {
-    const s = new Set<string>(masterSchemes);
-    scopedElectors.forEach((e) => {
-      e.schemeBeneficiary?.forEach((sc) => {
-        if (sc.trim()) s.add(sc.trim());
-      });
-    });
-    return Array.from(s);
-  }, [scopedElectors, masterSchemes]);
-
-  const uniqueQualifications = useMemo(() => {
-    const s = new Set<string>(masterQualifications);
-    scopedElectors.forEach((e) => {
-      if (e.qualification?.trim()) s.add(e.qualification.trim());
-    });
-    return Array.from(s);
-  }, [scopedElectors, masterQualifications]);
-
-  const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
+  const combine = (options: { name: string }[], master: string[] = []) =>
+    Array.from(new Set([...options.map(option => option.name), ...master]));
+  const uniqueCastes = portalMode === "CANDIDATE" ? combine(facets.castes, masterCastes) : [];
+  const uniqueOccupations = combine(facets.occupations, masterOccupations);
+  const uniqueColors = combine(facets.colors);
+  const uniqueSchemes = combine(facets.schemes, masterSchemes);
+  const uniqueQualifications = combine(facets.qualifications, masterQualifications);
+  const BLOOD_GROUPS = combine(facets.bloodGroups);
   const BIRTH_MONTHS = [
     { id: "1", label: "Jan" },
     { id: "2", label: "Feb" },
@@ -2209,13 +2074,7 @@ export function VoterManagementView({
   ];
 
   // Distinct Filter Option Sets
-  const uniqueBooths = useMemo(() => {
-    const s = new Set<number>();
-    scopedElectors.forEach((e) => {
-      if (e.boothNumber) s.add(e.boothNumber);
-    });
-    return Array.from(s).sort((a, b) => a - b);
-  }, [scopedElectors]);
+  const uniqueBooths = facets.booths.map(item => item.name);
 
   // Filter & Sort Electors (AND combination across all 23 Statistic Cards + Advanced Filters)
   const filteredElectors = useMemo(() => {
@@ -2276,7 +2135,7 @@ export function VoterManagementView({
       if (delayedFilters.printed && e.voterSlipStatus !== "PRINTED" && e.voterSlipStatus !== "DELIVERED") return false;
       if (delayedFilters.hasHouseNo && (!e.houseNo || e.houseNo.trim() === "")) return false;
       if (delayedFilters.hasScheme && (!e.schemeBeneficiary || e.schemeBeneficiary.length === 0)) return false;
-      if (delayedFilters.householdOnly && !e.familyHead && !e.isInfluencer && !e.familyId) return false;
+      if (delayedFilters.householdOnly && !e.familyHead && !e.isInfluencer && !e.familyId?.trim()) return false;
 
       // 4. Alphabet / Surname Sub-Filters
       if (delayedFilters.nameAlphabet && delayedFilters.nameAlphabet !== "ALL") {
@@ -2381,14 +2240,12 @@ export function VoterManagementView({
   }, [scopedElectors, portalMode, debouncedGlobalSearch, delayedFilters]);
 
   const totalRecords = IS_DEV_PREVIEW ? filteredElectors.length : pageMeta?.totalRecords ?? 0;
-  const totalPages = IS_DEV_PREVIEW ? Math.ceil(totalRecords / rowsPerPage) : pageMeta?.totalPages ?? 0;
-  const pageRows = IS_DEV_PREVIEW
-    ? filteredElectors.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage)
-    : filteredElectors;
+  const pageRows = filteredElectors;
   const virtualizer = useVirtualizer({
     count: pageRows.length,
     getScrollElement: () => scrollContainer.current,
     estimateSize: () => 64,
+    getItemKey: index => pageRows[index]!.id,
     overscan: 8,
   });
   const visibleRows = virtualizer.getVirtualItems();
@@ -2396,6 +2253,12 @@ export function VoterManagementView({
   // Active Filter Chips List (Matching Reference + Dismissible Individually)
   const activeChips = useMemo(() => {
     const chips: { id: string; category: string; label: string; value: string; onClear: () => void }[] = [];
+    if (filters.householdOnly) chips.push({
+      id: "householdOnly", category: "Household", label: "Household & Influence", value: "Yes",
+      onClear: () => {
+        setFilters(prev => ({ ...prev, householdOnly: false }));
+      },
+    });
 
     if (portalMode !== "CANDIDATE" && globalSearch.trim() !== "") {
       chips.push({
@@ -2474,7 +2337,7 @@ export function VoterManagementView({
         id: "karyakarta",
         category: "Cadre",
         label: "Karyakarta",
-        value: filters.karyakarta,
+        value: karyakartaOptions.find(item => item.id === filters.karyakarta)?.name ?? filters.karyakarta,
         onClear: () => setFilters((prev) => ({ ...prev, karyakarta: "" })),
       });
     }
@@ -2762,7 +2625,7 @@ export function VoterManagementView({
     }
 
     filters.communityGroups.forEach((gid) => {
-      const g = COMMUNITY_GROUPS.find((cg) => cg.id === gid);
+      const g = groups.find((cg) => cg.id === gid);
       chips.push({
         id: `comm_${gid}`,
         category: "Community Groups",
@@ -2773,7 +2636,7 @@ export function VoterManagementView({
     });
 
     return chips;
-  }, [filters, globalSearch, portalMode]);
+  }, [filters, globalSearch, portalMode, groups, karyakartaOptions]);
 
   const activeFiltersCount = activeChips.length;
 
@@ -2831,7 +2694,7 @@ export function VoterManagementView({
       case "schemes":
         return filters.hasScheme;
       case "household_influence":
-        return filters.householdOnly || showHouseholdPanel;
+        return filters.householdOnly;
       default:
         return false;
     }
@@ -2846,14 +2709,12 @@ export function VoterManagementView({
     }
 
     if (cardId === "household_influence") {
-      const nextOpen = !(filters.householdOnly || showHouseholdPanel);
-      setCurrentPage(1);
-      setShowHouseholdPanel(nextOpen);
+      const nextOpen = !filters.householdOnly;
+
       setFilters((prev) => ({ ...prev, householdOnly: nextOpen }));
       return;
     }
 
-    setCurrentPage(1);
     setFilters((prev) => {
       switch (cardId) {
         case "male":
@@ -3209,7 +3070,6 @@ export function VoterManagementView({
                 <button
                   type="button"
                   onClick={() => {
-                    setShowHouseholdPanel(false);
                     setFilters((prev) => ({ ...prev, householdOnly: false }));
                   }}
                   className="px-3 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-600 dark:text-slate-300 cursor-pointer"
@@ -3241,7 +3101,7 @@ export function VoterManagementView({
                     type="button"
                     onClick={() => {
                       setFilters((prev) => ({ ...prev, nameAlphabet: "" }));
-                      setCurrentPage(1);
+
                     }}
                     className="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer"
                   >
@@ -3257,7 +3117,7 @@ export function VoterManagementView({
                       ...prev,
                       nameAlphabet: prev.nameAlphabet === "ALL" ? "" : "ALL",
                     }));
-                    setCurrentPage(1);
+
                   }}
                   className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
                     filters.nameAlphabet === "ALL"
@@ -3276,7 +3136,7 @@ export function VoterManagementView({
                         ...prev,
                         nameAlphabet: prev.nameAlphabet === letter ? "" : letter,
                       }));
-                      setCurrentPage(1);
+
                     }}
                     className={`w-7 h-7 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
                       filters.nameAlphabet === letter
@@ -3317,7 +3177,7 @@ export function VoterManagementView({
                     type="button"
                     onClick={() => {
                       setFilters((prev) => ({ ...prev, prabhaags: [] }));
-                      setCurrentPage(1);
+
                     }}
                     className="text-[11px] font-bold text-teal-700 dark:text-teal-300 hover:underline cursor-pointer"
                   >
@@ -3374,7 +3234,7 @@ export function VoterManagementView({
                                         ? prev.prabhaags.filter((x) => x !== o.name)
                                         : [...prev.prabhaags, o.name],
                                     }));
-                                    setCurrentPage(1);
+
                                   }}
                                   className="rounded text-teal-600"
                                 />
@@ -3417,7 +3277,7 @@ export function VoterManagementView({
                     type="button"
                     onClick={() => {
                       setFilters((prev) => ({ ...prev, gans: [] }));
-                      setCurrentPage(1);
+
                     }}
                     className="text-[11px] font-bold text-amber-700 dark:text-amber-300 hover:underline cursor-pointer"
                   >
@@ -3470,7 +3330,7 @@ export function VoterManagementView({
                                         ? prev.gans.filter((x) => x !== o.name)
                                         : [...prev.gans, o.name],
                                     }));
-                                    setCurrentPage(1);
+
                                   }}
                                   className="rounded text-amber-600"
                                 />
@@ -3513,7 +3373,6 @@ export function VoterManagementView({
                     type="button"
                     onClick={() => {
                       setFilters((prev) => ({ ...prev, parts: [] }));
-                      setCurrentPage(1);
                     }}
                     className="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer"
                   >
@@ -3568,7 +3427,7 @@ export function VoterManagementView({
                                         ? prev.parts.filter((x) => x !== o.partNo)
                                         : [...prev.parts, o.partNo],
                                     }));
-                                    setCurrentPage(1);
+
                                   }}
                                   className="rounded text-[#F98800]"
                                 />
@@ -3587,7 +3446,7 @@ export function VoterManagementView({
                         type="button"
                         onClick={() => {
                           setFilters((prev) => ({ ...prev, parts: [] }));
-                          setCurrentPage(1);
+
                         }}
                         className="font-bold text-rose-600 hover:underline cursor-pointer"
                       >
@@ -3612,7 +3471,6 @@ export function VoterManagementView({
                     type="button"
                     onClick={() => {
                       setFilters((prev) => ({ ...prev, hasKaryakarta: false, karyakarta: "" }));
-                      setCurrentPage(1);
                     }}
                     className="text-[11px] font-bold text-indigo-700 dark:text-indigo-300 hover:underline cursor-pointer"
                   >
@@ -3625,7 +3483,6 @@ export function VoterManagementView({
                   type="button"
                   onClick={() => {
                     setFilters((prev) => ({ ...prev, hasKaryakarta: !prev.hasKaryakarta }));
-                    setCurrentPage(1);
                   }}
                   className={`px-3 py-2 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
                     filters.hasKaryakarta
@@ -3644,13 +3501,12 @@ export function VoterManagementView({
                     value={filters.karyakarta}
                     onChange={(e) => {
                       setFilters((prev) => ({ ...prev, karyakarta: e.target.value }));
-                      setCurrentPage(1);
                     }}
                     className="flex-1 px-2.5 py-2 bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800 rounded-lg text-xs font-medium cursor-pointer"
                   >
                     <option value="">{ui("Select karyakarta to filter...")}</option>
                     {karyakartaOptions.map((k) => (
-                      <option key={k.name} value={k.name}>
+                      <option key={k.id ?? k.name} value={k.id ?? k.name}>
                         {k.name} ({k.count})
                       </option>
                     ))}
@@ -3686,7 +3542,6 @@ export function VoterManagementView({
                         ...prev,
                         booths: boothOptions.map((b) => b.boothNumber),
                       }));
-                      setCurrentPage(1);
                     }}
                     className="px-2 py-1 rounded bg-sky-600 text-white font-bold disabled:opacity-40 cursor-pointer"
                   >
@@ -3697,7 +3552,6 @@ export function VoterManagementView({
                     disabled={filters.booths.length === 0}
                     onClick={() => {
                       setFilters((prev) => ({ ...prev, booths: [] }));
-                      setCurrentPage(1);
                     }}
                     className="px-2 py-1 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold disabled:opacity-40 cursor-pointer"
                   >
@@ -3735,7 +3589,6 @@ export function VoterManagementView({
                               ? prev.booths.filter((x) => x !== b.boothNumber)
                               : [...prev.booths, b.boothNumber],
                           }));
-                          setCurrentPage(1);
                         }}
                         className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
                           selected
@@ -3778,7 +3631,6 @@ export function VoterManagementView({
                     type="button"
                     onClick={() => {
                       setFilters((prev) => ({ ...prev, dobMonth: "" }));
-                      setCurrentPage(1);
                     }}
                     className="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer"
                   >
@@ -3794,7 +3646,6 @@ export function VoterManagementView({
                       ...prev,
                       dobMonth: prev.dobMonth === "ALL" ? "" : "ALL",
                     }));
-                    setCurrentPage(1);
                   }}
                   className={`px-3 py-1 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
                     filters.dobMonth === "ALL"
@@ -3813,7 +3664,6 @@ export function VoterManagementView({
                         ...prev,
                         dobMonth: prev.dobMonth === bm.id ? "" : bm.id,
                       }));
-                      setCurrentPage(1);
                     }}
                     className={`px-3 py-1 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
                       filters.dobMonth === bm.id
@@ -3847,7 +3697,6 @@ export function VoterManagementView({
                     type="button"
                     onClick={() => {
                       setFilters((prev) => ({ ...prev, surname: "" }));
-                      setCurrentPage(1);
                     }}
                     className="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer"
                   >
@@ -3863,7 +3712,6 @@ export function VoterManagementView({
                       ...prev,
                       surname: prev.surname === "ALL" ? "" : "ALL",
                     }));
-                    setCurrentPage(1);
                   }}
                   className={`px-3 py-2 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
                     filters.surname === "ALL"
@@ -3912,7 +3760,6 @@ export function VoterManagementView({
                               onClick={() => {
                                 setFilters((prev) => ({ ...prev, surname: s.surname }));
                                 setActiveSubDropdown(null);
-                                setCurrentPage(1);
                               }}
                               className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs cursor-pointer ${
                                 filters.surname === s.surname
@@ -3941,7 +3788,7 @@ export function VoterManagementView({
                 <div className="flex items-center gap-2 text-xs">
                   <span className="font-bold text-slate-800 dark:text-slate-100">
                     {ui("Active Filters: Showing")} {filteredElectors.length.toLocaleString()} {ui("of")}{" "}
-                    {electors.length.toLocaleString()} {ui("voters")}
+                    {totalRecords.toLocaleString()} {ui("voters")}
                   </span>
                   <span className="px-2 py-0.5 rounded-full bg-[#F98800] text-white text-[10px] font-bold">
                     {activeChips.length} {ui("filter(s) applied")}
@@ -3969,7 +3816,6 @@ export function VoterManagementView({
                       type="button"
                       onClick={() => {
                         chip.onClear();
-                        setCurrentPage(1);
                       }}
                       className="p-0.5 rounded-full text-slate-400 hover:text-rose-600 cursor-pointer"
                       title={`Remove ${chip.label}`}
@@ -4000,7 +3846,6 @@ export function VoterManagementView({
             value={globalSearch}
             onChange={(e) => {
               setGlobalSearch(e.target.value);
-              setCurrentPage(1);
             }}
             className={`w-full pl-10 ${
               globalSearch ? "pr-16" : "pr-10"
@@ -4015,7 +3860,6 @@ export function VoterManagementView({
               type="button"
               onClick={() => {
                 setGlobalSearch("");
-                setCurrentPage(1);
               }}
               title={ui("Clear search")}
               aria-label={ui("Clear search")}
@@ -4113,7 +3957,6 @@ export function VoterManagementView({
                   checked={filters.deceased === "YES"}
                   onChange={(e) => {
                     setFilters((prev) => ({ ...prev, deceased: e.target.checked ? "YES" : "ALL" }));
-                    setCurrentPage(1);
                   }}
                   className="w-4 h-4 rounded border-slate-300 text-[#F98800] focus:ring-[#F98800] cursor-pointer"
                 />
@@ -4129,7 +3972,6 @@ export function VoterManagementView({
                       ...prev,
                       votedStatus: e.target.checked ? "VOTED" : "ALL",
                     }));
-                    setCurrentPage(1);
                   }}
                   className="w-4 h-4 rounded border-slate-300 text-[#F98800] focus:ring-[#F98800] cursor-pointer"
                 />
@@ -4142,7 +3984,6 @@ export function VoterManagementView({
                   checked={filters.visited}
                   onChange={(e) => {
                     setFilters((prev) => ({ ...prev, visited: e.target.checked }));
-                    setCurrentPage(1);
                   }}
                   className="w-4 h-4 rounded border-slate-300 text-[#F98800] focus:ring-[#F98800] cursor-pointer"
                 />
@@ -4155,7 +3996,6 @@ export function VoterManagementView({
                   checked={filters.favorites}
                   onChange={(e) => {
                     setFilters((prev) => ({ ...prev, favorites: e.target.checked }));
-                    setCurrentPage(1);
                   }}
                   className="w-4 h-4 rounded border-slate-300 text-[#F98800] focus:ring-[#F98800] cursor-pointer"
                 />
@@ -4168,7 +4008,6 @@ export function VoterManagementView({
                   checked={filters.helped}
                   onChange={(e) => {
                     setFilters((prev) => ({ ...prev, helped: e.target.checked }));
-                    setCurrentPage(1);
                   }}
                   className="w-4 h-4 rounded border-slate-300 text-[#F98800] focus:ring-[#F98800] cursor-pointer"
                 />
@@ -4181,7 +4020,6 @@ export function VoterManagementView({
                   checked={filters.hasMobile === "YES"}
                   onChange={(e) => {
                     setFilters((prev) => ({ ...prev, hasMobile: e.target.checked ? "YES" : "ALL" }));
-                    setCurrentPage(1);
                   }}
                   className="w-4 h-4 rounded border-slate-300 text-[#F98800] focus:ring-[#F98800] cursor-pointer"
                 />
@@ -4194,7 +4032,6 @@ export function VoterManagementView({
                   checked={filters.hasEmail === "YES"}
                   onChange={(e) => {
                     setFilters((prev) => ({ ...prev, hasEmail: e.target.checked ? "YES" : "ALL" }));
-                    setCurrentPage(1);
                   }}
                   className="w-4 h-4 rounded border-slate-300 text-[#F98800] focus:ring-[#F98800] cursor-pointer"
                 />
@@ -4210,7 +4047,6 @@ export function VoterManagementView({
                       ...prev,
                       hasNewAddress: e.target.checked ? "YES" : "ALL",
                     }));
-                    setCurrentPage(1);
                   }}
                   className="w-4 h-4 rounded border-slate-300 text-[#F98800] focus:ring-[#F98800] cursor-pointer"
                 />
@@ -4231,7 +4067,6 @@ export function VoterManagementView({
                 value={filters.gender}
                 onChange={(e) => {
                   setFilters((prev) => ({ ...prev, gender: e.target.value }));
-                  setCurrentPage(1);
                 }}
                 className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100 cursor-pointer"
               >
@@ -4252,7 +4087,6 @@ export function VoterManagementView({
                 value={filters.ageMin}
                 onChange={(e) => {
                   setFilters((prev) => ({ ...prev, ageMin: e.target.value }));
-                  setCurrentPage(1);
                 }}
                 className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100"
               />
@@ -4268,7 +4102,6 @@ export function VoterManagementView({
                 value={filters.ageMax}
                 onChange={(e) => {
                   setFilters((prev) => ({ ...prev, ageMax: e.target.value }));
-                  setCurrentPage(1);
                 }}
                 className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100"
               />
@@ -4287,7 +4120,6 @@ export function VoterManagementView({
                 value={filters.voterName}
                 onChange={(e) => {
                   setFilters((prev) => ({ ...prev, voterName: e.target.value }));
-                  setCurrentPage(1);
                 }}
                 className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100"
               />
@@ -4303,7 +4135,6 @@ export function VoterManagementView({
                 value={filters.houseNumber}
                 onChange={(e) => {
                   setFilters((prev) => ({ ...prev, houseNumber: e.target.value }));
-                  setCurrentPage(1);
                 }}
                 className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100"
               />
@@ -4319,7 +4150,6 @@ export function VoterManagementView({
                 value={filters.epicNumber}
                 onChange={(e) => {
                   setFilters((prev) => ({ ...prev, epicNumber: e.target.value }));
-                  setCurrentPage(1);
                 }}
                 className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100 uppercase font-mono"
               />
@@ -4335,7 +4165,6 @@ export function VoterManagementView({
                   value={filters.caste}
                   onChange={(e) => {
                     setFilters((prev) => ({ ...prev, caste: e.target.value }));
-                    setCurrentPage(1);
                   }}
                   className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100 cursor-pointer"
                 >
@@ -4355,7 +4184,6 @@ export function VoterManagementView({
                 value={filters.occupation}
                 onChange={(e) => {
                   setFilters((prev) => ({ ...prev, occupation: e.target.value }));
-                  setCurrentPage(1);
                 }}
                 className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100 cursor-pointer"
               >
@@ -4374,7 +4202,6 @@ export function VoterManagementView({
                 value={filters.colorCode}
                 onChange={(e) => {
                   setFilters((prev) => ({ ...prev, colorCode: e.target.value }));
-                  setCurrentPage(1);
                 }}
                 className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100 cursor-pointer"
               >
@@ -4396,7 +4223,6 @@ export function VoterManagementView({
                 value={filters.scheme}
                 onChange={(e) => {
                   setFilters((prev) => ({ ...prev, scheme: e.target.value }));
-                  setCurrentPage(1);
                 }}
                 className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100 cursor-pointer"
               >
@@ -4415,7 +4241,6 @@ export function VoterManagementView({
                 value={filters.qualification}
                 onChange={(e) => {
                   setFilters((prev) => ({ ...prev, qualification: e.target.value }));
-                  setCurrentPage(1);
                 }}
                 className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100 cursor-pointer"
               >
@@ -4434,7 +4259,6 @@ export function VoterManagementView({
                 value={filters.bloodGroup}
                 onChange={(e) => {
                   setFilters((prev) => ({ ...prev, bloodGroup: e.target.value }));
-                  setCurrentPage(1);
                 }}
                 className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100 cursor-pointer"
               >
@@ -4453,7 +4277,7 @@ export function VoterManagementView({
             <h4 className="font-bold text-slate-700 dark:text-slate-300">
               {ui("Community / Stakeholder Groups")}
             </h4>
-            <CommunityGroupDropdown
+            <CommunityGroupDropdown groups={groups}
               selectedGroups={filters.communityGroups}
               onToggleGroup={handleToggleCommunityGroup}
               onClearAll={handleClearCommunityGroups}
@@ -4471,8 +4295,8 @@ export function VoterManagementView({
         <div className="p-3.5 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3 bg-slate-50/50 dark:bg-slate-900/50">
           <div className="flex items-center gap-3">
             <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
-              {ui("Showing")} {totalRecords > 0 ? (currentPage - 1) * rowsPerPage + 1 : 0} {ui("to")}{" "}
-              {Math.min(currentPage * rowsPerPage, totalRecords)} {ui("of")} {totalRecords.toLocaleString()} {ui("matching electors")}
+              {ui("Showing")} {totalRecords > 0 ? 1 : 0} {ui("to")}{" "}
+              {pageRows.length} {ui("of")} {totalRecords.toLocaleString()} {ui("matching electors")}
             </span>
             {selectedElectors.length > 0 && (
               <span className="px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 text-[11px] font-bold">
@@ -4484,12 +4308,11 @@ export function VoterManagementView({
           <div className="flex items-center gap-2">
             {/* Rows Selector */}
             <div className="flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
-              <span>{ui("Rows:")}</span>
+              <span>{ui("Batch size:")}</span>
               <select
                 value={rowsPerPage}
                 onChange={(e) => {
                   setRowsPerPage(Number(e.target.value));
-                  setCurrentPage(1);
                 }}
                 className="px-2 py-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-300 focus:outline-none cursor-pointer"
               >
@@ -4536,7 +4359,7 @@ export function VoterManagementView({
         {/* ===================================================================== */}
         {/* SECTION 5: ELECTORS DATA TABLE                                       */}
         {/* ===================================================================== */}
-          <div ref={scrollContainer} className="w-full overflow-auto" style={{ height: rowsPerPage >= 100 ? 640 : undefined, maxHeight: 640 }}>
+          <div ref={scrollContainer} className="w-full overflow-auto" style={{ height: Math.min(640, rowsPerPage * 64 + 40), maxHeight: 640 }}>
             <table className="w-full table-auto text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-50/80 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider text-[10px]">
@@ -4559,7 +4382,7 @@ export function VoterManagementView({
                         measure={virtualizer.measureElement} handleOpenVoterProfile={handleOpenVoterProfile}
                         handleCopyEpic={handleCopyEpic} />
                     ))}
-                    <tr aria-hidden="true"><td colSpan={8} style={{ height: virtualizer.getTotalSize() - (visibleRows.at(-1)?.end ?? 0), padding: 0 }} /></tr>
+                    <tr aria-hidden="true"><td colSpan={8} style={{ height: Math.max(0, virtualizer.getTotalSize() - (visibleRows.at(-1)?.end ?? 0)), padding: 0 }} /></tr>
                   </>
                 ) : (
                   <tr>
@@ -4578,68 +4401,13 @@ export function VoterManagementView({
                     </td>
                   </tr>
                 )}
+                <InfiniteTableSentinel table={roll} columns={8} />
               </tbody>
             </table>
           </div>
 
-        {/* ===================================================================== */}
-        {/* SECTION 6: PAGINATION BAR                                            */}
-        {/* ===================================================================== */}
-        <div className="p-3 bg-slate-50/70 dark:bg-slate-900/70 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
-          <div>
-            {ui("Showing")} {totalRecords > 0 ? (currentPage - 1) * rowsPerPage + 1 : 0} {ui("to")}{" "}
-            {Math.min(currentPage * rowsPerPage, totalRecords)} {ui("of")} {totalRecords.toLocaleString()} {ui("entries")}
-          </div>
-
-
-          <div className="flex items-center gap-1">
-            <button
-              onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
-              disabled={currentPage === 1}
-              className="p-1 rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800 hover:bg-slate-50 disabled:opacity-40 transition-colors cursor-pointer"
-              title={ui("Previous Page")}
-            >
-              <ChevronLeft className="w-4 h-4 text-slate-600 dark:text-slate-300" />
-            </button>
-
-            {Array.from({ length: Math.min(3, totalPages) }, (_, i) => i + 1).map((pg) => (
-              <button
-                key={pg}
-                onClick={() => setCurrentPage(pg)}
-                className={`w-7 h-7 rounded text-xs font-bold transition-all cursor-pointer ${
-                  currentPage === pg
-                    ? "bg-[#2563EB] text-white"
-                    : "bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50"
-                }`}
-              >
-                {pg}
-              </button>
-            ))}
-
-            {totalPages > 4 && <span className="px-1 text-slate-400">...</span>}
-
-            {totalPages > 3 && (
-              <button
-                onClick={() => setCurrentPage(totalPages)}
-                className={`w-7 h-7 rounded text-xs font-bold transition-all cursor-pointer ${
-                  currentPage === totalPages
-                    ? "bg-[#2563EB] text-white"
-                    : "bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50"
-                }`}
-              >
-                {totalPages.toLocaleString()}
-              </button>
-            )}
-
-            <button
-              onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
-              disabled={currentPage >= totalPages}
-              className="p-1 rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800 hover:bg-slate-50 disabled:opacity-40 transition-colors cursor-pointer"
-              title={ui("Next Page")}
-            >
-              <ChevronRight className="w-4 h-4 text-slate-600 dark:text-slate-300" />
-            </button>
-          </div>
+        <div className="p-3 text-xs text-slate-500 dark:text-slate-400">
+          {ui("Showing")} {pageRows.length} {ui("of")} {totalRecords.toLocaleString()} {ui("entries")}
         </div>
       </div>
 

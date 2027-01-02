@@ -1,0 +1,52 @@
+.wrapper {
+  container: turnout / inline-size;
+  width: 100%;
+  min-width: 0;
+  max-height: min(70vh, 720px);
+  overflow-y: auto;
+  overflow-x: clip;
+}
+.wrapper table {
+  table-layout: fixed;
+  width: 100%;
+}
+.wrapper :is(td, th) {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding-inline: .45rem;
+}
+.wrapper :is(span, button) {
+  white-space: normal;
+  min-width: 0;
+  max-width: 100%;
+}
+.wrapper thead { position: sticky; top: 0; z-index: 2 }
+.wrapper td:nth-child(6) > div { flex-direction: column; align-items: start; gap: .25rem }
+.wrapper td:nth-child(6) > div > div { max-width: 100% }
+.wrapper td:nth-child(12) button { justify-content: center; line-height: 1.25 }
+.wrapper td:nth-child(12) svg { flex-shrink: 0 }
+@container turnout (max-width: 1220px) {
+  .wrapper :is(th, td) {
+    padding-inline: .25rem;
+    padding-block: .65rem;
+    font-size: 11px;
+    line-height: 1.35;
+    letter-spacing: normal;
+  }
+  .wrapper th { font-size: 9px; hyphens: auto }
+  .wrapper td :is(span, button) { font-size: 10px; padding-inline: .2rem }
+  .wrapper td button { flex-wrap: wrap; gap: .15rem }
+  .wrapper td:nth-child(4) span { display: block; font-variant-numeric: tabular-nums }
+}
+@container turnout (max-width: 960px) {
+  .wrapper :is(th, td) { padding-inline: 2px; font-size: 10px }
+  .wrapper th { font-size: 9px }
+  .wrapper td :is(button, span) { padding-inline: 1px }
+  .wrapper td:nth-child(4) span:last-child { font-size: 9px; letter-spacing: -.04em }
+}
+@container turnout (max-width: 700px) {
+  .wrapper tr:has(> :nth-child(12)) { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)) }
+  .wrapper :is(table, thead, tbody) { display: block }
+  .wrapper :is(th, td) { padding: .35rem .2rem }
+}

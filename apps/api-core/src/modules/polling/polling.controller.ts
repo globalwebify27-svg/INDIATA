@@ -31,6 +31,8 @@ import {
   QueryTurnoutAuditDtoSchema,
   SendLowCrowdAlertDto,
   SendLowCrowdAlertDtoSchema,
+  PollingListSchema,
+  PollingListQuery,
   BoothTurnoutPaceStatus,
 } from "@rajtantra/common-types";
 
@@ -61,8 +63,10 @@ export class PollingController {
     @Query("search") search?: string,
     @Query("status") status?: BoothTurnoutPaceStatus,
     @CurrentUser() user?: AuthenticatedUser,
+    @Query(new ZodValidationPipe(PollingListSchema)) query?: PollingListQuery,
   ) {
-    return this.pollingService.getBoothTurnoutList(tenantId, { search, status }, user);
+    const result = await this.pollingService.getBoothTurnoutList(tenantId, { ...query, search, status }, user);
+    return Array.isArray(result) ? result : { data: result.booths, meta: result.meta };
   }
 
   /**

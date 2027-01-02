@@ -76,6 +76,18 @@ describe("PollingService", () => {
     expect(service).toBeDefined();
   });
 
+  it("seeks polling rows without a second count or tenant-wide grouping", async () => {
+    const booth = { id: "a", boothNumber: "1", registered: 100, voted: 75 };
+    prisma.$queryRaw = jest.fn().mockResolvedValueOnce([booth, { ...booth, id: "b" }])
+      .mockResolvedValueOnce([booth]).mockResolvedValueOnce([{ n: 2 }]).mockResolvedValueOnce([]);
+    const page = await service.getBoothTurnoutList(tenantId, { limit: 1 });
+    if (Array.isArray(page)) throw new Error("Expected a paginated response");
+    expect(page.meta).toMatchObject({ totalRecords: 2, hasMore: true });
+    await service.getBoothTurnoutList(tenantId, { limit: 1, cursor: page.meta.nextCursor!, skipCount: true });
+    expect(prisma.$queryRaw).toHaveBeenCalledTimes(4);
+    expect(prisma.voter.groupBy).not.toHaveBeenCalled();
+  });
+
   describe("getLiveTelemetry", () => {
     it("computes live turnout percentage and pace classifications", async () => {
       prisma.pollingBooth.findMany.mockResolvedValue([
@@ -166,6 +178,7 @@ describe("PollingService", () => {
         .mockResolvedValueOnce([{ boothNumber: "101", _count: 670 }]); // voted
 
       const list = await service.getBoothTurnoutList(tenantId);
+      if (!Array.isArray(list)) throw Error("Expected legacy list");
 
       expect(list).toHaveLength(1);
       expect(list[0]?.turnoutPercentage).toBe(67.0);
@@ -193,6 +206,7 @@ describe("PollingService", () => {
         .mockResolvedValueOnce([]);
 
       const list = await service.getBoothTurnoutList(tenantId);
+      if (!Array.isArray(list)) throw Error("Expected legacy list");
 
       expect(list).toHaveLength(1);
       expect(list[0]?.votesCast).toBe(0);

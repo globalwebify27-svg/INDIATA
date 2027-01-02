@@ -43,6 +43,12 @@ import {
 export class BoothsController {
   constructor(private readonly boothsService: BoothsService) {}
 
+  @Get("parts")
+  @Roles(UserRole.SUPER_ADMIN, UserRole.CANDIDATE_ADMIN, UserRole.KARYAKARTA)
+  parts(@TenantId() tenantId: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.boothsService.parts(tenantId, user);
+  }
+
   /**
    * Aggregate statistics for booth dashboard vitals cards & Grade breakdown.
    * Placed before `:id` to prevent route collision.

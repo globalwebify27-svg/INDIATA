@@ -34,6 +34,7 @@ import {
 import { useAuth } from "@/context/auth-context";
 import { useToast } from "@/context/toast-context";
 import { apiFetch } from "@/lib/api-client";
+import { VirtualRows, useInfiniteCursorTable } from "@/components/infinite-cursor-table";
 import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";
 import {
   AuditEventRecord,
@@ -400,7 +401,8 @@ export default function CandidateWarRoomDashboard() {
 
   // Live database metrics (defaults to preview values ONLY in IS_DEV_PREVIEW mode; 0 for real empty orgs)
   const [liveVoterStats, setLiveVoterStats] = useState<any>(null);
-  const [liveBoothList, setLiveBoothList] = useState<PollingStationRecord[] | null>(null);
+  const [boothRevision, setBoothRevision] = useState(0);
+  const [boothCount, setBoothCount] = useState<number>();
   const [liveBoothStats, setLiveBoothStats] = useState<any>(null);
   const [liveWorkforce, setLiveWorkforce] = useState<any[] | null>(null);
   const [liveTicketStats, setLiveTicketStats] = useState<any>(null);
@@ -445,42 +447,7 @@ export default function CandidateWarRoomDashboard() {
       apiFetch<any>("/voters/stats", { signal }).then(({ data }) => {
         if (!signal?.aborted) setLiveVoterStats(data);
       }),
-      apiFetch<any>("/booths?limit=50", { signal }).then(({ data }) => {
-        if (signal?.aborted) return;
-        const rawBooths = Array.isArray(data?.booths)
-          ? data.booths
-          : Array.isArray(data)
-            ? data
-            : [];
-        setLiveBoothList(
-          rawBooths.map((b: any) => ({
-            boothNumber: Number(b.boothNumber) || 0,
-            name: b.boothName || `Polling Booth ${b.boothNumber}`,
-            locality: b.locality || b.pollingAddress || "—",
-            prabhaag: b.partNumber || "—",
-            totalVoters: Number(b.totalVoters || 0),
-            grade: (b.grade === "A"
-              ? "Grade A"
-              : b.grade === "C"
-                ? "Grade C • Swing"
-                : b.grade === "D"
-                  ? "Grade D • Swing"
-                  : "Grade B • Swing") as PollingStationRecord["grade"],
-            bloName: b.bloName || "Unassigned",
-            bloPhone: b.bloPhone || "—",
-            karyakartas: Number(b.karyakartasCount || 0),
-            slipsPercent: Number(b.slipsPercent || 0),
-            slipsDelivered: Math.round((Number(b.totalVoters || 0) * Number(b.slipsPercent || 0)) / 100),
-            slipsRemaining: Math.max(
-              0,
-              Number(b.totalVoters || 0) -
-                Math.round((Number(b.totalVoters || 0) * Number(b.slipsPercent || 0)) / 100),
-            ),
-            projectedTurnout: Number(b.projectedTurnout || 0),
-            lastTurnout: Number(b.lastTurnout || 0),
-          })),
-        );
-      }),
+
       apiFetch<any>("/booths/stats", { signal }).then(({ data }) => {
         if (!signal?.aborted) setLiveBoothStats(data);
       }),
@@ -533,11 +500,7 @@ export default function CandidateWarRoomDashboard() {
         : 0;
     const totalBooths = liveBoothStats
       ? Number(liveBoothStats.totalBooths || 0)
-      : liveBoothList
-        ? liveBoothList.length
-        : useDemo
-          ? ELECTION_META.totalBooths
-          : 0;
+      : boothCount ?? (useDemo ? ELECTION_META.totalBooths : 0);
     const assignedBooths = liveWorkforce
       ? new Set(liveWorkforce
           .filter((worker) => worker.status === "ACTIVE")
@@ -636,7 +599,7 @@ export default function CandidateWarRoomDashboard() {
           ? 80000
           : 0,
     };
-  }, [liveVoterStats, liveBoothStats, liveBoothList, liveWorkforce, liveTicketStats]);
+  }, [liveVoterStats, liveBoothStats, boothCount, liveWorkforce, liveTicketStats]);
 
   // Sync-Gated Recent Activity Feed (Karyakarta entries shown ONLY after DB sync & merge)
   const [recentAuditFeed, setRecentAuditFeed] = useState<AuditEventRecord[]>(() =>
@@ -927,9 +890,9 @@ export default function CandidateWarRoomDashboard() {
   }, [communitySearch, showAllCommunities, COMMUNITY_DISTRIBUTION_LIST]);
 
   // Filtered booth matrix (live booths when connected, BOOTH_RECORDS only in preview)
-  const activeBoothSource = liveBoothList ?? (IS_DEV_PREVIEW ? BOOTH_RECORDS : []);
+  const activeBoothSource = IS_DEV_PREVIEW ? BOOTH_RECORDS : [];
 
-  const filteredBooths = useMemo(() => {
+  const previewMatrix = useMemo(() => {
     return activeBoothSource.filter((b) => {
       const matchSearch =
         boothSearch.trim() === "" ||
@@ -941,7 +904,7 @@ export default function CandidateWarRoomDashboard() {
   }, [activeBoothSource, boothSearch]);
 
   // Filtered ranked booths
-  const rankedBooths = useMemo(() => {
+  const previewRanking = useMemo(() => {
     return [...activeBoothSource]
       .sort((a, b) => b.totalVoters - a.totalVoters)
       .filter((b) => {
@@ -953,6 +916,64 @@ export default function CandidateWarRoomDashboard() {
         return matchSearch && matchPrabhaag;
       });
   }, [activeBoothSource, rankedSearch, rankedPrabhaag]);
+
+  const useBoothPage = (search: string, ranked: boolean, preview: PollingStationRecord[]) =>
+    useInfiniteCursorTable<PollingStationRecord>({
+      scope: JSON.stringify([user?.id, user?.organizationId, boothRevision, search, ranked && rankedPrabhaag]),
+      identify: b => String(b.boothNumber),
+      preview: IS_DEV_PREVIEW ? preview : undefined,
+      load: async (params, signal) => {
+        params.set("limit", "40");
+        if (search.trim()) params.set("search", search.trim().replace(/^#/, ""));
+        if (ranked) {
+          params.set("sortBy", "totalVoters");
+          params.set("sortOrder", "desc");
+          if (rankedPrabhaag !== "all") params.set("partNumber", rankedPrabhaag);
+        }
+        const { data } = await apiFetch<{ booths: any[]; meta: { totalRecords?: number; hasMore: boolean; nextCursor?: string } }>(`/booths?${params}`, { signal });
+        if (!ranked && !search && !signal.aborted && data.meta.totalRecords !== undefined) setBoothCount(data.meta.totalRecords);
+        return { rows: data.booths.map((b: any): PollingStationRecord => ({
+            boothNumber: b.boothNumber,
+            name: b.boothName || `Polling Booth ${b.boothNumber}`,
+            locality: b.locality || b.pollingAddress || "—",
+            prabhaag: b.partNumber || "—",
+            totalVoters: Number(b.totalVoters || 0),
+            grade: (b.grade === "A"
+              ? "Grade A"
+              : b.grade === "C"
+                ? "Grade C • Swing"
+                : b.grade === "D"
+                  ? "Grade D • Swing"
+                  : "Grade B • Swing") as PollingStationRecord["grade"],
+            bloName: b.bloName || "Unassigned",
+            bloPhone: b.bloPhone || "—",
+            karyakartas: Number(b.karyakartasCount || 0),
+            slipsPercent: Number(b.slipsPercent || 0),
+            slipsDelivered: Math.round((Number(b.totalVoters || 0) * Number(b.slipsPercent || 0)) / 100),
+            slipsRemaining: Math.max(
+              0,
+              Number(b.totalVoters || 0) -
+                Math.round((Number(b.totalVoters || 0) * Number(b.slipsPercent || 0)) / 100),
+            ),
+            projectedTurnout: Number(b.projectedTurnout || 0),
+            lastTurnout: Number(b.lastTurnout || 0),
+          })), meta: data.meta };
+      },
+    });
+  const matrix = useBoothPage(boothSearch, false, previewMatrix);
+  const ranking = useBoothPage(rankedSearch, true, previewRanking);
+  const filteredBooths = IS_DEV_PREVIEW ? previewMatrix : matrix.rows;
+  const rankedBooths = IS_DEV_PREVIEW ? previewRanking : ranking.rows;
+  const [parts, setParts] = useState<string[]>([]);
+  useEffect(() => {
+    if (IS_DEV_PREVIEW) return;
+    const controller = new AbortController();
+    setParts([]);
+    apiFetch<string[]>("/booths/parts", { signal: controller.signal })
+      .then(({ data }) => { if (!controller.signal.aborted) setParts(data); })
+      .catch(() => { if (!controller.signal.aborted) setParts([]); });
+    return () => controller.abort();
+  }, [user?.organizationId, user?.id, boothRevision]);
 
   // Filtered tasks
   const filteredTasks = useMemo(() => {
@@ -983,7 +1004,7 @@ export default function CandidateWarRoomDashboard() {
           {dashboardError && (
             <button
               type="button"
-              onClick={() => void loadOrganizationContext()}
+              onClick={() => { setBoothRevision(n => n + 1); void loadOrganizationContext(); }}
               className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer"
             >
               {ui("Retry")}
@@ -2033,7 +2054,7 @@ export default function CandidateWarRoomDashboard() {
         </div>
 
         {/* Matrix Table */}
-        <div className="overflow-x-auto rounded-xl border border-slate-200">
+        <div ref={matrix.scroll} className="max-h-[560px] overflow-auto rounded-xl border border-slate-200">
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase text-[10px] tracking-wider">
               <tr>
@@ -2048,7 +2069,7 @@ export default function CandidateWarRoomDashboard() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {filteredBooths.map((booth) => (
+              <VirtualRows table={matrix} columns={8} rows={filteredBooths}>{(booth) => (
                 <tr key={booth.boothNumber} className="hover:bg-slate-50/80 transition-colors">
                   <td className="py-3 px-3 font-mono font-bold text-blue-600">#{booth.boothNumber}</td>
                   <td className="py-3 px-3">
@@ -2087,14 +2108,14 @@ export default function CandidateWarRoomDashboard() {
                     </Link>
                   </td>
                 </tr>
-              ))}
+              )}</VirtualRows>
             </tbody>
           </table>
         </div>
 
         {/* View More Voter Turnout Callout (Client Specification Requirement) */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 px-1 text-xs text-slate-500 border-t border-slate-100">
-          <span>{ui("Showing 8 polling stations in Kasba Peth constituency")}</span>
+          <span>{ui("Showing")} {filteredBooths.length} {ui("of")} {matrix.meta?.totalRecords ?? filteredBooths.length} {ui("polling stations")}</span>
           <Link
             href="/candidate/live-polling"
             className="inline-flex items-center gap-1.5 font-bold text-blue-600 hover:text-blue-700 hover:underline cursor-pointer"
@@ -2138,19 +2159,17 @@ export default function CandidateWarRoomDashboard() {
               className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-[#29364A] bg-slate-50 dark:bg-[#1E293B] text-xs font-semibold text-slate-700 dark:text-white focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer"
             >
               <option value="all">{ui("All Prabhaags")}</option>
-              <option value="12">{ui("Prabhaag 12")}</option>
-              <option value="13">{ui("Prabhaag 13")}</option>
-              <option value="14">{ui("Prabhaag 14")}</option>
+              {(IS_DEV_PREVIEW ? ["12","13","14"] : parts).map(part => <option key={part} value={part}>{ui("Prabhaag")} {part}</option>)}
             </select>
 
             <span className="text-xs font-semibold text-slate-400 dark:text-white bg-slate-100 dark:bg-[#1E293B] border border-transparent dark:border-[#29364A] px-2.5 py-1.5 rounded-xl hidden sm:inline-block">
-              {ui("Showing")} {rankedBooths.length} {ui("Ranked Booths")}
+              {ui("Showing")} {ranking.meta?.totalRecords ?? rankedBooths.length} {ui("Ranked Booths")}
             </span>
           </div>
         </div>
 
         {/* Ranked Table */}
-        <div className="overflow-x-auto rounded-xl border border-slate-200">
+        <div ref={ranking.scroll} className="max-h-[560px] overflow-auto rounded-xl border border-slate-200">
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase text-[10px] tracking-wider">
               <tr>
@@ -2164,7 +2183,7 @@ export default function CandidateWarRoomDashboard() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {rankedBooths.map((booth, idx) => {
+              <VirtualRows table={ranking} columns={7} rows={rankedBooths}>{(booth, idx) => {
                 const rankNum = idx + 1;
                 return (
                   <tr key={booth.boothNumber} className="hover:bg-slate-50/80 transition-colors">
@@ -2207,7 +2226,7 @@ export default function CandidateWarRoomDashboard() {
                     </td>
                   </tr>
                 );
-              })}
+              }}</VirtualRows>
             </tbody>
           </table>
         </div>

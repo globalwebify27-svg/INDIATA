@@ -46,6 +46,7 @@ import {
   LowCrowdAlertResult,
 } from "@/karyakarta/utils/whatsapp-alerts";
 import { apiFetch } from "@/lib/api-client";
+import { useVoterFacets } from "@/lib/voter-facets";
 import { IS_DEV_PREVIEW } from "@/data/mock-candidate-data";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { mapDbVoterToRecord } from "@/karyakarta/utils/map-db-voter";
@@ -119,7 +120,10 @@ export default function AdvancedSearchPage() {
   const [matches, setMatches] = useState(0);
   const settledFilters = useDebouncedValue(filters, 350);
   const [searchStatus, setSearchStatus] = useState("");
-  const [liveBooths, setLiveBooths] = useState(IS_DEV_PREVIEW ? MOCK_BOOTHS : []);
+  const facets = useVoterFacets(JSON.stringify([user?.id, user?.organizationId, assignedBooths]));
+  const liveBooths = useMemo(() => IS_DEV_PREVIEW ? MOCK_BOOTHS : facets.booths.map(item => ({
+    id: item.name, boothNumber: item.name, boothName: item.name, totalVoters: item.count,
+  })), [facets]);
   const [liveIssues, setLiveIssues] = useState(IS_DEV_PREVIEW ? MOCK_ISSUES : []);
   const activities = IS_DEV_PREVIEW ? MOCK_ACTIVITIES : [];
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
@@ -183,7 +187,7 @@ export default function AdvancedSearchPage() {
       if (currentFilters.surveyStatus && currentFilters.surveyStatus !== "all") {
         params.set("surveyStatus", currentFilters.surveyStatus.toUpperCase());
       }
-      if (currentFilters.surveyorId) params.set("surveyorId", currentFilters.surveyorId);
+      if (currentFilters.surveyorId) params.set("assignedKaryakartaId", currentFilters.surveyorId);
       if ((currentFilters.minSupportScore ?? 1) > 1) {
         params.set("minSupportScore", String(currentFilters.minSupportScore));
       }
@@ -277,9 +281,7 @@ export default function AdvancedSearchPage() {
     if (IS_DEV_PREVIEW) return;
     const controller = new AbortController();
     const { signal } = controller;
-    void apiFetch<any>("/booths?limit=100", { signal })
-      .then(({ data }) => { if (!signal.aborted) setLiveBooths(data.booths ?? data); })
-      .catch(() => {});
+
     void apiFetch<any>("/tickets?limit=100", { signal })
       .then(({ data }) => { if (!signal.aborted) setLiveIssues(data.tickets ?? data); })
       .catch(() => {});
@@ -1056,6 +1058,7 @@ export default function AdvancedSearchPage() {
 
         }}
         booths={scopedBooths}
+        facets={IS_DEV_PREVIEW ? undefined : facets}
         matchingCount={filteredVoters.length}
         allowCasteFilter={false}
       />

@@ -107,6 +107,9 @@ export const VoterQueryDtoSchema = z.object({
   houseNo: z.string().trim().max(100).optional(),
   familyId: z.string().optional(),
   constituencyId: z.string().trim().min(1).max(64).optional(),
+  cursor: z.string().min(1).max(2048).optional(),
+  skipCount: booleanQueryParam,
+
   cursorId: z.string().trim().min(1).max(64).optional(),
   cursorSerialNumber: z.coerce.number().int().optional(),
   page: z.coerce.number().int().min(1).default(1),
@@ -114,6 +117,20 @@ export const VoterQueryDtoSchema = z.object({
   sortBy: z.enum(["name", "serialNumber", "age", "lastName", "epicId", "boothNumber", "createdAt", "updatedAt"]).default("serialNumber"),
   sortOrder: z.enum(["asc", "desc"]).default("asc"),
 });
+
+export const MasterOptionsSchema = z.object({
+  options: z.array(z.object({
+    id: z.string().trim().min(1).max(64),
+    category: z.string().trim().min(1).max(100),
+    name: z.string().trim().min(1).max(200),
+    code: z.string().trim().max(100),
+    description: z.string().max(4000).default(""),
+    usageCount: z.number().int().nonnegative().max(2147483647).default(0),
+    isActive: z.boolean(),
+    sortOrder: z.number().int().nonnegative(),
+  })).max(5000),
+});
+export type MasterOptionsDto = z.infer<typeof MasterOptionsSchema>;
 
 export type VoterQueryDto = z.infer<typeof VoterQueryDtoSchema>;
 
